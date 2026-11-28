@@ -8,20 +8,29 @@ import {
 } from '../api/_server/services/slidesStorage';
 
 describe('MTS Lab Hero Slideshow & Superadmin CMS Test Suite', () => {
-  test('1. Staff Portal is renamed to Login in Navbar and Footer', () => {
+  test('1. Navbar uses "Sign In" navigation link matching primary nav styling without solid Login button', () => {
     const navbarContent = fs.readFileSync(path.join(process.cwd(), 'src/components/Navbar.tsx'), 'utf-8');
     const footerContent = fs.readFileSync(path.join(process.cwd(), 'src/components/Footer.tsx'), 'utf-8');
 
-    // Confirm "Staff Portal" is no longer the button or link label
     assert.strictEqual(
       navbarContent.includes('>Staff Portal<'),
       false,
       'Navbar should not contain "Staff Portal" as button label'
     );
     assert.strictEqual(
-      navbarContent.includes('Login'),
+      navbarContent.includes("name: 'Sign In', path: '/login'"),
       true,
-      'Navbar should contain "Login" button label'
+      'Navbar should include "Sign In" inside primary navLinks targeting /login'
+    );
+    assert.strictEqual(
+      navbarContent.includes('desktop-login-button'),
+      false,
+      'Navbar should not use legacy solid-pill desktop-login-button class'
+    );
+    assert.strictEqual(
+      navbarContent.includes('> Login') || navbarContent.includes('>\n                  Login'),
+      false,
+      'Navbar should no longer render legacy "Login" button label'
     );
     assert.strictEqual(
       footerContent.includes('> Staff Portal'),

@@ -10,7 +10,8 @@ import {
   Phone,
   Info,
   Home as HomeIcon,
-  ChevronRight
+  ChevronRight,
+  LogIn
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/store/authStore';
@@ -86,6 +87,7 @@ export default function Navbar() {
     { name: 'Track Repair', path: '/track', icon: History },
     { name: 'About', path: '/about', icon: Info },
     { name: 'Contact', path: '/contact', icon: Phone },
+    ...(!isAuthenticated ? [{ name: 'Sign In', path: '/login', icon: LogIn }] : []),
   ];
 
   const socialLinks = [
@@ -213,7 +215,7 @@ export default function Navbar() {
                   key={link.name} 
                   to={link.path}
                   className={cn(
-                    "text-xs sm:text-sm font-semibold px-4 sm:px-4.5 py-1.5 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2",
+                    "text-xs sm:text-sm font-semibold px-4 sm:px-4.5 py-1.5 rounded-full whitespace-nowrap transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2",
                     isActive 
                       ? isDark
                         ? "bg-slate-800 text-white font-bold border border-slate-700/80 shadow-sm"
@@ -257,22 +259,9 @@ export default function Navbar() {
               <Search className="h-4.5 w-4.5" />
             </button>
             
-            {/* Sign In / Dashboard Button */}
-            <div className="flex gap-2 shrink-0">
-              {!isAuthenticated ? (
-                <Button 
-                  onClick={() => navigate('/login')}
-                  className={cn(
-                    "desktop-login-button rounded-full font-bold text-xs sm:text-sm h-10 px-5 sm:px-6 shadow-md cursor-pointer transition-all duration-300 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2",
-                    isHeroOverlay && !isDark && "desktop-login-button-hero-light"
-                  )}
-                  style={isHeroOverlay && activeHeroTheme && isDark ? {
-                    boxShadow: `0 4px 16px -2px ${activeHeroTheme.accentGlow}`
-                  } : undefined}
-                >
-                  Login
-                </Button>
-              ) : (
+            {/* Authenticated Dashboard Shortcut */}
+            {isAuthenticated && (
+              <div className="flex gap-2 shrink-0">
                 <Button 
                   onClick={() => navigate('/dashboard')}
                   variant="outline"
@@ -285,8 +274,8 @@ export default function Navbar() {
                 >
                   Dashboard
                 </Button>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Mobile Menu Hamburger Button (Min 44x44px touch target) */}
             <button 
@@ -378,7 +367,7 @@ export default function Navbar() {
                       to={link.path}
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={cn(
-                        "flex items-center justify-between p-3.5 rounded-2xl transition-all group min-h-[48px] border",
+                        "flex items-center justify-between p-3.5 rounded-2xl transition-all group min-h-[48px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400",
                         isActive 
                           ? "bg-slate-950 dark:bg-blue-600 text-white font-bold border-slate-950 dark:border-blue-600 shadow-md" 
                           : "border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/90 text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white"
@@ -406,17 +395,7 @@ export default function Navbar() {
 
               {/* Bottom Actions & Socials */}
               <div className="p-5 sm:p-6 border-t border-slate-200/80 dark:border-slate-800 space-y-4 shrink-0 bg-slate-50/50 dark:bg-slate-900/30">
-                {!isAuthenticated ? (
-                  <Button 
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      navigate('/login');
-                    }}
-                    className="w-full min-h-[48px] h-12 rounded-xl bg-slate-950 dark:bg-slate-100 hover:bg-slate-850 dark:hover:bg-white text-white dark:text-slate-950 font-black text-base shadow-md cursor-pointer transition-all active:scale-[0.99]"
-                  >
-                    Login
-                  </Button>
-                ) : (
+                {isAuthenticated && (
                   <Button 
                     onClick={() => {
                       setIsMobileMenuOpen(false);

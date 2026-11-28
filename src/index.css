@@ -568,57 +568,6 @@
    Desktop Navigation & Action Button Theme Styles (WCAG 2.2 AA Compliant)
    ========================================================================== */
 
-/* Desktop Login Button */
-.desktop-login-button {
-  color: #FFFFFF;
-  background-color: #0f172a;
-  border: 1px solid #0f172a;
-  transition: all 0.25s ease-in-out;
-}
-.desktop-login-button:hover {
-  color: #FFFFFF;
-  background-color: #1e293b;
-  border-color: #1e293b;
-}
-
-/* Light mode on hero overlay */
-.desktop-login-button-hero-light {
-  color: #0f172a;
-  background-color: #FFFFFF;
-  border: 1px solid #FFFFFF;
-  transition: all 0.25s ease-in-out;
-}
-.desktop-login-button-hero-light:hover {
-  color: #0f172a;
-  background-color: #f1f5f9;
-  border-color: #f1f5f9;
-}
-
-/* Dark mode desktop login button */
-.dark .desktop-login-button,
-[data-theme="dark"] .desktop-login-button {
-  color: #FFFFFF !important;
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.70) !important;
-  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.45);
-}
-.dark .desktop-login-button:hover,
-[data-theme="dark"] .desktop-login-button:hover {
-  color: #FFFFFF !important;
-  background-color: rgba(255, 255, 255, 0.18) !important;
-  border-color: #FFFFFF !important;
-}
-.dark .desktop-login-button:active,
-[data-theme="dark"] .desktop-login-button:active {
-  background-color: rgba(255, 255, 255, 0.25) !important;
-  transform: scale(0.96);
-}
-.dark .desktop-login-button:focus-visible,
-[data-theme="dark"] .desktop-login-button:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px #020617, 0 0 0 4px #22D3EE !important;
-}
-
 /* Home Page Primary CTA: Check Repair Price Button */
 .check-repair-price-button {
   color: #09090b;
