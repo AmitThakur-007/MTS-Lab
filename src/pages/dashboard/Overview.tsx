@@ -38,6 +38,9 @@ export default function Overview() {
         throw new Error('Invalid data payload received from server.');
       }
     } catch (err: any) {
+      if (err?.isSessionExpired || err?.status === 401 || !useAuthStore.getState().token) {
+        return;
+      }
       console.error('[OVERVIEW FETCH ERROR]', err);
       setError(err?.message || 'Failed to connect to server and retrieve overview metrics.');
     } finally {

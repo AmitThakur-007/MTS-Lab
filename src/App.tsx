@@ -1,7 +1,9 @@
+import React, { useEffect, useRef, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useAuthStore } from './store/authStore';
+import { isJwtExpired, refreshAuthSession } from './services/api';
 import ScrollToTop from './components/common/ScrollToTop';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -28,25 +30,60 @@ import { ThemeProvider } from '@/context/ThemeContext';
 import BrandLogo from '@/components/BrandLogo';
 import WhatsAppChatWidget from '@/components/common/WhatsAppChatWidget';
 
-function ProtectedRoute({ children, roles }: { children: React.ReactNode, roles?: string[] }) {
-  const { user, token, hasHydrated } = useAuthStore();
-  
-  if (!hasHydrated) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-100">
-        <div className="flex flex-col items-center gap-4">
-          <BrandLogo variant="icon" size="xl" imgClassName="w-16 h-16 animate-pulse" />
-          <div className="flex items-center gap-2.5 text-slate-400 text-sm font-medium">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping" />
-            <span>Restoring secure session...</span>
-          </div>
+function SessionRestoringLoader() {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-100">
+      <div className="flex flex-col items-center gap-4">
+        <BrandLogo variant="icon" size="xl" imgClassName="w-16 h-16 animate-pulse" />
+        <div className="flex items-center gap-2.5 text-slate-400 text-sm font-medium">
+          <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping" />
+          <span>Restoring secure session...</span>
         </div>
       </div>
-    );
+    </div>
+  );
+}
+
+function ProtectedRoute({ children, roles }: { children: React.ReactNode, roles?: string[] }) {
+  const { user, token, hasHydrated } = useAuthStore();
+  const [isRefreshingSession, setIsRefreshingSession] = useState(false);
+  const [expiredReason, setExpiredReason] = useState<'expired' | 'inactivity' | null>(null);
+  const attemptedTokenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!hasHydrated || !token || !user) return;
+    if (!isJwtExpired(token)) {
+      attemptedTokenRef.current = null;
+      return;
+    }
+    if (attemptedTokenRef.current === token) return;
+    attemptedTokenRef.current = token;
+
+    let active = true;
+    setIsRefreshingSession(true);
+    refreshAuthSession().then((result) => {
+      if (!active) return;
+      if (result.reason === 'expired' || result.reason === 'inactivity') {
+        setExpiredReason(result.reason);
+      }
+      setIsRefreshingSession(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [hasHydrated, token, user]);
+  
+  if (!hasHydrated) {
+    return <SessionRestoringLoader />;
   }
 
   if (!token || !user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={expiredReason ? `/login?reason=${expiredReason}` : "/login"} replace />;
+  }
+
+  if (isJwtExpired(token) && (isRefreshingSession || attemptedTokenRef.current !== token)) {
+    return <SessionRestoringLoader />;
   }
 
   if (user.role === 'CUSTOMER') {

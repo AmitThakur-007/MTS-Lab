@@ -9,7 +9,33 @@ export function registerInactivityExpiredHandler(handler: () => void) {
   _onInactivityExpired = handler;
 }
 
+export function isJwtExpired(token: string | null | undefined, bufferMs = 5000): boolean {
+  if (!token || typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const jsonPayload = decodeURIComponent(
+      atob(padded)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    const payload = JSON.parse(jsonPayload);
+    if (typeof payload?.exp === 'number') {
+      return payload.exp * 1000 <= Date.now() + bufferMs;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export type RefreshFailureReason = 'ok' | 'expired' | 'inactivity' | 'network';
+
 let refreshPromise: Promise<string | null> | null = null;
+let lastRefreshFailureReason: RefreshFailureReason = 'ok';
 
 async function doRefreshToken(): Promise<string | null> {
   if (refreshPromise) {
@@ -20,13 +46,17 @@ async function doRefreshToken(): Promise<string | null> {
     try {
       const { token, refreshToken, setToken, setRefreshToken, updateUser, logout } = useAuthStore.getState();
 
+      if (!refreshToken) {
+        lastRefreshFailureReason = 'expired';
+        logout();
+        return null;
+      }
+
       const refreshHeaders: any = {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        'x-refresh-token': refreshToken,
       };
-      if (refreshToken) {
-        refreshHeaders['x-refresh-token'] = refreshToken;
-      }
 
       const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
         method: 'POST',
@@ -42,7 +72,8 @@ async function doRefreshToken(): Promise<string | null> {
           refreshData = refreshText ? JSON.parse(refreshText) : {};
         } catch {
           console.warn("[REFRESH PARSE] Non-JSON session refresh response:", refreshText);
-          throw new Error("Invalid session refresh response from server.");
+          lastRefreshFailureReason = 'network';
+          return null;
         }
 
         const { token: newToken, refreshToken: newRefreshToken, user: updatedUser } = refreshData;
@@ -54,8 +85,13 @@ async function doRefreshToken(): Promise<string | null> {
           if (updatedUser) {
             updateUser(updatedUser);
           }
+          lastRefreshFailureReason = 'ok';
           return newToken;
         }
+
+        lastRefreshFailureReason = 'expired';
+        logout();
+        return null;
       }
 
       if (refreshRes.status === 401 || refreshRes.status === 403) {
@@ -63,6 +99,7 @@ async function doRefreshToken(): Promise<string | null> {
         try {
           const errData = await refreshRes.json().catch(() => ({})) as any;
           if (errData?.error === 'InactivityExpired') {
+            lastRefreshFailureReason = 'inactivity';
             // 2-hour inactivity: fire global handler (shows warning then redirects to /login?reason=inactivity)
             if (_onInactivityExpired) {
               _onInactivityExpired();
@@ -76,13 +113,16 @@ async function doRefreshToken(): Promise<string | null> {
           // ignore
         }
         // Refresh token is revoked or expired on server
+        lastRefreshFailureReason = 'expired';
         logout();
         return null;
       }
 
+      lastRefreshFailureReason = 'network';
       return null;
     } catch (err) {
       console.warn("[REFRESH RESILIENCE NOTICE] Network interruption during session refresh; preserving session.");
+      lastRefreshFailureReason = 'network';
       return null;
     } finally {
       refreshPromise = null;
@@ -90,6 +130,14 @@ async function doRefreshToken(): Promise<string | null> {
   })();
 
   return refreshPromise;
+}
+
+export async function refreshAuthSession(): Promise<{ token: string | null; reason: RefreshFailureReason }> {
+  const token = await doRefreshToken();
+  return {
+    token,
+    reason: token ? 'ok' : lastRefreshFailureReason,
+  };
 }
 
 
@@ -162,6 +210,7 @@ async function request<T = any>(endpoint: string, options: any = {}): Promise<T>
       const retryHeaders = {
         ...options.headers,
         Authorization: `Bearer ${newToken}`,
+        ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
       };
       try {
         res = await fetch(`${API_BASE}${endpoint}`, {
@@ -173,7 +222,18 @@ async function request<T = any>(endpoint: string, options: any = {}): Promise<T>
         throw new Error("Unable to connect to the API server on request retry.");
       }
     } else {
-      throw new Error('Session expired. Please login again.');
+      if (lastRefreshFailureReason === 'network') {
+        throw new Error("Unable to connect to the API server. Please check your internet connection or verify the server is online.");
+      }
+      const { token: currentToken, logout } = useAuthStore.getState();
+      if (currentToken) {
+        logout();
+      }
+      const errObj = new Error('Session expired. Please login again.') as any;
+      errObj.status = 401;
+      errObj.code = 401;
+      errObj.isSessionExpired = true;
+      throw errObj;
     }
   }
 
@@ -199,6 +259,15 @@ async function request<T = any>(endpoint: string, options: any = {}): Promise<T>
     errObj.requestCount = errorData.requestCount;
     errObj.requestLimitReached = errorData.requestLimitReached;
     errObj.code = res.status;
+
+    if (res.status === 401 && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/refresh')) {
+      errObj.isSessionExpired = true;
+      const { token: currentToken, logout } = useAuthStore.getState();
+      if (currentToken) {
+        logout();
+      }
+    }
+
     throw errObj;
   }
 

@@ -144,6 +144,9 @@ export default function TechnicianOverview() {
         });
       }
     } catch (err: any) {
+      if (err?.isSessionExpired || err?.status === 401 || !useAuthStore.getState().token) {
+        return;
+      }
       console.error('[TECHNICIAN OVERVIEW FETCH ERROR]', err);
     } finally {
       if (!isBackground) setLoading(false);

@@ -285,6 +285,9 @@ export default function ManagerDashboard() {
       setTechnicians(activeTechs);
 
     } catch (err: any) {
+      if (err?.isSessionExpired || err?.status === 401 || !useAuthStore.getState().token) {
+        return;
+      }
       console.error("[MANAGER DASHBOARD ERROR]", err);
       if (!silent) toast.error(err.message || "Failed to load manager dashboard.");
     } finally {

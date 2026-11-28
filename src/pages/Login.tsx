@@ -66,8 +66,8 @@ export default function Login() {
   const [searchParams] = useSearchParams();
   const setAuth = useAuthStore((state) => state.setAuth);
 
-  // Inactivity expiration notice
-  const [inactivityBanner, setInactivityBanner] = useState(false);
+  // Session expiration notice ('inactivity' or 'expired')
+  const [sessionExpiredReason, setSessionExpiredReason] = useState<'inactivity' | 'expired' | null>(null);
 
   // Check for email verification query params or token on mount
   useEffect(() => {
@@ -115,8 +115,8 @@ export default function Login() {
     }
 
     const reason = searchParams.get('reason');
-    if (reason === 'inactivity') {
-      setInactivityBanner(true);
+    if (reason === 'inactivity' || reason === 'expired') {
+      setSessionExpiredReason(reason);
       navigate('/login', { replace: true });
     }
   }, [searchParams, navigate]);
@@ -474,14 +474,16 @@ export default function Login() {
                 transition={{ duration: 0.35, ease: 'easeOut' }}
                 className="w-full max-w-[440px]"
               >
-                {/* Inactivity Notice Banner */}
-                {inactivityBanner && (
+                {/* Session Expiration Notice Banner */}
+                {sessionExpiredReason && (
                   <div className="mb-4 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5 shadow-sm">
                     <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                     <div className="space-y-0.5">
                       <p className="font-bold text-amber-800 dark:text-amber-300">Session Expired</p>
                       <p className="text-amber-700 dark:text-amber-200/90 leading-relaxed text-[11px]">
-                        Your previous session timed out after inactivity. Please sign in to resume your workstation.
+                        {sessionExpiredReason === 'inactivity'
+                          ? 'Your previous session timed out after inactivity. Please sign in to resume your workstation.'
+                          : 'Your previous session has expired. Please sign in again to continue.'}
                       </p>
                     </div>
                   </div>

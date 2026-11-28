@@ -194,3 +194,26 @@ test('9. Authentication cards integrate with global Theme Controller and elimina
   );
 });
 
+test('10. Expired session tokens are refreshed or redirected cleanly without noisy OVERVIEW FETCH ERROR logs', () => {
+  const apiPath = path.join(projectRoot, 'src/services/api.ts');
+  const appPath = path.join(projectRoot, 'src/App.tsx');
+  const overviewPath = path.join(projectRoot, 'src/pages/dashboard/Overview.tsx');
+  const loginPath = path.join(projectRoot, 'src/pages/Login.tsx');
+
+  const apiContent = fs.readFileSync(apiPath, 'utf-8');
+  const appContent = fs.readFileSync(appPath, 'utf-8');
+  const overviewContent = fs.readFileSync(overviewPath, 'utf-8');
+  const loginContent = fs.readFileSync(loginPath, 'utf-8');
+
+  assert.ok(apiContent.includes('export function isJwtExpired'), 'api.ts exports isJwtExpired helper');
+  assert.ok(apiContent.includes('export async function refreshAuthSession'), 'api.ts exports refreshAuthSession helper');
+  assert.ok(apiContent.includes('errObj.isSessionExpired = true'), 'api.ts tags session-expired 401 errors');
+
+  assert.ok(appContent.includes('isJwtExpired(token)'), 'ProtectedRoute checks JWT expiry before rendering dashboard');
+  assert.ok(appContent.includes('refreshAuthSession()'), 'ProtectedRoute refreshes expired access tokens before mounting children');
+
+  assert.ok(overviewContent.includes('err?.isSessionExpired'), 'Overview skips console.error when session expires and triggers logout redirect');
+  assert.ok(loginContent.includes("reason === 'expired'"), 'Login displays clear Session Expired banner for expired sessions');
+});
+
+
