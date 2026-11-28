@@ -316,7 +316,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   };
 
   const roleInfo = getRoleDetails(user?.role);
-  const RoleIcon = roleInfo.icon;
 
   const isLinkActive = (item: any) => {
     const current = location.pathname;
@@ -813,15 +812,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {/* Main Layout Area — flex-1 smoothly adapts when sidebar collapses/expands */}
       <main className="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-950 md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:shadow-md border-l border-slate-200/40 dark:border-slate-800/80 overflow-hidden relative transition-colors">
         
-        {/* Dynamic Responsive Role-Aware Dashboard Header */}
-        <header className="h-16 sm:h-18 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 flex items-center justify-between px-3 sm:px-6 lg:px-8 shrink-0 z-20 gap-2 sm:gap-4 transition-colors">
+        {/* Clean, Responsive Shared Dashboard Header */}
+        <header className="h-16 sm:h-[70px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between px-3 sm:px-5 lg:px-7 shrink-0 z-20 gap-2 sm:gap-4 transition-colors">
           
-          {/* Left: Mobile Navigation Toggle + Desktop Expand/Breadcrumb Context */}
-          <div className="flex items-center min-w-0 gap-2 sm:gap-3 flex-1">
+          {/* Left: Sidebar Toggle (Desktop & Mobile Drawer) */}
+          <div className="flex items-center min-w-0 gap-2 sm:gap-3 shrink-0">
             <Button 
               variant="ghost" 
               size="icon" 
-              className="md:hidden rounded-lg h-9 w-9 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer" 
+              className="md:hidden rounded-xl h-9 w-9 bg-slate-50/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer shadow-2xs" 
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Open navigation menu"
             >
@@ -836,59 +835,38 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 linkTo={null}
                 imgClassName="w-7 h-7 drop-shadow-sm"
               />
-              <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">
+              <span className="hidden min-[360px]:inline font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">
                 MTS<span className="text-indigo-600 dark:text-indigo-400 font-bold ml-0.5">Lab</span>
               </span>
             </NavLink>
 
-            {/* Role indicator pill on mobile */}
-            <div className="md:hidden">
-              <Badge variant="outline" className={cn("text-[10px] font-bold px-2 py-0.5 rounded-lg shrink-0 flex items-center gap-1", roleInfo.badgeClass)}>
-                <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", roleInfo.dotClass)} />
-                <span className="truncate max-w-[100px]">{roleInfo.label}</span>
-              </Badge>
-            </div>
-
-            {/* Desktop Authoritative Role Workspace Context */}
-            <div className="hidden md:flex items-center gap-2.5 min-w-0">
-              {isCollapsed && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-xl h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer transition-colors"
-                  onClick={toggleSidebarCollapse}
-                  aria-label="Expand sidebar navigation"
-                  title="Expand sidebar (Ctrl+[)"
-                >
-                  <PanelLeftOpen className="h-4 w-4" />
-                </Button>
+            {/* Desktop Sidebar Toggle Button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hidden md:inline-flex items-center justify-center rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white shrink-0 cursor-pointer transition-all shadow-2xs"
+              onClick={toggleSidebarCollapse}
+              aria-label={isCollapsed ? "Expand sidebar navigation" : "Collapse sidebar navigation"}
+              title={isCollapsed ? "Expand sidebar (Ctrl+[)" : "Collapse sidebar (Ctrl+[)"}
+            >
+              {isCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
               )}
-
-              <div className="flex items-center gap-2 px-2.5 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-xl shrink-0">
-                <RoleIcon className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" />
-                <Badge variant="outline" className={cn("text-xs font-black uppercase tracking-wide px-2 py-0.5 rounded-lg border", roleInfo.badgeClass)}>
-                  {roleInfo.label}
-                </Badge>
-              </div>
-              
-              <span className="text-slate-300 dark:text-slate-700 hidden lg:inline">•</span>
-              
-              <div className="hidden lg:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium min-w-0">
-                <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{roleInfo.workspace}</span>
-              </div>
-            </div>
+            </Button>
           </div>
 
-          {/* Right: Search / Command Palette + Festival Indicator + Theme Selector + Notifications + User Account */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* Right: Quick Search + Help + Festival Indicator + Theme Selector + Notifications + User Account */}
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
             {/* Quick Command Palette Trigger (Cmd+K) */}
             <button
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="hidden sm:flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer shadow-2xs"
+              className="hidden sm:flex items-center gap-2 h-9 lg:h-10 px-3 lg:px-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 border border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer shadow-2xs shrink-0"
               title="Search or press Cmd+K / Ctrl+K"
               aria-label="Open Command Palette"
             >
-              <Search className="w-3.5 h-3.5 text-slate-400" />
+              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span className="hidden md:inline">Quick Search...</span>
               <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-slate-600 dark:text-slate-300">
                 ⌘K
@@ -898,7 +876,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             {/* Mobile Command Palette Icon */}
             <button
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="sm:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700 cursor-pointer"
+              className="sm:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80 cursor-pointer shadow-2xs shrink-0"
               title="Open Command Palette (Cmd+K)"
               aria-label="Search"
             >
@@ -908,7 +886,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             {/* Keyboard Shortcuts Trigger Button */}
             <button
               onClick={() => setIsShortcutsOpen(true)}
-              className="hidden lg:flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer shadow-2xs"
+              className="hidden lg:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer shadow-2xs shrink-0"
               title="Keyboard Shortcuts (Cmd + /)"
               aria-label="Keyboard Shortcuts"
             >
@@ -919,7 +897,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             {isFestivalEnforced && (
               <div 
                 className={cn(
-                  "hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black shadow-2xs border transition-all select-none",
+                  "hidden xl:flex items-center gap-1.5 h-9 lg:h-10 px-3 rounded-xl text-xs font-black shadow-2xs border transition-all select-none shrink-0",
                   globalTheme.activeFestival === 'holi' && "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
                   globalTheme.activeFestival === 'dashain' && "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800",
                   globalTheme.activeFestival === 'tihar' && "bg-yellow-50 dark:bg-yellow-950/50 text-yellow-800 dark:text-yellow-300 border-yellow-200 dark:border-yellow-800",
@@ -940,7 +918,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
             {/* Local Preview Active Indicator (Super Admin) */}
             {previewFestival && (
-              <div className="flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-bold text-indigo-700 dark:text-indigo-300 shadow-xs">
+              <div className="hidden lg:flex items-center gap-1.5 h-9 lg:h-10 px-2.5 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-bold text-indigo-700 dark:text-indigo-300 shadow-xs shrink-0">
                 <span>👁️ Preview: {previewFestival.toUpperCase()}</span>
                 <button 
                   onClick={() => setPreviewFestival(null)} 
@@ -956,7 +934,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Select Color Theme"
-                className="outline-none relative rounded-xl h-9 w-9 sm:h-10 sm:w-10 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
+                className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 active:bg-slate-200 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0"
                 title={isFestivalEnforced ? "Festival Theme active (Super Admin Enforced)" : "Choose Theme"}
               >
                 {isFestivalEnforced ? (
@@ -1066,7 +1044,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={`View notifications (${unreadCount} unread)`}
-                className="outline-none relative rounded-xl h-9 w-9 sm:h-10 sm:w-10 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
+                className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 active:bg-slate-200 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0"
               >
                 <Bell className="h-4 w-4 text-slate-700 dark:text-slate-300 shrink-0" />
                 {unreadCount > 0 && (
@@ -1178,10 +1156,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="User Account Menu"
-                className="outline-none flex items-center gap-2 p-1 sm:p-1.5 sm:pr-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 border border-slate-200/80 dark:border-slate-700 transition-all cursor-pointer shadow-2xs group"
+                className="outline-none flex items-center gap-2 h-9 lg:h-10 p-1 sm:px-2 lg:pr-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 active:bg-slate-200 border border-slate-200/80 dark:border-slate-700/80 transition-all cursor-pointer shadow-2xs group shrink-0"
               >
                 <div className="relative">
-                  <Avatar className="h-7 w-7 sm:h-8 sm:w-8 border border-white dark:border-slate-700 shadow-xs font-bold overflow-hidden rounded-lg shrink-0">
+                  <Avatar className="h-7 w-7 lg:h-7.5 lg:w-7.5 border border-white dark:border-slate-700 shadow-xs font-bold overflow-hidden rounded-lg shrink-0">
                     {user?.profileImage ? (
                       <AvatarImage src={user.profileImage} className="object-cover" />
                     ) : null}
