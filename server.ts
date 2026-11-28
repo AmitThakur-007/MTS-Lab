@@ -89,6 +89,7 @@ async function startServer() {
         },
         appType: 'spa',
       });
+      app.set('vite', vite);
       app.use(vite.middlewares);
     } catch (viteErr: any) {
       console.warn('[VITE DEV SERVER NOTICE]', viteErr?.message || viteErr);

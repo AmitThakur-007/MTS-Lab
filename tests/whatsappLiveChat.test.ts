@@ -195,5 +195,76 @@ test('12. Comprehensive route boundary test: strict exclusion on all technician 
   assert.equal(isInternalDashboardRoute('/login'), false, 'Login page must be public');
   assert.equal(isInternalDashboardRoute('/forgot-password'), false, 'Forgot password page must be public');
   assert.equal(isInternalDashboardRoute('/reset-password'), false, 'Reset password page must be public');
+  assert.equal(isInternalDashboardRoute('/repairs/12345'), true, '/repairs/:id must be excluded');
 });
+
+test('13. Smartphone-only (@media max-width: 767px) compact sizing, visualViewport & reduced motion', () => {
+  const cssPath = path.join(projectRoot, 'src/index.css');
+  const cssContent = fs.readFileSync(cssPath, 'utf-8');
+
+  assert.ok(cssContent.includes('@media (max-width: 767px)'), 'Scopes mobile compact rules strictly to @media (max-width: 767px)');
+  assert.ok(cssContent.includes('55dvh') && cssContent.includes('55vh'), 'Uses 55dvh with 55vh fallback inside 52vh-58vh mobile target');
+  assert.ok(cssContent.includes('font-size: 16px'), 'Sets 16px font-size on mobile textarea to prevent iOS Safari auto-zoom');
+  assert.ok(cssContent.includes('data-keyboard-open="true"'), 'Adapts layout when virtual keyboard is open');
+  assert.ok(cssContent.includes('prefers-reduced-motion: reduce'), 'Respects prefers-reduced-motion');
+
+  const widgetPath = path.join(projectRoot, 'src/components/common/WhatsAppChatWidget.tsx');
+  const widgetContent = fs.readFileSync(widgetPath, 'utf-8');
+  assert.ok(widgetContent.includes('window.visualViewport'), 'Uses window.visualViewport for mobile keyboard adaptation');
+  assert.ok(widgetContent.includes('removeEventListener'), 'Cleans up visualViewport and window event listeners');
+  assert.ok(widgetContent.includes('flushSync'), 'Uses flushSync to preserve user gesture context for synchronous focus');
+  assert.ok(widgetContent.includes('pointerdown'), 'Supports outside backdrop click/tap dismissal');
+});
+
+test('14. PublicSiteLayout mounts WhatsAppChatWidget strictly on public routes in App.tsx', () => {
+  const appPath = path.join(projectRoot, 'src/App.tsx');
+  const appContent = fs.readFileSync(appPath, 'utf-8');
+
+  assert.ok(appContent.includes('function PublicSiteLayout()'), 'Defines PublicSiteLayout wrapper for public routes');
+  assert.ok(appContent.includes('<Route element={<PublicSiteLayout />}>'), 'Wraps public routes inside PublicSiteLayout');
+  const occurrences = appContent.match(/<WhatsAppChatWidget\s*\/>/g) || [];
+  assert.equal(occurrences.length, 1, 'Renders exactly one WhatsAppChatWidget instance inside PublicSiteLayout');
+});
+
+test('15. Non-destructive Quick Inquiry composition and Unicode-safe 500-char counter', async () => {
+  const {
+    QUICK_INQUIRIES,
+    MAX_MESSAGE_LENGTH,
+    countMessageChars,
+    clampMessageChars,
+    composeInquiryMessage,
+  } = await import('../src/components/common/WhatsAppChatWidget');
+
+  const iphone = QUICK_INQUIRIES.find((q) => q.id === 'iphone')!;
+  const display = QUICK_INQUIRIES.find((q) => q.id === 'display')!;
+
+  // Empty -> populates exact template
+  assert.equal(composeInquiryMessage('', null, iphone), iphone.template);
+
+  // Switching from one unmodified template to another -> replaces cleanly
+  assert.equal(composeInquiryMessage(iphone.template, 'iphone', display), display.template);
+
+  // Repeated click after user added custom text -> preserves custom text without duplication
+  const edited = `${iphone.template} iPhone 14 Pro Max`;
+  assert.equal(composeInquiryMessage(edited, 'iphone', iphone), edited);
+
+  // Switching chip after adding custom details -> swaps template prefix, keeps custom suffix
+  assert.equal(composeInquiryMessage(edited, 'iphone', display), `${display.template} iPhone 14 Pro Max`);
+
+  // Custom message typed from scratch -> preserves custom text instead of overwriting
+  const customOnly = 'My Galaxy S23 Ultra screen flickers';
+  const combined = composeInquiryMessage(customOnly, null, display);
+  assert.ok(combined.includes(customOnly), 'Preserves existing custom customer text');
+  assert.ok(combined.includes(display.template), 'Includes selected inquiry prompt');
+
+  // Unicode & emoji clamping at 500 characters (no surrogate pair corruption)
+  const emojiString = '🙏📱'.repeat(300); // 600 code points
+  const clamped = clampMessageChars(emojiString, MAX_MESSAGE_LENGTH);
+  assert.equal(countMessageChars(clamped), 500, 'Clamps emoji text to exact 500 Unicode characters');
+  assert.ok(!clamped.includes('\uFFFD'), 'Does not corrupt surrogate pairs');
+
+  const nepali = 'नमस्ते MTS LAB, मेरो फोनको डिस्प्ले फेर्नुछ।';
+  assert.equal(countMessageChars(nepali), Array.from(nepali).length, 'Counts Nepali Devanagari characters accurately');
+});
+
 

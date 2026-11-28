@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useParams } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useAuthStore } from './store/authStore';
@@ -103,6 +103,15 @@ function DirectRepairRedirect() {
   return <Navigate to={`/dashboard/repairs/${id || ''}`} replace />;
 }
 
+function PublicSiteLayout() {
+  return (
+    <>
+      <Outlet />
+      <WhatsAppChatWidget />
+    </>
+  );
+}
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -113,20 +122,24 @@ export default function App() {
           <div className="min-h-screen bg-background text-foreground font-sans antialiased transition-colors">
             <ErrorBoundary>
               <Routes>
-                {/* Public Routes */}
-                <Route path="/" element={<Home />} />
-                <Route path="/services" element={<Services />} />
-                <Route path="/services/:slug" element={<ServiceDetail />} />
+                {/* Public Routes — WhatsApp widget mounted strictly within public layout */}
+                <Route element={<PublicSiteLayout />}>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/services" element={<Services />} />
+                  <Route path="/services/:slug" element={<ServiceDetail />} />
+                  <Route path="/about" element={<About />} />
+                  <Route path="/track" element={<Tracking />} />
+                  <Route path="/shop" element={<Shop />} />
+                  <Route path="/contact" element={<Contact />} />
+                  <Route path="/terms" element={<Terms />} />
+                  <Route path="/privacy" element={<Privacy />} />
+                  <Route path="/login" element={<Login />} />
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
+                  <Route path="/reset-password" element={<ResetPassword />} />
+                  <Route path="*" element={<NotFound />} />
+                </Route>
+
                 <Route path="/price-finder" element={<Navigate to="/services" replace />} />
-                <Route path="/about" element={<About />} />
-                <Route path="/track" element={<Tracking />} />
-                <Route path="/shop" element={<Shop />} />
-                <Route path="/contact" element={<Contact />} />
-                <Route path="/terms" element={<Terms />} />
-                <Route path="/privacy" element={<Privacy />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/forgot-password" element={<ForgotPassword />} />
-                <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/pending-approval" element={<PendingApproval />} />
                 <Route path="/rejected-access" element={<RejectedAccess />} />
 
@@ -159,11 +172,8 @@ export default function App() {
                     </ProtectedRoute>
                   } 
                 />
-
-                <Route path="*" element={<NotFound />} />
               </Routes>
             </ErrorBoundary>
-            <WhatsAppChatWidget />
             <Toaster position="top-right" richColors />
           </div>
         </Router>

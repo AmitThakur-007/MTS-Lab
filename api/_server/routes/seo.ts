@@ -89,12 +89,14 @@ const FALLBACK_HTML_TEMPLATE = `<!doctype html>
 </html>`;
 
 function getHtmlTemplate(): string {
-  try {
-    const prodPath = path.join(process.cwd(), 'dist', 'index.html');
-    if (fs.existsSync(prodPath)) {
-      return fs.readFileSync(prodPath, 'utf8');
-    }
-  } catch (_) {}
+  if (process.env.NODE_ENV === 'production') {
+    try {
+      const prodPath = path.join(process.cwd(), 'dist', 'index.html');
+      if (fs.existsSync(prodPath)) {
+        return fs.readFileSync(prodPath, 'utf8');
+      }
+    } catch (_) {}
+  }
   try {
     const devPath = path.join(process.cwd(), 'index.html');
     if (fs.existsSync(devPath)) {
@@ -102,6 +104,21 @@ function getHtmlTemplate(): string {
     }
   } catch (_) {}
   return FALLBACK_HTML_TEMPLATE;
+}
+
+async function sendSeoHtml(req: Request, res: Response, statusCode: number, html: string) {
+  let output = html;
+  if (process.env.NODE_ENV !== 'production') {
+    const vite = req.app?.get?.('vite');
+    if (vite && typeof vite.transformIndexHtml === 'function') {
+      try {
+        output = await vite.transformIndexHtml(req.originalUrl || req.url, output);
+      } catch (e) {
+        console.warn('[SEO VITE TRANSFORM WARN]', e);
+      }
+    }
+  }
+  return res.status(statusCode).send(output);
 }
 
 interface PageMetaOptions {
@@ -395,7 +412,7 @@ router.get('/services', async (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1, max-image-preview:large');
     res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600');
-    return res.status(200).send(html);
+    return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error('[SEO /services ERROR]', err);
     return res.status(503).send('Authoritative repair service directory is temporarily unavailable.');
@@ -461,7 +478,7 @@ router.get('/services/:slug', async (req: Request, res: Response) => {
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      return res.status(404).send(notFoundHtml);
+      return await sendSeoHtml(req, res, 404, notFoundHtml);
     }
 
     const title = getServiceSeoTitle(service);
@@ -544,7 +561,7 @@ router.get('/services/:slug', async (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1, max-image-preview:large');
     res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600');
-    return res.status(200).send(html);
+    return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error(`[SEO /services/${reqSlug} ERROR]`, err);
     return res.status(503).send('Authoritative repair service details are temporarily unavailable.');
@@ -554,7 +571,7 @@ router.get('/services/:slug', async (req: Request, res: Response) => {
 // ==========================================
 // 4. ABOUT PAGE: GET /about
 // ==========================================
-router.get('/about', (req: Request, res: Response) => {
+router.get('/about', async (req: Request, res: Response) => {
   try {
     const seoConfig = STATIC_PAGES_SEO['/about'];
     const template = getHtmlTemplate();
@@ -584,7 +601,7 @@ router.get('/about', (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1, max-image-preview:large');
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
-    return res.status(200).send(html);
+    return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error('[SEO /about ERROR]', err);
     return res.status(500).send('Unable to render page');
@@ -594,7 +611,7 @@ router.get('/about', (req: Request, res: Response) => {
 // ==========================================
 // 5. CONTACT PAGE: GET /contact
 // ==========================================
-router.get('/contact', (req: Request, res: Response) => {
+router.get('/contact', async (req: Request, res: Response) => {
   try {
     const seoConfig = STATIC_PAGES_SEO['/contact'];
     const template = getHtmlTemplate();
@@ -628,7 +645,7 @@ router.get('/contact', (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1, max-image-preview:large');
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
-    return res.status(200).send(html);
+    return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error('[SEO /contact ERROR]', err);
     return res.status(500).send('Unable to render page');
@@ -638,7 +655,7 @@ router.get('/contact', (req: Request, res: Response) => {
 // ==========================================
 // 6. TRACKING PAGE: GET /track
 // ==========================================
-router.get('/track', (req: Request, res: Response) => {
+router.get('/track', async (req: Request, res: Response) => {
   try {
     const seoConfig = STATIC_PAGES_SEO['/track'];
     const template = getHtmlTemplate();
@@ -683,7 +700,7 @@ router.get('/track', (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Robots-Tag', hasCustomerQuery ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large');
     res.setHeader('Cache-Control', hasCustomerQuery ? 'no-store, max-age=0' : 'public, max-age=3600, s-maxage=3600');
-    return res.status(200).send(html);
+    return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error('[SEO /track ERROR]', err);
     return res.status(500).send('Unable to render tracking page');
