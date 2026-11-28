@@ -12,6 +12,7 @@ import {
   LucideIcon
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { normalizeRole, formatRoleLabel } from '@/lib/roles';
 
 export interface RoleTierInfo {
   tierNumber: number;
@@ -24,7 +25,7 @@ export interface RoleTierInfo {
 }
 
 export function getRoleTierDetails(role?: string): RoleTierInfo {
-  const r = (role || '').toUpperCase();
+  const r = normalizeRole(role);
   switch (r) {
     case 'SUPER_ADMIN':
       return {
@@ -117,11 +118,21 @@ export function getRoleTierDetails(role?: string): RoleTierInfo {
         icon: Package,
         description: 'Parts inventory, catalog stock and procurement tracking',
       };
+    case 'USER':
+      return {
+        tierNumber: 7,
+        tierName: 'Standard User',
+        roleLabel: 'User',
+        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+        dotClass: 'bg-emerald-500',
+        icon: User,
+        description: 'Authenticated MTS Lab dashboard user',
+      };
     default:
       return {
         tierNumber: 7,
         tierName: 'Staff Member',
-        roleLabel: (role || 'Staff').replace(/_/g, ' '),
+        roleLabel: formatRoleLabel(role),
         badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
         dotClass: 'bg-slate-400',
         icon: User,

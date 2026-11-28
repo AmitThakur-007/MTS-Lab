@@ -31,21 +31,15 @@ import SmsReports from './dashboard/SmsReports';
 import CustomerHub from './dashboard/CustomerHub';
 import CustomerProfile from './dashboard/CustomerProfile';
 import { useAuthStore } from '@/store/authStore';
+import { isTechnicianRole, isSuperAdminRole, normalizeRole } from '@/lib/roles';
 
 export default function Dashboard() {
   const { user } = useAuthStore();
 
-  const isTechnician = useMemo(() => {
-    return [
-      'TECHNICIAN',
-      'LEAD_TECHNICIAN',
-      'HEAD_TECHNICIAN',
-      'TECHNICAL_ASSISTANT'
-    ].includes(user?.role || '');
-  }, [user?.role]);
-
-  const isManager = user?.role === 'MANAGER';
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const normalizedRole = useMemo(() => normalizeRole(user?.role), [user?.role]);
+  const isTechnician = useMemo(() => isTechnicianRole(user?.role), [user?.role]);
+  const isManager = normalizedRole === 'MANAGER';
+  const isSuperAdmin = isSuperAdminRole(user?.role);
 
   // Compute default landing component based on authenticated role
   const defaultElement = useMemo(() => {
@@ -126,7 +120,6 @@ export default function Dashboard() {
               <Route path="access-requests" element={<SecuritySurveillance />} />
               <Route path="security-surveillance" element={<SecuritySurveillance />} />
               <Route path="security" element={<SecuritySurveillance />} />
-              <Route path="theme-controller" element={<ThemeController />} />
             </>
           )}
 

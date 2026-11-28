@@ -33,6 +33,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { api } from '@/services/api';
+import { formatRoleLabel, isSuperAdminRole } from '@/lib/roles';
 import { useAuthStore } from '@/store/authStore';
 import { toast } from 'sonner';
 import { motion } from 'motion/react';
@@ -332,7 +333,7 @@ export default function Settings() {
                       <h3 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">{user?.name}</h3>
                       <div className="flex items-center gap-2 mt-2">
                          <Badge className="bg-indigo-600 text-white font-black px-4 py-1 rounded-full text-[10px] tracking-widest shadow-lg shadow-indigo-100 dark:shadow-none">
-                            {user?.role.replace('_', ' ')}
+                            {formatRoleLabel(user?.role)}
                          </Badge>
                          <span className="text-slate-400 dark:text-slate-400 font-bold flex items-center gap-1.5 text-xs">
                            <MapPin className="h-3 w-3" /> {user?.address || 'Location Not Set'}
@@ -486,7 +487,7 @@ export default function Settings() {
                        <Shield className="h-10 w-10 opacity-70" />
                        <div>
                          <h4 className="text-xl font-black mb-2 tracking-tight">Access Clearance</h4>
-                         <p className="text-indigo-100/70 text-[10px] font-bold uppercase tracking-widest">Authorized for {user?.role.replace('_', ' ')} operations</p>
+                         <p className="text-indigo-100/70 text-[10px] font-bold uppercase tracking-widest">Authorized for {formatRoleLabel(user?.role)} operations</p>
                        </div>
                     </div>
                   </div>
@@ -600,7 +601,7 @@ export default function Settings() {
           </Card>
 
           {/* Super Admin Email Change Section (Exclusive to SUPER_ADMIN) */}
-          {user?.role === 'SUPER_ADMIN' && (
+          {isSuperAdminRole(user?.role) && (
             <Card className="rounded-[40px] border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden bg-white dark:bg-slate-900">
               <CardHeader className="p-10 pb-4">
                 <div className="flex items-center gap-5">

@@ -33,6 +33,7 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { api } from '@/services/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/lib/utils';
+import { normalizeRole, isTechnicianRole, hasAnyRole } from '@/lib/roles';
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -172,8 +173,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     }
   }, [selectedIndex]);
 
-  const userRole = user?.role || '';
-  const isTechnician = ['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT'].includes(userRole);
+  const userRole = normalizeRole(user?.role);
+  const isTechnician = isTechnicianRole(userRole);
 
   // Static Navigation Items filtered by user role
   const staticNavigationItems: CommandItem[] = useMemo(() => {
@@ -186,7 +187,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         icon: LayoutDashboard,
         action: () => navigate(isTechnician ? '/technician/overview' : '/dashboard'),
         keywords: ['home', 'stats', 'analytics', 'kpi'],
-        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'ACCOUNTANT'],
+        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT', 'ACCOUNTANT', 'INVENTORY_MANAGER', 'USER'],
       },
       {
         id: 'nav-repairs',
@@ -366,11 +367,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         icon: Settings,
         action: () => navigate('/dashboard/settings'),
         keywords: ['profile', 'password', 'theme', 'config'],
-        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'ACCOUNTANT', 'INVENTORY_MANAGER'],
+        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT', 'ACCOUNTANT', 'INVENTORY_MANAGER', 'USER'],
       },
     ];
 
-    return items.filter((item) => !item.roles || item.roles.includes(userRole));
+    return items.filter((item) => !item.roles || hasAnyRole(userRole, item.roles));
   }, [userRole, isTechnician, navigate]);
 
   // Static Quick Actions
@@ -423,8 +424,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
     const fetchAsyncData = async () => {
       try {
-        const canViewRepairs = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN'].includes(userRole);
-        const canViewCustomers = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(userRole);
+        const canViewRepairs = hasAnyRole(userRole, ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT']);
+        const canViewCustomers = hasAnyRole(userRole, ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']);
 
         const repairPromise = canViewRepairs
           ? api.get(`/repairs?search=${encodeURIComponent(q)}&limit=5`).catch(() => ({ data: [] }))

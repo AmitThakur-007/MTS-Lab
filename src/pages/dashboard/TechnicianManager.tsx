@@ -21,6 +21,7 @@ import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { isManagementRole } from '@/lib/roles';
 import { toast } from 'sonner';
 
 import {
@@ -90,8 +91,7 @@ export default function TechnicianManager() {
 
   // RBAC Access Guard: SUPER_ADMIN, ADMIN, MANAGER
   const isAuthorized = useMemo(() => {
-    const role = user?.role || '';
-    return ['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(role);
+    return isManagementRole(user?.role);
   }, [user?.role]);
 
   // Data States

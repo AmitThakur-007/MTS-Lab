@@ -122,7 +122,7 @@ test('7. Multi-role dashboard access preservation in ProtectedRoute', () => {
 
   // Customer role is routed to /track
   assert.ok(
-    content.includes("if (user.role === 'CUSTOMER')"),
+    content.includes("normalizeRole(user.role) === 'CUSTOMER'") || content.includes("if (user.role === 'CUSTOMER')"),
     'Customer role is redirected to public tracking'
   );
   assert.ok(
@@ -132,7 +132,10 @@ test('7. Multi-role dashboard access preservation in ProtectedRoute', () => {
 
   // Other staff roles (SUPER_ADMIN, ADMIN, MANAGER, LEAD_TECHNICIAN, TECHNICIAN, TECHNICAL_ASSISTANT, RECEPTIONIST, INVENTORY_MANAGER, ACCOUNTANT)
   // are retained and not unexpectedly logged out
-  assert.ok(content.includes('roles && !roles.includes(user.role)'), 'Role validation separates authorization from authentication');
+  assert.ok(
+    content.includes('roles && !hasAnyRole(user.role, roles)') || content.includes('roles && !roles.includes(user.role)'),
+    'Role validation separates authorization from authentication'
+  );
 });
 
 test('8. Login and ForgotPassword use generic placeholders without staff-specific emails', () => {

@@ -16,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { OverviewData } from './types';
+import { normalizeRole } from '@/lib/roles';
 
 interface OverviewHeaderProps {
   data: OverviewData;
@@ -25,7 +26,7 @@ interface OverviewHeaderProps {
 
 export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, onRefresh }) => {
   const navigate = useNavigate();
-  const role = data.role?.toUpperCase() || 'USER';
+  const role = normalizeRole(data.role) || 'USER';
 
   const getRoleBadgeStyle = (r: string) => {
     switch (r) {

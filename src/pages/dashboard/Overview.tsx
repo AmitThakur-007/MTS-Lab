@@ -16,6 +16,7 @@ import { OverviewLoadingSkeleton } from '@/components/dashboard/overview/Overvie
 import { OverviewErrorState } from '@/components/dashboard/overview/OverviewErrorState';
 
 import { useDashboardCache } from '@/store/dashboardCache';
+import { normalizeRole } from '@/lib/roles';
 
 export default function Overview() {
   const { user } = useAuthStore();
@@ -84,7 +85,7 @@ export default function Overview() {
     return null;
   }
 
-  const role = (data.role || user?.role || 'RECEPTIONIST').toUpperCase().replace(/\s+/g, '_');
+  const role = normalizeRole(data.role || user?.role || 'USER');
 
   const renderRoleDashboard = () => {
     switch (role) {
@@ -103,6 +104,7 @@ export default function Overview() {
       case 'ACCOUNTANT':
         return <AccountantOverview data={data} />;
       case 'CUSTOMER':
+      case 'USER':
         return <CustomerOverview data={data} />;
       case 'RECEPTIONIST':
       default:

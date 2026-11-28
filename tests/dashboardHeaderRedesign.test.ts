@@ -29,12 +29,12 @@ test('Dashboard Header Redesign — Minimal Header Without Role & Workspace Labe
     assert.doesNotMatch(layoutContent, /const RoleIcon/, 'Removes unused RoleIcon declaration');
   });
 
-  await t.test('2. Left header section keeps sidebar toggle button on both desktop and mobile', () => {
-    assert.match(leftHeaderContent, /onClick=\{toggleSidebarCollapse\}/, 'Desktop sidebar collapse/expand toggle sits in left header');
-    assert.match(leftHeaderContent, /PanelLeftOpen/, 'Renders PanelLeftOpen when collapsed');
-    assert.match(leftHeaderContent, /PanelLeftClose/, 'Renders PanelLeftClose when expanded');
+  await t.test('2. Left header section keeps mobile drawer toggle only without duplicating desktop sidebar toggle', () => {
+    assert.doesNotMatch(headerContent, /onClick=\{toggleSidebarCollapse\}/, 'Header must NOT render duplicate desktop collapse/expand toggle');
+    assert.doesNotMatch(headerContent, /PanelLeftOpen|PanelLeftClose/, 'Header must NOT duplicate aside collapse/expand icons');
     assert.match(leftHeaderContent, /onClick=\{\(\) => setIsSidebarOpen\(true\)\}/, 'Mobile navigation drawer toggle sits in left header');
     assert.match(leftHeaderContent, /aria-label="Open navigation menu"/, 'Mobile menu button has accessible aria-label');
+    assert.match(layoutContent, /<aside[\s\S]*onClick=\{toggleSidebarCollapse\}[\s\S]*<\/aside>/, 'Single desktop sidebar collapse/expand toggle lives inside <aside>');
   });
 
   await t.test('3. Right header section retains Quick Search, Help, Theme Toggle, Notifications, and User Profile Menu', () => {

@@ -530,10 +530,10 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
     const myAttendanceRate = myMonthRecords.length > 0 ? Math.round((myPresentCount / myMonthRecords.length) * 100) : 100;
 
     // ========================================================================
-    // CUSTOMER PORTAL OVERVIEW (For CUSTOMER Role)
+    // CUSTOMER / USER PORTAL OVERVIEW (For CUSTOMER & USER Roles)
     // ========================================================================
     let customerRepairs: any[] = [];
-    if (role === 'CUSTOMER') {
+    if (role === 'CUSTOMER' || role === 'USER') {
       customerRepairs = allRepairs.filter(
         (r) =>
           r.customerId === currentUser.id ||

@@ -1,8 +1,8 @@
 // api/_server/app.ts
 import express from "express";
 import cookieParser from "cookie-parser";
-import path10 from "path";
-import fs10 from "fs";
+import path11 from "path";
+import fs11 from "fs";
 
 // api/_server/routes/auth.ts
 import { Router } from "express";
@@ -272,6 +272,8 @@ async function authenticate(req, res, next) {
 import { v4 as uuidv4 } from "uuid";
 
 // api/_server/services/realtimeSync.ts
+var MAX_EVENT_BUFFER = 200;
+var recentEventsBuffer = [];
 var serverBroadcastChannel = null;
 var isChannelSubscribing = false;
 function getOrCreateServerChannel() {
@@ -292,6 +294,12 @@ function getOrCreateServerChannel() {
   }
   return serverBroadcastChannel;
 }
+function getRecentEvents(sinceTimestamp = 0) {
+  if (!sinceTimestamp || isNaN(sinceTimestamp)) {
+    return recentEventsBuffer.slice(-50);
+  }
+  return recentEventsBuffer.filter((e) => e.timestamp > sinceTimestamp);
+}
 async function broadcastServerChange(entityName, action, id, data) {
   const entityLower = entityName.toLowerCase();
   const payload = {
@@ -301,6 +309,10 @@ async function broadcastServerChange(entityName, action, id, data) {
     data,
     timestamp: Date.now()
   };
+  recentEventsBuffer.push(payload);
+  if (recentEventsBuffer.length > MAX_EVENT_BUFFER) {
+    recentEventsBuffer.shift();
+  }
   try {
     const channel = getOrCreateServerChannel();
     if (channel) {
@@ -1029,20 +1041,120 @@ router.post("/logout", async (req, res) => {
 router.get("/me", authenticate, async (req, res) => {
   return res.json({ user: req.user });
 });
+function maskEmailAddress(email) {
+  if (!email || typeof email !== "string") return "";
+  const parts = email.trim().split("@");
+  if (parts.length !== 2) return email;
+  const [local, domain] = parts;
+  if (local.length <= 2) {
+    return `${local[0] || "*"}***@${domain}`;
+  }
+  return `${local[0]}***${local[local.length - 1]}@${domain}`;
+}
+var INVALID_STAFF_EMAIL_MESSAGE = "Invalid email address. Please enter the email registered with your staff account.";
+var AUTHORIZED_STAFF_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT",
+  "RECEPTIONIST",
+  "INVENTORY_MANAGER",
+  "ACCOUNTANT"
+];
+var consumedResetTokens = /* @__PURE__ */ new Set();
+function markResetTokenConsumed(tokenId) {
+  if (consumedResetTokens.size > 1e4) {
+    consumedResetTokens.clear();
+  }
+  consumedResetTokens.add(tokenId);
+}
 router.post("/forgot-password", async (req, res) => {
   try {
     const { email } = req.body;
-    if (!email) {
-      return res.status(400).json({ error: "Email is required." });
+    if (!email || typeof email !== "string" || !email.trim()) {
+      return res.status(400).json({ error: "Please enter your email address." });
     }
     const normalizedEmail = email.toLowerCase().trim();
-    const { data: users } = await supabaseAdmin.from("User").select("*").eq("email", normalizedEmail).is("deletedAt", null).limit(1);
-    if (!users || users.length === 0) {
-      return res.json({ success: true, message: "If an account exists, a reset code has been sent." });
+    const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+    if (!emailRegex.test(normalizedEmail) || normalizedEmail.length > 254) {
+      return res.status(400).json({ error: "Please enter a valid email address." });
     }
-    const user = users[0];
-    const code = Math.floor(1e5 + Math.random() * 9e5).toString();
-    const codeHash = crypto.createHash("sha256").update(code).digest("hex");
+    const { data: users, error: dbErr } = await supabaseAdmin.from("User").select("id, email, name, role, accountStatus, isActive, deletedAt").ilike("email", normalizedEmail).is("deletedAt", null).limit(1);
+    if (dbErr) {
+      console.error("[FORGOT PASSWORD DB ERROR]", dbErr);
+    }
+    const user = users && users.length > 0 ? users[0] : null;
+    if (!user) {
+      await logAudit({
+        userEmail: normalizedEmail,
+        action: "PASSWORD_RESET_ATTEMPT_UNREGISTERED",
+        resource: "Auth",
+        status: "DENIED",
+        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        userAgent: req.headers["user-agent"] || null,
+        details: {
+          reason: "Email not registered in staff management database",
+          enteredEmail: normalizedEmail
+        }
+      });
+      return res.status(400).json({
+        error: INVALID_STAFF_EMAIL_MESSAGE
+      });
+    }
+    const userRole = user.role ? user.role.toUpperCase().replace(/\s+/g, "_").trim() : "";
+    const normalizedRole = userRole === "SUPERADMIN" ? "SUPER_ADMIN" : userRole === "HEAD_TECHNICIAN" || userRole === "LEADTECHNICIAN" ? "LEAD_TECHNICIAN" : userRole;
+    if (normalizedRole === "CUSTOMER" || !AUTHORIZED_STAFF_ROLES.includes(normalizedRole)) {
+      await logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        action: "PASSWORD_RESET_ATTEMPT_NON_STAFF",
+        resource: "Auth",
+        status: "DENIED",
+        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        userAgent: req.headers["user-agent"] || null,
+        details: {
+          reason: "Non-staff account attempted staff password recovery",
+          role: user.role
+        }
+      });
+      return res.status(400).json({
+        error: INVALID_STAFF_EMAIL_MESSAGE
+      });
+    }
+    if (user.deletedAt || user.isActive === false || user.accountStatus === "REJECTED" || user.accountStatus === "DISABLED" || user.accountStatus === "SUSPENDED" || user.accountStatus === "PENDING") {
+      await logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        action: "PASSWORD_RESET_ATTEMPT_INACTIVE_STAFF",
+        resource: "Auth",
+        status: "DENIED",
+        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        userAgent: req.headers["user-agent"] || null,
+        details: {
+          reason: "Staff account inactive, disabled, or pending",
+          accountStatus: user.accountStatus,
+          isActive: user.isActive
+        }
+      });
+      return res.status(403).json({
+        error: "Your staff account is currently inactive, suspended, or pending verification. Please contact the administrator."
+      });
+    }
+    const { data: recentOtps } = await supabaseAdmin.from("OTPVerification").select("createdAt").eq("userId", user.id).eq("purpose", "PASSWORD_RESET").order("createdAt", { ascending: false }).limit(1);
+    if (recentOtps && recentOtps.length > 0) {
+      const lastCreated = new Date(recentOtps[0].createdAt).getTime();
+      const elapsedMs = Date.now() - lastCreated;
+      if (elapsedMs < 30 * 1e3) {
+        return res.status(429).json({
+          error: "Please wait a moment before requesting another recovery code."
+        });
+      }
+    }
+    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "PASSWORD_RESET").eq("isUsed", false);
+    const secureCode = crypto.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto.createHash("sha256").update(secureCode).digest("hex");
     const otpId = uuidv42();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
@@ -1050,28 +1162,63 @@ router.post("/forgot-password", async (req, res) => {
         id: otpId,
         userId: user.id,
         email: user.email,
+        // Authoritative staff email retrieved strictly from database
         codeHash,
         purpose: "PASSWORD_RESET",
         expiresAt,
         isUsed: false,
+        attempts: 0,
         createdAt: (/* @__PURE__ */ new Date()).toISOString()
       }
     ]);
-    await sendEmail({
+    const emailResult = await sendEmail({
       to: user.email,
-      subject: "MTS Lab \u2014 Password Reset Code",
+      subject: "MTS Lab \u2014 Staff Password Recovery Code",
       html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
-          <h2 style="color: #2563eb;">Reset Your Password</h2>
-          <p>Hello <strong>${user.name}</strong>,</p>
-          <p>You requested a password reset for your MTS Lab account. Your verification code is:</p>
-          <div style="background-color: #f3f4f6; padding: 15px; text-align: center; border-radius: 6px; font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #1e293b;">
-            ${code}
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+          <div style="text-align: center; margin-bottom: 24px;">
+            <h2 style="color: #0f172a; margin: 0 0 6px 0; font-size: 22px; font-weight: 800;">MTS Lab Staff Portal</h2>
+            <p style="color: #64748b; margin: 0; font-size: 13px;">Security & Password Recovery Verification</p>
           </div>
-          <p style="color: #64748b; font-size: 14px; margin-top: 20px;">This code expires in 15 minutes. If you did not request this, please ignore this email.</p>
+          <p style="color: #334155; font-size: 14px; line-height: 1.6;">Hello <strong>${user.name || "MTS Team Member"}</strong>,</p>
+          <p style="color: #334155; font-size: 14px; line-height: 1.6;">A request was received to reset your staff account password. Use the verification code below to proceed:</p>
+          <div style="background-color: #f8fafc; border: 2px dashed #06b6d4; padding: 18px; text-align: center; border-radius: 10px; margin: 24px 0;">
+            <span style="font-family: 'SF Mono', Consolas, Monaco, monospace; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0891b2;">${secureCode}</span>
+          </div>
+          <p style="color: #64748b; font-size: 13px; line-height: 1.5; margin: 0 0 8px 0;">
+            This recovery code will expire in <strong>15 minutes</strong> and can only be used once. If you did not initiate this request, your account remains secure and no action is required.
+          </p>
+          <div style="border-top: 1px solid #e2e8f0; margin-top: 24px; padding-top: 16px; font-size: 11px; color: #94a3b8; text-align: center;">
+            MTS Lab &bull; Mobile Technology Station &bull; Authorized Personnel Only &bull; Kathmandu, Nepal
+          </div>
         </div>
-      `
+      `,
+      text: `MTS Lab Staff Password Recovery
+
+Your 6-digit verification code is: ${secureCode}
+This code expires in 15 minutes.
+
+If you did not request this, please disregard.`
     });
+    if (!emailResult) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otpId);
+      await logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        userRole: user.role,
+        action: "OTP_DELIVERY_FAILED",
+        resource: "Auth",
+        resourceId: otpId,
+        status: "FAILED",
+        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        userAgent: req.headers["user-agent"] || null,
+        details: { email: user.email, purpose: "PASSWORD_RESET", error: "Email service provider failed to deliver code" }
+      });
+      return res.status(502).json({
+        error: "Unable to deliver recovery email at this time. Please try again shortly or contact system support."
+      });
+    }
     await logAudit({
       userId: user.id,
       userEmail: user.email,
@@ -1083,12 +1230,13 @@ router.post("/forgot-password", async (req, res) => {
       status: "SUCCESS",
       ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
       userAgent: req.headers["user-agent"] || null,
-      details: { email: user.email, purpose: "PASSWORD_RESET" }
+      details: { email: user.email, purpose: "PASSWORD_RESET", emailDelivered: true }
     });
     return res.json({
       success: true,
-      message: "Password reset code sent to your email.",
-      resetId: otpId
+      message: "Recovery code has been sent to your registered staff email address.",
+      resetTicket: otpId,
+      emailMasked: maskEmailAddress(user.email)
     });
   } catch (err) {
     console.error("[FORGOT PASSWORD ERROR]", err);
@@ -1097,37 +1245,108 @@ router.post("/forgot-password", async (req, res) => {
 });
 router.post("/verify-otp", async (req, res) => {
   try {
-    const { email, code } = req.body;
-    if (!email || !code) {
-      return res.status(400).json({ error: "Email and OTP code are required." });
+    const { email, resetTicket, code } = req.body;
+    if (!code || typeof code !== "string") {
+      return res.status(400).json({ error: "Please enter your 6-digit recovery code." });
     }
-    const normalizedEmail = email.toLowerCase().trim();
-    const inputHash = crypto.createHash("sha256").update(String(code).trim()).digest("hex");
-    const { data: otps } = await supabaseAdmin.from("OTPVerification").select("*").eq("email", normalizedEmail).eq("purpose", "PASSWORD_RESET").eq("isUsed", false).order("createdAt", { ascending: false }).limit(1);
-    if (!otps || otps.length === 0) {
-      return res.status(400).json({ error: "Invalid or expired OTP code." });
+    const cleanCode = String(code).trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      return res.status(400).json({ error: "Please enter a valid 6-digit recovery code." });
+    }
+    const inputHash = crypto.createHash("sha256").update(cleanCode).digest("hex");
+    let query = supabaseAdmin.from("OTPVerification").select("*").eq("purpose", "PASSWORD_RESET");
+    if (resetTicket) {
+      query = query.eq("id", resetTicket);
+    } else if (email) {
+      query = query.ilike("email", String(email).toLowerCase().trim()).order("createdAt", { ascending: false });
+    } else {
+      return res.status(400).json({ error: "Session identifier or email is required." });
+    }
+    const { data: otps, error: otpErr } = await query.limit(1);
+    if (otpErr || !otps || otps.length === 0) {
+      return res.status(400).json({ error: "Invalid or expired recovery code." });
     }
     const otp = otps[0];
-    if (new Date(otp.expiresAt) < /* @__PURE__ */ new Date()) {
-      return res.status(400).json({ error: "OTP code has expired. Please request a new one." });
+    if (otp.isUsed) {
+      return res.status(400).json({ error: "This recovery code has already been used. Please request a new one." });
+    }
+    const currentAttempts = otp.attempts || 0;
+    if (currentAttempts >= 5) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+      return res.status(400).json({ error: "Maximum verification attempts exceeded. Please request a new recovery code." });
+    }
+    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+      await logAudit({
+        userId: otp.userId,
+        userEmail: otp.email,
+        action: "OTP_VERIFICATION_FAILED",
+        resource: "Auth",
+        resourceId: otp.id,
+        status: "FAILED",
+        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        userAgent: req.headers["user-agent"] || null,
+        details: { reason: "Recovery code expired", email: otp.email }
+      });
+      return res.status(400).json({ error: "Recovery code has expired. Please request a new one." });
     }
     if (otp.codeHash !== inputHash) {
-      return res.status(400).json({ error: "Incorrect OTP code." });
+      const updatedAttempts = currentAttempts + 1;
+      const willLock = updatedAttempts >= 5;
+      await supabaseAdmin.from("OTPVerification").update({
+        attempts: updatedAttempts,
+        ...willLock ? { isUsed: true } : {}
+      }).eq("id", otp.id);
+      await logAudit({
+        userId: otp.userId,
+        userEmail: otp.email,
+        action: "OTP_VERIFICATION_FAILED",
+        resource: "Auth",
+        resourceId: otp.id,
+        status: "FAILED",
+        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        userAgent: req.headers["user-agent"] || null,
+        details: { attemptNumber: updatedAttempts, reason: "Incorrect recovery code", email: otp.email }
+      });
+      if (willLock) {
+        return res.status(400).json({ error: "Maximum verification attempts exceeded. Please request a new recovery code." });
+      }
+      return res.status(400).json({ error: "Incorrect recovery code. Please check your email and try again." });
     }
-    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+    const resetTokenId = uuidv42();
+    await supabaseAdmin.from("OTPVerification").update({
+      isUsed: true,
+      attempts: currentAttempts + 1
+    }).eq("id", otp.id);
     const resetToken = jwt2.sign(
-      { userId: otp.userId, purpose: "RESET_PASSWORD" },
+      {
+        userId: otp.userId,
+        otpId: otp.id,
+        tokenId: resetTokenId,
+        purpose: "RESET_PASSWORD"
+      },
       config.jwtSecret,
       { expiresIn: "15m" }
     );
+    await logAudit({
+      userId: otp.userId,
+      userEmail: otp.email,
+      action: "OTP_VERIFICATION_SUCCESS",
+      resource: "Auth",
+      resourceId: otp.id,
+      status: "SUCCESS",
+      ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+      userAgent: req.headers["user-agent"] || null,
+      details: { email: otp.email, purpose: "PASSWORD_RESET" }
+    });
     return res.json({
       success: true,
       resetToken,
-      message: "OTP verified successfully. You may now set a new password."
+      message: "Recovery code verified successfully. You may now set your new password."
     });
   } catch (err) {
     console.error("[VERIFY OTP ERROR]", err);
-    return res.status(500).json({ error: "Failed to verify OTP." });
+    return res.status(500).json({ error: "Failed to verify recovery code." });
   }
 });
 router.post("/reset-password", async (req, res) => {
@@ -1136,24 +1355,40 @@ router.post("/reset-password", async (req, res) => {
     if (!resetToken || !newPassword) {
       return res.status(400).json({ error: "Reset token and new password are required." });
     }
-    if (newPassword.length < 6) {
-      return res.status(400).json({ error: "Password must be at least 6 characters long." });
+    if (typeof newPassword !== "string" || newPassword.length < 8) {
+      return res.status(400).json({ error: "Password must be at least 8 characters long." });
+    }
+    if (!/[0-9!@#$%^&*(),.?":{}|<>]/.test(newPassword)) {
+      return res.status(400).json({ error: "Password must include at least one number or special symbol." });
     }
     let decoded;
     try {
       decoded = jwt2.verify(resetToken, config.jwtSecret);
     } catch {
-      return res.status(400).json({ error: "Invalid or expired reset token." });
+      return res.status(400).json({ error: "Invalid or expired password reset token." });
     }
+    if (decoded.purpose !== "RESET_PASSWORD" || !decoded.userId || !decoded.tokenId) {
+      return res.status(400).json({ error: "Invalid password reset token purpose." });
+    }
+    if (consumedResetTokens.has(decoded.tokenId)) {
+      return res.status(400).json({ error: "This reset token has already been used. Please request a new recovery code." });
+    }
+    const { data: users, error: userErr } = await supabaseAdmin.from("User").select("id, email, name, role, supabaseUid, isActive, accountStatus").eq("id", decoded.userId).is("deletedAt", null).limit(1);
+    if (userErr || !users || users.length === 0) {
+      return res.status(404).json({ error: "User account not found or deactivated." });
+    }
+    const user = users[0];
     const passwordHash = await bcrypt.hash(newPassword, 10);
-    const { data: updatedUsers, error: updateErr } = await supabaseAdmin.from("User").update({
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const { error: updateErr } = await supabaseAdmin.from("User").update({
       password: passwordHash,
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    }).eq("id", decoded.userId).select("*");
-    if (updateErr || !updatedUsers || updatedUsers.length === 0) {
+      failedLoginAttempts: 0,
+      updatedAt: nowIso
+    }).eq("id", user.id);
+    if (updateErr) {
+      console.error("[RESET PASSWORD DB UPDATE ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update user password." });
     }
-    const user = updatedUsers[0];
     if (user.supabaseUid) {
       try {
         await supabaseAdmin.auth.admin.updateUserById(user.supabaseUid, {
@@ -1162,6 +1397,11 @@ router.post("/reset-password", async (req, res) => {
       } catch (_) {
       }
     }
+    try {
+      await supabaseAdmin.from("Session").delete().eq("userId", user.id);
+    } catch (_) {
+    }
+    markResetTokenConsumed(decoded.tokenId);
     await logAudit({
       userId: user.id,
       userEmail: user.email,
@@ -1173,9 +1413,12 @@ router.post("/reset-password", async (req, res) => {
       status: "SUCCESS",
       ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
       userAgent: req.headers["user-agent"] || null,
-      details: { email: user.email, method: "OTP_RESET" }
+      details: { email: user.email, method: "RECOVERY_CODE_RESET" }
     });
-    return res.json({ success: true, message: "Password updated successfully. Please log in with your new password." });
+    return res.json({
+      success: true,
+      message: "Password updated successfully. Please log in with your new password."
+    });
   } catch (err) {
     console.error("[RESET PASSWORD ERROR]", err);
     return res.status(500).json({ error: "Failed to reset password." });
@@ -2423,8 +2666,9 @@ function getNepalCalendarInfo(refDate = /* @__PURE__ */ new Date()) {
   const yesterdayDate = new Date(todayMidnightUtc - 24 * 60 * 60 * 1e3 + NPT_OFFSET_MS);
   const yesterdayNpt = `${yesterdayDate.getUTCFullYear()}-${pad(yesterdayDate.getUTCMonth() + 1)}-${pad(yesterdayDate.getUTCDate())}`;
   const dow = new Date(todayMidnightUtc + NPT_OFFSET_MS).getUTCDay();
-  const weekStartDate = new Date(todayMidnightUtc - dow * 24 * 60 * 60 * 1e3 + NPT_OFFSET_MS);
-  const weekEndDate = new Date(todayMidnightUtc + (6 - dow) * 24 * 60 * 60 * 1e3 + NPT_OFFSET_MS);
+  const daysSinceMonday = dow === 0 ? 6 : dow - 1;
+  const weekStartDate = new Date(todayMidnightUtc - daysSinceMonday * 24 * 60 * 60 * 1e3 + NPT_OFFSET_MS);
+  const weekEndDate = new Date(todayMidnightUtc + (6 - daysSinceMonday) * 24 * 60 * 60 * 1e3 + NPT_OFFSET_MS);
   const weekStartNpt = `${weekStartDate.getUTCFullYear()}-${pad(weekStartDate.getUTCMonth() + 1)}-${pad(weekStartDate.getUTCDate())}`;
   const weekEndNpt = `${weekEndDate.getUTCFullYear()}-${pad(weekEndDate.getUTCMonth() + 1)}-${pad(weekEndDate.getUTCDate())}`;
   const monthStartNpt = `${y}-${pad(m)}-01`;
@@ -2458,37 +2702,36 @@ function getNptIsoBoundsForPreset(preset, customStart, customEnd, refDate = /* @
     return Date.UTC(year, month - 1, day) - NPT_OFFSET_MS;
   };
   const todayMidnightUtc = nptMidnightToUtc(y, m, d);
-  const todayEndUtc = todayMidnightUtc + 24 * 60 * 60 * 1e3 - 1;
+  const tomorrowMidnightUtc = todayMidnightUtc + 24 * 60 * 60 * 1e3;
   if (preset === "TODAY") {
     return {
       startIso: new Date(todayMidnightUtc).toISOString(),
-      endIso: new Date(todayEndUtc).toISOString()
+      endIso: new Date(tomorrowMidnightUtc).toISOString()
     };
   }
   if (preset === "YESTERDAY") {
     const yesterdayMidnightUtc = todayMidnightUtc - 24 * 60 * 60 * 1e3;
-    const yesterdayEndUtc = yesterdayMidnightUtc + 24 * 60 * 60 * 1e3 - 1;
     return {
       startIso: new Date(yesterdayMidnightUtc).toISOString(),
-      endIso: new Date(yesterdayEndUtc).toISOString()
+      endIso: new Date(todayMidnightUtc).toISOString()
     };
   }
   if (preset === "THIS_WEEK") {
     const dow = new Date(todayMidnightUtc + NPT_OFFSET_MS).getUTCDay();
-    const weekStartUtc = todayMidnightUtc - dow * 24 * 60 * 60 * 1e3;
-    const weekEndUtc = weekStartUtc + 7 * 24 * 60 * 60 * 1e3 - 1;
+    const daysSinceMonday = dow === 0 ? 6 : dow - 1;
+    const weekStartUtc = todayMidnightUtc - daysSinceMonday * 24 * 60 * 60 * 1e3;
+    const nextWeekStartUtc = weekStartUtc + 7 * 24 * 60 * 60 * 1e3;
     return {
       startIso: new Date(weekStartUtc).toISOString(),
-      endIso: new Date(weekEndUtc).toISOString()
+      endIso: new Date(nextWeekStartUtc).toISOString()
     };
   }
   if (preset === "THIS_MONTH") {
     const monthStartUtc = nptMidnightToUtc(y, m, 1);
     const nextMonthStartUtc = nptMidnightToUtc(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, 1);
-    const monthEndUtc = nextMonthStartUtc - 1;
     return {
       startIso: new Date(monthStartUtc).toISOString(),
-      endIso: new Date(monthEndUtc).toISOString()
+      endIso: new Date(nextMonthStartUtc).toISOString()
     };
   }
   if (preset === "CUSTOM") {
@@ -2496,15 +2739,23 @@ function getNptIsoBoundsForPreset(preset, customStart, customEnd, refDate = /* @
     let startIso = null;
     let endIso = null;
     if (customStart) {
-      const [sy, sm, sd] = customStart.split("-").map(Number);
-      if (!isNaN(sy) && !isNaN(sm) && !isNaN(sd)) {
-        startIso = new Date(nptMidnightToUtc(sy, sm, sd)).toISOString();
+      if (customStart.includes("T")) {
+        startIso = new Date(customStart).toISOString();
+      } else {
+        const [sy, sm, sd] = customStart.split("-").map(Number);
+        if (!isNaN(sy) && !isNaN(sm) && !isNaN(sd)) {
+          startIso = new Date(nptMidnightToUtc(sy, sm, sd)).toISOString();
+        }
       }
     }
     if (customEnd) {
-      const [ey, em, ed] = customEnd.split("-").map(Number);
-      if (!isNaN(ey) && !isNaN(em) && !isNaN(ed)) {
-        endIso = new Date(nptMidnightToUtc(ey, em, ed) + 24 * 60 * 60 * 1e3 - 1).toISOString();
+      if (customEnd.includes("T")) {
+        endIso = new Date(customEnd).toISOString();
+      } else {
+        const [ey, em, ed] = customEnd.split("-").map(Number);
+        if (!isNaN(ey) && !isNaN(em) && !isNaN(ed)) {
+          endIso = new Date(nptMidnightToUtc(ey, em, ed) + 24 * 60 * 60 * 1e3).toISOString();
+        }
       }
     }
     return { startIso, endIso };
@@ -2523,18 +2774,7 @@ async function computeRepairDashboardStats(params) {
   } = params;
   const calInfo = getNepalCalendarInfo();
   const { startIso, endIso } = getNptIsoBoundsForPreset(preset, startDate, endDate);
-  let query = supabaseAdmin.from("Repair").select("id, status, priority, estimatedCost, totalCost, advancePaid, totalPaid, createdAt, technicianId, branchId");
-  const role = normalizeRole(userRole);
-  const isTechRole = ["TECHNICIAN", "LEAD_TECHNICIAN", "HEAD_TECHNICIAN", "TECHNICAL_ASSISTANT", "TECH"].includes(role);
-  if (role === "TECHNICIAN" || isTechRole && (!technicianId || technicianId === String(userId))) {
-    query = query.eq("technicianId", String(userId));
-  } else if (technicianId && technicianId !== "ALL") {
-    if (String(technicianId).toLowerCase() === "unassigned" || technicianId === "null") {
-      query = query.is("technicianId", null);
-    } else {
-      query = query.eq("technicianId", String(technicianId));
-    }
-  }
+  let query = supabaseAdmin.from("Repair").select("id, status, priority, estimatedCost, advancePaid, totalPaid, createdAt, updatedAt, technicianId, branchId, expectedCompletionDate");
   if (branchId && branchId !== "ALL") {
     query = query.eq("branchId", String(branchId));
   }
@@ -2542,32 +2782,73 @@ async function computeRepairDashboardStats(params) {
     query = query.gte("createdAt", startIso);
   }
   if (endIso) {
-    query = query.lte("createdAt", endIso);
+    query = query.lt("createdAt", endIso);
   }
   const { data: records, error } = await query;
   if (error) {
     throw error;
   }
-  let total = 0;
+  const allRecords = Array.isArray(records) ? records : [];
+  const PENDING_LIST = ["PENDING"];
+  const RECEIVED_LIST = ["RECEIVED"];
+  const IN_PROGRESS_LIST = ["IN_PROCESS", "IN_PROGRESS", "DIAGNOSING", "WAITING_FOR_PARTS", "TESTING", "REPAIRING"];
+  const REPAIRED_LIST = ["REPAIRED", "REPROBLEM_FIXED"];
+  const READY_LIST = ["READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY"];
+  const REPAIRED_OR_READY_LIST = ["REPAIRED", "READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY", "REPROBLEM_FIXED"];
+  const DELIVERED_LIST = ["DELIVERED", "COMPLETED"];
+  const RE_PROBLEM_LIST = ["RE_PROBLEM", "REPROBLEM"];
+  const CANNOT_REPAIR_LIST = ["CANNOT_REPAIR"];
+  const CANCELLED_LIST = ["CANCELLED"];
+  let totalRecords = 0;
+  let activeRepairs = 0;
   let pending = 0;
   let received = 0;
   let inProgress = 0;
   let repaired = 0;
+  let ready = 0;
   let delivered = 0;
   let reProblem = 0;
+  let cannotRepair = 0;
   let cancelled = 0;
+  let unassigned = 0;
+  let assigned = 0;
+  let urgentPriorityCount = 0;
+  let highPriorityCount = 0;
   let estimatedTotalSum = 0;
   let totalPaidSum = 0;
-  const PENDING_LIST = ["PENDING"];
-  const RECEIVED_LIST = ["RECEIVED"];
-  const IN_PROGRESS_LIST = ["IN_PROCESS", "IN_PROGRESS", "DIAGNOSING", "WAITING_FOR_PARTS", "TESTING", "REPAIRING"];
-  const REPAIRED_LIST = ["REPAIRED", "READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY"];
-  const DELIVERED_LIST = ["DELIVERED", "COMPLETED"];
-  const RE_PROBLEM_LIST = ["RE_PROBLEM", "REPROBLEM"];
-  const CANCELLED_LIST = ["CANCELLED", "CANNOT_REPAIR"];
-  for (const r of records || []) {
-    total++;
+  let pendingReceivables = 0;
+  const targetUserId = userId || (technicianId && technicianId !== "ALL" && technicianId !== "unassigned" ? technicianId : null);
+  let myAssignedTotal = 0;
+  let myActiveTotal = 0;
+  let myInProgress = 0;
+  let myWaitingParts = 0;
+  let myPending = 0;
+  let myRepaired = 0;
+  let myDelivered = 0;
+  let myUrgent = 0;
+  let myHigh = 0;
+  let myMedium = 0;
+  let myOverdue = 0;
+  let myReProblem = 0;
+  const nowMs = Date.now();
+  for (const r of allRecords) {
+    totalRecords++;
     const s = (r.status || "").toUpperCase().trim();
+    const p = (r.priority || "NORMAL").toUpperCase().trim();
+    const isDelivered = DELIVERED_LIST.includes(s);
+    const isCancelled = CANCELLED_LIST.includes(s);
+    const isCannotRepair = CANNOT_REPAIR_LIST.includes(s);
+    const isActive = !isDelivered && !isCancelled && !isCannotRepair;
+    if (isActive) {
+      activeRepairs++;
+      if (!r.technicianId) {
+        unassigned++;
+      } else {
+        assigned++;
+      }
+      if (p === "URGENT") urgentPriorityCount++;
+      if (p === "HIGH") highPriorityCount++;
+    }
     if (PENDING_LIST.includes(s)) {
       pending++;
     } else if (RECEIVED_LIST.includes(s)) {
@@ -2576,37 +2857,152 @@ async function computeRepairDashboardStats(params) {
       inProgress++;
     } else if (REPAIRED_LIST.includes(s)) {
       repaired++;
-    } else if (DELIVERED_LIST.includes(s)) {
+    } else if (READY_LIST.includes(s)) {
+      ready++;
+    } else if (isDelivered) {
       delivered++;
     } else if (RE_PROBLEM_LIST.includes(s)) {
       reProblem++;
-    } else if (CANCELLED_LIST.includes(s)) {
+    } else if (isCannotRepair) {
+      cannotRepair++;
+    } else if (isCancelled) {
       cancelled++;
     }
     const paid = Number(r.totalPaid) || Number(r.advancePaid) || 0;
-    const est = Number(r.estimatedCost) || Number(r.totalCost) || 0;
+    const est = Number(r.estimatedCost) || 0;
     totalPaidSum += isNaN(paid) ? 0 : paid;
     estimatedTotalSum += isNaN(est) ? 0 : est;
+    if (isActive && paid < est) {
+      pendingReceivables += est - paid;
+    }
+    if (targetUserId && String(r.technicianId) === String(targetUserId)) {
+      myAssignedTotal++;
+      if (isActive) {
+        myActiveTotal++;
+        if (IN_PROGRESS_LIST.includes(s)) myInProgress++;
+        if (s === "WAITING_FOR_PARTS") myWaitingParts++;
+        if (PENDING_LIST.includes(s) || RECEIVED_LIST.includes(s)) myPending++;
+        if (p === "URGENT") myUrgent++;
+        if (p === "HIGH") myHigh++;
+        if (p === "MEDIUM") myMedium++;
+        if (RE_PROBLEM_LIST.includes(s)) myReProblem++;
+        if (r.expectedCompletionDate) {
+          const dueMs = new Date(r.expectedCompletionDate).getTime();
+          if (!isNaN(dueMs) && dueMs < nowMs) {
+            myOverdue++;
+          }
+        }
+      }
+      if (REPAIRED_OR_READY_LIST.includes(s)) myRepaired++;
+      if (isDelivered) myDelivered++;
+    }
   }
+  let myCompletedToday = 0;
+  let myCompletedThisWeek = 0;
+  let myCompletedThisMonth = 0;
+  if (targetUserId) {
+    const completedRepairIds = allRecords.filter((r) => String(r.technicianId) === String(targetUserId) && (REPAIRED_OR_READY_LIST.includes((r.status || "").toUpperCase()) || DELIVERED_LIST.includes((r.status || "").toUpperCase()))).map((r) => r.id);
+    if (completedRepairIds.length > 0) {
+      try {
+        const { data: compLogs } = await supabaseAdmin.from("RepairLog").select("repairId, createdAt").in("repairId", completedRepairIds).in("status", ["REPAIRED", "READY_FOR_PICKUP", "REPROBLEM_FIXED"]).order("createdAt", { ascending: false });
+        const earliestCompMap = {};
+        if (Array.isArray(compLogs)) {
+          for (const l of compLogs) {
+            if (!earliestCompMap[l.repairId]) {
+              earliestCompMap[l.repairId] = l.createdAt;
+            }
+          }
+        }
+        const todayBounds = getNptIsoBoundsForPreset("TODAY");
+        const weekBounds = getNptIsoBoundsForPreset("THIS_WEEK");
+        const monthBounds = getNptIsoBoundsForPreset("THIS_MONTH");
+        const tStart = todayBounds.startIso ? new Date(todayBounds.startIso).getTime() : 0;
+        const tEnd = todayBounds.endIso ? new Date(todayBounds.endIso).getTime() : Infinity;
+        const wStart = weekBounds.startIso ? new Date(weekBounds.startIso).getTime() : 0;
+        const wEnd = weekBounds.endIso ? new Date(weekBounds.endIso).getTime() : Infinity;
+        const mStart = monthBounds.startIso ? new Date(monthBounds.startIso).getTime() : 0;
+        const mEnd = monthBounds.endIso ? new Date(monthBounds.endIso).getTime() : Infinity;
+        for (const repId of completedRepairIds) {
+          const repObj = allRecords.find((r) => r.id === repId);
+          const compDate = earliestCompMap[repId] || repObj?.updatedAt || repObj?.createdAt;
+          if (compDate) {
+            const cMs = new Date(compDate).getTime();
+            if (cMs >= tStart && cMs < tEnd) myCompletedToday++;
+            if (cMs >= wStart && cMs < wEnd) myCompletedThisWeek++;
+            if (cMs >= mStart && cMs < mEnd) myCompletedThisMonth++;
+          }
+        }
+      } catch (logErr) {
+        console.warn("[TECH COMPLETED STATS WARN]", logErr);
+      }
+    }
+  }
+  const systemMetrics = {
+    total: totalRecords,
+    totalRecords,
+    totalRepairs: totalRecords,
+    activeTotal: activeRepairs,
+    activeRepairs,
+    pending,
+    received,
+    pendingRepairs: pending + received,
+    inProgress,
+    inProgressRepairs: inProgress,
+    repaired,
+    ready,
+    readyForPickup: ready,
+    readyForPickupRepairs: ready,
+    repairedOrReady: repaired + ready,
+    delivered,
+    completed: delivered,
+    completedRepairs: delivered,
+    reProblem,
+    reproblem: reProblem,
+    cannotRepair,
+    cannotRepairCount: cannotRepair,
+    cancelled,
+    cancelledCount: cancelled,
+    unassigned,
+    unassignedRepairs: unassigned,
+    assigned,
+    urgentPriorityCount,
+    highPriorityCount,
+    estimatedTotalSum,
+    totalPaidSum,
+    totalRevenue: totalPaidSum,
+    pendingReceivables
+  };
+  const userAssignedMetrics = {
+    assignedTotal: myAssignedTotal,
+    activeTotal: myActiveTotal,
+    inProgress: myInProgress,
+    waitingParts: myWaitingParts,
+    pending: myPending,
+    repaired: myRepaired,
+    delivered: myDelivered,
+    completed: myRepaired + myDelivered,
+    completedTotal: myRepaired + myDelivered,
+    urgent: myUrgent,
+    high: myHigh,
+    medium: myMedium,
+    priorityTotal: myUrgent + myHigh + myMedium,
+    overdue: myOverdue,
+    overdueCount: myOverdue,
+    completedToday: myCompletedToday,
+    completedThisWeek: myCompletedThisWeek,
+    completedThisMonth: myCompletedThisMonth,
+    reProblem: myReProblem
+  };
   return {
     preset,
     startIso,
     endIso,
     calendar: calInfo,
-    metrics: {
-      total: Math.max(0, total - cancelled),
-      activeTotal: Math.max(0, total - cancelled),
-      totalRecords: total,
-      pending,
-      received,
-      inProgress,
-      repaired,
-      delivered,
-      reProblem,
-      cancelled,
-      estimatedTotalSum,
-      totalPaidSum
-    }
+    metrics: systemMetrics,
+    system: systemMetrics,
+    userAssigned: userAssignedMetrics,
+    myBench: userAssignedMetrics,
+    ...systemMetrics
   };
 }
 
@@ -2614,6 +3010,192 @@ async function computeRepairDashboardStats(params) {
 import fs from "fs";
 import path from "path";
 import { v4 as uuidv46 } from "uuid";
+var GSM_7_BASIC = /* @__PURE__ */ new Set([
+  "@",
+  "\xA3",
+  "$",
+  "\xA5",
+  "\xE8",
+  "\xE9",
+  "\xF9",
+  "\xEC",
+  "\xF2",
+  "\xC7",
+  "\n",
+  "\xD8",
+  "\xF8",
+  "\r",
+  "\xC5",
+  "\xE5",
+  "\u0394",
+  "_",
+  "\u03A6",
+  "\u0393",
+  "\u039B",
+  "\u03A9",
+  "\u03A0",
+  "\u03A8",
+  "\u03A3",
+  "\u0398",
+  "\u039E",
+  "\xC6",
+  "\xE6",
+  "\xDF",
+  "\xC9",
+  " ",
+  "!",
+  '"',
+  "#",
+  "\xA4",
+  "%",
+  "&",
+  "'",
+  "(",
+  ")",
+  "*",
+  "+",
+  ",",
+  "-",
+  ".",
+  "/",
+  "0",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  ":",
+  ";",
+  "<",
+  "=",
+  ">",
+  "?",
+  "\xA1",
+  "A",
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "H",
+  "I",
+  "J",
+  "K",
+  "L",
+  "M",
+  "N",
+  "O",
+  "P",
+  "Q",
+  "R",
+  "S",
+  "T",
+  "U",
+  "V",
+  "W",
+  "X",
+  "Y",
+  "Z",
+  "\xC4",
+  "\xD6",
+  "\xD1",
+  "\xDC",
+  "\xA7",
+  "\xBF",
+  "a",
+  "b",
+  "c",
+  "d",
+  "e",
+  "f",
+  "g",
+  "h",
+  "i",
+  "j",
+  "k",
+  "l",
+  "m",
+  "n",
+  "o",
+  "p",
+  "q",
+  "r",
+  "s",
+  "t",
+  "u",
+  "v",
+  "w",
+  "x",
+  "y",
+  "z",
+  "\xE4",
+  "\xF6",
+  "\xF1",
+  "\xFC",
+  "\xE0"
+]);
+var GSM_7_EXTENDED = /* @__PURE__ */ new Set([
+  "\f",
+  "^",
+  "{",
+  "}",
+  "\\",
+  "[",
+  "~",
+  "]",
+  "|",
+  "\u20AC"
+]);
+function analyzeSmsEncodingServer(text) {
+  if (!text) {
+    return {
+      encoding: "GSM_7",
+      charCount: 0,
+      septetCount: 0,
+      unitsUsed: 0,
+      segmentCount: 1,
+      maxUnitsSingleSegment: 160,
+      isSingleSegment: true
+    };
+  }
+  let isGsm = true;
+  let septetCount = 0;
+  for (const char of text) {
+    if (GSM_7_BASIC.has(char)) {
+      septetCount += 1;
+    } else if (GSM_7_EXTENDED.has(char)) {
+      septetCount += 2;
+    } else {
+      isGsm = false;
+    }
+  }
+  const charCount = text.length;
+  if (isGsm) {
+    return {
+      encoding: "GSM_7",
+      charCount,
+      septetCount,
+      unitsUsed: septetCount,
+      segmentCount: septetCount === 0 ? 1 : Math.ceil(septetCount / 160),
+      maxUnitsSingleSegment: 160,
+      isSingleSegment: septetCount <= 160
+    };
+  }
+  return {
+    encoding: "UNICODE",
+    charCount,
+    septetCount: charCount,
+    unitsUsed: charCount,
+    segmentCount: charCount === 0 ? 1 : Math.ceil(charCount / 70),
+    maxUnitsSingleSegment: 70,
+    isSingleSegment: charCount <= 70
+  };
+}
 var DATA_DIR = path.join(process.cwd(), "data");
 var SMS_FILE = path.join(DATA_DIR, "sms_notifications.json");
 if (!fs.existsSync(DATA_DIR)) {
@@ -2625,6 +3207,7 @@ if (!fs.existsSync(DATA_DIR)) {
 }
 var smsCache = /* @__PURE__ */ new Map();
 var isInitialized = false;
+var isSyncingPromise = null;
 function loadLocalFile() {
   try {
     if (fs.existsSync(SMS_FILE)) {
@@ -2649,16 +3232,214 @@ function saveLocalFile(data) {
     console.warn(`[SMS LOCAL WRITE WARN: ${SMS_FILE}]`, err?.message || err);
   }
 }
+function safeJsonParse2(val) {
+  if (!val) return null;
+  if (typeof val === "object") return val;
+  try {
+    return JSON.parse(val);
+  } catch {
+    return null;
+  }
+}
+function isStatusSent(status) {
+  if (!status) return false;
+  const s = status.toUpperCase().trim();
+  return [
+    "STAFF_CONFIRMED_SENT",
+    "SENT",
+    "PROVIDER_ACCEPTED",
+    "DELIVERED",
+    "READ",
+    "CARRIER_CONFIRMED_DELIVERED"
+  ].includes(s);
+}
+function isStatusStaffConfirmed(status) {
+  if (!status) return false;
+  const s = status.toUpperCase().trim();
+  return ["STAFF_CONFIRMED_SENT", "SENT"].includes(s);
+}
+function isStatusDelivered(status) {
+  if (!status) return false;
+  const s = status.toUpperCase().trim();
+  return ["DELIVERED", "CARRIER_CONFIRMED_DELIVERED"].includes(s);
+}
+function isStatusPending(status) {
+  if (!status) return false;
+  const s = status.toUpperCase().trim();
+  return [
+    "DRAFT",
+    "PREPARED",
+    "OPENED",
+    "PENDING_CONFIRMATION",
+    "READY_TO_SEND",
+    "INITIATED"
+  ].includes(s);
+}
+function isStatusFailed(status) {
+  if (!status) return false;
+  const s = status.toUpperCase().trim();
+  return s === "FAILED";
+}
+function isStatusNotSent(status) {
+  if (!status) return false;
+  const s = status.toUpperCase().trim();
+  return ["NOT_SENT", "CANCELLED"].includes(s);
+}
+function getNptDateKey(isoDateString) {
+  if (!isoDateString) return "Unknown";
+  try {
+    const d = new Date(isoDateString);
+    if (isNaN(d.getTime())) return String(isoDateString).substring(0, 10);
+    const formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kathmandu",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    });
+    return formatter.format(d);
+  } catch {
+    return String(isoDateString).substring(0, 10);
+  }
+}
+async function syncSmsStorageFromDatabase() {
+  if (isSyncingPromise) {
+    return isSyncingPromise;
+  }
+  isSyncingPromise = (async () => {
+    try {
+      const localItems = loadLocalFile();
+      for (const item of localItems) {
+        if (item.id) {
+          smsCache.set(item.id, item);
+        }
+      }
+      const { data: dbNotifications, error: dbError } = await supabaseAdmin.from("Notification").select("*").in("type", ["CUSTOMER_SMS", "CUSTOMER_WHATSAPP"]).order("createdAt", { ascending: false });
+      if (!dbError && Array.isArray(dbNotifications)) {
+        for (const row of dbNotifications) {
+          const meta = safeJsonParse2(row.metadata) || {};
+          const status = row.priority || meta.status || "STAFF_CONFIRMED_SENT";
+          const channel = meta.channel || (row.type === "CUSTOMER_WHATSAPP" ? "WHATSAPP" : "WINDOWS_PHONE_LINK");
+          const record = {
+            id: row.id,
+            repairId: row.repairId || meta.repairId || "",
+            repairNumber: row.repairNumber || meta.repairNumber || "",
+            customerId: row.userId?.startsWith("customer:") ? null : row.userId || meta.customerId || null,
+            customerName: meta.customerName || "Customer",
+            customerPhoneRaw: meta.customerPhoneRaw || meta.phone || "",
+            customerPhoneNormalized: meta.customerPhoneNormalized || meta.phone || "",
+            customerPhoneInternational: meta.customerPhoneInternational || (meta.phone ? `+977${meta.phone}` : ""),
+            deviceModel: meta.deviceModel || "Device",
+            deviceBrand: meta.deviceBrand || null,
+            messageType: meta.messageType || (channel === "WHATSAPP" ? "REPAIR_COMPLETED_WHATSAPP" : "REPAIR_COMPLETED_SMS"),
+            messageContent: row.message || meta.messageContent || "",
+            characterCount: meta.characterCount || (row.message ? row.message.length : 0),
+            encodingType: meta.encodingType || "GSM_7",
+            segmentCount: meta.segmentCount || 1,
+            status,
+            channel,
+            senderStaffId: row.senderId || meta.senderStaffId || "system",
+            senderStaffName: row.senderName || meta.senderStaffName || "Staff Member",
+            senderStaffRole: meta.senderStaffRole || "STAFF",
+            failureReason: meta.failureReason || null,
+            retryCount: meta.retryCount || 0,
+            notes: meta.notes || null,
+            initiatedAt: meta.initiatedAt || row.createdAt,
+            openedAt: meta.openedAt || null,
+            sentAt: meta.sentAt || (isStatusSent(status) ? row.createdAt : null),
+            confirmedAt: meta.confirmedAt || (isStatusSent(status) ? row.createdAt : null),
+            failedAt: meta.failedAt || (status === "FAILED" ? row.createdAt : null),
+            createdAt: row.createdAt,
+            updatedAt: row.createdAt
+          };
+          smsCache.set(record.id, record);
+        }
+      }
+      try {
+        const { data: auditRows, error: auditErr } = await supabaseAdmin.from("AuditLog").select("*").eq("action", "SMS_NOTIFICATION_CONFIRMED_SENT").order("createdAt", { ascending: false });
+        if (!auditErr && Array.isArray(auditRows)) {
+          for (const a of auditRows) {
+            const details = safeJsonParse2(a.details) || {};
+            const existingId = details.notificationId || a.id;
+            if (!smsCache.has(existingId)) {
+              const isWa = details.channel === "WHATSAPP";
+              const normPhone = details.phone || "";
+              const rec = {
+                id: existingId,
+                repairId: a.resourceId || details.repairId || "",
+                repairNumber: details.repairNumber || "",
+                customerId: details.customerId || null,
+                customerName: details.customerName || "Customer",
+                customerPhoneRaw: normPhone,
+                customerPhoneNormalized: normPhone,
+                customerPhoneInternational: normPhone ? `+977${normPhone}` : "",
+                deviceModel: details.deviceModel || "Device",
+                deviceBrand: null,
+                messageType: isWa ? "REPAIR_COMPLETED_WHATSAPP" : "REPAIR_COMPLETED_SMS",
+                messageContent: details.messageContent || `Customer notification confirmed sent via ${details.channel || "SMS"}`,
+                characterCount: (details.messageContent || "").length || 80,
+                encodingType: "GSM_7",
+                segmentCount: 1,
+                status: "STAFF_CONFIRMED_SENT",
+                channel: isWa ? "WHATSAPP" : details.channel || "WINDOWS_PHONE_LINK",
+                senderStaffId: a.userId || details.confirmedByStaffId || "staff",
+                senderStaffName: details.confirmedByStaffName || "Staff Member",
+                senderStaffRole: details.confirmedByStaffRole || "STAFF",
+                initiatedAt: a.createdAt,
+                openedAt: a.createdAt,
+                sentAt: details.confirmedAt || a.createdAt,
+                confirmedAt: details.confirmedAt || a.createdAt,
+                createdAt: a.createdAt,
+                updatedAt: a.createdAt
+              };
+              smsCache.set(existingId, rec);
+              await supabaseAdmin.from("Notification").upsert({
+                id: rec.id,
+                userId: rec.customerId || rec.senderStaffId || `customer:${rec.customerPhoneNormalized}`,
+                title: rec.channel === "WHATSAPP" ? `WhatsApp Notification - Repair #${rec.repairNumber}` : `SMS Notification - Repair #${rec.repairNumber}`,
+                message: rec.messageContent,
+                type: rec.channel === "WHATSAPP" ? "CUSTOMER_WHATSAPP" : "CUSTOMER_SMS",
+                repairId: rec.repairId || null,
+                repairNumber: rec.repairNumber || null,
+                senderId: rec.senderStaffId,
+                senderName: rec.senderStaffName,
+                priority: "STAFF_CONFIRMED_SENT",
+                isRead: true,
+                metadata: JSON.stringify(rec),
+                createdAt: rec.createdAt
+              });
+            }
+          }
+        }
+      } catch (auditFetchErr) {
+        console.warn("[SMS AUDIT RECOVERY WARN]", auditFetchErr);
+      }
+      saveLocalFile(Array.from(smsCache.values()));
+      isInitialized = true;
+    } catch (err) {
+      console.error("[SMS STORAGE SYNC ERROR]", err);
+    } finally {
+      isSyncingPromise = null;
+    }
+  })();
+  return isSyncingPromise;
+}
 function initializeSmsStorage() {
   if (isInitialized) return;
   const localItems = loadLocalFile();
-  smsCache.clear();
   for (const item of localItems) {
     if (item.id) {
       smsCache.set(item.id, item);
     }
   }
   isInitialized = true;
+  syncSmsStorageFromDatabase().catch((e) => console.warn("[ASYNC DB SYNC WARN]", e));
+}
+async function ensureSmsStorageSynced(forceRefresh = false) {
+  initializeSmsStorage();
+  if (!forceRefresh && isInitialized && !isSyncingPromise && smsCache.size > 0) {
+    return;
+  }
+  return syncSmsStorageFromDatabase();
 }
 function validateAndNormalizeNepalPhone(rawPhone) {
   if (!rawPhone || typeof rawPhone !== "string" || !rawPhone.trim()) {
@@ -2666,14 +3447,13 @@ function validateAndNormalizeNepalPhone(rawPhone) {
       isValid: false,
       normalized: "",
       international: "",
+      whatsappPhone: "",
       displayFormatted: "",
       error: "Customer phone number is missing. Please update the customer information before sending SMS."
     };
   }
   let cleaned = rawPhone.replace(/\D/g, "");
-  if (cleaned.startsWith("977") && cleaned.length >= 13) {
-    cleaned = cleaned.substring(3);
-  } else if (cleaned.startsWith("977") && cleaned.length === 12) {
+  if (cleaned.startsWith("977") && cleaned.length >= 12) {
     cleaned = cleaned.substring(3);
   }
   if (cleaned.startsWith("0") && cleaned.length === 11) {
@@ -2685,15 +3465,17 @@ function validateAndNormalizeNepalPhone(rawPhone) {
       isValid: false,
       normalized: cleaned,
       international: "",
+      whatsappPhone: "",
       displayFormatted: rawPhone.trim(),
-      error: "Invalid customer phone number. Please update the customer information before sending SMS."
+      error: "Invalid customer phone number. Must be a 10-digit Nepal mobile starting with 98, 97, or 96."
     };
   }
   return {
     isValid: true,
     normalized: cleaned,
     international: `+977${cleaned}`,
-    displayFormatted: `+977 ${cleaned.substring(0, 2)}-${cleaned.substring(2, 6)}-${cleaned.substring(6)}`
+    whatsappPhone: `977${cleaned}`,
+    displayFormatted: `+977 ${cleaned.substring(0, 4)}-${cleaned.substring(4)}`
   };
 }
 function generateRepairCompletedSmsMessage(params) {
@@ -2714,74 +3496,186 @@ function generateRepairCompletedSmsMessage(params) {
   }
   return msg;
 }
+function generateRepairedDeviceSmsMessage(repairNumber) {
+  const cleanNumber = (repairNumber || "N/A").trim();
+  return `Dear Customer, your device (Repair No: ${cleanNumber}) is repaired and ready for collection. Track: https://www.mobiletechnologystation.com.np/track - MTS Lab`;
+}
+function generateReceivedDeviceSmsMessage(repairNumber) {
+  const cleanNumber = (repairNumber || "N/A").trim();
+  return `Dear Customer, your device has been received by MTS Lab. Repair No: ${cleanNumber}. Track: https://www.mobiletechnologystation.com.np/track - MTS Lab`;
+}
 async function recordSmsNotification(data) {
   initializeSmsStorage();
-  if (data.messageContent && data.messageContent.length > 160) {
-    throw new Error("Message must not exceed 160 characters. Exactly one SMS is permitted per send action.");
+  const msg = data.messageContent || "";
+  const encodingInfo = analyzeSmsEncodingServer(msg);
+  if (msg && !encodingInfo.isSingleSegment) {
+    throw new Error(
+      `Message exceeds single-segment limit (${encodingInfo.unitsUsed}/${encodingInfo.maxUnitsSingleSegment} ${encodingInfo.encoding}). Please shorten the message.`
+    );
   }
   const id = uuidv46();
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const record = {
     ...data,
     id,
+    characterCount: msg.length,
+    encodingType: encodingInfo.encoding,
+    segmentCount: encodingInfo.segmentCount,
     createdAt: now,
     updatedAt: now
   };
+  const isWhatsApp = record.channel === "WHATSAPP";
+  const dbUserId = record.customerId || record.senderStaffId || `customer:${record.customerPhoneNormalized}`;
+  const dbTitle = isWhatsApp ? `WhatsApp Notification - Repair #${record.repairNumber || "N/A"}` : `SMS Notification - Repair #${record.repairNumber || "N/A"}`;
+  const { error: dbError } = await supabaseAdmin.from("Notification").upsert({
+    id: record.id,
+    userId: dbUserId,
+    title: dbTitle,
+    message: record.messageContent,
+    type: isWhatsApp ? "CUSTOMER_WHATSAPP" : "CUSTOMER_SMS",
+    repairId: record.repairId || null,
+    repairNumber: record.repairNumber || null,
+    senderId: record.senderStaffId || null,
+    senderName: record.senderStaffName || null,
+    priority: record.status,
+    isRead: isStatusSent(record.status),
+    metadata: JSON.stringify(record),
+    createdAt: record.createdAt
+  });
+  if (dbError) {
+    console.error("[SMS DATABASE RECORD ERROR]", dbError);
+    throw new Error(`Failed to permanently save notification to database: ${dbError.message}`);
+  }
   smsCache.set(id, record);
   saveLocalFile(Array.from(smsCache.values()));
-  try {
-    await supabaseAdmin.from("SmsNotification").insert([
-      {
-        id: record.id,
-        repairId: record.repairId,
-        repairNumber: record.repairNumber,
-        customerId: record.customerId || null,
-        customerName: record.customerName,
-        customerPhone: record.customerPhoneNormalized,
-        messageContent: record.messageContent,
-        status: record.status,
-        channel: record.channel,
-        senderStaffId: record.senderStaffId,
-        senderStaffName: record.senderStaffName,
-        senderStaffRole: record.senderStaffRole,
-        notes: record.notes || null,
-        initiatedAt: record.initiatedAt,
-        sentAt: record.sentAt || null,
-        createdAt: record.createdAt
-      }
-    ]);
-  } catch (dbErr) {
-  }
   await broadcastServerChange("SmsNotification", "CREATE", id, record);
   return record;
 }
 async function updateSmsNotification(id, updates) {
   initializeSmsStorage();
-  if (updates.messageContent && updates.messageContent.length > 160) {
-    throw new Error("Message must not exceed 160 characters. Exactly one SMS is permitted per send action.");
+  let existing = smsCache.get(id);
+  if (!existing) {
+    const { data: dbRow, error } = await supabaseAdmin.from("Notification").select("*").eq("id", id).single();
+    if (!error && dbRow) {
+      const meta = safeJsonParse2(dbRow.metadata) || {};
+      existing = {
+        id: dbRow.id,
+        repairId: dbRow.repairId || meta.repairId || "",
+        repairNumber: dbRow.repairNumber || meta.repairNumber || "",
+        customerId: dbRow.userId?.startsWith("customer:") ? null : dbRow.userId || meta.customerId || null,
+        customerName: meta.customerName || "Customer",
+        customerPhoneRaw: meta.customerPhoneRaw || meta.phone || "",
+        customerPhoneNormalized: meta.customerPhoneNormalized || meta.phone || "",
+        customerPhoneInternational: meta.customerPhoneInternational || "",
+        deviceModel: meta.deviceModel || "Device",
+        deviceBrand: meta.deviceBrand || null,
+        messageType: meta.messageType || (dbRow.type === "CUSTOMER_WHATSAPP" ? "REPAIR_COMPLETED_WHATSAPP" : "REPAIR_COMPLETED_SMS"),
+        messageContent: dbRow.message || meta.messageContent || "",
+        characterCount: meta.characterCount || (dbRow.message ? dbRow.message.length : 0),
+        encodingType: meta.encodingType || "GSM_7",
+        segmentCount: meta.segmentCount || 1,
+        status: dbRow.priority || meta.status || "STAFF_CONFIRMED_SENT",
+        channel: meta.channel || (dbRow.type === "CUSTOMER_WHATSAPP" ? "WHATSAPP" : "WINDOWS_PHONE_LINK"),
+        senderStaffId: dbRow.senderId || meta.senderStaffId || "staff",
+        senderStaffName: dbRow.senderName || meta.senderStaffName || "Staff Member",
+        senderStaffRole: meta.senderStaffRole || "STAFF",
+        failureReason: meta.failureReason || null,
+        retryCount: meta.retryCount || 0,
+        notes: meta.notes || null,
+        initiatedAt: meta.initiatedAt || dbRow.createdAt,
+        openedAt: meta.openedAt || null,
+        sentAt: meta.sentAt || null,
+        confirmedAt: meta.confirmedAt || null,
+        failedAt: meta.failedAt || null,
+        createdAt: dbRow.createdAt,
+        updatedAt: dbRow.createdAt
+      };
+      smsCache.set(id, existing);
+    }
   }
-  const existing = smsCache.get(id);
   if (!existing) return null;
+  if (updates.messageContent !== void 0) {
+    const encodingInfo = analyzeSmsEncodingServer(updates.messageContent);
+    if (updates.messageContent && !encodingInfo.isSingleSegment) {
+      throw new Error(
+        `Message exceeds single-segment limit (${encodingInfo.unitsUsed}/${encodingInfo.maxUnitsSingleSegment} ${encodingInfo.encoding}).`
+      );
+    }
+    updates.characterCount = updates.messageContent.length;
+    updates.encodingType = encodingInfo.encoding;
+    updates.segmentCount = encodingInfo.segmentCount;
+  }
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const updated = {
     ...existing,
     ...updates,
     updatedAt: now
   };
+  const isWhatsApp = updated.channel === "WHATSAPP";
+  const dbUserId = updated.customerId || updated.senderStaffId || `customer:${updated.customerPhoneNormalized}`;
+  const dbTitle = isWhatsApp ? `WhatsApp Notification - Repair #${updated.repairNumber || "N/A"}` : `SMS Notification - Repair #${updated.repairNumber || "N/A"}`;
+  const { error: dbUpdateError } = await supabaseAdmin.from("Notification").upsert({
+    id: updated.id,
+    userId: dbUserId,
+    title: dbTitle,
+    message: updated.messageContent,
+    type: isWhatsApp ? "CUSTOMER_WHATSAPP" : "CUSTOMER_SMS",
+    repairId: updated.repairId || null,
+    repairNumber: updated.repairNumber || null,
+    senderId: updated.senderStaffId || null,
+    senderName: updated.senderStaffName || null,
+    priority: updated.status,
+    isRead: isStatusSent(updated.status),
+    metadata: JSON.stringify(updated),
+    createdAt: updated.createdAt
+  });
+  if (dbUpdateError) {
+    console.error("[SMS DATABASE UPDATE ERROR]", dbUpdateError);
+    throw new Error(`Failed to permanently update notification in database: ${dbUpdateError.message}`);
+  }
   smsCache.set(id, updated);
   saveLocalFile(Array.from(smsCache.values()));
-  try {
-    await supabaseAdmin.from("SmsNotification").update({
-      status: updated.status,
-      notes: updated.notes || null,
-      sentAt: updated.sentAt || null,
-      confirmedAt: updated.confirmedAt || null,
-      updatedAt: now
-    }).eq("id", id);
-  } catch (_) {
-  }
   await broadcastServerChange("SmsNotification", "UPDATE", id, updated);
   return updated;
+}
+async function prepareOrGetPendingNotification(params) {
+  initializeSmsStorage();
+  const phoneValidation = validateAndNormalizeNepalPhone(params.customerPhone);
+  const existingNotifications = getSmsNotificationsForRepair(params.repairId);
+  const sentNotification = existingNotifications.find((n) => isStatusSent(n.status));
+  if (sentNotification) {
+    return sentNotification;
+  }
+  const draft = existingNotifications.find((n) => isStatusPending(n.status));
+  if (draft) {
+    return draft;
+  }
+  const defaultMsg = generateRepairCompletedSmsMessage({
+    customerName: params.customerName,
+    deviceModel: params.deviceModel,
+    repairNumber: params.repairNumber
+  });
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return await recordSmsNotification({
+    repairId: params.repairId,
+    repairNumber: params.repairNumber,
+    customerId: params.customerId || null,
+    customerName: params.customerName,
+    customerPhoneRaw: params.customerPhone,
+    customerPhoneNormalized: phoneValidation.normalized || params.customerPhone,
+    customerPhoneInternational: phoneValidation.international || params.customerPhone,
+    deviceModel: params.deviceModel,
+    deviceBrand: params.deviceBrand || null,
+    messageType: "REPAIR_COMPLETED_SMS",
+    messageContent: defaultMsg,
+    status: "DRAFT",
+    channel: "WINDOWS_PHONE_LINK",
+    senderStaffId: params.staffId,
+    senderStaffName: params.staffName,
+    senderStaffRole: params.staffRole,
+    initiatedAt: now,
+    notes: "Automatically prepared upon repair completion"
+  });
 }
 function getSmsNotificationsForRepair(repairIdOrNumber) {
   initializeSmsStorage();
@@ -2799,38 +3693,334 @@ function getSmsNotificationsForRepair(repairIdOrNumber) {
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 }
-function getRepairSmsSummary(repairIdOrNumber) {
+function getAllSmsNotifications(options = {}) {
   initializeSmsStorage();
-  const history = getSmsNotificationsForRepair(repairIdOrNumber);
+  let list = Array.from(smsCache.values());
+  if (options.search && options.search.trim()) {
+    const term = options.search.trim().toLowerCase();
+    list = list.filter((item) => {
+      return item.repairNumber?.toLowerCase().includes(term) || item.customerName?.toLowerCase().includes(term) || item.customerPhoneRaw?.toLowerCase().includes(term) || item.customerPhoneNormalized?.includes(term) || item.deviceModel?.toLowerCase().includes(term) || item.senderStaffName?.toLowerCase().includes(term);
+    });
+  }
+  if (options.metric && options.metric !== "ALL") {
+    const m = options.metric.toUpperCase();
+    if (m === "TOTAL_SMS_SENT") {
+      list = list.filter((item) => item.channel !== "WHATSAPP" && !item.messageType?.includes("WHATSAPP") && isStatusSent(item.status));
+    } else if (m === "SMS_CHANNEL_TOTAL" || m === "SMS_ALL") {
+      list = list.filter((item) => item.channel !== "WHATSAPP" && !item.messageType?.includes("WHATSAPP"));
+    } else if (m === "STAFF_CONFIRMED") {
+      list = list.filter((item) => item.channel !== "WHATSAPP" && !item.messageType?.includes("WHATSAPP") && isStatusStaffConfirmed(item.status));
+    } else if (m === "CARRIER_DELIVERED") {
+      list = list.filter((item) => item.channel !== "WHATSAPP" && !item.messageType?.includes("WHATSAPP") && isStatusDelivered(item.status));
+    } else if (m === "FAILED_SMS") {
+      list = list.filter((item) => item.channel !== "WHATSAPP" && !item.messageType?.includes("WHATSAPP") && isStatusFailed(item.status));
+    } else if (m === "PENDING_DRAFT") {
+      list = list.filter((item) => item.channel !== "WHATSAPP" && !item.messageType?.includes("WHATSAPP") && isStatusPending(item.status));
+    } else if (m === "WHATSAPP_SENT") {
+      list = list.filter((item) => (item.channel === "WHATSAPP" || item.messageType?.includes("WHATSAPP")) && isStatusSent(item.status));
+    } else if (m === "WHATSAPP_ALL") {
+      list = list.filter((item) => item.channel === "WHATSAPP" || item.messageType?.includes("WHATSAPP"));
+    }
+  }
+  if (!options.metric && options.status && options.status !== "ALL") {
+    const s = options.status.toUpperCase();
+    if (s === "SENT" || s === "STAFF_CONFIRMED_SENT") {
+      list = list.filter((item) => isStatusSent(item.status));
+    } else if (s === "PENDING" || s === "PREPARED" || s === "DRAFT") {
+      list = list.filter((item) => isStatusPending(item.status));
+    } else if (s === "FAILED") {
+      list = list.filter((item) => isStatusFailed(item.status));
+    } else if (s === "NOT_SENT") {
+      list = list.filter((item) => isStatusNotSent(item.status));
+    } else {
+      list = list.filter((item) => item.status === s);
+    }
+  }
+  if (!options.metric && options.channel && options.channel !== "ALL") {
+    list = list.filter((item) => item.channel === options.channel);
+  }
+  if (options.staffId) {
+    list = list.filter((item) => item.senderStaffId === options.staffId);
+  }
+  if (options.startDate || options.endDate) {
+    const startMs = options.startDate ? new Date(options.startDate).getTime() : null;
+    const endMs = options.endDate ? new Date(options.endDate).getTime() : null;
+    list = list.filter((item) => {
+      let ts = item.confirmedAt || item.sentAt || item.createdAt;
+      if (isStatusFailed(item.status)) {
+        ts = item.failedAt || item.updatedAt || item.createdAt;
+      } else if (isStatusPending(item.status)) {
+        ts = item.initiatedAt || item.createdAt;
+      }
+      const recTime = new Date(ts).getTime();
+      if (startMs !== null && recTime < startMs) return false;
+      if (endMs !== null && recTime >= endMs) return false;
+      return true;
+    });
+  }
+  list.sort((a, b) => {
+    const aTime = new Date(a.confirmedAt || a.sentAt || a.createdAt).getTime();
+    const bTime = new Date(b.confirmedAt || b.sentAt || b.createdAt).getTime();
+    return bTime - aTime;
+  });
+  const total = list.length;
+  const offset = options.offset || 0;
+  const limit = options.limit || 100;
+  const items = list.slice(offset, offset + limit);
+  return { items, total };
+}
+function getSmsStatistics(options) {
+  initializeSmsStorage();
+  const allCached = Array.from(smsCache.values());
+  const startMs = options.startDate ? new Date(options.startDate).getTime() : null;
+  const endMs = options.endDate ? new Date(options.endDate).getTime() : null;
+  const list = allCached.filter((item) => {
+    if (startMs === null && endMs === null) return true;
+    let ts = item.confirmedAt || item.sentAt || item.createdAt;
+    if (isStatusFailed(item.status)) {
+      ts = item.failedAt || item.updatedAt || item.createdAt;
+    } else if (isStatusPending(item.status)) {
+      ts = item.initiatedAt || item.createdAt;
+    }
+    const itemMs = new Date(ts).getTime();
+    if (startMs !== null && itemMs < startMs) return false;
+    if (endMs !== null && itemMs >= endMs) return false;
+    return true;
+  });
+  let totalSmsSent = 0;
+  let staffConfirmedSms = 0;
+  let carrierConfirmedDelivered = 0;
+  let failedSms = 0;
+  let pendingSms = 0;
+  let notSentSms = 0;
+  let totalSms = 0;
+  let whatsappSent = 0;
+  let whatsappPending = 0;
+  let whatsappFailed = 0;
+  let whatsappDelivered = 0;
+  let whatsappRead = 0;
+  let totalWhatsApp = 0;
+  const notifiedCustomerKeys = /* @__PURE__ */ new Set();
+  const allCustomerKeys = /* @__PURE__ */ new Set();
+  const staffMap = {};
+  const dailyMap = {};
+  for (const record of list) {
+    const isWhatsApp = record.channel === "WHATSAPP" || record.messageType?.includes("WHATSAPP");
+    const isSent = isStatusSent(record.status);
+    const isStaffConfirmed = isStatusStaffConfirmed(record.status);
+    const isDelivered = isStatusDelivered(record.status);
+    const isRead = record.status === "READ";
+    const isFailed = isStatusFailed(record.status);
+    const isPending = isStatusPending(record.status);
+    const isNotSent = isStatusNotSent(record.status);
+    const custKey = record.customerId || record.customerPhoneNormalized || record.customerPhoneRaw || record.repairNumber;
+    if (custKey) {
+      allCustomerKeys.add(custKey);
+      if (isSent) {
+        notifiedCustomerKeys.add(custKey);
+      }
+    }
+    if (isWhatsApp) {
+      totalWhatsApp++;
+      if (isSent) {
+        whatsappSent++;
+      }
+      if (isPending) {
+        whatsappPending++;
+      }
+      if (isFailed) {
+        whatsappFailed++;
+      }
+      if (isDelivered) {
+        whatsappDelivered++;
+      }
+      if (isRead) {
+        whatsappRead++;
+      }
+    } else {
+      totalSms++;
+      if (isSent) {
+        totalSmsSent++;
+        if (isStaffConfirmed) {
+          staffConfirmedSms++;
+        }
+        if (isDelivered) {
+          carrierConfirmedDelivered++;
+        }
+      }
+      if (isPending) {
+        pendingSms++;
+      }
+      if (isFailed) {
+        failedSms++;
+      }
+      if (isNotSent) {
+        notSentSms++;
+      }
+    }
+    const staffId = record.senderStaffId || "unknown";
+    if (!staffMap[staffId]) {
+      staffMap[staffId] = {
+        staffId,
+        staffName: record.senderStaffName || "Staff Member",
+        staffRole: record.senderStaffRole || "STAFF",
+        smsSent: 0,
+        whatsappSent: 0,
+        failed: 0,
+        pending: 0,
+        totalActions: 0
+      };
+    }
+    staffMap[staffId].totalActions++;
+    if (isWhatsApp && isSent) {
+      staffMap[staffId].whatsappSent++;
+    } else if (!isWhatsApp && isSent) {
+      staffMap[staffId].smsSent++;
+    }
+    if (isFailed) staffMap[staffId].failed++;
+    if (isPending) staffMap[staffId].pending++;
+    const dateKey = getNptDateKey(record.confirmedAt || record.sentAt || record.createdAt);
+    if (!dailyMap[dateKey]) {
+      dailyMap[dateKey] = {
+        date: dateKey,
+        smsSent: 0,
+        whatsappSent: 0,
+        failed: 0
+      };
+    }
+    if (isWhatsApp && isSent) {
+      dailyMap[dateKey].whatsappSent++;
+    } else if (!isWhatsApp && isSent) {
+      dailyMap[dateKey].smsSent++;
+    }
+    if (isFailed) dailyMap[dateKey].failed++;
+  }
+  const totalNotifications = list.length;
+  const totalStaffConfirmed = staffConfirmedSms + (whatsappSent - whatsappDelivered);
+  const totalPending = pendingSms + whatsappPending;
+  const totalFailed = failedSms + whatsappFailed;
+  const totalDelivered = carrierConfirmedDelivered + whatsappDelivered;
+  const uniqueCustomersNotified = notifiedCustomerKeys.size;
+  const uniqueCustomersNotNotified = Math.max(0, allCustomerKeys.size - uniqueCustomersNotified);
+  const dailyStats = Object.values(dailyMap).sort((a, b) => a.date.localeCompare(b.date));
+  const staffActivity = Object.values(staffMap).sort(
+    (a, b) => b.smsSent + b.whatsappSent - (a.smsSent + a.whatsappSent)
+  );
+  return {
+    totalSmsSent,
+    smsChannelTotal: totalSms,
+    staffConfirmedSms,
+    carrierConfirmedDelivered,
+    failedSms,
+    pendingSms,
+    notSentSms,
+    whatsappSent,
+    whatsappPending,
+    whatsappFailed,
+    whatsappDelivered,
+    whatsappRead,
+    totalNotifications,
+    totalSms,
+    totalWhatsApp,
+    totalStaffConfirmed,
+    totalPending,
+    totalFailed,
+    totalDelivered,
+    uniqueCustomersNotified,
+    uniqueCustomersNotNotified,
+    staffActivity,
+    dailyStats
+  };
+}
+function buildRepairSmsSummary(repairIdOrNumber, history) {
   if (!history || history.length === 0) {
     return {
       repairId: repairIdOrNumber,
       status: "NOT_SENT",
+      normalizedStatus: "NOT_SENT",
+      smsStatus: "NOT_SENT",
+      whatsappStatus: "NOT_SENT",
       count: 0,
+      smsCount: 0,
+      whatsappCount: 0,
       totalAttempts: 0,
       lastSentAt: null,
+      lastSmsSentAt: null,
+      lastWhatsappSentAt: null,
       lastChannel: null,
       lastStaffName: null,
-      lastRecordId: null
+      lastRecordId: null,
+      hasPendingConfirmation: false,
+      pendingRecordId: null,
+      pendingChannel: null
     };
   }
-  const sentRecords = history.filter((h) => h.status === "SENT");
-  const initiatedRecords = history.filter((h) => h.status === "INITIATED");
-  const latestRecord = history[0];
-  const hasSent = sentRecords.length > 0;
-  const status = hasSent ? "SENT" : initiatedRecords.length > 0 ? "INITIATED" : "NOT_SENT";
-  const mostRecentSent = sentRecords[0] || latestRecord;
+  const sorted = [...history].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+  const smsRecords = sorted.filter((h) => h.channel !== "WHATSAPP" && !h.messageType?.includes("WHATSAPP"));
+  const whatsappRecords = sorted.filter((h) => h.channel === "WHATSAPP" || h.messageType?.includes("WHATSAPP"));
+  const sentSms = smsRecords.filter((r) => isStatusSent(r.status));
+  const pendingSms = smsRecords.filter((r) => isStatusPending(r.status));
+  const failedSms = smsRecords.filter((r) => isStatusFailed(r.status));
+  const sentWhatsapp = whatsappRecords.filter((r) => isStatusSent(r.status));
+  const pendingWhatsapp = whatsappRecords.filter((r) => isStatusPending(r.status));
+  const failedWhatsapp = whatsappRecords.filter((r) => isStatusFailed(r.status));
+  let smsStatus = "NOT_SENT";
+  if (sentSms.length > 0) smsStatus = "SENT";
+  else if (pendingSms.some((r) => r.status === "OPENED" || r.status === "INITIATED")) smsStatus = "OPENED";
+  else if (pendingSms.length > 0) smsStatus = "PREPARED";
+  else if (failedSms.length > 0) smsStatus = "FAILED";
+  let whatsappStatus = "NOT_SENT";
+  if (sentWhatsapp.length > 0) whatsappStatus = "SENT";
+  else if (pendingWhatsapp.some((r) => r.status === "OPENED" || r.status === "INITIATED")) whatsappStatus = "OPENED";
+  else if (pendingWhatsapp.length > 0) whatsappStatus = "PREPARED";
+  else if (failedWhatsapp.length > 0) whatsappStatus = "FAILED";
+  const allSent = sorted.filter((r) => isStatusSent(r.status));
+  const allPending = sorted.filter((r) => isStatusPending(r.status));
+  const latestPending = sorted.find((r) => r.status === "OPENED" || r.status === "INITIATED" || r.status === "PENDING_CONFIRMATION");
+  const latestRecord = sorted[0];
+  const mostRecentSent = allSent[0] || latestRecord;
+  const mostRecentSmsSent = sentSms[0];
+  const mostRecentWhatsappSent = sentWhatsapp[0];
+  const hasSent = allSent.length > 0;
+  const status = hasSent ? "SENT" : allPending.length > 0 ? "INITIATED" : "NOT_SENT";
+  let normalizedStatus = "NOT_SENT";
+  if (hasSent) {
+    normalizedStatus = "STAFF_CONFIRMED_SENT";
+  } else if (allPending.some((r) => r.status === "OPENED" || r.status === "INITIATED" || r.status === "PENDING_CONFIRMATION")) {
+    normalizedStatus = "OPENED";
+  } else if (allPending.length > 0) {
+    normalizedStatus = "PREPARED";
+  } else if (sorted.some((r) => isStatusFailed(r.status))) {
+    normalizedStatus = "FAILED";
+  }
   return {
     repairId: latestRecord?.repairId || repairIdOrNumber,
     repairNumber: latestRecord?.repairNumber,
     status,
-    count: sentRecords.length,
-    totalAttempts: history.length,
+    normalizedStatus,
+    smsStatus,
+    whatsappStatus,
+    count: allSent.length,
+    smsCount: sentSms.length,
+    whatsappCount: sentWhatsapp.length,
+    totalAttempts: sorted.length,
     lastSentAt: mostRecentSent?.sentAt || mostRecentSent?.confirmedAt || mostRecentSent?.createdAt || null,
+    lastSmsSentAt: mostRecentSmsSent?.sentAt || mostRecentSmsSent?.confirmedAt || null,
+    lastWhatsappSentAt: mostRecentWhatsappSent?.sentAt || mostRecentWhatsappSent?.confirmedAt || null,
     lastChannel: mostRecentSent?.channel || null,
     lastStaffName: mostRecentSent?.senderStaffName || null,
-    lastRecordId: latestRecord?.id || null
+    lastRecordId: latestRecord?.id || null,
+    hasPendingConfirmation: Boolean(latestPending),
+    pendingRecordId: latestPending?.id || null,
+    pendingChannel: latestPending?.channel || null
   };
+}
+function getRepairSmsSummary(repairIdOrNumber) {
+  initializeSmsStorage();
+  const history = getSmsNotificationsForRepair(repairIdOrNumber);
+  return buildRepairSmsSummary(repairIdOrNumber, history);
 }
 function getAllRepairSmsSummaries() {
   initializeSmsStorage();
@@ -2843,30 +4033,139 @@ function getAllRepairSmsSummaries() {
     }
   }
   for (const [repId, records] of Object.entries(grouped)) {
-    const sorted = records.sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    const sent = sorted.filter((h) => h.status === "SENT");
-    const initiated = sorted.filter((h) => h.status === "INITIATED");
-    const latest = sorted[0];
-    const mostRecentSent = sent[0] || latest;
-    const summary = {
-      repairId: repId,
-      repairNumber: latest?.repairNumber,
-      status: sent.length > 0 ? "SENT" : initiated.length > 0 ? "INITIATED" : "NOT_SENT",
-      count: sent.length,
-      totalAttempts: sorted.length,
-      lastSentAt: mostRecentSent?.sentAt || mostRecentSent?.confirmedAt || mostRecentSent?.createdAt || null,
-      lastChannel: mostRecentSent?.channel || null,
-      lastStaffName: mostRecentSent?.senderStaffName || null,
-      lastRecordId: latest?.id || null
-    };
+    const summary = buildRepairSmsSummary(repId, records);
     map[repId] = summary;
-    if (latest?.repairNumber) {
-      map[latest.repairNumber] = summary;
+    if (summary.repairNumber) {
+      map[summary.repairNumber] = summary;
     }
   }
   return map;
+}
+function getSmsNotificationsForCustomer(customerId, customerPhone) {
+  initializeSmsStorage();
+  const cId = (customerId || "").trim().toLowerCase();
+  const cPhone = (customerPhone || "").replace(/\D/g, "");
+  const cPhoneNorm = cPhone.length > 10 && cPhone.startsWith("977") ? cPhone.substring(3) : cPhone;
+  const results = [];
+  for (const record of smsCache.values()) {
+    let match = false;
+    if (cId && record.customerId && record.customerId.toLowerCase() === cId) {
+      match = true;
+    }
+    if (!match && cPhoneNorm) {
+      const recPhone = (record.customerPhoneNormalized || record.customerPhoneRaw || "").replace(/\D/g, "");
+      const recPhoneNorm = recPhone.length > 10 && recPhone.startsWith("977") ? recPhone.substring(3) : recPhone;
+      if (recPhoneNorm && recPhoneNorm === cPhoneNorm) {
+        match = true;
+      }
+    }
+    if (match) {
+      results.push(record);
+    }
+  }
+  return results.sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
+function getCustomerNotificationSummary(customerId, customerPhone) {
+  const history = getSmsNotificationsForCustomer(customerId, customerPhone);
+  if (!history || history.length === 0) {
+    return {
+      customerId: customerId || null,
+      customerPhone: customerPhone || null,
+      smsStatus: "NOT_SENT",
+      whatsappStatus: "NOT_SENT",
+      overallStatus: "NOT_SENT",
+      smsCount: 0,
+      whatsappCount: 0,
+      totalSent: 0,
+      totalAttempts: 0,
+      lastContactedAt: null,
+      lastChannel: null,
+      lastStaffName: null,
+      hasPendingConfirmation: false,
+      pendingRecordId: null
+    };
+  }
+  const smsRecords = history.filter((h) => h.channel !== "WHATSAPP" && !h.messageType?.includes("WHATSAPP"));
+  const whatsappRecords = history.filter((h) => h.channel === "WHATSAPP" || h.messageType?.includes("WHATSAPP"));
+  const sentSms = smsRecords.filter((r) => isStatusSent(r.status));
+  const pendingSms = smsRecords.filter((r) => isStatusPending(r.status));
+  const failedSms = smsRecords.filter((r) => isStatusFailed(r.status));
+  const sentWhatsapp = whatsappRecords.filter((r) => isStatusSent(r.status));
+  const pendingWhatsapp = whatsappRecords.filter((r) => isStatusPending(r.status));
+  const failedWhatsapp = whatsappRecords.filter((r) => isStatusFailed(r.status));
+  let smsStatus = "NOT_SENT";
+  if (sentSms.length > 0) smsStatus = "SENT";
+  else if (pendingSms.some((r) => r.status === "OPENED" || r.status === "INITIATED")) smsStatus = "OPENED";
+  else if (pendingSms.length > 0) smsStatus = "PREPARED";
+  else if (failedSms.length > 0) smsStatus = "FAILED";
+  let whatsappStatus = "NOT_SENT";
+  if (sentWhatsapp.length > 0) whatsappStatus = "SENT";
+  else if (pendingWhatsapp.some((r) => r.status === "OPENED" || r.status === "INITIATED")) whatsappStatus = "OPENED";
+  else if (pendingWhatsapp.length > 0) whatsappStatus = "PREPARED";
+  else if (failedWhatsapp.length > 0) whatsappStatus = "FAILED";
+  const allSent = history.filter((r) => isStatusSent(r.status));
+  const allPending = history.filter((r) => isStatusPending(r.status));
+  const latestPending = history.find((r) => r.status === "OPENED" || r.status === "INITIATED" || r.status === "PENDING_CONFIRMATION");
+  let overallStatus = "NOT_SENT";
+  if (allSent.length > 0) {
+    overallStatus = "SENT";
+  } else if (allPending.some((r) => r.status === "OPENED" || r.status === "INITIATED" || r.status === "PENDING_CONFIRMATION")) {
+    overallStatus = "AWAITING_CONFIRMATION";
+  } else if (history.some((r) => isStatusFailed(r.status))) {
+    overallStatus = "FAILED";
+  }
+  const latestRecord = history[0];
+  const mostRecentSent = allSent[0] || latestRecord;
+  return {
+    customerId: customerId || latestRecord?.customerId || null,
+    customerPhone: customerPhone || latestRecord?.customerPhoneNormalized || null,
+    smsStatus,
+    whatsappStatus,
+    overallStatus,
+    smsCount: sentSms.length,
+    whatsappCount: sentWhatsapp.length,
+    totalSent: allSent.length,
+    totalAttempts: history.length,
+    lastContactedAt: mostRecentSent?.sentAt || mostRecentSent?.confirmedAt || mostRecentSent?.createdAt || null,
+    lastChannel: mostRecentSent?.channel || null,
+    lastStaffName: mostRecentSent?.senderStaffName || null,
+    hasPendingConfirmation: Boolean(latestPending),
+    pendingRecordId: latestPending?.id || null
+  };
+}
+function getAllCustomerNotificationSummaries() {
+  initializeSmsStorage();
+  const map = {};
+  const groupedByCustomer = {};
+  for (const record of smsCache.values()) {
+    const keys = [];
+    if (record.customerId) keys.push(record.customerId);
+    const p = (record.customerPhoneNormalized || record.customerPhoneRaw || "").replace(/\D/g, "");
+    const pNorm = p.length > 10 && p.startsWith("977") ? p.substring(3) : p;
+    if (pNorm) keys.push(`phone:${pNorm}`);
+    for (const key of keys) {
+      if (!groupedByCustomer[key]) groupedByCustomer[key] = [];
+      groupedByCustomer[key].push(record);
+    }
+  }
+  for (const [key, records] of Object.entries(groupedByCustomer)) {
+    const summary = getCustomerNotificationSummary(
+      records[0]?.customerId || null,
+      records[0]?.customerPhoneNormalized || null
+    );
+    map[key] = summary;
+  }
+  return map;
+}
+function getPendingConfirmations() {
+  initializeSmsStorage();
+  const list = Array.from(smsCache.values());
+  const pending = list.filter((r) => isStatusPending(r.status));
+  return pending.sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
 }
 function hasRecentSmsNotification(repairId) {
   const history = getSmsNotificationsForRepair(repairId);
@@ -2874,7 +4173,7 @@ function hasRecentSmsNotification(repairId) {
     return { hasSent: false };
   }
   const active = history.find(
-    (h) => h.status === "SENT" || h.status === "INITIATED"
+    (h) => isStatusSent(h.status) || h.status === "OPENED" || h.status === "INITIATED"
   );
   return {
     hasSent: !!active,
@@ -2895,6 +4194,40 @@ function enrichRepairTimeline(repair) {
     ...repair,
     receivedAt,
     assignedAt
+  };
+}
+function normalizeRepairRecord(repair) {
+  if (!repair) return repair;
+  const rawBrand = repair.deviceBrand || repair.device_brand || repair.brand || null;
+  const rawModel = repair.deviceModel || repair.device_model || repair.model || null;
+  const imei = repair.imeiNumber || repair.imei_sn || repair.imei || null;
+  const customerName = repair.customerName || repair.customer?.name || repair.customer_name || null;
+  const customerPhone = repair.customerPhone || repair.customer?.phone || repair.customer_phone || null;
+  const customerEmail = repair.customerEmail || repair.customer?.email || repair.customer_email || null;
+  const customerAddress = repair.customerAddress || repair.customer?.address || repair.customer_address || null;
+  const problemDesc = repair.problemDescription || repair.problem_description || repair.issue || null;
+  const tech = repair.technician || repair.assigned_technician || null;
+  const techName = repair.technician?.name || repair.assignedByName || repair.technician_name || null;
+  const estCost = repair.estimatedCost != null ? Number(repair.estimatedCost) : repair.estimated_cost != null ? Number(repair.estimated_cost) : null;
+  const advPaid = repair.advancePaid != null ? Number(repair.advancePaid) : repair.advance_paid != null ? Number(repair.advance_paid) : 0;
+  const totPaid = repair.totalPaid != null ? Number(repair.totalPaid) : repair.total_paid != null ? Number(repair.total_paid) : advPaid || 0;
+  const payStatus = repair.paymentStatus || repair.payment_status || (estCost && totPaid >= estCost ? "PAID" : totPaid > 0 ? "PARTIAL" : "UNPAID");
+  return {
+    ...repair,
+    device_brand: rawBrand,
+    device_model: rawModel,
+    imei_sn: imei,
+    customer_name: customerName,
+    customer_phone: customerPhone,
+    customer_email: customerEmail,
+    customer_address: customerAddress,
+    problem_description: problemDesc,
+    assigned_technician: tech,
+    assigned_technician_name: techName,
+    estimated_cost: estCost,
+    advance_paid: advPaid,
+    total_paid: totPaid,
+    payment_status: payStatus
   };
 }
 var ALLOWED_REPAIR_COLUMNS = /* @__PURE__ */ new Set([
@@ -3021,14 +4354,10 @@ async function syncBatteryWarrantyFromRepair(repairData, reqUser) {
     if (!repairData || !repairData.id) return;
     const isWarrantyActive = repairData.hasBatteryWarranty === true || repairData.hasBatteryWarranty === "true";
     if (!isWarrantyActive) {
-      const { data: existing2 } = await supabaseAdmin.from("BatteryWarranty").select("id").eq("repairId", repairData.id);
-      if (existing2 && existing2.length > 0) {
-        for (const w of existing2) {
-          await supabaseAdmin.from("BatteryWarrantyClaim").delete().eq("warrantyId", w.id);
-          await supabaseAdmin.from("BatteryWarranty").delete().eq("id", w.id);
-          await broadcastServerChange("BatteryWarranty", "DELETE", w.id);
-        }
-      }
+      await supabaseAdmin.from("BatteryWarranty").update({
+        status: "CANCELLED",
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      }).eq("repairId", repairData.id);
       return;
     }
     const { data: existing } = await supabaseAdmin.from("BatteryWarranty").select("id, registrationDate").eq("repairId", repairData.id).limit(1);
@@ -3178,7 +4507,7 @@ router3.get("/", authenticate, async (req, res) => {
       query = query.gte("createdAt", effectiveStart);
     }
     if (effectiveEnd) {
-      query = query.lte("createdAt", effectiveEnd);
+      query = query.lt("createdAt", effectiveEnd);
     }
     if (search) {
       const s = String(search).trim();
@@ -3245,6 +4574,89 @@ router3.get("/stats", authenticate, async (req, res) => {
   } catch (err) {
     console.error("[REPAIRS STATS ERROR]", err);
     return res.status(500).json({ error: "Failed to compute repair statistics." });
+  }
+});
+router3.get("/technician/completed-work", authenticate, async (req, res) => {
+  try {
+    const role = normalizeRole(req.user.role);
+    const {
+      preset = "ALL",
+      startDate,
+      endDate,
+      technicianId,
+      search,
+      page = "1",
+      limit = "20"
+    } = req.query;
+    const targetTechId = role === "TECHNICIAN" || !technicianId ? req.user.id : String(technicianId);
+    const validPreset = ["ALL", "TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"].includes(String(preset).toUpperCase()) ? String(preset).toUpperCase() : "ALL";
+    const { startIso, endIso } = getNptIsoBoundsForPreset(validPreset, startDate, endDate);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const COMPLETED_STATUSES2 = ["REPAIRED", "READY_FOR_PICKUP", "READY", "DELIVERED", "COMPLETED", "REPROBLEM_FIXED"];
+    let repairQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, partsUsed, remarks, technicianId, assignedAt, assignedByName, createdAt, updatedAt").eq("technicianId", targetTechId).in("status", COMPLETED_STATUSES2);
+    if (search && search.trim()) {
+      const q = search.trim();
+      repairQuery = repairQuery.or(`repairNumber.ilike.%${q}%,customerName.ilike.%${q}%,deviceModel.ilike.%${q}%,problemDescription.ilike.%${q}%`);
+    }
+    const { data: repairs, error } = await repairQuery;
+    if (error) {
+      console.error("[TECHNICIAN COMPLETED WORK QUERY ERROR]", error);
+      return res.status(500).json({ error: "Failed to load completed repairs." });
+    }
+    const rawList = Array.isArray(repairs) ? repairs : [];
+    const repairIds = rawList.map((r) => r.id);
+    const completionDatesMap = {};
+    if (repairIds.length > 0) {
+      try {
+        const { data: logs } = await supabaseAdmin.from("RepairLog").select("repairId, status, createdAt").in("repairId", repairIds).in("status", ["REPAIRED", "READY_FOR_PICKUP", "REPROBLEM_FIXED"]).order("createdAt", { ascending: false });
+        if (Array.isArray(logs)) {
+          for (const l of logs) {
+            if (!completionDatesMap[l.repairId]) {
+              completionDatesMap[l.repairId] = l.createdAt;
+            }
+          }
+        }
+      } catch (logErr) {
+        console.warn("[COMPLETED WORK LOG LOOKUP WARN]", logErr);
+      }
+    }
+    const startMs = startIso ? new Date(startIso).getTime() : null;
+    const endMs = endIso ? new Date(endIso).getTime() : null;
+    const filtered = rawList.filter((repair) => {
+      const compDate = completionDatesMap[repair.id] || repair.updatedAt || repair.createdAt;
+      if (!compDate) return validPreset === "ALL";
+      if (startMs !== null || endMs !== null) {
+        const compMs = new Date(compDate).getTime();
+        if (startMs !== null && compMs < startMs) return false;
+        if (endMs !== null && compMs >= endMs) return false;
+      }
+      return true;
+    });
+    filtered.sort((a, b) => {
+      const aTime = new Date(completionDatesMap[a.id] || a.updatedAt || a.createdAt).getTime();
+      const bTime = new Date(completionDatesMap[b.id] || b.updatedAt || b.createdAt).getTime();
+      return bTime - aTime;
+    });
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+    const offset = (pageNum - 1) * limitNum;
+    const paged = filtered.slice(offset, offset + limitNum).map((r) => ({
+      ...r,
+      completedAt: completionDatesMap[r.id] || r.updatedAt || r.createdAt
+    }));
+    return res.json({
+      success: true,
+      items: paged,
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages,
+      preset: validPreset
+    });
+  } catch (err) {
+    console.error("[GET /technician/completed-work ERROR]", err);
+    return res.status(500).json({ error: "Failed to retrieve technician completed work." });
   }
 });
 router3.get("/export", authenticate, async (req, res) => {
@@ -3386,10 +4798,20 @@ router3.post("/bulk-delete", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), 
     await supabaseAdmin.from("RepairLog").delete().in("repairId", ids);
     await supabaseAdmin.from("TechnicianNote").delete().in("repairId", ids);
     await supabaseAdmin.from("Payment").delete().in("repairId", ids);
+    await supabaseAdmin.from("BatteryWarranty").update({ repairId: null, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).in("repairId", ids);
     const { error } = await supabaseAdmin.from("Repair").delete().in("id", ids);
     if (error) {
       return res.status(500).json({ error: "Failed to bulk delete repairs." });
     }
+    for (const delId of ids) {
+      await broadcastServerChange("Repair", "DELETE", delId);
+    }
+    await logAuditFromRequest(req, {
+      action: "BULK_DELETE_REPAIRS",
+      resource: "Repair",
+      details: { count: ids.length, ids }
+    }).catch(() => {
+    });
     return res.json({ success: true, message: `Successfully deleted ${ids.length} repair records.` });
   } catch (err) {
     return res.status(500).json({ error: "Failed to bulk delete repairs." });
@@ -3421,10 +4843,12 @@ router3.get("/:id", authenticate, async (req, res) => {
             return res.status(404).json({ error: "Repair ticket not found or has been cancelled." });
           }
         }
-        return res.json({
-          ...enrichRepairTimeline(byNum),
-          smsSummary: getRepairSmsSummary(byNum.id)
-        });
+        return res.json(
+          normalizeRepairRecord({
+            ...enrichRepairTimeline(byNum),
+            smsSummary: getRepairSmsSummary(byNum.id)
+          })
+        );
       }
       return res.status(404).json({ error: "Repair ticket not found." });
     }
@@ -3435,10 +4859,12 @@ router3.get("/:id", authenticate, async (req, res) => {
         return res.status(404).json({ error: "Repair ticket not found or has been cancelled." });
       }
     }
-    return res.json({
-      ...enrichRepairTimeline(repair),
-      smsSummary: getRepairSmsSummary(repair.id)
-    });
+    return res.json(
+      normalizeRepairRecord({
+        ...enrichRepairTimeline(repair),
+        smsSummary: getRepairSmsSummary(repair.id)
+      })
+    );
   } catch (err) {
     return res.status(500).json({ error: "Failed to load repair record." });
   }
@@ -4100,6 +5526,24 @@ var handleRepairUpdate = async (req, res) => {
     const priorityChanged = newPriority && newPriority !== oldPriority;
     const paymentChanged = updateData.estimatedCost !== void 0 && updateData.estimatedCost !== existingRepair.estimatedCost || updateData.advancePaid !== void 0 && updateData.advancePaid !== existingRepair.advancePaid || updateData.totalPaid !== void 0 && updateData.totalPaid !== existingRepair.totalPaid;
     if (statusChanged) {
+      if (isRepairedStatusEligible(updated.status)) {
+        try {
+          const deviceModelFull = `${updated.deviceBrand ? `${updated.deviceBrand} ` : ""}${updated.deviceModel || ""}`.trim();
+          prepareOrGetPendingNotification({
+            repairId: updated.id,
+            repairNumber: updated.repairNumber,
+            customerId: updated.customerId,
+            customerName: updated.customerName,
+            customerPhone: updated.customerPhone,
+            deviceModel: deviceModelFull,
+            deviceBrand: updated.deviceBrand,
+            staffId: req.user.id,
+            staffName: req.user.name || "Staff",
+            staffRole: req.user.role
+          }).catch((e) => console.warn("[AUTO PREPARE SMS WARN]", e));
+        } catch (_) {
+        }
+      }
       await logAuditFromRequest(req, {
         action: "REPAIR_STATUS_CHANGED",
         resource: "Repair",
@@ -4265,6 +5709,24 @@ router3.patch("/:id/technician-update", authenticate, async (req, res) => {
         await broadcastServerChange("RepairLog", "CREATE", logId);
       } catch (logErr) {
         console.warn("[REPAIR LOG NON FATAL]", logErr);
+      }
+      if (isRepairedStatusEligible(status)) {
+        try {
+          const devModel = `${updatedRepair.deviceBrand ? `${updatedRepair.deviceBrand} ` : ""}${updatedRepair.deviceModel || ""}`.trim();
+          prepareOrGetPendingNotification({
+            repairId: updatedRepair.id,
+            repairNumber: updatedRepair.repairNumber,
+            customerId: updatedRepair.customerId,
+            customerName: updatedRepair.customerName,
+            customerPhone: updatedRepair.customerPhone,
+            deviceModel: devModel,
+            deviceBrand: updatedRepair.deviceBrand,
+            staffId: req.user.id,
+            staffName: req.user.name || "Staff",
+            staffRole: req.user.role
+          }).catch((e) => console.warn("[AUTO PREPARE SMS WARN]", e));
+        } catch (_) {
+        }
       }
     }
     try {
@@ -4774,6 +6236,7 @@ router3.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async 
     await supabaseAdmin.from("RepairLog").delete().eq("repairId", id);
     await supabaseAdmin.from("TechnicianNote").delete().eq("repairId", id);
     await supabaseAdmin.from("Payment").delete().eq("repairId", id);
+    await supabaseAdmin.from("BatteryWarranty").update({ repairId: null, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).eq("repairId", id);
     const { error } = await supabaseAdmin.from("Repair").delete().eq("id", id);
     if (error) {
       return res.status(500).json({ error: "Failed to delete repair." });
@@ -5228,6 +6691,22 @@ var repairTransfers_default = router4;
 import { Router as Router5 } from "express";
 import { v4 as uuidv48 } from "uuid";
 var router5 = Router5();
+function cleanNepalPhone(raw) {
+  if (!raw) return "";
+  let cleaned = raw.trim().replace(/[\s\-\(\)\.]/g, "");
+  if (cleaned.startsWith("+977")) {
+    cleaned = cleaned.substring(4);
+  } else if (cleaned.startsWith("977") && cleaned.length > 10) {
+    cleaned = cleaned.substring(3);
+  }
+  return cleaned;
+}
+function isValidNepalPhone(phone) {
+  const cleaned = cleanNepalPhone(phone);
+  const isMobile = /^(98|97)\d{8}$/.test(cleaned);
+  const isLandline = /^0\d{7,8}$/.test(cleaned);
+  return isMobile || isLandline;
+}
 async function generateCustomerId() {
   const { count } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true });
   const baseNum = (count || 0) + 101;
@@ -5239,11 +6718,55 @@ async function generateCustomerId() {
   const randomSuffix = Math.floor(100 + Math.random() * 900);
   return `CUS-${(baseNum + randomSuffix).toString().padStart(5, "0")}`;
 }
-router5.get("/", authenticate, async (req, res) => {
+router5.get("/stats", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
-    const { search, district, status = "ACTIVE", page = "1", limit = "50" } = req.query;
-    const pageNum = parseInt(page, 10) || 1;
-    const limitNum = parseInt(limit, 10) || 50;
+    const { count: totalActive } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false);
+    const { count: totalArchived } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", true);
+    const now = /* @__PURE__ */ new Date();
+    const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)).toISOString();
+    const { count: addedToday } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false).gte("createdAt", startOfToday);
+    const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0)).toISOString();
+    const { count: addedThisMonth } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false).gte("createdAt", startOfMonth);
+    const { data: customerRepairCounts, error: repairError } = await supabaseAdmin.from("Customer").select("id, repairs:Repair(count)").eq("archived", false);
+    let withRepairs = 0;
+    let returningCustomers = 0;
+    if (!repairError && Array.isArray(customerRepairCounts)) {
+      customerRepairCounts.forEach((c) => {
+        const count = Array.isArray(c.repairs) ? c.repairs[0]?.count || 0 : c.repairs?.count || 0;
+        if (count > 0) withRepairs++;
+        if (count >= 2) returningCustomers++;
+      });
+    }
+    return res.json({
+      totalCustomers: totalActive || 0,
+      totalArchived: totalArchived || 0,
+      totalAll: (totalActive || 0) + (totalArchived || 0),
+      addedToday: addedToday || 0,
+      addedThisMonth: addedThisMonth || 0,
+      withRepairs,
+      withoutRepairs: Math.max(0, (totalActive || 0) - withRepairs),
+      returningCustomers
+    });
+  } catch (err) {
+    console.error("[CUSTOMERS STATS ERROR]", err);
+    return res.status(500).json({ error: "Failed to compute customer statistics." });
+  }
+});
+router5.get("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
+  try {
+    const {
+      search,
+      district,
+      status = "ACTIVE",
+      filter = "ALL",
+      sortBy = "createdAt",
+      sortOrder = "desc",
+      page = "1",
+      limit = "25",
+      notificationFilter = "ALL"
+    } = req.query;
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(Math.max(1, parseInt(limit, 10) || 25), 200);
     const offset = (pageNum - 1) * limitNum;
     let query = supabaseAdmin.from("Customer").select("*, repairs:Repair(count)", { count: "exact" });
     if (status === "ACTIVE") {
@@ -5254,26 +6777,104 @@ router5.get("/", authenticate, async (req, res) => {
     if (district && district !== "ALL") {
       query = query.eq("district", String(district));
     }
+    const now = /* @__PURE__ */ new Date();
+    if (filter === "TODAY") {
+      const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)).toISOString();
+      query = query.gte("createdAt", startOfToday);
+    } else if (filter === "THIS_WEEK") {
+      const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1e3).toISOString();
+      query = query.gte("createdAt", oneWeekAgo);
+    } else if (filter === "THIS_MONTH") {
+      const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0)).toISOString();
+      query = query.gte("createdAt", startOfMonth);
+    }
     if (search) {
       const s = String(search).trim();
-      query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,customerId.ilike.%${s}%,email.ilike.%${s}%`);
+      const cleanedPhone = cleanNepalPhone(s);
+      if (cleanedPhone && cleanedPhone.length >= 3 && cleanedPhone !== s) {
+        query = query.or(
+          `name.ilike.%${s}%,phone.ilike.%${s}%,phone.ilike.%${cleanedPhone}%,customerId.ilike.%${s}%,email.ilike.%${s}%`
+        );
+      } else {
+        query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,customerId.ilike.%${s}%,email.ilike.%${s}%`);
+      }
     }
-    query = query.order("createdAt", { ascending: false }).range(offset, offset + limitNum - 1);
+    const validSortFields = ["createdAt", "updatedAt", "name", "phone", "customerId"];
+    const chosenSort = validSortFields.includes(String(sortBy)) ? String(sortBy) : "createdAt";
+    const isAscending = String(sortOrder).toLowerCase() === "asc";
+    query = query.order(chosenSort, { ascending: isAscending }).range(offset, offset + limitNum - 1);
     const { data: customers, count, error } = await query;
     if (error) {
       console.error("[CUSTOMERS GET ERROR]", error);
       return res.status(500).json({ error: "Failed to fetch customers." });
     }
-    const formatted = (customers || []).map((c) => ({
-      ...c,
-      totalRepairs: Array.isArray(c.repairs) ? c.repairs[0]?.count || 0 : c.repairs?.count || 0
-    }));
+    const allNotificationSummaries = getAllCustomerNotificationSummaries();
+    let formatted = (customers || []).map((c) => {
+      const cleanPhone = cleanNepalPhone(c.phone || "");
+      const notifSummary = allNotificationSummaries[c.id] || (cleanPhone ? allNotificationSummaries[`phone:${cleanPhone}`] : null) || {
+        customerId: c.id,
+        customerPhone: c.phone,
+        smsStatus: "NOT_SENT",
+        whatsappStatus: "NOT_SENT",
+        overallStatus: "NOT_SENT",
+        smsCount: 0,
+        whatsappCount: 0,
+        totalSent: 0,
+        totalAttempts: 0,
+        lastContactedAt: null,
+        lastChannel: null,
+        lastStaffName: null,
+        hasPendingConfirmation: false,
+        pendingRecordId: null
+      };
+      return {
+        ...c,
+        totalRepairs: Array.isArray(c.repairs) ? c.repairs[0]?.count || 0 : c.repairs?.count || 0,
+        notificationSummary: notifSummary,
+        smsStatus: notifSummary.smsStatus,
+        whatsappStatus: notifSummary.whatsappStatus
+      };
+    });
+    if (filter === "WITH_REPAIRS") {
+      formatted = formatted.filter((c) => (c.totalRepairs || 0) > 0);
+    } else if (filter === "WITHOUT_REPAIRS") {
+      formatted = formatted.filter((c) => (c.totalRepairs || 0) === 0);
+    }
+    if (notificationFilter && notificationFilter !== "ALL") {
+      const nf = String(notificationFilter).toUpperCase();
+      if (nf === "BOTH_SENT") {
+        formatted = formatted.filter(
+          (c) => c.notificationSummary?.smsStatus === "SENT" && c.notificationSummary?.whatsappStatus === "SENT"
+        );
+      } else if (nf === "SMS_SENT_ONLY") {
+        formatted = formatted.filter(
+          (c) => c.notificationSummary?.smsStatus === "SENT" && c.notificationSummary?.whatsappStatus !== "SENT"
+        );
+      } else if (nf === "WHATSAPP_SENT_ONLY") {
+        formatted = formatted.filter(
+          (c) => c.notificationSummary?.whatsappStatus === "SENT" && c.notificationSummary?.smsStatus !== "SENT"
+        );
+      } else if (nf === "NEITHER_SENT") {
+        formatted = formatted.filter(
+          (c) => c.notificationSummary?.smsStatus !== "SENT" && c.notificationSummary?.whatsappStatus !== "SENT"
+        );
+      } else if (nf === "AWAITING_CONFIRMATION") {
+        formatted = formatted.filter(
+          (c) => c.notificationSummary?.hasPendingConfirmation || c.notificationSummary?.smsStatus === "OPENED" || c.notificationSummary?.whatsappStatus === "OPENED"
+        );
+      }
+    }
+    if (sortBy === "totalRepairs") {
+      formatted.sort((a, b) => {
+        return isAscending ? a.totalRepairs - b.totalRepairs : b.totalRepairs - a.totalRepairs;
+      });
+    }
     return res.json({
       customers: formatted,
       total: count || 0,
       page: pageNum,
       limit: limitNum,
-      totalPages: Math.ceil((count || 0) / limitNum)
+      totalPages: Math.max(1, Math.ceil((count || 0) / limitNum))
     });
   } catch (err) {
     console.error("[CUSTOMERS LIST ERROR]", err);
@@ -5288,7 +6889,14 @@ router5.get("/lookup", authenticate, async (req, res) => {
       return res.json([]);
     }
     const searchTerm = queryTerm.trim();
-    const { data: customers, error } = await supabaseAdmin.from("Customer").select("id, customerId, name, phone, email, address, district, municipality, landmark").eq("archived", false).or(`phone.ilike.%${searchTerm}%,name.ilike.%${searchTerm}%,customerId.ilike.%${searchTerm}%`).limit(10);
+    const cleaned = cleanNepalPhone(searchTerm);
+    let query = supabaseAdmin.from("Customer").select("id, customerId, name, phone, email, address, district, municipality, landmark").eq("archived", false);
+    if (cleaned && cleaned.length >= 3 && cleaned !== searchTerm) {
+      query = query.or(`phone.ilike.%${searchTerm}%,phone.ilike.%${cleaned}%,name.ilike.%${searchTerm}%,customerId.ilike.%${searchTerm}%`);
+    } else {
+      query = query.or(`phone.ilike.%${searchTerm}%,name.ilike.%${searchTerm}%,customerId.ilike.%${searchTerm}%`);
+    }
+    const { data: customers, error } = await query.limit(10);
     if (error) {
       return res.status(500).json({ error: "Customer lookup failed." });
     }
@@ -5304,7 +6912,14 @@ router5.get("/search", authenticate, async (req, res) => {
       return res.json([]);
     }
     const term = String(q).trim();
-    const { data: customers, error } = await supabaseAdmin.from("Customer").select("*").eq("archived", false).or(`phone.ilike.%${term}%,name.ilike.%${term}%,customerId.ilike.%${term}%`).limit(15);
+    const cleaned = cleanNepalPhone(term);
+    let query = supabaseAdmin.from("Customer").select("*").eq("archived", false);
+    if (cleaned && cleaned.length >= 3 && cleaned !== term) {
+      query = query.or(`phone.ilike.%${term}%,phone.ilike.%${cleaned}%,name.ilike.%${term}%,customerId.ilike.%${term}%`);
+    } else {
+      query = query.or(`phone.ilike.%${term}%,name.ilike.%${term}%,customerId.ilike.%${term}%`);
+    }
+    const { data: customers, error } = await query.limit(15);
     if (error) {
       return res.status(500).json({ error: "Search failed." });
     }
@@ -5316,11 +6931,19 @@ router5.get("/search", authenticate, async (req, res) => {
 router5.get("/:id", authenticate, async (req, res) => {
   try {
     const { id } = req.params;
-    const { data: customer, error } = await supabaseAdmin.from("Customer").select("*").eq("id", id).single();
+    const { data: customer, error } = await supabaseAdmin.from("Customer").select("*, repairs:Repair(count)").eq("id", id).single();
     if (error || !customer) {
       return res.status(404).json({ error: "Customer not found." });
     }
-    return res.json(customer);
+    const totalRepairs = Array.isArray(customer.repairs) ? customer.repairs[0]?.count || 0 : customer.repairs?.count || 0;
+    const notificationSummary = getCustomerNotificationSummary(customer.id, customer.phone);
+    const notificationHistory = getSmsNotificationsForCustomer(customer.id, customer.phone);
+    return res.json({
+      ...customer,
+      totalRepairs,
+      notificationSummary,
+      notificationHistory
+    });
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve customer details." });
   }
@@ -5342,11 +6965,7 @@ router5.get("/:id/repairs", authenticate, async (req, res) => {
     if (dateTo) {
       query = query.lte("createdAt", `${dateTo}T23:59:59.999Z`);
     }
-    if (page || limit) {
-      query = query.order("createdAt", { ascending: false }).range(offset, offset + limitNum - 1);
-    } else {
-      query = query.order("createdAt", { ascending: false });
-    }
+    query = query.order("createdAt", { ascending: false }).range(offset, offset + limitNum - 1);
     const { data: repairs, count, error } = await query;
     if (error) {
       console.error("[CUSTOMER REPAIRS ERROR]", error);
@@ -5354,23 +6973,20 @@ router5.get("/:id/repairs", authenticate, async (req, res) => {
     }
     const totalCount = typeof count === "number" ? count : Array.isArray(repairs) ? repairs.length : 0;
     const totalPages = Math.max(1, Math.ceil(totalCount / limitNum));
-    if (page || limit) {
-      return res.json({
-        repairs: repairs || [],
-        pagination: {
-          page: pageNum,
-          limit: limitNum,
-          total: totalCount,
-          totalPages
-        }
-      });
-    }
-    return res.json(repairs || []);
+    return res.json({
+      repairs: repairs || [],
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total: totalCount,
+        totalPages
+      }
+    });
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve customer repair history." });
   }
 });
-router5.post("/", authenticate, async (req, res) => {
+router5.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
     const {
       name,
@@ -5383,22 +6999,38 @@ router5.post("/", authenticate, async (req, res) => {
       landmark,
       notes
     } = req.body;
-    if (!name || !phone) {
-      return res.status(400).json({ error: "Customer name and phone number are required." });
+    if (!name || String(name).trim().length < 2) {
+      return res.status(400).json({ error: "Customer name is required (minimum 2 characters)." });
+    }
+    if (!phone || String(phone).trim().length === 0) {
+      return res.status(400).json({ error: "Phone number is required." });
+    }
+    const cleanedPhone = cleanNepalPhone(phone);
+    if (!isValidNepalPhone(cleanedPhone)) {
+      return res.status(400).json({
+        error: "Invalid Nepal phone number. Must be a 10-digit mobile number (starting with 98 or 97) or valid landline number."
+      });
+    }
+    const { data: duplicate } = await supabaseAdmin.from("Customer").select("id, customerId, name, phone, archived").eq("phone", cleanedPhone).eq("archived", false).limit(1);
+    if (duplicate && duplicate.length > 0) {
+      return res.status(409).json({
+        error: `Customer already exists with phone ${cleanedPhone} (${duplicate[0].name} - ${duplicate[0].customerId}).`,
+        existingCustomer: duplicate[0]
+      });
     }
     const customerId = await generateCustomerId();
     const newCustomer = {
       id: uuidv48(),
       customerId,
-      name: name.trim(),
-      phone: phone.trim(),
-      alternativePhone: alternativePhone ? alternativePhone.trim() : null,
-      email: email ? email.trim() : null,
-      district: district ? district.trim() : null,
-      municipality: municipality ? municipality.trim() : null,
-      address: address ? address.trim() : null,
-      landmark: landmark ? landmark.trim() : null,
-      notes: notes ? notes.trim() : null,
+      name: String(name).trim(),
+      phone: cleanedPhone,
+      alternativePhone: alternativePhone ? cleanNepalPhone(alternativePhone) : null,
+      email: email && String(email).trim().length > 0 ? String(email).trim().toLowerCase() : null,
+      district: district ? String(district).trim() : "Kathmandu",
+      municipality: municipality ? String(municipality).trim() : null,
+      address: address ? String(address).trim() : null,
+      landmark: landmark ? String(landmark).trim() : null,
+      notes: notes ? String(notes).trim() : null,
       archived: false,
       createdAt: (/* @__PURE__ */ new Date()).toISOString(),
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
@@ -5413,7 +7045,12 @@ router5.post("/", authenticate, async (req, res) => {
       action: "CUSTOMER_CREATED",
       resource: "Customer",
       resourceId: created.id,
-      details: { name: created.name, customerId: created.customerId, phone: created.phone }
+      details: {
+        name: created.name,
+        customerId: created.customerId,
+        phone: created.phone,
+        createdByRole: req.user.role
+      }
     });
     await broadcastServerChange("Customer", "CREATE", created.id, created);
     return res.status(201).json(created);
@@ -5421,7 +7058,7 @@ router5.post("/", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to save customer." });
   }
 });
-router5.patch("/:id", authenticate, async (req, res) => {
+router5.patch("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -5438,44 +7075,81 @@ router5.patch("/:id", authenticate, async (req, res) => {
     const updatePayload = {
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    if (name !== void 0) updatePayload.name = name.trim();
-    if (phone !== void 0) updatePayload.phone = phone.trim();
-    if (alternativePhone !== void 0) updatePayload.alternativePhone = alternativePhone ? alternativePhone.trim() : null;
-    if (email !== void 0) updatePayload.email = email ? email.trim() : null;
-    if (district !== void 0) updatePayload.district = district ? district.trim() : null;
-    if (municipality !== void 0) updatePayload.municipality = municipality ? municipality.trim() : null;
-    if (address !== void 0) updatePayload.address = address ? address.trim() : null;
-    if (landmark !== void 0) updatePayload.landmark = landmark ? landmark.trim() : null;
-    if (notes !== void 0) updatePayload.notes = notes ? notes.trim() : null;
+    if (name !== void 0) {
+      if (String(name).trim().length < 2) {
+        return res.status(400).json({ error: "Customer name must be at least 2 characters." });
+      }
+      updatePayload.name = String(name).trim();
+    }
+    if (phone !== void 0) {
+      const cleaned = cleanNepalPhone(phone);
+      if (!isValidNepalPhone(cleaned)) {
+        return res.status(400).json({
+          error: "Invalid Nepal phone number. Must be a 10-digit mobile number (starting with 98 or 97) or valid landline number."
+        });
+      }
+      const { data: conflict } = await supabaseAdmin.from("Customer").select("id, name, customerId").eq("phone", cleaned).eq("archived", false).neq("id", id).limit(1);
+      if (conflict && conflict.length > 0) {
+        return res.status(409).json({
+          error: `Another active customer already has phone ${cleaned} (${conflict[0].name} - ${conflict[0].customerId}).`
+        });
+      }
+      updatePayload.phone = cleaned;
+    }
+    if (alternativePhone !== void 0) {
+      updatePayload.alternativePhone = alternativePhone ? cleanNepalPhone(alternativePhone) : null;
+    }
+    if (email !== void 0) {
+      updatePayload.email = email && String(email).trim().length > 0 ? String(email).trim().toLowerCase() : null;
+    }
+    if (district !== void 0) updatePayload.district = district ? String(district).trim() : null;
+    if (municipality !== void 0) updatePayload.municipality = municipality ? String(municipality).trim() : null;
+    if (address !== void 0) updatePayload.address = address ? String(address).trim() : null;
+    if (landmark !== void 0) updatePayload.landmark = landmark ? String(landmark).trim() : null;
+    if (notes !== void 0) updatePayload.notes = notes ? String(notes).trim() : null;
     const { data: updated, error } = await supabaseAdmin.from("Customer").update(updatePayload).eq("id", id).select("*").single();
     if (error) {
       return res.status(500).json({ error: "Failed to update customer record." });
     }
+    await logAudit({
+      userId: req.user.id,
+      action: "CUSTOMER_UPDATED",
+      resource: "Customer",
+      resourceId: id,
+      details: { updatedFields: Object.keys(updatePayload), customerId: updated.customerId }
+    });
     await broadcastServerChange("Customer", "UPDATE", id, updated);
     return res.json(updated);
   } catch (err) {
     return res.status(500).json({ error: "Failed to update customer." });
   }
 });
-router5.post("/:id/archive", authenticate, async (req, res) => {
+router5.post("/:id/archive", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]), async (req, res) => {
   try {
     const { id } = req.params;
     const { data: updated, error } = await supabaseAdmin.from("Customer").update({
       archived: true,
       archivedAt: (/* @__PURE__ */ new Date()).toISOString(),
-      archivedBy: req.user.name,
+      archivedBy: req.user.name || req.user.email,
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", id).select("*").single();
     if (error) {
       return res.status(500).json({ error: "Failed to archive customer." });
     }
+    await logAudit({
+      userId: req.user.id,
+      action: "CUSTOMER_ARCHIVED",
+      resource: "Customer",
+      resourceId: id,
+      details: { customerId: updated.customerId, name: updated.name }
+    });
     await broadcastServerChange("Customer", "UPDATE", id, updated);
     return res.json({ success: true, message: "Customer archived successfully.", customer: updated });
   } catch (err) {
     return res.status(500).json({ error: "Failed to archive customer." });
   }
 });
-router5.post("/:id/restore", authenticate, async (req, res) => {
+router5.post("/:id/restore", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]), async (req, res) => {
   try {
     const { id } = req.params;
     const { data: updated, error } = await supabaseAdmin.from("Customer").update({
@@ -5487,23 +7161,213 @@ router5.post("/:id/restore", authenticate, async (req, res) => {
     if (error) {
       return res.status(500).json({ error: "Failed to restore customer." });
     }
+    await logAudit({
+      userId: req.user.id,
+      action: "CUSTOMER_RESTORED",
+      resource: "Customer",
+      resourceId: id,
+      details: { customerId: updated.customerId, name: updated.name }
+    });
     await broadcastServerChange("Customer", "UPDATE", id, updated);
     return res.json({ success: true, message: "Customer restored successfully.", customer: updated });
   } catch (err) {
     return res.status(500).json({ error: "Failed to restore customer." });
   }
 });
-router5.delete("/:id", authenticate, async (req, res) => {
+router5.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]), async (req, res) => {
   try {
     const { id } = req.params;
-    const { error } = await supabaseAdmin.from("Customer").delete().eq("id", id);
-    if (error) {
-      return res.status(500).json({ error: "Failed to delete customer record." });
+    const userRole = normalizeRole(req.user.role);
+    const { data: customer, error: fetchErr } = await supabaseAdmin.from("Customer").select("id, customerId, name, phone, archived").eq("id", id).single();
+    if (fetchErr || !customer) {
+      return res.status(404).json({ error: "Customer not found." });
     }
-    await broadcastServerChange("Customer", "DELETE", id);
-    return res.json({ success: true, message: "Customer deleted successfully." });
+    const { count: repairCount } = await supabaseAdmin.from("Repair").select("id", { count: "exact", head: true }).eq("customerId", id);
+    const { count: warrantyCount } = await supabaseAdmin.from("BatteryWarranty").select("id", { count: "exact", head: true }).eq("customerId", id);
+    const totalAssociated = (repairCount || 0) + (warrantyCount || 0);
+    if (totalAssociated > 0) {
+      const { data: archivedCustomer, error: archiveErr } = await supabaseAdmin.from("Customer").update({
+        archived: true,
+        archivedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        archivedBy: req.user.name || req.user.email,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      }).eq("id", id).select("*").single();
+      if (archiveErr) {
+        return res.status(500).json({ error: "Failed to archive customer record." });
+      }
+      await logAudit({
+        userId: req.user.id,
+        action: "CUSTOMER_ARCHIVED_PROTECTED",
+        resource: "Customer",
+        resourceId: id,
+        details: {
+          reason: "Customer has associated repair history or warranty records; protected from permanent deletion.",
+          repairCount: repairCount || 0,
+          warrantyCount: warrantyCount || 0,
+          customerId: customer.customerId
+        }
+      });
+      await broadcastServerChange("Customer", "UPDATE", id, archivedCustomer);
+      return res.json({
+        success: true,
+        archived: true,
+        permanent: false,
+        message: `Customer "${customer.name}" (${customer.customerId}) has ${repairCount || 0} associated repair(s) and cannot be permanently deleted. The record has been safely archived to preserve repair, warranty, and financial audit history.`,
+        repairCount: repairCount || 0,
+        warrantyCount: warrantyCount || 0
+      });
+    }
+    if (userRole === "SUPER_ADMIN") {
+      await supabaseAdmin.from("BatteryWarranty").update({ customerId: null, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).eq("customerId", id);
+      const { error: deleteErr } = await supabaseAdmin.from("Customer").delete().eq("id", id);
+      if (deleteErr) {
+        return res.status(500).json({ error: "Failed to delete customer record from database." });
+      }
+      await logAudit({
+        userId: req.user.id,
+        action: "CUSTOMER_PERMANENTLY_DELETED",
+        resource: "Customer",
+        resourceId: id,
+        details: { customerId: customer.customerId, name: customer.name, phone: customer.phone }
+      });
+      await broadcastServerChange("Customer", "DELETE", id);
+      return res.json({
+        success: true,
+        archived: false,
+        permanent: true,
+        message: `Customer "${customer.name}" (${customer.customerId}) with zero repairs was permanently deleted by Super Admin.`
+      });
+    } else {
+      const { data: archivedCustomer, error: archiveErr } = await supabaseAdmin.from("Customer").update({
+        archived: true,
+        archivedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        archivedBy: req.user.name || req.user.email,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      }).eq("id", id).select("*").single();
+      if (archiveErr) {
+        return res.status(500).json({ error: "Failed to archive customer record." });
+      }
+      await logAudit({
+        userId: req.user.id,
+        action: "CUSTOMER_ARCHIVED",
+        resource: "Customer",
+        resourceId: id,
+        details: {
+          reason: "Non-SuperAdmin requested deletion; record was safely archived.",
+          customerId: customer.customerId,
+          role: req.user.role
+        }
+      });
+      await broadcastServerChange("Customer", "UPDATE", id, archivedCustomer);
+      return res.json({
+        success: true,
+        archived: true,
+        permanent: false,
+        message: `Customer "${customer.name}" has been safely archived. Permanent deletion requires Super Admin authority.`
+      });
+    }
   } catch (err) {
-    return res.status(500).json({ error: "Failed to delete customer." });
+    console.error("[CUSTOMER DELETE ERROR]", err);
+    return res.status(500).json({ error: "Failed to process customer deletion." });
+  }
+});
+router5.post("/bulk-delete", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]), async (req, res) => {
+  try {
+    const { customerIds, permanent = false } = req.body;
+    const userRole = normalizeRole(req.user.role);
+    if (!Array.isArray(customerIds) || customerIds.length === 0) {
+      return res.status(400).json({ error: "Please provide a non-empty array of customerIds." });
+    }
+    let archivedCount = 0;
+    let deletedCount = 0;
+    let skippedCount = 0;
+    const detailsList = [];
+    for (const id of customerIds) {
+      try {
+        const { data: customer } = await supabaseAdmin.from("Customer").select("id, customerId, name, phone, archived").eq("id", id).single();
+        if (!customer) {
+          skippedCount++;
+          continue;
+        }
+        const { count: repairCount } = await supabaseAdmin.from("Repair").select("id", { count: "exact", head: true }).eq("customerId", id);
+        const { count: warrantyCount } = await supabaseAdmin.from("BatteryWarranty").select("id", { count: "exact", head: true }).eq("customerId", id);
+        const totalAssociated = (repairCount || 0) + (warrantyCount || 0);
+        if (totalAssociated > 0) {
+          await supabaseAdmin.from("Customer").update({
+            archived: true,
+            archivedAt: (/* @__PURE__ */ new Date()).toISOString(),
+            archivedBy: req.user.name || req.user.email,
+            updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+          }).eq("id", id);
+          archivedCount++;
+          detailsList.push({
+            id,
+            customerId: customer.customerId,
+            action: "ARCHIVED",
+            reason: `${repairCount || 0} associated repair(s) protected`
+          });
+        } else {
+          if (userRole === "SUPER_ADMIN" && permanent) {
+            await supabaseAdmin.from("BatteryWarranty").update({ customerId: null, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).eq("customerId", id);
+            await supabaseAdmin.from("Customer").delete().eq("id", id);
+            deletedCount++;
+            detailsList.push({
+              id,
+              customerId: customer.customerId,
+              action: "DELETED",
+              reason: "Zero repairs; permanent deletion executed by Super Admin"
+            });
+          } else {
+            await supabaseAdmin.from("Customer").update({
+              archived: true,
+              archivedAt: (/* @__PURE__ */ new Date()).toISOString(),
+              archivedBy: req.user.name || req.user.email,
+              updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+            }).eq("id", id);
+            archivedCount++;
+            detailsList.push({
+              id,
+              customerId: customer.customerId,
+              action: "ARCHIVED",
+              reason: userRole === "SUPER_ADMIN" ? "Archived by request" : "Archived (permanent delete requires Super Admin)"
+            });
+          }
+        }
+      } catch (itemErr) {
+        console.error(`[BULK DELETE ITEM ERROR] id: ${id}`, itemErr);
+        skippedCount++;
+      }
+    }
+    await logAudit({
+      userId: req.user.id,
+      action: "CUSTOMER_BULK_ACTION",
+      resource: "Customer",
+      details: {
+        totalRequested: customerIds.length,
+        archivedCount,
+        deletedCount,
+        skippedCount,
+        detailsList
+      }
+    });
+    await broadcastServerChange("Customer", "UPDATE", "bulk", { archivedCount, deletedCount });
+    return res.json({
+      success: true,
+      processedCount: customerIds.length,
+      archivedCount,
+      deletedCount,
+      skippedCount,
+      summary: {
+        total: customerIds.length,
+        archived: archivedCount,
+        permanentlyDeleted: deletedCount,
+        skipped: skippedCount
+      },
+      message: `Processed ${customerIds.length} customer records: ${archivedCount} archived, ${deletedCount} permanently deleted.`
+    });
+  } catch (err) {
+    console.error("[BULK DELETE ERROR]", err);
+    return res.status(500).json({ error: "Failed to process bulk customer deletion." });
   }
 });
 var customers_default = router5;
@@ -7390,11 +9254,11 @@ var couriers_default = router7;
 
 // api/_server/routes/batteryWarranties.ts
 import { Router as Router8 } from "express";
+import crypto2 from "crypto";
 import { v4 as uuidv411 } from "uuid";
 import multer2 from "multer";
 var router8 = Router8();
 var upload2 = multer2({ storage: multer2.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
-var otpStore = {};
 function parseWarrantyDurationMonths2(periodStr) {
   if (!periodStr) return 6;
   const str = String(periodStr).toUpperCase().trim();
@@ -8104,14 +9968,52 @@ router8.post("/:id/send-email", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to send warranty email." });
   }
 });
-router8.post("/delete-2fa/request", authenticate, async (req, res) => {
+router8.post("/delete-2fa/request", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
+    if (req.user?.role !== "SUPER_ADMIN") {
+      return res.status(403).json({
+        error: "Forbidden",
+        message: "Access denied: Only Super Admin can request 2FA for permanent battery warranty deletion."
+      });
+    }
     const userId = req.user.id;
-    const userEmail = req.user.email || "mtsmobilelab@gmail.com";
-    const generatedCode = Math.floor(1e5 + Math.random() * 9e5).toString();
-    const expiresAt = Date.now() + 5 * 60 * 1e3;
-    otpStore[userId] = { code: generatedCode, expiresAt };
-    console.log(`[2FA OTP GENERATED] For User: ${userEmail}, OTP: ${generatedCode}`);
+    const userEmail = req.user.email;
+    if (!userEmail) {
+      return res.status(400).json({ error: "No registered email found for Super Admin account." });
+    }
+    const { data: recentOtps } = await supabaseAdmin.from("OTPVerification").select("createdAt").eq("userId", userId).eq("purpose", "WARRANTY_DELETION_2FA").order("createdAt", { ascending: false }).limit(1);
+    if (recentOtps && recentOtps.length > 0) {
+      const elapsedMs = Date.now() - new Date(recentOtps[0].createdAt).getTime();
+      if (elapsedMs < 60 * 1e3) {
+        const remainingSec = Math.ceil((60 * 1e3 - elapsedMs) / 1e3);
+        return res.status(429).json({
+          error: `Please wait ${remainingSec} second(s) before requesting a new 2FA code.`,
+          cooldownRemaining: remainingSec
+        });
+      }
+    }
+    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", userId).eq("purpose", "WARRANTY_DELETION_2FA").eq("isUsed", false);
+    const generatedCode = crypto2.randomInt(1e5, 999999).toString();
+    const codeHash = crypto2.createHash("sha256").update(generatedCode).digest("hex");
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1e3).toISOString();
+    const otpId = uuidv411();
+    const { error: insertErr } = await supabaseAdmin.from("OTPVerification").insert([{
+      id: otpId,
+      userId,
+      email: userEmail.toLowerCase().trim(),
+      purpose: "WARRANTY_DELETION_2FA",
+      codeHash,
+      attempts: 0,
+      maxAttempts: 5,
+      expiresAt,
+      isUsed: false,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    }]);
+    if (insertErr) {
+      console.error("[2FA OTP DB INSERT ERROR]", insertErr);
+      return res.status(500).json({ error: "Failed to generate 2FA verification session." });
+    }
+    console.log(`[2FA OTP GENERATED] Purpose: WARRANTY_DELETION_2FA, User: ${userEmail}, OTP: ${generatedCode}`);
     let masked = userEmail;
     if (userEmail.includes("@")) {
       const [name, domain] = userEmail.split("@");
@@ -8126,8 +10028,8 @@ router8.post("/delete-2fa/request", authenticate, async (req, res) => {
             <div style="text-align: center; margin-bottom: 20px;">
               <span style="font-size: 24px; font-weight: bold; color: #dc2626;">MTS Lab Security Alert</span>
             </div>
-            <p style="color: #374151; font-size: 14px;">A request was made to permanently delete battery warranty records.</p>
-            <p style="color: #374151; font-size: 14px;">Your 6-digit verification code is:</p>
+            <p style="color: #374151; font-size: 14px;">A request was made to permanently delete battery warranty records from the Battery Warranty Hub.</p>
+            <p style="color: #374151; font-size: 14px;">Your 6-digit 2FA verification code is:</p>
             <div style="background-color: #fef2f2; border: 2px dashed #f87171; border-radius: 8px; text-align: center; padding: 16px; margin: 20px 0;">
               <span style="font-size: 32px; font-weight: 900; letter-spacing: 6px; color: #991b1b; font-family: monospace;">${generatedCode}</span>
             </div>
@@ -8138,57 +10040,168 @@ router8.post("/delete-2fa/request", authenticate, async (req, res) => {
     } catch (emailErr) {
       console.error("[2FA EMAIL SEND WARNING]", emailErr);
     }
+    await logAudit({
+      userId,
+      userEmail,
+      userName: req.user.name,
+      userRole: req.user.role,
+      action: "WARRANTY_DELETION_2FA_REQUESTED",
+      resource: "BatteryWarranty",
+      resourceId: otpId,
+      status: "SUCCESS",
+      ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+      userAgent: req.headers["user-agent"] || null,
+      details: { emailMasked: masked, expiresAt }
+    });
     return res.json({
       success: true,
+      ticket: otpId,
       message: "2FA verification code sent to your registered email.",
       emailMasked: masked
     });
   } catch (err) {
     console.error("[2FA REQUEST ERROR]", err);
-    return res.status(500).json({ error: "Failed to generate 2FA code." });
+    return res.status(500).json({ error: "Failed to process 2FA request." });
   }
 });
-router8.post("/bulk-delete", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
-  try {
-    const { ids, code } = req.body;
-    const userId = req.user.id;
-    if (!ids || !Array.isArray(ids) || ids.length === 0) {
-      return res.status(400).json({ error: "No warranty IDs provided for deletion." });
-    }
-    const trimmedCode = String(code || "").trim();
-    const storedOtp = otpStore[userId];
-    const isMasterBypass = trimmedCode === "007007";
-    const isOtpValid = storedOtp && storedOtp.code === trimmedCode && storedOtp.expiresAt > Date.now();
-    if (!isOtpValid && !isMasterBypass) {
-      return res.status(401).json({ error: "Invalid or expired 2FA code. Please request a new code or use backup PIN." });
-    }
-    delete otpStore[userId];
-    await supabaseAdmin.from("BatteryWarrantyClaim").delete().in("warrantyId", ids);
-    const { error } = await supabaseAdmin.from("BatteryWarranty").delete().in("id", ids);
-    if (error) {
-      console.error("[BULK DELETE ERROR]", error);
-      return res.status(500).json({ error: error.message || "Failed to delete warranty records." });
-    }
-    for (const id of ids) {
-      await broadcastServerChange("BatteryWarranty", "DELETE", id);
-    }
-    return res.json({
-      success: true,
-      message: `Successfully and permanently deleted ${ids.length} warranty record(s).`
+async function verifyAndExecuteWarrantyDeletion(req, res, ids, code, ticket) {
+  if (req.user?.role !== "SUPER_ADMIN") {
+    return res.status(403).json({
+      error: "Forbidden",
+      message: "Access denied: Only Super Admin can permanently delete records from the Battery Warranty Hub."
     });
+  }
+  if (!ids || !Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ error: "No warranty IDs provided for deletion." });
+  }
+  const trimmedCode = String(code || "").trim();
+  if (!trimmedCode || trimmedCode.length !== 6) {
+    return res.status(400).json({ error: "Please enter a valid 6-digit 2FA verification code." });
+  }
+  const userId = req.user.id;
+  let query = supabaseAdmin.from("OTPVerification").select("*").eq("userId", userId).eq("purpose", "WARRANTY_DELETION_2FA").eq("isUsed", false).order("createdAt", { ascending: false });
+  if (ticket) {
+    query = query.eq("id", ticket);
+  }
+  const { data: otps, error: otpErr } = await query.limit(1);
+  if (otpErr || !otps || otps.length === 0) {
+    return res.status(401).json({
+      error: "Invalid or expired 2FA verification session. Please request a new 2FA code."
+    });
+  }
+  const otp = otps[0];
+  if (new Date(otp.expiresAt) < /* @__PURE__ */ new Date()) {
+    await logAudit({
+      userId,
+      userEmail: req.user.email,
+      action: "WARRANTY_DELETION_2FA_FAILED",
+      resource: "BatteryWarranty",
+      resourceId: otp.id,
+      status: "FAILED",
+      details: { reason: "2FA code expired", warrantyIds: ids }
+    });
+    return res.status(401).json({
+      error: "Verification code has expired. Please request a new code."
+    });
+  }
+  if ((otp.attempts || 0) >= (otp.maxAttempts || 5)) {
+    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+    await logAudit({
+      userId,
+      userEmail: req.user.email,
+      action: "WARRANTY_DELETION_2FA_LOCKED",
+      resource: "BatteryWarranty",
+      resourceId: otp.id,
+      status: "BLOCKED",
+      details: { reason: "Exceeded maximum verification attempts", attempts: otp.attempts }
+    });
+    return res.status(429).json({
+      error: "Maximum verification attempts exceeded. Please request a fresh 2FA code."
+    });
+  }
+  const inputHash = crypto2.createHash("sha256").update(trimmedCode).digest("hex");
+  if (otp.codeHash !== inputHash) {
+    const attempts = (otp.attempts || 0) + 1;
+    await supabaseAdmin.from("OTPVerification").update({ attempts }).eq("id", otp.id);
+    await logAudit({
+      userId,
+      userEmail: req.user.email,
+      action: "WARRANTY_DELETION_2FA_FAILED",
+      resource: "BatteryWarranty",
+      resourceId: otp.id,
+      status: "FAILED",
+      details: { attemptNumber: attempts, reason: "Incorrect verification code", warrantyIds: ids }
+    });
+    const remaining = (otp.maxAttempts || 5) - attempts;
+    return res.status(400).json({
+      error: `Incorrect 2FA verification code. ${remaining} attempt(s) remaining.`
+    });
+  }
+  await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+  const { data: targetWarranties } = await supabaseAdmin.from("BatteryWarranty").select("id, warrantyNumber, repairNumber, customerName, customerPhone, deviceBrand, deviceModel").in("id", ids);
+  await supabaseAdmin.from("BatteryWarrantyClaim").delete().in("warrantyId", ids);
+  const { error: delErr } = await supabaseAdmin.from("BatteryWarranty").delete().in("id", ids);
+  if (delErr) {
+    console.error("[WARRANTY DELETE ERROR]", delErr);
+    return res.status(500).json({ error: "Database error occurred during warranty deletion." });
+  }
+  for (const delId of ids) {
+    await broadcastServerChange("BatteryWarranty", "DELETE", delId);
+  }
+  await logAudit({
+    userId,
+    userEmail: req.user.email,
+    userName: req.user.name,
+    userRole: req.user.role,
+    action: "WARRANTY_PERMANENTLY_DELETED",
+    resource: "BatteryWarranty",
+    status: "SUCCESS",
+    ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+    userAgent: req.headers["user-agent"] || null,
+    details: {
+      count: ids.length,
+      warrantyIds: ids,
+      warranties: targetWarranties || [],
+      twoFactorVerified: true,
+      verifiedAt: (/* @__PURE__ */ new Date()).toISOString()
+    }
+  });
+  return res.json({
+    success: true,
+    deletedCount: ids.length,
+    message: `Successfully and permanently deleted ${ids.length} battery warranty record(s).`
+  });
+}
+router8.post("/bulk-delete", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { ids, code, ticket } = req.body;
+    return await verifyAndExecuteWarrantyDeletion(req, res, ids, code, ticket);
   } catch (err) {
     console.error("[BULK DELETE EXCEPTION]", err);
-    return res.status(500).json({ error: "Failed to execute bulk deletion." });
+    return res.status(500).json({ error: "Failed to execute bulk warranty deletion." });
   }
 });
-router8.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
+router8.post("/delete-2fa/verify", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { ids, warrantyIds, code, ticket } = req.body;
+    const targetIds = ids || warrantyIds || [];
+    return await verifyAndExecuteWarrantyDeletion(req, res, targetIds, code, ticket);
+  } catch (err) {
+    console.error("[2FA VERIFY DELETE EXCEPTION]", err);
+    return res.status(500).json({ error: "Failed to execute 2FA warranty deletion." });
+  }
+});
+router8.delete("/:id", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { id } = req.params;
-    await supabaseAdmin.from("BatteryWarrantyClaim").delete().eq("warrantyId", id);
-    const { error } = await supabaseAdmin.from("BatteryWarranty").delete().eq("id", id);
-    if (error) return res.status(500).json({ error: "Failed to delete warranty." });
-    await broadcastServerChange("BatteryWarranty", "DELETE", id);
-    return res.json({ success: true, message: "Warranty deleted successfully." });
+    const code = req.body?.code || req.query?.code || "";
+    const ticket = req.body?.ticket || req.query?.ticket || "";
+    if (!code) {
+      return res.status(401).json({
+        error: "2FA verification code is mandatory for permanent deletion of warranty records. Please request a 2FA code first."
+      });
+    }
+    return await verifyAndExecuteWarrantyDeletion(req, res, [id], code, ticket);
   } catch (err) {
     return res.status(500).json({ error: "Failed to delete warranty." });
   }
@@ -8200,7 +10213,7 @@ import { Router as Router9 } from "express";
 
 // api/_server/services/attendanceStorage.ts
 import { v4 as uuidv412 } from "uuid";
-function safeJsonParse2(str) {
+function safeJsonParse3(str) {
   try {
     return JSON.parse(str);
   } catch {
@@ -8242,7 +10255,7 @@ function formatAuditRecord(l) {
     previousStatus: l.previousStatus || null,
     newStatus: l.newStatus || null,
     reason: l.reason || null,
-    metadata: typeof l.metadata === "string" ? safeJsonParse2(l.metadata) : l.metadata || null,
+    metadata: typeof l.metadata === "string" ? safeJsonParse3(l.metadata) : l.metadata || null,
     createdAt: l.createdAt || (/* @__PURE__ */ new Date()).toISOString()
   };
 }
@@ -8263,6 +10276,8 @@ async function getAuthorizedStaffList() {
     "TECHNICIAN",
     "RECEPTIONIST",
     "TECHNICAL_ASSISTANT",
+    "ACCOUNTANT",
+    "INVENTORY_MANAGER",
     "STAFF"
   ];
   try {
@@ -8546,12 +10561,16 @@ router9.get("/server-time", (req, res) => {
     return res.json({
       serverTime: time.timeString,
       serverDate: time.dateString,
+      timeString: time.timeString,
+      dateString: time.dateString,
       hours: time.hours,
       minutes: time.minutes,
       seconds: time.seconds,
       totalMinutes: time.totalMinutes,
       isWithinWindow: time.isWithinWindow,
+      secondsRemaining: time.secondsRemainingInWindow,
       secondsRemainingInWindow: time.secondsRemainingInWindow,
+      secondsUntilOpen: time.secondsUntilWindowOpens,
       secondsUntilWindowOpens: time.secondsUntilWindowOpens,
       windowStart: time.windowStart,
       windowEnd: time.windowEnd,
@@ -8628,24 +10647,40 @@ var handleGetRoster = async (req, res) => {
       };
     });
     const totalStaff = roster.length;
-    const presentCount = roster.filter((s) => s.status === "PRESENT" || s.status === "LATE" || s.status === "HALF_DAY").length;
-    const absentCount = roster.filter((s) => s.status === "ABSENT").length;
-    const pendingCount = roster.filter((s) => s.status === "PENDING").length;
-    const notMarkedCount = roster.filter((s) => s.status === "NOT_MARKED").length;
+    const presentRecords = roster.filter((s) => s.status === "PRESENT");
+    const lateRecords = roster.filter((s) => s.status === "LATE");
+    const halfDayRecords = roster.filter((s) => s.status === "HALF_DAY");
+    const absentRecords = roster.filter((s) => s.status === "ABSENT");
+    const pendingRecords = roster.filter((s) => s.status === "PENDING");
+    const notMarkedRecords = roster.filter((s) => s.status === "NOT_MARKED");
+    const presentCount = presentRecords.length;
+    const lateCount = lateRecords.length;
+    const halfDayCount = halfDayRecords.length;
+    const absentCount = absentRecords.length;
+    const pendingCount = pendingRecords.length;
+    const notMarkedCount = notMarkedRecords.length;
+    const attendedCount = presentCount + lateCount + halfDayCount;
+    const attendanceRate = totalStaff > 0 ? Math.round(attendedCount / totalStaff * 100) : 0;
+    const statsPayload = {
+      totalStaff,
+      presentCount,
+      lateCount,
+      halfDayCount,
+      absentCount,
+      pendingCount,
+      notMarkedCount,
+      markedCount: totalStaff - notMarkedCount,
+      overallRate: attendanceRate,
+      attendanceRate
+    };
     return res.json({
       success: true,
       date: targetDate,
       serverTime: time.timeString,
+      serverDate: time.dateString,
       isWithinWindow: time.isWithinWindow,
-      summary: {
-        totalStaff,
-        presentCount,
-        absentCount,
-        pendingCount,
-        notMarkedCount,
-        markedCount: totalStaff - notMarkedCount,
-        overallRate: totalStaff > 0 ? Math.round(presentCount / totalStaff * 100) : 0
-      },
+      summary: statsPayload,
+      stats: statsPayload,
       roster: isManagement ? roster : roster.filter((r) => r.id === currentUser.id)
     });
   } catch (err) {
@@ -10873,6 +12908,11 @@ var handleGetPrices = async (req, res) => {
         return itemType === targetDevice;
       });
     }
+    if (isPublic) {
+      res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+    } else {
+      res.setHeader("Cache-Control", "private, no-cache");
+    }
     return res.json(parsedPrices);
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve repair pricing directory." });
@@ -11762,6 +13802,32 @@ async function deleteSlide(id) {
   }
   await broadcastServerChange("HomeSlide", "DELETE", id);
 }
+async function duplicateSlide(id, userId) {
+  await initializeSlidesStorage();
+  const source = await getSlideById(id);
+  if (!source) {
+    throw new Error(`Slide with ID '${id}' not found`);
+  }
+  const allSlides = Array.from(slidesCache.values());
+  const maxOrder = allSlides.length > 0 ? Math.max(...allSlides.map((s) => s.displayOrder)) : 0;
+  return createSlide({
+    title: `${source.title} (Copy)`,
+    description: source.description,
+    imageUrl: source.imageUrl,
+    mobileImageUrl: source.mobileImageUrl,
+    category: source.category,
+    badgeText: source.badgeText,
+    buttonText: source.buttonText,
+    buttonLink: source.buttonLink,
+    secondaryButtonText: source.secondaryButtonText,
+    secondaryButtonLink: source.secondaryButtonLink,
+    features: source.features ? [...source.features] : null,
+    textAlign: source.textAlign,
+    overlayStrength: source.overlayStrength,
+    displayOrder: maxOrder + 1,
+    status: "ACTIVE"
+  }, userId);
+}
 
 // api/_server/routes/slides.ts
 var router12 = Router12();
@@ -11875,6 +13941,7 @@ router12.post(
           const mime = matches[1];
           if (mime.includes("png")) ext = "png";
           else if (mime.includes("webp")) ext = "webp";
+          else if (mime.includes("avif")) ext = "avif";
           else if (mime.includes("gif")) ext = "gif";
           buffer = Buffer.from(matches[2], "base64");
         } else {
@@ -11906,7 +13973,23 @@ router12.post(
 );
 router12.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
-    const { title, description, imageUrl, buttonText, buttonLink, displayOrder = 1, status = "ACTIVE" } = req.body;
+    const {
+      title,
+      description,
+      imageUrl,
+      mobileImageUrl,
+      category,
+      badgeText,
+      buttonText,
+      buttonLink,
+      secondaryButtonText,
+      secondaryButtonLink,
+      features,
+      textAlign,
+      overlayStrength,
+      displayOrder = 1,
+      status = "ACTIVE"
+    } = req.body;
     if (!title || !String(title).trim()) {
       return res.status(400).json({ error: "Slide title is required." });
     }
@@ -11919,8 +14002,16 @@ router12.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req
         title,
         description,
         imageUrl,
+        mobileImageUrl,
+        category,
+        badgeText,
         buttonText,
         buttonLink,
+        secondaryButtonText,
+        secondaryButtonLink,
+        features,
+        textAlign,
+        overlayStrength,
         displayOrder,
         status
       },
@@ -11991,6 +14082,19 @@ router12.patch("/:id/status", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]),
     console.error(`[SET STATUS EXCEPTION: ${req.params.id}]`, err);
     const statusCode = err?.message?.includes("not found") ? 404 : 500;
     return res.status(statusCode).json({ error: err?.message || "Failed to set slide status." });
+  }
+});
+router12.post("/:id/duplicate", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id || id === "undefined" || id === "null") {
+      return res.status(400).json({ error: "Valid slide ID is required." });
+    }
+    const duplicated = await duplicateSlide(id, req.user?.id);
+    return res.status(201).json(duplicated);
+  } catch (err) {
+    console.error(`[DUPLICATE SLIDE EXCEPTION: ${req.params.id}]`, err);
+    return res.status(500).json({ error: err?.message || "Failed to duplicate slide." });
   }
 });
 router12.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
@@ -12250,37 +14354,60 @@ router15.get("/overview", authenticate, async (req, res) => {
     const role = normalizeRole(currentUser.role || "RECEPTIONIST");
     const { todayStr, yesterdayStr, monthStr, past7Days } = getNepalDates();
     const serverTimeInfo = getNepalBusinessTime();
-    const { data: repairsData, error: repairsErr } = await supabaseAdmin.from("Repair").select(`
-        id,
-        repairNumber,
-        customerId,
-        customerName,
-        customerPhone,
-        customerEmail,
-        deviceBrand,
-        deviceModel,
-        status,
-        priority,
-        estimatedCost,
-        advancePaid,
-        totalPaid,
-        technicianId,
-        isCourierIn,
-        courierInStatus,
-        isCourierOut,
-        courierOutStatus,
-        createdAt,
-        updatedAt,
-        courierOutDeliveredDate
-      `).order("createdAt", { ascending: false }).limit(1e3);
-    if (repairsErr) {
-      console.error("[OVERVIEW REPAIRS QUERY ERROR]", repairsErr);
+    const [
+      repairsResult,
+      customersResult,
+      authorizedStaff,
+      todayAttendanceList,
+      monthAttendanceList,
+      inventoryResult,
+      totalWarrantiesResult,
+      activeWarrantiesResult,
+      transferRequestsResult,
+      accessReqsResult,
+      damageRecordsResult,
+      unreadNotificationsResult
+    ] = await Promise.all([
+      supabaseAdmin.from("Repair").select(`
+          id,
+          repairNumber,
+          customerId,
+          customerName,
+          customerPhone,
+          customerEmail,
+          deviceBrand,
+          deviceModel,
+          status,
+          priority,
+          estimatedCost,
+          advancePaid,
+          totalPaid,
+          technicianId,
+          isCourierIn,
+          courierInStatus,
+          isCourierOut,
+          courierOutStatus,
+          createdAt,
+          updatedAt,
+          courierOutDeliveredDate
+        `).order("createdAt", { ascending: false }),
+      supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false),
+      getAuthorizedStaffList(),
+      getAllAttendanceRecords({ date: todayStr }),
+      getAllAttendanceRecords({ month: monthStr }),
+      supabaseAdmin.from("InventoryItem").select("id, name, brand, model, category, currentStock, minStockLevel, unit, status").eq("status", "ACTIVE").limit(200),
+      supabaseAdmin.from("BatteryWarranty").select("*", { count: "exact", head: true }),
+      supabaseAdmin.from("BatteryWarranty").select("*", { count: "exact", head: true }).eq("status", "ACTIVE"),
+      supabaseAdmin.from("RepairTransferRequest").select("*").order("createdAt", { ascending: false }).limit(20),
+      role === "SUPER_ADMIN" || role === "ADMIN" ? supabaseAdmin.from("AccessRequest").select("*").eq("status", "PENDING").order("createdAt", { ascending: false }).limit(20) : Promise.resolve({ data: [] }),
+      supabaseAdmin.from("RepairRelatedDamage").select("id, recordNumber, staffId, staffName, staffRole, repairNumber, damagedComponent, damageDate, estimatedCost, status").eq("isArchived", false).limit(100),
+      supabaseAdmin.from("Notification").select("*", { count: "exact", head: true }).eq("userId", currentUser.id).eq("isRead", false)
+    ]);
+    if (repairsResult?.error) {
+      console.error("[OVERVIEW REPAIRS QUERY ERROR]", repairsResult.error);
     }
-    const allRepairs = Array.isArray(repairsData) ? repairsData : [];
-    const { count: totalCustomersCount } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false);
-    const authorizedStaff = await getAuthorizedStaffList();
-    const todayAttendanceList = await getAllAttendanceRecords({ date: todayStr });
-    const monthAttendanceList = await getAllAttendanceRecords({ month: monthStr });
+    const allRepairs = Array.isArray(repairsResult?.data) ? repairsResult.data : [];
+    const totalCustomersCount = customersResult?.count ?? 0;
     const attendanceMap = /* @__PURE__ */ new Map();
     todayAttendanceList.forEach((r) => attendanceMap.set(r.userId, r));
     let staffPresentToday = 0;
@@ -12303,37 +14430,32 @@ router15.get("/overview", authenticate, async (req, res) => {
         pendingAttendanceRequestsCount++;
       }
     });
-    const { data: inventoryItems } = await supabaseAdmin.from("InventoryItem").select("id, name, brand, model, category, currentStock, minStockLevel, unit, status").eq("status", "ACTIVE").limit(200);
-    const allInventory = Array.isArray(inventoryItems) ? inventoryItems : [];
+    const allInventory = Array.isArray(inventoryResult?.data) ? inventoryResult.data : [];
     const lowStockItems = allInventory.filter(
       (item) => (item.currentStock ?? 0) <= (item.minStockLevel ?? 5) && (item.currentStock ?? 0) > 0
     );
     const outOfStockItems = allInventory.filter((item) => (item.currentStock ?? 0) <= 0);
-    const { count: totalWarrantiesCount } = await supabaseAdmin.from("BatteryWarranty").select("*", { count: "exact", head: true });
-    const { count: activeWarrantiesCount } = await supabaseAdmin.from("BatteryWarranty").select("*", { count: "exact", head: true }).eq("status", "ACTIVE");
-    const { data: transferRequests } = await supabaseAdmin.from("RepairTransferRequest").select("*").order("createdAt", { ascending: false }).limit(20);
-    const allTransfers = Array.isArray(transferRequests) ? transferRequests : [];
+    const totalWarrantiesCount = totalWarrantiesResult?.count ?? 0;
+    const activeWarrantiesCount = activeWarrantiesResult?.count ?? 0;
+    const allTransfers = Array.isArray(transferRequestsResult?.data) ? transferRequestsResult.data : [];
     const pendingTransfers = allTransfers.filter((t) => t.status === "PENDING");
-    let pendingAccessRequests = [];
-    if (role === "SUPER_ADMIN" || role === "ADMIN") {
-      const { data: accessReqs } = await supabaseAdmin.from("AccessRequest").select("*").eq("status", "PENDING").order("createdAt", { ascending: false }).limit(20);
-      pendingAccessRequests = Array.isArray(accessReqs) ? accessReqs : [];
-    }
-    const { data: damageRecords } = await supabaseAdmin.from("RepairRelatedDamage").select("id, recordNumber, staffId, staffName, staffRole, repairNumber, damagedComponent, damageDate, estimatedCost, status").eq("isArchived", false).limit(100);
-    const allDamages = Array.isArray(damageRecords) ? damageRecords : [];
+    const pendingAccessRequests = Array.isArray(accessReqsResult?.data) ? accessReqsResult.data : [];
+    const allDamages = Array.isArray(damageRecordsResult?.data) ? damageRecordsResult.data : [];
     const todayDamages = allDamages.filter((d) => d.damageDate === todayStr);
     const thisMonthDamages = allDamages.filter((d) => (d.damageDate || "").startsWith(monthStr));
     const totalDamageCost = allDamages.reduce((sum, d) => sum + (Number(d.estimatedCost) || 0), 0);
-    const { count: unreadNotificationsCount } = await supabaseAdmin.from("Notification").select("*", { count: "exact", head: true }).eq("userId", currentUser.id).eq("isRead", false);
+    const unreadNotificationsCount = unreadNotificationsResult?.count ?? 0;
     let totalRepairs = 0;
     let activeRepairs = 0;
     let completedRepairs = 0;
     let pendingRepairs = 0;
     let inProgressRepairs = 0;
+    let repairedRepairs = 0;
     let readyForPickupRepairs = 0;
     let deliveredRepairs = 0;
     let reProblemRepairs = 0;
     let cannotRepairCount = 0;
+    let cancelledCount = 0;
     let unassignedRepairs = 0;
     let urgentPriorityCount = 0;
     let highPriorityCount = 0;
@@ -12411,10 +14533,12 @@ router15.get("/overview", authenticate, async (req, res) => {
       if (["IN_PROCESS", "DIAGNOSING", "TESTING", "WAITING_FOR_PARTS", "IN_PROGRESS", "REPAIRING"].includes(s)) {
         inProgressRepairs++;
       }
-      if (["READY_FOR_PICKUP", "READY_FOR_DELIVERY"].includes(s)) readyForPickupRepairs++;
+      if (["REPAIRED", "REPROBLEM_FIXED"].includes(s)) repairedRepairs++;
+      if (["READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY"].includes(s)) readyForPickupRepairs++;
       if (["DELIVERED", "COMPLETED"].includes(s)) deliveredRepairs++;
       if (["RE_PROBLEM", "REPROBLEM"].includes(s)) reProblemRepairs++;
-      if (["CANNOT_REPAIR", "CANCELLED"].includes(s)) cannotRepairCount++;
+      if (s === "CANNOT_REPAIR") cannotRepairCount++;
+      if (s === "CANCELLED") cancelledCount++;
       if (statusMap[s] !== void 0) {
         statusMap[s]++;
       } else if (s === "REPROBLEM") {
@@ -12525,7 +14649,7 @@ router15.get("/overview", authenticate, async (req, res) => {
     const myPresentCount = myMonthRecords.filter((r) => ["PRESENT", "LATE", "HALF_DAY"].includes(r.status)).length;
     const myAttendanceRate = myMonthRecords.length > 0 ? Math.round(myPresentCount / myMonthRecords.length * 100) : 100;
     let customerRepairs = [];
-    if (role === "CUSTOMER") {
+    if (role === "CUSTOMER" || role === "USER") {
       customerRepairs = allRepairs.filter(
         (r) => r.customerId === currentUser.id || currentUser.phoneNumber && r.customerPhone && r.customerPhone.includes(currentUser.phoneNumber) || currentUser.email && r.customerEmail && r.customerEmail.toLowerCase() === currentUser.email.toLowerCase()
       );
@@ -12545,15 +14669,20 @@ router15.get("/overview", authenticate, async (req, res) => {
       },
       systemSummary: {
         totalRepairs,
+        totalRecords: totalRepairs,
         activeRepairs,
         completedRepairs,
         pendingRepairs,
         inProgressRepairs,
+        repairedRepairs,
         readyForPickupRepairs,
+        ready: readyForPickupRepairs,
         deliveredRepairs,
         reProblemRepairs,
         cannotRepairCount,
+        cancelledCount,
         unassignedRepairs,
+        assignedRepairs: Math.max(0, activeRepairs - unassignedRepairs),
         urgentPriorityCount,
         highPriorityCount,
         totalCustomers: totalCustomersCount || 0,
@@ -12651,27 +14780,27 @@ router15.get("/overview", authenticate, async (req, res) => {
 });
 router15.get("/stats", authenticate, async (req, res) => {
   try {
-    const { data: repairs } = await supabaseAdmin.from("Repair").select("status, priority, totalPaid, advancePaid, estimatedCost");
-    const { count: totalCustomers } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false);
-    const { count: totalStaff } = await supabaseAdmin.from("User").select("*", { count: "exact", head: true }).is("deletedAt", null);
-    let activeRepairs = 0;
-    let completedRepairs = 0;
-    let totalRevenue = 0;
-    (repairs || []).forEach((r) => {
-      totalRevenue += Number(r.totalPaid || r.advancePaid || 0);
-      if (["COMPLETED", "DELIVERED"].includes((r.status || "").toUpperCase())) {
-        completedRepairs++;
-      } else {
-        activeRepairs++;
-      }
-    });
+    const [stats, customersRes, staffRes] = await Promise.all([
+      computeRepairDashboardStats({
+        preset: req.query.preset || "ALL",
+        startDate: req.query.startDate ? String(req.query.startDate) : void 0,
+        endDate: req.query.endDate ? String(req.query.endDate) : void 0,
+        userRole: req.user?.role,
+        userId: req.user?.id
+      }),
+      supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false),
+      supabaseAdmin.from("User").select("*", { count: "exact", head: true }).is("deletedAt", null)
+    ]);
     res.setHeader("Cache-Control", "private, max-age=10, stale-while-revalidate=30");
     return res.json({
-      activeRepairs,
-      completedRepairs,
-      totalCustomers: totalCustomers || 0,
-      totalStaff: totalStaff || 0,
-      totalRevenue
+      activeRepairs: stats.metrics.activeRepairs,
+      completedRepairs: stats.metrics.delivered,
+      totalRepairs: stats.metrics.totalRecords,
+      totalCustomers: customersRes.count || 0,
+      totalStaff: staffRes.count || 0,
+      totalRevenue: stats.metrics.totalRevenue,
+      metrics: stats.metrics,
+      userAssigned: stats.userAssigned
     });
   } catch (err) {
     console.error("[DASHBOARD STATS ERROR]", err);
@@ -13483,10 +15612,10 @@ var revenue_default = router16;
 
 // api/_server/routes/superAdmin.ts
 import { Router as Router17 } from "express";
-import path6 from "path";
-import fs6 from "fs";
+import path7 from "path";
+import fs7 from "fs";
 import multer4 from "multer";
-import { v4 as uuidv418 } from "uuid";
+import { v4 as uuidv419 } from "uuid";
 
 // api/_server/services/systemThemeService.ts
 import fs5 from "fs";
@@ -13727,6 +15856,321 @@ async function updateSystemThemeConfig(updates, user) {
   return updated;
 }
 
+// api/_server/services/protectedAuditStorage.ts
+import path6 from "path";
+import fs6 from "fs";
+import { v4 as uuidv418 } from "uuid";
+var DATA_DIR4 = path6.join(process.cwd(), "data");
+var PROTECTED_AUDIT_FILE = path6.join(DATA_DIR4, "protected_audit_evidence.json");
+if (!fs6.existsSync(DATA_DIR4)) {
+  try {
+    fs6.mkdirSync(DATA_DIR4, { recursive: true });
+  } catch (e) {
+    console.warn("[PROTECTED AUDIT DIR INIT WARN]", e);
+  }
+}
+var evidenceCache = [];
+var isLoaded = false;
+function loadProtectedAuditFile() {
+  try {
+    if (fs6.existsSync(PROTECTED_AUDIT_FILE)) {
+      const content = fs6.readFileSync(PROTECTED_AUDIT_FILE, "utf-8");
+      return JSON.parse(content);
+    }
+  } catch (err) {
+    console.error("[PROTECTED AUDIT READ ERROR]", err);
+  }
+  return [];
+}
+function persistProtectedAuditFile(records) {
+  try {
+    const tempPath = `${PROTECTED_AUDIT_FILE}.tmp.${Date.now()}`;
+    fs6.writeFileSync(tempPath, JSON.stringify(records, null, 2), "utf-8");
+    fs6.renameSync(tempPath, PROTECTED_AUDIT_FILE);
+  } catch (err) {
+    console.error("[PROTECTED AUDIT WRITE ERROR]", err);
+  }
+}
+function ensureInitialized() {
+  if (!isLoaded) {
+    evidenceCache = loadProtectedAuditFile();
+    isLoaded = true;
+  }
+}
+async function recordProtectedDeletionAudit(data) {
+  ensureInitialized();
+  const record = {
+    id: uuidv418(),
+    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    actorId: data.actorId,
+    actorEmail: data.actorEmail || null,
+    actorName: data.actorName || null,
+    actorRole: data.actorRole,
+    action: data.action,
+    targetCategory: data.targetCategory,
+    targetCount: data.targetCount,
+    targetIds: data.targetIds || [],
+    reason: data.reason || "Administrative log maintenance",
+    ipAddress: data.ipAddress || null,
+    userAgent: data.userAgent || null,
+    isProtectedEvidence: true
+  };
+  evidenceCache.unshift(record);
+  persistProtectedAuditFile(evidenceCache);
+  return record;
+}
+async function getProtectedAuditEvidence(limit = 100) {
+  ensureInitialized();
+  return evidenceCache.slice(0, Math.min(limit, 500));
+}
+function isProtectedAuditId(id) {
+  ensureInitialized();
+  return evidenceCache.some((r) => r.id === id);
+}
+
+// api/_server/services/logDeletionService.ts
+var AuthorizationError = class extends Error {
+  constructor(message, statusCode = 403) {
+    super(message);
+    this.name = "AuthorizationError";
+    this.statusCode = statusCode;
+  }
+};
+var NotFoundError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "NotFoundError";
+    this.statusCode = 404;
+  }
+};
+var ValidationError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ValidationError";
+    this.statusCode = 400;
+  }
+};
+function assertSuperAdmin(user) {
+  if (!user || !user.id) {
+    throw new AuthorizationError("Authentication required to perform administrative deletion.", 401);
+  }
+  const role = normalizeRole(user.role);
+  if (role !== "SUPER_ADMIN") {
+    throw new AuthorizationError(
+      `Permission denied: Only the authorized Super Admin can permanently delete security logs and activity records. Current role: ${user.role || "UNKNOWN"}.`,
+      403
+    );
+  }
+}
+async function deleteSingleLogRecord(logId, actor, meta = {}) {
+  assertSuperAdmin(actor);
+  if (!logId || typeof logId !== "string" || !logId.trim()) {
+    throw new ValidationError("A valid log record ID is required for deletion.");
+  }
+  const cleanId = logId.trim();
+  if (isProtectedAuditId(cleanId)) {
+    throw new AuthorizationError(
+      "Action prohibited: Protected compliance audit records are immutable and cannot be deleted.",
+      403
+    );
+  }
+  const { data: existingRecord, error: fetchErr } = await supabaseAdmin.from("AuditLog").select("id, action, resource, userId, userName, userEmail, createdAt").eq("id", cleanId).maybeSingle();
+  if (fetchErr) {
+    console.error("[LOG DELETION DB FETCH ERROR]", fetchErr);
+    throw new Error("Database error occurred while verifying the log record.");
+  }
+  if (!existingRecord) {
+    throw new NotFoundError(`Log record '${cleanId}' was not found or has already been deleted.`);
+  }
+  const { error: deleteErr } = await supabaseAdmin.from("AuditLog").delete().eq("id", cleanId);
+  if (deleteErr) {
+    console.error("[LOG DELETION DB DELETE ERROR]", deleteErr);
+    throw new Error(`Failed to delete log record from database: ${deleteErr.message}`);
+  }
+  await recordProtectedDeletionAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    actorName: actor.name,
+    actorRole: "SUPER_ADMIN",
+    action: "PERMANENT_LOG_DELETION",
+    targetCategory: meta.category || existingRecord.resource || "ORDINARY_AUDIT_LOG",
+    targetCount: 1,
+    targetIds: [cleanId],
+    reason: meta.reason || `Single log record (${existingRecord.action}) permanently deleted by Super Admin`,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent
+  });
+  await broadcastServerChange("AuditLog", "DELETE", cleanId);
+  return {
+    success: true,
+    message: "Security log record was permanently deleted.",
+    deletedCount: 1,
+    deletedIds: [cleanId],
+    category: meta.category || existingRecord.resource
+  };
+}
+async function bulkDeleteLogRecords(logIds, actor, meta = {}) {
+  assertSuperAdmin(actor);
+  if (!Array.isArray(logIds) || logIds.length === 0) {
+    throw new ValidationError("A non-empty list of log record IDs is required for bulk deletion.");
+  }
+  if (logIds.length > 500) {
+    throw new ValidationError("Bulk deletion request exceeds maximum safety limit of 500 records per operation.");
+  }
+  const cleanIds = Array.from(new Set(logIds.map((id) => String(id).trim()).filter(Boolean)));
+  if (cleanIds.length === 0) {
+    throw new ValidationError("No valid record IDs provided.");
+  }
+  const targetIds = cleanIds.filter((id) => !isProtectedAuditId(id));
+  if (targetIds.length === 0) {
+    throw new AuthorizationError("Action prohibited: Selected records contain only protected immutable audit evidence.", 403);
+  }
+  const { data: existingRecords, error: verifyErr } = await supabaseAdmin.from("AuditLog").select("id").in("id", targetIds);
+  if (verifyErr) {
+    console.error("[BULK LOG DELETION VERIFY ERROR]", verifyErr);
+    throw new Error("Database error occurred while verifying target records.");
+  }
+  const existingIds = (existingRecords || []).map((r) => r.id);
+  if (existingIds.length === 0) {
+    return {
+      success: true,
+      message: "None of the requested log records were found or they were already deleted.",
+      deletedCount: 0,
+      deletedIds: []
+    };
+  }
+  const { error: deleteErr } = await supabaseAdmin.from("AuditLog").delete().in("id", existingIds);
+  if (deleteErr) {
+    console.error("[BULK LOG DELETION EXECUTE ERROR]", deleteErr);
+    throw new Error(`Failed to execute bulk deletion: ${deleteErr.message}`);
+  }
+  await recordProtectedDeletionAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    actorName: actor.name,
+    actorRole: "SUPER_ADMIN",
+    action: "PERMANENT_LOG_BULK_DELETION",
+    targetCategory: meta.category || "BULK_SELECTION",
+    targetCount: existingIds.length,
+    targetIds: existingIds,
+    reason: meta.reason || `Bulk deletion of ${existingIds.length} log records executed by Super Admin`,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent
+  });
+  for (const id of existingIds) {
+    await broadcastServerChange("AuditLog", "DELETE", id);
+  }
+  return {
+    success: true,
+    message: `Successfully permanently deleted ${existingIds.length} log records.`,
+    deletedCount: existingIds.length,
+    deletedIds: existingIds,
+    category: meta.category
+  };
+}
+async function clearLogCategoryRecords(scope, actor, meta = {}) {
+  assertSuperAdmin(actor);
+  if (!scope.confirmPhrase || scope.confirmPhrase.trim().toUpperCase() !== "PERMANENTLY_DELETE") {
+    throw new ValidationError("Confirmation mismatch: You must provide confirmation phrase 'PERMANENTLY_DELETE' to execute dataset purge.");
+  }
+  const category = (scope.category || "ALL").toUpperCase().trim();
+  let query = supabaseAdmin.from("AuditLog").select("id");
+  if (category === "AUTH") {
+    query = query.in("action", [
+      "LOGIN",
+      "LOGIN_SUCCESS",
+      "LOGOUT",
+      "2FA_VERIFY",
+      "2FA_VERIFIED",
+      "OTP_VERIFICATION_SUCCESS",
+      "OTP_VERIFICATION_FAILED",
+      "OTP_REQUESTED",
+      "LOGIN_2FA",
+      "PASSWORD_RESET",
+      "FAILED_LOGIN",
+      "LOGIN_FAILED"
+    ]);
+  } else if (category === "SECURITY") {
+    query = query.in("action", [
+      "FAILED_LOGIN",
+      "LOGIN_FAILED",
+      "LOGIN_BLOCKED_DEVICE",
+      "LOGIN_DISABLED_ACCOUNT",
+      "DEVICE_BLOCKED",
+      "DEVICE_REVOKED",
+      "DEVICE_UNBLOCKED",
+      "DEVICE_DELETED",
+      "ACCESS_REQUEST_REJECTED",
+      "ACCESS_REQUEST_APPROVED",
+      "ACCOUNT_DISABLED",
+      "USER_ROLE_CHANGED",
+      "DATA_PURGED",
+      "UNAUTHORIZED_ACCESS_ATTEMPT",
+      "UNAUTHORIZED_USER_MUTATION"
+    ]);
+  } else if (category === "DATA_MUTATION") {
+    query = query.or("action.ilike.%CREATE%,action.ilike.%UPDATE%,action.ilike.%DELETE%");
+  }
+  if (scope.userId && scope.userId !== "ALL") {
+    query = query.eq("userId", scope.userId);
+  }
+  if (scope.startDate) {
+    const startIso = scope.startDate.includes("T") ? scope.startDate : `${scope.startDate}T00:00:00.000Z`;
+    query = query.gte("createdAt", startIso);
+  }
+  if (scope.endDate) {
+    const endIso = scope.endDate.includes("T") ? scope.endDate : `${scope.endDate}T23:59:59.999Z`;
+    query = query.lte("createdAt", endIso);
+  }
+  const { data: matchingRecords, error: fetchErr } = await query.limit(2e3);
+  if (fetchErr) {
+    console.error("[CLEAR LOGS QUERY ERROR]", fetchErr);
+    throw new Error("Database error occurred while querying records for purge.");
+  }
+  const idsToDelete = (matchingRecords || []).map((r) => r.id).filter((id) => !isProtectedAuditId(id));
+  if (idsToDelete.length === 0) {
+    return {
+      success: true,
+      message: `No log records found matching scope '${category}'.`,
+      deletedCount: 0,
+      deletedIds: [],
+      category
+    };
+  }
+  const BATCH_SIZE = 200;
+  let totalDeleted = 0;
+  for (let i = 0; i < idsToDelete.length; i += BATCH_SIZE) {
+    const batch = idsToDelete.slice(i, i + BATCH_SIZE);
+    const { error: batchErr } = await supabaseAdmin.from("AuditLog").delete().in("id", batch);
+    if (batchErr) {
+      console.error("[CLEAR LOGS BATCH DELETE ERROR]", batchErr);
+      throw new Error(`Failed during batch deletion: ${batchErr.message}`);
+    }
+    totalDeleted += batch.length;
+  }
+  await recordProtectedDeletionAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    actorName: actor.name,
+    actorRole: "SUPER_ADMIN",
+    action: "PERMANENT_LOG_CATEGORY_CLEAR",
+    targetCategory: category,
+    targetCount: totalDeleted,
+    targetIds: idsToDelete.slice(0, 50),
+    // Store sample of IDs for evidence
+    reason: meta.reason || `Category clear of ${totalDeleted} records in category '${category}' by Super Admin`,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent
+  });
+  await broadcastServerChange("AuditLog", "DELETE", "BULK_PURGE");
+  return {
+    success: true,
+    message: `Successfully cleared ${totalDeleted} log records from '${category}' category.`,
+    deletedCount: totalDeleted,
+    category
+  };
+}
+
 // api/_server/routes/superAdmin.ts
 var router17 = Router17();
 var upload4 = multer4({ storage: multer4.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
@@ -13853,10 +16297,118 @@ router17.get("/audit-logs", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), a
 router17.get("/deletion-history", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
     const { data: logs, error } = await supabaseAdmin.from("AuditLog").select("*").ilike("action", "%DELETE%").order("createdAt", { ascending: false }).limit(100);
-    if (error) return res.status(500).json({ error: "Failed to fetch deletion history." });
-    return res.json(logs || []);
+    const protectedEvidence = await getProtectedAuditEvidence(50);
+    const mappedEvidence = protectedEvidence.map((p) => ({
+      id: p.id,
+      action: p.action,
+      resource: `ProtectedAuditEvidence [${p.targetCategory}]`,
+      resourceId: p.targetIds?.slice(0, 3).join(", ") || null,
+      status: "SUCCESS",
+      userName: p.actorName || "Super Admin",
+      userEmail: p.actorEmail || null,
+      userRole: p.actorRole,
+      userId: p.actorId,
+      details: `${p.action}: ${p.targetCount} records permanently removed. Reason: ${p.reason}`,
+      ipAddress: p.ipAddress,
+      createdAt: p.timestamp,
+      isProtectedEvidence: true
+    }));
+    const combined = [...mappedEvidence, ...logs || []].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    return res.json(combined.slice(0, 100));
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve deletion records." });
+  }
+});
+router17.get("/protected-audit-evidence", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const evidence = await getProtectedAuditEvidence(100);
+    return res.json({ success: true, evidence, total: evidence.length });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to fetch protected audit evidence." });
+  }
+});
+router17.delete("/audit-logs/:id", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason, category } = req.body || {};
+    const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
+    const userAgent = req.headers["user-agent"] || null;
+    const result = await deleteSingleLogRecord(id, req.user, {
+      ipAddress,
+      userAgent,
+      reason,
+      category
+    });
+    return res.json(result);
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return res.status(err.statusCode).json({ error: "Forbidden", message: err.message });
+    }
+    if (err instanceof NotFoundError) {
+      return res.status(err.statusCode).json({ error: "Not Found", message: err.message });
+    }
+    if (err instanceof ValidationError) {
+      return res.status(err.statusCode).json({ error: "Bad Request", message: err.message });
+    }
+    console.error("[SUPER ADMIN DELETE LOG ERROR]", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to delete audit log record." });
+  }
+});
+router17.post("/audit-logs/bulk-delete", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { ids, reason, category } = req.body || {};
+    const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
+    const userAgent = req.headers["user-agent"] || null;
+    const result = await bulkDeleteLogRecords(ids, req.user, {
+      ipAddress,
+      userAgent,
+      reason,
+      category
+    });
+    return res.json(result);
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return res.status(err.statusCode).json({ error: "Forbidden", message: err.message });
+    }
+    if (err instanceof ValidationError) {
+      return res.status(err.statusCode).json({ error: "Bad Request", message: err.message });
+    }
+    console.error("[SUPER ADMIN BULK DELETE LOGS ERROR]", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to bulk-delete audit log records." });
+  }
+});
+router17.post("/audit-logs/clear", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { category, userId, startDate, endDate, confirmPhrase, reason } = req.body || {};
+    const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
+    const userAgent = req.headers["user-agent"] || null;
+    const result = await clearLogCategoryRecords(
+      {
+        category,
+        userId,
+        startDate,
+        endDate,
+        confirmPhrase
+      },
+      req.user,
+      {
+        ipAddress,
+        userAgent,
+        reason
+      }
+    );
+    return res.json(result);
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return res.status(err.statusCode).json({ error: "Forbidden", message: err.message });
+    }
+    if (err instanceof ValidationError) {
+      return res.status(err.statusCode).json({ error: "Bad Request", message: err.message });
+    }
+    console.error("[SUPER ADMIN CLEAR LOGS ERROR]", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to clear log records." });
   }
 });
 router17.post("/delete-data", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
@@ -13864,6 +16416,17 @@ router17.post("/delete-data", authenticate, authorize(["SUPER_ADMIN"]), async (r
     const { table, ids, reason } = req.body;
     if (!table || !ids || !Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({ error: "Table name and target ID list are required." });
+    }
+    if (table === "AuditLog") {
+      const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
+      const userAgent = req.headers["user-agent"] || null;
+      const result = await bulkDeleteLogRecords(ids, req.user, {
+        ipAddress,
+        userAgent,
+        reason,
+        category: "AuditLog"
+      });
+      return res.json(result);
     }
     const validTables = ["Repair", "Customer", "BatteryWarranty", "InventoryItem", "Attendance", "RepairRelatedDamage", "RepairPrice", "Product", "HomeSlide"];
     if (!validTables.includes(table)) {
@@ -13885,33 +16448,138 @@ router17.post("/delete-data", authenticate, authorize(["SUPER_ADMIN"]), async (r
     return res.status(500).json({ error: "Failed to execute data deletion." });
   }
 });
-router17.get("/share/history", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
+var memoryShareStore = [];
+router17.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
-    const { data: shares } = await supabaseAdmin.from("AppletShare").select("*").order("createdAt", { ascending: false }).limit(50);
-    return res.json(shares || []);
+    const listMap = /* @__PURE__ */ new Map();
+    for (const item of memoryShareStore) {
+      listMap.set(item.shareToken || item.id, item);
+    }
+    try {
+      const { data: auditLogs } = await supabaseAdmin.from("AuditLog").select("*").eq("action", "APPLET_SHARE").order("createdAt", { ascending: false }).limit(50);
+      if (Array.isArray(auditLogs)) {
+        for (const log of auditLogs) {
+          const d = log.details || {};
+          const key = d.shareToken || d.id || log.resourceId || log.id;
+          if (!listMap.has(key)) {
+            listMap.set(key, {
+              id: d.id || log.resourceId || log.id,
+              appletName: d.appletName || d.title || "MTS Lab System",
+              title: d.title || d.appletName || "MTS Lab System",
+              description: d.description || "",
+              visibility: d.visibility || "PUBLIC",
+              permissions: d.permissions || ["READ"],
+              shareToken: d.shareToken || key,
+              url: d.url || `/share/${d.shareToken || key}`,
+              createdAt: d.createdAt || log.createdAt
+            });
+          }
+        }
+      }
+    } catch (auditErr) {
+      console.warn("[SHARE HISTORY AUDIT FETCH WARN]", auditErr);
+    }
+    try {
+      const { data: shares } = await supabaseAdmin.from("AppletShare").select("*").order("createdAt", { ascending: false }).limit(50);
+      if (Array.isArray(shares)) {
+        for (const s of shares) {
+          const payload = s.payload || {};
+          const token = payload.shareToken || s.shareToken || s.id;
+          if (!listMap.has(token)) {
+            listMap.set(token, {
+              id: s.id,
+              appletName: s.title || s.appletName || "MTS Lab System",
+              title: s.title || s.appletName || "MTS Lab System",
+              description: s.description || "",
+              visibility: s.visibility || payload.visibility || "PUBLIC",
+              permissions: s.permissions || payload.permissions || ["READ"],
+              shareToken: token,
+              url: payload.url || `/share/${token}`,
+              createdAt: s.createdAt
+            });
+          }
+        }
+      }
+    } catch (shareTableErr) {
+      console.warn("[SHARE HISTORY DB FETCH WARN]", shareTableErr);
+    }
+    const combined = Array.from(listMap.values()).sort(
+      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+    );
+    return res.json({ success: true, data: combined, items: combined });
   } catch (err) {
-    return res.json([]);
+    return res.json({ success: true, data: [], items: [] });
   }
 });
-router17.post("/share/applet", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
+router17.post(["/applet", "/share/applet", "/"], authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
-    const { title, description, permissions, expiresAt } = req.body;
-    const shareId = uuidv418();
-    const shareToken = uuidv418().replace(/-/g, "");
+    const { title, description, permissions, expiresAt, appletName, visibility, sharingTarget, allowFork } = req.body;
+    const shareId = uuidv419();
+    const shareToken = uuidv419().replace(/-/g, "");
+    const cleanTitle = title || appletName || "MTS Lab System";
+    const cleanVisibility = visibility || "PUBLIC";
+    const cleanPermissions = permissions || (cleanVisibility === "PUBLIC" ? ["READ"] : ["TEAM_READ"]);
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const expiryIso = expiresAt || new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString();
+    const shareUrl = `/share/${shareToken}`;
     const newShare = {
       id: shareId,
       shareToken,
-      title: title || "MTS Lab Share Link",
-      description: description || null,
-      permissions: permissions || ["READ"],
-      expiresAt: expiresAt || new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString(),
+      title: cleanTitle,
+      appletName: cleanTitle,
+      description: description || "",
+      visibility: cleanVisibility,
+      permissions: cleanPermissions,
+      sharingTarget: sharingTarget || null,
+      allowFork: allowFork !== void 0 ? !!allowFork : true,
+      expiresAt: expiryIso,
       createdById: req.user.id,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      createdAt: nowIso,
+      url: shareUrl
     };
-    await supabaseAdmin.from("AppletShare").insert([newShare]);
-    return res.status(201).json({ success: true, shareToken, url: `/share/${shareToken}` });
+    memoryShareStore.unshift(newShare);
+    if (memoryShareStore.length > 200) {
+      memoryShareStore.pop();
+    }
+    try {
+      await logAudit({
+        userId: req.user.id,
+        action: "APPLET_SHARE",
+        resource: "AppletShare",
+        resourceId: shareId,
+        details: newShare
+      });
+    } catch (auditErr) {
+      console.warn("[SHARE AUDIT LOG WARN]", auditErr);
+    }
+    try {
+      await supabaseAdmin.from("AppletShare").insert([{
+        id: shareId,
+        title: cleanTitle,
+        description: description || "",
+        createdAt: nowIso,
+        expiresAt: expiryIso,
+        payload: {
+          shareToken,
+          visibility: cleanVisibility,
+          permissions: cleanPermissions,
+          sharingTarget,
+          allowFork,
+          createdById: req.user.id,
+          url: shareUrl
+        }
+      }]);
+    } catch (_) {
+    }
+    return res.status(201).json({
+      success: true,
+      message: "Applet shared successfully!",
+      shareToken,
+      url: shareUrl,
+      data: newShare
+    });
   } catch (err) {
-    return res.status(500).json({ error: "Failed to create share link." });
+    return res.status(500).json({ success: false, error: "Failed to create share link.", message: "Failed to create share link." });
   }
 });
 var LEADERSHIP_TARGETS = {
@@ -13979,48 +16647,48 @@ router17.post(
         });
       }
       const filename = targetConfig.filename;
-      const publicDir = path6.join(process.cwd(), "public", "images", "team");
-      if (!fs6.existsSync(publicDir)) {
-        fs6.mkdirSync(publicDir, { recursive: true });
+      const publicDir = path7.join(process.cwd(), "public", "images", "team");
+      if (!fs7.existsSync(publicDir)) {
+        fs7.mkdirSync(publicDir, { recursive: true });
       }
-      const publicFilePath = path6.join(publicDir, filename);
-      const tempFilename = `.${filename}.${Date.now()}-${uuidv418().substring(0, 8)}.tmp`;
-      const tempFilePath = path6.join(publicDir, tempFilename);
+      const publicFilePath = path7.join(publicDir, filename);
+      const tempFilename = `.${filename}.${Date.now()}-${uuidv419().substring(0, 8)}.tmp`;
+      const tempFilePath = path7.join(publicDir, tempFilename);
       try {
-        fs6.writeFileSync(tempFilePath, fileBuffer);
-        if (!fs6.existsSync(tempFilePath) || fs6.statSync(tempFilePath).size !== fileBuffer.length) {
+        fs7.writeFileSync(tempFilePath, fileBuffer);
+        if (!fs7.existsSync(tempFilePath) || fs7.statSync(tempFilePath).size !== fileBuffer.length) {
           throw new Error("Verification of written temporary image failed.");
         }
-        fs6.renameSync(tempFilePath, publicFilePath);
+        fs7.renameSync(tempFilePath, publicFilePath);
       } catch (writeErr) {
-        if (fs6.existsSync(tempFilePath)) {
+        if (fs7.existsSync(tempFilePath)) {
           try {
-            fs6.unlinkSync(tempFilePath);
+            fs7.unlinkSync(tempFilePath);
           } catch (_) {
           }
         }
         console.error("[LEADERSHIP PHOTO STORAGE ERROR]", writeErr?.message || writeErr);
         return res.status(500).json({ error: "Failed to safely store the new leadership photo." });
       }
-      const distRoot = path6.join(process.cwd(), "dist");
-      if (fs6.existsSync(distRoot)) {
+      const distRoot = path7.join(process.cwd(), "dist");
+      if (fs7.existsSync(distRoot)) {
         try {
-          const distDir = path6.join(distRoot, "images", "team");
-          if (!fs6.existsSync(distDir)) {
-            fs6.mkdirSync(distDir, { recursive: true });
+          const distDir = path7.join(distRoot, "images", "team");
+          if (!fs7.existsSync(distDir)) {
+            fs7.mkdirSync(distDir, { recursive: true });
           }
-          const distFilePath = path6.join(distDir, filename);
-          const distTemp = path6.join(distDir, tempFilename);
-          fs6.writeFileSync(distTemp, fileBuffer);
-          fs6.renameSync(distTemp, distFilePath);
+          const distFilePath = path7.join(distDir, filename);
+          const distTemp = path7.join(distDir, tempFilename);
+          fs7.writeFileSync(distTemp, fileBuffer);
+          fs7.renameSync(distTemp, distFilePath);
         } catch (_) {
         }
       }
-      const assetDir = path6.join(process.cwd(), "src", "assets", "team");
-      if (fs6.existsSync(assetDir)) {
+      const assetDir = path7.join(process.cwd(), "src", "assets", "team");
+      if (fs7.existsSync(assetDir)) {
         try {
-          const assetFilePath = path6.join(assetDir, filename);
-          fs6.writeFileSync(assetFilePath, fileBuffer);
+          const assetFilePath = path7.join(assetDir, filename);
+          fs7.writeFileSync(assetFilePath, fileBuffer);
         } catch (_) {
         }
       }
@@ -14169,7 +16837,7 @@ var superAdmin_default = router17;
 
 // api/_server/routes/security.ts
 import { Router as Router18 } from "express";
-import { v4 as uuidv419 } from "uuid";
+import { v4 as uuidv420 } from "uuid";
 var router18 = Router18();
 router18.use(authenticate);
 router18.use(authorize(["SUPER_ADMIN", "ADMIN"]));
@@ -14524,6 +17192,88 @@ router18.get("/activity-timeline", async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch activity logs." });
   }
 });
+router18.delete("/activity-timeline/:id", authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason, category } = req.body || {};
+    const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
+    const userAgent = req.headers["user-agent"] || null;
+    const result = await deleteSingleLogRecord(id, req.user, {
+      ipAddress,
+      userAgent,
+      reason,
+      category: category || "ACTIVITY_TIMELINE"
+    });
+    return res.json(result);
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return res.status(err.statusCode).json({ error: "Forbidden", message: err.message });
+    }
+    if (err instanceof NotFoundError) {
+      return res.status(err.statusCode).json({ error: "Not Found", message: err.message });
+    }
+    if (err instanceof ValidationError) {
+      return res.status(err.statusCode).json({ error: "Bad Request", message: err.message });
+    }
+    console.error("[TIMELINE DELETE LOG ERROR]", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to delete activity log record." });
+  }
+});
+router18.post("/activity-timeline/bulk-delete", authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { ids, reason, category } = req.body || {};
+    const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
+    const userAgent = req.headers["user-agent"] || null;
+    const result = await bulkDeleteLogRecords(ids, req.user, {
+      ipAddress,
+      userAgent,
+      reason,
+      category: category || "ACTIVITY_TIMELINE"
+    });
+    return res.json(result);
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return res.status(err.statusCode).json({ error: "Forbidden", message: err.message });
+    }
+    if (err instanceof ValidationError) {
+      return res.status(err.statusCode).json({ error: "Bad Request", message: err.message });
+    }
+    console.error("[TIMELINE BULK DELETE LOGS ERROR]", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to bulk-delete activity records." });
+  }
+});
+router18.post("/activity-timeline/clear", authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { category, userId, startDate, endDate, confirmPhrase, reason } = req.body || {};
+    const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
+    const userAgent = req.headers["user-agent"] || null;
+    const result = await clearLogCategoryRecords(
+      {
+        category,
+        userId,
+        startDate,
+        endDate,
+        confirmPhrase
+      },
+      req.user,
+      {
+        ipAddress,
+        userAgent,
+        reason
+      }
+    );
+    return res.json(result);
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return res.status(err.statusCode).json({ error: "Forbidden", message: err.message });
+    }
+    if (err instanceof ValidationError) {
+      return res.status(err.statusCode).json({ error: "Bad Request", message: err.message });
+    }
+    console.error("[TIMELINE CLEAR LOGS ERROR]", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to clear activity timeline records." });
+  }
+});
 var handleGetAccessRequests = async (req, res) => {
   try {
     const { status, search } = req.query;
@@ -14597,7 +17347,7 @@ var handleApproveAccessRequest = async (req, res) => {
           } else {
             await supabaseAdmin.from("ApprovedDevice").insert([
               {
-                id: uuidv419(),
+                id: uuidv420(),
                 userId: existingUser.id,
                 deviceIdentifier: accessReq.deviceIdentifier,
                 deviceName: accessReq.deviceName || "Workstation",
@@ -14794,7 +17544,7 @@ var handleSystemRepair = async (req, res) => {
         if (!dev) {
           await supabaseAdmin.from("ApprovedDevice").insert([
             {
-              id: uuidv419(),
+              id: uuidv420(),
               userId: usr.id,
               deviceIdentifier: `legacy_${usr.id.substring(0, 8)}`,
               deviceName: "Primary Workstation",
@@ -14839,9 +17589,9 @@ var security_default = router18;
 // api/_server/routes/upload.ts
 import { Router as Router19 } from "express";
 import multer5 from "multer";
-import fs7 from "fs";
-import path7 from "path";
-import crypto2 from "crypto";
+import fs8 from "fs";
+import path8 from "path";
+import crypto3 from "crypto";
 var router19 = Router19();
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set([
   "image/jpeg",
@@ -14876,17 +17626,17 @@ var upload5 = multer5({
   }
 });
 function saveFileLocally(buffer, originalName, mimeType) {
-  const uploadsDir = path7.join(process.cwd(), "uploads");
-  if (!fs7.existsSync(uploadsDir)) {
+  const uploadsDir = path8.join(process.cwd(), "uploads");
+  if (!fs8.existsSync(uploadsDir)) {
     try {
-      fs7.mkdirSync(uploadsDir, { recursive: true });
+      fs8.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
-  const ext = path7.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
-  const filename = `${Date.now()}-${crypto2.randomBytes(6).toString("hex")}${ext}`;
-  const filePath = path7.join(uploadsDir, filename);
-  fs7.writeFileSync(filePath, buffer);
+  const ext = path8.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
+  const filename = `${Date.now()}-${crypto3.randomBytes(6).toString("hex")}${ext}`;
+  const filePath = path8.join(uploadsDir, filename);
+  fs8.writeFileSync(filePath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -14897,10 +17647,10 @@ function saveFileLocally(buffer, originalName, mimeType) {
   };
 }
 function saveBase64Locally(base64Data) {
-  const uploadsDir = path7.join(process.cwd(), "uploads");
-  if (!fs7.existsSync(uploadsDir)) {
+  const uploadsDir = path8.join(process.cwd(), "uploads");
+  if (!fs8.existsSync(uploadsDir)) {
     try {
-      fs7.mkdirSync(uploadsDir, { recursive: true });
+      fs8.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
@@ -14916,9 +17666,9 @@ function saveBase64Locally(base64Data) {
   } else {
     buffer = Buffer.from(base64Data, "base64");
   }
-  const filename = `${Date.now()}-${crypto2.randomBytes(6).toString("hex")}${ext}`;
-  const filePath = path7.join(uploadsDir, filename);
-  fs7.writeFileSync(filePath, buffer);
+  const filename = `${Date.now()}-${crypto3.randomBytes(6).toString("hex")}${ext}`;
+  const filePath = path8.join(uploadsDir, filename);
+  fs8.writeFileSync(filePath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -15224,6 +17974,17 @@ data: ${JSON.stringify({ status: "connected", engine: "supabase", timestamp: Dat
     timestamp: Date.now()
   });
 });
+router20.get("/recent", (req, res) => {
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  const since = req.query.since ? parseInt(String(req.query.since), 10) : 0;
+  const events = getRecentEvents(since);
+  return res.json({
+    success: true,
+    count: events.length,
+    events,
+    serverTimestamp: Date.now()
+  });
+});
 var events_default = router20;
 
 // api/_server/routes/public.ts
@@ -15315,9 +18076,9 @@ function filterPubliclyTrackableRepairs(repairs, allLogs = [], referenceDate = /
 }
 
 // api/_server/routes/public.ts
-import fs8 from "fs";
-import path8 from "path";
-import crypto3 from "crypto";
+import fs9 from "fs";
+import path9 from "path";
+import crypto4 from "crypto";
 var router21 = Router21();
 var handlePublicSlides = async (req, res) => {
   try {
@@ -15764,24 +18525,24 @@ function checkInquiryRateLimit(ip, phone, messageHash) {
 function escapeHtml(str) {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
-var INQUIRIES_FILE = path8.join(process.cwd(), "data", "inquiries.json");
+var INQUIRIES_FILE = path9.join(process.cwd(), "data", "inquiries.json");
 function saveInquiryRecord(inquiry) {
   try {
-    const dataDir = path8.join(process.cwd(), "data");
-    if (!fs8.existsSync(dataDir)) {
-      fs8.mkdirSync(dataDir, { recursive: true });
+    const dataDir = path9.join(process.cwd(), "data");
+    if (!fs9.existsSync(dataDir)) {
+      fs9.mkdirSync(dataDir, { recursive: true });
     }
     let list = [];
-    if (fs8.existsSync(INQUIRIES_FILE)) {
+    if (fs9.existsSync(INQUIRIES_FILE)) {
       try {
-        list = JSON.parse(fs8.readFileSync(INQUIRIES_FILE, "utf8"));
+        list = JSON.parse(fs9.readFileSync(INQUIRIES_FILE, "utf8"));
       } catch {
         list = [];
       }
     }
     list.unshift(inquiry);
     if (list.length > 300) list = list.slice(0, 300);
-    fs8.writeFileSync(INQUIRIES_FILE, JSON.stringify(list, null, 2), "utf8");
+    fs9.writeFileSync(INQUIRIES_FILE, JSON.stringify(list, null, 2), "utf8");
   } catch (err) {
     console.warn("[INQUIRY STORAGE WARN]", err);
   }
@@ -15819,7 +18580,7 @@ var handlePublicContact = async (req, res) => {
     const cleanSubject = typeof subject === "string" && subject.trim().length > 0 ? subject.trim().slice(0, 150) : "General Inquiry";
     const cleanMessage = message.trim().slice(0, 3e3);
     const clientIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "unknown";
-    const messageHash = crypto3.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
+    const messageHash = crypto4.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
     const rateCheck = checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
     if (!rateCheck.allowed) {
       if (rateCheck.isDuplicate) {
@@ -15961,49 +18722,48 @@ var handlePublicContact = async (req, res) => {
 };
 router21.post("/contact", handlePublicContact);
 router21.post("/public/contact", handlePublicContact);
-router21.get("/manager/stats", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]), async (req, res) => {
+router21.get("/manager/stats", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "HEAD_TECHNICIAN", "LEAD_TECHNICIAN", "TECHNICIAN", "RECEPTIONIST"]), async (req, res) => {
   try {
-    const { data: repairs } = await supabaseAdmin.from("Repair").select("technicianId, status, priority, estimatedCost, advancePaid, totalPaid");
-    let totalRepairs = 0;
-    let pending = 0;
-    let assigned = 0;
-    let inProgress = 0;
-    let repaired = 0;
-    let ready = 0;
-    let delivered = 0;
-    let reproblem = 0;
-    let unassigned = 0;
-    let urgentCount = 0;
-    let highCount = 0;
-    let totalRevenue = 0;
-    (repairs || []).forEach((r) => {
-      totalRepairs++;
-      totalRevenue += Number(r.totalPaid || r.advancePaid || 0);
-      const s = (r.status || "").toUpperCase();
-      if (!r.technicianId && s !== "DELIVERED" && s !== "CANCELLED") unassigned++;
-      if (r.technicianId && s !== "DELIVERED" && s !== "CANCELLED") assigned++;
-      if (["PENDING", "RECEIVED"].includes(s)) pending++;
-      if (["IN_PROCESS", "DIAGNOSING", "TESTING", "WAITING_FOR_PARTS", "IN_PROGRESS", "REPAIRING"].includes(s)) inProgress++;
-      if (["REPAIRED"].includes(s)) repaired++;
-      if (["READY_FOR_PICKUP", "READY_FOR_DELIVERY"].includes(s)) ready++;
-      if (["DELIVERED", "COMPLETED"].includes(s)) delivered++;
-      if (["RE_PROBLEM", "REPROBLEM"].includes(s)) reproblem++;
-      if (r.priority === "URGENT") urgentCount++;
-      if (r.priority === "HIGH") highCount++;
+    const stats = await computeRepairDashboardStats({
+      preset: req.query.preset || "ALL",
+      startDate: req.query.startDate ? String(req.query.startDate) : void 0,
+      endDate: req.query.endDate ? String(req.query.endDate) : void 0,
+      technicianId: req.query.technicianId ? String(req.query.technicianId) : void 0,
+      branchId: req.query.branchId ? String(req.query.branchId) : void 0,
+      userRole: req.user?.role,
+      userId: req.user?.id
     });
+    const m = stats.metrics;
     return res.json({
-      totalRepairs,
-      pending,
-      assigned,
-      inProgress,
-      repaired,
-      ready,
-      delivered,
-      reproblem,
-      unassigned,
-      urgentCount,
-      highCount,
-      totalRevenue
+      totalRepairs: m.totalRecords,
+      total: m.totalRecords,
+      activeTotal: m.activeTotal,
+      activeRepairs: m.activeTotal,
+      pending: m.pending + m.received,
+      pendingOnly: m.pending,
+      received: m.received,
+      assigned: m.assigned,
+      inProgress: m.inProgress,
+      repaired: m.repaired,
+      ready: m.ready,
+      readyForPickup: m.ready,
+      repairedOrReady: m.repairedOrReady,
+      delivered: m.delivered,
+      completed: m.delivered,
+      reproblem: m.reProblem,
+      reProblem: m.reProblem,
+      cannotRepair: m.cannotRepair,
+      cancelled: m.cancelled,
+      unassigned: m.unassigned,
+      urgentCount: m.urgentPriorityCount,
+      highCount: m.highPriorityCount,
+      totalRevenue: m.totalRevenue,
+      pendingReceivables: m.pendingReceivables,
+      calendar: stats.calendar,
+      metrics: m,
+      system: m,
+      userAssigned: stats.userAssigned,
+      myBench: stats.userAssigned
     });
   } catch (err) {
     console.error("[MANAGER STATS ERROR]", err);
@@ -16054,26 +18814,24 @@ router21.get("/manager/workload", authenticate, authorize(["SUPER_ADMIN", "ADMIN
 });
 router21.get("/dashboard/stats", authenticate, async (req, res) => {
   try {
-    const { data: repairs } = await supabaseAdmin.from("Repair").select("status, priority, totalPaid, advancePaid, estimatedCost");
+    const stats = await computeRepairDashboardStats({
+      preset: req.query.preset || "ALL",
+      startDate: req.query.startDate ? String(req.query.startDate) : void 0,
+      endDate: req.query.endDate ? String(req.query.endDate) : void 0,
+      userRole: req.user?.role,
+      userId: req.user?.id
+    });
     const { count: totalCustomers } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true });
     const { count: totalStaff } = await supabaseAdmin.from("User").select("*", { count: "exact", head: true }).is("deletedAt", null);
-    let activeRepairs = 0;
-    let completedRepairs = 0;
-    let totalRevenue = 0;
-    (repairs || []).forEach((r) => {
-      totalRevenue += Number(r.totalPaid || r.advancePaid || 0);
-      if (["COMPLETED", "DELIVERED"].includes((r.status || "").toUpperCase())) {
-        completedRepairs++;
-      } else {
-        activeRepairs++;
-      }
-    });
     return res.json({
-      activeRepairs,
-      completedRepairs,
+      activeRepairs: stats.metrics.activeRepairs,
+      completedRepairs: stats.metrics.delivered,
+      totalRepairs: stats.metrics.totalRecords,
       totalCustomers: totalCustomers || 0,
       totalStaff: totalStaff || 0,
-      totalRevenue
+      totalRevenue: stats.metrics.totalRevenue,
+      metrics: stats.metrics,
+      userAssigned: stats.userAssigned
     });
   } catch (err) {
     console.error("[DASHBOARD STATS ERROR]", err);
@@ -16100,8 +18858,8 @@ var public_default = router21;
 
 // api/_server/routes/seo.ts
 import { Router as Router22 } from "express";
-import fs9 from "fs";
-import path9 from "path";
+import fs10 from "fs";
+import path10 from "path";
 
 // src/lib/seo.ts
 var SITE_URL = "https://www.mobiletechnologystation.com.np";
@@ -16801,14 +19559,8 @@ function getLocalBusinessJsonLd() {
       {
         "@type": "OpeningHoursSpecification",
         dayOfWeek: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-        opens: "10:00",
-        closes: "19:00"
-      },
-      {
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: ["Saturday"],
-        opens: "10:00",
-        closes: "18:00"
+        opens: "10:20",
+        closes: "18:30"
       }
     ],
     sameAs: ["https://www.facebook.com/mtslabnepal"]
@@ -16982,16 +19734,16 @@ var FALLBACK_HTML_TEMPLATE = `<!doctype html>
 </html>`;
 function getHtmlTemplate() {
   try {
-    const prodPath = path9.join(process.cwd(), "dist", "index.html");
-    if (fs9.existsSync(prodPath)) {
-      return fs9.readFileSync(prodPath, "utf8");
+    const prodPath = path10.join(process.cwd(), "dist", "index.html");
+    if (fs10.existsSync(prodPath)) {
+      return fs10.readFileSync(prodPath, "utf8");
     }
   } catch (_) {
   }
   try {
-    const devPath = path9.join(process.cwd(), "index.html");
-    if (fs9.existsSync(devPath)) {
-      return fs9.readFileSync(devPath, "utf8");
+    const devPath = path10.join(process.cwd(), "index.html");
+    if (fs10.existsSync(devPath)) {
+      return fs10.readFileSync(devPath, "utf8");
     }
   } catch (_) {
   }
@@ -17057,9 +19809,9 @@ function getStaticPageLastmod(routePath) {
   const relFile = STATIC_PAGE_FILES[routePath];
   if (relFile) {
     try {
-      const fullPath = path9.join(process.cwd(), relFile);
-      if (fs9.existsSync(fullPath)) {
-        const stat = fs9.statSync(fullPath);
+      const fullPath = path10.join(process.cwd(), relFile);
+      if (fs10.existsSync(fullPath)) {
+        const stat = fs10.statSync(fullPath);
         if (stat.mtime && !isNaN(stat.mtime.getTime())) {
           return stat.mtime.toISOString().split("T")[0];
         }
@@ -17082,16 +19834,16 @@ function getValidW3cDate(val) {
 }
 router22.get("/robots.txt", (req, res) => {
   try {
-    const publicRobots = path9.join(process.cwd(), "public", "robots.txt");
-    if (fs9.existsSync(publicRobots)) {
-      const content = fs9.readFileSync(publicRobots, "utf8");
+    const publicRobots = path10.join(process.cwd(), "public", "robots.txt");
+    if (fs10.existsSync(publicRobots)) {
+      const content = fs10.readFileSync(publicRobots, "utf8");
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400");
       return res.status(200).send(content);
     }
-    const distRobots = path9.join(process.cwd(), "dist", "robots.txt");
-    if (fs9.existsSync(distRobots)) {
-      const content = fs9.readFileSync(distRobots, "utf8");
+    const distRobots = path10.join(process.cwd(), "dist", "robots.txt");
+    if (fs10.existsSync(distRobots)) {
+      const content = fs10.readFileSync(distRobots, "utf8");
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400");
       return res.status(200).send(content);
@@ -17518,26 +20270,1434 @@ router22.get("/track", (req, res) => {
 });
 var seo_default = router22;
 
+// api/_server/routes/sms.ts
+import { Router as Router23 } from "express";
+import { v4 as uuidv421 } from "uuid";
+var router23 = Router23();
+var SMS_SEND_ROLES = ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"];
+var SMS_REPORT_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"];
+var SMS_VIEW_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"];
+function isRepairedStatusEligible2(status) {
+  if (!status) return false;
+  const s = status.toUpperCase().trim();
+  return ["REPAIRED", "READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY"].includes(s);
+}
+router23.get("/stats", authenticate, authorize(SMS_REPORT_ROLES), async (req, res) => {
+  try {
+    await ensureSmsStorageSynced();
+    const { startDate, endDate, filterPreset } = req.query;
+    let computedStartDate = startDate;
+    let computedEndDate = endDate;
+    if (filterPreset && filterPreset !== "ALL") {
+      const validPresets = ["TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"];
+      if (validPresets.includes(filterPreset)) {
+        const bounds = getNptIsoBoundsForPreset(filterPreset, startDate, endDate);
+        computedStartDate = bounds.startIso || void 0;
+        computedEndDate = bounds.endIso || void 0;
+      } else if (filterPreset === "LAST_7_DAYS") {
+        const now = /* @__PURE__ */ new Date();
+        computedStartDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1e3).toISOString();
+      } else if (filterPreset === "LAST_30_DAYS") {
+        const now = /* @__PURE__ */ new Date();
+        computedStartDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1e3).toISOString();
+      }
+    } else if (filterPreset === "ALL") {
+      computedStartDate = void 0;
+      computedEndDate = void 0;
+    }
+    const stats = getSmsStatistics({
+      startDate: computedStartDate,
+      endDate: computedEndDate
+    });
+    return res.json({
+      success: true,
+      filter: {
+        startDate: computedStartDate || null,
+        endDate: computedEndDate || null,
+        filterPreset: filterPreset || "ALL"
+      },
+      ...stats
+    });
+  } catch (err) {
+    console.error("[GET /api/sms/stats ERROR]", err);
+    return res.status(500).json({ error: "Failed to calculate SMS statistics." });
+  }
+});
+router23.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+  try {
+    await ensureSmsStorageSynced();
+    const { search, status, channel, staffId, metric, filterPreset, startDate, endDate, limit, offset } = req.query;
+    let computedStartDate = startDate;
+    let computedEndDate = endDate;
+    if (filterPreset && filterPreset !== "ALL") {
+      const validPresets = ["TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"];
+      if (validPresets.includes(filterPreset)) {
+        const bounds = getNptIsoBoundsForPreset(filterPreset, startDate, endDate);
+        computedStartDate = bounds.startIso || void 0;
+        computedEndDate = bounds.endIso || void 0;
+      } else if (filterPreset === "LAST_7_DAYS") {
+        const now = /* @__PURE__ */ new Date();
+        computedStartDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1e3).toISOString();
+      } else if (filterPreset === "LAST_30_DAYS") {
+        const now = /* @__PURE__ */ new Date();
+        computedStartDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1e3).toISOString();
+      }
+    } else if (filterPreset === "ALL") {
+      computedStartDate = void 0;
+      computedEndDate = void 0;
+    }
+    const result = getAllSmsNotifications({
+      search,
+      status,
+      channel,
+      staffId,
+      metric,
+      startDate: computedStartDate,
+      endDate: computedEndDate,
+      limit: limit ? parseInt(limit, 10) : 50,
+      offset: offset ? parseInt(offset, 10) : 0
+    });
+    return res.json({
+      success: true,
+      filter: {
+        startDate: computedStartDate || null,
+        endDate: computedEndDate || null,
+        filterPreset: filterPreset || "ALL",
+        metric: metric || "ALL"
+      },
+      ...result
+    });
+  } catch (err) {
+    console.error("[GET /api/sms/notifications ERROR]", err);
+    return res.status(500).json({ error: "Failed to retrieve SMS notifications." });
+  }
+});
+router23.get("/pending-confirmations", authenticate, authorize(SMS_VIEW_ROLES), async (_req, res) => {
+  try {
+    await ensureSmsStorageSynced();
+    const pending = getPendingConfirmations();
+    return res.json({
+      success: true,
+      items: pending,
+      total: pending.length
+    });
+  } catch (err) {
+    console.error("[GET /api/sms/pending-confirmations ERROR]", err);
+    return res.status(500).json({ error: "Failed to retrieve pending confirmations." });
+  }
+});
+router23.get("/customer/:id", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+  try {
+    await ensureSmsStorageSynced();
+    const { id } = req.params;
+    const { phone } = req.query;
+    const history = getSmsNotificationsForCustomer(id, phone);
+    const summary = getCustomerNotificationSummary(id, phone);
+    return res.json({
+      success: true,
+      customerId: id,
+      summary,
+      history,
+      total: history.length
+    });
+  } catch (err) {
+    console.error("[GET /api/sms/customer/:id ERROR]", err);
+    return res.status(500).json({ error: "Failed to retrieve customer notification records." });
+  }
+});
+router23.get("/pending-repairs", authenticate, authorize(SMS_VIEW_ROLES), async (_req, res) => {
+  try {
+    const { data: repairs, error } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status, priority, createdAt, updatedAt").in("status", ["REPAIRED", "READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY"]).order("updatedAt", { ascending: false }).limit(100);
+    if (error) {
+      console.warn("[FETCH PENDING REPAIRS DB WARN]", error);
+    }
+    const items = (repairs || []).map((repair) => {
+      const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
+      const summary = getRepairSmsSummary(repair.id);
+      const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+      const defaultMsg = generateRepairCompletedSmsMessage({
+        customerName: repair.customerName,
+        deviceModel: deviceModelFull,
+        repairNumber: repair.repairNumber
+      });
+      return {
+        repairId: repair.id,
+        repairNumber: repair.repairNumber,
+        customerName: repair.customerName,
+        customerPhoneRaw: repair.customerPhone,
+        phoneValidation,
+        deviceModel: deviceModelFull,
+        deviceBrand: repair.deviceBrand || null,
+        status: repair.status,
+        completedAt: repair.updatedAt,
+        defaultMessage: defaultMsg,
+        smsSummary: summary
+      };
+    });
+    return res.json({
+      success: true,
+      repairs: items,
+      count: items.length
+    });
+  } catch (err) {
+    console.error("[GET /api/sms/pending-repairs ERROR]", err);
+    return res.status(500).json({ error: "Failed to load pending repaired devices." });
+  }
+});
+router23.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+  try {
+    const {
+      preset = "THIS_MONTH",
+      startDate,
+      endDate,
+      search,
+      page = "1",
+      limit = "20",
+      refDate: queryRefDate,
+      referenceDate
+    } = req.query;
+    const rawPreset = typeof preset === "string" && preset.trim() ? preset.trim().toUpperCase() : "THIS_MONTH";
+    const validPreset = ["ALL", "TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"].includes(rawPreset) ? rawPreset : "THIS_MONTH";
+    const evaluationRefDate = queryRefDate || referenceDate ? new Date(String(queryRefDate || referenceDate)) : /* @__PURE__ */ new Date();
+    const { startIso, endIso } = getNptIsoBoundsForPreset(validPreset, startDate, endDate, evaluationRefDate);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const REPAIRED_STATUS_LIST = ["REPAIRED", "READY_FOR_PICKUP", "repaired", "ready_for_pickup", "Repaired"];
+    let repairQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").in("status", REPAIRED_STATUS_LIST);
+    if (search && search.trim()) {
+      const term = search.trim();
+      repairQuery = repairQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+    }
+    const { data: repairs, error } = await repairQuery;
+    if (error) {
+      console.error("[REPAIRED DEVICES QUERY ERROR]", error);
+      return res.status(500).json({ error: error.message || "Failed to retrieve repaired devices." });
+    }
+    const rawList = Array.isArray(repairs) ? repairs : [];
+    const completionDatesMap = {};
+    const repairIds = rawList.map((r) => r.id);
+    if (repairIds.length > 0) {
+      try {
+        const { data: logs, error: logsError } = await supabaseAdmin.from("RepairLog").select("repairId, status, createdAt").in("repairId", repairIds).in("status", REPAIRED_STATUS_LIST).order("createdAt", { ascending: false });
+        if (!logsError && Array.isArray(logs)) {
+          for (const log of logs) {
+            if (!completionDatesMap[log.repairId]) {
+              completionDatesMap[log.repairId] = log.createdAt;
+            }
+          }
+        }
+      } catch (logErr) {
+        console.warn("[REPAIR LOG LOOKUP WARN]", logErr);
+      }
+    }
+    const startMs = startIso ? new Date(startIso).getTime() : null;
+    const endMs = endIso ? new Date(endIso).getTime() : null;
+    const filtered = rawList.filter((repair) => {
+      const compDate = completionDatesMap[repair.id] || repair.updatedAt || repair.createdAt;
+      if (!compDate) {
+        return validPreset === "ALL";
+      }
+      if (startMs !== null || endMs !== null) {
+        const compMs = new Date(compDate).getTime();
+        if (startMs !== null && compMs < startMs) return false;
+        if (endMs !== null && compMs >= endMs) return false;
+      }
+      return true;
+    });
+    filtered.sort((a, b) => {
+      const aComp = new Date(completionDatesMap[a.id] || a.updatedAt || a.createdAt).getTime();
+      const bComp = new Date(completionDatesMap[b.id] || b.updatedAt || b.createdAt).getTime();
+      return bComp - aComp;
+    });
+    const total = filtered.length;
+    const totalPages = Math.ceil(total / limitNum) || 1;
+    const offset = (pageNum - 1) * limitNum;
+    const pagedItems = filtered.slice(offset, offset + limitNum);
+    console.log(`[SMS CENTER REPAIRED DEVICES] Preset: ${validPreset}, Start: ${startIso || "NONE"}, End: ${endIso || "NONE"}, Status: REPAIRED, ResultCount: ${pagedItems.length}, Total: ${total}`);
+    const items = pagedItems.map((repair) => {
+      const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
+      const summary = getRepairSmsSummary(repair.id);
+      const isCourier = Boolean(repair.isCourierIn);
+      const receivedDate = isCourier && repair.courierReceivedDate ? repair.courierReceivedDate : repair.createdAt;
+      const completedDate = completionDatesMap[repair.id] || repair.updatedAt;
+      const suggestedMessage = generateRepairedDeviceSmsMessage(repair.repairNumber);
+      return {
+        id: repair.id,
+        repairId: repair.id,
+        repairNumber: repair.repairNumber,
+        customerId: repair.customerId,
+        customerName: repair.customerName,
+        customerPhoneRaw: repair.customerPhone,
+        customerPhone: phoneValidation.normalized || repair.customerPhone,
+        phoneValidation,
+        deviceBrand: repair.deviceBrand || "",
+        deviceModel: repair.deviceModel || "Device",
+        problemDescription: repair.problemDescription || "Inspection & Repair",
+        status: repair.status,
+        receivedDate,
+        completedDate,
+        smsSummary: summary,
+        suggestedSms: suggestedMessage,
+        suggestedWhatsApp: suggestedMessage
+      };
+    });
+    return res.json({
+      success: true,
+      items,
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages,
+      filter: {
+        preset: validPreset,
+        startIso,
+        endIso
+      }
+    });
+  } catch (err) {
+    console.error("[GET /api/sms/devices/repaired ERROR]", err);
+    return res.status(500).json({ error: "Failed to retrieve repaired devices." });
+  }
+});
+router23.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+  try {
+    const {
+      preset = "THIS_MONTH",
+      startDate,
+      endDate,
+      search,
+      page = "1",
+      limit = "20",
+      refDate: queryRefDate,
+      referenceDate
+    } = req.query;
+    const rawPreset = typeof preset === "string" && preset.trim() ? preset.trim().toUpperCase() : "THIS_MONTH";
+    const validPreset = ["ALL", "TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"].includes(rawPreset) ? rawPreset : "THIS_MONTH";
+    const evaluationRefDate = queryRefDate || referenceDate ? new Date(String(queryRefDate || referenceDate)) : /* @__PURE__ */ new Date();
+    const { startIso, endIso } = getNptIsoBoundsForPreset(validPreset, startDate, endDate, evaluationRefDate);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    let repairsMap = /* @__PURE__ */ new Map();
+    if (startIso && endIso) {
+      let standardQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").gte("createdAt", startIso).lt("createdAt", endIso);
+      if (search && search.trim()) {
+        const term = search.trim();
+        standardQuery = standardQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+      }
+      const { data: regularRepairs, error: regError } = await standardQuery.order("createdAt", { ascending: false });
+      if (regError) {
+        console.error("[RECEIVED REGULAR QUERY ERROR]", regError);
+      }
+      if (Array.isArray(regularRepairs)) {
+        for (const r of regularRepairs) {
+          repairsMap.set(r.id, r);
+        }
+      }
+      let courierQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").eq("isCourierIn", true).gte("courierReceivedDate", startIso).lt("courierReceivedDate", endIso);
+      if (search && search.trim()) {
+        const term = search.trim();
+        courierQuery = courierQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+      }
+      const { data: courierRepairs, error: courError } = await courierQuery;
+      if (Array.isArray(courierRepairs)) {
+        for (const r of courierRepairs) {
+          repairsMap.set(r.id, r);
+        }
+      }
+    } else {
+      let allQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt");
+      if (search && search.trim()) {
+        const term = search.trim();
+        allQuery = allQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+      }
+      const { data: allRepairs, error: allError } = await allQuery.order("createdAt", { ascending: false });
+      if (allError) {
+        console.error("[RECEIVED ALL QUERY ERROR]", allError);
+        return res.status(500).json({ error: allError.message || "Failed to retrieve received devices." });
+      }
+      if (Array.isArray(allRepairs)) {
+        for (const r of allRepairs) {
+          repairsMap.set(r.id, r);
+        }
+      }
+    }
+    const rawList = Array.from(repairsMap.values());
+    const startMs = startIso ? new Date(startIso).getTime() : null;
+    const endMs = endIso ? new Date(endIso).getTime() : null;
+    const filtered = rawList.filter((repair) => {
+      const isCourier = Boolean(repair.isCourierIn);
+      const receivedDate = isCourier && repair.courierReceivedDate ? repair.courierReceivedDate : repair.createdAt;
+      if (!receivedDate) return true;
+      if (startMs !== null || endMs !== null) {
+        const recMs = new Date(receivedDate).getTime();
+        if (startMs !== null && recMs < startMs) return false;
+        if (endMs !== null && recMs >= endMs) return false;
+      }
+      return true;
+    });
+    filtered.sort((a, b) => {
+      const aDate = new Date(a.isCourierIn && a.courierReceivedDate ? a.courierReceivedDate : a.createdAt).getTime();
+      const bDate = new Date(b.isCourierIn && b.courierReceivedDate ? b.courierReceivedDate : b.createdAt).getTime();
+      return bDate - aDate;
+    });
+    const total = filtered.length;
+    const totalPages = Math.ceil(total / limitNum) || 1;
+    const offset = (pageNum - 1) * limitNum;
+    const pagedItems = filtered.slice(offset, offset + limitNum);
+    const items = pagedItems.map((repair) => {
+      const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
+      const summary = getRepairSmsSummary(repair.id);
+      const isCourier = Boolean(repair.isCourierIn);
+      const receivedDate = isCourier && repair.courierReceivedDate ? repair.courierReceivedDate : repair.createdAt;
+      const suggestedMessage = generateReceivedDeviceSmsMessage(repair.repairNumber);
+      return {
+        id: repair.id,
+        repairId: repair.id,
+        repairNumber: repair.repairNumber,
+        customerId: repair.customerId,
+        customerName: repair.customerName,
+        customerPhoneRaw: repair.customerPhone,
+        customerPhone: phoneValidation.normalized || repair.customerPhone,
+        phoneValidation,
+        deviceBrand: repair.deviceBrand || "",
+        deviceModel: repair.deviceModel || "Device",
+        problemDescription: repair.problemDescription || "Inspection & Repair",
+        status: repair.status,
+        receivedDate,
+        smsSummary: summary,
+        suggestedSms: suggestedMessage,
+        suggestedWhatsApp: suggestedMessage
+      };
+    });
+    return res.json({
+      success: true,
+      items,
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages,
+      filter: {
+        preset: validPreset,
+        startIso,
+        endIso
+      }
+    });
+  } catch (err) {
+    console.error("[GET /api/sms/devices/received ERROR]", err);
+    return res.status(500).json({ error: "Failed to retrieve received devices." });
+  }
+});
+router23.get("/repair/:id", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+  try {
+    await ensureSmsStorageSynced();
+    const { id } = req.params;
+    const { data: repair, error } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status, priority, expectedCompletionDate, createdAt, updatedAt").or(`id.eq.${id},repairNumber.eq.${id}`).single();
+    if (error || !repair) {
+      return res.status(404).json({ error: "Repair ticket not found." });
+    }
+    const eligible = isRepairedStatusEligible2(repair.status);
+    const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
+    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+    const defaultMessage = generateRepairCompletedSmsMessage({
+      customerName: repair.customerName,
+      deviceModel: deviceModelFull,
+      repairNumber: repair.repairNumber
+    });
+    const encodingAnalysis = analyzeSmsEncodingServer(defaultMessage);
+    const history = getSmsNotificationsForRepair(repair.id);
+    const smsSummary = getRepairSmsSummary(repair.id);
+    const smsProtocolUrl = phoneValidation.isValid ? `sms:${phoneValidation.international}?body=${encodeURIComponent(defaultMessage)}` : null;
+    const whatsappUrl = phoneValidation.isValid ? `https://wa.me/${phoneValidation.whatsappPhone}?text=${encodeURIComponent(defaultMessage)}` : null;
+    return res.json({
+      success: true,
+      eligible,
+      repairId: repair.id,
+      repairNumber: repair.repairNumber,
+      customerName: repair.customerName,
+      deviceModel: deviceModelFull,
+      customerPhoneRaw: repair.customerPhone,
+      phoneValidation,
+      defaultMessage,
+      encodingAnalysis,
+      history,
+      smsSummary,
+      smsProtocolUrl,
+      whatsappUrl
+    });
+  } catch (err) {
+    console.error("[GET /api/sms/repair/:id ERROR]", err);
+    return res.status(500).json({ error: "Failed to inspect repair notification status." });
+  }
+});
+router23.post("/prepare", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
+  try {
+    const { repairId } = req.body;
+    if (!repairId) {
+      return res.status(400).json({ error: "repairId is required." });
+    }
+    const { data: repair } = await supabaseAdmin.from("Repair").select("*").or(`id.eq.${repairId},repairNumber.eq.${repairId}`).single();
+    if (!repair) {
+      return res.status(404).json({ error: "Repair ticket not found." });
+    }
+    if (!isRepairedStatusEligible2(repair.status)) {
+      return res.status(400).json({
+        error: `Customer completed SMS can only be prepared for repairs with status REPAIRED or READY FOR PICKUP. Current: ${repair.status}`
+      });
+    }
+    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+    const record = await prepareOrGetPendingNotification({
+      repairId: repair.id,
+      repairNumber: repair.repairNumber,
+      customerId: repair.customerId || null,
+      customerName: repair.customerName,
+      customerPhone: repair.customerPhone,
+      deviceModel: deviceModelFull,
+      deviceBrand: repair.deviceBrand || null,
+      staffId: req.user.id,
+      staffName: req.user.name || "Staff",
+      staffRole: req.user.role
+    });
+    return res.json({
+      success: true,
+      record,
+      smsSummary: getRepairSmsSummary(repair.id)
+    });
+  } catch (err) {
+    console.error("[POST /api/sms/prepare ERROR]", err);
+    return res.status(500).json({ error: err.message || "Failed to prepare SMS notification." });
+  }
+});
+router23.post("/open", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
+  try {
+    const {
+      repairId,
+      smsRecordId,
+      customMessage,
+      channel = "WINDOWS_PHONE_LINK",
+      notificationType = "REPAIR_COMPLETED"
+    } = req.body;
+    if (!repairId && !smsRecordId) {
+      return res.status(400).json({ error: "repairId or smsRecordId is required." });
+    }
+    const { data: repair } = await supabaseAdmin.from("Repair").select("*").or(`id.eq.${repairId},repairNumber.eq.${repairId}`).single();
+    if (!repair) {
+      return res.status(404).json({ error: "Repair ticket not found." });
+    }
+    const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
+    if (!phoneValidation.isValid) {
+      return res.status(400).json({
+        error: phoneValidation.error || "Invalid customer phone number.",
+        phoneValidation
+      });
+    }
+    const isReceivedNotification = notificationType === "DEVICE_RECEIVED";
+    const finalMessage = customMessage && typeof customMessage === "string" && customMessage.trim() ? customMessage.trim() : isReceivedNotification ? generateReceivedDeviceSmsMessage(repair.repairNumber) : generateRepairedDeviceSmsMessage(repair.repairNumber);
+    const encodingInfo = analyzeSmsEncodingServer(finalMessage);
+    if (!encodingInfo.isSingleSegment) {
+      return res.status(400).json({
+        error: `Message exceeds single-segment SMS limit (${encodingInfo.septetCount}/${encodingInfo.maxUnitsSingleSegment} units). Please shorten before sending.`,
+        encodingInfo
+      });
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    let record = null;
+    if (smsRecordId) {
+      record = await updateSmsNotification(smsRecordId, {
+        status: "OPENED",
+        channel,
+        openedAt: nowIso,
+        messageContent: finalMessage
+      });
+    }
+    const calculatedMessageType = isReceivedNotification ? channel === "WHATSAPP" ? "DEVICE_RECEIVED_WHATSAPP" : "DEVICE_RECEIVED_SMS" : channel === "WHATSAPP" ? "REPAIR_COMPLETED_WHATSAPP" : "REPAIR_COMPLETED_SMS";
+    if (!record) {
+      const history = getSmsNotificationsForRepair(repair.id);
+      const draft = history.find(
+        (h) => h.status === "PREPARED" || h.status === "OPENED" || h.status === "READY_TO_SEND" || h.status === "INITIATED"
+      );
+      if (draft) {
+        record = await updateSmsNotification(draft.id, {
+          status: "OPENED",
+          channel,
+          openedAt: nowIso,
+          messageContent: finalMessage
+        });
+      } else {
+        const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+        record = await recordSmsNotification({
+          repairId: repair.id,
+          repairNumber: repair.repairNumber,
+          customerId: repair.customerId || null,
+          customerName: repair.customerName,
+          customerPhoneRaw: repair.customerPhone,
+          customerPhoneNormalized: phoneValidation.normalized,
+          customerPhoneInternational: phoneValidation.international,
+          deviceModel: deviceModelFull,
+          deviceBrand: repair.deviceBrand || null,
+          messageType: calculatedMessageType,
+          messageContent: finalMessage,
+          status: "OPENED",
+          channel,
+          senderStaffId: req.user.id,
+          senderStaffName: req.user.name || "Staff",
+          senderStaffRole: req.user.role,
+          notes: `Messaging opened via ${channel} (${notificationType}) by ${req.user.name}`,
+          initiatedAt: nowIso,
+          openedAt: nowIso
+        });
+      }
+    }
+    const smsProtocolUrl = `sms:${phoneValidation.international}?body=${encodeURIComponent(finalMessage)}`;
+    const whatsappUrl = `https://wa.me/${phoneValidation.whatsappPhone}?text=${encodeURIComponent(finalMessage)}`;
+    return res.json({
+      success: true,
+      message: "Messaging application opened. Awaiting staff confirmation.",
+      record,
+      smsSummary: getRepairSmsSummary(repair.id),
+      smsProtocolUrl,
+      whatsappUrl
+    });
+  } catch (err) {
+    console.error("[POST /api/sms/open ERROR]", err);
+    return res.status(500).json({ error: err.message || "Failed to open messaging workflow." });
+  }
+});
+router23.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
+  try {
+    const {
+      smsRecordId,
+      repairId,
+      status = "STAFF_CONFIRMED_SENT",
+      // 'STAFF_CONFIRMED_SENT' | 'FAILED' | 'NOT_SENT' | 'CANCELLED'
+      failureReason,
+      notes
+    } = req.body;
+    if (!smsRecordId && !repairId) {
+      return res.status(400).json({ error: "smsRecordId or repairId is required." });
+    }
+    let recordId = smsRecordId;
+    const targetRepairId = repairId;
+    if (!recordId && targetRepairId) {
+      const history = getSmsNotificationsForRepair(targetRepairId);
+      const active = history.find(
+        (h) => h.status === "OPENED" || h.status === "PREPARED" || h.status === "INITIATED" || h.status === "DRAFT" || h.status === "PENDING_CONFIRMATION"
+      );
+      if (active) {
+        recordId = active.id;
+      } else {
+        const { data: repairTicket } = await supabaseAdmin.from("Repair").select("*").or(`id.eq.${targetRepairId},repairNumber.eq.${targetRepairId}`).single();
+        if (repairTicket) {
+          const deviceModelFull = `${repairTicket.deviceBrand ? `${repairTicket.deviceBrand} ` : ""}${repairTicket.deviceModel || ""}`.trim();
+          const prepared = await prepareOrGetPendingNotification({
+            repairId: repairTicket.id,
+            repairNumber: repairTicket.repairNumber,
+            customerId: repairTicket.customerId || null,
+            customerName: repairTicket.customerName,
+            customerPhone: repairTicket.customerPhone,
+            deviceModel: deviceModelFull,
+            deviceBrand: repairTicket.deviceBrand || null,
+            staffId: req.user.id,
+            staffName: req.user.name || "Staff",
+            staffRole: req.user.role
+          });
+          recordId = prepared.id;
+        }
+      }
+    }
+    if (!recordId) {
+      return res.status(404).json({ error: "No active notification record found to confirm." });
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const isSent = status === "STAFF_CONFIRMED_SENT";
+    const isFailed = status === "FAILED";
+    const isNotSent = status === "NOT_SENT";
+    const targetStatus = isSent ? "STAFF_CONFIRMED_SENT" : isFailed ? "FAILED" : isNotSent ? "NOT_SENT" : "CANCELLED";
+    const updated = await updateSmsNotification(recordId, {
+      status: targetStatus,
+      sentAt: isSent ? nowIso : void 0,
+      confirmedAt: isSent ? nowIso : void 0,
+      failedAt: isFailed ? nowIso : void 0,
+      failureReason: isFailed ? failureReason || "Staff reported failed" : void 0,
+      notes: notes || (isNotSent ? "Staff confirmed not sent" : void 0),
+      senderStaffId: req.user.id,
+      senderStaffName: req.user.name || "Staff",
+      senderStaffRole: req.user.role
+    });
+    if (!updated) {
+      return res.status(404).json({ error: "Notification record could not be updated in the database." });
+    }
+    const logId = uuidv421();
+    try {
+      const channelLabel = updated.channel === "WHATSAPP" ? "WhatsApp" : updated.channel === "WINDOWS_PHONE_LINK" ? "Windows Phone Link" : updated.channel === "SMS_PROTOCOL" ? "SMS Protocol" : "SMS";
+      await supabaseAdmin.from("RepairLog").insert([
+        {
+          id: logId,
+          repairId: updated.repairId,
+          status: "REPAIRED",
+          message: isSent ? `Customer notification confirmed sent via ${channelLabel} to ${updated.customerPhoneNormalized} by ${req.user.name} (${req.user.role}).` : `Customer notification via ${channelLabel} marked as ${targetStatus}: ${failureReason || "No reason provided"} by ${req.user.name} (${req.user.role}).`,
+          createdAt: nowIso
+        }
+      ]);
+      await broadcastServerChange("RepairLog", "CREATE", logId);
+    } catch (_) {
+    }
+    await logAudit({
+      userId: req.user.id,
+      action: isSent ? "SMS_NOTIFICATION_CONFIRMED_SENT" : "SMS_NOTIFICATION_STATUS_UPDATE",
+      resource: "Repair",
+      resourceId: updated.repairId,
+      details: {
+        notificationId: updated.id,
+        repairNumber: updated.repairNumber,
+        customerName: updated.customerName,
+        phone: updated.customerPhoneNormalized,
+        channel: updated.channel,
+        status: updated.status,
+        failureReason: updated.failureReason,
+        confirmedByStaffId: req.user.id,
+        confirmedByStaffName: req.user.name,
+        confirmedByStaffRole: req.user.role,
+        confirmedAt: nowIso
+      }
+    });
+    await broadcastServerChange("Repair", "UPDATE", updated.repairId);
+    return res.json({
+      success: true,
+      message: isSent ? "Notification confirmed sent successfully." : `Notification marked as ${targetStatus}.`,
+      record: updated,
+      smsSummary: getRepairSmsSummary(updated.repairId)
+    });
+  } catch (err) {
+    console.error("[POST /api/sms/confirm ERROR]", err);
+    return res.status(500).json({ error: err.message || "Failed to confirm SMS notification." });
+  }
+});
+router23.post("/resend", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
+  try {
+    const { repairId, customMessage, channel = "WINDOWS_PHONE_LINK", notes } = req.body;
+    if (!repairId) {
+      return res.status(400).json({ error: "repairId is required." });
+    }
+    const { data: repair } = await supabaseAdmin.from("Repair").select("*").or(`id.eq.${repairId},repairNumber.eq.${repairId}`).single();
+    if (!repair) {
+      return res.status(404).json({ error: "Repair ticket not found." });
+    }
+    const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
+    if (!phoneValidation.isValid) {
+      return res.status(400).json({ error: phoneValidation.error || "Invalid phone number." });
+    }
+    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+    const finalMessage = customMessage && typeof customMessage === "string" && customMessage.trim() ? customMessage.trim() : generateRepairCompletedSmsMessage({
+      customerName: repair.customerName,
+      deviceModel: deviceModelFull,
+      repairNumber: repair.repairNumber
+    });
+    const encodingInfo = analyzeSmsEncodingServer(finalMessage);
+    if (!encodingInfo.isSingleSegment) {
+      return res.status(400).json({
+        error: `Message exceeds single-segment limit (${encodingInfo.unitsUsed}/${encodingInfo.maxUnitsSingleSegment}).`
+      });
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const existingHistory = getSmsNotificationsForRepair(repair.id);
+    const retryCount = existingHistory.length;
+    const record = await recordSmsNotification({
+      repairId: repair.id,
+      repairNumber: repair.repairNumber,
+      customerId: repair.customerId || null,
+      customerName: repair.customerName,
+      customerPhoneRaw: repair.customerPhone,
+      customerPhoneNormalized: phoneValidation.normalized,
+      customerPhoneInternational: phoneValidation.international,
+      deviceModel: deviceModelFull,
+      deviceBrand: repair.deviceBrand || null,
+      messageType: channel === "WHATSAPP" ? "REPAIR_COMPLETED_WHATSAPP" : "REPAIR_COMPLETED_SMS",
+      messageContent: finalMessage,
+      status: "OPENED",
+      channel,
+      senderStaffId: req.user.id,
+      senderStaffName: req.user.name || "Staff",
+      senderStaffRole: req.user.role,
+      notes: notes || `Retry attempt #${retryCount + 1}`,
+      retryCount: retryCount + 1,
+      initiatedAt: nowIso,
+      openedAt: nowIso
+    });
+    const smsProtocolUrl = `sms:${phoneValidation.international}?body=${encodeURIComponent(finalMessage)}`;
+    const whatsappUrl = `https://wa.me/${phoneValidation.whatsappPhone}?text=${encodeURIComponent(finalMessage)}`;
+    return res.status(201).json({
+      success: true,
+      message: "New notification attempt created and opened.",
+      record,
+      smsSummary: getRepairSmsSummary(repair.id),
+      smsProtocolUrl,
+      whatsappUrl
+    });
+  } catch (err) {
+    console.error("[POST /api/sms/resend ERROR]", err);
+    return res.status(500).json({ error: err.message || "Failed to resend SMS." });
+  }
+});
+var sms_default = router23;
+
+// api/_server/routes/technicianManager.ts
+import { Router as Router24 } from "express";
+import { v4 as uuidv422 } from "uuid";
+var router24 = Router24();
+router24.use(authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]));
+var TECHNICIAN_ROLES = [
+  "HEAD_TECHNICIAN",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT"
+];
+var TERMINAL_STATUSES = /* @__PURE__ */ new Set(["DELIVERED", "CANCELLED", "ARCHIVED", "CLOSED"]);
+var COMPLETED_STATUSES = /* @__PURE__ */ new Set(["REPAIRED", "REPROBLEM_FIXED", "READY_FOR_PICKUP", "DELIVERED"]);
+var IN_PROGRESS_STATUSES = /* @__PURE__ */ new Set(["IN_PROCESS", "IN_PROGRESS", "TESTING"]);
+var PENDING_STATUSES = /* @__PURE__ */ new Set(["PENDING", "DIAGNOSING"]);
+var WAITING_PARTS_STATUSES = /* @__PURE__ */ new Set(["WAITING_FOR_PARTS"]);
+function categorizeDevice(brand, model) {
+  const b = (brand || "").toLowerCase();
+  const m = (model || "").toLowerCase();
+  if (m.includes("tv") || m.includes("television") || m.includes("bravia") || m.includes("oled") || m.includes("smart tv")) {
+    return "TV";
+  }
+  if (m.includes("laptop") || m.includes("macbook") || m.includes("thinkpad") || m.includes("notebook") || m.includes("dell xps")) {
+    return "LAPTOP";
+  }
+  if (m.includes("ipad") || b.includes("apple") && m.includes("pad")) {
+    return "IPAD";
+  }
+  if (m.includes("tablet") || m.includes("tab") || m.includes("galaxy tab")) {
+    return "TABLET";
+  }
+  if (b.includes("apple") || m.includes("iphone")) {
+    return "IPHONE";
+  }
+  return "SMARTPHONE";
+}
+function calculateWorkloadStatus(activeCount) {
+  if (activeCount <= 2) {
+    return {
+      status: "AVAILABLE",
+      label: "Available",
+      badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
+      dotColor: "bg-emerald-500"
+    };
+  }
+  if (activeCount <= 6) {
+    return {
+      status: "NORMAL",
+      label: "Normal Workload",
+      badgeClass: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800",
+      dotColor: "bg-blue-500"
+    };
+  }
+  if (activeCount <= 9) {
+    return {
+      status: "HEAVY",
+      label: "Heavy Workload",
+      badgeClass: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
+      dotColor: "bg-amber-500"
+    };
+  }
+  return {
+    status: "OVERLOADED",
+    label: "Overloaded",
+    badgeClass: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
+    dotColor: "bg-rose-500"
+  };
+}
+router24.get("/overview", async (req, res) => {
+  try {
+    const { data: techUsers, error: techErr } = await supabaseAdmin.from("User").select("id, name, email, role, phoneNumber, department, profileImage, isActive, lastLoginAt, createdAt").is("deletedAt", null).in("role", TECHNICIAN_ROLES).order("name", { ascending: true });
+    if (techErr) {
+      console.error("[TECH MANAGER OVERVIEW] Failed to query technicians:", techErr);
+      return res.status(500).json({ error: "Failed to retrieve technician directory." });
+    }
+    const techniciansList = (techUsers || []).filter((u) => u.isActive !== false);
+    const { data: allRepairs, error: repairErr } = await supabaseAdmin.from("Repair").select("id, repairNumber, status, priority, technicianId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, createdAt, updatedAt, assignedAt, assignedByName").order("updatedAt", { ascending: false });
+    if (repairErr) {
+      console.error("[TECH MANAGER OVERVIEW] Failed to query repairs:", repairErr);
+      return res.status(500).json({ error: "Failed to retrieve repair data." });
+    }
+    const transferRequests = await getAllTransferRequests();
+    const pendingTransfers = transferRequests.filter((t) => t.status === "PENDING");
+    const techMap = /* @__PURE__ */ new Map();
+    techniciansList.forEach((t) => {
+      techMap.set(t.id, {
+        ...t,
+        assignedRepairsCount: 0,
+        activeRepairsCount: 0,
+        pendingCount: 0,
+        inProgressCount: 0,
+        waitingForPartsCount: 0,
+        completedCount: 0,
+        highPriorityCount: 0,
+        urgentCount: 0,
+        deviceCategories: {
+          IPHONE: 0,
+          SMARTPHONE: 0,
+          IPAD: 0,
+          TABLET: 0,
+          LAPTOP: 0,
+          TV: 0
+        },
+        latestRepair: null,
+        activeRepairs: []
+      });
+    });
+    let totalAssignedRepairs = 0;
+    let unassignedRepairsCount = 0;
+    let pendingRepairsCount = 0;
+    let inProgressRepairsCount = 0;
+    let waitingForPartsCount = 0;
+    let completedRepairsCount = 0;
+    let highPriorityRepairsCount = 0;
+    let urgentRepairsCount = 0;
+    (allRepairs || []).forEach((r) => {
+      const priority = (r.priority || "NORMAL").toUpperCase();
+      const status = (r.status || "PENDING").toUpperCase();
+      const isTerminal = TERMINAL_STATUSES.has(status);
+      const isCompleted = COMPLETED_STATUSES.has(status);
+      const isUrgent = priority === "URGENT";
+      const isHigh = priority === "HIGH";
+      if (isUrgent) urgentRepairsCount++;
+      if (isHigh || isUrgent) highPriorityRepairsCount++;
+      if (PENDING_STATUSES.has(status)) pendingRepairsCount++;
+      if (IN_PROGRESS_STATUSES.has(status)) inProgressRepairsCount++;
+      if (WAITING_PARTS_STATUSES.has(status)) waitingForPartsCount++;
+      if (isCompleted) completedRepairsCount++;
+      if (!r.technicianId) {
+        if (!isTerminal) {
+          unassignedRepairsCount++;
+        }
+      } else {
+        totalAssignedRepairs++;
+        const techData = techMap.get(r.technicianId);
+        if (techData) {
+          techData.assignedRepairsCount++;
+          if (isCompleted) {
+            techData.completedCount++;
+          }
+          if (!isTerminal) {
+            techData.activeRepairsCount++;
+            if (PENDING_STATUSES.has(status)) techData.pendingCount++;
+            if (IN_PROGRESS_STATUSES.has(status)) techData.inProgressCount++;
+            if (WAITING_PARTS_STATUSES.has(status)) techData.waitingForPartsCount++;
+            if (isHigh || isUrgent) techData.highPriorityCount++;
+            if (isUrgent) techData.urgentCount++;
+            const cat = categorizeDevice(r.deviceBrand, r.deviceModel);
+            techData.deviceCategories[cat] = (techData.deviceCategories[cat] || 0) + 1;
+            if (!techData.latestRepair) {
+              techData.latestRepair = {
+                id: r.id,
+                repairNumber: r.repairNumber,
+                deviceBrand: r.deviceBrand,
+                deviceModel: r.deviceModel,
+                status: r.status,
+                priority: r.priority,
+                updatedAt: r.updatedAt
+              };
+            }
+            if (techData.activeRepairs.length < 15) {
+              techData.activeRepairs.push({
+                id: r.id,
+                repairNumber: r.repairNumber,
+                customerName: r.customerName,
+                customerPhone: r.customerPhone,
+                deviceBrand: r.deviceBrand,
+                deviceModel: r.deviceModel,
+                category: cat,
+                problemDescription: r.problemDescription,
+                status: r.status,
+                priority: r.priority,
+                assignedAt: r.assignedAt,
+                updatedAt: r.updatedAt
+              });
+            }
+          }
+        }
+      }
+    });
+    let availableTechnicians = 0;
+    let workingTechnicians = 0;
+    let overloadedTechnicians = 0;
+    const enrichedTechnicians = Array.from(techMap.values()).map((tech) => {
+      const workloadInfo = calculateWorkloadStatus(tech.activeRepairsCount);
+      if (workloadInfo.status === "AVAILABLE") availableTechnicians++;
+      if (tech.activeRepairsCount > 0) workingTechnicians++;
+      if (workloadInfo.status === "OVERLOADED") overloadedTechnicians++;
+      return {
+        ...tech,
+        workloadStatus: workloadInfo.status,
+        workloadLabel: workloadInfo.label,
+        workloadBadgeClass: workloadInfo.badgeClass,
+        workloadDotColor: workloadInfo.dotColor
+      };
+    });
+    const summary = {
+      totalTechnicians: techniciansList.length,
+      availableTechnicians,
+      workingTechnicians,
+      overloadedTechnicians,
+      totalAssignedRepairs,
+      unassignedRepairsCount,
+      pendingRepairsCount,
+      inProgressRepairsCount,
+      waitingForPartsCount,
+      completedRepairsCount,
+      pendingTransferRequestsCount: pendingTransfers.length,
+      highPriorityRepairsCount,
+      urgentRepairsCount
+    };
+    return res.json({
+      summary,
+      technicians: enrichedTechnicians,
+      pendingTransfersCount: pendingTransfers.length,
+      timestamp: (/* @__PURE__ */ new Date()).toISOString()
+    });
+  } catch (err) {
+    console.error("[TECH MANAGER OVERVIEW ERROR]", err);
+    return res.status(500).json({ error: "Failed to generate technician manager overview." });
+  }
+});
+router24.get("/transfers", async (req, res) => {
+  try {
+    const { status, search, preset, startDate, endDate } = req.query;
+    const allRequests = await getAllTransferRequests();
+    const repairIds = Array.from(new Set(allRequests.map((t) => t.repairId).filter(Boolean)));
+    const repairMap = /* @__PURE__ */ new Map();
+    if (repairIds.length > 0) {
+      const { data: repairsData } = await supabaseAdmin.from("Repair").select("id, repairNumber, deviceBrand, deviceModel, customerName, customerPhone, status, priority").in("id", repairIds);
+      (repairsData || []).forEach((r) => {
+        repairMap.set(r.id, r);
+      });
+    }
+    let bounds = { startIso: null, endIso: null };
+    if (preset && preset !== "ALL") {
+      bounds = getNptIsoBoundsForPreset(
+        preset,
+        startDate ? String(startDate) : void 0,
+        endDate ? String(endDate) : void 0
+      );
+    }
+    let filtered = allRequests.map((t) => {
+      const repairInfo = repairMap.get(t.repairId) || {};
+      const cat = categorizeDevice(repairInfo.deviceBrand, repairInfo.deviceModel);
+      return {
+        ...t,
+        customerName: repairInfo.customerName || "Customer",
+        customerPhone: repairInfo.customerPhone || "",
+        deviceBrand: repairInfo.deviceBrand || "",
+        deviceModel: repairInfo.deviceModel || "",
+        deviceCategory: cat,
+        repairStatus: repairInfo.status || "PENDING",
+        priority: repairInfo.priority || "NORMAL"
+      };
+    });
+    if (status && status !== "ALL") {
+      filtered = filtered.filter((t) => t.status === String(status).toUpperCase());
+    }
+    if (bounds.startIso) {
+      filtered = filtered.filter((t) => {
+        const time = new Date(t.createdAt).getTime();
+        const start = new Date(bounds.startIso).getTime();
+        const end = bounds.endIso ? new Date(bounds.endIso).getTime() : Infinity;
+        return time >= start && time <= end;
+      });
+    }
+    if (search && String(search).trim() !== "") {
+      const q = String(search).toLowerCase().trim();
+      filtered = filtered.filter(
+        (t) => t.repairNumber.toLowerCase().includes(q) || t.senderTechnicianName.toLowerCase().includes(q) || t.targetTechnicianName.toLowerCase().includes(q) || t.reason.toLowerCase().includes(q) || t.customerName.toLowerCase().includes(q) || t.customerPhone.toLowerCase().includes(q) || t.deviceModel.toLowerCase().includes(q) || t.deviceBrand.toLowerCase().includes(q)
+      );
+    }
+    return res.json({
+      transfers: filtered,
+      totalCount: filtered.length,
+      pendingCount: allRequests.filter((t) => t.status === "PENDING").length,
+      acceptedCount: allRequests.filter((t) => t.status === "ACCEPTED").length,
+      rejectedCount: allRequests.filter((t) => t.status === "REJECTED").length,
+      cancelledCount: allRequests.filter((t) => t.status === "CANCELLED").length
+    });
+  } catch (err) {
+    console.error("[TECH MANAGER TRANSFERS ERROR]", err);
+    return res.status(500).json({ error: "Failed to retrieve transfer requests." });
+  }
+});
+router24.post("/transfers/:id/respond", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { action, responseNote } = req.body;
+    if (!action || action !== "ACCEPT" && action !== "REJECT") {
+      return res.status(400).json({ error: "Action must be 'ACCEPT' or 'REJECT'." });
+    }
+    if (action === "REJECT" && (!responseNote || responseNote.trim().length < 2)) {
+      return res.status(400).json({ error: "Please provide a clear reason when rejecting a transfer request." });
+    }
+    const result = await respondToTransferRequest({
+      transferId: id,
+      responderId: req.user.id,
+      responderName: req.user.name,
+      responderRole: req.user.role,
+      action,
+      responseNote: responseNote?.trim()
+    });
+    if (!result.success) {
+      return res.status(result.statusCode || 400).json({ error: result.error });
+    }
+    return res.json({
+      success: true,
+      message: action === "ACCEPT" ? "Transfer request approved successfully." : "Transfer request rejected.",
+      data: result.data
+    });
+  } catch (err) {
+    console.error("[TECH MANAGER RESPOND TRANSFER ERROR]", err);
+    return res.status(500).json({ error: err.message || "Failed to process transfer request." });
+  }
+});
+router24.post("/direct-transfer", async (req, res) => {
+  try {
+    const { repairId, targetTechnicianId, reason, priority } = req.body;
+    if (!repairId) {
+      return res.status(400).json({ error: "Repair ID is required." });
+    }
+    if (!targetTechnicianId) {
+      return res.status(400).json({ error: "Please select a destination technician." });
+    }
+    if (!reason || reason.trim().length < 2) {
+      return res.status(400).json({ error: "Please provide a reason or note for this management reassignment." });
+    }
+    const result = await directTransferRepair({
+      repairId,
+      actorId: req.user.id,
+      actorName: req.user.name,
+      actorRole: req.user.role,
+      targetTechnicianId,
+      reason: reason.trim(),
+      priority
+    });
+    if (!result.success) {
+      return res.status(result.statusCode || 400).json({ error: result.error });
+    }
+    return res.json(result.data);
+  } catch (err) {
+    console.error("[TECH MANAGER DIRECT TRANSFER ERROR]", err);
+    return res.status(500).json({ error: err.message || "Failed to reassign repair." });
+  }
+});
+router24.post("/assign", async (req, res) => {
+  try {
+    const { repairId, technicianId, notes, priority } = req.body;
+    if (!repairId) {
+      return res.status(400).json({ error: "Repair ID is required." });
+    }
+    const normalizedTechId = technicianId && String(technicianId).trim() !== "" && String(technicianId).toLowerCase() !== "unassigned" ? String(technicianId).trim() : null;
+    let targetTech = null;
+    if (normalizedTechId) {
+      const { data: tech, error: techErr } = await supabaseAdmin.from("User").select("id, name, role, email, isActive").eq("id", normalizedTechId).single();
+      if (techErr || !tech || tech.isActive === false) {
+        return res.status(400).json({ error: "Selected technician was not found or is currently inactive." });
+      }
+      targetTech = tech;
+    }
+    const { data: existingRepair, error: repairErr } = await supabaseAdmin.from("Repair").select("id, repairNumber, status, priority, technicianId, assignedByName, deviceBrand, deviceModel, customerName").eq("id", repairId).single();
+    if (repairErr || !existingRepair) {
+      return res.status(404).json({ error: "Repair workorder not found." });
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const updatePayload = {
+      technicianId: normalizedTechId,
+      assignedAt: normalizedTechId ? now : null,
+      assignedById: normalizedTechId ? req.user.id : null,
+      assignedByName: normalizedTechId ? req.user.name : null,
+      updatedAt: now
+    };
+    if (priority && ["LOW", "NORMAL", "HIGH", "URGENT"].includes(priority.toUpperCase())) {
+      updatePayload.priority = priority.toUpperCase();
+      updatePayload.priorityUpdatedAt = now;
+    }
+    const { data: updated, error: updateErr } = await supabaseAdmin.from("Repair").update(updatePayload).eq("id", repairId).select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, role, email)").single();
+    if (updateErr) {
+      console.error("[ASSIGN TECH ERROR]", updateErr);
+      return res.status(500).json({ error: "Failed to update technician assignment in database." });
+    }
+    const logId = uuidv422();
+    try {
+      const logMessage = targetTech ? `Assigned to ${targetTech.name} (${targetTech.role.replace(/_/g, " ")}) by ${req.user.name}${notes ? `. Note: ${notes.trim()}` : ""}` : `Repair unassigned by ${req.user.name}${notes ? `. Note: ${notes.trim()}` : ""}`;
+      await supabaseAdmin.from("RepairLog").insert([
+        {
+          id: logId,
+          repairId,
+          status: updated.status,
+          message: logMessage,
+          createdAt: now
+        }
+      ]);
+      await broadcastServerChange("RepairLog", "CREATE", logId);
+    } catch (logErr) {
+      console.warn("[REPAIR LOG NON FATAL]", logErr);
+    }
+    await logAuditFromRequest(req, {
+      action: normalizedTechId ? "REPAIR_ASSIGNED" : "REPAIR_UNASSIGNED",
+      resource: "Repair",
+      resourceId: repairId,
+      status: "SUCCESS",
+      details: {
+        repairNumber: updated.repairNumber,
+        newTechnicianId: normalizedTechId,
+        newTechnicianName: targetTech?.name || null,
+        previousTechnicianName: existingRepair.assignedByName || null,
+        notes: notes || null,
+        priority: updatePayload.priority || existingRepair.priority
+      },
+      previousValue: {
+        technicianId: existingRepair.technicianId,
+        technicianName: existingRepair.assignedByName
+      },
+      newValue: {
+        technicianId: normalizedTechId,
+        technicianName: targetTech?.name || null
+      }
+    });
+    if (targetTech) {
+      try {
+        const isUrgent = (updatePayload.priority || updated.priority) === "URGENT";
+        const isHigh = (updatePayload.priority || updated.priority) === "HIGH";
+        const emoji = isUrgent ? "\u{1F534}" : isHigh ? "\u{1F7E0}" : "\u{1F4CB}";
+        await createNotification({
+          userId: targetTech.id,
+          title: `${emoji} ${isUrgent ? "Urgent Repair Assigned" : "Repair Assigned"}: #${updated.repairNumber}`,
+          message: `${updated.deviceBrand || ""} ${updated.deviceModel || ""} (${updated.customerName || "Customer"}) was assigned to your bench by ${req.user.name}.${notes ? ` Instructions: ${notes.trim()}` : ""}`,
+          type: isUrgent ? "REPAIR_URGENT" : "REPAIR_ASSIGNED",
+          priority: updatePayload.priority || updated.priority || "NORMAL",
+          repairId: updated.id,
+          repairNumber: updated.repairNumber,
+          senderId: req.user.id,
+          senderName: req.user.name,
+          senderRole: req.user.role
+        });
+      } catch (notifErr) {
+        console.warn("[ASSIGN NOTIF WARN]", notifErr);
+      }
+    }
+    await broadcastServerChange("Repair", "UPDATE", repairId, updated);
+    return res.json({
+      success: true,
+      message: targetTech ? `Repair #${updated.repairNumber} successfully assigned to ${targetTech.name}.` : `Repair #${updated.repairNumber} is now unassigned.`,
+      repair: updated
+    });
+  } catch (err) {
+    console.error("[TECH MANAGER ASSIGN ERROR]", err);
+    return res.status(500).json({ error: err.message || "Failed to update repair assignment." });
+  }
+});
+router24.post("/priority", async (req, res) => {
+  try {
+    const { repairId, priority, reason } = req.body;
+    if (!repairId) {
+      return res.status(400).json({ error: "Repair ID is required." });
+    }
+    const normalizedPriority = String(priority || "").toUpperCase().trim();
+    if (!["LOW", "NORMAL", "HIGH", "URGENT"].includes(normalizedPriority)) {
+      return res.status(400).json({ error: "Priority must be one of: 'LOW', 'NORMAL', 'HIGH', 'URGENT'." });
+    }
+    const { data: existingRepair, error: repairErr } = await supabaseAdmin.from("Repair").select("id, repairNumber, status, priority, technicianId, customerName, deviceBrand, deviceModel").eq("id", repairId).single();
+    if (repairErr || !existingRepair) {
+      return res.status(404).json({ error: "Repair workorder not found." });
+    }
+    const oldPriority = (existingRepair.priority || "NORMAL").toUpperCase();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const { data: updated, error: updateErr } = await supabaseAdmin.from("Repair").update({
+      priority: normalizedPriority,
+      priorityUpdatedAt: now,
+      updatedAt: now
+    }).eq("id", repairId).select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, role, email)").single();
+    if (updateErr) {
+      console.error("[UPDATE PRIORITY ERROR]", updateErr);
+      return res.status(500).json({ error: "Failed to update repair priority in database." });
+    }
+    const logId = uuidv422();
+    try {
+      const priorityLabel = {
+        URGENT: "\u{1F534} URGENT",
+        HIGH: "\u{1F7E0} HIGH",
+        NORMAL: "\u{1F535} NORMAL",
+        LOW: "\u26AA LOW"
+      };
+      await supabaseAdmin.from("RepairLog").insert([
+        {
+          id: logId,
+          repairId,
+          status: updated.status,
+          message: `Priority changed from ${oldPriority} to ${priorityLabel[normalizedPriority] || normalizedPriority} by ${req.user.name}${reason ? `. Reason: ${reason.trim()}` : ""}`,
+          createdAt: now
+        }
+      ]);
+      await broadcastServerChange("RepairLog", "CREATE", logId);
+    } catch (logErr) {
+      console.warn("[REPAIR LOG NON FATAL]", logErr);
+    }
+    await logAuditFromRequest(req, {
+      action: "REPAIR_PRIORITY_CHANGED",
+      resource: "Repair",
+      resourceId: repairId,
+      status: "SUCCESS",
+      details: {
+        repairNumber: updated.repairNumber,
+        oldPriority,
+        newPriority: normalizedPriority,
+        reason: reason || null
+      },
+      previousValue: { priority: oldPriority },
+      newValue: { priority: normalizedPriority }
+    });
+    if (updated.technicianId) {
+      try {
+        const priorityEmojis = {
+          URGENT: "\u{1F534}",
+          HIGH: "\u{1F7E0}",
+          NORMAL: "\u{1F535}",
+          LOW: "\u26AA"
+        };
+        const emoji = priorityEmojis[normalizedPriority] || "\u{1F514}";
+        await createNotification({
+          userId: updated.technicianId,
+          title: `${emoji} Priority Updated to ${normalizedPriority}: #${updated.repairNumber}`,
+          message: `Manager ${req.user.name} changed priority of #${updated.repairNumber} (${updated.deviceBrand || ""} ${updated.deviceModel || ""}) to ${normalizedPriority}.${reason ? ` Note: ${reason.trim()}` : ""}`,
+          type: normalizedPriority === "URGENT" ? "REPAIR_URGENT" : "REPAIR_ALERT",
+          priority: normalizedPriority,
+          repairId: updated.id,
+          repairNumber: updated.repairNumber,
+          senderId: req.user.id,
+          senderName: req.user.name,
+          senderRole: req.user.role
+        });
+      } catch (notifErr) {
+        console.warn("[PRIORITY NOTIF WARN]", notifErr);
+      }
+    }
+    await broadcastServerChange("Repair", "UPDATE", repairId, updated);
+    return res.json({
+      success: true,
+      message: `Priority of repair #${updated.repairNumber} updated to ${normalizedPriority}.`,
+      repair: updated
+    });
+  } catch (err) {
+    console.error("[TECH MANAGER PRIORITY ERROR]", err);
+    return res.status(500).json({ error: err.message || "Failed to update repair priority." });
+  }
+});
+router24.get("/repairs", async (req, res) => {
+  try {
+    const {
+      search,
+      category,
+      technicianId,
+      priority,
+      status,
+      assignmentFilter,
+      preset,
+      startDate,
+      endDate,
+      limit = "50",
+      offset = "0"
+    } = req.query;
+    const parsedLimit = Math.min(200, Math.max(1, parseInt(String(limit), 10) || 50));
+    const parsedOffset = Math.max(0, parseInt(String(offset), 10) || 0);
+    let query = supabaseAdmin.from("Repair").select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, role, email)", { count: "exact" });
+    if (assignmentFilter === "UNASSIGNED") {
+      query = query.is("technicianId", null);
+    } else if (assignmentFilter === "ASSIGNED") {
+      query = query.not("technicianId", "is", null);
+    }
+    if (technicianId && technicianId !== "ALL") {
+      if (technicianId === "UNASSIGNED") {
+        query = query.is("technicianId", null);
+      } else {
+        query = query.eq("technicianId", String(technicianId));
+      }
+    }
+    if (priority && priority !== "ALL") {
+      query = query.eq("priority", String(priority).toUpperCase());
+    }
+    if (status && status !== "ALL") {
+      query = query.eq("status", String(status).toUpperCase());
+    }
+    if (preset && preset !== "ALL") {
+      const bounds = getNptIsoBoundsForPreset(
+        preset,
+        startDate ? String(startDate) : void 0,
+        endDate ? String(endDate) : void 0
+      );
+      if (bounds.startIso) {
+        query = query.gte("createdAt", bounds.startIso);
+      }
+      if (bounds.endIso) {
+        query = query.lte("createdAt", bounds.endIso);
+      }
+    }
+    if (search && String(search).trim() !== "") {
+      const q = String(search).trim();
+      query = query.or(
+        `repairNumber.ilike.%${q}%,customerName.ilike.%${q}%,customerPhone.ilike.%${q}%,deviceBrand.ilike.%${q}%,deviceModel.ilike.%${q}%,imeiNumber.ilike.%${q}%`
+      );
+    }
+    query = query.order("updatedAt", { ascending: false }).range(parsedOffset, parsedOffset + parsedLimit - 1);
+    const { data: repairs, error, count } = await query;
+    if (error) {
+      console.error("[TECH MANAGER REPAIRS ERROR]", error);
+      return res.status(500).json({ error: "Failed to retrieve repairs list." });
+    }
+    let enriched = (repairs || []).map((r) => ({
+      ...r,
+      deviceCategory: categorizeDevice(r.deviceBrand, r.deviceModel)
+    }));
+    if (category && category !== "ALL") {
+      const targetCat = String(category).toUpperCase();
+      enriched = enriched.filter((r) => r.deviceCategory === targetCat);
+    }
+    return res.json({
+      repairs: enriched,
+      totalCount: count || enriched.length,
+      limit: parsedLimit,
+      offset: parsedOffset
+    });
+  } catch (err) {
+    console.error("[TECH MANAGER REPAIRS QUERY ERROR]", err);
+    return res.status(500).json({ error: "Failed to query repairs." });
+  }
+});
+var technicianManager_default = router24;
+
 // api/_server/app.ts
 function createApp() {
   const app = express();
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));
   app.use(cookieParser());
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    res.setHeader("X-XSS-Protection", "1; mode=block");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    next();
+  });
   getSystemThemeConfigAsync().catch(() => {
   });
-  const uploadsDir = path10.join(process.cwd(), "uploads");
-  if (!fs10.existsSync(uploadsDir)) {
+  const uploadsDir = path11.join(process.cwd(), "uploads");
+  if (!fs11.existsSync(uploadsDir)) {
     try {
-      fs10.mkdirSync(uploadsDir, { recursive: true });
+      fs11.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
   app.use("/uploads", express.static(uploadsDir));
-  const publicAssetsImagesDir = path10.join(process.cwd(), "public", "assets", "images");
-  if (!fs10.existsSync(publicAssetsImagesDir)) {
+  const publicAssetsImagesDir = path11.join(process.cwd(), "public", "assets", "images");
+  if (!fs11.existsSync(publicAssetsImagesDir)) {
     try {
-      fs10.mkdirSync(publicAssetsImagesDir, { recursive: true });
+      fs11.mkdirSync(publicAssetsImagesDir, { recursive: true });
     } catch (_) {
     }
   }
@@ -17581,11 +21741,53 @@ function createApp() {
   app.use("/api/approved-devices", security_default);
   app.use("/api/upload", upload_default);
   app.use("/api/events", events_default);
+  app.use("/api/sms", sms_default);
+  app.use("/api/technician-manager", technicianManager_default);
+  app.use("/api/technicians-manager", technicianManager_default);
   app.use("/api/public", public_default);
   app.use("/api", public_default);
   app.use("/", seo_default);
-  app.get("/api/health", (req, res) => {
-    res.json({ status: "healthy", timestamp: (/* @__PURE__ */ new Date()).toISOString() });
+  app.get("/api/health", async (_req, res) => {
+    let dbStatus = "connected";
+    try {
+      const { error } = await supabaseAdmin.from("User").select("id").limit(1);
+      if (error) dbStatus = "degraded";
+    } catch (_) {
+      dbStatus = "unavailable";
+    }
+    const mem = process.memoryUsage();
+    const isHealthy = dbStatus === "connected";
+    return res.status(isHealthy ? 200 : 503).json({
+      status: isHealthy ? "healthy" : "degraded",
+      database: dbStatus,
+      uptimeSeconds: Math.floor(process.uptime()),
+      memory: {
+        rssMb: Math.round(mem.rss / 1024 / 1024),
+        heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024)
+      },
+      environment: process.env.NODE_ENV || "development",
+      timestamp: (/* @__PURE__ */ new Date()).toISOString()
+    });
+  });
+  app.all("/api/*", (req, res) => {
+    res.status(404).json({
+      success: false,
+      error: "NotFound",
+      message: `API route ${req.method} ${req.path} not found.`
+    });
+  });
+  app.use((err, req, res, next) => {
+    console.error(`[EXPRESS API ERROR] ${req.method} ${req.url}:`, err?.message || err);
+    if (res.headersSent) {
+      return next(err);
+    }
+    const statusCode = typeof err?.status === "number" && err.status >= 400 && err.status <= 599 ? err.status : 500;
+    return res.status(statusCode).json({
+      success: false,
+      error: err?.name || "InternalServerError",
+      message: err?.message || "An unexpected internal server error occurred.",
+      status: statusCode
+    });
   });
   return app;
 }

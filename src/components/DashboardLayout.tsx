@@ -66,6 +66,15 @@ import { format } from 'date-fns';
 import { useRealtimeSync } from '@/services/realtime';
 import { useAppTheme } from '@/context/ThemeContext';
 import { SidebarProvider, useDashboardSidebar } from '@/context/SidebarContext';
+import {
+  normalizeRole,
+  isTechnicianRole as checkTechnicianRole,
+  isLeadTechnicianRole,
+  isSuperAdminRole,
+  isManagementRole as checkManagementRole,
+  hasAnyRole,
+  formatRoleLabel,
+} from '@/lib/roles';
 
 export { useDashboardSidebar } from '@/context/SidebarContext';
 
@@ -93,13 +102,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const isTechnicianRole = [
-    'TECHNICIAN',
-    'LEAD_TECHNICIAN',
-    'HEAD_TECHNICIAN',
-    'TECHNICAL_ASSISTANT'
-  ].includes(user?.role || '');
-
+  const normalizedRole = normalizeRole(user?.role);
+  const isTechnicianRole = checkTechnicianRole(user?.role);
+  const isSuperAdmin = isSuperAdminRole(user?.role);
+  const isManagerRole = normalizedRole === 'MANAGER';
 
   const fetchNotifications = async () => {
     try {
@@ -117,7 +123,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   };
 
   const fetchPendingAccessCount = async () => {
-    if (user?.role !== 'SUPER_ADMIN') return;
+    if (!isSuperAdmin) return;
     try {
       const data: any = await api.get('/access-requests');
       const list = Array.isArray(data) ? data : (data?.requests || []);
@@ -140,7 +146,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   };
 
   const fetchPendingTransferCount = async () => {
-    const isManagementRole = ['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(user?.role || '');
+    const isManagementRole = checkManagementRole(user?.role);
     if (!isTechnicianRole && !isManagementRole) return;
     try {
       if (isTechnicianRole) {
@@ -160,7 +166,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     fetchPendingAccessCount();
     fetchPendingAttendance();
     fetchPendingTransferCount();
-  }, [user?.role, isTechnicianRole]);
+  }, [normalizedRole, isTechnicianRole, isSuperAdmin]);
 
   // Real-time synchronization across devices for notifications, access requests, attendance and transfers
   useRealtimeSync(
@@ -173,9 +179,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     }
   );
 
-  // Desktop keyboard shortcut listener to toggle sidebar collapse (Ctrl+[ / Cmd+[ / Ctrl+B / Cmd+B)
+  // Desktop keyboard shortcut listener (Ctrl+[ / Cmd+[ / Ctrl+B / Cmd+B) & Mobile Escape key close
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isSidebarOpen) {
+        setIsSidebarOpen(false);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && (e.key === '[' || e.key === 'b' || e.key === 'B')) {
         const tag = (document.activeElement?.tagName || '').toLowerCase();
         if (tag !== 'input' && tag !== 'textarea') {
@@ -186,7 +196,22 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleSidebarCollapse]);
+  }, [toggleSidebarCollapse, isSidebarOpen, setIsSidebarOpen]);
+
+  // Lock body scroll when mobile drawer is open
+  useEffect(() => {
+    if (!isSidebarOpen || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isSidebarOpen]);
+
+  // Automatically close mobile drawer on route navigation
+  useEffect(() => {
+    setIsSidebarOpen(false);
+  }, [location.pathname, setIsSidebarOpen]);
 
   const handleMarkAllRead = async () => {
     try {
@@ -203,7 +228,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       navigate(item.link);
     } else if (item.repairId) {
       navigate(`/dashboard/repairs/${item.repairId}`);
-    } else if (item.type === 'TRANSFER_REQUEST' && (user?.role === 'TECHNICIAN' || user?.role === 'HEAD_TECHNICIAN' || user?.role === 'LEAD_TECHNICIAN')) {
+    } else if (item.type === 'TRANSFER_REQUEST' && isTechnicianRole) {
       navigate('/technician/transfers');
     }
 
@@ -229,7 +254,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   // Authoritative role styling & labels
   const getRoleDetails = (role?: string) => {
-    const r = (role || '').toUpperCase();
+    const r = normalizeRole(role);
     switch (r) {
       case 'SUPER_ADMIN':
         return {
@@ -304,9 +329,17 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           dotClass: 'bg-violet-500',
           icon: Package
         };
+      case 'USER':
+        return {
+          label: 'User',
+          workspace: 'User Workspace',
+          badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+          dotClass: 'bg-emerald-500',
+          icon: UserCheck
+        };
       default:
         return {
-          label: (role || 'Staff').replace(/_/g, ' '),
+          label: formatRoleLabel(role),
           workspace: 'MTS Lab Workspace',
           badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
           dotClass: 'bg-emerald-500',
@@ -419,12 +452,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           icon: FileWarning,
           roles: ['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT'],
         },
-        ...(user?.role === 'LEAD_TECHNICIAN' ? [
+        ...(isLeadTechnicianRole(normalizedRole) ? [
           {
             name: 'Revenue Hub',
             path: '/dashboard/revenue',
             icon: BarChart3,
-            roles: ['LEAD_TECHNICIAN'],
+            roles: ['LEAD_TECHNICIAN', 'HEAD_TECHNICIAN'],
           }
         ] : []),
         {
@@ -437,7 +470,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     }
 
     return [
-      { name: user?.role === 'MANAGER' ? 'Manager Hub' : 'Overview', path: '/dashboard', icon: user?.role === 'MANAGER' ? Briefcase : LayoutDashboard, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'INVENTORY_MANAGER'] },
+      { name: isManagerRole ? 'Manager Hub' : 'Overview', path: '/dashboard', icon: isManagerRole ? Briefcase : LayoutDashboard, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'INVENTORY_MANAGER', 'USER'] },
       { name: 'Repairs', path: '/dashboard/repairs', icon: ClipboardList, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
       { name: 'Technician Manager', path: '/dashboard/technician-manager', icon: UserCog, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
       { name: 'Customer Hub', path: '/dashboard/customers', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
@@ -456,9 +489,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       { name: 'Revenue Hub', path: '/dashboard/revenue', icon: BarChart3, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT'] },
       { name: 'Super Admin', path: '/dashboard/super-admin', icon: ShieldAlert, roles: ['SUPER_ADMIN'] },
       { name: 'Theme Controller', path: '/dashboard/theme-controller', icon: Palette, roles: ['SUPER_ADMIN'] },
-      { name: 'Settings', path: '/dashboard/settings', icon: Settings, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'INVENTORY_MANAGER', 'ACCOUNTANT'] },
-    ].filter(item => item.roles.includes(user?.role || ''));
-  }, [user?.role, isTechnicianRole, pendingTransferCount]);
+      { name: 'Settings', path: '/dashboard/settings', icon: Settings, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'INVENTORY_MANAGER', 'ACCOUNTANT', 'USER'] },
+    ].filter(item => hasAnyRole(normalizedRole, item.roles));
+  }, [normalizedRole, isTechnicianRole, isManagerRole, pendingTransferCount]);
 
   return (
     <div className="flex h-screen bg-[#f8f9fa] dark:bg-slate-950 overflow-hidden font-sans transition-colors">
@@ -471,11 +504,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Authoritative Desktop Collapsible Sidebar & Mobile Drawer */}
-      <aside className={cn(
-        "fixed inset-y-0 left-0 z-50 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 transform transition-all duration-300 ease-in-out md:relative md:translate-x-0 shadow-2xl md:shadow-none flex flex-col shrink-0 select-none",
-        isSidebarOpen ? "translate-x-0" : "-translate-x-full",
-        isCollapsed ? "w-72 md:w-20" : "w-72"
-      )}>
+      <aside
+        aria-label="Primary dashboard sidebar"
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 transform transition-all duration-300 ease-in-out md:relative md:translate-x-0 shadow-2xl md:shadow-none flex flex-col shrink-0 select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]",
+          isSidebarOpen ? "translate-x-0" : "-translate-x-full",
+          isCollapsed ? "w-72 md:w-20" : "w-72"
+        )}
+      >
         <div className="flex flex-col h-full min-h-0">
           
           {/* Sidebar Header: Brand + Desktop Collapse Toggle + Mobile Close */}
@@ -810,17 +846,17 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Layout Area — flex-1 smoothly adapts when sidebar collapses/expands */}
-      <main className="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-950 md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:shadow-md border-l border-slate-200/40 dark:border-slate-800/80 overflow-hidden relative transition-colors">
+      <main className="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-950 md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:shadow-md md:border border-slate-200/70 dark:border-slate-800/80 overflow-hidden relative transition-colors">
         
         {/* Clean, Responsive Shared Dashboard Header */}
-        <header className="h-16 sm:h-[70px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between px-3 sm:px-5 lg:px-7 shrink-0 z-20 gap-2 sm:gap-4 transition-colors">
+        <header className="h-16 sm:h-[70px] pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between md:justify-end px-3 sm:px-5 lg:px-7 shrink-0 z-20 gap-2 sm:gap-4 transition-colors">
           
-          {/* Left: Sidebar Toggle (Desktop & Mobile Drawer) */}
-          <div className="flex items-center min-w-0 gap-2 sm:gap-3 shrink-0">
+          {/* Left (Mobile Only): Drawer Trigger + Mobile Brand */}
+          <div className="flex md:hidden items-center min-w-0 gap-2 sm:gap-3 shrink-0">
             <Button 
               variant="ghost" 
               size="icon" 
-              className="md:hidden rounded-xl h-9 w-9 bg-slate-50/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer shadow-2xs" 
+              className="rounded-xl h-9 w-9 bg-slate-50/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer shadow-2xs" 
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Open navigation menu"
             >
@@ -828,7 +864,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </Button>
             
             {/* Mobile Header Brand */}
-            <NavLink to="/dashboard" className="md:hidden flex items-center gap-2 font-black text-slate-900 dark:text-white tracking-tight text-sm select-none shrink-0">
+            <NavLink to="/dashboard" className="flex items-center gap-2 font-black text-slate-900 dark:text-white tracking-tight text-sm select-none shrink-0">
               <BrandLogo
                 variant="icon"
                 size="xs"
@@ -839,22 +875,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 MTS<span className="text-indigo-600 dark:text-indigo-400 font-bold ml-0.5">Lab</span>
               </span>
             </NavLink>
-
-            {/* Desktop Sidebar Toggle Button */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hidden md:inline-flex items-center justify-center rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white shrink-0 cursor-pointer transition-all shadow-2xs"
-              onClick={toggleSidebarCollapse}
-              aria-label={isCollapsed ? "Expand sidebar navigation" : "Collapse sidebar navigation"}
-              title={isCollapsed ? "Expand sidebar (Ctrl+[)" : "Collapse sidebar (Ctrl+[)"}
-            >
-              {isCollapsed ? (
-                <PanelLeftOpen className="h-4 w-4" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4" />
-              )}
-            </Button>
           </div>
 
           {/* Right: Quick Search + Help + Festival Indicator + Theme Selector + Notifications + User Account */}
@@ -1025,7 +1045,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
 
-                {user?.role === 'SUPER_ADMIN' && (
+                {isSuperAdmin && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -1137,7 +1157,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   )}
                 </div>
 
-                {user?.role === 'SUPER_ADMIN' && (
+                {isSuperAdmin && (
                   <div className="p-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
                     <Button 
                       variant="ghost" 
@@ -1215,7 +1235,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     <span>Account Settings</span>
                   </DropdownMenuItem>
                   
-                  {['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'TECHNICIAN', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'RECEPTIONIST', 'ACCOUNTANT'].includes(user?.role || '') && (
+                  {hasAnyRole(normalizedRole, ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'TECHNICIAN', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT', 'RECEPTIONIST', 'ACCOUNTANT']) && (
                     <DropdownMenuItem 
                       onClick={() => navigate('/dashboard/attendance')} 
                       className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"

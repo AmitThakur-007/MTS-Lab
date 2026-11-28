@@ -6,6 +6,7 @@ import { useAuthStore } from './store/authStore';
 import { isJwtExpired, refreshAuthSession } from './services/api';
 import ScrollToTop from './components/common/ScrollToTop';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { normalizeRole, hasAnyRole } from '@/lib/roles';
 
 // Pages
 import Home from './pages/Home';
@@ -86,11 +87,11 @@ function ProtectedRoute({ children, roles }: { children: React.ReactNode, roles?
     return <SessionRestoringLoader />;
   }
 
-  if (user.role === 'CUSTOMER') {
+  if (normalizeRole(user.role) === 'CUSTOMER') {
     return <Navigate to="/track" replace />;
   }
 
-  if (roles && !roles.includes(user.role)) {
+  if (roles && !hasAnyRole(user.role, roles)) {
     return <Navigate to="/dashboard" replace />;
   }
 
