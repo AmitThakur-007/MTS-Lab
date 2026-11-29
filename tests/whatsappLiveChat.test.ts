@@ -267,4 +267,63 @@ test('15. Non-destructive Quick Inquiry composition and Unicode-safe 500-char co
   assert.equal(countMessageChars(nepali), Array.from(nepali).length, 'Counts Nepali Devanagari characters accurately');
 });
 
+test('16. Customizable 6-position floating layout, drag-snap, Reset to Default, and safe-area anchors', async () => {
+  const {
+    DEFAULT_FLOATING_POSITION,
+    FLOATING_POSITION_OPTIONS,
+    WHATSAPP_POSITION_STORAGE_KEY,
+    isValidFloatingPosition,
+    snapPositionFromPoint,
+    getTriggerAnchorStyle,
+    getPanelWrapperAnchorStyle,
+  } = await import('../src/components/common/WhatsAppChatWidget');
+
+  assert.equal(DEFAULT_FLOATING_POSITION, 'bottom-right', 'Default position is bottom-right');
+  assert.equal(WHATSAPP_POSITION_STORAGE_KEY, 'mtslab-whatsapp-position', 'Defines localStorage preference key');
+  assert.equal(FLOATING_POSITION_OPTIONS.length, 6, 'Provides all 6 floating position options');
+
+  const expectedIds = ['top-left', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-right'];
+  for (const id of expectedIds) {
+    assert.equal(isValidFloatingPosition(id), true, `Validates ${id}`);
+    const triggerStyle = getTriggerAnchorStyle(id as any);
+    const panelStyle = getPanelWrapperAnchorStyle(id as any, {
+      isMobile: false,
+      isKeyboardOpen: false,
+      maxHeightPx: null,
+      bottomOffsetPx: null,
+    });
+    if (id.endsWith('-left')) {
+      assert.ok(triggerStyle.left && panelStyle.left, `${id} anchors to left edge`);
+    } else {
+      assert.ok(triggerStyle.right && panelStyle.right, `${id} anchors to right edge`);
+    }
+    if (id.startsWith('top-')) {
+      assert.ok(triggerStyle.top && panelStyle.top, `${id} anchors safely below header`);
+    } else if (id.startsWith('middle-')) {
+      assert.equal(triggerStyle.top, '50%');
+      assert.equal(panelStyle.top, '50%');
+    } else {
+      assert.ok(triggerStyle.bottom && panelStyle.bottom, `${id} anchors to bottom safe area`);
+    }
+  }
+
+  // Drag-and-snap coordinate mapping
+  assert.equal(snapPositionFromPoint(40, 80, 1280, 800), 'top-left');
+  assert.equal(snapPositionFromPoint(1200, 80, 1280, 800), 'top-right');
+  assert.equal(snapPositionFromPoint(40, 400, 1280, 800), 'middle-left');
+  assert.equal(snapPositionFromPoint(1200, 400, 1280, 800), 'middle-right');
+  assert.equal(snapPositionFromPoint(40, 740, 1280, 800), 'bottom-left');
+  assert.equal(snapPositionFromPoint(1200, 740, 1280, 800), 'bottom-right');
+
+  // Mobile keyboard-open override lifts even top/middle-anchored panels above keyboard
+  const keyboardStyle = getPanelWrapperAnchorStyle('top-left', {
+    isMobile: true,
+    isKeyboardOpen: true,
+    maxHeightPx: 320,
+    bottomOffsetPx: 290,
+  });
+  assert.equal(keyboardStyle.bottom, '290px', 'Lifts panel above mobile keyboard when open');
+});
+
+
 

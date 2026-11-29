@@ -647,16 +647,13 @@
 
 /* ==========================================================================
    WhatsApp Chat Widget — Smartphone Compact Sizing & Keyboard Adaptation
-   Strictly scoped to smartphones (@media (max-width: 767px)).
-   Tablet and desktop (>= 768px) preserve their original dimensions & styling.
+   Strictly scoped to smartphones (@media (max-width: 767px)) + TV/ultrawide.
    ========================================================================== */
 @media (max-width: 767px) {
   .mts-wa-panel {
-    width: min(360px, calc(100vw - 24px));
+    width: clamp(280px, calc(100vw - 24px), 360px);
     max-height: 55vh;
-    max-height: min(55dvh, calc(100dvh - 80px));
-    right: max(12px, env(safe-area-inset-right, 12px));
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-height: min(55svh, 55dvh, calc(100dvh - 96px));
     border-radius: 1rem;
   }
 
@@ -731,8 +728,15 @@
 
 @media (max-width: 767px) and (max-height: 480px) {
   .mts-wa-panel {
-    max-height: calc(100vh - 20px);
-    max-height: calc(100dvh - 20px);
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+}
+
+@media (min-width: 1920px) {
+  .mts-wa-panel {
+    width: clamp(380px, 22vw, 440px);
+    max-height: min(660px, calc(100dvh - 56px));
   }
 }
 
