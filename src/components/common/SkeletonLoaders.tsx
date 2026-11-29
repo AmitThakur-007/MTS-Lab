@@ -342,3 +342,164 @@ export function PublicServicesSkeleton({ count = 6 }: { count?: number }) {
   );
 }
 
+/**
+ * Battery Warranty Hub — 6-card KPI Metric Skeleton
+ */
+export function BatteryWarrantyMetricSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading battery warranty metrics"
+      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4"
+    >
+      {Array.from({ length: 6 }).map((_, idx) => (
+        <div
+          key={idx}
+          className={cn(
+            'rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#11161f] p-4 flex items-center gap-3 shadow-2xs',
+            idx === 5 && 'col-span-2 sm:col-span-1'
+          )}
+        >
+          <Skeleton className="w-10 h-10 rounded-xl shrink-0 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+          <div className="space-y-2 flex-1 min-w-0">
+            <Skeleton className="h-2.5 w-20 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+            <Skeleton className="h-6 w-12 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Battery Warranty Hub — Responsive Records Skeleton
+ * Mobile/Small Tablet: Stacked detailed warranty record cards
+ * Tablet/Desktop (md+): Full-column table rows matching warranty columns
+ */
+export function BatteryWarrantyRecordsSkeleton({
+  rows = 6,
+  isSuperAdmin = false,
+}: {
+  rows?: number;
+  isSuperAdmin?: boolean;
+}) {
+  return (
+    <div role="status" aria-label="Loading battery warranty records" className="w-full">
+      {/* Mobile / Small Tablet stacked record cards skeleton */}
+      <div className="md:hidden p-3 sm:p-4 space-y-3">
+        {Array.from({ length: Math.min(rows, 4) }).map((_, idx) => (
+          <div
+            key={idx}
+            className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-[#141a24] p-4 space-y-3.5"
+          >
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-zinc-800">
+              <div className="space-y-1.5 flex-1">
+                <Skeleton className="h-4 w-32 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+              </div>
+              <Skeleton className="h-6 w-20 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Skeleton className="h-2.5 w-16 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                <Skeleton className="h-3.5 w-36 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-28 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+              </div>
+              <div className="space-y-1.5">
+                <Skeleton className="h-2.5 w-14 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                <Skeleton className="h-3.5 w-40 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-28 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 dark:border-zinc-800">
+              <Skeleton className="h-8 w-full rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+              <Skeleton className="h-8 w-full rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+              <Skeleton className="h-8 w-full rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+            </div>
+
+            <div className="flex items-center gap-2 pt-2 border-t border-slate-200/70 dark:border-zinc-800">
+              <Skeleton className="h-9 flex-1 rounded-xl bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+              <Skeleton className="h-9 flex-1 rounded-xl bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+              <Skeleton className="h-9 w-9 rounded-xl bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Tablet / Desktop table skeleton */}
+      <div className="hidden md:block mts-table-scroll">
+        <table className="w-full min-w-[1040px] text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-[#0d1118]">
+              {isSuperAdmin && (
+                <th className="py-3.5 pl-4 pr-2 w-10">
+                  <Skeleton className="h-4 w-4 rounded bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                </th>
+              )}
+              <th className="py-3.5 px-4"><Skeleton className="h-3 w-24 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
+              <th className="py-3.5 px-4"><Skeleton className="h-3 w-20 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
+              <th className="py-3.5 px-4"><Skeleton className="h-3 w-28 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
+              <th className="py-3.5 px-4"><Skeleton className="h-3 w-28 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
+              <th className="py-3.5 px-4"><Skeleton className="h-3 w-16 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
+              <th className="py-3.5 px-4"><Skeleton className="h-3 w-16 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
+              <th className="py-3.5 px-4 text-right"><Skeleton className="h-3 w-20 ml-auto bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200/80 dark:divide-zinc-800">
+            {Array.from({ length: rows }).map((_, rowIdx) => (
+              <tr key={rowIdx}>
+                {isSuperAdmin && (
+                  <td className="py-4 pl-4 pr-2">
+                    <Skeleton className="h-4 w-4 rounded bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                  </td>
+                )}
+                <td className="py-4 px-4">
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-3.5 w-28 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
+                    <Skeleton className="h-3 w-20 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                  </div>
+                </td>
+                <td className="py-4 px-4">
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-3.5 w-32 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
+                    <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                  </div>
+                </td>
+                <td className="py-4 px-4">
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-3.5 w-36 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
+                    <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                  </div>
+                </td>
+                <td className="py-4 px-4">
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-4 w-28 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                  </div>
+                </td>
+                <td className="py-4 px-4">
+                  <Skeleton className="h-6 w-20 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                </td>
+                <td className="py-4 px-4">
+                  <Skeleton className="h-7 w-20 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                </td>
+                <td className="py-4 px-4 text-right">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Skeleton className="h-8 w-24 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-8 w-16 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-8 w-8 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-8 w-8 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+

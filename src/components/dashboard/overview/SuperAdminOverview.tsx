@@ -133,10 +133,10 @@ export const SuperAdminOverview: React.FC<SuperAdminOverviewProps> = ({ data }) 
 
       {/* 3. Charts Row: 7-Day Intake Trend & Top Device Brands */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 min-w-0">
           <RepairTrendsChart data={data.charts.intakeTrends} totalWeekCount={totalWeekIntake} />
         </div>
-        <div>
+        <div className="min-w-0">
           <BrandDistributionWidget brands={data.charts.topBrands} totalRepairs={sys.totalRepairs} />
         </div>
       </div>

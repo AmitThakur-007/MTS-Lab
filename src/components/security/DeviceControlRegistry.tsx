@@ -240,8 +240,7 @@ export default function DeviceControlRegistry({
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <Table id="device-registry-table">
+        <Table id="device-registry-table" className="min-w-[860px]">
             <TableHeader className="bg-slate-50/80">
               <TableRow>
                 <TableHead className="w-[260px]">Device / Hardware</TableHead>
@@ -418,7 +417,6 @@ export default function DeviceControlRegistry({
               )}
             </TableBody>
           </Table>
-        </div>
       </CardContent>
 
       {/* Inspect Device Dialog */}

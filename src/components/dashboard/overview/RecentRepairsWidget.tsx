@@ -35,18 +35,18 @@ export const RecentRepairsWidget: React.FC<RecentRepairsWidgetProps> = ({ repair
   };
 
   return (
-    <div id="recent-repairs-widget" className="bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 rounded-xl p-4 sm:p-5 shadow-xs">
+    <div id="recent-repairs-widget" className="min-w-0 w-full bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 rounded-xl p-4 sm:p-5 shadow-xs">
       <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-gray-100 dark:border-gray-800">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 shrink-0">
             <Wrench className="w-4 h-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white">
               Recent Repair Records
             </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Live intake & repair stream
+              Live intake &amp; repair stream
             </p>
           </div>
         </div>
@@ -55,22 +55,22 @@ export const RecentRepairsWidget: React.FC<RecentRepairsWidgetProps> = ({ repair
           variant="ghost"
           size="sm"
           onClick={() => navigate('/dashboard/repairs')}
-          className="text-xs text-primary hover:text-primary/80 h-8 px-2"
+          className="text-xs text-primary hover:text-primary/80 h-8 px-2 shrink-0"
         >
           <span>All Repairs</span>
           <ArrowRight className="w-3.5 h-3.5 ml-1" />
         </Button>
       </div>
 
-      <div className="overflow-x-auto -mx-4 sm:mx-0">
-        <table className="w-full text-left text-xs sm:text-sm">
+      <div className="mts-table-scroll">
+        <table className="w-full min-w-[560px] text-left text-xs sm:text-sm">
           <thead>
             <tr className="border-b border-gray-100 dark:border-gray-800 text-gray-400 font-medium">
-              <th className="pb-2.5 pl-4 sm:pl-0 font-medium">Repair #</th>
-              <th className="pb-2.5 px-2 font-medium">Customer / Phone</th>
-              <th className="pb-2.5 px-2 font-medium">Device Model</th>
-              <th className="pb-2.5 px-2 font-medium text-center">Status</th>
-              <th className="pb-2.5 pr-4 sm:pr-0 font-medium text-right">Est. Cost</th>
+              <th className="pb-2.5 pr-2 font-medium whitespace-nowrap">Repair #</th>
+              <th className="pb-2.5 px-2 font-medium whitespace-nowrap">Customer / Phone</th>
+              <th className="pb-2.5 px-2 font-medium whitespace-nowrap">Device Model</th>
+              <th className="pb-2.5 px-2 font-medium text-center whitespace-nowrap">Status</th>
+              <th className="pb-2.5 pl-2 font-medium text-right whitespace-nowrap">Est. Cost</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50 dark:divide-gray-800/60">
@@ -87,7 +87,7 @@ export const RecentRepairsWidget: React.FC<RecentRepairsWidgetProps> = ({ repair
                   onClick={() => navigate(`/dashboard/repairs?search=${r.repairNumber}`)}
                   className="hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors cursor-pointer"
                 >
-                  <td className="py-3 pl-4 sm:pl-0 font-mono font-semibold text-primary">
+                  <td className="py-3 pr-2 font-mono font-semibold text-primary whitespace-nowrap">
                     {r.repairNumber}
                   </td>
                   <td className="py-3 px-2">
@@ -99,10 +99,10 @@ export const RecentRepairsWidget: React.FC<RecentRepairsWidgetProps> = ({ repair
                   <td className="py-3 px-2 text-gray-700 dark:text-gray-300">
                     {r.deviceBrand} {r.deviceModel}
                   </td>
-                  <td className="py-3 px-2 text-center">
+                  <td className="py-3 px-2 text-center whitespace-nowrap">
                     {getStatusBadge(r.status)}
                   </td>
-                  <td className="py-3 pr-4 sm:pr-0 text-right font-medium text-gray-900 dark:text-gray-100 font-mono">
+                  <td className="py-3 pl-2 text-right font-medium text-gray-900 dark:text-gray-100 font-mono whitespace-nowrap">
                     {r.estimatedCost ? `NPR ${r.estimatedCost.toLocaleString()}` : '—'}
                   </td>
                 </tr>

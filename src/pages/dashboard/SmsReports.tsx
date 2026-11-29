@@ -1385,8 +1385,8 @@ export default function SmsReports() {
               </div>
 
               {/* Tablet / Desktop table layout */}
-              <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700/80">
-                <table className="w-full text-left text-xs">
+              <div className="hidden md:block mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80">
+                <table className="w-full min-w-[720px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-3">Staff Member</th>
@@ -1551,8 +1551,8 @@ export default function SmsReports() {
               </div>
 
               {/* Tablet / Desktop table layout */}
-              <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700/80">
-                <table className="w-full text-left text-xs">
+              <div className="hidden md:block mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80">
+                <table className="w-full min-w-[580px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-3">Date (NPT)</th>
@@ -1807,8 +1807,8 @@ export default function SmsReports() {
               </div>
 
               {/* Tablet / Desktop table layout */}
-              <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700/80">
-                <table className="w-full text-left text-xs">
+              <div className="hidden md:block mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80">
+                <table className="w-full min-w-[860px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-3">Ticket #</th>

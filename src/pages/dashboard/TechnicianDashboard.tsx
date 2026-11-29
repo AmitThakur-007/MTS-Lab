@@ -1551,8 +1551,8 @@ export default function TechnicianDashboard() {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
-                  <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                <div className="mts-table-scroll rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                  <table className="w-full min-w-[860px] text-left text-xs text-slate-700 dark:text-slate-300">
                     <thead className="bg-slate-50 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-700">
                       <tr>
                         <th className="py-3 px-4">Repair #</th>
@@ -2122,9 +2122,9 @@ export default function TechnicianDashboard() {
             </div>
           ) : (
             /* Table View */
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm min-w-0">
+              <div className="mts-table-scroll">
+                <table className="w-full min-w-[860px] text-left text-xs text-slate-700 dark:text-slate-300">
                   <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                     <tr>
                       <th className="py-3 px-4">Repair #</th>
@@ -2340,8 +2340,8 @@ export default function TechnicianDashboard() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
-                    <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                  <div className="mts-table-scroll rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                    <table className="w-full min-w-[860px] text-left text-xs text-slate-700 dark:text-slate-300">
                       <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-700">
                         <tr>
                           <th className="py-3 px-4">Repair #</th>

@@ -238,8 +238,7 @@ export default function AccessRequestsManager({
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <Table id="access-requests-table">
+        <Table id="access-requests-table" className="min-w-[860px]">
             <TableHeader className="bg-slate-50/80">
               <TableRow>
                 <TableHead className="w-[260px]">Applicant Identity</TableHead>
@@ -396,7 +395,6 @@ export default function AccessRequestsManager({
               )}
             </TableBody>
           </Table>
-        </div>
       </CardContent>
 
       {/* Role Approval Modal */}

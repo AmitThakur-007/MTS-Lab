@@ -841,31 +841,31 @@ export default function Settings() {
         </TabsContent>
 
         <TabsContent value="activity">
-          <Card className="rounded-[40px] border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden bg-white dark:bg-slate-900">
-            <CardHeader className="p-10">
+          <Card className="rounded-[40px] border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden bg-white dark:bg-slate-900 min-w-0">
+            <CardHeader className="p-6 sm:p-8">
               <CardTitle className="text-2xl font-black">Authentication Matrix</CardTitle>
               <CardDescription className="font-bold text-slate-500 dark:text-slate-400">Review chronological access attempts and outcome vectors.</CardDescription>
             </CardHeader>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
+            <div className="mts-table-scroll">
+              <table className="w-full min-w-[640px] text-left">
                 <thead>
                   <tr className="bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800">
-                    <th className="px-10 py-6 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">Time-Stamp</th>
-                    <th className="px-10 py-6 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">Authorization Status</th>
-                    <th className="px-10 py-6 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">Device / Terminal</th>
-                    <th className="px-10 py-6 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">IP Address</th>
+                    <th className="px-4 sm:px-6 py-4 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">Time-Stamp</th>
+                    <th className="px-4 sm:px-6 py-4 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">Authorization Status</th>
+                    <th className="px-4 sm:px-6 py-4 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">Device / Terminal</th>
+                    <th className="px-4 sm:px-6 py-4 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">IP Address</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {activities.map((act) => (
                     <tr key={act.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="px-10 py-6">
+                      <td className="px-4 sm:px-6 py-4">
                         <div className="flex flex-col">
                            <span className="font-black text-slate-900 dark:text-white text-sm">{new Date(act.createdAt).toLocaleDateString()}</span>
                            <span className="text-[10px] font-bold text-slate-400">{new Date(act.createdAt).toLocaleTimeString()}</span>
                         </div>
                       </td>
-                      <td className="px-10 py-6">
+                      <td className="px-4 sm:px-6 py-4">
                         {act.status === 'SUCCESS' ? (
                           <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-black text-[10px] uppercase tracking-widest">
                              <CheckCircle2 className="h-4 w-4" /> Cleared
@@ -876,7 +876,7 @@ export default function Settings() {
                           </div>
                         )}
                       </td>
-                      <td className="px-10 py-6">
+                      <td className="px-4 sm:px-6 py-4">
                         <div className="flex flex-col">
                           <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                             {act.deviceName || (act.browser ? `${act.browser} on ${act.os}` : 'Device')}
@@ -886,7 +886,7 @@ export default function Settings() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-10 py-6">
+                      <td className="px-4 sm:px-6 py-4">
                         <span className="font-mono text-[10px] font-black text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
                           {act.ipAddress || 'LOCAL'}
                         </span>

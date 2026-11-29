@@ -212,8 +212,7 @@ export default function ActiveStaffSurveillance({
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <Table id="active-staff-surveillance-table">
+        <Table id="active-staff-surveillance-table" className="min-w-[860px]">
             <TableHeader className="bg-slate-50/80">
               <TableRow>
                 <TableHead className="w-[280px]">Staff Member</TableHead>
@@ -368,7 +367,6 @@ export default function ActiveStaffSurveillance({
               )}
             </TableBody>
           </Table>
-        </div>
       </CardContent>
     </Card>
   );

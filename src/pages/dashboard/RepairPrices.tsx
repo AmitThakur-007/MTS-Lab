@@ -1573,11 +1573,11 @@ export default function RepairPrices() {
                   </Button>
                 </div>
               ) : (
-                <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+                <div className="min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
                   
                   {/* Table View (Desktop & Tablet) */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm text-slate-700 dark:text-slate-300">
+                  <div className="mts-table-scroll">
+                    <table className="w-full min-w-[820px] text-left text-sm text-slate-700 dark:text-slate-300">
                       <thead className="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase font-bold text-slate-400 border-b border-slate-200 dark:border-slate-700 tracking-wider">
                         <tr>
                           <th className="px-4 py-3.5 w-10 text-center">

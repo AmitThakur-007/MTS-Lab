@@ -1055,8 +1055,8 @@ export default function SmsCenter() {
                   </div>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="mts-table-scroll">
+                  <table className="w-full min-w-[920px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-950/60">
                         <th className="py-3 px-3.5">Repair #</th>
@@ -1394,8 +1394,8 @@ export default function SmsCenter() {
                   </div>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="mts-table-scroll">
+                  <table className="w-full min-w-[920px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-950/60">
                         <th className="py-3 px-3.5">Repair #</th>
@@ -1598,8 +1598,8 @@ export default function SmsCenter() {
                   <p className="text-[11px] text-slate-500">There are no messages currently waiting for staff confirmation.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="mts-table-scroll">
+                  <table className="w-full min-w-[860px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                         <th className="py-2.5 px-3">Repair #</th>
@@ -1778,8 +1778,8 @@ export default function SmsCenter() {
                   No notification logs found matching the filter criteria.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="mts-table-scroll">
+                  <table className="w-full min-w-[860px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                         <th className="py-2.5 px-3">Repair #</th>
@@ -1957,8 +1957,8 @@ export default function SmsCenter() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-left text-xs">
+              <div className="mts-table-scroll rounded-lg border border-slate-200 dark:border-slate-800">
+                <table className="w-full min-w-[860px] text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-950 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
                     <tr>
                       <th className="py-2 px-3">Repair #</th>

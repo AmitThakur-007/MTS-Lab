@@ -21,8 +21,8 @@ export const DamageTableView: React.FC<Props> = ({
   onDelete,
 }) => {
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs overflow-hidden" id="damage-table-container">
-      <div className="overflow-x-auto">
+    <div className="w-full min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs overflow-hidden" id="damage-table-container">
+      <div className="mts-table-scroll">
         <table className="w-full text-left text-xs border-collapse min-w-[760px]">
           <thead>
             <tr className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200/70 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">

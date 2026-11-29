@@ -747,3 +747,47 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   MTS Lab — Dashboard-Wide Touch-Friendly Table Horizontal Scroll Utility
+   ========================================================================== */
+.mts-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.4) transparent;
+}
+
+.mts-table-scroll::-webkit-scrollbar {
+  height: 7px;
+  width: 7px;
+}
+
+.mts-table-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mts-table-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.35);
+  border-radius: 9999px;
+}
+
+.mts-table-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.55);
+}
+
+.dark .mts-table-scroll {
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.dark .mts-table-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.28);
+}
+
+.dark .mts-table-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(34, 211, 238, 0.45);
+}

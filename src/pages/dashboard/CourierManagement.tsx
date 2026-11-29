@@ -1324,8 +1324,8 @@ export default function CourierManagement() {
           </div>
         ) : (
           <>
-            <div className="hidden lg:block overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
-              <table className="w-full text-left text-xs border-collapse">
+            <div className="hidden lg:block min-w-0 mts-table-scroll rounded-xl border border-slate-100 dark:border-slate-800">
+              <table className="w-full min-w-[920px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-extrabold uppercase tracking-wider text-[10px]">
                     <th className="py-2.5 px-3 w-8">

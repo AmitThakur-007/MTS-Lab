@@ -1189,10 +1189,10 @@ export default function ManagerDashboard() {
         ) : (
           <>
             {/* Desktop Table */}
-            <div className="hidden lg:block bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-slate-700">
-                  <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+            <div className="hidden lg:block bg-white dark:bg-slate-900 rounded-[32px] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-w-0">
+              <div className="mts-table-scroll">
+                <table className="w-full min-w-[940px] text-left text-sm text-slate-700 dark:text-slate-200">
+                  <thead className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
                     <tr>
                       <th className="py-4 px-4">Job #</th>
                       <th className="py-4 px-4 min-w-[210px]">Repair Timeline & Tracking</th>
@@ -1204,7 +1204,7 @@ export default function ManagerDashboard() {
                       <th className="py-4 px-4 text-right">Manager Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 font-medium">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                     {paginatedRepairs.map((repair) => {
                       const statusInfo = statusConfig[repair.status] || {
 

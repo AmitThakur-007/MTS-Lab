@@ -510,9 +510,9 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
           </div>
 
           {/* 2. Desktop Table Layout */}
-          <div className="hidden lg:block border border-border rounded-xl bg-card overflow-hidden shadow-sm">
-            <div className="overflow-x-auto w-full">
-              <table className="w-full text-sm text-left">
+          <div className="hidden lg:block min-w-0 border border-border rounded-xl bg-card overflow-hidden shadow-sm">
+            <div className="mts-table-scroll w-full">
+              <table className="w-full min-w-[880px] text-sm text-left">
                 <thead className="text-xs uppercase bg-muted/60 text-muted-foreground border-b border-border font-medium">
                   <tr>
                     <th className="px-4 py-3 whitespace-nowrap">Repair # & Current Priority</th>

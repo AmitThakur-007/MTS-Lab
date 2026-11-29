@@ -516,8 +516,7 @@ export default function ActivityTimelineSurveillance({
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <Table id="timeline-audit-table">
+        <Table id="timeline-audit-table" className="min-w-[860px]">
             <TableHeader className="bg-slate-50/80">
               <TableRow>
                 {isSuperAdmin && (
@@ -698,7 +697,6 @@ export default function ActivityTimelineSurveillance({
               )}
             </TableBody>
           </Table>
-        </div>
 
         {/* Pagination bar */}
         <div className="p-4 border-t border-slate-100 flex items-center justify-between">

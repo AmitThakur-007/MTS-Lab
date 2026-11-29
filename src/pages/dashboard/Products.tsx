@@ -380,8 +380,8 @@ export default function Products() {
             />
           </div>
 
-          <div className="rounded-[32px] border border-slate-100 overflow-hidden">
-            <Table>
+          <div className="min-w-0 w-full rounded-[32px] border border-slate-100 dark:border-slate-800 overflow-hidden">
+            <Table className="min-w-[780px]">
               <TableHeader className="bg-slate-50/50">
                 <TableRow className="hover:bg-transparent border-slate-100">
                   <TableHead className="font-black uppercase tracking-widest text-[10px] text-slate-400 px-8 py-5">Product Identity</TableHead>

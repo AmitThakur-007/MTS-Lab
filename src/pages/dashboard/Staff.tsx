@@ -1077,11 +1077,10 @@ export function StaffManagementContent() {
 
           {/* 2. DESKTOP RESPONSIVE TABLE */}
           <div className={cn(
-            "bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden",
+            "min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden",
             viewMode === 'grid' ? "hidden" : "hidden md:block"
           )}>
-            <div className="overflow-x-auto">
-              <Table>
+              <Table className="min-w-[860px]">
                 <TableHeader className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 px-6 py-4">
@@ -1264,7 +1263,6 @@ export function StaffManagementContent() {
                   })}
                 </TableBody>
               </Table>
-            </div>
           </div>
         </>
       )}

@@ -2200,9 +2200,8 @@ export default function Inventory() {
                 </Card>
               ) : viewMode === 'table' ? (
                 /* Table View */
-                <Card className="rounded-3xl border-slate-200/80 bg-white shadow-xs overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <Table>
+                <Card className="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+                    <Table className="min-w-[820px]">
                       <TableHeader className="bg-slate-50/80">
                         <TableRow className="border-slate-100">
                           <TableHead className="w-12 text-center py-4"></TableHead>
@@ -2360,7 +2359,6 @@ export default function Inventory() {
                         })}
                       </TableBody>
                     </Table>
-                  </div>
                 </Card>
               ) : (
                 /* Grid View */

@@ -296,8 +296,8 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
               Direct revenue, parts cost management, and profit generated per staff technician.
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-0 flex-1 overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <CardContent className="p-0 flex-1 mts-table-scroll">
+            <table className="w-full min-w-[540px] text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-400">
                   <th className="px-5 py-3">Technician</th>

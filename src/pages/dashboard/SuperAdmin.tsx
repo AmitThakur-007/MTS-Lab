@@ -701,9 +701,9 @@ export default function SuperAdmin() {
               </div>
 
               {/* Logs Table */}
-              <div className="border border-slate-200 rounded-2xl overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden min-w-0">
+                <div className="mts-table-scroll">
+                  <table className="w-full min-w-[820px] text-left text-xs border-collapse">
                     <thead>
                       <tr className="bg-slate-100/80 border-b border-slate-200 font-bold text-slate-600 uppercase tracking-wider text-[10px]">
                         {isSuperAdmin && (

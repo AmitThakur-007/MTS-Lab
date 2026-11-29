@@ -179,8 +179,8 @@ export const FinancialTransactionsJournal: React.FC = () => {
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="mts-table-scroll">
+          <table className="w-full min-w-[760px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/50 text-[10px] font-black uppercase tracking-wider text-slate-400">
                 <th className="px-5 py-3.5">Date & Time</th>

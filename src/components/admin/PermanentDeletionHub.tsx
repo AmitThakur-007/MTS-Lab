@@ -509,8 +509,8 @@ export default function PermanentDeletionHub() {
                   No repairs found matching your criteria.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                <div className="mts-table-scroll">
+                  <table className="w-full min-w-[880px] text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                         <th className="py-3.5 pl-4 pr-2 w-10">
@@ -736,8 +736,8 @@ export default function PermanentDeletionHub() {
                   No battery warranty records found.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                <div className="mts-table-scroll">
+                  <table className="w-full min-w-[920px] text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                         <th className="py-3.5 pl-4 pr-2 w-10">

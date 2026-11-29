@@ -437,9 +437,9 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           </div>
 
           {/* Desktop Table View */}
-          <div className="hidden lg:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
-            <div className="overflow-x-auto w-full">
-              <table className="w-full text-left border-collapse text-xs">
+          <div className="hidden lg:block min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div className="mts-table-scroll w-full">
+              <table className="w-full min-w-[920px] text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">
                     <th className="py-3 px-4 whitespace-nowrap">Repair Workorder</th>

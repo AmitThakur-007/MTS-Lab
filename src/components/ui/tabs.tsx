@@ -13,7 +13,7 @@ function Tabs({
       data-slot="tabs"
       data-orientation={orientation}
       className={cn(
-        "group/tabs flex gap-2 data-horizontal:flex-col",
+        "group/tabs flex min-w-0 w-full gap-2 data-horizontal:flex-col",
         className
       )}
       {...props}
@@ -22,7 +22,7 @@ function Tabs({
 }
 
 const tabsListVariants = cva(
-  "group/tabs-list inline-flex flex-wrap w-fit items-center justify-start rounded-xl p-1 text-muted-foreground min-h-10 h-auto group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none gap-1 bg-muted",
+  "group/tabs-list inline-flex max-w-full flex-wrap w-fit items-center justify-start rounded-xl p-1 text-muted-foreground min-h-10 h-auto group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none gap-1 bg-muted",
   {
     variants: {
       variant: {
@@ -71,7 +71,7 @@ function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
   return (
     <TabsPrimitive.Panel
       data-slot="tabs-content"
-      className={cn("flex-1 text-sm outline-none", className)}
+      className={cn("min-w-0 w-full flex-1 text-sm outline-none", className)}
       {...props}
     />
   )

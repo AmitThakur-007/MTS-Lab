@@ -269,7 +269,7 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
         ) : (
           <>
             {/* Desktop & Tablet Table View (horizontal scrollable wrapper if viewport is constricted) */}
-            <div className="hidden md:block overflow-x-auto w-full min-w-0">
+            <div className="hidden md:block mts-table-scroll w-full">
               <table className="w-full text-left border-collapse min-w-[940px]">
                 <thead>
                   <tr className="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 select-none">

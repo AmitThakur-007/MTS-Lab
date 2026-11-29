@@ -258,11 +258,11 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
         </div>
 
         {/* Matrix Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+        <div className="mts-table-scroll">
+          <table className="w-full min-w-[960px] text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold">
-                <th className="p-3 sticky left-0 bg-slate-100 z-10 min-w-[180px] shadow-xs">
+              <tr className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold">
+                <th className="p-3 sticky left-0 bg-slate-100 dark:bg-slate-800 z-10 min-w-[180px] shadow-xs">
                   Staff Member
                 </th>
                 {daysArray.map((day) => {
@@ -272,8 +272,8 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
                     <th
                       key={day}
                       className={cn(
-                        'p-1.5 text-center min-w-[28px] border-r border-slate-200/60 font-mono text-[11px]',
-                        isSaturday ? 'bg-amber-100/60 text-amber-900 font-black' : ''
+                        'p-1.5 text-center min-w-[28px] border-r border-slate-200/60 dark:border-slate-700/60 font-mono text-[11px]',
+                        isSaturday ? 'bg-amber-100/60 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 font-black' : ''
                       )}
                       title={`${format(dayDate, 'EEEE, MMM d')}`}
                     >

@@ -162,7 +162,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn('space-y-3', className)}>
+    <div className={cn('space-y-3 min-w-0 w-full', className)}>
       {/* Floating/Inline Bulk Action Bar */}
       {enableSelection && selectedIds.length > 0 && (
         <BulkActionBar
@@ -181,9 +181,9 @@ export function DataTable<T>({
       )}
 
       {/* Main Table Container */}
-      <div className="w-full border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+      <div className="w-full min-w-0 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
+        <div className="w-full max-w-full min-w-0 overflow-x-auto overscroll-x-contain mts-table-scroll">
+          <table className="w-full min-w-[680px] text-left border-collapse text-xs sm:text-sm">
             {/* Table Header */}
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[11px] select-none">
