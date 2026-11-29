@@ -43,8 +43,46 @@ function isRepairedStatusEligible(status?: string | null): boolean {
   return ['REPAIRED', 'READY_FOR_PICKUP', 'READY', 'READY_FOR_DELIVERY'].includes(s);
 }
 
+function resolveSmsDateBounds(
+  filterPreset?: string,
+  startDate?: string,
+  endDate?: string
+): { startDate?: string; endDate?: string } {
+  let computedStartDate = startDate;
+  let computedEndDate = endDate;
+
+  if (filterPreset && filterPreset !== 'ALL') {
+    const validPresets: DateFilterPreset[] = ['TODAY', 'YESTERDAY', 'THIS_WEEK', 'THIS_MONTH', 'CUSTOM'];
+    if (validPresets.includes(filterPreset as DateFilterPreset)) {
+      const bounds = getNptIsoBoundsForPreset(filterPreset as DateFilterPreset, startDate, endDate);
+      computedStartDate = bounds.startIso || undefined;
+      computedEndDate = bounds.endIso || undefined;
+    } else if (filterPreset === 'LAST_7_DAYS') {
+      const now = new Date();
+      computedStartDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      computedEndDate = undefined;
+    } else if (filterPreset === 'LAST_30_DAYS') {
+      const now = new Date();
+      computedStartDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      computedEndDate = undefined;
+    }
+  } else if (filterPreset === 'ALL') {
+    computedStartDate = undefined;
+    computedEndDate = undefined;
+  }
+
+  return { startDate: computedStartDate, endDate: computedEndDate };
+}
+
+function parsePositiveInt(val: string | undefined, fallback: number): number {
+  if (!val) return fallback;
+  const n = parseInt(val, 10);
+  return Number.isFinite(n) && n >= 1 ? n : fallback;
+}
+
 /**
  * 1. GET /api/sms/stats — High-accuracy backend-calculated SMS & WhatsApp statistics
+ * Supports independent server-side pagination (max 20 records/page) for Staff Activity and Daily Volume.
  * Roles: SUPER_ADMIN, ADMIN, MANAGER, RECEPTIONIST
  */
 router.get('/stats', authenticate, authorize(SMS_REPORT_ROLES), async (req: AuthRequest, res: Response) => {
@@ -52,36 +90,49 @@ router.get('/stats', authenticate, authorize(SMS_REPORT_ROLES), async (req: Auth
     // Crucial: Wait for authoritative Supabase sync before computing stats so first request after login never returns 0!
     await ensureSmsStorageSynced();
 
-    const { startDate, endDate, filterPreset } = req.query as {
+    const {
+      startDate,
+      endDate,
+      filterPreset,
+      staffPage,
+      staffPageSize,
+      staffSearch,
+      dailyPage,
+      dailyPageSize,
+      dailyOrder,
+    } = req.query as {
       startDate?: string;
       endDate?: string;
       filterPreset?: string;
+      staffPage?: string;
+      staffPageSize?: string;
+      staffSearch?: string;
+      dailyPage?: string;
+      dailyPageSize?: string;
+      dailyOrder?: string;
     };
 
-    let computedStartDate = startDate;
-    let computedEndDate = endDate;
+    const { startDate: computedStartDate, endDate: computedEndDate } = resolveSmsDateBounds(
+      filterPreset,
+      startDate,
+      endDate
+    );
 
-    if (filterPreset && filterPreset !== 'ALL') {
-      const validPresets: DateFilterPreset[] = ['TODAY', 'YESTERDAY', 'THIS_WEEK', 'THIS_MONTH', 'CUSTOM'];
-      if (validPresets.includes(filterPreset as DateFilterPreset)) {
-        const bounds = getNptIsoBoundsForPreset(filterPreset as DateFilterPreset, startDate, endDate);
-        computedStartDate = bounds.startIso || undefined;
-        computedEndDate = bounds.endIso || undefined;
-      } else if (filterPreset === 'LAST_7_DAYS') {
-        const now = new Date();
-        computedStartDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      } else if (filterPreset === 'LAST_30_DAYS') {
-        const now = new Date();
-        computedStartDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-      }
-    } else if (filterPreset === 'ALL') {
-      computedStartDate = undefined;
-      computedEndDate = undefined;
-    }
+    const parsedStaffPage = parsePositiveInt(staffPage, 1);
+    const parsedStaffPageSize = Math.min(20, parsePositiveInt(staffPageSize, 20));
+    const parsedDailyPage = parsePositiveInt(dailyPage, 1);
+    const parsedDailyPageSize = Math.min(20, parsePositiveInt(dailyPageSize, 20));
+    const parsedDailyOrder = dailyOrder === 'desc' ? 'desc' : 'asc';
 
     const stats = getSmsStatistics({
       startDate: computedStartDate,
       endDate: computedEndDate,
+      staffPage: parsedStaffPage,
+      staffPageSize: parsedStaffPageSize,
+      staffSearch: staffSearch?.trim() || undefined,
+      dailyPage: parsedDailyPage,
+      dailyPageSize: parsedDailyPageSize,
+      dailyOrder: parsedDailyOrder,
     });
 
     return res.json({
@@ -101,14 +152,28 @@ router.get('/stats', authenticate, authorize(SMS_REPORT_ROLES), async (req: Auth
 
 /**
  * 2. GET /api/sms/notifications — Searchable, filterable list of all notification records
- * Supports direct metric filtering for 1-to-1 matching with clickable KPI cards
+ * Supports page-based pagination (max 20/page for reports) as well as legacy offset/limit for SMS Center modals.
  * Roles: SUPER_ADMIN, ADMIN, MANAGER, RECEPTIONIST
  */
 router.get('/notifications', authenticate, authorize(SMS_VIEW_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     await ensureSmsStorageSynced();
 
-    const { search, status, channel, staffId, metric, filterPreset, startDate, endDate, limit, offset } = req.query as {
+    const {
+      search,
+      status,
+      channel,
+      staffId,
+      metric,
+      filterPreset,
+      startDate,
+      endDate,
+      limit,
+      offset,
+      page,
+      pageSize,
+      sortOrder,
+    } = req.query as {
       search?: string;
       status?: string;
       channel?: string;
@@ -119,29 +184,18 @@ router.get('/notifications', authenticate, authorize(SMS_VIEW_ROLES), async (req
       endDate?: string;
       limit?: string;
       offset?: string;
+      page?: string;
+      pageSize?: string;
+      sortOrder?: string;
     };
 
-    let computedStartDate = startDate;
-    let computedEndDate = endDate;
+    const { startDate: computedStartDate, endDate: computedEndDate } = resolveSmsDateBounds(
+      filterPreset,
+      startDate,
+      endDate
+    );
 
-    if (filterPreset && filterPreset !== 'ALL') {
-      const validPresets: DateFilterPreset[] = ['TODAY', 'YESTERDAY', 'THIS_WEEK', 'THIS_MONTH', 'CUSTOM'];
-      if (validPresets.includes(filterPreset as DateFilterPreset)) {
-        const bounds = getNptIsoBoundsForPreset(filterPreset as DateFilterPreset, startDate, endDate);
-        computedStartDate = bounds.startIso || undefined;
-        computedEndDate = bounds.endIso || undefined;
-      } else if (filterPreset === 'LAST_7_DAYS') {
-        const now = new Date();
-        computedStartDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      } else if (filterPreset === 'LAST_30_DAYS') {
-        const now = new Date();
-        computedStartDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-      }
-    } else if (filterPreset === 'ALL') {
-      computedStartDate = undefined;
-      computedEndDate = undefined;
-    }
-
+    const hasPageParams = page !== undefined || pageSize !== undefined;
     const result = getAllSmsNotifications({
       search,
       status,
@@ -150,8 +204,12 @@ router.get('/notifications', authenticate, authorize(SMS_VIEW_ROLES), async (req
       metric,
       startDate: computedStartDate,
       endDate: computedEndDate,
-      limit: limit ? parseInt(limit, 10) : 50,
-      offset: offset ? parseInt(offset, 10) : 0,
+      page: hasPageParams ? parsePositiveInt(page, 1) : undefined,
+      pageSize: hasPageParams ? Math.min(20, parsePositiveInt(pageSize, 20)) : undefined,
+      maxPageSize: 20,
+      limit: !hasPageParams && limit ? parsePositiveInt(limit, 50) : undefined,
+      offset: !hasPageParams && offset ? Math.max(0, parseInt(offset, 10) || 0) : undefined,
+      sortOrder: sortOrder === 'asc' ? 'asc' : 'desc',
     });
 
     return res.json({
@@ -167,6 +225,54 @@ router.get('/notifications', authenticate, authorize(SMS_VIEW_ROLES), async (req
   } catch (err: any) {
     console.error('[GET /api/sms/notifications ERROR]', err);
     return res.status(500).json({ error: 'Failed to retrieve SMS notifications.' });
+  }
+});
+
+/**
+ * 2.1 GET /api/sms/notifications/export — Full filtered dataset for CSV export
+ * Roles: SUPER_ADMIN, ADMIN, MANAGER, RECEPTIONIST
+ */
+router.get('/notifications/export', authenticate, authorize(SMS_REPORT_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    await ensureSmsStorageSynced();
+
+    const { search, status, channel, staffId, metric, filterPreset, startDate, endDate } = req.query as {
+      search?: string;
+      status?: string;
+      channel?: string;
+      staffId?: string;
+      metric?: string;
+      filterPreset?: string;
+      startDate?: string;
+      endDate?: string;
+    };
+
+    const { startDate: computedStartDate, endDate: computedEndDate } = resolveSmsDateBounds(
+      filterPreset,
+      startDate,
+      endDate
+    );
+
+    const result = getAllSmsNotifications({
+      search,
+      status,
+      channel,
+      staffId,
+      metric,
+      startDate: computedStartDate,
+      endDate: computedEndDate,
+      limit: 1000,
+      offset: 0,
+    });
+
+    return res.json({
+      success: true,
+      items: result.items,
+      total: result.total,
+    });
+  } catch (err: any) {
+    console.error('[GET /api/sms/notifications/export ERROR]', err);
+    return res.status(500).json({ error: 'Failed to export SMS notifications.' });
   }
 });
 

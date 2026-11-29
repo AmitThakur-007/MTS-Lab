@@ -8,9 +8,10 @@ export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
 export function Skeleton({ className, shimmer = true, ...props }: SkeletonProps) {
   return (
     <div
+      aria-hidden="true"
       className={cn(
         'rounded-md bg-slate-200/80 dark:bg-slate-800/80 transition-colors',
-        shimmer ? 'animate-pulse' : '',
+        shimmer ? 'motion-safe:animate-pulse' : '',
         className
       )}
       {...props}

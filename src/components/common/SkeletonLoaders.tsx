@@ -156,11 +156,68 @@ export function ChartSkeleton({ height = 'h-64' }: { height?: string }) {
 }
 
 /**
+ * Responsive Skeleton for SMS Report containers (Table on md+, stacked Cards on mobile)
+ */
+export function SmsReportContainerSkeleton({
+  rows = 5,
+  columns = 6,
+  className,
+}: {
+  rows?: number;
+  columns?: number;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading report records"
+      className={cn('space-y-3', className)}
+    >
+      {/* Mobile stacked card skeletons */}
+      <div className="md:hidden space-y-2.5">
+        {Array.from({ length: Math.min(rows, 5) }).map((_, idx) => (
+          <div
+            key={idx}
+            className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-5 w-16 rounded-md" />
+            </div>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Skeleton className="h-8 w-full rounded-lg" />
+              <Skeleton className="h-8 w-full rounded-lg" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop / Tablet table skeleton */}
+      <div className="hidden md:block">
+        <TableSkeleton rows={rows} columns={columns} />
+      </div>
+
+      {/* Pagination bar skeleton */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-3 sm:px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
+        <Skeleton className="h-3.5 w-44" />
+        <div className="flex items-center gap-1.5">
+          <Skeleton className="h-8 w-8 rounded-lg" />
+          <Skeleton className="h-8 w-16 rounded-lg" />
+          <Skeleton className="h-8 w-8 rounded-lg" />
+          <Skeleton className="h-8 w-16 rounded-lg" />
+          <Skeleton className="h-8 w-8 rounded-lg" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Full page or section placeholder state
  */
 export function SectionLoadingSkeleton({ title = 'Loading...' }: { title?: string }) {
   return (
-    <div className="space-y-6 animate-pulse p-1">
+    <div className="space-y-6 motion-safe:animate-pulse p-1" aria-label={title}>
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
         <div className="space-y-2">
           <Skeleton className="h-6 w-48" />

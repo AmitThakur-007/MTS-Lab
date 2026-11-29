@@ -12,6 +12,8 @@ interface PaginationProps {
   className?: string;
   itemLabel?: string;
   itemsLabel?: string;
+  compact?: boolean;
+  disabled?: boolean;
 }
 
 export const Pagination: React.FC<PaginationProps> = ({
@@ -21,15 +23,18 @@ export const Pagination: React.FC<PaginationProps> = ({
   onPageChange,
   className,
   itemLabel = 'repair',
-  itemsLabel = 'repairs'
+  itemsLabel = 'repairs',
+  compact = false,
+  disabled = false,
 }) => {
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePageSize = Math.max(1, pageSize);
+  const totalPages = Math.max(1, Math.ceil(totalItems / safePageSize));
   const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
 
   if (totalItems <= 0) return null;
 
-  const startItem = (safeCurrentPage - 1) * pageSize + 1;
-  const endItem = Math.min(safeCurrentPage * pageSize, totalItems);
+  const startItem = (safeCurrentPage - 1) * safePageSize + 1;
+  const endItem = Math.min(safeCurrentPage * safePageSize, totalItems);
 
   // Generate page numbers with smart ellipsis
   const getPageNumbers = (): (number | 'ellipsis')[] => {
@@ -63,62 +68,72 @@ export const Pagination: React.FC<PaginationProps> = ({
   };
 
   const pages = getPageNumbers();
+  const isFirstPage = safeCurrentPage <= 1;
+  const isLastPage = safeCurrentPage >= totalPages;
 
   return (
-    <div
+    <nav
       className={cn(
-        "flex flex-col sm:flex-row items-center justify-between gap-3 px-3 sm:px-4 py-3 bg-white/90 dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors",
+        "flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 bg-white/95 dark:bg-slate-900/95 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors",
         className
       )}
       aria-label="Pagination Navigation"
     >
       {/* Information text */}
-      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center sm:text-left select-none">
-        Showing <span className="font-extrabold text-slate-900 dark:text-slate-100">{startItem}</span> to{' '}
-        <span className="font-extrabold text-slate-900 dark:text-slate-100">{endItem}</span> of{' '}
-        <span className="font-extrabold text-slate-900 dark:text-slate-100">{totalItems}</span>{' '}
+      <div className="text-xs font-medium text-slate-600 dark:text-slate-300 text-center sm:text-left select-none tabular-nums">
+        Showing <span className="font-bold text-slate-900 dark:text-white">{startItem}</span>
+        {'–'}
+        <span className="font-bold text-slate-900 dark:text-white">{endItem}</span> of{' '}
+        <span className="font-bold text-slate-900 dark:text-white">{totalItems}</span>{' '}
         {totalItems === 1 ? itemLabel : itemsLabel}
-        {pageSize !== REPAIRS_PER_PAGE && (
-          <span className="ml-1 text-[11px] text-slate-400 font-normal">({pageSize}/page)</span>
-        )}
+        <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+        <span className="font-semibold text-slate-700 dark:text-slate-200">
+          Page {safeCurrentPage} of {totalPages}
+        </span>
       </div>
 
       {/* Pagination Controls */}
       <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap justify-center">
         {/* First Page */}
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => onPageChange(1)}
-          disabled={safeCurrentPage <= 1}
-          aria-label="Go to first page"
-          className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          <ChevronsLeft className="h-4 w-4" />
-        </Button>
+        {!compact && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => onPageChange(1)}
+            disabled={disabled || isFirstPage}
+            aria-label="Go to first page"
+            className="hidden sm:inline-flex h-8 w-8 sm:h-9 sm:w-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <ChevronsLeft className="h-4 w-4" />
+          </Button>
+        )}
 
         {/* Previous Page */}
         <Button
+          type="button"
           variant="outline"
-          size="icon"
+          size="sm"
           onClick={() => onPageChange(safeCurrentPage - 1)}
-          disabled={safeCurrentPage <= 1}
+          disabled={disabled || isFirstPage}
           aria-label="Go to previous page"
-          className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+          className="h-9 sm:h-9 px-2.5 sm:px-3 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-4 w-4 sm:mr-1" />
+          <span className="hidden xs:inline sm:inline">Previous</span>
         </Button>
 
         {/* Numeric Page Buttons */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 flex-wrap justify-center">
           {pages.map((p, idx) => {
             if (p === 'ellipsis') {
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="px-1 text-slate-400 dark:text-slate-600 text-xs select-none"
+                  className="px-1 text-slate-400 dark:text-slate-500 text-xs select-none"
+                  aria-hidden="true"
                 >
-                  •••
+                  …
                 </span>
               );
             }
@@ -127,16 +142,18 @@ export const Pagination: React.FC<PaginationProps> = ({
             return (
               <Button
                 key={`page-${p}`}
+                type="button"
                 variant={isCurrent ? "default" : "outline"}
                 size="sm"
+                disabled={disabled}
                 onClick={() => onPageChange(p)}
                 aria-label={`Go to page ${p}`}
                 aria-current={isCurrent ? "page" : undefined}
                 className={cn(
-                  "h-8 min-w-[32px] sm:h-9 sm:min-w-[36px] px-2 sm:px-3 text-xs font-black rounded-xl cursor-pointer transition-all",
+                  "h-9 min-w-[36px] px-2.5 text-xs font-bold rounded-xl cursor-pointer transition-colors tabular-nums focus-visible:ring-2 focus-visible:ring-cyan-500",
                   isCurrent
-                    ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-sm"
-                    : "border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "bg-slate-950 text-white hover:bg-slate-900 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400 border-transparent shadow-xs"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-white"
                 )}
               >
                 {p}
@@ -147,29 +164,34 @@ export const Pagination: React.FC<PaginationProps> = ({
 
         {/* Next Page */}
         <Button
+          type="button"
           variant="outline"
-          size="icon"
+          size="sm"
           onClick={() => onPageChange(safeCurrentPage + 1)}
-          disabled={safeCurrentPage >= totalPages}
+          disabled={disabled || isLastPage}
           aria-label="Go to next page"
-          className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+          className="h-9 sm:h-9 px-2.5 sm:px-3 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          <ChevronRight className="h-4 w-4" />
+          <span className="hidden xs:inline sm:inline">Next</span>
+          <ChevronRight className="h-4 w-4 sm:ml-1" />
         </Button>
 
         {/* Last Page */}
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => onPageChange(totalPages)}
-          disabled={safeCurrentPage >= totalPages}
-          aria-label="Go to last page"
-          className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          <ChevronsRight className="h-4 w-4" />
-        </Button>
+        {!compact && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => onPageChange(totalPages)}
+            disabled={disabled || isLastPage}
+            aria-label="Go to last page"
+            className="hidden sm:inline-flex h-8 w-8 sm:h-9 sm:w-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <ChevronsRight className="h-4 w-4" />
+          </Button>
+        )}
       </div>
-    </div>
+    </nav>
   );
 };
 

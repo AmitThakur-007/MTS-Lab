@@ -166,6 +166,21 @@ let smsCache: Map<string, SmsNotificationRecord> = new Map();
 let isInitialized = false;
 let isSyncingPromise: Promise<void> | null = null;
 
+export function __setSmsCacheRecordsForTest(records: SmsNotificationRecord[]): () => void {
+  const prevCache = smsCache;
+  const prevInitialized = isInitialized;
+  const nextCache = new Map<string, SmsNotificationRecord>();
+  for (const r of records) {
+    nextCache.set(r.id, r);
+  }
+  smsCache = nextCache;
+  isInitialized = true;
+  return () => {
+    smsCache = prevCache;
+    isInitialized = prevInitialized;
+  };
+}
+
 function loadLocalFile(): SmsNotificationRecord[] {
   try {
     if (fs.existsSync(SMS_FILE)) {
@@ -877,8 +892,61 @@ export function getSmsNotificationsForRepair(repairIdOrNumber: string): SmsNotif
   );
 }
 
+export const DEFAULT_SMS_REPORT_PAGE_SIZE = 20;
+export const MAX_SMS_REPORT_PAGE_SIZE = 20;
+
+export interface SmsPaginationMeta {
+  page: number;
+  pageSize: number;
+  totalRecords: number;
+  totalPages: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+function getNotificationActivityTimestamp(item: SmsNotificationRecord): string {
+  if (isStatusFailed(item.status)) {
+    return item.failedAt || item.updatedAt || item.createdAt;
+  }
+  if (isStatusPending(item.status)) {
+    return item.initiatedAt || item.createdAt;
+  }
+  return item.confirmedAt || item.sentAt || item.createdAt;
+}
+
+function getNotificationActivityMs(item: SmsNotificationRecord): number {
+  const ts = getNotificationActivityTimestamp(item);
+  const ms = new Date(ts).getTime();
+  if (Number.isFinite(ms)) return ms;
+  const createdMs = new Date(item.createdAt).getTime();
+  return Number.isFinite(createdMs) ? createdMs : 0;
+}
+
+export function buildPaginationMeta(
+  totalRecords: number,
+  requestedPage: number = 1,
+  requestedPageSize: number = DEFAULT_SMS_REPORT_PAGE_SIZE,
+  maxPageSize: number = MAX_SMS_REPORT_PAGE_SIZE
+): SmsPaginationMeta {
+  const safeTotal = Math.max(0, Number.isFinite(totalRecords) ? Math.floor(totalRecords) : 0);
+  const parsedPageSize = Number.isFinite(requestedPageSize) ? Math.floor(requestedPageSize) : DEFAULT_SMS_REPORT_PAGE_SIZE;
+  const pageSize = Math.min(maxPageSize, Math.max(1, parsedPageSize));
+  const totalPages = Math.max(1, Math.ceil(safeTotal / pageSize));
+  const parsedPage = Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 1;
+  const page = safeTotal === 0 ? 1 : Math.min(Math.max(1, parsedPage), totalPages);
+
+  return {
+    page,
+    pageSize,
+    totalRecords: safeTotal,
+    totalPages,
+    hasPreviousPage: page > 1 && safeTotal > 0,
+    hasNextPage: page < totalPages && safeTotal > 0,
+  };
+}
+
 /**
- * Get all notifications with optional search, channel, status, metric, and date filters
+ * Get all notifications with optional search, channel, status, metric, date filters, and deterministic pagination
  */
 export function getAllSmsNotifications(options: {
   search?: string;
@@ -890,15 +958,24 @@ export function getAllSmsNotifications(options: {
   endDate?: string;
   limit?: number;
   offset?: number;
+  page?: number;
+  pageSize?: number;
+  maxPageSize?: number;
+  sortOrder?: 'asc' | 'desc';
 } = {}): {
   items: SmsNotificationRecord[];
   total: number;
+  totalRecords: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  pagination: SmsPaginationMeta;
 } {
   initializeSmsStorage();
 
   let list = Array.from(smsCache.values());
 
-  // Search filter (repairNumber, customerName, customerPhone, deviceModel)
+  // Search filter (repairNumber, customerName, customerPhone, deviceModel, senderStaffName)
   if (options.search && options.search.trim()) {
     const term = options.search.trim().toLowerCase();
     list = list.filter((item) => {
@@ -906,7 +983,7 @@ export function getAllSmsNotifications(options: {
         item.repairNumber?.toLowerCase().includes(term) ||
         item.customerName?.toLowerCase().includes(term) ||
         item.customerPhoneRaw?.toLowerCase().includes(term) ||
-        item.customerPhoneNormalized?.includes(term) ||
+        item.customerPhoneNormalized?.toLowerCase().includes(term) ||
         item.deviceModel?.toLowerCase().includes(term) ||
         item.senderStaffName?.toLowerCase().includes(term)
       );
@@ -953,7 +1030,11 @@ export function getAllSmsNotifications(options: {
 
   // Channel filter (when metric is not already filtering channel)
   if (!options.metric && options.channel && options.channel !== 'ALL') {
-    list = list.filter((item) => item.channel === options.channel);
+    if (options.channel === 'SMS_ONLY') {
+      list = list.filter((item) => item.channel !== 'WHATSAPP' && !item.messageType?.includes('WHATSAPP'));
+    } else {
+      list = list.filter((item) => item.channel === options.channel);
+    }
   }
 
   // Staff filter
@@ -967,32 +1048,59 @@ export function getAllSmsNotifications(options: {
     const endMs = options.endDate ? new Date(options.endDate).getTime() : null;
 
     list = list.filter((item) => {
-      let ts = item.confirmedAt || item.sentAt || item.createdAt;
-      if (isStatusFailed(item.status)) {
-        ts = item.failedAt || item.updatedAt || item.createdAt;
-      } else if (isStatusPending(item.status)) {
-        ts = item.initiatedAt || item.createdAt;
-      }
-      const recTime = new Date(ts).getTime();
-      if (startMs !== null && recTime < startMs) return false;
-      if (endMs !== null && recTime >= endMs) return false; // Strict half-open interval: < endMs
+      const recTime = getNotificationActivityMs(item);
+      if (startMs !== null && Number.isFinite(startMs) && recTime < startMs) return false;
+      if (endMs !== null && Number.isFinite(endMs) && recTime >= endMs) return false; // Strict half-open interval: < endMs
       return true;
     });
   }
 
-  // Sort descending by activity date
+  // Deterministic sort by activity timestamp with createdAt + id tie-breakers
+  const dir = options.sortOrder === 'asc' ? 1 : -1;
   list.sort((a, b) => {
-    const aTime = new Date(a.confirmedAt || a.sentAt || a.createdAt).getTime();
-    const bTime = new Date(b.confirmedAt || b.sentAt || b.createdAt).getTime();
-    return bTime - aTime;
+    const diff = getNotificationActivityMs(a) - getNotificationActivityMs(b);
+    if (diff !== 0) return diff * dir;
+    const createdDiff = (new Date(a.createdAt).getTime() || 0) - (new Date(b.createdAt).getTime() || 0);
+    if (createdDiff !== 0) return createdDiff * dir;
+    return String(a.id || '').localeCompare(String(b.id || ''));
   });
 
   const total = list.length;
-  const offset = options.offset || 0;
-  const limit = options.limit || 100;
-  const items = list.slice(offset, offset + limit);
 
-  return { items, total };
+  // Determine whether caller uses page-based pagination (report standard: max 20) or legacy offset/limit
+  const usePageMode = options.page !== undefined || options.pageSize !== undefined;
+  if (usePageMode) {
+    const cap = options.maxPageSize ?? MAX_SMS_REPORT_PAGE_SIZE;
+    const requestedSize = options.pageSize ?? options.limit ?? DEFAULT_SMS_REPORT_PAGE_SIZE;
+    const pagination = buildPaginationMeta(total, options.page ?? 1, requestedSize, cap);
+    const startIndex = (pagination.page - 1) * pagination.pageSize;
+    const items = list.slice(startIndex, startIndex + pagination.pageSize);
+    return {
+      items,
+      total,
+      totalRecords: total,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      totalPages: pagination.totalPages,
+      pagination,
+    };
+  }
+
+  const safeLimit = Math.min(1000, Math.max(1, options.limit || DEFAULT_SMS_REPORT_PAGE_SIZE));
+  const safeOffset = Math.max(0, options.offset || 0);
+  const derivedPage = Math.floor(safeOffset / safeLimit) + 1;
+  const pagination = buildPaginationMeta(total, derivedPage, safeLimit, 1000);
+  const items = list.slice(safeOffset, safeOffset + safeLimit);
+
+  return {
+    items,
+    total,
+    totalRecords: total,
+    page: pagination.page,
+    pageSize: safeLimit,
+    totalPages: pagination.totalPages,
+    pagination,
+  };
 }
 
 /**
@@ -1000,11 +1108,18 @@ export function getAllSmsNotifications(options: {
  * Strictly calculates from authoritative recorded database entries.
  * Counts every notification record once, keeps SMS and WhatsApp strictly separate,
  * and accurately calculates unique customers notified.
+ * Supports independent server-side pagination for Staff Activity and Daily Volume.
  */
 export function getSmsStatistics(options: {
   startDate?: string;
   endDate?: string;
-}): {
+  staffPage?: number;
+  staffPageSize?: number;
+  staffSearch?: string;
+  dailyPage?: number;
+  dailyPageSize?: number;
+  dailyOrder?: 'asc' | 'desc';
+} = {}): {
   // SMS statistics
   totalSmsSent: number;
   smsChannelTotal: number;
@@ -1032,7 +1147,7 @@ export function getSmsStatistics(options: {
   uniqueCustomersNotified: number;
   uniqueCustomersNotNotified: number;
 
-  // Breakdowns
+  // Breakdowns (paginated when staffPage/dailyPage or staffPageSize/dailyPageSize is supplied)
   staffActivity: Array<{
     staffId: string;
     staffName: string;
@@ -1043,32 +1158,45 @@ export function getSmsStatistics(options: {
     pending: number;
     totalActions: number;
   }>;
+  staffPagination: SmsPaginationMeta;
+  staffSummary: {
+    totalStaff: number;
+    totalSmsSent: number;
+    totalWhatsappSent: number;
+    totalFailed: number;
+    totalPending: number;
+    totalActions: number;
+  };
   dailyStats: Array<{
     date: string;
     smsSent: number;
     whatsappSent: number;
     failed: number;
+    totalSent: number;
   }>;
+  dailyPagination: SmsPaginationMeta;
+  dailySummary: {
+    totalDays: number;
+    totalSmsSent: number;
+    totalWhatsappSent: number;
+    totalFailed: number;
+    totalSent: number;
+  };
 } {
   initializeSmsStorage();
 
+  const safeOptions = (options && typeof options === 'object') ? options : {};
   const allCached = Array.from(smsCache.values());
 
-  const startMs = options.startDate ? new Date(options.startDate).getTime() : null;
-  const endMs = options.endDate ? new Date(options.endDate).getTime() : null;
+  const startMs = safeOptions.startDate ? new Date(safeOptions.startDate).getTime() : null;
+  const endMs = safeOptions.endDate ? new Date(safeOptions.endDate).getTime() : null;
 
   // Filter list by accurate lifecycle timestamp
   const list = allCached.filter((item) => {
     if (startMs === null && endMs === null) return true;
-    let ts = item.confirmedAt || item.sentAt || item.createdAt;
-    if (isStatusFailed(item.status)) {
-      ts = item.failedAt || item.updatedAt || item.createdAt;
-    } else if (isStatusPending(item.status)) {
-      ts = item.initiatedAt || item.createdAt;
-    }
-    const itemMs = new Date(ts).getTime();
-    if (startMs !== null && itemMs < startMs) return false;
-    if (endMs !== null && itemMs >= endMs) return false; // Strict half-open: < endMs
+    const itemMs = getNotificationActivityMs(item);
+    if (startMs !== null && Number.isFinite(startMs) && itemMs < startMs) return false;
+    if (endMs !== null && Number.isFinite(endMs) && itemMs >= endMs) return false; // Strict half-open: < endMs
     return true;
   });
 
@@ -1114,6 +1242,7 @@ export function getSmsStatistics(options: {
       smsSent: number;
       whatsappSent: number;
       failed: number;
+      totalSent: number;
     }
   > = {};
 
@@ -1200,21 +1329,24 @@ export function getSmsStatistics(options: {
     if (isFailed) staffMap[staffId].failed++;
     if (isPending) staffMap[staffId].pending++;
 
-    // Daily activity aggregation using Nepal Timezone (YYYY-MM-DD)
-    const dateKey = getNptDateKey(record.confirmedAt || record.sentAt || record.createdAt);
+    // Daily activity aggregation using Nepal Timezone (YYYY-MM-DD) consistent with filter timestamp
+    const dateKey = getNptDateKey(getNotificationActivityTimestamp(record));
     if (!dailyMap[dateKey]) {
       dailyMap[dateKey] = {
         date: dateKey,
         smsSent: 0,
         whatsappSent: 0,
         failed: 0,
+        totalSent: 0,
       };
     }
 
     if (isWhatsApp && isSent) {
       dailyMap[dateKey].whatsappSent++;
+      dailyMap[dateKey].totalSent++;
     } else if (!isWhatsApp && isSent) {
       dailyMap[dateKey].smsSent++;
+      dailyMap[dateKey].totalSent++;
     }
     if (isFailed) dailyMap[dateKey].failed++;
   }
@@ -1228,13 +1360,107 @@ export function getSmsStatistics(options: {
   const uniqueCustomersNotified = notifiedCustomerKeys.size;
   const uniqueCustomersNotNotified = Math.max(0, allCustomerKeys.size - uniqueCustomersNotified);
 
-  // Sort dailyStats chronologically
-  const dailyStats = Object.values(dailyMap).sort((a, b) => a.date.localeCompare(b.date));
+  // Sort dailyStats deterministically (chronological ascending by default, or newest-first when dailyOrder === 'desc')
+  const dailyDir = safeOptions.dailyOrder === 'desc' ? -1 : 1;
+  const allDailyStats = Object.values(dailyMap).sort((a, b) => a.date.localeCompare(b.date) * dailyDir);
 
-  // Sort staffActivity by total SMS/messaging sent descending
-  const staffActivity = Object.values(staffMap).sort(
-    (a, b) => (b.smsSent + b.whatsappSent) - (a.smsSent + a.whatsappSent)
+  const dailySummary = allDailyStats.reduce(
+    (acc, day) => {
+      acc.totalSmsSent += day.smsSent;
+      acc.totalWhatsappSent += day.whatsappSent;
+      acc.totalFailed += day.failed;
+      acc.totalSent += day.totalSent;
+      return acc;
+    },
+    {
+      totalDays: allDailyStats.length,
+      totalSmsSent: 0,
+      totalWhatsappSent: 0,
+      totalFailed: 0,
+      totalSent: 0,
+    }
   );
+
+  // Sort staffActivity deterministically by sent count desc, totalActions desc, staffName asc, staffId asc
+  let allStaffActivity = Object.values(staffMap).sort((a, b) => {
+    const sentDiff = (b.smsSent + b.whatsappSent) - (a.smsSent + a.whatsappSent);
+    if (sentDiff !== 0) return sentDiff;
+    const actionsDiff = b.totalActions - a.totalActions;
+    if (actionsDiff !== 0) return actionsDiff;
+    const nameDiff = a.staffName.localeCompare(b.staffName);
+    if (nameDiff !== 0) return nameDiff;
+    return a.staffId.localeCompare(b.staffId);
+  });
+
+  if (safeOptions.staffSearch && safeOptions.staffSearch.trim()) {
+    const term = safeOptions.staffSearch.trim().toLowerCase();
+    allStaffActivity = allStaffActivity.filter(
+      (s) => s.staffName.toLowerCase().includes(term) || s.staffRole.toLowerCase().includes(term)
+    );
+  }
+
+  const staffSummary = allStaffActivity.reduce(
+    (acc, s) => {
+      acc.totalSmsSent += s.smsSent;
+      acc.totalWhatsappSent += s.whatsappSent;
+      acc.totalFailed += s.failed;
+      acc.totalPending += s.pending;
+      acc.totalActions += s.totalActions;
+      return acc;
+    },
+    {
+      totalStaff: allStaffActivity.length,
+      totalSmsSent: 0,
+      totalWhatsappSent: 0,
+      totalFailed: 0,
+      totalPending: 0,
+      totalActions: 0,
+    }
+  );
+
+  const paginateStaff = safeOptions.staffPage !== undefined || safeOptions.staffPageSize !== undefined;
+  const staffPagination = paginateStaff
+    ? buildPaginationMeta(
+        allStaffActivity.length,
+        safeOptions.staffPage ?? 1,
+        safeOptions.staffPageSize ?? DEFAULT_SMS_REPORT_PAGE_SIZE,
+        MAX_SMS_REPORT_PAGE_SIZE
+      )
+    : buildPaginationMeta(
+        allStaffActivity.length,
+        1,
+        Math.max(1, allStaffActivity.length || DEFAULT_SMS_REPORT_PAGE_SIZE),
+        Math.max(MAX_SMS_REPORT_PAGE_SIZE, allStaffActivity.length || DEFAULT_SMS_REPORT_PAGE_SIZE)
+      );
+
+  const staffActivity = paginateStaff
+    ? allStaffActivity.slice(
+        (staffPagination.page - 1) * staffPagination.pageSize,
+        staffPagination.page * staffPagination.pageSize
+      )
+    : allStaffActivity;
+
+  const paginateDaily = safeOptions.dailyPage !== undefined || safeOptions.dailyPageSize !== undefined;
+  const dailyPagination = paginateDaily
+    ? buildPaginationMeta(
+        allDailyStats.length,
+        safeOptions.dailyPage ?? 1,
+        safeOptions.dailyPageSize ?? DEFAULT_SMS_REPORT_PAGE_SIZE,
+        MAX_SMS_REPORT_PAGE_SIZE
+      )
+    : buildPaginationMeta(
+        allDailyStats.length,
+        1,
+        Math.max(1, allDailyStats.length || DEFAULT_SMS_REPORT_PAGE_SIZE),
+        Math.max(MAX_SMS_REPORT_PAGE_SIZE, allDailyStats.length || DEFAULT_SMS_REPORT_PAGE_SIZE)
+      );
+
+  const dailyStats = paginateDaily
+    ? allDailyStats.slice(
+        (dailyPagination.page - 1) * dailyPagination.pageSize,
+        dailyPagination.page * dailyPagination.pageSize
+      )
+    : allDailyStats;
 
   return {
     totalSmsSent,
@@ -1262,7 +1488,11 @@ export function getSmsStatistics(options: {
     uniqueCustomersNotNotified,
 
     staffActivity,
+    staffPagination,
+    staffSummary,
     dailyStats,
+    dailyPagination,
+    dailySummary,
   };
 }
 
