@@ -188,6 +188,7 @@ export default function SmsReports() {
   const [historySearch, setHistorySearch] = useState('');
   const [historyStatusFilter, setHistoryStatusFilter] = useState('ALL');
   const [historyChannelFilter, setHistoryChannelFilter] = useState('ALL');
+  const [activeKpiKey, setActiveKpiKey] = useState<string | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
 
   // Sequence guards to prevent out-of-order async updates across rapid clicks
@@ -574,7 +575,8 @@ export default function SmsReports() {
     setHistoryPage(clamped);
   };
 
-  const handleKpiFilterClick = (channel: string, status: string) => {
+  const handleKpiFilterClick = (kpiKey: string, channel: string, status: string) => {
+    setActiveKpiKey(kpiKey);
     setHistoryChannelFilter(channel);
     setHistoryStatusFilter(status);
     setHistoryPage(1);
@@ -588,6 +590,7 @@ export default function SmsReports() {
   };
 
   const handleResetAuditFilters = () => {
+    setActiveKpiKey(null);
     setHistorySearchInput('');
     setHistorySearch('');
     setHistoryStatusFilter('ALL');
@@ -677,9 +680,9 @@ export default function SmsReports() {
   return (
     <div className="w-full max-w-full min-w-0 space-y-6 pb-12 overflow-x-hidden">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/20 border border-indigo-400/40 shrink-0">
             <BarChart3 className="w-5 h-5" />
           </div>
           <div className="min-w-0">
@@ -689,7 +692,7 @@ export default function SmsReports() {
               </h1>
               <Badge
                 variant="outline"
-                className="text-[10px] font-bold border-amber-500/40 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40"
+                className="text-[10px] font-bold border-amber-300 dark:border-amber-700/80 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40"
               >
                 Strictly Read-Only
               </Badge>
@@ -707,7 +710,7 @@ export default function SmsReports() {
             size="sm"
             onClick={handleRefreshAll}
             disabled={isAnyRefreshing}
-            className="h-9 sm:h-8 px-3 text-xs border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500"
+            className="h-9 sm:h-8 px-3 text-xs border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500"
           >
             <RefreshCw className={cn('w-3.5 h-3.5 mr-1.5', isAnyRefreshing && 'motion-safe:animate-spin')} />
             Refresh
@@ -717,7 +720,7 @@ export default function SmsReports() {
             size="sm"
             onClick={handleExportCsv}
             disabled={historyPagination.totalRecords === 0 || exportingCsv}
-            className="h-9 sm:h-8 px-3 text-xs bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 font-bold focus-visible:ring-2 focus-visible:ring-cyan-500"
+            className="h-9 sm:h-8 px-3 text-xs border-slate-900 dark:border-slate-200 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 font-bold focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:border-slate-300 dark:disabled:border-slate-700"
           >
             <Download className="w-3.5 h-3.5 mr-1.5" />
             {exportingCsv ? 'Exporting...' : 'Export CSV'}
@@ -726,20 +729,20 @@ export default function SmsReports() {
       </div>
 
       {/* Strict Read-Only Governance Notice */}
-      <div className="p-3 sm:p-3.5 bg-slate-50 dark:bg-slate-900/70 rounded-xl border border-slate-200 dark:border-slate-800 text-xs flex items-center justify-between flex-wrap gap-2 text-slate-700 dark:text-slate-300">
+      <div className="p-3 sm:p-3.5 bg-slate-50/90 dark:bg-slate-900/80 rounded-xl border border-slate-200 dark:border-slate-700/80 text-xs flex items-center justify-between flex-wrap gap-2 text-slate-700 dark:text-slate-300 shadow-xs">
         <div className="flex items-start sm:items-center gap-2 min-w-0">
           <Info className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0 mt-0.5 sm:mt-0" />
           <span>
             <strong>Audit View:</strong> Immutable reporting metrics calculated directly from recorded database logs. Sending, editing templates, and deletions are disabled.
           </span>
         </div>
-        <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 shrink-0">
+        <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 shrink-0">
           Role: {userRole}
         </span>
       </div>
 
       {/* Date Filter Bar */}
-      <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+      <Card className="border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-xs">
         <CardContent className="p-3 sm:p-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -767,8 +770,8 @@ export default function SmsReports() {
                   className={cn(
                     'h-8 sm:h-7 text-xs font-semibold px-2.5 focus-visible:ring-2 focus-visible:ring-cyan-500',
                     filterPreset === preset.value
-                      ? 'bg-cyan-600 text-white hover:bg-cyan-700 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400 border-transparent'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'border-cyan-700 dark:border-cyan-400 bg-cyan-600 text-white hover:bg-cyan-700 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400 shadow-xs'
+                      : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                   )}
                   onClick={() => handlePresetClick(preset.value)}
                 >
@@ -783,7 +786,7 @@ export default function SmsReports() {
                   type="date"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="h-8 text-xs w-full sm:w-36 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                  className="h-8 text-xs w-full sm:w-36 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-slate-900 dark:text-slate-100 focus-visible:border-cyan-500 focus-visible:ring-cyan-500/30"
                   aria-label="Custom report start date"
                 />
                 <span className="text-xs text-slate-500 dark:text-slate-400">to</span>
@@ -791,14 +794,14 @@ export default function SmsReports() {
                   type="date"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="h-8 text-xs w-full sm:w-36 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                  className="h-8 text-xs w-full sm:w-36 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-slate-900 dark:text-slate-100 focus-visible:border-cyan-500 focus-visible:ring-cyan-500/30"
                   aria-label="Custom report end date"
                 />
                 <Button
                   type="button"
                   size="sm"
                   onClick={handleApplyCustomDates}
-                  className="h-8 text-xs bg-cyan-600 hover:bg-cyan-700 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400 text-white font-semibold"
+                  className="h-8 text-xs border-cyan-700 dark:border-cyan-400 bg-cyan-600 hover:bg-cyan-700 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400 text-white font-semibold focus-visible:ring-2 focus-visible:ring-cyan-500"
                 >
                   Apply
                 </Button>
@@ -812,7 +815,7 @@ export default function SmsReports() {
       {statsError && !statsLoading && (
         <div
           role="alert"
-          className="p-4 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="p-4 rounded-xl border border-rose-300 dark:border-rose-700/80 bg-rose-50 dark:bg-rose-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start sm:items-center gap-2.5 text-rose-700 dark:text-rose-300 text-xs">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" />
@@ -823,7 +826,7 @@ export default function SmsReports() {
             size="sm"
             variant="outline"
             onClick={() => fetchStatsOverview({ forceFresh: true })}
-            className="h-8 text-xs border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/60 self-start sm:self-auto"
+            className="h-8 text-xs border-rose-300 dark:border-rose-600 bg-white dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 hover:border-rose-400 dark:hover:border-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/60 self-start sm:self-auto"
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
             Retry
@@ -849,9 +852,15 @@ export default function SmsReports() {
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => handleKpiFilterClick('SMS_ONLY', 'STAFF_CONFIRMED_SENT')}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('SMS_ONLY', 'STAFF_CONFIRMED_SENT'))}
-              className="bg-slate-900 dark:bg-slate-900 border-slate-800 dark:border-slate-700 text-white shadow-md cursor-pointer hover:border-cyan-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 transition-colors select-none group"
+              aria-pressed={activeKpiKey === 'sms_total'}
+              onClick={() => handleKpiFilterClick('sms_total', 'SMS_ONLY', 'STAFF_CONFIRMED_SENT')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('sms_total', 'SMS_ONLY', 'STAFF_CONFIRMED_SENT'))}
+              className={cn(
+                'bg-slate-900 dark:bg-slate-900 text-white shadow-md cursor-pointer transition-[border-color,box-shadow,transform] active:scale-[0.99] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 select-none group',
+                activeKpiKey === 'sms_total'
+                  ? 'border-cyan-400 ring-2 ring-cyan-400/35'
+                  : 'border-slate-700 dark:border-slate-700 hover:border-cyan-400 dark:hover:border-cyan-400 hover:shadow-lg'
+              )}
             >
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-300 block truncate">
@@ -865,8 +874,8 @@ export default function SmsReports() {
                     <Smartphone className="w-3 h-3" />
                     <span>SMS channel total</span>
                   </span>
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
-                    Filter ↓
+                  <span className={cn('transition-opacity', activeKpiKey === 'sms_total' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                    {activeKpiKey === 'sms_total' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
               </CardContent>
@@ -875,9 +884,15 @@ export default function SmsReports() {
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => handleKpiFilterClick('SMS_ONLY', 'STAFF_CONFIRMED_SENT')}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('SMS_ONLY', 'STAFF_CONFIRMED_SENT'))}
-              className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition-colors select-none group"
+              aria-pressed={activeKpiKey === 'sms_staff_confirmed'}
+              onClick={() => handleKpiFilterClick('sms_staff_confirmed', 'SMS_ONLY', 'STAFF_CONFIRMED_SENT')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('sms_staff_confirmed', 'SMS_ONLY', 'STAFF_CONFIRMED_SENT'))}
+              className={cn(
+                'bg-white dark:bg-slate-900 shadow-xs cursor-pointer transition-[border-color,box-shadow,background-color,transform] active:scale-[0.99] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 select-none group',
+                activeKpiKey === 'sms_staff_confirmed'
+                  ? 'border-emerald-500 dark:border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20 ring-2 ring-emerald-500/25'
+                  : 'border-slate-200 dark:border-slate-700/80 hover:border-emerald-500 dark:hover:border-emerald-400 hover:shadow-sm'
+              )}
             >
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
@@ -886,13 +901,13 @@ export default function SmsReports() {
                 <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
                   {stats.staffConfirmedSms}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
                   <span className="flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3 text-emerald-500" />
                     <span>Verified by staff</span>
                   </span>
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-emerald-600 dark:text-emerald-400 transition-opacity">
-                    Filter ↓
+                  <span className={cn('text-emerald-600 dark:text-emerald-400 transition-opacity', activeKpiKey === 'sms_staff_confirmed' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                    {activeKpiKey === 'sms_staff_confirmed' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
               </CardContent>
@@ -901,9 +916,15 @@ export default function SmsReports() {
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => handleKpiFilterClick('SMS_ONLY', 'STAFF_CONFIRMED_SENT')}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('SMS_ONLY', 'STAFF_CONFIRMED_SENT'))}
-              className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-cyan-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 transition-colors select-none group"
+              aria-pressed={activeKpiKey === 'sms_carrier_delivered'}
+              onClick={() => handleKpiFilterClick('sms_carrier_delivered', 'SMS_ONLY', 'STAFF_CONFIRMED_SENT')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('sms_carrier_delivered', 'SMS_ONLY', 'STAFF_CONFIRMED_SENT'))}
+              className={cn(
+                'bg-white dark:bg-slate-900 shadow-xs cursor-pointer transition-[border-color,box-shadow,background-color,transform] active:scale-[0.99] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 select-none group',
+                activeKpiKey === 'sms_carrier_delivered'
+                  ? 'border-cyan-500 dark:border-cyan-400 bg-cyan-50/40 dark:bg-cyan-950/20 ring-2 ring-cyan-500/25'
+                  : 'border-slate-200 dark:border-slate-700/80 hover:border-cyan-500 dark:hover:border-cyan-400 hover:shadow-sm'
+              )}
             >
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
@@ -912,13 +933,13 @@ export default function SmsReports() {
                 <div className="text-2xl sm:text-3xl font-black text-cyan-600 dark:text-cyan-400 mt-1 tabular-nums">
                   {stats.carrierConfirmedDelivered}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
                   <span className="flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3 text-cyan-500" />
                     <span>Network receipt</span>
                   </span>
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-cyan-600 dark:text-cyan-400 transition-opacity">
-                    Filter ↓
+                  <span className={cn('text-cyan-600 dark:text-cyan-400 transition-opacity', activeKpiKey === 'sms_carrier_delivered' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                    {activeKpiKey === 'sms_carrier_delivered' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
               </CardContent>
@@ -927,9 +948,15 @@ export default function SmsReports() {
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => handleKpiFilterClick('SMS_ONLY', 'FAILED')}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('SMS_ONLY', 'FAILED'))}
-              className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 transition-colors select-none group"
+              aria-pressed={activeKpiKey === 'sms_failed'}
+              onClick={() => handleKpiFilterClick('sms_failed', 'SMS_ONLY', 'FAILED')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('sms_failed', 'SMS_ONLY', 'FAILED'))}
+              className={cn(
+                'bg-white dark:bg-slate-900 shadow-xs cursor-pointer transition-[border-color,box-shadow,background-color,transform] active:scale-[0.99] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 select-none group',
+                activeKpiKey === 'sms_failed'
+                  ? 'border-rose-500 dark:border-rose-400 bg-rose-50/40 dark:bg-rose-950/20 ring-2 ring-rose-500/25'
+                  : 'border-slate-200 dark:border-slate-700/80 hover:border-rose-500 dark:hover:border-rose-400 hover:shadow-sm'
+              )}
             >
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
@@ -938,13 +965,13 @@ export default function SmsReports() {
                 <div className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
                   {stats.failedSms}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
                   <span className="flex items-center gap-1">
                     <XCircle className="w-3 h-3 text-rose-500" />
                     <span>Reported failed</span>
                   </span>
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-rose-600 dark:text-rose-400 transition-opacity">
-                    Filter ↓
+                  <span className={cn('text-rose-600 dark:text-rose-400 transition-opacity', activeKpiKey === 'sms_failed' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                    {activeKpiKey === 'sms_failed' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
               </CardContent>
@@ -953,9 +980,15 @@ export default function SmsReports() {
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => handleKpiFilterClick('SMS_ONLY', 'PENDING')}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('SMS_ONLY', 'PENDING'))}
-              className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 transition-colors select-none group"
+              aria-pressed={activeKpiKey === 'sms_pending'}
+              onClick={() => handleKpiFilterClick('sms_pending', 'SMS_ONLY', 'PENDING')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('sms_pending', 'SMS_ONLY', 'PENDING'))}
+              className={cn(
+                'bg-white dark:bg-slate-900 shadow-xs cursor-pointer transition-[border-color,box-shadow,background-color,transform] active:scale-[0.99] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 select-none group',
+                activeKpiKey === 'sms_pending'
+                  ? 'border-amber-500 dark:border-amber-400 bg-amber-50/40 dark:bg-amber-950/20 ring-2 ring-amber-500/25'
+                  : 'border-slate-200 dark:border-slate-700/80 hover:border-amber-500 dark:hover:border-amber-400 hover:shadow-sm'
+              )}
             >
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
@@ -964,13 +997,13 @@ export default function SmsReports() {
                 <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
                   {stats.pendingSms}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
                   <span className="flex items-center gap-1">
                     <Clock className="w-3 h-3 text-amber-500" />
                     <span>Awaiting dispatch</span>
                   </span>
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-amber-600 dark:text-amber-400 transition-opacity">
-                    Filter ↓
+                  <span className={cn('text-amber-600 dark:text-amber-400 transition-opacity', activeKpiKey === 'sms_pending' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                    {activeKpiKey === 'sms_pending' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
               </CardContent>
@@ -979,9 +1012,15 @@ export default function SmsReports() {
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => handleKpiFilterClick('SMS_ONLY', 'NOT_SENT')}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('SMS_ONLY', 'NOT_SENT'))}
-              className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-slate-400 dark:hover:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 transition-colors select-none group"
+              aria-pressed={activeKpiKey === 'sms_not_sent'}
+              onClick={() => handleKpiFilterClick('sms_not_sent', 'SMS_ONLY', 'NOT_SENT')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('sms_not_sent', 'SMS_ONLY', 'NOT_SENT'))}
+              className={cn(
+                'bg-white dark:bg-slate-900 shadow-xs cursor-pointer transition-[border-color,box-shadow,background-color,transform] active:scale-[0.99] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 select-none group',
+                activeKpiKey === 'sms_not_sent'
+                  ? 'border-slate-500 dark:border-slate-400 bg-slate-100/70 dark:bg-slate-800/70 ring-2 ring-slate-500/25'
+                  : 'border-slate-200 dark:border-slate-700/80 hover:border-slate-400 dark:hover:border-slate-500 hover:shadow-sm'
+              )}
             >
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
@@ -990,13 +1029,13 @@ export default function SmsReports() {
                 <div className="text-2xl sm:text-3xl font-black text-slate-700 dark:text-slate-300 mt-1 tabular-nums">
                   {stats.notSentSms}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
                   <span className="flex items-center gap-1">
                     <Clock className="w-3 h-3 text-slate-400" />
                     <span>Staff skipped</span>
                   </span>
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
-                    Filter ↓
+                  <span className={cn('transition-opacity', activeKpiKey === 'sms_not_sent' ? 'opacity-100 font-bold text-slate-700 dark:text-slate-200' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                    {activeKpiKey === 'sms_not_sent' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
               </CardContent>
@@ -1023,9 +1062,15 @@ export default function SmsReports() {
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => handleKpiFilterClick('WHATSAPP', 'STAFF_CONFIRMED_SENT')}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('WHATSAPP', 'STAFF_CONFIRMED_SENT'))}
-              className="bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/60 shadow-xs cursor-pointer hover:border-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition-colors select-none group"
+              aria-pressed={activeKpiKey === 'wa_sent'}
+              onClick={() => handleKpiFilterClick('wa_sent', 'WHATSAPP', 'STAFF_CONFIRMED_SENT')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('wa_sent', 'WHATSAPP', 'STAFF_CONFIRMED_SENT'))}
+              className={cn(
+                'bg-emerald-50/75 dark:bg-emerald-950/30 shadow-xs cursor-pointer transition-[border-color,box-shadow,background-color,transform] active:scale-[0.99] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 select-none group',
+                activeKpiKey === 'wa_sent'
+                  ? 'border-emerald-600 dark:border-emerald-400 ring-2 ring-emerald-500/30'
+                  : 'border-emerald-300 dark:border-emerald-700/80 hover:border-emerald-500 dark:hover:border-emerald-400 hover:shadow-sm'
+              )}
             >
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 block truncate">
@@ -1034,13 +1079,13 @@ export default function SmsReports() {
                 <div className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
                   {stats.whatsappSent}
                 </div>
-                <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-emerald-200/70 dark:border-emerald-800/60">
+                <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-emerald-200/80 dark:border-emerald-800/70">
                   <span className="flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" />
                     <span>Verified dispatch</span>
                   </span>
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
-                    Filter ↓
+                  <span className={cn('transition-opacity', activeKpiKey === 'wa_sent' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                    {activeKpiKey === 'wa_sent' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
               </CardContent>
@@ -1049,9 +1094,15 @@ export default function SmsReports() {
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => handleKpiFilterClick('WHATSAPP', 'PENDING')}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('WHATSAPP', 'PENDING'))}
-              className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 transition-colors select-none group"
+              aria-pressed={activeKpiKey === 'wa_pending'}
+              onClick={() => handleKpiFilterClick('wa_pending', 'WHATSAPP', 'PENDING')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('wa_pending', 'WHATSAPP', 'PENDING'))}
+              className={cn(
+                'bg-white dark:bg-slate-900 shadow-xs cursor-pointer transition-[border-color,box-shadow,background-color,transform] active:scale-[0.99] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 select-none group',
+                activeKpiKey === 'wa_pending'
+                  ? 'border-amber-500 dark:border-amber-400 bg-amber-50/40 dark:bg-amber-950/20 ring-2 ring-amber-500/25'
+                  : 'border-slate-200 dark:border-slate-700/80 hover:border-amber-500 dark:hover:border-amber-400 hover:shadow-sm'
+              )}
             >
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
@@ -1060,13 +1111,13 @@ export default function SmsReports() {
                 <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
                   {stats.whatsappPending}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
                   <span className="flex items-center gap-1">
                     <Clock className="w-3 h-3 text-amber-500" />
                     <span>Awaiting confirm</span>
                   </span>
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-amber-600 dark:text-amber-400 transition-opacity">
-                    Filter ↓
+                  <span className={cn('text-amber-600 dark:text-amber-400 transition-opacity', activeKpiKey === 'wa_pending' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                    {activeKpiKey === 'wa_pending' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
               </CardContent>
@@ -1075,9 +1126,15 @@ export default function SmsReports() {
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => handleKpiFilterClick('WHATSAPP', 'FAILED')}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('WHATSAPP', 'FAILED'))}
-              className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 transition-colors select-none group"
+              aria-pressed={activeKpiKey === 'wa_failed'}
+              onClick={() => handleKpiFilterClick('wa_failed', 'WHATSAPP', 'FAILED')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('wa_failed', 'WHATSAPP', 'FAILED'))}
+              className={cn(
+                'bg-white dark:bg-slate-900 shadow-xs cursor-pointer transition-[border-color,box-shadow,background-color,transform] active:scale-[0.99] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 select-none group',
+                activeKpiKey === 'wa_failed'
+                  ? 'border-rose-500 dark:border-rose-400 bg-rose-50/40 dark:bg-rose-950/20 ring-2 ring-rose-500/25'
+                  : 'border-slate-200 dark:border-slate-700/80 hover:border-rose-500 dark:hover:border-rose-400 hover:shadow-sm'
+              )}
             >
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
@@ -1086,13 +1143,13 @@ export default function SmsReports() {
                 <div className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
                   {stats.whatsappFailed}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
                   <span className="flex items-center gap-1">
                     <XCircle className="w-3 h-3 text-rose-500" />
                     <span>Dispatch failed</span>
                   </span>
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-rose-600 dark:text-rose-400 transition-opacity">
-                    Filter ↓
+                  <span className={cn('text-rose-600 dark:text-rose-400 transition-opacity', activeKpiKey === 'wa_failed' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                    {activeKpiKey === 'wa_failed' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
               </CardContent>
@@ -1101,9 +1158,15 @@ export default function SmsReports() {
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => handleKpiFilterClick('WHATSAPP', 'STAFF_CONFIRMED_SENT')}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('WHATSAPP', 'STAFF_CONFIRMED_SENT'))}
-              className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs cursor-pointer hover:border-cyan-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 transition-colors select-none group"
+              aria-pressed={activeKpiKey === 'wa_delivered'}
+              onClick={() => handleKpiFilterClick('wa_delivered', 'WHATSAPP', 'STAFF_CONFIRMED_SENT')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), handleKpiFilterClick('wa_delivered', 'WHATSAPP', 'STAFF_CONFIRMED_SENT'))}
+              className={cn(
+                'bg-white dark:bg-slate-900 shadow-xs cursor-pointer transition-[border-color,box-shadow,background-color,transform] active:scale-[0.99] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 select-none group',
+                activeKpiKey === 'wa_delivered'
+                  ? 'border-cyan-500 dark:border-cyan-400 bg-cyan-50/40 dark:bg-cyan-950/20 ring-2 ring-cyan-500/25'
+                  : 'border-slate-200 dark:border-slate-700/80 hover:border-cyan-500 dark:hover:border-cyan-400 hover:shadow-sm'
+              )}
             >
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
@@ -1112,19 +1175,19 @@ export default function SmsReports() {
                 <div className="text-2xl sm:text-3xl font-black text-cyan-600 dark:text-cyan-400 mt-1 tabular-nums">
                   {stats.whatsappDelivered}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
                   <span className="flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3 text-cyan-500" />
                     <span>Double tick receipt</span>
                   </span>
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 text-cyan-600 dark:text-cyan-400 transition-opacity">
-                    Filter ↓
+                  <span className={cn('text-cyan-600 dark:text-cyan-400 transition-opacity', activeKpiKey === 'wa_delivered' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                    {activeKpiKey === 'wa_delivered' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
+            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 shadow-xs">
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
                   WhatsApp Read
@@ -1132,7 +1195,7 @@ export default function SmsReports() {
                 <div className="text-2xl sm:text-3xl font-black text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
                   {stats.whatsappRead}
                 </div>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1 mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1 mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
                   <CheckCircle2 className="w-3 h-3 text-indigo-500" />
                   <span>Blue tick receipt</span>
                 </span>
@@ -1162,7 +1225,7 @@ export default function SmsReports() {
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
+            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 shadow-xs">
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
                   Total Notifications
@@ -1176,7 +1239,7 @@ export default function SmsReports() {
               </CardContent>
             </Card>
 
-            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
+            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 shadow-xs">
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
                   Staff-Confirmed Total
@@ -1191,7 +1254,7 @@ export default function SmsReports() {
               </CardContent>
             </Card>
 
-            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
+            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 shadow-xs">
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
                   Unique Customers Notified
@@ -1206,7 +1269,7 @@ export default function SmsReports() {
               </CardContent>
             </Card>
 
-            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
+            <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 shadow-xs">
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
                   Customers Awaiting Alert
@@ -1227,9 +1290,9 @@ export default function SmsReports() {
       {/* Container 1: Staff-Wise Notification Activity (Paginated Max 20/page) */}
       <Card
         id="staff-activity-section"
-        className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs"
+        className="border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-xs"
       >
-        <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <CardHeader className="pb-3 border-b border-slate-200/70 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <Users className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
@@ -1253,7 +1316,7 @@ export default function SmsReports() {
           ) : staffError ? (
             <div
               role="alert"
-              className="py-8 px-4 text-center rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 space-y-3"
+              className="py-8 px-4 text-center rounded-xl border border-rose-300 dark:border-rose-700/80 bg-rose-50/80 dark:bg-rose-950/30 space-y-3"
             >
               <AlertTriangle className="w-6 h-6 text-rose-600 dark:text-rose-400 mx-auto" />
               <p className="text-xs text-rose-700 dark:text-rose-300 font-medium">{staffError}</p>
@@ -1262,14 +1325,14 @@ export default function SmsReports() {
                 size="sm"
                 variant="outline"
                 onClick={() => fetchStaffActivityPage(staffPage, true)}
-                className="h-8 text-xs border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200"
+                className="h-8 text-xs border-rose-300 dark:border-rose-600 bg-white dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 hover:border-rose-400 dark:hover:border-rose-500"
               >
                 <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
                 Retry
               </Button>
             </div>
           ) : stats.staffActivity.length === 0 ? (
-            <div className="py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+            <div className="py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-950/50 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
               No staff activity recorded for the selected period.
             </div>
           ) : (
@@ -1279,7 +1342,7 @@ export default function SmsReports() {
                 {stats.staffActivity.map((staff) => (
                   <div
                     key={staff.staffId}
-                    className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5"
+                    className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -1299,7 +1362,7 @@ export default function SmsReports() {
                         </span>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 xs:grid-cols-4 gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-xs tabular-nums">
+                    <div className="grid grid-cols-2 xs:grid-cols-4 gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800 text-xs tabular-nums">
                       <div>
                         <span className="text-[10px] text-slate-500 dark:text-slate-400 block">SMS Sent</span>
                         <span className="font-bold text-emerald-700 dark:text-emerald-400">{staff.smsSent}</span>
@@ -1322,10 +1385,10 @@ export default function SmsReports() {
               </div>
 
               {/* Tablet / Desktop table layout */}
-              <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
+              <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700/80">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-3">Staff Member</th>
                       <th className="py-2.5 px-3">Role</th>
                       <th className="py-2.5 px-3 text-center">SMS Sent</th>
@@ -1335,7 +1398,7 @@ export default function SmsReports() {
                       <th className="py-2.5 px-3 text-right">Total Dispatches</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 tabular-nums">
+                  <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800 tabular-nums">
                     {stats.staffActivity.map((staff) => (
                       <tr
                         key={staff.staffId}
@@ -1347,7 +1410,7 @@ export default function SmsReports() {
                         <td className="py-2.5 px-3">
                           <Badge
                             variant="outline"
-                            className="text-[10px] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60"
+                            className="text-[10px] border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60"
                           >
                             {staff.staffRole}
                           </Badge>
@@ -1390,9 +1453,9 @@ export default function SmsReports() {
       {/* Container 2: Daily Notification Volume (Paginated Max 20/page + Skeleton + Empty + Error States) */}
       <Card
         id="daily-volume-section"
-        className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs"
+        className="border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-xs"
       >
-        <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <CardHeader className="pb-3 border-b border-slate-200/70 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
@@ -1417,7 +1480,7 @@ export default function SmsReports() {
               size="sm"
               onClick={handleToggleDailyOrder}
               disabled={statsLoading || dailyPageLoading || stats.dailyPagination.totalRecords === 0}
-              className="h-8 text-xs border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500"
+              className="h-8 text-xs border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:border-slate-200 dark:disabled:border-slate-800"
             >
               <ArrowUpDown className="w-3.5 h-3.5 mr-1.5" />
               {dailyOrder === 'desc' ? 'Newest First' : 'Oldest First'}
@@ -1430,7 +1493,7 @@ export default function SmsReports() {
           ) : dailyError ? (
             <div
               role="alert"
-              className="py-8 px-4 text-center rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 space-y-3"
+              className="py-8 px-4 text-center rounded-xl border border-rose-300 dark:border-rose-700/80 bg-rose-50/80 dark:bg-rose-950/30 space-y-3"
             >
               <AlertTriangle className="w-6 h-6 text-rose-600 dark:text-rose-400 mx-auto" />
               <p className="text-xs text-rose-700 dark:text-rose-300 font-medium">{dailyError}</p>
@@ -1439,14 +1502,14 @@ export default function SmsReports() {
                 size="sm"
                 variant="outline"
                 onClick={() => fetchDailyVolumePage(dailyPage, dailyOrder, true)}
-                className="h-8 text-xs border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200"
+                className="h-8 text-xs border-rose-300 dark:border-rose-600 bg-white dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 hover:border-rose-400 dark:hover:border-rose-500"
               >
                 <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
                 Retry
               </Button>
             </div>
           ) : stats.dailyStats.length === 0 ? (
-            <div className="py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+            <div className="py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-950/50 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
               No daily notification volume recorded for the selected period.
             </div>
           ) : (
@@ -1458,7 +1521,7 @@ export default function SmsReports() {
                   return (
                     <div
                       key={day.date}
-                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2"
+                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums">
@@ -1468,7 +1531,7 @@ export default function SmsReports() {
                           Total: {totalDaily}
                         </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-xs tabular-nums">
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800 text-xs tabular-nums">
                         <div>
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 block">SMS Sent</span>
                           <span className="font-bold text-cyan-700 dark:text-cyan-400">{day.smsSent}</span>
@@ -1488,10 +1551,10 @@ export default function SmsReports() {
               </div>
 
               {/* Tablet / Desktop table layout */}
-              <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
+              <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700/80">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-3">Date (NPT)</th>
                       <th className="py-2.5 px-3 text-center">SMS Sent</th>
                       <th className="py-2.5 px-3 text-center">WhatsApp Sent</th>
@@ -1499,7 +1562,7 @@ export default function SmsReports() {
                       <th className="py-2.5 px-3 text-right">Total Daily Sent</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 tabular-nums">
+                  <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800 tabular-nums">
                     {stats.dailyStats.map((day) => {
                       const totalDaily = day.totalSent ?? day.smsSent + day.whatsappSent;
                       return (
@@ -1546,9 +1609,9 @@ export default function SmsReports() {
       {/* Container 3: Full Notification Audit Log (Paginated Max 20/page) */}
       <Card
         id="audit-log-section"
-        className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs"
+        className="border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-xs"
       >
-        <CardHeader className="pb-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <CardHeader className="pb-3 border-b border-slate-200/70 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <FileText className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
@@ -1573,18 +1636,19 @@ export default function SmsReports() {
                   }
                 }}
                 aria-label="Search notification audit log"
-                className="h-9 sm:h-8 text-xs pl-8 w-full sm:w-52 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                className="h-9 sm:h-8 text-xs pl-8 w-full sm:w-52 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-slate-900 dark:text-slate-100 focus-visible:border-cyan-500 focus-visible:ring-cyan-500/30"
               />
             </div>
 
             <select
               value={historyStatusFilter}
               onChange={(e) => {
+                setActiveKpiKey(null);
                 setHistoryStatusFilter(e.target.value);
                 setHistoryPage(1);
               }}
               aria-label="Filter notification logs by status"
-              className="h-9 sm:h-8 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 text-slate-700 dark:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              className="h-9 sm:h-8 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-slate-400 dark:hover:border-slate-600 px-2.5 text-slate-700 dark:text-slate-200 focus-visible:outline-none focus-visible:border-cyan-500 focus-visible:ring-2 focus-visible:ring-cyan-500/30"
             >
               <option value="ALL">All Statuses</option>
               <option value="STAFF_CONFIRMED_SENT">Confirmed Sent</option>
@@ -1596,11 +1660,12 @@ export default function SmsReports() {
             <select
               value={historyChannelFilter}
               onChange={(e) => {
+                setActiveKpiKey(null);
                 setHistoryChannelFilter(e.target.value);
                 setHistoryPage(1);
               }}
               aria-label="Filter notification logs by channel"
-              className="h-9 sm:h-8 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 text-slate-700 dark:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              className="h-9 sm:h-8 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-slate-400 dark:hover:border-slate-600 px-2.5 text-slate-700 dark:text-slate-200 focus-visible:outline-none focus-visible:border-cyan-500 focus-visible:ring-2 focus-visible:ring-cyan-500/30"
             >
               <option value="ALL">All Channels</option>
               <option value="SMS_ONLY">All SMS Channels</option>
@@ -1615,7 +1680,7 @@ export default function SmsReports() {
                 variant="outline"
                 size="sm"
                 onClick={handleResetAuditFilters}
-                className="h-9 sm:h-8 text-xs border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="h-9 sm:h-8 text-xs border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <RotateCcw className="w-3 h-3 mr-1" />
                 Clear
@@ -1629,7 +1694,7 @@ export default function SmsReports() {
           ) : historyError ? (
             <div
               role="alert"
-              className="py-10 px-4 text-center rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 space-y-3"
+              className="py-10 px-4 text-center rounded-xl border border-rose-300 dark:border-rose-700/80 bg-rose-50/80 dark:bg-rose-950/30 space-y-3"
             >
               <AlertTriangle className="w-6 h-6 text-rose-600 dark:text-rose-400 mx-auto" />
               <p className="text-xs text-rose-700 dark:text-rose-300 font-medium">{historyError}</p>
@@ -1638,14 +1703,14 @@ export default function SmsReports() {
                 size="sm"
                 variant="outline"
                 onClick={() => fetchHistoryPage({ forceFresh: true })}
-                className="h-8 text-xs border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200"
+                className="h-8 text-xs border-rose-300 dark:border-rose-600 bg-white dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 hover:border-rose-400 dark:hover:border-rose-500"
               >
                 <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
                 Retry
               </Button>
             </div>
           ) : historyList.length === 0 ? (
-            <div className="py-12 px-4 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="py-12 px-4 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-950/50 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 space-y-3">
               <p>No notification logs found for the selected period and filters.</p>
               {hasActiveAuditFilters && (
                 <Button
@@ -1653,7 +1718,7 @@ export default function SmsReports() {
                   size="sm"
                   variant="outline"
                   onClick={handleResetAuditFilters}
-                  className="h-8 text-xs border-slate-200 dark:border-slate-700"
+                  className="h-8 text-xs border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500"
                 >
                   <RotateCcw className="w-3 h-3 mr-1.5" />
                   Clear Filters
@@ -1677,7 +1742,7 @@ export default function SmsReports() {
                   return (
                     <div
                       key={log.id}
-                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2"
+                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -1691,7 +1756,7 @@ export default function SmsReports() {
                                 'text-[10px]',
                                 isWa
                                   ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70'
-                                  : 'text-slate-700 bg-white border-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700'
+                                  : 'text-slate-700 bg-white border-slate-300 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700'
                               )}
                             >
                               {isWa ? 'WhatsApp' : log.channel?.replace(/_/g, ' ') || 'SMS'}
@@ -1712,7 +1777,7 @@ export default function SmsReports() {
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
                               : isFailed
                               ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
-                              : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                              : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                           )}
                         >
                           {String(log.status || 'UNKNOWN').replace(/_/g, ' ')}
@@ -1720,12 +1785,12 @@ export default function SmsReports() {
                       </div>
 
                       {log.messageContent && (
-                        <p className="text-xs text-slate-600 dark:text-slate-300 italic line-clamp-2 bg-white/80 dark:bg-slate-900/80 p-2 rounded-lg border border-slate-200/60 dark:border-slate-800">
+                        <p className="text-xs text-slate-600 dark:text-slate-300 italic line-clamp-2 bg-white dark:bg-slate-900/90 p-2 rounded-lg border border-slate-200 dark:border-slate-800">
                           &ldquo;{log.messageContent}&rdquo;
                         </p>
                       )}
 
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/70 dark:border-slate-800/80">
                         <span className="truncate">Staff: {log.senderStaffName || 'System'}</span>
                         <span className="font-mono tabular-nums shrink-0">
                           {log.createdAt
@@ -1742,10 +1807,10 @@ export default function SmsReports() {
               </div>
 
               {/* Tablet / Desktop table layout */}
-              <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
+              <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700/80">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-3">Ticket #</th>
                       <th className="py-2.5 px-3">Customer</th>
                       <th className="py-2.5 px-3">Phone</th>
@@ -1756,7 +1821,7 @@ export default function SmsReports() {
                       <th className="py-2.5 px-3 text-right">Timestamp</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 tabular-nums">
+                  <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800 tabular-nums">
                     {historyList.map((log) => {
                       const isConfirmed =
                         log.status === 'STAFF_CONFIRMED_SENT' ||

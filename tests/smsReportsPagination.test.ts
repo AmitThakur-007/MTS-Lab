@@ -254,4 +254,22 @@ test('SMS Reports Pagination & Multi-Container Suite', async (t) => {
     assert.ok(src.includes('dark:text-cyan-400') && src.includes('dark:text-emerald-400') && src.includes('dark:text-rose-400'), 'Dark mode tokens must be applied');
     assert.ok(src.includes('md:hidden') && src.includes('hidden md:block'), 'Mobile stacked cards and desktop tables must both exist');
   });
+
+  await t.test('7. Shared Card, Pagination, Skeletons, and SmsReports enforce visible Light and Dark Mode borders', () => {
+    const cardSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ui/card.tsx'), 'utf8');
+    const smsSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/dashboard/SmsReports.tsx'), 'utf8');
+    const paginationSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/common/Pagination.tsx'), 'utf8');
+    const skeletonSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/common/SkeletonLoaders.tsx'), 'utf8');
+
+    assert.ok(
+      cardSrc.includes('border border-border') && !cardSrc.includes('ring-1 ring-foreground/10'),
+      'Card base primitive must use border border-border instead of ring-1 so border color and hover:border-* utilities render visibly'
+    );
+    assert.ok(smsSrc.includes('activeKpiKey') && smsSrc.includes('aria-pressed={activeKpiKey ==='), 'Clickable metric cards must expose active selected state and aria-pressed');
+    assert.ok(smsSrc.includes('dark:border-slate-700/80'), 'Report containers and cards must use crisp graphite dark mode borders');
+    assert.ok(smsSrc.includes('border-slate-300 dark:border-slate-700'), 'Buttons, search input, and select filters must have clear Light and Dark Mode borders');
+    assert.ok(paginationSrc.includes('border-slate-300 dark:border-slate-700') && paginationSrc.includes('dark:border-cyan-400'), 'Pagination buttons must keep visible borders in normal and active states');
+    assert.ok(skeletonSrc.includes('border-slate-200 dark:border-slate-700/80'), 'Skeleton containers must mirror loaded container borders');
+  });
 });
+

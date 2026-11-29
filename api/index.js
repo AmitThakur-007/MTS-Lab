@@ -3693,13 +3693,47 @@ function getSmsNotificationsForRepair(repairIdOrNumber) {
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 }
+var DEFAULT_SMS_REPORT_PAGE_SIZE = 20;
+var MAX_SMS_REPORT_PAGE_SIZE = 20;
+function getNotificationActivityTimestamp(item) {
+  if (isStatusFailed(item.status)) {
+    return item.failedAt || item.updatedAt || item.createdAt;
+  }
+  if (isStatusPending(item.status)) {
+    return item.initiatedAt || item.createdAt;
+  }
+  return item.confirmedAt || item.sentAt || item.createdAt;
+}
+function getNotificationActivityMs(item) {
+  const ts = getNotificationActivityTimestamp(item);
+  const ms = new Date(ts).getTime();
+  if (Number.isFinite(ms)) return ms;
+  const createdMs = new Date(item.createdAt).getTime();
+  return Number.isFinite(createdMs) ? createdMs : 0;
+}
+function buildPaginationMeta(totalRecords, requestedPage = 1, requestedPageSize = DEFAULT_SMS_REPORT_PAGE_SIZE, maxPageSize = MAX_SMS_REPORT_PAGE_SIZE) {
+  const safeTotal = Math.max(0, Number.isFinite(totalRecords) ? Math.floor(totalRecords) : 0);
+  const parsedPageSize = Number.isFinite(requestedPageSize) ? Math.floor(requestedPageSize) : DEFAULT_SMS_REPORT_PAGE_SIZE;
+  const pageSize = Math.min(maxPageSize, Math.max(1, parsedPageSize));
+  const totalPages = Math.max(1, Math.ceil(safeTotal / pageSize));
+  const parsedPage = Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 1;
+  const page = safeTotal === 0 ? 1 : Math.min(Math.max(1, parsedPage), totalPages);
+  return {
+    page,
+    pageSize,
+    totalRecords: safeTotal,
+    totalPages,
+    hasPreviousPage: page > 1 && safeTotal > 0,
+    hasNextPage: page < totalPages && safeTotal > 0
+  };
+}
 function getAllSmsNotifications(options = {}) {
   initializeSmsStorage();
   let list = Array.from(smsCache.values());
   if (options.search && options.search.trim()) {
     const term = options.search.trim().toLowerCase();
     list = list.filter((item) => {
-      return item.repairNumber?.toLowerCase().includes(term) || item.customerName?.toLowerCase().includes(term) || item.customerPhoneRaw?.toLowerCase().includes(term) || item.customerPhoneNormalized?.includes(term) || item.deviceModel?.toLowerCase().includes(term) || item.senderStaffName?.toLowerCase().includes(term);
+      return item.repairNumber?.toLowerCase().includes(term) || item.customerName?.toLowerCase().includes(term) || item.customerPhoneRaw?.toLowerCase().includes(term) || item.customerPhoneNormalized?.toLowerCase().includes(term) || item.deviceModel?.toLowerCase().includes(term) || item.senderStaffName?.toLowerCase().includes(term);
     });
   }
   if (options.metric && options.metric !== "ALL") {
@@ -3737,7 +3771,11 @@ function getAllSmsNotifications(options = {}) {
     }
   }
   if (!options.metric && options.channel && options.channel !== "ALL") {
-    list = list.filter((item) => item.channel === options.channel);
+    if (options.channel === "SMS_ONLY") {
+      list = list.filter((item) => item.channel !== "WHATSAPP" && !item.messageType?.includes("WHATSAPP"));
+    } else {
+      list = list.filter((item) => item.channel === options.channel);
+    }
   }
   if (options.staffId) {
     list = list.filter((item) => item.senderStaffId === options.staffId);
@@ -3746,45 +3784,64 @@ function getAllSmsNotifications(options = {}) {
     const startMs = options.startDate ? new Date(options.startDate).getTime() : null;
     const endMs = options.endDate ? new Date(options.endDate).getTime() : null;
     list = list.filter((item) => {
-      let ts = item.confirmedAt || item.sentAt || item.createdAt;
-      if (isStatusFailed(item.status)) {
-        ts = item.failedAt || item.updatedAt || item.createdAt;
-      } else if (isStatusPending(item.status)) {
-        ts = item.initiatedAt || item.createdAt;
-      }
-      const recTime = new Date(ts).getTime();
-      if (startMs !== null && recTime < startMs) return false;
-      if (endMs !== null && recTime >= endMs) return false;
+      const recTime = getNotificationActivityMs(item);
+      if (startMs !== null && Number.isFinite(startMs) && recTime < startMs) return false;
+      if (endMs !== null && Number.isFinite(endMs) && recTime >= endMs) return false;
       return true;
     });
   }
+  const dir = options.sortOrder === "asc" ? 1 : -1;
   list.sort((a, b) => {
-    const aTime = new Date(a.confirmedAt || a.sentAt || a.createdAt).getTime();
-    const bTime = new Date(b.confirmedAt || b.sentAt || b.createdAt).getTime();
-    return bTime - aTime;
+    const diff = getNotificationActivityMs(a) - getNotificationActivityMs(b);
+    if (diff !== 0) return diff * dir;
+    const createdDiff = (new Date(a.createdAt).getTime() || 0) - (new Date(b.createdAt).getTime() || 0);
+    if (createdDiff !== 0) return createdDiff * dir;
+    return String(a.id || "").localeCompare(String(b.id || ""));
   });
   const total = list.length;
-  const offset = options.offset || 0;
-  const limit = options.limit || 100;
-  const items = list.slice(offset, offset + limit);
-  return { items, total };
+  const usePageMode = options.page !== void 0 || options.pageSize !== void 0;
+  if (usePageMode) {
+    const cap = options.maxPageSize ?? MAX_SMS_REPORT_PAGE_SIZE;
+    const requestedSize = options.pageSize ?? options.limit ?? DEFAULT_SMS_REPORT_PAGE_SIZE;
+    const pagination2 = buildPaginationMeta(total, options.page ?? 1, requestedSize, cap);
+    const startIndex = (pagination2.page - 1) * pagination2.pageSize;
+    const items2 = list.slice(startIndex, startIndex + pagination2.pageSize);
+    return {
+      items: items2,
+      total,
+      totalRecords: total,
+      page: pagination2.page,
+      pageSize: pagination2.pageSize,
+      totalPages: pagination2.totalPages,
+      pagination: pagination2
+    };
+  }
+  const safeLimit = Math.min(1e3, Math.max(1, options.limit || DEFAULT_SMS_REPORT_PAGE_SIZE));
+  const safeOffset = Math.max(0, options.offset || 0);
+  const derivedPage = Math.floor(safeOffset / safeLimit) + 1;
+  const pagination = buildPaginationMeta(total, derivedPage, safeLimit, 1e3);
+  const items = list.slice(safeOffset, safeOffset + safeLimit);
+  return {
+    items,
+    total,
+    totalRecords: total,
+    page: pagination.page,
+    pageSize: safeLimit,
+    totalPages: pagination.totalPages,
+    pagination
+  };
 }
-function getSmsStatistics(options) {
+function getSmsStatistics(options = {}) {
   initializeSmsStorage();
+  const safeOptions = options && typeof options === "object" ? options : {};
   const allCached = Array.from(smsCache.values());
-  const startMs = options.startDate ? new Date(options.startDate).getTime() : null;
-  const endMs = options.endDate ? new Date(options.endDate).getTime() : null;
+  const startMs = safeOptions.startDate ? new Date(safeOptions.startDate).getTime() : null;
+  const endMs = safeOptions.endDate ? new Date(safeOptions.endDate).getTime() : null;
   const list = allCached.filter((item) => {
     if (startMs === null && endMs === null) return true;
-    let ts = item.confirmedAt || item.sentAt || item.createdAt;
-    if (isStatusFailed(item.status)) {
-      ts = item.failedAt || item.updatedAt || item.createdAt;
-    } else if (isStatusPending(item.status)) {
-      ts = item.initiatedAt || item.createdAt;
-    }
-    const itemMs = new Date(ts).getTime();
-    if (startMs !== null && itemMs < startMs) return false;
-    if (endMs !== null && itemMs >= endMs) return false;
+    const itemMs = getNotificationActivityMs(item);
+    if (startMs !== null && Number.isFinite(startMs) && itemMs < startMs) return false;
+    if (endMs !== null && Number.isFinite(endMs) && itemMs >= endMs) return false;
     return true;
   });
   let totalSmsSent = 0;
@@ -3879,19 +3936,22 @@ function getSmsStatistics(options) {
     }
     if (isFailed) staffMap[staffId].failed++;
     if (isPending) staffMap[staffId].pending++;
-    const dateKey = getNptDateKey(record.confirmedAt || record.sentAt || record.createdAt);
+    const dateKey = getNptDateKey(getNotificationActivityTimestamp(record));
     if (!dailyMap[dateKey]) {
       dailyMap[dateKey] = {
         date: dateKey,
         smsSent: 0,
         whatsappSent: 0,
-        failed: 0
+        failed: 0,
+        totalSent: 0
       };
     }
     if (isWhatsApp && isSent) {
       dailyMap[dateKey].whatsappSent++;
+      dailyMap[dateKey].totalSent++;
     } else if (!isWhatsApp && isSent) {
       dailyMap[dateKey].smsSent++;
+      dailyMap[dateKey].totalSent++;
     }
     if (isFailed) dailyMap[dateKey].failed++;
   }
@@ -3902,10 +3962,89 @@ function getSmsStatistics(options) {
   const totalDelivered = carrierConfirmedDelivered + whatsappDelivered;
   const uniqueCustomersNotified = notifiedCustomerKeys.size;
   const uniqueCustomersNotNotified = Math.max(0, allCustomerKeys.size - uniqueCustomersNotified);
-  const dailyStats = Object.values(dailyMap).sort((a, b) => a.date.localeCompare(b.date));
-  const staffActivity = Object.values(staffMap).sort(
-    (a, b) => b.smsSent + b.whatsappSent - (a.smsSent + a.whatsappSent)
+  const dailyDir = safeOptions.dailyOrder === "desc" ? -1 : 1;
+  const allDailyStats = Object.values(dailyMap).sort((a, b) => a.date.localeCompare(b.date) * dailyDir);
+  const dailySummary = allDailyStats.reduce(
+    (acc, day) => {
+      acc.totalSmsSent += day.smsSent;
+      acc.totalWhatsappSent += day.whatsappSent;
+      acc.totalFailed += day.failed;
+      acc.totalSent += day.totalSent;
+      return acc;
+    },
+    {
+      totalDays: allDailyStats.length,
+      totalSmsSent: 0,
+      totalWhatsappSent: 0,
+      totalFailed: 0,
+      totalSent: 0
+    }
   );
+  let allStaffActivity = Object.values(staffMap).sort((a, b) => {
+    const sentDiff = b.smsSent + b.whatsappSent - (a.smsSent + a.whatsappSent);
+    if (sentDiff !== 0) return sentDiff;
+    const actionsDiff = b.totalActions - a.totalActions;
+    if (actionsDiff !== 0) return actionsDiff;
+    const nameDiff = a.staffName.localeCompare(b.staffName);
+    if (nameDiff !== 0) return nameDiff;
+    return a.staffId.localeCompare(b.staffId);
+  });
+  if (safeOptions.staffSearch && safeOptions.staffSearch.trim()) {
+    const term = safeOptions.staffSearch.trim().toLowerCase();
+    allStaffActivity = allStaffActivity.filter(
+      (s) => s.staffName.toLowerCase().includes(term) || s.staffRole.toLowerCase().includes(term)
+    );
+  }
+  const staffSummary = allStaffActivity.reduce(
+    (acc, s) => {
+      acc.totalSmsSent += s.smsSent;
+      acc.totalWhatsappSent += s.whatsappSent;
+      acc.totalFailed += s.failed;
+      acc.totalPending += s.pending;
+      acc.totalActions += s.totalActions;
+      return acc;
+    },
+    {
+      totalStaff: allStaffActivity.length,
+      totalSmsSent: 0,
+      totalWhatsappSent: 0,
+      totalFailed: 0,
+      totalPending: 0,
+      totalActions: 0
+    }
+  );
+  const paginateStaff = safeOptions.staffPage !== void 0 || safeOptions.staffPageSize !== void 0;
+  const staffPagination = paginateStaff ? buildPaginationMeta(
+    allStaffActivity.length,
+    safeOptions.staffPage ?? 1,
+    safeOptions.staffPageSize ?? DEFAULT_SMS_REPORT_PAGE_SIZE,
+    MAX_SMS_REPORT_PAGE_SIZE
+  ) : buildPaginationMeta(
+    allStaffActivity.length,
+    1,
+    Math.max(1, allStaffActivity.length || DEFAULT_SMS_REPORT_PAGE_SIZE),
+    Math.max(MAX_SMS_REPORT_PAGE_SIZE, allStaffActivity.length || DEFAULT_SMS_REPORT_PAGE_SIZE)
+  );
+  const staffActivity = paginateStaff ? allStaffActivity.slice(
+    (staffPagination.page - 1) * staffPagination.pageSize,
+    staffPagination.page * staffPagination.pageSize
+  ) : allStaffActivity;
+  const paginateDaily = safeOptions.dailyPage !== void 0 || safeOptions.dailyPageSize !== void 0;
+  const dailyPagination = paginateDaily ? buildPaginationMeta(
+    allDailyStats.length,
+    safeOptions.dailyPage ?? 1,
+    safeOptions.dailyPageSize ?? DEFAULT_SMS_REPORT_PAGE_SIZE,
+    MAX_SMS_REPORT_PAGE_SIZE
+  ) : buildPaginationMeta(
+    allDailyStats.length,
+    1,
+    Math.max(1, allDailyStats.length || DEFAULT_SMS_REPORT_PAGE_SIZE),
+    Math.max(MAX_SMS_REPORT_PAGE_SIZE, allDailyStats.length || DEFAULT_SMS_REPORT_PAGE_SIZE)
+  );
+  const dailyStats = paginateDaily ? allDailyStats.slice(
+    (dailyPagination.page - 1) * dailyPagination.pageSize,
+    dailyPagination.page * dailyPagination.pageSize
+  ) : allDailyStats;
   return {
     totalSmsSent,
     smsChannelTotal: totalSms,
@@ -3929,7 +4068,11 @@ function getSmsStatistics(options) {
     uniqueCustomersNotified,
     uniqueCustomersNotNotified,
     staffActivity,
-    dailyStats
+    staffPagination,
+    staffSummary,
+    dailyStats,
+    dailyPagination,
+    dailySummary
   };
 }
 function buildRepairSmsSummary(repairIdOrNumber, history) {
@@ -19733,12 +19876,14 @@ var FALLBACK_HTML_TEMPLATE = `<!doctype html>
   </body>
 </html>`;
 function getHtmlTemplate() {
-  try {
-    const prodPath = path10.join(process.cwd(), "dist", "index.html");
-    if (fs10.existsSync(prodPath)) {
-      return fs10.readFileSync(prodPath, "utf8");
+  if (process.env.NODE_ENV === "production") {
+    try {
+      const prodPath = path10.join(process.cwd(), "dist", "index.html");
+      if (fs10.existsSync(prodPath)) {
+        return fs10.readFileSync(prodPath, "utf8");
+      }
+    } catch (_) {
     }
-  } catch (_) {
   }
   try {
     const devPath = path10.join(process.cwd(), "index.html");
@@ -19748,6 +19893,20 @@ function getHtmlTemplate() {
   } catch (_) {
   }
   return FALLBACK_HTML_TEMPLATE;
+}
+async function sendSeoHtml(req, res, statusCode, html) {
+  let output = html;
+  if (process.env.NODE_ENV !== "production") {
+    const vite = req.app?.get?.("vite");
+    if (vite && typeof vite.transformIndexHtml === "function") {
+      try {
+        output = await vite.transformIndexHtml(req.originalUrl || req.url, output);
+      } catch (e) {
+        console.warn("[SEO VITE TRANSFORM WARN]", e);
+      }
+    }
+  }
+  return res.status(statusCode).send(output);
 }
 function injectSeoIntoTemplate(template, options) {
   const { title, description, canonicalUrl, noindex = false, jsonLd, bodyHtml } = options;
@@ -20017,7 +20176,7 @@ router22.get("/services", async (req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("X-Robots-Tag", "index, follow, max-snippet:-1, max-image-preview:large");
     res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
-    return res.status(200).send(html);
+    return await sendSeoHtml(req, res, 200, html);
   } catch (err) {
     console.error("[SEO /services ERROR]", err);
     return res.status(503).send("Authoritative repair service directory is temporarily unavailable.");
@@ -20067,7 +20226,7 @@ router22.get("/services/:slug", async (req, res) => {
       });
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("X-Robots-Tag", "noindex, nofollow");
-      return res.status(404).send(notFoundHtml);
+      return await sendSeoHtml(req, res, 404, notFoundHtml);
     }
     const title = getServiceSeoTitle(service);
     const description = getServiceSeoDescription(service);
@@ -20145,13 +20304,13 @@ router22.get("/services/:slug", async (req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("X-Robots-Tag", "index, follow, max-snippet:-1, max-image-preview:large");
     res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
-    return res.status(200).send(html);
+    return await sendSeoHtml(req, res, 200, html);
   } catch (err) {
     console.error(`[SEO /services/${reqSlug} ERROR]`, err);
     return res.status(503).send("Authoritative repair service details are temporarily unavailable.");
   }
 });
-router22.get("/about", (req, res) => {
+router22.get("/about", async (req, res) => {
   try {
     const seoConfig = STATIC_PAGES_SEO["/about"];
     const template = getHtmlTemplate();
@@ -20178,13 +20337,13 @@ router22.get("/about", (req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("X-Robots-Tag", "index, follow, max-snippet:-1, max-image-preview:large");
     res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
-    return res.status(200).send(html);
+    return await sendSeoHtml(req, res, 200, html);
   } catch (err) {
     console.error("[SEO /about ERROR]", err);
     return res.status(500).send("Unable to render page");
   }
 });
-router22.get("/contact", (req, res) => {
+router22.get("/contact", async (req, res) => {
   try {
     const seoConfig = STATIC_PAGES_SEO["/contact"];
     const template = getHtmlTemplate();
@@ -20215,13 +20374,13 @@ router22.get("/contact", (req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("X-Robots-Tag", "index, follow, max-snippet:-1, max-image-preview:large");
     res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
-    return res.status(200).send(html);
+    return await sendSeoHtml(req, res, 200, html);
   } catch (err) {
     console.error("[SEO /contact ERROR]", err);
     return res.status(500).send("Unable to render page");
   }
 });
-router22.get("/track", (req, res) => {
+router22.get("/track", async (req, res) => {
   try {
     const seoConfig = STATIC_PAGES_SEO["/track"];
     const template = getHtmlTemplate();
@@ -20262,7 +20421,7 @@ router22.get("/track", (req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("X-Robots-Tag", hasCustomerQuery ? "noindex, nofollow" : "index, follow, max-snippet:-1, max-image-preview:large");
     res.setHeader("Cache-Control", hasCustomerQuery ? "no-store, max-age=0" : "public, max-age=3600, s-maxage=3600");
-    return res.status(200).send(html);
+    return await sendSeoHtml(req, res, 200, html);
   } catch (err) {
     console.error("[SEO /track ERROR]", err);
     return res.status(500).send("Unable to render tracking page");
@@ -20282,32 +20441,68 @@ function isRepairedStatusEligible2(status) {
   const s = status.toUpperCase().trim();
   return ["REPAIRED", "READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY"].includes(s);
 }
+function resolveSmsDateBounds(filterPreset, startDate, endDate) {
+  let computedStartDate = startDate;
+  let computedEndDate = endDate;
+  if (filterPreset && filterPreset !== "ALL") {
+    const validPresets = ["TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"];
+    if (validPresets.includes(filterPreset)) {
+      const bounds = getNptIsoBoundsForPreset(filterPreset, startDate, endDate);
+      computedStartDate = bounds.startIso || void 0;
+      computedEndDate = bounds.endIso || void 0;
+    } else if (filterPreset === "LAST_7_DAYS") {
+      const now = /* @__PURE__ */ new Date();
+      computedStartDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1e3).toISOString();
+      computedEndDate = void 0;
+    } else if (filterPreset === "LAST_30_DAYS") {
+      const now = /* @__PURE__ */ new Date();
+      computedStartDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1e3).toISOString();
+      computedEndDate = void 0;
+    }
+  } else if (filterPreset === "ALL") {
+    computedStartDate = void 0;
+    computedEndDate = void 0;
+  }
+  return { startDate: computedStartDate, endDate: computedEndDate };
+}
+function parsePositiveInt(val, fallback) {
+  if (!val) return fallback;
+  const n = parseInt(val, 10);
+  return Number.isFinite(n) && n >= 1 ? n : fallback;
+}
 router23.get("/stats", authenticate, authorize(SMS_REPORT_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
-    const { startDate, endDate, filterPreset } = req.query;
-    let computedStartDate = startDate;
-    let computedEndDate = endDate;
-    if (filterPreset && filterPreset !== "ALL") {
-      const validPresets = ["TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"];
-      if (validPresets.includes(filterPreset)) {
-        const bounds = getNptIsoBoundsForPreset(filterPreset, startDate, endDate);
-        computedStartDate = bounds.startIso || void 0;
-        computedEndDate = bounds.endIso || void 0;
-      } else if (filterPreset === "LAST_7_DAYS") {
-        const now = /* @__PURE__ */ new Date();
-        computedStartDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1e3).toISOString();
-      } else if (filterPreset === "LAST_30_DAYS") {
-        const now = /* @__PURE__ */ new Date();
-        computedStartDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1e3).toISOString();
-      }
-    } else if (filterPreset === "ALL") {
-      computedStartDate = void 0;
-      computedEndDate = void 0;
-    }
+    const {
+      startDate,
+      endDate,
+      filterPreset,
+      staffPage,
+      staffPageSize,
+      staffSearch,
+      dailyPage,
+      dailyPageSize,
+      dailyOrder
+    } = req.query;
+    const { startDate: computedStartDate, endDate: computedEndDate } = resolveSmsDateBounds(
+      filterPreset,
+      startDate,
+      endDate
+    );
+    const parsedStaffPage = parsePositiveInt(staffPage, 1);
+    const parsedStaffPageSize = Math.min(20, parsePositiveInt(staffPageSize, 20));
+    const parsedDailyPage = parsePositiveInt(dailyPage, 1);
+    const parsedDailyPageSize = Math.min(20, parsePositiveInt(dailyPageSize, 20));
+    const parsedDailyOrder = dailyOrder === "desc" ? "desc" : "asc";
     const stats = getSmsStatistics({
       startDate: computedStartDate,
-      endDate: computedEndDate
+      endDate: computedEndDate,
+      staffPage: parsedStaffPage,
+      staffPageSize: parsedStaffPageSize,
+      staffSearch: staffSearch?.trim() || void 0,
+      dailyPage: parsedDailyPage,
+      dailyPageSize: parsedDailyPageSize,
+      dailyOrder: parsedDailyOrder
     });
     return res.json({
       success: true,
@@ -20326,26 +20521,27 @@ router23.get("/stats", authenticate, authorize(SMS_REPORT_ROLES), async (req, re
 router23.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
-    const { search, status, channel, staffId, metric, filterPreset, startDate, endDate, limit, offset } = req.query;
-    let computedStartDate = startDate;
-    let computedEndDate = endDate;
-    if (filterPreset && filterPreset !== "ALL") {
-      const validPresets = ["TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"];
-      if (validPresets.includes(filterPreset)) {
-        const bounds = getNptIsoBoundsForPreset(filterPreset, startDate, endDate);
-        computedStartDate = bounds.startIso || void 0;
-        computedEndDate = bounds.endIso || void 0;
-      } else if (filterPreset === "LAST_7_DAYS") {
-        const now = /* @__PURE__ */ new Date();
-        computedStartDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1e3).toISOString();
-      } else if (filterPreset === "LAST_30_DAYS") {
-        const now = /* @__PURE__ */ new Date();
-        computedStartDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1e3).toISOString();
-      }
-    } else if (filterPreset === "ALL") {
-      computedStartDate = void 0;
-      computedEndDate = void 0;
-    }
+    const {
+      search,
+      status,
+      channel,
+      staffId,
+      metric,
+      filterPreset,
+      startDate,
+      endDate,
+      limit,
+      offset,
+      page,
+      pageSize,
+      sortOrder
+    } = req.query;
+    const { startDate: computedStartDate, endDate: computedEndDate } = resolveSmsDateBounds(
+      filterPreset,
+      startDate,
+      endDate
+    );
+    const hasPageParams = page !== void 0 || pageSize !== void 0;
     const result = getAllSmsNotifications({
       search,
       status,
@@ -20354,8 +20550,12 @@ router23.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (r
       metric,
       startDate: computedStartDate,
       endDate: computedEndDate,
-      limit: limit ? parseInt(limit, 10) : 50,
-      offset: offset ? parseInt(offset, 10) : 0
+      page: hasPageParams ? parsePositiveInt(page, 1) : void 0,
+      pageSize: hasPageParams ? Math.min(20, parsePositiveInt(pageSize, 20)) : void 0,
+      maxPageSize: 20,
+      limit: !hasPageParams && limit ? parsePositiveInt(limit, 50) : void 0,
+      offset: !hasPageParams && offset ? Math.max(0, parseInt(offset, 10) || 0) : void 0,
+      sortOrder: sortOrder === "asc" ? "asc" : "desc"
     });
     return res.json({
       success: true,
@@ -20370,6 +20570,36 @@ router23.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (r
   } catch (err) {
     console.error("[GET /api/sms/notifications ERROR]", err);
     return res.status(500).json({ error: "Failed to retrieve SMS notifications." });
+  }
+});
+router23.get("/notifications/export", authenticate, authorize(SMS_REPORT_ROLES), async (req, res) => {
+  try {
+    await ensureSmsStorageSynced();
+    const { search, status, channel, staffId, metric, filterPreset, startDate, endDate } = req.query;
+    const { startDate: computedStartDate, endDate: computedEndDate } = resolveSmsDateBounds(
+      filterPreset,
+      startDate,
+      endDate
+    );
+    const result = getAllSmsNotifications({
+      search,
+      status,
+      channel,
+      staffId,
+      metric,
+      startDate: computedStartDate,
+      endDate: computedEndDate,
+      limit: 1e3,
+      offset: 0
+    });
+    return res.json({
+      success: true,
+      items: result.items,
+      total: result.total
+    });
+  } catch (err) {
+    console.error("[GET /api/sms/notifications/export ERROR]", err);
+    return res.status(500).json({ error: "Failed to export SMS notifications." });
   }
 });
 router23.get("/pending-confirmations", authenticate, authorize(SMS_VIEW_ROLES), async (_req, res) => {

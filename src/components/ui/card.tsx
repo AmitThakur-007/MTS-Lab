@@ -9,7 +9,7 @@ function Card({
 }: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
   const hasDarkBg = className?.includes('dark:bg-');
   const hasBgWhite = className?.includes('bg-white') || className?.includes('bg-slate-50') || className?.includes('bg-gray-50') || className?.includes('bg-slate-100') || className?.includes('bg-gray-100');
-  const hasLightBorder = className?.includes('border-slate-200') || className?.includes('border-gray-200') || className?.includes('border-slate-100') || className?.includes('border-gray-100');
+  const hasLightBorder = className?.includes('border-slate-200') || className?.includes('border-slate-300') || className?.includes('border-gray-200') || className?.includes('border-slate-100') || className?.includes('border-gray-100');
   const hasDarkBorder = className?.includes('dark:border-');
   const hasDarkText = className?.includes('dark:text-');
   const hasDarkSlateText = className?.includes('text-slate-900') || className?.includes('text-slate-800') || className?.includes('text-gray-900') || className?.includes('text-gray-800') || className?.includes('text-black');
@@ -19,7 +19,7 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card flex flex-col gap-4 overflow-hidden rounded-xl bg-card py-4 text-sm text-card-foreground ring-1 ring-foreground/10 has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        "group/card flex flex-col gap-4 overflow-hidden rounded-xl border border-border bg-card py-4 text-sm text-card-foreground has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
         className,
         hasBgWhite && !hasDarkBg && "dark:bg-slate-900",
         hasLightBorder && !hasDarkBorder && "dark:border-slate-800",
