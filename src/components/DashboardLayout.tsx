@@ -63,7 +63,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { api } from '@/services/api';
 import { format } from 'date-fns';
-import { useRealtimeSync } from '@/services/realtime';
+import { NavCountBadge } from '@/components/common/NavCountBadge';
+import { useNavigationBadges, resolveBadgeCountForNavItem } from '@/hooks/useNavigationBadges';
 import { useAppTheme } from '@/context/ThemeContext';
 import { SidebarProvider, useDashboardSidebar } from '@/context/SidebarContext';
 import {
@@ -92,11 +93,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   const { isSidebarOpen, setIsSidebarOpen, isCollapsed, toggleSidebarCollapse } = useDashboardSidebar();
 
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [pendingAccessCount, setPendingAccessCount] = useState(0);
-  const [pendingAttendanceCount, setPendingAttendanceCount] = useState(0);
-  const [pendingTransferCount, setPendingTransferCount] = useState(0);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const navigate = useNavigate();
@@ -107,77 +103,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const isSuperAdmin = isSuperAdminRole(user?.role);
   const isManagerRole = normalizedRole === 'MANAGER';
 
-  const fetchNotifications = async () => {
-    try {
-      const data = await api.get('/notifications');
-      const list = Array.isArray(data) ? data : (data?.notifications || []);
-      const count = typeof data?.unreadCount === 'number' 
-        ? data.unreadCount 
-        : list.filter((n: any) => !n.isRead && !n.read).length;
-      setNotifications(list);
-      setUnreadCount(count);
-    } catch (err) {
-      setNotifications([]);
-      setUnreadCount(0);
-    }
-  };
-
-  const fetchPendingAccessCount = async () => {
-    if (!isSuperAdmin) return;
-    try {
-      const data: any = await api.get('/access-requests');
-      const list = Array.isArray(data) ? data : (data?.requests || []);
-      const count = list.filter((r: any) => r.status === 'PENDING').length;
-      setPendingAccessCount(count);
-    } catch (err) {
-      // silently ignore
-    }
-  };
-
-  const fetchPendingAttendance = async () => {
-    if (!user) return;
-    try {
-      const data: any = await api.get('/attendance/pending-requests');
-      const list = Array.isArray(data) ? data : (data?.pendingRequests || data?.requests || []);
-      setPendingAttendanceCount(list.length);
-    } catch {
-      // ignore
-    }
-  };
-
-  const fetchPendingTransferCount = async () => {
-    const isManagementRole = checkManagementRole(user?.role);
-    if (!isTechnicianRole && !isManagementRole) return;
-    try {
-      if (isTechnicianRole) {
-        const data: any = await api.get('/repair-transfers/my-requests');
-        setPendingTransferCount(typeof data?.pendingIncomingCount === 'number' ? data.pendingIncomingCount : 0);
-      } else if (isManagementRole) {
-        const data: any = await api.get('/technician-manager/transfers?status=PENDING');
-        setPendingTransferCount(typeof data?.pendingCount === 'number' ? data.pendingCount : 0);
-      }
-    } catch {
-      setPendingTransferCount(0);
-    }
-  };
-
-  useEffect(() => {
-    fetchNotifications();
-    fetchPendingAccessCount();
-    fetchPendingAttendance();
-    fetchPendingTransferCount();
-  }, [normalizedRole, isTechnicianRole, isSuperAdmin]);
-
-  // Real-time synchronization across devices for notifications, access requests, attendance and transfers
-  useRealtimeSync(
-    ['notification', 'accessRequest', 'repair', 'user', 'attendance', 'repair_transfer'],
-    () => {
-      fetchNotifications();
-      fetchPendingAccessCount();
-      fetchPendingAttendance();
-      fetchPendingTransferCount();
-    }
-  );
+  // Centralized real-time badge counts (backed by /api/dashboard/nav-badges, /notifications, /repair-transfers/my-requests, /attendance/pending-requests, /access-requests)
+  const {
+    counts: badgeCounts,
+    notifications,
+    unreadCount,
+    pendingTransferCount,
+    markAllNotificationsRead,
+    markNotificationRead,
+  } = useNavigationBadges(user);
 
   // Desktop keyboard shortcut listener (Ctrl+[ / Cmd+[ / Ctrl+B / Cmd+B) & Mobile Escape key close
   useEffect(() => {
@@ -215,9 +149,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   const handleMarkAllRead = async () => {
     try {
-      await api.post('/notifications/mark-all-read', {});
-      setNotifications(prev => (Array.isArray(prev) ? prev.map(n => ({ ...n, isRead: true, read: true })) : []));
-      setUnreadCount(0);
+      await markAllNotificationsRead();
     } catch (err) {
       console.error(err);
     }
@@ -235,9 +167,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     const isUnread = !item.isRead && !item.read;
     if (isUnread) {
       try {
-        await api.post(`/notifications/${item.id}/read`, {});
-        setNotifications(prev => (Array.isArray(prev) ? prev.map(n => n.id === item.id ? { ...n, isRead: true, read: true } : n) : []));
-        setUnreadCount(prev => Math.max(0, prev - 1));
+        await markNotificationRead(item.id);
       } catch (err) {
         console.error(err);
       }
@@ -628,15 +558,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             ) : null}
 
             {navItems.map((item: any) => {
-              const hasAlert = (item.name === 'Access Requests' && pendingAccessCount > 0) ||
-                (item.name === 'Attendance' && pendingAttendanceCount > 0) ||
-                (item.name === 'Transfers' && pendingTransferCount > 0) ||
-                (item.name === 'Technician Manager' && pendingTransferCount > 0);
-              const alertCount = item.name === 'Access Requests'
-                ? pendingAccessCount
-                : (item.name === 'Transfers' || item.name === 'Technician Manager')
-                ? pendingTransferCount
-                : pendingAttendanceCount;
+              const alertCount = resolveBadgeCountForNavItem(item.name, badgeCounts, normalizedRole);
+              const badgeTone = item.name === 'Transfers' ? 'amber' : 'crimson';
               const active = isLinkActive(item);
               const tooltipLabel = getFeatureTooltip(item);
 
@@ -660,14 +583,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                               aria-label={tooltipLabel}
                             >
                               <item.icon className="h-5 w-5 shrink-0 transition-transform group-hover:scale-110" />
-                              {hasAlert && (
-                                <span className={cn(
-                                  "absolute -top-1 -right-1 flex items-center justify-center min-w-[18px] h-4.5 px-1 text-[9px] font-black rounded-full shadow-xs animate-pulse",
-                                  item.name === 'Transfers' ? "bg-amber-500 text-slate-950" : "bg-rose-500 text-white"
-                                )}>
-                                  {alertCount}
-                                </span>
-                              )}
+                              <NavCountBadge count={alertCount} variant="collapsed" tone={badgeTone} />
                             </NavLink>
                           }
                         />
@@ -678,14 +594,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                         >
                           <div className="flex items-center gap-2">
                             <span>{tooltipLabel}</span>
-                            {hasAlert && (
-                              <span className={cn(
-                                "px-1.5 py-0.2 rounded-full text-[9px] font-black",
-                                item.name === 'Transfers' ? "bg-amber-500 text-slate-950" : "bg-rose-500 text-white"
-                              )}>
-                                {alertCount}
-                              </span>
-                            )}
+                            <NavCountBadge count={alertCount} variant="tooltip" tone={badgeTone} />
                           </div>
                         </TooltipContent>
                       </Tooltip>
@@ -707,14 +616,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           <item.icon className="h-4 w-4 shrink-0" />
                           <span className="truncate">{item.name}</span>
                         </span>
-                        {hasAlert && (
-                          <span className={cn(
-                            "flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-black rounded-full shadow-xs animate-pulse shrink-0",
-                            item.name === 'Transfers' ? "bg-amber-500 text-slate-950" : "bg-rose-500 text-white"
-                          )}>
-                            {alertCount}
-                          </span>
-                        )}
+                        <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
                       </NavLink>
                     </div>
                   </div>
@@ -738,14 +640,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     <item.icon className="h-4 w-4 shrink-0 transition-transform group-hover:scale-105" />
                     <span className="truncate">{item.name}</span>
                   </span>
-                  {hasAlert && (
-                    <span className={cn(
-                      "flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-black rounded-full shadow-xs animate-pulse shrink-0",
-                      item.name === 'Transfers' ? "bg-amber-500 text-slate-950" : "bg-rose-500 text-white"
-                    )}>
-                      {alertCount}
-                    </span>
-                  )}
+                  <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
                   {item.path.includes('new') && (
                     <Plus className="h-4 w-4 opacity-40 shrink-0" />
                   )}
@@ -1068,11 +963,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 active:bg-slate-200 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0"
               >
                 <Bell className="h-4 w-4 text-slate-700 dark:text-slate-300 shrink-0" />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-rose-600 text-white rounded-full border-2 border-white dark:border-slate-900 shadow-xs flex items-center justify-center text-[9px] font-black leading-none">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
+                <NavCountBadge count={unreadCount} variant="bell" maxDisplay={99} />
               </DropdownMenuTrigger>
               
               <DropdownMenuContent 

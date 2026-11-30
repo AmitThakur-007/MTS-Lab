@@ -316,13 +316,51 @@ function invalidateMatchingCache(pattern?: string | RegExp) {
   }
 }
 
+const BADGE_AFFECTING_PREFIXES = [
+  '/notifications',
+  '/access-requests',
+  '/security',
+  '/attendance',
+  '/repair-transfers',
+  '/technician-manager',
+  '/repairs',
+  '/repair',
+  '/users',
+  '/staff',
+  '/admin',
+];
+
+function emitBadgeRefresh(endpoint: string) {
+  if (typeof window === 'undefined') return;
+  const lower = endpoint.toLowerCase();
+  if (BADGE_AFFECTING_PREFIXES.some((prefix) => lower.includes(prefix))) {
+    window.dispatchEvent(new CustomEvent('mts-badges-refresh', { detail: { endpoint } }));
+  }
+}
+
 function autoInvalidateForMutation(endpoint: string) {
   const lower = endpoint.toLowerCase();
-  if (lower.includes('/repairs') || lower.includes('/repair')) {
+  if (lower.includes('/repair-transfers') || lower.includes('/technician-manager')) {
+    invalidateMatchingCache('/repair-transfers');
+    invalidateMatchingCache('/technician-manager');
     invalidateMatchingCache('/repairs');
     invalidateMatchingCache('/repair');
     invalidateMatchingCache('/dashboard');
+  } else if (lower.includes('/repairs') || lower.includes('/repair')) {
+    invalidateMatchingCache('/repairs');
+    invalidateMatchingCache('/repair');
+    invalidateMatchingCache('/technician-manager');
+    invalidateMatchingCache('/repair-transfers');
+    invalidateMatchingCache('/dashboard');
     invalidateMatchingCache('/customers');
+  } else if (lower.includes('/access-requests') || lower.includes('/security')) {
+    invalidateMatchingCache('/access-requests');
+    invalidateMatchingCache('/security');
+    invalidateMatchingCache('/users');
+    invalidateMatchingCache('/dashboard');
+  } else if (lower.includes('/notifications')) {
+    invalidateMatchingCache('/notifications');
+    invalidateMatchingCache('/dashboard');
   } else if (lower.includes('/customer')) {
     invalidateMatchingCache('/customers');
     invalidateMatchingCache('/customer');
@@ -341,10 +379,14 @@ function autoInvalidateForMutation(endpoint: string) {
     invalidateMatchingCache('/users');
     invalidateMatchingCache('/staff');
     invalidateMatchingCache('/admin');
+    invalidateMatchingCache('/security');
+    invalidateMatchingCache('/attendance');
     invalidateMatchingCache('/dashboard');
   } else {
     invalidateMatchingCache('/dashboard');
   }
+
+  emitBadgeRefresh(endpoint);
 }
 
 export const api = {

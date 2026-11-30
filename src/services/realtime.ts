@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { api } from '@/services/api';
 
 export interface RealtimeEvent {
   entity: string;
@@ -77,7 +78,9 @@ class RealtimeService {
         'TechnicianNote', 'techniciannote',
         'RepairLog', 'repairlog',
         'Notification', 'notification',
+        'Attendance', 'attendance',
         'AttendanceRecord', 'attendancerecord',
+        'User', 'user',
         'InventoryItem', 'inventoryitem',
         'RepairTransferRequest', 'repairtransferrequest',
         'AccessRequest', 'accessrequest',
@@ -163,6 +166,8 @@ class RealtimeService {
       aliases.push('repairdamage', 'repairrelateddamage', 'repair_damage', 'repair-damage', 'damage');
     } else if (normalized.startsWith('repairprice') || normalized.startsWith('repair_price')) {
       aliases.push('repairprice', 'repairprices', 'repair_price', 'price', 'prices');
+    } else if (normalized.startsWith('repairtransfer')) {
+      aliases.push('repairtransfer', 'repairtransferrequest', 'repair_transfer', 'repair', 'repairs');
     } else if (normalized.startsWith('repair')) {
       aliases.push('repair', 'repairs', 'repairlog', 'techniciannote');
     } else if (normalized === 'user' || normalized === 'users' || normalized === 'staff') {
@@ -263,12 +268,29 @@ class RealtimeService {
       this.lastEventTimestamp = Math.max(this.lastEventTimestamp, event.timestamp);
     }
 
-    // Invalidate API query cache for this entity
+    // Synchronously invalidate matching API query caches before notifying listeners
     try {
-      import('@/services/api').then(({ api }) => {
-        api.invalidate(incomingRaw);
-        api.invalidate('/dashboard');
-      }).catch(() => {});
+      api.invalidate(incomingRaw);
+      api.invalidate('/dashboard');
+      if (incomingNormalized.startsWith('repairtransfer')) {
+        api.invalidate('/repair-transfers');
+        api.invalidate('/technician-manager');
+        api.invalidate('/repairs');
+      } else if (incomingNormalized.startsWith('repair')) {
+        api.invalidate('/repairs');
+        api.invalidate('/technician-manager');
+      } else if (incomingNormalized.startsWith('accessrequest')) {
+        api.invalidate('/access-requests');
+        api.invalidate('/security');
+      } else if (incomingNormalized.startsWith('attendance')) {
+        api.invalidate('/attendance');
+      } else if (incomingNormalized.startsWith('notification')) {
+        api.invalidate('/notifications');
+      } else if (incomingNormalized === 'user' || incomingNormalized === 'users' || incomingNormalized === 'staff') {
+        api.invalidate('/users');
+        api.invalidate('/security');
+        api.invalidate('/attendance');
+      }
     } catch (_) {}
 
     if (typeof window !== 'undefined') {

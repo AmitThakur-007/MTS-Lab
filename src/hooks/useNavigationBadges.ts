@@ -1,0 +1,253 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { api } from '@/services/api';
+import { useRealtimeSync } from '@/services/realtime';
+import { normalizeBadgeCount } from '@/components/common/NavCountBadge';
+import {
+  normalizeRole,
+  isTechnicianRole as checkTechnicianRole,
+  isManagementRole as checkManagementRole,
+  hasAnyRole,
+} from '@/lib/roles';
+
+export interface NavigationBadgeCounts {
+  unreadNotifications: number;
+  attendance: number;
+  transfers: number;
+  technicianManager: number;
+  securitySurveillance: number;
+}
+
+export type BadgeSyncStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+const ZERO_BADGE_COUNTS: NavigationBadgeCounts = {
+  unreadNotifications: 0,
+  attendance: 0,
+  transfers: 0,
+  technicianManager: 0,
+  securitySurveillance: 0,
+};
+
+const ATTENDANCE_NAV_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'MANAGER',
+  'RECEPTIONIST',
+  'ACCOUNTANT',
+  'HEAD_TECHNICIAN',
+  'LEAD_TECHNICIAN',
+  'TECHNICIAN',
+  'TECHNICAL_ASSISTANT',
+];
+
+function safePositiveOrZero(value: unknown): number {
+  return normalizeBadgeCount(value) ?? 0;
+}
+
+/**
+ * Resolves the authoritative badge count for a given navigation item and user role.
+ */
+export function resolveBadgeCountForNavItem(
+  itemName: string,
+  counts: NavigationBadgeCounts,
+  role?: string | null
+): number {
+  const normalized = normalizeRole(role);
+  switch (itemName) {
+    case 'Security & Surveillance':
+    case 'Access Requests':
+      return hasAnyRole(normalized, ['SUPER_ADMIN', 'ADMIN'])
+        ? safePositiveOrZero(counts.securitySurveillance)
+        : 0;
+    case 'Attendance':
+      return hasAnyRole(normalized, ATTENDANCE_NAV_ROLES)
+        ? safePositiveOrZero(counts.attendance)
+        : 0;
+    case 'Transfers':
+      return checkTechnicianRole(normalized)
+        ? safePositiveOrZero(counts.transfers)
+        : 0;
+    case 'Technician Manager':
+      return checkManagementRole(normalized)
+        ? safePositiveOrZero(counts.technicianManager)
+        : 0;
+    default:
+      return 0;
+  }
+}
+
+export interface UseNavigationBadgesUser {
+  id?: string | null;
+  role?: string | null;
+}
+
+const BADGE_REALTIME_ENTITIES = [
+  'notification',
+  'accessRequest',
+  'repair',
+  'user',
+  'attendance',
+  'repair_transfer',
+];
+
+export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
+  const normalizedRole = normalizeRole(user?.role);
+  const userId = user?.id || null;
+  const userKey = userId ? `${userId}:${normalizedRole}` : '';
+
+  const [counts, setCounts] = useState<NavigationBadgeCounts>(ZERO_BADGE_COUNTS);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [status, setStatus] = useState<BadgeSyncStatus>('idle');
+
+  const requestSeqRef = useRef(0);
+  const activeUserKeyRef = useRef(userKey);
+  const hasValidatedCountsRef = useRef(false);
+  const localRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Clear counts immediately when user changes or logs out to prevent cross-session leakage
+  useEffect(() => {
+    activeUserKeyRef.current = userKey;
+    requestSeqRef.current += 1;
+    hasValidatedCountsRef.current = false;
+    setCounts(ZERO_BADGE_COUNTS);
+    setNotifications([]);
+    setStatus(userKey ? 'loading' : 'idle');
+  }, [userKey]);
+
+  const refreshBadges = useCallback(async () => {
+    if (!userId) {
+      setCounts(ZERO_BADGE_COUNTS);
+      setNotifications([]);
+      setStatus('idle');
+      return;
+    }
+
+    const expectedUserKey = `${userId}:${normalizedRole}`;
+    const seq = ++requestSeqRef.current;
+
+    if (!hasValidatedCountsRef.current) {
+      setStatus('loading');
+    }
+
+    const [badgesRes, notifRes] = await Promise.allSettled([
+      api.get<Partial<NavigationBadgeCounts>>('/dashboard/nav-badges', {
+        forceFresh: true,
+        ttl: 0,
+      }),
+      api.get<any>('/notifications', {
+        forceFresh: true,
+        ttl: 0,
+      }),
+    ]);
+
+    // Ignore stale responses from previous requests or previous user sessions
+    if (seq !== requestSeqRef.current || activeUserKeyRef.current !== expectedUserKey) {
+      return;
+    }
+
+    if (notifRes.status === 'fulfilled') {
+      const rawNotifs = notifRes.value;
+      const list = Array.isArray(rawNotifs)
+        ? rawNotifs
+        : Array.isArray(rawNotifs?.notifications)
+        ? rawNotifs.notifications
+        : [];
+      setNotifications(list);
+    }
+
+    if (badgesRes.status === 'fulfilled' && badgesRes.value && typeof badgesRes.value === 'object') {
+      const payload = badgesRes.value;
+      hasValidatedCountsRef.current = true;
+      setCounts({
+        unreadNotifications: safePositiveOrZero(payload.unreadNotifications),
+        attendance: safePositiveOrZero(payload.attendance),
+        transfers: safePositiveOrZero(payload.transfers),
+        technicianManager: safePositiveOrZero(payload.technicianManager),
+        securitySurveillance: safePositiveOrZero(payload.securitySurveillance),
+      });
+      setStatus('ready');
+    } else {
+      // Preserve last validated counts on transient network failure instead of resetting to 0
+      setStatus((prev) => (hasValidatedCountsRef.current ? prev : 'error'));
+    }
+  }, [userId, normalizedRole]);
+
+  // Initial fetch on mount or user change
+  useEffect(() => {
+    if (!userKey) return;
+    refreshBadges();
+  }, [userKey, refreshBadges]);
+
+  // Real-time cross-device synchronization via Supabase Realtime
+  useRealtimeSync(BADGE_REALTIME_ENTITIES, () => {
+    refreshBadges();
+  }, { enabled: Boolean(userId) });
+
+  // Instant refresh on same-client mutations (mark read, approve, reject, assign, transfer, etc.)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !userId) return;
+
+    const handleLocalRefresh = () => {
+      if (localRefreshTimerRef.current) {
+        clearTimeout(localRefreshTimerRef.current);
+      }
+      localRefreshTimerRef.current = setTimeout(() => {
+        refreshBadges();
+      }, 100);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshBadges();
+      }
+    };
+
+    window.addEventListener('mts-badges-refresh', handleLocalRefresh);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.removeEventListener('mts-badges-refresh', handleLocalRefresh);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (localRefreshTimerRef.current) {
+        clearTimeout(localRefreshTimerRef.current);
+      }
+    };
+  }, [userId, refreshBadges]);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    await api.post('/notifications/mark-all-read', {});
+    setNotifications((prev) =>
+      Array.isArray(prev) ? prev.map((n) => ({ ...n, isRead: true, read: true })) : []
+    );
+    setCounts((prev) => ({ ...prev, unreadNotifications: 0 }));
+  }, []);
+
+  const markNotificationRead = useCallback(async (notificationId: string) => {
+    await api.post(`/notifications/${notificationId}/read`, {});
+    setNotifications((prev) =>
+      Array.isArray(prev)
+        ? prev.map((n) => (n.id === notificationId ? { ...n, isRead: true, read: true } : n))
+        : []
+    );
+    setCounts((prev) => ({
+      ...prev,
+      unreadNotifications: Math.max(0, prev.unreadNotifications - 1),
+    }));
+  }, []);
+
+  return {
+    counts,
+    notifications,
+    status,
+    unreadCount: counts.unreadNotifications,
+    pendingAccessCount: counts.securitySurveillance,
+    pendingAttendanceCount: counts.attendance,
+    pendingTransferCount: checkTechnicianRole(normalizedRole)
+      ? counts.transfers
+      : checkManagementRole(normalizedRole)
+      ? counts.technicianManager
+      : 0,
+    refreshBadges,
+    markAllNotificationsRead,
+    markNotificationRead,
+  };
+}

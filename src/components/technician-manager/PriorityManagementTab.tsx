@@ -58,6 +58,17 @@ interface PriorityManagementTabProps {
   containerWidth?: number;
 }
 
+const TERMINAL_PRIORITY_STATUSES = new Set([
+  'DELIVERED',
+  'CANCELLED',
+  'COMPLETED',
+  'ARCHIVED',
+  'CLOSED',
+  'CANNOT_REPAIR',
+  'REPAIRED',
+  'READY_FOR_PICKUP',
+]);
+
 export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
   repairs,
   technicians,
@@ -128,13 +139,17 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
     }
   };
 
-  // Metric counts
+  // Metric counts (active workorders only)
   const urgentCount = useMemo(() => {
-    return repairs.filter(r => r.priority === 'URGENT' && r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length;
+    return repairs.filter(
+      r => r.priority === 'URGENT' && !TERMINAL_PRIORITY_STATUSES.has(String(r.status || '').toUpperCase())
+    ).length;
   }, [repairs]);
 
   const highCount = useMemo(() => {
-    return repairs.filter(r => r.priority === 'HIGH' && r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length;
+    return repairs.filter(
+      r => r.priority === 'HIGH' && !TERMINAL_PRIORITY_STATUSES.has(String(r.status || '').toUpperCase())
+    ).length;
   }, [repairs]);
 
   // Filtered repairs
@@ -291,7 +306,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
             <div className="min-w-0 flex-1">
               <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground break-words leading-snug">Active Workorders</p>
               <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">
-                {repairs.filter(r => r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length}
+                {repairs.filter(r => !TERMINAL_PRIORITY_STATUSES.has(String(r.status || '').toUpperCase())).length}
               </h3>
               <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">In workshop queue</p>
             </div>
@@ -324,9 +339,11 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
         >
           <Flame className="w-4 h-4 text-red-500 shrink-0" />
           <span>Urgent & High Priority Queue</span>
-          <Badge variant="secondary" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0 font-bold">
-            {urgentCount + highCount}
-          </Badge>
+          {(urgentCount + highCount) > 0 && (
+            <Badge variant="secondary" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0 font-bold">
+              {urgentCount + highCount}
+            </Badge>
+          )}
         </Button>
         <Button
           variant={activeView === 'all' ? 'default' : 'ghost'}

@@ -24,9 +24,26 @@ export interface RepairTransferRequestRecord {
 const transferStore = new Map<string, RepairTransferRequestRecord>();
 let hasHydratedFromDb = false;
 
-// Initial hydration from database if records exist
-async function hydrateStoreFromDb() {
-  if (hasHydratedFromDb) return;
+function normalizeTransferRow(row: any): RepairTransferRequestRecord {
+  return {
+    id: row.id,
+    repairId: row.repairId,
+    repairNumber: row.repairNumber,
+    senderTechnicianId: row.senderTechnicianId,
+    senderTechnicianName: row.senderTechnicianName || 'Specialist',
+    targetTechnicianId: row.targetTechnicianId,
+    targetTechnicianName: row.targetTechnicianName || 'Specialist',
+    reason: row.reason || '',
+    status: row.status || 'PENDING',
+    respondedAt: row.respondedAt || null,
+    responseNote: row.responseNote || null,
+    createdAt: row.createdAt || new Date().toISOString(),
+    updatedAt: row.updatedAt || new Date().toISOString(),
+  };
+}
+
+// Fetch authoritative snapshot from Supabase and refresh fallback store
+async function fetchAuthoritativeTransfersFromDb(): Promise<RepairTransferRequestRecord[] | null> {
   try {
     const { data, error } = await supabaseAdmin
       .from('RepairTransferRequest')
@@ -34,43 +51,27 @@ async function hydrateStoreFromDb() {
       .order('createdAt', { ascending: false });
 
     if (!error && Array.isArray(data)) {
-      data.forEach((row: any) => {
-        if (row && row.id) {
-          transferStore.set(row.id, {
-            id: row.id,
-            repairId: row.repairId,
-            repairNumber: row.repairNumber,
-            senderTechnicianId: row.senderTechnicianId,
-            senderTechnicianName: row.senderTechnicianName || 'Specialist',
-            targetTechnicianId: row.targetTechnicianId,
-            targetTechnicianName: row.targetTechnicianName || 'Specialist',
-            reason: row.reason || '',
-            status: row.status || 'PENDING',
-            respondedAt: row.respondedAt || null,
-            responseNote: row.responseNote || null,
-            createdAt: row.createdAt || new Date().toISOString(),
-            updatedAt: row.updatedAt || new Date().toISOString(),
-          });
-        }
-      });
+      const normalized = data.filter((row: any) => row && row.id).map(normalizeTransferRow);
+      transferStore.clear();
+      normalized.forEach((rec) => transferStore.set(rec.id, rec));
+      hasHydratedFromDb = true;
+      return normalized;
     }
-    hasHydratedFromDb = true;
   } catch (err) {
-    console.warn('[REPAIR TRANSFER HYDRATE WARNING]', err);
-    hasHydratedFromDb = true;
+    console.warn('[REPAIR TRANSFER DB FETCH WARNING]', err);
   }
+  return null;
 }
 
-// Ensure hydration
-hydrateStoreFromDb();
+// Ensure initial hydration
+fetchAuthoritativeTransfersFromDb().catch(() => {});
 
 /**
  * Get all transfer requests for a given user (incoming, outgoing, pendingIncomingCount)
  */
 export async function getMyTransferRequests(userId: string) {
-  await hydrateStoreFromDb();
+  let userTransfers: RepairTransferRequestRecord[] | null = null;
 
-  // 1. Try fetching from Supabase
   try {
     const { data, error } = await supabaseAdmin
       .from('RepairTransferRequest')
@@ -78,30 +79,38 @@ export async function getMyTransferRequests(userId: string) {
       .or(`senderTechnicianId.eq.${userId},targetTechnicianId.eq.${userId}`)
       .order('createdAt', { ascending: false });
 
-    if (!error && Array.isArray(data) && data.length > 0) {
-      // Sync into memory store
-      data.forEach((row: any) => {
-        transferStore.set(row.id, row);
-      });
+    if (!error && Array.isArray(data)) {
+      userTransfers = data.filter((row: any) => row && row.id).map(normalizeTransferRow);
+      // Keep fallback store synchronized for these rows without preserving stale ones for this user
+      for (const [id, existing] of transferStore.entries()) {
+        if (existing.senderTechnicianId === userId || existing.targetTechnicianId === userId) {
+          transferStore.delete(id);
+        }
+      }
+      userTransfers.forEach((rec) => transferStore.set(rec.id, rec));
     }
   } catch (err) {
     console.warn('[GET TRANSFER DB SELECT ERROR]', err);
   }
 
-  // Combine and partition from authoritative store
-  const allTransfers = Array.from(transferStore.values()).sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+  if (userTransfers === null) {
+    if (!hasHydratedFromDb) {
+      await fetchAuthoritativeTransfersFromDb();
+    }
+    userTransfers = Array.from(transferStore.values())
+      .filter((t) => t.senderTechnicianId === userId || t.targetTechnicianId === userId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
 
-  const incoming = allTransfers.filter(t => t.targetTechnicianId === userId);
-  const outgoing = allTransfers.filter(t => t.senderTechnicianId === userId);
-  const pendingIncomingCount = incoming.filter(t => t.status === 'PENDING').length;
+  const incoming = userTransfers.filter((t) => t.targetTechnicianId === userId);
+  const outgoing = userTransfers.filter((t) => t.senderTechnicianId === userId);
+  const pendingIncomingCount = incoming.filter((t) => t.status === 'PENDING').length;
 
   return {
     incoming,
     outgoing,
     pendingIncomingCount,
-    all: allTransfers,
+    all: userTransfers,
   };
 }
 
@@ -109,7 +118,10 @@ export async function getMyTransferRequests(userId: string) {
  * Get all transfer requests across the system (for Managers/Admins)
  */
 export async function getAllTransferRequests() {
-  await hydrateStoreFromDb();
+  const fresh = await fetchAuthoritativeTransfersFromDb();
+  if (fresh !== null) {
+    return fresh;
+  }
   return Array.from(transferStore.values()).sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
@@ -119,27 +131,27 @@ export async function getAllTransferRequests() {
  * Get single transfer request by ID
  */
 export async function getTransferRequestById(id: string): Promise<RepairTransferRequestRecord | null> {
-  await hydrateStoreFromDb();
-  if (transferStore.has(id)) {
-    return transferStore.get(id)!;
-  }
-
   try {
     const { data, error } = await supabaseAdmin
       .from('RepairTransferRequest')
       .select('*')
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
-    if (!error && data) {
-      transferStore.set(data.id, data);
-      return data;
+    if (!error) {
+      if (data) {
+        const normalized = normalizeTransferRow(data);
+        transferStore.set(normalized.id, normalized);
+        return normalized;
+      }
+      transferStore.delete(id);
+      return null;
     }
   } catch {
-    // ignore
+    // ignore and fall back to memory cache
   }
 
-  return null;
+  return transferStore.get(id) || null;
 }
 
 const TERMINAL_REPAIR_STATUSES = ['DELIVERED', 'CANCELLED', 'COMPLETED', 'ARCHIVED', 'CLOSED'];
@@ -155,8 +167,6 @@ export async function createRepairTransferRequest(params: {
   targetTechnicianId: string;
   reason: string;
 }): Promise<{ success: boolean; data?: RepairTransferRequestRecord; error?: string; statusCode?: number }> {
-  await hydrateStoreFromDb();
-
   const { repairId, senderId, senderName, senderRole, targetTechnicianId, reason } = params;
 
   if (!repairId) {
@@ -216,15 +226,28 @@ export async function createRepairTransferRequest(params: {
     return { success: false, error: 'Target technician was not found or is inactive.', statusCode: 400 };
   }
 
-  // 5. Prevent Duplicate Pending Transfer Requests
-  const existingPending = Array.from(transferStore.values()).find(
-    t => t.repairId === repairId && t.status === 'PENDING'
-  );
+  // 5. Prevent Duplicate Pending Transfer Requests (authoritative DB check first)
+  let existingPending: { id: string; targetTechnicianName?: string | null } | undefined;
+  try {
+    const { data: dbPending } = await supabaseAdmin
+      .from('RepairTransferRequest')
+      .select('id, targetTechnicianName')
+      .eq('repairId', repairId)
+      .eq('status', 'PENDING')
+      .limit(1);
+    if (Array.isArray(dbPending) && dbPending.length > 0) {
+      existingPending = dbPending[0];
+    }
+  } catch {
+    existingPending = Array.from(transferStore.values()).find(
+      (t) => t.repairId === repairId && t.status === 'PENDING'
+    );
+  }
 
   if (existingPending) {
     return {
       success: false,
-      error: `A pending transfer request for repair #${repair.repairNumber} is already active with ${existingPending.targetTechnicianName}.`,
+      error: `A pending transfer request for repair #${repair.repairNumber} is already active with ${existingPending.targetTechnicianName || 'another technician'}.`,
       statusCode: 400,
     };
   }
@@ -330,8 +353,6 @@ export async function respondToTransferRequest(params: {
   action: 'ACCEPT' | 'REJECT';
   responseNote?: string;
 }): Promise<{ success: boolean; data?: any; error?: string; statusCode?: number }> {
-  await hydrateStoreFromDb();
-
   const { transferId, responderId, responderName, responderRole, action, responseNote } = params;
 
   if (!transferId) {
@@ -568,8 +589,6 @@ export async function cancelTransferRequest(params: {
   userId: string;
   userRole: string;
 }): Promise<{ success: boolean; data?: any; error?: string; statusCode?: number }> {
-  await hydrateStoreFromDb();
-
   const { transferId, userId, userRole } = params;
 
   const transfer = await getTransferRequestById(transferId);
@@ -640,8 +659,6 @@ export async function directTransferRepair(params: {
   reason: string;
   priority?: string;
 }): Promise<{ success: boolean; data?: any; error?: string; statusCode?: number }> {
-  await hydrateStoreFromDb();
-
   const { repairId, actorId, actorName, targetTechnicianId, reason, priority } = params;
 
   if (!repairId) {
@@ -680,11 +697,31 @@ export async function directTransferRepair(params: {
 
   const now = new Date().toISOString();
 
-  // 3. Cancel any pending transfer requests for this repair
+  // 3. Cancel any pending transfer requests for this repair in both DB and memory store
+  try {
+    const { data: cancelledRows } = await supabaseAdmin
+      .from('RepairTransferRequest')
+      .update({ status: 'CANCELLED', respondedAt: now, updatedAt: now })
+      .eq('repairId', repairId)
+      .eq('status', 'PENDING')
+      .select('*');
+
+    if (Array.isArray(cancelledRows) && cancelledRows.length > 0) {
+      for (const row of cancelledRows) {
+        const normalized = normalizeTransferRow(row);
+        transferStore.set(normalized.id, normalized);
+        await broadcastServerChange('RepairTransfer', 'UPDATE', normalized.id, normalized);
+      }
+    }
+  } catch (cancelErr) {
+    console.warn('[DIRECT TRANSFER CANCEL PENDING WARN]', cancelErr);
+  }
+
   Array.from(transferStore.values())
-    .filter(t => t.repairId === repairId && t.status === 'PENDING')
-    .forEach(t => {
+    .filter((t) => t.repairId === repairId && t.status === 'PENDING')
+    .forEach((t) => {
       t.status = 'CANCELLED';
+      t.respondedAt = now;
       t.updatedAt = now;
       transferStore.set(t.id, t);
     });

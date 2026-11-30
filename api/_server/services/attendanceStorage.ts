@@ -321,13 +321,18 @@ export async function upsertAttendanceRecord(
 
   if (existing) {
     const prevStatus = existing.status;
+    const resolvedRequestStatus =
+      data.requestStatus ||
+      (data.status !== 'PENDING' && existing.requestStatus === 'PENDING'
+        ? 'DIRECT'
+        : existing.requestStatus);
     const updatePayload = {
       status: data.status,
       checkInTime: data.checkInTime !== undefined ? data.checkInTime : (existing.checkInTime || time.timeString),
       checkOutTime: data.checkOutTime !== undefined ? data.checkOutTime : existing.checkOutTime,
       notes: data.notes !== undefined ? data.notes : existing.notes,
       method: data.method || existing.method,
-      requestStatus: data.requestStatus || existing.requestStatus,
+      requestStatus: resolvedRequestStatus,
       rejectionReason: data.rejectionReason !== undefined ? data.rejectionReason : existing.rejectionReason,
       markedById: actor.id,
       markedByName: actor.name,

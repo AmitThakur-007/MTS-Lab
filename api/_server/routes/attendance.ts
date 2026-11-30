@@ -195,17 +195,23 @@ const handleGetPendingRequests = async (req: AuthRequest, res: Response) => {
     if (!currentUser) return res.status(401).json({ error: 'Unauthorized' });
 
     const isManagement = ATTENDANCE_MANAGEMENT_ROLES.includes(currentUser.role);
-    const allRecords = await getAllAttendanceRecords();
+    const [allRecords, staffList] = await Promise.all([
+      getAllAttendanceRecords({ status: 'PENDING' }),
+      getAuthorizedStaffList(),
+    ]);
 
-    // Filter records with PENDING status or PENDING requestStatus
-    let pendingList = allRecords.filter((r) => r.status === 'PENDING' || r.requestStatus === 'PENDING');
+    const staffMap = new Map(staffList.map((s) => [s.id, s]));
+
+    // Only count genuinely pending, actionable attendance records belonging to active staff.
+    // Finalized legacy rows (PRESENT/LATE/ABSENT) that carried schema-default requestStatus='PENDING'
+    // and orphaned/deleted user records must never inflate pending counts.
+    let pendingList = allRecords.filter(
+      (r) => r.status === 'PENDING' && staffMap.has(r.userId)
+    );
 
     if (!isManagement) {
       pendingList = pendingList.filter((r) => r.userId === currentUser.id);
     }
-
-    const staffList = await getAuthorizedStaffList();
-    const staffMap = new Map(staffList.map((s) => [s.id, s]));
 
     const enriched = pendingList.map((r) => {
       const user = staffMap.get(r.userId);
@@ -219,6 +225,7 @@ const handleGetPendingRequests = async (req: AuthRequest, res: Response) => {
       };
     });
 
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     return res.json(enriched);
   } catch (err: any) {
     console.error('[PENDING ATTENDANCE REQUESTS ERROR]', err);

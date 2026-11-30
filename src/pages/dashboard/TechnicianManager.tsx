@@ -40,6 +40,24 @@ import { PriorityManagementTab } from '@/components/technician-manager/PriorityM
 type ManagerTabKey = 'overview' | 'transfers' | 'workload' | 'assignments' | 'priority';
 
 const REALTIME_ENTITIES = ['repair', 'repair_transfer', 'repairLog', 'user', 'notification'];
+const TERMINAL_ASSIGNMENT_STATUSES = new Set([
+  'DELIVERED',
+  'CANCELLED',
+  'COMPLETED',
+  'ARCHIVED',
+  'CLOSED',
+  'CANNOT_REPAIR',
+]);
+const TERMINAL_URGENT_STATUSES = new Set([
+  'DELIVERED',
+  'CANCELLED',
+  'COMPLETED',
+  'ARCHIVED',
+  'CLOSED',
+  'CANNOT_REPAIR',
+  'REPAIRED',
+  'READY_FOR_PICKUP',
+]);
 
 export default function TechnicianManager() {
   const { user } = useAuthStore();
@@ -167,8 +185,9 @@ export default function TechnicianManager() {
     responseNote?: string
   ): Promise<boolean> => {
     try {
+      const action = status === 'ACCEPTED' ? 'ACCEPT' : 'REJECT';
       const res = await api.post(`/technician-manager/transfers/${transferId}/respond`, {
-        status,
+        action,
         responseNote
       });
 
@@ -271,15 +290,16 @@ export default function TechnicianManager() {
   }, [transfers]);
 
   const unassignedRepairsCount = useMemo(() => {
-    return repairs.filter((r) => !r.technicianId).length;
+    return repairs.filter(
+      (r) => !r.technicianId && !TERMINAL_ASSIGNMENT_STATUSES.has(String(r.status || '').toUpperCase())
+    ).length;
   }, [repairs]);
 
   const urgentRepairsCount = useMemo(() => {
     return repairs.filter(
       (r) =>
         (r.priority === 'URGENT' || r.priority === 'HIGH') &&
-        r.status !== 'COMPLETED' &&
-        r.status !== 'CANCELLED'
+        !TERMINAL_URGENT_STATUSES.has(String(r.status || '').toUpperCase())
     ).length;
   }, [repairs]);
 

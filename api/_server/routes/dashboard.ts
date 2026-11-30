@@ -9,8 +9,34 @@ import {
   AttendanceRecord
 } from '../services/attendanceStorage';
 import { computeRepairDashboardStats } from '../services/repairStatsService';
+import { getAllTransferRequests, getMyTransferRequests } from '../services/repairTransferService';
 
 const router = Router();
+
+const ATTENDANCE_ELIGIBLE_NAV_ROLES = new Set([
+  'SUPER_ADMIN',
+  'ADMIN',
+  'MANAGER',
+  'RECEPTIONIST',
+  'ACCOUNTANT',
+  'HEAD_TECHNICIAN',
+  'LEAD_TECHNICIAN',
+  'TECHNICIAN',
+  'TECHNICAL_ASSISTANT',
+]);
+const MANAGEMENT_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'MANAGER']);
+const TECHNICIAN_NAV_ROLES = new Set([
+  'HEAD_TECHNICIAN',
+  'LEAD_TECHNICIAN',
+  'TECHNICIAN',
+  'TECHNICAL_ASSISTANT',
+]);
+
+function toSafeCount(val: unknown): number {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.floor(num);
+}
 
 /**
  * Calculates authoritative Nepal (NPT / UTC+05:45) calendar dates & 7-day sliding window.
@@ -216,7 +242,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
         staffAbsentToday++;
       }
 
-      if (rec && rec.requestStatus === 'PENDING') {
+      if (rec && rec.status === 'PENDING') {
         pendingAttendanceRequestsCount++;
       }
     });
@@ -708,6 +734,96 @@ router.get('/stats', authenticate, async (req: AuthRequest, res: Response) => {
   } catch (err: any) {
     console.error('[DASHBOARD STATS ERROR]', err);
     return res.status(500).json({ error: 'Failed to retrieve dashboard stats.' });
+  }
+});
+
+// ============================================================================
+// 3. GET /api/dashboard/nav-badges — Unified Real-Time Navigation Badge Counts
+// ============================================================================
+router.get('/nav-badges', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    const currentUser = req.user;
+    if (!currentUser) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const role = normalizeRole(currentUser.role || 'USER');
+    const isManagement = MANAGEMENT_ROLES.has(role);
+    const isTechnician = TECHNICIAN_NAV_ROLES.has(role);
+    const canSeeAttendance = ATTENDANCE_ELIGIBLE_NAV_ROLES.has(role);
+    const canSeeSecurity = role === 'SUPER_ADMIN' || role === 'ADMIN';
+
+    const [
+      unreadNotifRes,
+      accessReqRes,
+      pendingAttendanceRes,
+      authorizedStaffRes,
+      myTransfersRes,
+      allTransfersRes,
+    ] = await Promise.all([
+      supabaseAdmin
+        .from('Notification')
+        .select('id', { count: 'exact', head: true })
+        .eq('userId', currentUser.id)
+        .eq('isRead', false),
+
+      canSeeSecurity
+        ? supabaseAdmin
+            .from('AccessRequest')
+            .select('id', { count: 'exact', head: true })
+            .eq('status', 'PENDING')
+        : Promise.resolve({ count: 0, error: null }),
+
+      canSeeAttendance
+        ? getAllAttendanceRecords({
+            status: 'PENDING',
+            ...(isManagement ? {} : { userId: currentUser.id }),
+          })
+        : Promise.resolve([] as AttendanceRecord[]),
+
+      canSeeAttendance
+        ? getAuthorizedStaffList()
+        : Promise.resolve([] as any[]),
+
+      isTechnician
+        ? getMyTransferRequests(currentUser.id)
+        : Promise.resolve({ pendingIncomingCount: 0 }),
+
+      isManagement
+        ? getAllTransferRequests()
+        : Promise.resolve([] as any[]),
+    ]);
+
+    const activeStaffIds = new Set((authorizedStaffRes || []).map((s: any) => s.id));
+    const pendingAttendanceCount = canSeeAttendance
+      ? (pendingAttendanceRes || []).filter(
+          (r: AttendanceRecord) => r.status === 'PENDING' && activeStaffIds.has(r.userId)
+        ).length
+      : 0;
+
+    const pendingTransfersForTech = isTechnician
+      ? toSafeCount((myTransfersRes as any)?.pendingIncomingCount)
+      : 0;
+
+    const pendingTransfersForManagement = isManagement
+      ? (allTransfersRes || []).filter((t: any) => t.status === 'PENDING').length
+      : 0;
+
+    const payload = {
+      unreadNotifications: toSafeCount(unreadNotifRes?.count),
+      attendance: toSafeCount(pendingAttendanceCount),
+      transfers: pendingTransfersForTech,
+      technicianManager: toSafeCount(pendingTransfersForManagement),
+      securitySurveillance: canSeeSecurity ? toSafeCount((accessReqRes as any)?.count) : 0,
+      role,
+      updatedAt: new Date().toISOString(),
+    };
+
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    return res.json(payload);
+  } catch (err: any) {
+    console.error('[NAV BADGES ERROR]', err);
+    return res.status(500).json({ error: 'Failed to retrieve navigation badge counts.' });
   }
 });
 

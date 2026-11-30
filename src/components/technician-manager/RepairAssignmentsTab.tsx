@@ -62,6 +62,15 @@ interface RepairAssignmentsTabProps {
   containerWidth?: number;
 }
 
+const TERMINAL_ASSIGNMENT_STATUSES = new Set([
+  'DELIVERED',
+  'CANCELLED',
+  'COMPLETED',
+  'ARCHIVED',
+  'CLOSED',
+  'CANNOT_REPAIR',
+]);
+
 export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
   repairs,
   technicians,
@@ -139,17 +148,21 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
     }
   };
 
-  // Unassigned Count
+  // Unassigned Count (active/pending unassigned repairs only)
   const unassignedCount = useMemo(() => {
-    return repairs.filter(r => !r.technicianId).length;
+    return repairs.filter(
+      r => !r.technicianId && !TERMINAL_ASSIGNMENT_STATUSES.has(String(r.status || '').toUpperCase())
+    ).length;
   }, [repairs]);
 
   // Filtered Repairs
   const filteredRepairs = useMemo(() => {
     return repairs.filter(repair => {
       // Sub-tab: unassigned vs all
-      if (activeSubTab === 'unassigned' && repair.technicianId) {
-        return false;
+      if (activeSubTab === 'unassigned') {
+        if (repair.technicianId || TERMINAL_ASSIGNMENT_STATUSES.has(String(repair.status || '').toUpperCase())) {
+          return false;
+        }
       }
 
       // Search query (repairNumber, customer, device, imei)
