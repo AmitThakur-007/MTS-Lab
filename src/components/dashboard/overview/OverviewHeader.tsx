@@ -46,6 +46,8 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
         return 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800';
       case 'ACCOUNTANT':
         return 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/40 dark:text-cyan-300 dark:border-cyan-800';
+      case 'INVENTORY_MANAGER':
+        return 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800';
       default:
         return 'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700';
     }
@@ -124,7 +126,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
               id="overview-security-btn"
               variant="outline"
               size="sm"
-              onClick={() => navigate('/dashboard/security')}
+              onClick={() => navigate('/dashboard/security-surveillance')}
               className="h-9 px-3 text-xs font-medium text-gray-700 dark:text-gray-300"
             >
               <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-purple-600 dark:text-purple-400" />
@@ -150,7 +152,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
               id="overview-courier-btn"
               variant="outline"
               size="sm"
-              onClick={() => navigate('/dashboard/couriers')}
+              onClick={() => navigate('/dashboard/courier')}
               className="h-9 px-3 text-xs font-medium text-gray-700 dark:text-gray-300"
             >
               <Truck className="w-3.5 h-3.5 mr-1.5 text-teal-600 dark:text-teal-400" />
@@ -168,6 +170,18 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
             >
               <TrendingUp className="w-3.5 h-3.5 mr-1.5 text-cyan-600 dark:text-cyan-400" />
               <span>Revenue Hub</span>
+            </Button>
+          )}
+
+          {role === 'INVENTORY_MANAGER' && (
+            <Button
+              id="overview-inventory-btn"
+              size="sm"
+              onClick={() => navigate('/dashboard/inventory')}
+              className="h-9 px-3.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white dark:bg-indigo-600 dark:hover:bg-indigo-500 shadow-sm transition-all rounded-xl flex items-center gap-1.5 cursor-pointer"
+            >
+              <Package className="w-3.5 h-3.5 shrink-0 text-white" />
+              <span>Inventory Hub</span>
             </Button>
           )}
         </div>

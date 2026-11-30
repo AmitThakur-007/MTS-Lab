@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Outlet, useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/DashboardLayout';
 import InactivityGuard from '@/components/InactivityGuard';
 import Overview from './dashboard/Overview';
@@ -15,9 +15,7 @@ import Settings from './dashboard/Settings';
 import Revenue from './dashboard/Revenue';
 import SuperAdmin from './dashboard/SuperAdmin';
 import ThemeController from './dashboard/ThemeController';
-import AccessRequests from './dashboard/AccessRequests';
 import SecuritySurveillance from './dashboard/SecuritySurveillance';
-import TechnicianDashboard from './dashboard/TechnicianDashboard';
 import TechnicianOverview from '@/pages/technician/TechnicianOverview';
 import TechnicianRepairs from '@/pages/technician/TechnicianRepairs';
 import TechnicianTransfers from '@/pages/technician/TechnicianTransfers';
@@ -31,7 +29,114 @@ import SmsReports from './dashboard/SmsReports';
 import CustomerHub from './dashboard/CustomerHub';
 import CustomerProfile from './dashboard/CustomerProfile';
 import { useAuthStore } from '@/store/authStore';
-import { isTechnicianRole, isSuperAdminRole, normalizeRole } from '@/lib/roles';
+import {
+  isTechnicianRole,
+  isSuperAdminRole,
+  normalizeRole,
+  hasAnyRole,
+  formatRoleLabel,
+} from '@/lib/roles';
+import {
+  OPS_REPAIR_ROLES,
+  FRONT_DESK_OPS_ROLES,
+  MANAGEMENT_ONLY_ROLES,
+  ATTENDANCE_ROLES,
+  REVENUE_ROLES,
+  INVENTORY_ROLES,
+  TECHNICIAN_WORKSPACE_ROLES,
+} from '@/lib/dashboardRoutes';
+import { ShieldAlert, Compass, ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+function RoleAccessRestricted({ allowedRoles }: { allowedRoles: readonly string[] }) {
+  const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const isTech = isTechnicianRole(user?.role);
+
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center p-4">
+      <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 text-center shadow-sm space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+          <ShieldAlert className="w-6 h-6" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Access Restricted
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            Your current role (<span className="font-bold text-slate-800 dark:text-slate-200">{formatRoleLabel(user?.role)}</span>) does not have permission to open this module.
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-500">
+            Authorized roles: {allowedRoles.map((r) => formatRoleLabel(r)).join(', ')}
+          </p>
+        </div>
+        <Button
+          onClick={() => navigate(isTech ? '/technician/overview' : '/dashboard')}
+          className="rounded-xl h-10 px-5 font-bold gap-2 cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Overview
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function DashboardNotFound() {
+  const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const isTech = isTechnicianRole(user?.role);
+
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center p-4">
+      <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 text-center shadow-sm space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center mx-auto">
+          <Compass className="w-6 h-6" />
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+            404 · Module Not Found
+          </p>
+          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+            We couldn&apos;t find that dashboard page
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            The route may have moved or the URL may contain a typo. Use the sidebar or Quick Search (⌘K) to jump to an active module.
+          </p>
+        </div>
+        <Button
+          onClick={() => navigate(isTech ? '/technician/overview' : '/dashboard')}
+          className="rounded-xl h-10 px-5 font-bold gap-2 cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Return to Overview
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function RoleGuard({
+  allowedRoles,
+  children,
+}: {
+  allowedRoles: readonly string[];
+  children: React.ReactNode;
+}) {
+  const userRole = useAuthStore((s) => s.user?.role);
+  if (!hasAnyRole(userRole, allowedRoles)) {
+    return <RoleAccessRestricted allowedRoles={allowedRoles} />;
+  }
+  return <>{children}</>;
+}
+
+function RoleGuardOutlet({ allowedRoles }: { allowedRoles: readonly string[] }) {
+  const userRole = useAuthStore((s) => s.user?.role);
+  if (!hasAnyRole(userRole, allowedRoles)) {
+    return <RoleAccessRestricted allowedRoles={allowedRoles} />;
+  }
+  return <Outlet />;
+}
 
 export default function Dashboard() {
   const { user } = useAuthStore();
@@ -57,74 +162,312 @@ export default function Dashboard() {
           <Route index element={defaultElement} />
 
           {/* Dedicated Technician Workspace Destinations */}
-          <Route path="technician" element={<TechnicianOverview />} />
-          <Route path="technician/overview" element={<TechnicianOverview />} />
-          <Route path="technician/repairs" element={<TechnicianRepairs />} />
-          <Route path="technician/transfers" element={<TechnicianTransfers />} />
-          <Route path="transfers" element={isTechnician ? <TechnicianTransfers /> : <Repairs />} />
+          <Route
+            path="technician"
+            element={
+              <RoleGuard allowedRoles={TECHNICIAN_WORKSPACE_ROLES}>
+                <TechnicianOverview />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="technician/overview"
+            element={
+              <RoleGuard allowedRoles={TECHNICIAN_WORKSPACE_ROLES}>
+                <TechnicianOverview />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="technician/repairs"
+            element={
+              <RoleGuard allowedRoles={TECHNICIAN_WORKSPACE_ROLES}>
+                <TechnicianRepairs />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="technician/transfers"
+            element={
+              <RoleGuard allowedRoles={TECHNICIAN_WORKSPACE_ROLES}>
+                <TechnicianTransfers />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="transfers"
+            element={
+              <RoleGuard allowedRoles={[...TECHNICIAN_WORKSPACE_ROLES, 'MANAGER', 'RECEPTIONIST']}>
+                {isTechnician ? <TechnicianTransfers /> : <Repairs />}
+              </RoleGuard>
+            }
+          />
 
           {/* Core Analytics & Operational Dashboards */}
           <Route path="overview" element={isTechnician ? <TechnicianOverview /> : <Overview />} />
-          <Route path="manager" element={<ManagerDashboard />} />
-          <Route path="technician-manager/*" element={<TechnicianManager />} />
-          <Route path="technician-manager" element={<TechnicianManager />} />
-          <Route path="technicians-manager" element={<TechnicianManager />} />
+          <Route
+            path="manager"
+            element={
+              <RoleGuard allowedRoles={MANAGEMENT_ONLY_ROLES}>
+                <ManagerDashboard />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="technician-manager/*"
+            element={
+              <RoleGuard allowedRoles={MANAGEMENT_ONLY_ROLES}>
+                <TechnicianManager />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="technician-manager"
+            element={
+              <RoleGuard allowedRoles={MANAGEMENT_ONLY_ROLES}>
+                <TechnicianManager />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="technicians-manager"
+            element={
+              <RoleGuard allowedRoles={MANAGEMENT_ONLY_ROLES}>
+                <TechnicianManager />
+              </RoleGuard>
+            }
+          />
 
           {/* Repair Workorders */}
-          <Route path="repairs" element={isTechnician ? <TechnicianRepairs /> : <Repairs />} />
-          <Route path="repairs/new" element={<NewRepair />} />
-          <Route path="repairs/:id" element={<RepairDetails />} />
+          <Route
+            path="repairs"
+            element={
+              <RoleGuard allowedRoles={OPS_REPAIR_ROLES}>
+                {isTechnician ? <TechnicianRepairs /> : <Repairs />}
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="repairs/new"
+            element={
+              <RoleGuard allowedRoles={FRONT_DESK_OPS_ROLES}>
+                <NewRepair />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="repairs/:id"
+            element={
+              <RoleGuard allowedRoles={OPS_REPAIR_ROLES}>
+                <RepairDetails />
+              </RoleGuard>
+            }
+          />
 
           {/* Customer Hub & Customer Profiles */}
-          <Route path="customers" element={<CustomerHub />} />
-          <Route path="customers/:id" element={<CustomerProfile />} />
+          <Route element={<RoleGuardOutlet allowedRoles={FRONT_DESK_OPS_ROLES} />}>
+            <Route path="customers" element={<CustomerHub />} />
+            <Route path="customers/:id" element={<CustomerProfile />} />
+          </Route>
 
           {/* SMS Notification Center & Reports */}
-          <Route path="sms-center" element={<SmsCenter />} />
-          <Route path="sms-reports" element={<SmsReports />} />
-          <Route path="sms" element={<SmsCenter />} />
+          <Route
+            path="sms-center"
+            element={
+              <RoleGuard allowedRoles={FRONT_DESK_OPS_ROLES}>
+                <SmsCenter />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="sms-reports"
+            element={
+              <RoleGuard allowedRoles={FRONT_DESK_OPS_ROLES}>
+                <SmsReports />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="sms"
+            element={
+              <RoleGuard allowedRoles={FRONT_DESK_OPS_ROLES}>
+                <SmsCenter />
+              </RoleGuard>
+            }
+          />
 
           {/* Courier & Logistics Tracking */}
-          <Route path="courier" element={<CourierManagement />} />
-          <Route path="couriers" element={<CourierManagement />} />
+          <Route
+            path="courier"
+            element={
+              <RoleGuard allowedRoles={FRONT_DESK_OPS_ROLES}>
+                <CourierManagement />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="couriers"
+            element={
+              <RoleGuard allowedRoles={FRONT_DESK_OPS_ROLES}>
+                <CourierManagement />
+              </RoleGuard>
+            }
+          />
 
           {/* Battery Warranty Management */}
-          <Route path="battery-warranty" element={<BatteryWarrantyManagement />} />
-          <Route path="battery-warranties" element={<BatteryWarrantyManagement />} />
-          <Route path="warranties" element={<BatteryWarrantyManagement />} />
+          <Route
+            path="battery-warranty"
+            element={
+              <RoleGuard allowedRoles={FRONT_DESK_OPS_ROLES}>
+                <BatteryWarrantyManagement />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="battery-warranties"
+            element={
+              <RoleGuard allowedRoles={FRONT_DESK_OPS_ROLES}>
+                <BatteryWarrantyManagement />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="warranties"
+            element={
+              <RoleGuard allowedRoles={FRONT_DESK_OPS_ROLES}>
+                <BatteryWarrantyManagement />
+              </RoleGuard>
+            }
+          />
 
           {/* HR, Attendance & QC Damage Reports */}
-          <Route path="attendance" element={<Attendance />} />
-          <Route path="staff" element={<Staff />} />
-          <Route path="repair-damage" element={<RepairRelatedDamage />} />
-          <Route path="repair-related-damage" element={<RepairRelatedDamage />} />
-          <Route path="damage" element={<RepairRelatedDamage />} />
+          <Route
+            path="attendance"
+            element={
+              <RoleGuard allowedRoles={ATTENDANCE_ROLES}>
+                <Attendance />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="staff"
+            element={
+              <RoleGuard allowedRoles={['SUPER_ADMIN']}>
+                <Staff />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="repair-damage"
+            element={
+              <RoleGuard allowedRoles={OPS_REPAIR_ROLES}>
+                <RepairRelatedDamage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="repair-related-damage"
+            element={
+              <RoleGuard allowedRoles={OPS_REPAIR_ROLES}>
+                <RepairRelatedDamage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="damage"
+            element={
+              <RoleGuard allowedRoles={OPS_REPAIR_ROLES}>
+                <RepairRelatedDamage />
+              </RoleGuard>
+            }
+          />
 
           {/* Pricing & Display CMS */}
-          <Route path="repair-prices" element={<RepairPrices />} />
-          <Route path="slides" element={<SlideshowManagement />} />
+          <Route
+            path="repair-prices"
+            element={
+              <RoleGuard allowedRoles={['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']}>
+                <RepairPrices />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="slides"
+            element={
+              <RoleGuard allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                <SlideshowManagement />
+              </RoleGuard>
+            }
+          />
 
           {/* Inventory & Parts Stock */}
-          <Route path="inventory" element={<Inventory />} />
-          <Route path="products" element={<Inventory />} />
+          <Route
+            path="inventory"
+            element={
+              <RoleGuard allowedRoles={INVENTORY_ROLES}>
+                <Inventory />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="products"
+            element={
+              <RoleGuard allowedRoles={INVENTORY_ROLES}>
+                <Inventory />
+              </RoleGuard>
+            }
+          />
 
           {/* Accounting, Finance & Config */}
-          <Route path="revenue" element={<Revenue />} />
+          <Route
+            path="revenue"
+            element={
+              <RoleGuard allowedRoles={REVENUE_ROLES}>
+                <Revenue />
+              </RoleGuard>
+            }
+          />
           <Route path="settings" element={<Settings />} />
 
-          {/* Super Admin Privileged Access */}
-          <Route path="super-admin" element={<SuperAdmin />} />
+          {/* Super Admin & Security Access */}
+          <Route
+            path="super-admin"
+            element={
+              <RoleGuard allowedRoles={['SUPER_ADMIN']}>
+                <SuperAdmin />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="access-requests"
+            element={
+              <RoleGuard allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                <SecuritySurveillance />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="security-surveillance"
+            element={
+              <RoleGuard allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                <SecuritySurveillance />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="security"
+            element={
+              <RoleGuard allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                <SecuritySurveillance />
+              </RoleGuard>
+            }
+          />
           {isSuperAdmin && (
-            <>
-              <Route path="theme-controller" element={<ThemeController />} />
-              <Route path="access-requests" element={<SecuritySurveillance />} />
-              <Route path="security-surveillance" element={<SecuritySurveillance />} />
-              <Route path="security" element={<SecuritySurveillance />} />
-            </>
+            <Route path="theme-controller" element={<ThemeController />} />
           )}
 
-          {/* Catch-All Fallback Route */}
-          <Route path="*" element={defaultElement} />
+          {/* Dedicated Dashboard 404 Fallback Route */}
+          <Route path="*" element={<DashboardNotFound />} />
         </Routes>
       </DashboardLayout>
     </InactivityGuard>

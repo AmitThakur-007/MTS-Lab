@@ -882,8 +882,12 @@ router.post('/contact', handlePublicContact);
 router.post('/public/contact', handlePublicContact);
 
 // 2. GET /api/manager/stats
-router.get('/manager/stats', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
+router.get('/manager/stats', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
+    const role = (req.user?.role || '').toUpperCase().replace(/\s+/g, '_');
+    const isFinancialRole = ['SUPER_ADMIN', 'SUPERADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT'].includes(role);
+    const canSeeReceivables = isFinancialRole || role === 'RECEPTIONIST';
+
     const stats = await computeRepairDashboardStats({
       preset: (req.query.preset as any) || 'ALL',
       startDate: req.query.startDate ? String(req.query.startDate) : undefined,
@@ -894,7 +898,15 @@ router.get('/manager/stats', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'M
       userId: req.user?.id
     });
 
-    const m = stats.metrics;
+    const m = isFinancialRole
+      ? stats.metrics
+      : {
+          ...stats.metrics,
+          totalRevenue: 0,
+          estimatedTotalSum: 0,
+          totalPaidSum: 0,
+          pendingReceivables: canSeeReceivables ? stats.metrics.pendingReceivables : 0,
+        };
 
     return res.json({
       totalRepairs: m.totalRecords,
@@ -994,6 +1006,31 @@ router.get('/manager/workload', authenticate, authorize(['SUPER_ADMIN', 'ADMIN',
 // 4. GET /api/dashboard/stats
 router.get('/dashboard/stats', authenticate, async (req: AuthRequest, res: Response) => {
   try {
+    const role = (req.user?.role || '').toUpperCase().replace(/\s+/g, '_');
+    const isFinancialRole = ['SUPER_ADMIN', 'SUPERADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT'].includes(role);
+    const isRestrictedNonOps = ['INVENTORY_MANAGER', 'USER', 'CUSTOMER'].includes(role);
+
+    if (isRestrictedNonOps) {
+      return res.json({
+        activeRepairs: 0,
+        completedRepairs: 0,
+        totalRepairs: 0,
+        totalCustomers: 0,
+        totalStaff: 0,
+        totalRevenue: 0,
+        metrics: {
+          totalRecords: 0,
+          activeRepairs: 0,
+          delivered: 0,
+          totalRevenue: 0,
+          pendingReceivables: 0,
+          estimatedTotalSum: 0,
+          totalPaidSum: 0,
+        },
+        userAssigned: null,
+      });
+    }
+
     const stats = await computeRepairDashboardStats({
       preset: (req.query.preset as any) || 'ALL',
       startDate: req.query.startDate ? String(req.query.startDate) : undefined,
@@ -1005,14 +1042,24 @@ router.get('/dashboard/stats', authenticate, async (req: AuthRequest, res: Respo
     const { count: totalCustomers } = await supabaseAdmin.from('Customer').select('*', { count: 'exact', head: true });
     const { count: totalStaff } = await supabaseAdmin.from('User').select('*', { count: 'exact', head: true }).is('deletedAt', null);
 
+    const safeMetrics = isFinancialRole
+      ? stats.metrics
+      : {
+          ...stats.metrics,
+          totalRevenue: 0,
+          estimatedTotalSum: 0,
+          totalPaidSum: 0,
+          pendingReceivables: role === 'RECEPTIONIST' ? stats.metrics.pendingReceivables : 0,
+        };
+
     return res.json({
-      activeRepairs: stats.metrics.activeRepairs,
-      completedRepairs: stats.metrics.delivered,
-      totalRepairs: stats.metrics.totalRecords,
-      totalCustomers: totalCustomers || 0,
-      totalStaff: totalStaff || 0,
-      totalRevenue: stats.metrics.totalRevenue,
-      metrics: stats.metrics,
+      activeRepairs: safeMetrics.activeRepairs,
+      completedRepairs: safeMetrics.delivered,
+      totalRepairs: safeMetrics.totalRecords,
+      totalCustomers: (role === 'TECHNICIAN' || role === 'TECHNICAL_ASSISTANT') ? 0 : (totalCustomers || 0),
+      totalStaff: (role === 'TECHNICIAN' || role === 'TECHNICAL_ASSISTANT') ? 0 : (totalStaff || 0),
+      totalRevenue: safeMetrics.totalRevenue,
+      metrics: safeMetrics,
       userAssigned: stats.userAssigned
     });
   } catch (err: any) {

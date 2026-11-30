@@ -272,28 +272,12 @@ async function authenticate(req, res, next) {
 import { v4 as uuidv4 } from "uuid";
 
 // api/_server/services/realtimeSync.ts
+var REALTIME_CHANNEL_NAME = "mts_app_db_changes";
+var REALTIME_EVENT_NAME = "db_event";
+var HTTP_SEND_TIMEOUT_MS = 5e3;
 var MAX_EVENT_BUFFER = 200;
 var recentEventsBuffer = [];
-var serverBroadcastChannel = null;
-var isChannelSubscribing = false;
-function getOrCreateServerChannel() {
-  if (!serverBroadcastChannel && supabaseAdmin) {
-    try {
-      serverBroadcastChannel = supabaseAdmin.channel("mts_app_db_changes");
-      if (serverBroadcastChannel && !isChannelSubscribing) {
-        isChannelSubscribing = true;
-        serverBroadcastChannel.subscribe((status) => {
-          if (status === "SUBSCRIBED") {
-            console.log("[SERVER REALTIME] Connected to broadcast channel mts_app_db_changes");
-          }
-        });
-      }
-    } catch (e) {
-      console.warn("[SERVER REALTIME] Error initializing channel:", e);
-    }
-  }
-  return serverBroadcastChannel;
-}
+var activeBroadcastCount = 0;
 function getRecentEvents(sinceTimestamp = 0) {
   if (!sinceTimestamp || isNaN(sinceTimestamp)) {
     return recentEventsBuffer.slice(-50);
@@ -313,16 +297,36 @@ async function broadcastServerChange(entityName, action, id, data) {
   if (recentEventsBuffer.length > MAX_EVENT_BUFFER) {
     recentEventsBuffer.shift();
   }
+  if (!supabaseAdmin) {
+    return;
+  }
+  let channel = null;
+  activeBroadcastCount += 1;
   try {
-    const channel = getOrCreateServerChannel();
-    if (channel) {
-      await channel.send({
-        type: "broadcast",
-        event: "db_event",
-        payload
-      });
+    channel = supabaseAdmin.channel(REALTIME_CHANNEL_NAME);
+    const result = await channel.httpSend(REALTIME_EVENT_NAME, payload, {
+      timeout: HTTP_SEND_TIMEOUT_MS
+    });
+    if ("error" in result) {
+      console.warn(
+        `[SERVER REALTIME] Explicit httpSend did not confirm delivery for ${entityLower}:${action}`,
+        { id: payload.id, status: result.status, error: result.error }
+      );
     }
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(
+      `[SERVER REALTIME] Explicit httpSend failed for ${entityLower}:${action}:`,
+      message
+    );
+  } finally {
+    activeBroadcastCount = Math.max(0, activeBroadcastCount - 1);
+    if (channel && activeBroadcastCount === 0) {
+      await supabaseAdmin.removeChannel(channel).catch((cleanupErr) => {
+        const message = cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr);
+        console.warn("[SERVER REALTIME] Channel cleanup notice:", message);
+      });
+    }
   }
 }
 
@@ -536,6 +540,40 @@ async function sendEmail(options) {
 
 // api/_server/routes/auth.ts
 var router = Router();
+var pendingPasswordChanges = /* @__PURE__ */ new Map();
+function prunePendingPasswordChanges() {
+  const now = Date.now();
+  for (const [k, v] of pendingPasswordChanges.entries()) {
+    if (v.expiresAt < now) pendingPasswordChanges.delete(k);
+  }
+}
+async function persistAuthSession(params) {
+  try {
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString();
+    const sessionId = uuidv42();
+    await supabaseAdmin.from("Session").insert([
+      {
+        id: sessionId,
+        userId: params.userId,
+        refreshToken: params.refreshToken,
+        deviceIdentifier: params.deviceIdentifier || null,
+        deviceName: params.deviceName || (params.browser ? `${params.browser} on ${params.os || "Workstation"}` : "Workstation Browser"),
+        deviceType: params.deviceType || "DESKTOP",
+        browser: params.browser || null,
+        os: params.os || null,
+        userAgent: params.userAgent || null,
+        ipAddress: params.ipAddress || null,
+        lastActiveAt: nowIso,
+        expiresAt,
+        createdAt: nowIso
+      }
+    ]);
+    await broadcastServerChange("session", "CREATE", sessionId, { userId: params.userId });
+  } catch (err) {
+    console.warn("[SESSION PERSIST WARN - NON FATAL]", err);
+  }
+}
 function generateTokens(user) {
   const token = jwt2.sign(
     {
@@ -804,6 +842,17 @@ router.post("/login", async (req, res) => {
       });
     }
     const { token, refreshToken } = generateTokens(user);
+    await persistAuthSession({
+      userId: user.id,
+      refreshToken,
+      deviceIdentifier,
+      deviceName,
+      deviceType,
+      browser,
+      os,
+      userAgent: req.headers["user-agent"] || null,
+      ipAddress: ipAddress || req.ip || req.headers["x-forwarded-for"] || null
+    });
     await logAudit({
       userId: user.id,
       userEmail: user.email,
@@ -895,6 +944,18 @@ router.post("/2fa/verify", async (req, res) => {
     }
     const user = users[0];
     const { token, refreshToken } = generateTokens(user);
+    const dev = req.body && typeof req.body.device === "object" && req.body.device ? req.body.device : {};
+    await persistAuthSession({
+      userId: user.id,
+      refreshToken,
+      deviceIdentifier: req.body?.deviceIdentifier || dev.deviceIdentifier || req.headers["x-device-identifier"] || null,
+      deviceName: req.body?.deviceName || dev.deviceName || null,
+      deviceType: req.body?.deviceType || dev.deviceType || "DESKTOP",
+      browser: req.body?.browser || dev.browser || null,
+      os: req.body?.os || dev.os || null,
+      userAgent: req.headers["user-agent"] || null,
+      ipAddress: req.ip || req.headers["x-forwarded-for"] || null
+    });
     await logAudit({
       userId: user.id,
       userEmail: user.email,
@@ -988,6 +1049,17 @@ router.post("/refresh", async (req, res) => {
     }
     const user = users[0];
     const { token: newToken, refreshToken: newRefreshToken } = generateTokens(user);
+    try {
+      const { data: existingSession } = await supabaseAdmin.from("Session").select("id").eq("refreshToken", refreshToken).maybeSingle();
+      if (existingSession) {
+        await supabaseAdmin.from("Session").update({
+          refreshToken: newRefreshToken,
+          lastActiveAt: (/* @__PURE__ */ new Date()).toISOString(),
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString()
+        }).eq("id", existingSession.id);
+      }
+    } catch (_) {
+    }
     return res.json({
       success: true,
       token: newToken,
@@ -1013,11 +1085,30 @@ router.post("/refresh", async (req, res) => {
 router.post("/logout", async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
+    let token = "";
     if (authHeader && authHeader.startsWith("Bearer ")) {
-      const token = authHeader.split(" ")[1];
+      token = authHeader.substring(7).trim();
+    } else if (req.cookies && req.cookies.token) {
+      token = req.cookies.token;
+    }
+    const refreshToken = req.body?.refreshToken || req.headers["x-refresh-token"] || req.cookies?.refreshToken;
+    const deviceIdentifier = req.headers["x-device-identifier"];
+    if (refreshToken) {
+      try {
+        await supabaseAdmin.from("Session").delete().eq("refreshToken", String(refreshToken));
+      } catch (_) {
+      }
+    }
+    if (token) {
       try {
         const decoded = jwt2.verify(token, config.jwtSecret);
         if (decoded && decoded.id) {
+          if (deviceIdentifier) {
+            try {
+              await supabaseAdmin.from("Session").delete().eq("userId", decoded.id).eq("deviceIdentifier", deviceIdentifier);
+            } catch (_) {
+            }
+          }
           await logAudit({
             userId: decoded.id,
             userEmail: decoded.email,
@@ -1036,10 +1127,208 @@ router.post("/logout", async (req, res) => {
     }
   } catch (_) {
   }
+  res.clearCookie("token");
+  res.clearCookie("refreshToken");
   return res.json({ success: true, message: "Logged out successfully." });
 });
 router.get("/me", authenticate, async (req, res) => {
   return res.json({ user: req.user });
+});
+router.patch("/profile", authenticate, async (req, res) => {
+  try {
+    const { name, username, phoneNumber, department, address, profileImage } = req.body || {};
+    const updatePayload = {
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    if (name !== void 0) {
+      const trimmed = String(name).trim();
+      if (trimmed.length < 2) {
+        return res.status(400).json({ error: "Name must be at least 2 characters long." });
+      }
+      updatePayload.name = trimmed;
+    }
+    if (username !== void 0) {
+      const normalizedUsername = username ? String(username).trim().toLowerCase() : null;
+      if (normalizedUsername) {
+        const { data: conflict } = await supabaseAdmin.from("User").select("id").ilike("username", normalizedUsername).neq("id", req.user.id).is("deletedAt", null).limit(1);
+        if (conflict && conflict.length > 0) {
+          return res.status(409).json({ error: "That username is already in use by another staff member." });
+        }
+      }
+      updatePayload.username = normalizedUsername;
+    }
+    if (phoneNumber !== void 0) updatePayload.phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
+    if (department !== void 0) updatePayload.department = department ? String(department).trim() : null;
+    if (address !== void 0) updatePayload.address = address ? String(address).trim() : null;
+    if (profileImage !== void 0) updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
+    const { data: updated, error: updateErr } = await supabaseAdmin.from("User").update(updatePayload).eq("id", req.user.id).select("id, email, username, name, role, phoneNumber, department, address, profileImage, branchId, accountStatus, isActive, emailVerified, twoFactorEnabled").single();
+    if (updateErr || !updated) {
+      return res.status(500).json({ error: "Failed to update profile." });
+    }
+    await logAudit({
+      userId: req.user.id,
+      userEmail: updated.email,
+      userName: updated.name,
+      userRole: updated.role,
+      action: "PROFILE_UPDATED",
+      resource: "User",
+      resourceId: req.user.id,
+      status: "SUCCESS",
+      details: { changedFields: Object.keys(updatePayload).filter((k) => k !== "updatedAt") }
+    });
+    await broadcastServerChange("User", "UPDATE", req.user.id, updated);
+    return res.json({
+      ...updated,
+      user: updated,
+      success: true
+    });
+  } catch (err) {
+    console.error("[PROFILE UPDATE ERROR]", err);
+    return res.status(500).json({ error: "Failed to update profile details." });
+  }
+});
+router.post("/password-change/request", authenticate, async (req, res) => {
+  try {
+    prunePendingPasswordChanges();
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: "Current password and new password are required." });
+    }
+    if (typeof newPassword !== "string" || newPassword.length < 8) {
+      return res.status(400).json({ error: "New password must be at least 8 characters long." });
+    }
+    const { data: user, error: userErr } = await supabaseAdmin.from("User").select("*").eq("id", req.user.id).is("deletedAt", null).single();
+    if (userErr || !user) {
+      return res.status(404).json({ error: "Account not found." });
+    }
+    let passwordMatches = false;
+    try {
+      const { data: authData, error: authErr } = await supabasePublic.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword
+      });
+      if (!authErr && authData?.user) passwordMatches = true;
+    } catch (_) {
+    }
+    if (!passwordMatches && user.password) {
+      passwordMatches = await bcrypt.compare(currentPassword, user.password);
+    }
+    if (!passwordMatches) {
+      return res.status(401).json({ error: "Current password is incorrect." });
+    }
+    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "PASSWORD_CHANGE").eq("isUsed", false);
+    const pwdTicket = uuidv42();
+    const code = crypto.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto.createHash("sha256").update(code).digest("hex");
+    const expiresAtMs = Date.now() + 10 * 60 * 1e3;
+    const newPasswordHash = await bcrypt.hash(newPassword, 10);
+    pendingPasswordChanges.set(pwdTicket, {
+      userId: user.id,
+      passwordHash: newPasswordHash,
+      expiresAt: expiresAtMs
+    });
+    await supabaseAdmin.from("OTPVerification").insert([
+      {
+        id: pwdTicket,
+        userId: user.id,
+        email: user.email,
+        codeHash,
+        purpose: "PASSWORD_CHANGE",
+        expiresAt: new Date(expiresAtMs).toISOString(),
+        isUsed: false,
+        attempts: 0,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ]);
+    const sent = await sendEmail({
+      to: user.email,
+      subject: "MTS Lab \u2014 Confirm Password Change Verification Code",
+      html: `
+        <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+          <h2 style="color: #0f172a; margin-top: 0;">Password Change Verification</h2>
+          <p>Hello <strong>${user.name}</strong>,</p>
+          <p>Use this 6-digit verification code to confirm changing your account password:</p>
+          <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #0f172a;">
+            ${code}
+          </div>
+          <p style="color: #64748b; font-size: 13px; margin-top: 16px;">This code expires in 10 minutes. If you did not initiate this request, keep your account safe and ignore this message.</p>
+        </div>
+      `
+    });
+    if (!sent) {
+      pendingPasswordChanges.delete(pwdTicket);
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", pwdTicket);
+      return res.status(502).json({ error: "Unable to send verification email at this moment." });
+    }
+    return res.json({
+      success: true,
+      pwdTicket,
+      emailMasked: maskEmailAddress(user.email)
+    });
+  } catch (err) {
+    console.error("[PASSWORD CHANGE REQUEST ERROR]", err);
+    return res.status(500).json({ error: "Failed to initiate password change." });
+  }
+});
+router.post("/password-change/confirm", authenticate, async (req, res) => {
+  try {
+    prunePendingPasswordChanges();
+    const { pwdTicket, code } = req.body || {};
+    if (!pwdTicket || !code) {
+      return res.status(400).json({ error: "Verification ticket and 6-digit code are required." });
+    }
+    const pending = pendingPasswordChanges.get(pwdTicket);
+    if (!pending || pending.userId !== req.user.id || pending.expiresAt < Date.now()) {
+      return res.status(400).json({ error: "Password change session expired. Please submit the form again." });
+    }
+    const { data: otp } = await supabaseAdmin.from("OTPVerification").select("*").eq("id", pwdTicket).eq("userId", req.user.id).eq("purpose", "PASSWORD_CHANGE").maybeSingle();
+    if (!otp || otp.isUsed) {
+      return res.status(400).json({ error: "Invalid or already used verification session." });
+    }
+    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+      pendingPasswordChanges.delete(pwdTicket);
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+      return res.status(400).json({ error: "Verification code has expired." });
+    }
+    const inputHash = crypto.createHash("sha256").update(String(code).trim()).digest("hex");
+    if (otp.codeHash !== inputHash) {
+      const nextAttempts = (otp.attempts || 0) + 1;
+      await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
+      if (nextAttempts >= 5) pendingPasswordChanges.delete(pwdTicket);
+      return res.status(400).json({ error: "Incorrect verification code. Please check your email." });
+    }
+    const { error: updateErr } = await supabaseAdmin.from("User").update({
+      password: pending.passwordHash,
+      failedLoginAttempts: 0,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    }).eq("id", req.user.id);
+    if (updateErr) {
+      return res.status(500).json({ error: "Failed to update password." });
+    }
+    pendingPasswordChanges.delete(pwdTicket);
+    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+    try {
+      await supabaseAdmin.from("Session").delete().eq("userId", req.user.id);
+    } catch (_) {
+    }
+    await logAudit({
+      userId: req.user.id,
+      userEmail: req.user.email,
+      userName: req.user.name,
+      userRole: req.user.role,
+      action: "PASSWORD_CHANGED",
+      resource: "User",
+      resourceId: req.user.id,
+      status: "SUCCESS",
+      ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+      userAgent: req.headers["user-agent"] || null,
+      details: { method: "SETTINGS_OTP_CONFIRM" }
+    });
+    return res.json({ success: true, message: "Password updated successfully." });
+  } catch (err) {
+    console.error("[PASSWORD CHANGE CONFIRM ERROR]", err);
+    return res.status(500).json({ error: "Failed to confirm password change." });
+  }
 });
 function maskEmailAddress(email) {
   if (!email || typeof email !== "string") return "";
@@ -1454,60 +1743,117 @@ router.get("/activity", authenticate, async (req, res) => {
   }
 });
 router.get("/sessions", authenticate, async (req, res) => {
-  return res.json([
-    {
-      id: "current-session",
-      userId: req.user.id,
-      deviceName: "Current Browser Session",
-      deviceType: "DESKTOP",
-      lastActiveAt: (/* @__PURE__ */ new Date()).toISOString(),
-      createdAt: (/* @__PURE__ */ new Date()).toISOString()
-    }
-  ]);
-});
-router.post("/logout", async (req, res) => {
   try {
-    const authHeader = req.headers.authorization;
-    let token = "";
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      token = authHeader.substring(7).trim();
-    } else if (req.cookies && req.cookies.token) {
-      token = req.cookies.token;
+    const currentDeviceId = req.headers["x-device-identifier"] || null;
+    const currentRefreshToken = req.headers["x-refresh-token"] || null;
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const { data: sessions, error } = await supabaseAdmin.from("Session").select("id, userId, deviceIdentifier, deviceName, deviceType, browser, os, userAgent, ipAddress, lastActiveAt, expiresAt, createdAt").eq("userId", req.user.id).gte("expiresAt", nowIso).order("lastActiveAt", { ascending: false });
+    if (error) {
+      console.warn("[GET SESSIONS QUERY WARN]", error);
     }
-    let user = null;
-    if (token) {
-      try {
-        const decoded = jwt2.verify(token, config.jwtSecret);
-        if (decoded?.id || decoded?.sub) {
-          user = decoded;
+    const list = Array.isArray(sessions) ? sessions : [];
+    if (list.length === 0) {
+      return res.json([
+        {
+          id: "current-browser-session",
+          userId: req.user.id,
+          deviceIdentifier: currentDeviceId,
+          deviceName: "Current Browser Session",
+          deviceType: "DESKTOP",
+          userAgent: req.headers["user-agent"] || null,
+          ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+          lastActiveAt: nowIso,
+          createdAt: nowIso,
+          isCurrent: true
         }
-      } catch (_) {
-      }
+      ]);
     }
-    if (user) {
-      await logAudit({
-        userId: user.id || user.sub,
-        userEmail: user.email,
-        userName: user.name,
-        userRole: user.role,
-        action: "LOGOUT",
-        resource: "Auth",
-        status: "SUCCESS",
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
-        userAgent: req.headers["user-agent"] || null,
-        details: { message: "User logged out successfully" }
-      });
+    let matchedCurrent = false;
+    const mapped = list.map((s, idx) => {
+      const matchesDevice = Boolean(currentDeviceId && s.deviceIdentifier && s.deviceIdentifier === currentDeviceId);
+      const isCurrent = !matchedCurrent && matchesDevice || !currentDeviceId && !currentRefreshToken && idx === 0;
+      if (isCurrent) matchedCurrent = true;
+      return {
+        ...s,
+        isCurrent
+      };
+    });
+    if (!matchedCurrent && mapped.length > 0) {
+      mapped[0].isCurrent = true;
     }
-    res.clearCookie("token");
-    res.clearCookie("refreshToken");
-    return res.json({ success: true, message: "Logged out successfully." });
+    return res.json(mapped);
   } catch (err) {
-    return res.json({ success: true, message: "Logged out." });
+    console.error("[GET SESSIONS ERROR]", err);
+    return res.status(500).json({ error: "Failed to load active sessions." });
+  }
+});
+router.delete("/sessions/:id", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (id === "current-browser-session") {
+      return res.status(400).json({ error: "Use sign out to end your current session." });
+    }
+    const { data: sessionRow } = await supabaseAdmin.from("Session").select("id, userId").eq("id", id).maybeSingle();
+    if (!sessionRow) {
+      return res.status(404).json({ error: "Session not found." });
+    }
+    if (sessionRow.userId !== req.user.id) {
+      return res.status(403).json({ error: "Access denied: Cannot revoke another user session." });
+    }
+    await supabaseAdmin.from("Session").delete().eq("id", id).eq("userId", req.user.id);
+    await broadcastServerChange("session", "DELETE", id, { userId: req.user.id });
+    await logAudit({
+      userId: req.user.id,
+      userEmail: req.user.email,
+      userName: req.user.name,
+      userRole: req.user.role,
+      action: "SESSION_REVOKED",
+      resource: "Session",
+      resourceId: id,
+      status: "SUCCESS",
+      details: { revokedSessionId: id }
+    });
+    return res.json({ success: true, message: "Session revoked successfully." });
+  } catch (err) {
+    console.error("[REVOKE SESSION ERROR]", err);
+    return res.status(500).json({ error: "Failed to revoke session." });
+  }
+});
+router.delete("/sessions-revoke-other", authenticate, async (req, res) => {
+  try {
+    const currentDeviceId = req.headers["x-device-identifier"] || null;
+    const { data: sessions } = await supabaseAdmin.from("Session").select("id, deviceIdentifier, lastActiveAt").eq("userId", req.user.id).order("lastActiveAt", { ascending: false });
+    const list = Array.isArray(sessions) ? sessions : [];
+    const keepSession = currentDeviceId && list.find((s) => s.deviceIdentifier === currentDeviceId) || list[0];
+    const idsToDelete = list.filter((s) => !keepSession || s.id !== keepSession.id).map((s) => s.id);
+    if (idsToDelete.length > 0) {
+      await supabaseAdmin.from("Session").delete().in("id", idsToDelete);
+      await broadcastServerChange("session", "DELETE", "other-sessions", { userId: req.user.id });
+    }
+    await logAudit({
+      userId: req.user.id,
+      userEmail: req.user.email,
+      userName: req.user.name,
+      userRole: req.user.role,
+      action: "OTHER_SESSIONS_REVOKED",
+      resource: "Session",
+      status: "SUCCESS",
+      details: { revokedCount: idsToDelete.length }
+    });
+    return res.json({ success: true, revokedCount: idsToDelete.length, message: "Other sessions revoked." });
+  } catch (err) {
+    console.error("[REVOKE OTHER SESSIONS ERROR]", err);
+    return res.status(500).json({ error: "Failed to revoke other sessions." });
   }
 });
 router.post("/logout-all", authenticate, async (req, res) => {
   try {
     if (req.user) {
+      try {
+        await supabaseAdmin.from("Session").delete().eq("userId", req.user.id);
+        await broadcastServerChange("session", "DELETE", "all", { userId: req.user.id });
+      } catch (_) {
+      }
       await logAudit({
         userId: req.user.id,
         userEmail: req.user.email,
@@ -1691,10 +2037,12 @@ router2.patch("/:id", authenticate, async (req, res) => {
     const { id } = req.params;
     const {
       name,
+      username,
       role,
       phoneNumber,
       department,
       address,
+      profileImage,
       branchId,
       accountStatus,
       isActive,
@@ -1720,11 +2068,22 @@ router2.patch("/:id", authenticate, async (req, res) => {
     const updatePayload = {
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    if (name !== void 0) updatePayload.name = name.trim();
-    if (phoneNumber !== void 0) updatePayload.phoneNumber = phoneNumber ? phoneNumber.trim() : null;
-    if (department !== void 0) updatePayload.department = department ? department.trim() : null;
-    if (address !== void 0) updatePayload.address = address ? address.trim() : null;
+    if (name !== void 0) updatePayload.name = String(name).trim();
+    if (phoneNumber !== void 0) updatePayload.phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
+    if (department !== void 0) updatePayload.department = department ? String(department).trim() : null;
+    if (address !== void 0) updatePayload.address = address ? String(address).trim() : null;
+    if (profileImage !== void 0) updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
     if (branchId !== void 0) updatePayload.branchId = branchId || null;
+    if (username !== void 0) {
+      const normalizedUsername = username ? String(username).trim().toLowerCase() : null;
+      if (normalizedUsername) {
+        const { data: conflict } = await supabaseAdmin.from("User").select("id").ilike("username", normalizedUsername).neq("id", id).is("deletedAt", null).limit(1);
+        if (conflict && conflict.length > 0) {
+          return res.status(409).json({ error: "Username is already taken by another staff member." });
+        }
+      }
+      updatePayload.username = normalizedUsername;
+    }
     if (isSuperAdminOrAdmin) {
       if (role !== void 0) updatePayload.role = normalizeRole(role);
       if (accountStatus !== void 0) updatePayload.accountStatus = accountStatus;
@@ -1776,8 +2135,9 @@ router2.patch("/:id", authenticate, async (req, res) => {
       previousValue: existingUser ? { name: existingUser.name, role: existingUser.role, department: existingUser.department, phoneNumber: existingUser.phoneNumber } : void 0,
       newValue: { name: updated.name, role: updated.role, department: updated.department, phoneNumber: updated.phoneNumber }
     });
-    await broadcastServerChange("User", "UPDATE", id, updated);
-    return res.json(updated);
+    const { password: _pw, ...safeUpdated } = updated;
+    await broadcastServerChange("User", "UPDATE", id, safeUpdated);
+    return res.json(safeUpdated);
   } catch (err) {
     console.error("[USER UPDATE ERROR]", err);
     return res.status(500).json({ error: "Failed to update staff record." });
@@ -1786,6 +2146,12 @@ router2.patch("/:id", authenticate, async (req, res) => {
 var handle2FAToggle = async (req, res) => {
   try {
     const { id } = req.params;
+    const callerRole = normalizeRole(req.user.role);
+    const isSelf = req.user.id === id;
+    const isSuperAdminOrAdmin = callerRole === "SUPER_ADMIN" || callerRole === "ADMIN";
+    if (!isSelf && !isSuperAdminOrAdmin) {
+      return res.status(403).json({ error: "You are not authorized to modify 2FA settings for this account." });
+    }
     const { enabled, twoFactorEnabled } = req.body;
     const isEnabled = enabled !== void 0 ? Boolean(enabled) : Boolean(twoFactorEnabled);
     const { data: updated, error } = await supabaseAdmin.from("User").update({
@@ -2108,87 +2474,99 @@ async function deleteNotification(id, user) {
 import { v4 as uuidv45 } from "uuid";
 var transferStore = /* @__PURE__ */ new Map();
 var hasHydratedFromDb = false;
-async function hydrateStoreFromDb() {
-  if (hasHydratedFromDb) return;
+function normalizeTransferRow(row) {
+  return {
+    id: row.id,
+    repairId: row.repairId,
+    repairNumber: row.repairNumber,
+    senderTechnicianId: row.senderTechnicianId,
+    senderTechnicianName: row.senderTechnicianName || "Specialist",
+    targetTechnicianId: row.targetTechnicianId,
+    targetTechnicianName: row.targetTechnicianName || "Specialist",
+    reason: row.reason || "",
+    status: row.status || "PENDING",
+    respondedAt: row.respondedAt || null,
+    responseNote: row.responseNote || null,
+    createdAt: row.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: row.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function fetchAuthoritativeTransfersFromDb() {
   try {
     const { data, error } = await supabaseAdmin.from("RepairTransferRequest").select("*").order("createdAt", { ascending: false });
     if (!error && Array.isArray(data)) {
-      data.forEach((row) => {
-        if (row && row.id) {
-          transferStore.set(row.id, {
-            id: row.id,
-            repairId: row.repairId,
-            repairNumber: row.repairNumber,
-            senderTechnicianId: row.senderTechnicianId,
-            senderTechnicianName: row.senderTechnicianName || "Specialist",
-            targetTechnicianId: row.targetTechnicianId,
-            targetTechnicianName: row.targetTechnicianName || "Specialist",
-            reason: row.reason || "",
-            status: row.status || "PENDING",
-            respondedAt: row.respondedAt || null,
-            responseNote: row.responseNote || null,
-            createdAt: row.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
-            updatedAt: row.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
-          });
-        }
-      });
+      const normalized = data.filter((row) => row && row.id).map(normalizeTransferRow);
+      transferStore.clear();
+      normalized.forEach((rec) => transferStore.set(rec.id, rec));
+      hasHydratedFromDb = true;
+      return normalized;
     }
-    hasHydratedFromDb = true;
   } catch (err) {
-    console.warn("[REPAIR TRANSFER HYDRATE WARNING]", err);
-    hasHydratedFromDb = true;
+    console.warn("[REPAIR TRANSFER DB FETCH WARNING]", err);
   }
+  return null;
 }
-hydrateStoreFromDb();
+fetchAuthoritativeTransfersFromDb().catch(() => {
+});
 async function getMyTransferRequests(userId) {
-  await hydrateStoreFromDb();
+  let userTransfers = null;
   try {
     const { data, error } = await supabaseAdmin.from("RepairTransferRequest").select("*").or(`senderTechnicianId.eq.${userId},targetTechnicianId.eq.${userId}`).order("createdAt", { ascending: false });
-    if (!error && Array.isArray(data) && data.length > 0) {
-      data.forEach((row) => {
-        transferStore.set(row.id, row);
-      });
+    if (!error && Array.isArray(data)) {
+      userTransfers = data.filter((row) => row && row.id).map(normalizeTransferRow);
+      for (const [id, existing] of transferStore.entries()) {
+        if (existing.senderTechnicianId === userId || existing.targetTechnicianId === userId) {
+          transferStore.delete(id);
+        }
+      }
+      userTransfers.forEach((rec) => transferStore.set(rec.id, rec));
     }
   } catch (err) {
     console.warn("[GET TRANSFER DB SELECT ERROR]", err);
   }
-  const allTransfers = Array.from(transferStore.values()).sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
-  const incoming = allTransfers.filter((t) => t.targetTechnicianId === userId);
-  const outgoing = allTransfers.filter((t) => t.senderTechnicianId === userId);
+  if (userTransfers === null) {
+    if (!hasHydratedFromDb) {
+      await fetchAuthoritativeTransfersFromDb();
+    }
+    userTransfers = Array.from(transferStore.values()).filter((t) => t.senderTechnicianId === userId || t.targetTechnicianId === userId).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+  const incoming = userTransfers.filter((t) => t.targetTechnicianId === userId);
+  const outgoing = userTransfers.filter((t) => t.senderTechnicianId === userId);
   const pendingIncomingCount = incoming.filter((t) => t.status === "PENDING").length;
   return {
     incoming,
     outgoing,
     pendingIncomingCount,
-    all: allTransfers
+    all: userTransfers
   };
 }
 async function getAllTransferRequests() {
-  await hydrateStoreFromDb();
+  const fresh = await fetchAuthoritativeTransfersFromDb();
+  if (fresh !== null) {
+    return fresh;
+  }
   return Array.from(transferStore.values()).sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 }
 async function getTransferRequestById(id) {
-  await hydrateStoreFromDb();
-  if (transferStore.has(id)) {
-    return transferStore.get(id);
-  }
   try {
-    const { data, error } = await supabaseAdmin.from("RepairTransferRequest").select("*").eq("id", id).single();
-    if (!error && data) {
-      transferStore.set(data.id, data);
-      return data;
+    const { data, error } = await supabaseAdmin.from("RepairTransferRequest").select("*").eq("id", id).maybeSingle();
+    if (!error) {
+      if (data) {
+        const normalized = normalizeTransferRow(data);
+        transferStore.set(normalized.id, normalized);
+        return normalized;
+      }
+      transferStore.delete(id);
+      return null;
     }
   } catch {
   }
-  return null;
+  return transferStore.get(id) || null;
 }
 var TERMINAL_REPAIR_STATUSES = ["DELIVERED", "CANCELLED", "COMPLETED", "ARCHIVED", "CLOSED"];
 async function createRepairTransferRequest(params) {
-  await hydrateStoreFromDb();
   const { repairId, senderId, senderName, senderRole, targetTechnicianId, reason } = params;
   if (!repairId) {
     return { success: false, error: "Repair ID is required.", statusCode: 400 };
@@ -2225,13 +2603,21 @@ async function createRepairTransferRequest(params) {
   if (techErr || !targetTech || targetTech.isActive === false) {
     return { success: false, error: "Target technician was not found or is inactive.", statusCode: 400 };
   }
-  const existingPending = Array.from(transferStore.values()).find(
-    (t) => t.repairId === repairId && t.status === "PENDING"
-  );
+  let existingPending;
+  try {
+    const { data: dbPending } = await supabaseAdmin.from("RepairTransferRequest").select("id, targetTechnicianName").eq("repairId", repairId).eq("status", "PENDING").limit(1);
+    if (Array.isArray(dbPending) && dbPending.length > 0) {
+      existingPending = dbPending[0];
+    }
+  } catch {
+    existingPending = Array.from(transferStore.values()).find(
+      (t) => t.repairId === repairId && t.status === "PENDING"
+    );
+  }
   if (existingPending) {
     return {
       success: false,
-      error: `A pending transfer request for repair #${repair.repairNumber} is already active with ${existingPending.targetTechnicianName}.`,
+      error: `A pending transfer request for repair #${repair.repairNumber} is already active with ${existingPending.targetTechnicianName || "another technician"}.`,
       statusCode: 400
     };
   }
@@ -2312,7 +2698,6 @@ async function createRepairTransferRequest(params) {
   return { success: true, data: newTransfer };
 }
 async function respondToTransferRequest(params) {
-  await hydrateStoreFromDb();
   const { transferId, responderId, responderName, responderRole, action, responseNote } = params;
   if (!transferId) {
     return { success: false, error: "Transfer ID is required.", statusCode: 400 };
@@ -2498,7 +2883,6 @@ async function respondToTransferRequest(params) {
   }
 }
 async function cancelTransferRequest(params) {
-  await hydrateStoreFromDb();
   const { transferId, userId, userRole } = params;
   const transfer = await getTransferRequestById(transferId);
   if (!transfer) {
@@ -2546,7 +2930,6 @@ async function cancelTransferRequest(params) {
   return { success: true, data: transfer };
 }
 async function directTransferRepair(params) {
-  await hydrateStoreFromDb();
   const { repairId, actorId, actorName, targetTechnicianId, reason, priority } = params;
   if (!repairId) {
     return { success: false, error: "Repair ID is required.", statusCode: 400 };
@@ -2566,8 +2949,21 @@ async function directTransferRepair(params) {
     return { success: false, error: "Target technician was not found or is inactive.", statusCode: 400 };
   }
   const now = (/* @__PURE__ */ new Date()).toISOString();
+  try {
+    const { data: cancelledRows } = await supabaseAdmin.from("RepairTransferRequest").update({ status: "CANCELLED", respondedAt: now, updatedAt: now }).eq("repairId", repairId).eq("status", "PENDING").select("*");
+    if (Array.isArray(cancelledRows) && cancelledRows.length > 0) {
+      for (const row of cancelledRows) {
+        const normalized = normalizeTransferRow(row);
+        transferStore.set(normalized.id, normalized);
+        await broadcastServerChange("RepairTransfer", "UPDATE", normalized.id, normalized);
+      }
+    }
+  } catch (cancelErr) {
+    console.warn("[DIRECT TRANSFER CANCEL PENDING WARN]", cancelErr);
+  }
   Array.from(transferStore.values()).filter((t) => t.repairId === repairId && t.status === "PENDING").forEach((t) => {
     t.status = "CANCELLED";
+    t.respondedAt = now;
     t.updatedAt = now;
     transferStore.set(t.id, t);
   });
@@ -4328,6 +4724,33 @@ function hasRecentSmsNotification(repairId) {
 var router3 = Router3();
 var upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 var ALLOWED_SMS_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"];
+var FRONT_DESK_OPS_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"];
+var REPAIR_EXPORT_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST", "ACCOUNTANT"];
+var OPS_REPAIR_VIEW_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "RECEPTIONIST",
+  "ACCOUNTANT",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT"
+];
+var RESTRICTED_BASIC_TECH_ROLES = /* @__PURE__ */ new Set(["TECHNICIAN", "TECHNICAL_ASSISTANT"]);
+function scrubRepairFinancialFields(record) {
+  if (!record || typeof record !== "object") return record;
+  return {
+    ...record,
+    estimatedCost: null,
+    advancePaid: null,
+    totalPaid: null,
+    paymentStatus: null,
+    estimated_cost: null,
+    advance_paid: null,
+    total_paid: null,
+    payment_status: null
+  };
+}
 function enrichRepairTimeline(repair) {
   if (!repair) return repair;
   const isCourier = Boolean(repair.isCourierIn || repair.receivingMethod === "COURIER");
@@ -4595,11 +5018,15 @@ router3.get("/", authenticate, async (req, res) => {
     const offset = (pageNum - 1) * limitNum;
     let query = supabaseAdmin.from("Repair").select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, role, email)", { count: "exact" });
     const role = normalizeRole(req.user.role);
+    if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
+      return res.status(403).json({ error: "Access denied: Repair records are restricted to authorized operations personnel." });
+    }
     const scopeStr = String(scope || "").toLowerCase();
     const isAssignedToMeOnly = String(assignedToMeOnly || "").toLowerCase() === "true";
     const isIncludeCompleted = String(includeCompleted || "").toLowerCase() === "true";
     const isTechRole = ["TECHNICIAN", "LEAD_TECHNICIAN", "HEAD_TECHNICIAN", "TECHNICAL_ASSISTANT", "TECH"].includes(role);
-    if (role === "TECHNICIAN" || isAssignedToMeOnly || isTechRole && scopeStr === "active" && !technicianId) {
+    const isBasicTech = RESTRICTED_BASIC_TECH_ROLES.has(role);
+    if (isBasicTech || isAssignedToMeOnly || isTechRole && scopeStr === "active" && !technicianId) {
       query = query.eq("technicianId", req.user.id);
       query = query.not("status", "in", '("CANCELLED","CANNOT_REPAIR")');
       if (scopeStr === "active" || !status && !isIncludeCompleted) {
@@ -4671,7 +5098,7 @@ router3.get("/", authenticate, async (req, res) => {
     const smsSummaries = getAllRepairSmsSummaries();
     const repairsWithSms = (repairs || []).map((r) => {
       const enriched = enrichRepairTimeline(r);
-      return {
+      const baseRecord = {
         ...enriched,
         smsSummary: smsSummaries[r.id] || (r.repairNumber ? smsSummaries[r.repairNumber] : null) || {
           repairId: r.id,
@@ -4685,6 +5112,7 @@ router3.get("/", authenticate, async (req, res) => {
           lastRecordId: null
         }
       };
+      return isBasicTech ? scrubRepairFinancialFields(baseRecord) : baseRecord;
     });
     if (isPaginatedRequest) {
       return res.json({
@@ -4719,7 +5147,7 @@ router3.get("/stats", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to compute repair statistics." });
   }
 });
-router3.get("/technician/completed-work", authenticate, async (req, res) => {
+router3.get("/technician/completed-work", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "LEAD_TECHNICIAN", "TECHNICIAN", "TECHNICAL_ASSISTANT"]), async (req, res) => {
   try {
     const role = normalizeRole(req.user.role);
     const {
@@ -4731,7 +5159,7 @@ router3.get("/technician/completed-work", authenticate, async (req, res) => {
       page = "1",
       limit = "20"
     } = req.query;
-    const targetTechId = role === "TECHNICIAN" || !technicianId ? req.user.id : String(technicianId);
+    const targetTechId = RESTRICTED_BASIC_TECH_ROLES.has(role) || !technicianId ? req.user.id : String(technicianId);
     const validPreset = ["ALL", "TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"].includes(String(preset).toUpperCase()) ? String(preset).toUpperCase() : "ALL";
     const { startIso, endIso } = getNptIsoBoundsForPreset(validPreset, startDate, endDate);
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -4802,7 +5230,7 @@ router3.get("/technician/completed-work", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve technician completed work." });
   }
 });
-router3.get("/export", authenticate, async (req, res) => {
+router3.get("/export", authenticate, authorize(REPAIR_EXPORT_ROLES), async (req, res) => {
   try {
     const { status, search, startDate, endDate } = req.query;
     let query = supabaseAdmin.from("Repair").select("*, technician:User!Repair_technicianId_fkey(name)");
@@ -4838,7 +5266,7 @@ router3.get("/export", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to export repairs." });
   }
 });
-router3.get("/import/template", authenticate, (_req, res) => {
+router3.get("/import/template", authenticate, authorize(FRONT_DESK_OPS_ROLES), (_req, res) => {
   const sampleData = [
     {
       "Customer Name": "Ram Bahadur",
@@ -4859,7 +5287,7 @@ router3.get("/import/template", authenticate, (_req, res) => {
   res.setHeader("Content-Disposition", 'attachment; filename="MTS_Lab_Repair_Import_Template.xlsx"');
   return res.send(buffer);
 });
-router3.post("/import/preview", authenticate, upload.single("file"), (req, res) => {
+router3.post("/import/preview", authenticate, authorize(FRONT_DESK_OPS_ROLES), upload.single("file"), (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: "No Excel file provided for import preview." });
@@ -4890,7 +5318,7 @@ router3.post("/import/preview", authenticate, upload.single("file"), (req, res) 
     return res.status(400).json({ error: "Failed to parse Excel file. Ensure valid .xlsx format." });
   }
 });
-router3.post("/import/confirm", authenticate, async (req, res) => {
+router3.post("/import/confirm", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res) => {
   try {
     const { items } = req.body;
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -4946,9 +5374,9 @@ router3.post("/bulk-delete", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), 
     if (error) {
       return res.status(500).json({ error: "Failed to bulk delete repairs." });
     }
-    for (const delId of ids) {
-      await broadcastServerChange("Repair", "DELETE", delId);
-    }
+    await Promise.allSettled(
+      ids.map((delId) => broadcastServerChange("Repair", "DELETE", delId))
+    );
     await logAuditFromRequest(req, {
       action: "BULK_DELETE_REPAIRS",
       resource: "Repair",
@@ -4975,39 +5403,34 @@ router3.get("/:id", authenticate, async (req, res) => {
     if (!id || id === "undefined" || id === "null") {
       return res.status(400).json({ error: "Invalid repair ID." });
     }
+    const role = normalizeRole(req.user.role);
+    if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
+      return res.status(403).json({ error: "Access denied: Repair ticket access requires authorized operations clearance." });
+    }
+    const isBasicTech = RESTRICTED_BASIC_TECH_ROLES.has(role);
     const { data: repair, error } = await supabaseAdmin.from("Repair").select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, email, role)").eq("id", id).single();
-    if (error || !repair) {
+    let resolvedRepair = !error && repair ? repair : null;
+    if (!resolvedRepair) {
       const { data: byNum } = await supabaseAdmin.from("Repair").select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, email, role)").eq("repairNumber", id).single();
-      if (byNum) {
-        const role2 = normalizeRole(req.user.role);
-        if (role2 === "TECHNICIAN") {
-          const st = String(byNum.status || "").toUpperCase().trim();
-          if (st === "CANCELLED" || st === "CANNOT_REPAIR") {
-            return res.status(404).json({ error: "Repair ticket not found or has been cancelled." });
-          }
-        }
-        return res.json(
-          normalizeRepairRecord({
-            ...enrichRepairTimeline(byNum),
-            smsSummary: getRepairSmsSummary(byNum.id)
-          })
-        );
-      }
+      if (byNum) resolvedRepair = byNum;
+    }
+    if (!resolvedRepair) {
       return res.status(404).json({ error: "Repair ticket not found." });
     }
-    const role = normalizeRole(req.user.role);
-    if (role === "TECHNICIAN") {
-      const st = String(repair.status || "").toUpperCase().trim();
+    if (isBasicTech) {
+      const st = String(resolvedRepair.status || "").toUpperCase().trim();
       if (st === "CANCELLED" || st === "CANNOT_REPAIR") {
         return res.status(404).json({ error: "Repair ticket not found or has been cancelled." });
       }
+      if (resolvedRepair.technicianId !== req.user.id) {
+        return res.status(403).json({ error: "Access denied: You can only view repair tickets assigned to you." });
+      }
     }
-    return res.json(
-      normalizeRepairRecord({
-        ...enrichRepairTimeline(repair),
-        smsSummary: getRepairSmsSummary(repair.id)
-      })
-    );
+    const normalized = normalizeRepairRecord({
+      ...enrichRepairTimeline(resolvedRepair),
+      smsSummary: getRepairSmsSummary(resolvedRepair.id)
+    });
+    return res.json(isBasicTech ? scrubRepairFinancialFields(normalized) : normalized);
   } catch (err) {
     return res.status(500).json({ error: "Failed to load repair record." });
   }
@@ -5015,6 +5438,19 @@ router3.get("/:id", authenticate, async (req, res) => {
 router3.get("/:id/notes", authenticate, async (req, res) => {
   try {
     const { id } = req.params;
+    const role = normalizeRole(req.user.role);
+    if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
+      return res.status(403).json({ error: "Access denied: Repair notes are restricted to operations personnel." });
+    }
+    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
+      const { data: repairRec } = await supabaseAdmin.from("Repair").select("id, technicianId").eq("id", id).maybeSingle();
+      if (!repairRec) {
+        return res.status(404).json({ error: "Repair ticket not found." });
+      }
+      if (repairRec.technicianId !== req.user.id) {
+        return res.status(403).json({ error: "Access denied: You can only view notes for repairs assigned to you." });
+      }
+    }
     const { data: notes, error } = await supabaseAdmin.from("TechnicianNote").select("*").eq("repairId", id).order("createdAt", { ascending: false });
     if (error) {
       return res.status(500).json({ error: "Failed to retrieve notes." });
@@ -5024,7 +5460,7 @@ router3.get("/:id/notes", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to load notes." });
   }
 });
-router3.post("/", authenticate, async (req, res) => {
+router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res) => {
   try {
     const {
       customerId,
@@ -5495,14 +5931,17 @@ var handleBatchRepairIntake = async (req, res) => {
     return res.status(500).json({ error: "Failed to process batch repair intake: " + (batchErr?.message || "Server error") });
   }
 };
-router3.post("/batch", authenticate, handleBatchRepairIntake);
-router3.post("/repairs/batch", authenticate, handleBatchRepairIntake);
-router3.post("/repair/batch", authenticate, handleBatchRepairIntake);
+router3.post("/batch", authenticate, authorize(FRONT_DESK_OPS_ROLES), handleBatchRepairIntake);
+router3.post("/repairs/batch", authenticate, authorize(FRONT_DESK_OPS_ROLES), handleBatchRepairIntake);
+router3.post("/repair/batch", authenticate, authorize(FRONT_DESK_OPS_ROLES), handleBatchRepairIntake);
 var handleRepairUpdate = async (req, res) => {
   try {
     const { id } = req.params;
     const rawBody = req.body || {};
     const role = normalizeRole(req.user.role);
+    if (["USER", "CUSTOMER", "INVENTORY_MANAGER", "ACCOUNTANT"].includes(role)) {
+      return res.status(403).json({ error: "Access denied: Your role does not permit modifying repair tickets." });
+    }
     const { data: existingRepair, error: preFetchErr } = await supabaseAdmin.from("Repair").select("*").eq("id", id).single();
     if (preFetchErr || !existingRepair) {
       return res.status(404).json({ error: "Repair ticket not found." });
@@ -5534,7 +5973,7 @@ var handleRepairUpdate = async (req, res) => {
         }
       }
     }
-    if (role === "TECHNICIAN") {
+    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
       if (existingRepair.technicianId !== req.user.id) {
         logAuditFromRequest(req, {
           action: "UNAUTHORIZED_REPAIR_UPDATE",
@@ -5589,6 +6028,16 @@ var handleRepairUpdate = async (req, res) => {
       if (ALLOWED_REPAIR_COLUMNS.has(key)) {
         updateData[key] = rawBody[key];
       }
+    }
+    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
+      delete updateData.estimatedCost;
+      delete updateData.advancePaid;
+      delete updateData.totalPaid;
+      delete updateData.paymentStatus;
+      delete updateData.technicianId;
+      delete updateData.assignedAt;
+      delete updateData.assignedById;
+      delete updateData.assignedByName;
     }
     if (updateData.estimatedCost !== void 0) updateData.estimatedCost = parseFloat(updateData.estimatedCost) || 0;
     if (updateData.advancePaid !== void 0) updateData.advancePaid = parseFloat(updateData.advancePaid) || 0;
@@ -5757,7 +6206,7 @@ var handleRepairUpdate = async (req, res) => {
       });
     }
     await broadcastServerChange("Repair", "UPDATE", id, updated);
-    return res.json(updated);
+    return res.json(RESTRICTED_BASIC_TECH_ROLES.has(role) ? scrubRepairFinancialFields(updated) : updated);
   } catch (err) {
     console.error("[REPAIR UPDATE EXCEPTION]", err);
     return res.status(500).json({ error: "Failed to update repair." });
@@ -5765,7 +6214,7 @@ var handleRepairUpdate = async (req, res) => {
 };
 router3.patch("/:id", authenticate, handleRepairUpdate);
 router3.put("/:id", authenticate, handleRepairUpdate);
-router3.patch("/:id/technician-update", authenticate, async (req, res) => {
+router3.patch("/:id/technician-update", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "LEAD_TECHNICIAN", "TECHNICIAN", "TECHNICAL_ASSISTANT"]), async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -5787,7 +6236,7 @@ router3.patch("/:id/technician-update", authenticate, async (req, res) => {
       return res.status(400).json({ error: "This repair is cancelled and cannot be updated." });
     }
     const role = normalizeRole(req.user.role);
-    if (role === "TECHNICIAN") {
+    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
       if (existingRepair.technicianId !== req.user.id) {
         logAuditFromRequest(req, {
           action: "UNAUTHORIZED_REPAIR_UPDATE",
@@ -5914,11 +6363,12 @@ router3.patch("/:id/technician-update", authenticate, async (req, res) => {
       }
     });
     await broadcastServerChange("Repair", "UPDATE", id, updatedRepair);
+    const safeUpdated = RESTRICTED_BASIC_TECH_ROLES.has(role) ? scrubRepairFinancialFields(updatedRepair) : updatedRepair;
     return res.json({
       success: true,
       message: "Repair progress updated successfully.",
-      ...updatedRepair,
-      repair: updatedRepair
+      ...safeUpdated,
+      repair: safeUpdated
     });
   } catch (err) {
     console.error("[TECHNICIAN UPDATE EXCEPTION]", err);
@@ -6229,8 +6679,19 @@ router3.post("/:id/notes", authenticate, async (req, res) => {
   try {
     const { id } = req.params;
     const { note, isInternal = true } = req.body;
+    const role = normalizeRole(req.user.role);
+    if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
+      return res.status(403).json({ error: "Access denied: Adding repair notes is restricted to operations personnel." });
+    }
     if (!note) {
       return res.status(400).json({ error: "Note text is required." });
+    }
+    const { data: repairRec } = await supabaseAdmin.from("Repair").select("repairNumber, technicianId, createdById").eq("id", id).maybeSingle();
+    if (!repairRec) {
+      return res.status(404).json({ error: "Repair ticket not found." });
+    }
+    if (RESTRICTED_BASIC_TECH_ROLES.has(role) && repairRec.technicianId !== req.user.id) {
+      return res.status(403).json({ error: "Access denied: You can only add notes to repairs assigned to you." });
     }
     const noteId = uuidv47();
     const newNote = {
@@ -6248,18 +6709,18 @@ router3.post("/:id/notes", authenticate, async (req, res) => {
       return res.status(500).json({ error: "Failed to save note." });
     }
     try {
-      const { data: repairRec } = await supabaseAdmin.from("Repair").select("repairNumber, technicianId, createdById").eq("id", id).single();
-      if (repairRec) {
-        const targetUser = repairRec.technicianId !== req.user.id ? repairRec.technicianId : repairRec.createdById;
+      const { data: repairRec2 } = await supabaseAdmin.from("Repair").select("repairNumber, technicianId, createdById").eq("id", id).single();
+      if (repairRec2) {
+        const targetUser = repairRec2.technicianId !== req.user.id ? repairRec2.technicianId : repairRec2.createdById;
         if (targetUser && targetUser !== req.user.id) {
           await createNotification({
             userId: targetUser,
-            title: `New Note on Repair #${repairRec.repairNumber}`,
+            title: `New Note on Repair #${repairRec2.repairNumber}`,
             message: `${req.user.name} (${req.user.role}) added a note: "${note.slice(0, 100)}${note.length > 100 ? "..." : ""}"`,
             type: "REPAIR_NOTE",
             priority: "NORMAL",
             repairId: id,
-            repairNumber: repairRec.repairNumber,
+            repairNumber: repairRec2.repairNumber,
             senderId: req.user.id,
             senderName: req.user.name,
             senderRole: req.user.role
@@ -6275,7 +6736,7 @@ router3.post("/:id/notes", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to add repair note." });
   }
 });
-router3.post("/:id/courier-dispatch", authenticate, async (req, res) => {
+router3.post("/:id/courier-dispatch", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -6355,7 +6816,7 @@ router3.post("/:id/courier-dispatch", authenticate, async (req, res) => {
     return res.status(500).json({ error: err.message || "Failed to record courier dispatch." });
   }
 });
-router3.post("/:id/re-problem", authenticate, async (req, res) => {
+router3.post("/:id/re-problem", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const { description } = req.body;
@@ -7024,7 +7485,7 @@ router5.get("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RE
     return res.status(500).json({ error: "Failed to retrieve customer list." });
   }
 });
-router5.get("/lookup", authenticate, async (req, res) => {
+router5.get("/lookup", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
     const { phone, name, q } = req.query;
     const queryTerm = phone || name || q || "";
@@ -7048,7 +7509,7 @@ router5.get("/lookup", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to perform customer lookup." });
   }
 });
-router5.get("/search", authenticate, async (req, res) => {
+router5.get("/search", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
     const { q } = req.query;
     if (!q || String(q).trim().length === 0) {
@@ -7071,7 +7532,7 @@ router5.get("/search", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to search customers." });
   }
 });
-router5.get("/:id", authenticate, async (req, res) => {
+router5.get("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
     const { id } = req.params;
     const { data: customer, error } = await supabaseAdmin.from("Customer").select("*, repairs:Repair(count)").eq("id", id).single();
@@ -7091,7 +7552,7 @@ router5.get("/:id", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve customer details." });
   }
 });
-router5.get("/:id/repairs", authenticate, async (req, res) => {
+router5.get("/:id/repairs", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
     const { id } = req.params;
     const { page, limit, status, dateFrom, dateTo } = req.query;
@@ -8848,6 +9309,7 @@ var inventory_default = router6;
 import { Router as Router7 } from "express";
 import { v4 as uuidv410 } from "uuid";
 var router7 = Router7();
+router7.use(authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]));
 router7.get("/", authenticate, async (req, res) => {
   try {
     const {
@@ -10533,13 +10995,14 @@ async function upsertAttendanceRecord(data, actor) {
   let finalRecord;
   if (existing) {
     const prevStatus = existing.status;
+    const resolvedRequestStatus = data.requestStatus || (data.status !== "PENDING" && existing.requestStatus === "PENDING" ? "DIRECT" : existing.requestStatus);
     const updatePayload = {
       status: data.status,
       checkInTime: data.checkInTime !== void 0 ? data.checkInTime : existing.checkInTime || time.timeString,
       checkOutTime: data.checkOutTime !== void 0 ? data.checkOutTime : existing.checkOutTime,
       notes: data.notes !== void 0 ? data.notes : existing.notes,
       method: data.method || existing.method,
-      requestStatus: data.requestStatus || existing.requestStatus,
+      requestStatus: resolvedRequestStatus,
       rejectionReason: data.rejectionReason !== void 0 ? data.rejectionReason : existing.rejectionReason,
       markedById: actor.id,
       markedByName: actor.name,
@@ -10838,13 +11301,17 @@ var handleGetPendingRequests = async (req, res) => {
     const currentUser = req.user;
     if (!currentUser) return res.status(401).json({ error: "Unauthorized" });
     const isManagement = ATTENDANCE_MANAGEMENT_ROLES.includes(currentUser.role);
-    const allRecords = await getAllAttendanceRecords();
-    let pendingList = allRecords.filter((r) => r.status === "PENDING" || r.requestStatus === "PENDING");
+    const [allRecords, staffList] = await Promise.all([
+      getAllAttendanceRecords({ status: "PENDING" }),
+      getAuthorizedStaffList()
+    ]);
+    const staffMap = new Map(staffList.map((s) => [s.id, s]));
+    let pendingList = allRecords.filter(
+      (r) => r.status === "PENDING" && staffMap.has(r.userId)
+    );
     if (!isManagement) {
       pendingList = pendingList.filter((r) => r.userId === currentUser.id);
     }
-    const staffList = await getAuthorizedStaffList();
-    const staffMap = new Map(staffList.map((s) => [s.id, s]));
     const enriched = pendingList.map((r) => {
       const user = staffMap.get(r.userId);
       return {
@@ -10856,6 +11323,7 @@ var handleGetPendingRequests = async (req, res) => {
         userProfileImage: user?.profileImage || null
       };
     });
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     return res.json(enriched);
   } catch (err) {
     console.error("[PENDING ATTENDANCE REQUESTS ERROR]", err);
@@ -14435,6 +14903,29 @@ var notifications_default = router14;
 // api/_server/routes/dashboard.ts
 import { Router as Router15 } from "express";
 var router15 = Router15();
+var ATTENDANCE_ELIGIBLE_NAV_ROLES = /* @__PURE__ */ new Set([
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "RECEPTIONIST",
+  "ACCOUNTANT",
+  "HEAD_TECHNICIAN",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT"
+]);
+var MANAGEMENT_ROLES = /* @__PURE__ */ new Set(["SUPER_ADMIN", "ADMIN", "MANAGER"]);
+var TECHNICIAN_NAV_ROLES = /* @__PURE__ */ new Set([
+  "HEAD_TECHNICIAN",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT"
+]);
+function toSafeCount(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.floor(num);
+}
 function getNepalDates() {
   const now = /* @__PURE__ */ new Date();
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -14569,7 +15060,7 @@ router15.get("/overview", authenticate, async (req, res) => {
       } else if (rec.status === "ABSENT") {
         staffAbsentToday++;
       }
-      if (rec && rec.requestStatus === "PENDING") {
+      if (rec && rec.status === "PENDING") {
         pendingAttendanceRequestsCount++;
       }
     });
@@ -14797,120 +15288,406 @@ router15.get("/overview", authenticate, async (req, res) => {
         (r) => r.customerId === currentUser.id || currentUser.phoneNumber && r.customerPhone && r.customerPhone.includes(currentUser.phoneNumber) || currentUser.email && r.customerEmail && r.customerEmail.toLowerCase() === currentUser.email.toLowerCase()
       );
     }
-    const overviewPayload = {
-      role,
-      user: {
-        id: currentUser.id,
-        name: currentUser.name,
-        email: currentUser.email,
-        role: currentUser.role,
-        department: currentUser.department || "MTS Lab Nepal"
-      },
-      serverTime: {
-        ...serverTimeInfo,
-        serverDateNPT: todayStr
-      },
-      systemSummary: {
-        totalRepairs,
-        totalRecords: totalRepairs,
-        activeRepairs,
-        completedRepairs,
-        pendingRepairs,
-        inProgressRepairs,
-        repairedRepairs,
-        readyForPickupRepairs,
-        ready: readyForPickupRepairs,
-        deliveredRepairs,
-        reProblemRepairs,
-        cannotRepairCount,
-        cancelledCount,
-        unassignedRepairs,
-        assignedRepairs: Math.max(0, activeRepairs - unassignedRepairs),
-        urgentPriorityCount,
-        highPriorityCount,
-        totalCustomers: totalCustomersCount || 0,
-        totalStaff: authorizedStaff.length,
-        totalTechnicians: technicianWorkloadList.length,
-        totalBranches: 1
-      },
-      todayOperations: {
-        todayNewRepairs,
-        todayCompletedRepairs,
-        todayDeliveredRepairs,
-        todayPendingRepairs,
-        todayRevenue,
-        weekRevenue,
-        monthRevenue,
-        totalRevenue,
-        pendingReceivables
-      },
-      staffAttendance: {
-        totalStaff: authorizedStaff.length,
-        presentToday: staffPresentToday,
-        lateToday: staffLateToday,
-        absentToday: staffAbsentToday,
-        notMarkedToday: staffNotMarkedToday,
-        pendingRequestsCount: pendingAttendanceRequestsCount
-      },
-      inventorySummary: {
-        totalItems: allInventory.length,
-        lowStockCount: lowStockItems.length,
-        outOfStockCount: outOfStockItems.length,
-        lowStockItems: lowStockItems.slice(0, 6)
-      },
-      warrantySummary: {
-        totalWarranties: totalWarrantiesCount || 0,
-        activeWarrantiesCount: activeWarrantiesCount || 0
-      },
-      courierSummary: {
-        courierInCount,
-        courierOutCount,
-        courierPendingCount
-      },
-      damageSummary: {
-        todayDamagesCount: todayDamages.length,
-        thisMonthDamagesCount: thisMonthDamages.length,
-        totalDamageCost
-      },
-      alerts: {
-        urgentRepairsCount: urgentPriorityCount,
-        highPriorityCount,
-        lowStockCount: lowStockItems.length,
-        unassignedRepairsCount: unassignedRepairs,
-        pendingTransfersCount: pendingTransfers.length,
-        pendingAccessRequestsCount: pendingAccessRequests.length,
-        unreadNotificationsCount: unreadNotificationsCount || 0
-      },
-      technicianCockpit: {
-        assignedToMeTotal: myActiveRepairs.length,
-        myInProgressCount: myInProgress.length,
-        myWaitingPartsCount: myWaitingParts.length,
-        myCompletedTodayCount: myCompletedToday.length,
-        myUrgentCount: myUrgentRepairs.length,
-        myHighCount: myHighRepairs.length,
-        myReProblemCount: myReProblemRepairs.length,
-        myActiveRepairs: myActiveRepairs.slice(0, 10),
-        incomingTransfers: myIncomingTransfers,
-        outgoingTransfers: myOutgoingTransfers,
-        todayAttendance: myTodayAttendance,
-        attendanceRate: myAttendanceRate
-      },
-      charts: {
-        intakeTrends: chartIntakeData,
-        topBrands,
-        statusBreakdown: statusMap
-      },
-      queues: {
-        urgentQueue,
-        unassignedQueue,
-        readyForPickupQueue,
-        recentRepairs,
-        technicianWorkload: technicianWorkloadList,
-        pendingAccessRequests: pendingAccessRequests.slice(0, 5),
-        pendingTransfers: pendingTransfers.slice(0, 5),
-        customerRepairs
-      }
+    const FINANCIAL_ROLES = /* @__PURE__ */ new Set(["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT"]);
+    const isFinancialRole = FINANCIAL_ROLES.has(role);
+    const isFrontDesk = role === "RECEPTIONIST";
+    const isBasicTech = role === "TECHNICIAN" || role === "TECHNICAL_ASSISTANT";
+    const isLeadTech = role === "LEAD_TECHNICIAN" || role === "HEAD_TECHNICIAN";
+    const isInventoryManager = role === "INVENTORY_MANAGER";
+    const isCustomerOrUser = role === "CUSTOMER" || role === "USER";
+    const scrubRepairFinancials = (r) => {
+      if (!r || typeof r !== "object") return r;
+      const { estimatedCost: _ec, advancePaid: _ap, totalPaid: _tp, paymentStatus: _ps, ...rest } = r;
+      return rest;
     };
+    const totalStockUnits = allInventory.reduce(
+      (sum, item) => sum + Math.max(0, Number(item.currentStock) || 0),
+      0
+    );
+    const categoryBreakdownMap = /* @__PURE__ */ new Map();
+    allInventory.forEach((item) => {
+      const cat = String(item.category || "Uncategorized").trim() || "Uncategorized";
+      const existing = categoryBreakdownMap.get(cat) || { category: cat, count: 0, totalStock: 0 };
+      existing.count += 1;
+      existing.totalStock += Math.max(0, Number(item.currentStock) || 0);
+      categoryBreakdownMap.set(cat, existing);
+    });
+    const categoryBreakdown = Array.from(categoryBreakdownMap.values()).sort((a, b) => b.count - a.count);
+    const enrichedInventorySummary = {
+      totalItems: allInventory.length,
+      totalStockUnits,
+      lowStockCount: lowStockItems.length,
+      outOfStockCount: outOfStockItems.length,
+      lowStockItems: lowStockItems.slice(0, 8),
+      outOfStockItems: outOfStockItems.slice(0, 8),
+      categoryBreakdown
+    };
+    const sanitizedMyActiveRepairs = myActiveRepairs.slice(0, 10).map(scrubRepairFinancials);
+    const sanitizedCustomerRepairs = customerRepairs.map((r) => ({
+      id: r.id,
+      repairNumber: r.repairNumber,
+      deviceBrand: r.deviceBrand,
+      deviceModel: r.deviceModel,
+      status: r.status,
+      priority: r.priority,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+      isCourierIn: r.isCourierIn,
+      courierInStatus: r.courierInStatus,
+      isCourierOut: r.isCourierOut,
+      courierOutStatus: r.courierOutStatus
+    }));
+    let overviewPayload;
+    if (isCustomerOrUser) {
+      overviewPayload = {
+        role,
+        user: {
+          id: currentUser.id,
+          name: currentUser.name,
+          email: currentUser.email,
+          role: currentUser.role,
+          department: currentUser.department || "MTS Lab Nepal"
+        },
+        serverTime: {
+          ...serverTimeInfo,
+          serverDateNPT: todayStr
+        },
+        systemSummary: {
+          totalRepairs: 0,
+          totalRecords: 0,
+          activeRepairs: 0,
+          completedRepairs: 0,
+          pendingRepairs: 0,
+          inProgressRepairs: 0,
+          repairedRepairs: 0,
+          readyForPickupRepairs: 0,
+          ready: 0,
+          deliveredRepairs: 0,
+          reProblemRepairs: 0,
+          cannotRepairCount: 0,
+          cancelledCount: 0,
+          unassignedRepairs: 0,
+          assignedRepairs: 0,
+          urgentPriorityCount: 0,
+          highPriorityCount: 0,
+          totalCustomers: 0,
+          totalStaff: 0,
+          totalTechnicians: 0,
+          totalBranches: 1
+        },
+        todayOperations: {
+          todayNewRepairs: 0,
+          todayCompletedRepairs: 0,
+          todayDeliveredRepairs: 0,
+          todayPendingRepairs: 0,
+          todayRevenue: 0,
+          weekRevenue: 0,
+          monthRevenue: 0,
+          totalRevenue: 0,
+          pendingReceivables: 0
+        },
+        staffAttendance: {
+          totalStaff: 0,
+          presentToday: 0,
+          lateToday: 0,
+          absentToday: 0,
+          notMarkedToday: 0,
+          pendingRequestsCount: 0
+        },
+        inventorySummary: {
+          totalItems: 0,
+          totalStockUnits: 0,
+          lowStockCount: 0,
+          outOfStockCount: 0,
+          lowStockItems: [],
+          outOfStockItems: [],
+          categoryBreakdown: []
+        },
+        warrantySummary: {
+          totalWarranties: 0,
+          activeWarrantiesCount: 0
+        },
+        courierSummary: {
+          courierInCount: 0,
+          courierOutCount: 0,
+          courierPendingCount: 0
+        },
+        damageSummary: {
+          todayDamagesCount: 0,
+          thisMonthDamagesCount: 0,
+          totalDamageCost: 0
+        },
+        alerts: {
+          urgentRepairsCount: 0,
+          highPriorityCount: 0,
+          lowStockCount: 0,
+          unassignedRepairsCount: 0,
+          pendingTransfersCount: 0,
+          pendingAccessRequestsCount: 0,
+          unreadNotificationsCount: unreadNotificationsCount || 0
+        },
+        technicianCockpit: {
+          assignedToMeTotal: 0,
+          myInProgressCount: 0,
+          myWaitingPartsCount: 0,
+          myCompletedTodayCount: 0,
+          myUrgentCount: 0,
+          myHighCount: 0,
+          myReProblemCount: 0,
+          myActiveRepairs: [],
+          incomingTransfers: [],
+          outgoingTransfers: [],
+          todayAttendance: null,
+          attendanceRate: 100
+        },
+        charts: {
+          intakeTrends: [],
+          topBrands: [],
+          statusBreakdown: {}
+        },
+        queues: {
+          urgentQueue: [],
+          unassignedQueue: [],
+          readyForPickupQueue: [],
+          recentRepairs: [],
+          technicianWorkload: [],
+          pendingAccessRequests: [],
+          pendingTransfers: [],
+          customerRepairs: sanitizedCustomerRepairs
+        }
+      };
+    } else if (isInventoryManager) {
+      overviewPayload = {
+        role,
+        user: {
+          id: currentUser.id,
+          name: currentUser.name,
+          email: currentUser.email,
+          role: currentUser.role,
+          department: currentUser.department || "MTS Lab Nepal"
+        },
+        serverTime: {
+          ...serverTimeInfo,
+          serverDateNPT: todayStr
+        },
+        systemSummary: {
+          totalRepairs: 0,
+          totalRecords: 0,
+          activeRepairs: 0,
+          completedRepairs: 0,
+          pendingRepairs: 0,
+          inProgressRepairs: 0,
+          repairedRepairs: 0,
+          readyForPickupRepairs: 0,
+          ready: 0,
+          deliveredRepairs: 0,
+          reProblemRepairs: 0,
+          cannotRepairCount: 0,
+          cancelledCount: 0,
+          unassignedRepairs: 0,
+          assignedRepairs: 0,
+          urgentPriorityCount: 0,
+          highPriorityCount: 0,
+          totalCustomers: 0,
+          totalStaff: 0,
+          totalTechnicians: 0,
+          totalBranches: 1
+        },
+        todayOperations: {
+          todayNewRepairs: 0,
+          todayCompletedRepairs: 0,
+          todayDeliveredRepairs: 0,
+          todayPendingRepairs: 0,
+          todayRevenue: 0,
+          weekRevenue: 0,
+          monthRevenue: 0,
+          totalRevenue: 0,
+          pendingReceivables: 0
+        },
+        staffAttendance: {
+          totalStaff: 0,
+          presentToday: 0,
+          lateToday: 0,
+          absentToday: 0,
+          notMarkedToday: 0,
+          pendingRequestsCount: 0
+        },
+        inventorySummary: enrichedInventorySummary,
+        warrantySummary: {
+          totalWarranties: 0,
+          activeWarrantiesCount: 0
+        },
+        courierSummary: {
+          courierInCount: 0,
+          courierOutCount: 0,
+          courierPendingCount: 0
+        },
+        damageSummary: {
+          todayDamagesCount: 0,
+          thisMonthDamagesCount: 0,
+          totalDamageCost: 0
+        },
+        alerts: {
+          urgentRepairsCount: 0,
+          highPriorityCount: 0,
+          lowStockCount: lowStockItems.length,
+          unassignedRepairsCount: 0,
+          pendingTransfersCount: 0,
+          pendingAccessRequestsCount: 0,
+          unreadNotificationsCount: unreadNotificationsCount || 0
+        },
+        technicianCockpit: {
+          assignedToMeTotal: 0,
+          myInProgressCount: 0,
+          myWaitingPartsCount: 0,
+          myCompletedTodayCount: 0,
+          myUrgentCount: 0,
+          myHighCount: 0,
+          myReProblemCount: 0,
+          myActiveRepairs: [],
+          incomingTransfers: [],
+          outgoingTransfers: [],
+          todayAttendance: null,
+          attendanceRate: 100
+        },
+        charts: {
+          intakeTrends: [],
+          topBrands: [],
+          statusBreakdown: {}
+        },
+        queues: {
+          urgentQueue: [],
+          unassignedQueue: [],
+          readyForPickupQueue: [],
+          recentRepairs: [],
+          technicianWorkload: [],
+          pendingAccessRequests: [],
+          pendingTransfers: [],
+          customerRepairs: []
+        }
+      };
+    } else {
+      const canSeeSecurityAlerts = role === "SUPER_ADMIN" || role === "ADMIN";
+      const canSeeReceivables = isFinancialRole || isFrontDesk;
+      const canSeeQueueLists = !isBasicTech;
+      const queueFilter = (list) => isFinancialRole || isFrontDesk ? list : list.map(scrubRepairFinancials);
+      overviewPayload = {
+        role,
+        user: {
+          id: currentUser.id,
+          name: currentUser.name,
+          email: currentUser.email,
+          role: currentUser.role,
+          department: currentUser.department || "MTS Lab Nepal"
+        },
+        serverTime: {
+          ...serverTimeInfo,
+          serverDateNPT: todayStr
+        },
+        systemSummary: {
+          totalRepairs,
+          totalRecords: totalRepairs,
+          activeRepairs,
+          completedRepairs,
+          pendingRepairs,
+          inProgressRepairs,
+          repairedRepairs,
+          readyForPickupRepairs,
+          ready: readyForPickupRepairs,
+          deliveredRepairs,
+          reProblemRepairs,
+          cannotRepairCount,
+          cancelledCount,
+          unassignedRepairs,
+          assignedRepairs: Math.max(0, activeRepairs - unassignedRepairs),
+          urgentPriorityCount,
+          highPriorityCount,
+          totalCustomers: isBasicTech ? 0 : totalCustomersCount || 0,
+          totalStaff: isBasicTech ? 0 : authorizedStaff.length,
+          totalTechnicians: technicianWorkloadList.length,
+          totalBranches: 1
+        },
+        todayOperations: {
+          todayNewRepairs,
+          todayCompletedRepairs,
+          todayDeliveredRepairs,
+          todayPendingRepairs,
+          todayRevenue: isFinancialRole ? todayRevenue : 0,
+          weekRevenue: isFinancialRole ? weekRevenue : 0,
+          monthRevenue: isFinancialRole ? monthRevenue : 0,
+          totalRevenue: isFinancialRole ? totalRevenue : 0,
+          pendingReceivables: canSeeReceivables ? pendingReceivables : 0
+        },
+        staffAttendance: isBasicTech ? {
+          totalStaff: 0,
+          presentToday: 0,
+          lateToday: 0,
+          absentToday: 0,
+          notMarkedToday: 0,
+          pendingRequestsCount: 0
+        } : {
+          totalStaff: authorizedStaff.length,
+          presentToday: staffPresentToday,
+          lateToday: staffLateToday,
+          absentToday: staffAbsentToday,
+          notMarkedToday: staffNotMarkedToday,
+          pendingRequestsCount: pendingAttendanceRequestsCount
+        },
+        inventorySummary: enrichedInventorySummary,
+        warrantySummary: isBasicTech ? { totalWarranties: 0, activeWarrantiesCount: 0 } : {
+          totalWarranties: totalWarrantiesCount || 0,
+          activeWarrantiesCount: activeWarrantiesCount || 0
+        },
+        courierSummary: isBasicTech ? { courierInCount: 0, courierOutCount: 0, courierPendingCount: 0 } : {
+          courierInCount,
+          courierOutCount,
+          courierPendingCount
+        },
+        damageSummary: {
+          todayDamagesCount: todayDamages.length,
+          thisMonthDamagesCount: thisMonthDamages.length,
+          totalDamageCost: isFinancialRole ? totalDamageCost : 0
+        },
+        alerts: {
+          urgentRepairsCount: isBasicTech ? myUrgentRepairs.length : urgentPriorityCount,
+          highPriorityCount: isBasicTech ? myHighRepairs.length : highPriorityCount,
+          lowStockCount: lowStockItems.length,
+          unassignedRepairsCount: isBasicTech ? 0 : unassignedRepairs,
+          pendingTransfersCount: isBasicTech ? myIncomingTransfers.length : pendingTransfers.length,
+          pendingAccessRequestsCount: canSeeSecurityAlerts ? pendingAccessRequests.length : 0,
+          unreadNotificationsCount: unreadNotificationsCount || 0
+        },
+        technicianCockpit: {
+          assignedToMeTotal: myActiveRepairs.length,
+          myInProgressCount: myInProgress.length,
+          myWaitingPartsCount: myWaitingParts.length,
+          myCompletedTodayCount: myCompletedToday.length,
+          myUrgentCount: myUrgentRepairs.length,
+          myHighCount: myHighRepairs.length,
+          myReProblemCount: myReProblemRepairs.length,
+          myActiveRepairs: sanitizedMyActiveRepairs,
+          incomingTransfers: myIncomingTransfers,
+          outgoingTransfers: myOutgoingTransfers,
+          todayAttendance: myTodayAttendance,
+          attendanceRate: myAttendanceRate
+        },
+        charts: {
+          intakeTrends: chartIntakeData,
+          topBrands,
+          statusBreakdown: statusMap
+        },
+        queues: {
+          urgentQueue: canSeeQueueLists ? queueFilter(urgentQueue) : [],
+          unassignedQueue: canSeeQueueLists ? queueFilter(unassignedQueue) : [],
+          readyForPickupQueue: isFinancialRole || isFrontDesk ? queueFilter(readyForPickupQueue) : [],
+          recentRepairs: canSeeQueueLists ? queueFilter(recentRepairs) : [],
+          technicianWorkload: isBasicTech ? [] : technicianWorkloadList,
+          pendingAccessRequests: canSeeSecurityAlerts ? pendingAccessRequests.slice(0, 5) : [],
+          pendingTransfers: isFinancialRole || isLeadTech ? pendingTransfers.slice(0, 5) : [],
+          customerRepairs: []
+        }
+      };
+    }
     res.setHeader("Cache-Control", "private, max-age=5, stale-while-revalidate=15");
     return res.json(overviewPayload);
   } catch (err) {
@@ -14923,6 +15700,29 @@ router15.get("/overview", authenticate, async (req, res) => {
 });
 router15.get("/stats", authenticate, async (req, res) => {
   try {
+    const role = normalizeRole(req.user?.role || "USER");
+    const isFinancialRole = ["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT"].includes(role);
+    const isRestrictedNonOps = ["INVENTORY_MANAGER", "USER", "CUSTOMER"].includes(role);
+    if (isRestrictedNonOps) {
+      return res.json({
+        activeRepairs: 0,
+        completedRepairs: 0,
+        totalRepairs: 0,
+        totalCustomers: 0,
+        totalStaff: 0,
+        totalRevenue: 0,
+        metrics: {
+          totalRecords: 0,
+          activeRepairs: 0,
+          delivered: 0,
+          totalRevenue: 0,
+          pendingReceivables: 0,
+          estimatedTotalSum: 0,
+          totalPaidSum: 0
+        },
+        userAssigned: null
+      });
+    }
     const [stats, customersRes, staffRes] = await Promise.all([
       computeRepairDashboardStats({
         preset: req.query.preset || "ALL",
@@ -14934,20 +15734,78 @@ router15.get("/stats", authenticate, async (req, res) => {
       supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false),
       supabaseAdmin.from("User").select("*", { count: "exact", head: true }).is("deletedAt", null)
     ]);
+    const safeMetrics = isFinancialRole ? stats.metrics : {
+      ...stats.metrics,
+      totalRevenue: 0,
+      estimatedTotalSum: 0,
+      totalPaidSum: 0,
+      pendingReceivables: role === "RECEPTIONIST" ? stats.metrics.pendingReceivables : 0
+    };
     res.setHeader("Cache-Control", "private, max-age=10, stale-while-revalidate=30");
     return res.json({
-      activeRepairs: stats.metrics.activeRepairs,
-      completedRepairs: stats.metrics.delivered,
-      totalRepairs: stats.metrics.totalRecords,
-      totalCustomers: customersRes.count || 0,
-      totalStaff: staffRes.count || 0,
-      totalRevenue: stats.metrics.totalRevenue,
-      metrics: stats.metrics,
+      activeRepairs: safeMetrics.activeRepairs,
+      completedRepairs: safeMetrics.delivered,
+      totalRepairs: safeMetrics.totalRecords,
+      totalCustomers: role === "TECHNICIAN" || role === "TECHNICAL_ASSISTANT" ? 0 : customersRes.count || 0,
+      totalStaff: role === "TECHNICIAN" || role === "TECHNICAL_ASSISTANT" ? 0 : staffRes.count || 0,
+      totalRevenue: safeMetrics.totalRevenue,
+      metrics: safeMetrics,
       userAssigned: stats.userAssigned
     });
   } catch (err) {
     console.error("[DASHBOARD STATS ERROR]", err);
     return res.status(500).json({ error: "Failed to retrieve dashboard stats." });
+  }
+});
+router15.get("/nav-badges", authenticate, async (req, res) => {
+  try {
+    const currentUser = req.user;
+    if (!currentUser) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+    const role = normalizeRole(currentUser.role || "USER");
+    const isManagement = MANAGEMENT_ROLES.has(role);
+    const isTechnician = TECHNICIAN_NAV_ROLES.has(role);
+    const canSeeAttendance = ATTENDANCE_ELIGIBLE_NAV_ROLES.has(role);
+    const canSeeSecurity = role === "SUPER_ADMIN" || role === "ADMIN";
+    const [
+      unreadNotifRes,
+      accessReqRes,
+      pendingAttendanceRes,
+      authorizedStaffRes,
+      myTransfersRes,
+      allTransfersRes
+    ] = await Promise.all([
+      supabaseAdmin.from("Notification").select("id", { count: "exact", head: true }).eq("userId", currentUser.id).eq("isRead", false),
+      canSeeSecurity ? supabaseAdmin.from("AccessRequest").select("id", { count: "exact", head: true }).eq("status", "PENDING") : Promise.resolve({ count: 0, error: null }),
+      canSeeAttendance ? getAllAttendanceRecords({
+        status: "PENDING",
+        ...isManagement ? {} : { userId: currentUser.id }
+      }) : Promise.resolve([]),
+      canSeeAttendance ? getAuthorizedStaffList() : Promise.resolve([]),
+      isTechnician ? getMyTransferRequests(currentUser.id) : Promise.resolve({ pendingIncomingCount: 0 }),
+      isManagement ? getAllTransferRequests() : Promise.resolve([])
+    ]);
+    const activeStaffIds = new Set((authorizedStaffRes || []).map((s) => s.id));
+    const pendingAttendanceCount = canSeeAttendance ? (pendingAttendanceRes || []).filter(
+      (r) => r.status === "PENDING" && activeStaffIds.has(r.userId)
+    ).length : 0;
+    const pendingTransfersForTech = isTechnician ? toSafeCount(myTransfersRes?.pendingIncomingCount) : 0;
+    const pendingTransfersForManagement = isManagement ? (allTransfersRes || []).filter((t) => t.status === "PENDING").length : 0;
+    const payload = {
+      unreadNotifications: toSafeCount(unreadNotifRes?.count),
+      attendance: toSafeCount(pendingAttendanceCount),
+      transfers: pendingTransfersForTech,
+      technicianManager: toSafeCount(pendingTransfersForManagement),
+      securitySurveillance: canSeeSecurity ? toSafeCount(accessReqRes?.count) : 0,
+      role,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    return res.json(payload);
+  } catch (err) {
+    console.error("[NAV BADGES ERROR]", err);
+    return res.status(500).json({ error: "Failed to retrieve navigation badge counts." });
   }
 });
 var dashboard_default = router15;
@@ -14956,7 +15814,7 @@ var dashboard_default = router15;
 import { Router as Router16 } from "express";
 import { v4 as uuidv417 } from "uuid";
 var router16 = Router16();
-var REVENUE_VIEW_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT", "LEAD_TECHNICIAN", "TECHNICIAN", "RECEPTIONIST"];
+var REVENUE_VIEW_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT", "LEAD_TECHNICIAN"];
 function getNepalDateRange(timeframe, customStart, customEnd) {
   const now = /* @__PURE__ */ new Date();
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -15608,7 +16466,7 @@ router16.get("/repairs", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve repair profitability ledger." });
   }
 });
-router16.post("/payments", authenticate, async (req, res) => {
+router16.post("/payments", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT", "RECEPTIONIST"]), async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) {
@@ -15757,6 +16615,8 @@ var revenue_default = router16;
 import { Router as Router17 } from "express";
 import path7 from "path";
 import fs7 from "fs";
+import crypto3 from "crypto";
+import bcrypt3 from "bcryptjs";
 import multer4 from "multer";
 import { v4 as uuidv419 } from "uuid";
 
@@ -16976,6 +17836,255 @@ router17.post("/system-theme", authenticate, authorize(["SUPER_ADMIN"]), async (
     return res.status(500).json({ error: "Failed to update system theme settings." });
   }
 });
+function maskSuperAdminEmail(email) {
+  const parts = String(email || "").split("@");
+  if (parts.length !== 2) return email;
+  const [local, domain] = parts;
+  if (local.length <= 2) return `${local[0] || "*"}***@${domain}`;
+  return `${local[0]}***${local[local.length - 1]}@${domain}`;
+}
+router17.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { currentPassword } = req.body || {};
+    if (!currentPassword) {
+      return res.status(400).json({ error: "Current password is required." });
+    }
+    const { data: user, error: userErr } = await supabaseAdmin.from("User").select("*").eq("id", req.user.id).is("deletedAt", null).single();
+    if (userErr || !user) {
+      return res.status(404).json({ error: "Super Admin account not found." });
+    }
+    let passwordMatches = false;
+    try {
+      const { data: authData, error: authErr } = await supabasePublic.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword
+      });
+      if (!authErr && authData?.user) passwordMatches = true;
+    } catch (_) {
+    }
+    if (!passwordMatches && user.password) {
+      passwordMatches = await bcrypt3.compare(currentPassword, user.password);
+    }
+    if (!passwordMatches) {
+      return res.status(401).json({ error: "Current password is incorrect." });
+    }
+    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").eq("isUsed", false);
+    const code = crypto3.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto3.createHash("sha256").update(code).digest("hex");
+    const ticketId = uuidv419();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
+    await supabaseAdmin.from("OTPVerification").insert([
+      {
+        id: ticketId,
+        userId: user.id,
+        email: user.email,
+        codeHash,
+        purpose: "SUPERADMIN_EMAIL_CHANGE_CURRENT",
+        expiresAt,
+        isUsed: false,
+        attempts: 0,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ]);
+    const sent = await sendEmail({
+      to: user.email,
+      subject: "MTS Lab \u2014 Super Admin Email Change Verification (Step 1)",
+      html: `
+        <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+          <h2 style="color: #0f172a; margin-top: 0;">Verify Current Email Address</h2>
+          <p>Hello <strong>${user.name}</strong>,</p>
+          <p>Use this verification code to authorize Step 1 of your primary Super Admin email change:</p>
+          <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #0f172a;">
+            ${code}
+          </div>
+          <p style="color: #64748b; font-size: 13px; margin-top: 16px;">This code expires in 10 minutes.</p>
+        </div>
+      `
+    });
+    if (!sent) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", ticketId);
+      return res.status(502).json({ error: "Failed to deliver verification code to your current email." });
+    }
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      userRole: user.role,
+      action: "OTP_REQUESTED",
+      resource: "User",
+      resourceId: user.id,
+      status: "SUCCESS",
+      details: { purpose: "SUPERADMIN_EMAIL_CHANGE_CURRENT" }
+    });
+    return res.json({
+      success: true,
+      currentTicket: ticketId,
+      emailMasked: maskSuperAdminEmail(user.email)
+    });
+  } catch (err) {
+    console.error("[SUPERADMIN CHANGE EMAIL REQUEST ERROR]", err);
+    return res.status(500).json({ error: "Failed to initiate Super Admin email change." });
+  }
+});
+router17.post("/change-email/verify-current", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { currentTicket, code, newEmail } = req.body || {};
+    if (!currentTicket || !code || !newEmail) {
+      return res.status(400).json({ error: "Verification ticket, 6-digit code, and new email are required." });
+    }
+    const cleanCode = String(code).trim();
+    const normalizedNewEmail = String(newEmail).trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(normalizedNewEmail)) {
+      return res.status(400).json({ error: "Please provide a valid new email address." });
+    }
+    const { data: otp } = await supabaseAdmin.from("OTPVerification").select("*").eq("id", currentTicket).eq("userId", req.user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").maybeSingle();
+    if (!otp || otp.isUsed) {
+      return res.status(400).json({ error: "Invalid or already used verification session." });
+    }
+    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+      return res.status(400).json({ error: "Verification code has expired." });
+    }
+    const inputHash = crypto3.createHash("sha256").update(cleanCode).digest("hex");
+    if (otp.codeHash !== inputHash) {
+      const nextAttempts = (otp.attempts || 0) + 1;
+      await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
+      return res.status(400).json({ error: "Incorrect verification code for current email." });
+    }
+    const { data: existingWithNew } = await supabaseAdmin.from("User").select("id").ilike("email", normalizedNewEmail).neq("id", req.user.id).is("deletedAt", null).limit(1);
+    if (existingWithNew && existingWithNew.length > 0) {
+      return res.status(409).json({ error: "Another staff account already uses this email address." });
+    }
+    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+    const newCode = crypto3.randomInt(1e5, 1e6).toString();
+    const newCodeHash = crypto3.createHash("sha256").update(newCode).digest("hex");
+    const newTicket = uuidv419();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
+    await supabaseAdmin.from("User").update({
+      emailChangePending: normalizedNewEmail,
+      emailChangeCodeHash: newCodeHash,
+      emailChangeExpiresAt: expiresAt,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    }).eq("id", req.user.id);
+    await supabaseAdmin.from("OTPVerification").insert([
+      {
+        id: newTicket,
+        userId: req.user.id,
+        email: normalizedNewEmail,
+        codeHash: newCodeHash,
+        purpose: "SUPERADMIN_EMAIL_CHANGE_NEW",
+        expiresAt,
+        isUsed: false,
+        attempts: 0,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ]);
+    const sent = await sendEmail({
+      to: normalizedNewEmail,
+      subject: "MTS Lab \u2014 Confirm New Super Admin Email Address (Step 2)",
+      html: `
+        <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+          <h2 style="color: #0f172a; margin-top: 0;">Confirm New Email Address</h2>
+          <p>Use this confirmation code to finalize changing your primary Super Admin email to <strong>${normalizedNewEmail}</strong>:</p>
+          <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #059669;">
+            ${newCode}
+          </div>
+          <p style="color: #64748b; font-size: 13px; margin-top: 16px;">This code expires in 10 minutes.</p>
+        </div>
+      `
+    });
+    if (!sent) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", newTicket);
+      return res.status(502).json({ error: "Failed to send confirmation code to the new email address." });
+    }
+    return res.json({
+      success: true,
+      newEmailTicket: newTicket,
+      newEmail: normalizedNewEmail
+    });
+  } catch (err) {
+    console.error("[SUPERADMIN VERIFY CURRENT EMAIL ERROR]", err);
+    return res.status(500).json({ error: "Failed to verify current email code." });
+  }
+});
+router17.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+  try {
+    const { newEmailTicket, code } = req.body || {};
+    if (!newEmailTicket || !code) {
+      return res.status(400).json({ error: "Confirmation ticket and 6-digit code are required." });
+    }
+    const { data: otp } = await supabaseAdmin.from("OTPVerification").select("*").eq("id", newEmailTicket).eq("userId", req.user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_NEW").maybeSingle();
+    if (!otp || otp.isUsed) {
+      return res.status(400).json({ error: "Invalid or expired confirmation session." });
+    }
+    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+      return res.status(400).json({ error: "Confirmation code has expired." });
+    }
+    const inputHash = crypto3.createHash("sha256").update(String(code).trim()).digest("hex");
+    if (otp.codeHash !== inputHash) {
+      const nextAttempts = (otp.attempts || 0) + 1;
+      await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
+      return res.status(400).json({ error: "Incorrect confirmation code for new email." });
+    }
+    const { data: user } = await supabaseAdmin.from("User").select("*").eq("id", req.user.id).single();
+    if (!user) {
+      return res.status(404).json({ error: "Super Admin account not found." });
+    }
+    const nextEmail = String(user.emailChangePending || otp.email || "").trim().toLowerCase();
+    if (!nextEmail) {
+      return res.status(400).json({ error: "No pending email change found." });
+    }
+    const { error: updateErr } = await supabaseAdmin.from("User").update({
+      email: nextEmail,
+      emailVerified: true,
+      emailChangePending: null,
+      emailChangeCodeHash: null,
+      emailChangeExpiresAt: null,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    }).eq("id", user.id);
+    if (updateErr) {
+      return res.status(500).json({ error: "Failed to update primary email." });
+    }
+    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+    if (user.supabaseUid) {
+      try {
+        await supabaseAdmin.auth.admin.updateUserById(user.supabaseUid, {
+          email: nextEmail,
+          email_confirm: true
+        });
+      } catch (_) {
+      }
+    }
+    try {
+      await supabaseAdmin.from("Session").delete().eq("userId", user.id);
+    } catch (_) {
+    }
+    await logAudit({
+      userId: user.id,
+      userEmail: nextEmail,
+      userName: user.name,
+      userRole: user.role,
+      action: "EMAIL_CHANGED",
+      resource: "User",
+      resourceId: user.id,
+      status: "SUCCESS",
+      details: { previousEmail: user.email, newEmail: nextEmail },
+      previousValue: { email: user.email },
+      newValue: { email: nextEmail }
+    });
+    await broadcastServerChange("User", "UPDATE", user.id, { id: user.id, email: nextEmail });
+    return res.json({
+      success: true,
+      email: nextEmail,
+      message: "Super Admin primary email updated! Please sign in with your new email."
+    });
+  } catch (err) {
+    console.error("[SUPERADMIN CONFIRM EMAIL ERROR]", err);
+    return res.status(500).json({ error: "Failed to finalize email change." });
+  }
+});
 var superAdmin_default = router17;
 
 // api/_server/routes/security.ts
@@ -17734,7 +18843,7 @@ import { Router as Router19 } from "express";
 import multer5 from "multer";
 import fs8 from "fs";
 import path8 from "path";
-import crypto3 from "crypto";
+import crypto4 from "crypto";
 var router19 = Router19();
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set([
   "image/jpeg",
@@ -17777,7 +18886,7 @@ function saveFileLocally(buffer, originalName, mimeType) {
     }
   }
   const ext = path8.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
-  const filename = `${Date.now()}-${crypto3.randomBytes(6).toString("hex")}${ext}`;
+  const filename = `${Date.now()}-${crypto4.randomBytes(6).toString("hex")}${ext}`;
   const filePath = path8.join(uploadsDir, filename);
   fs8.writeFileSync(filePath, buffer);
   return {
@@ -17809,7 +18918,7 @@ function saveBase64Locally(base64Data) {
   } else {
     buffer = Buffer.from(base64Data, "base64");
   }
-  const filename = `${Date.now()}-${crypto3.randomBytes(6).toString("hex")}${ext}`;
+  const filename = `${Date.now()}-${crypto4.randomBytes(6).toString("hex")}${ext}`;
   const filePath = path8.join(uploadsDir, filename);
   fs8.writeFileSync(filePath, buffer);
   return {
@@ -18221,7 +19330,7 @@ function filterPubliclyTrackableRepairs(repairs, allLogs = [], referenceDate = /
 // api/_server/routes/public.ts
 import fs9 from "fs";
 import path9 from "path";
-import crypto4 from "crypto";
+import crypto5 from "crypto";
 var router21 = Router21();
 var handlePublicSlides = async (req, res) => {
   try {
@@ -18723,7 +19832,7 @@ var handlePublicContact = async (req, res) => {
     const cleanSubject = typeof subject === "string" && subject.trim().length > 0 ? subject.trim().slice(0, 150) : "General Inquiry";
     const cleanMessage = message.trim().slice(0, 3e3);
     const clientIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "unknown";
-    const messageHash = crypto4.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
+    const messageHash = crypto5.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
     const rateCheck = checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
     if (!rateCheck.allowed) {
       if (rateCheck.isDuplicate) {
@@ -18865,8 +19974,11 @@ var handlePublicContact = async (req, res) => {
 };
 router21.post("/contact", handlePublicContact);
 router21.post("/public/contact", handlePublicContact);
-router21.get("/manager/stats", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "HEAD_TECHNICIAN", "LEAD_TECHNICIAN", "TECHNICIAN", "RECEPTIONIST"]), async (req, res) => {
+router21.get("/manager/stats", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT", "HEAD_TECHNICIAN", "LEAD_TECHNICIAN", "TECHNICIAN", "TECHNICAL_ASSISTANT", "RECEPTIONIST"]), async (req, res) => {
   try {
+    const role = (req.user?.role || "").toUpperCase().replace(/\s+/g, "_");
+    const isFinancialRole = ["SUPER_ADMIN", "SUPERADMIN", "ADMIN", "MANAGER", "ACCOUNTANT"].includes(role);
+    const canSeeReceivables = isFinancialRole || role === "RECEPTIONIST";
     const stats = await computeRepairDashboardStats({
       preset: req.query.preset || "ALL",
       startDate: req.query.startDate ? String(req.query.startDate) : void 0,
@@ -18876,7 +19988,13 @@ router21.get("/manager/stats", authenticate, authorize(["SUPER_ADMIN", "ADMIN", 
       userRole: req.user?.role,
       userId: req.user?.id
     });
-    const m = stats.metrics;
+    const m = isFinancialRole ? stats.metrics : {
+      ...stats.metrics,
+      totalRevenue: 0,
+      estimatedTotalSum: 0,
+      totalPaidSum: 0,
+      pendingReceivables: canSeeReceivables ? stats.metrics.pendingReceivables : 0
+    };
     return res.json({
       totalRepairs: m.totalRecords,
       total: m.totalRecords,
@@ -18957,6 +20075,29 @@ router21.get("/manager/workload", authenticate, authorize(["SUPER_ADMIN", "ADMIN
 });
 router21.get("/dashboard/stats", authenticate, async (req, res) => {
   try {
+    const role = (req.user?.role || "").toUpperCase().replace(/\s+/g, "_");
+    const isFinancialRole = ["SUPER_ADMIN", "SUPERADMIN", "ADMIN", "MANAGER", "ACCOUNTANT"].includes(role);
+    const isRestrictedNonOps = ["INVENTORY_MANAGER", "USER", "CUSTOMER"].includes(role);
+    if (isRestrictedNonOps) {
+      return res.json({
+        activeRepairs: 0,
+        completedRepairs: 0,
+        totalRepairs: 0,
+        totalCustomers: 0,
+        totalStaff: 0,
+        totalRevenue: 0,
+        metrics: {
+          totalRecords: 0,
+          activeRepairs: 0,
+          delivered: 0,
+          totalRevenue: 0,
+          pendingReceivables: 0,
+          estimatedTotalSum: 0,
+          totalPaidSum: 0
+        },
+        userAssigned: null
+      });
+    }
     const stats = await computeRepairDashboardStats({
       preset: req.query.preset || "ALL",
       startDate: req.query.startDate ? String(req.query.startDate) : void 0,
@@ -18966,14 +20107,21 @@ router21.get("/dashboard/stats", authenticate, async (req, res) => {
     });
     const { count: totalCustomers } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true });
     const { count: totalStaff } = await supabaseAdmin.from("User").select("*", { count: "exact", head: true }).is("deletedAt", null);
+    const safeMetrics = isFinancialRole ? stats.metrics : {
+      ...stats.metrics,
+      totalRevenue: 0,
+      estimatedTotalSum: 0,
+      totalPaidSum: 0,
+      pendingReceivables: role === "RECEPTIONIST" ? stats.metrics.pendingReceivables : 0
+    };
     return res.json({
-      activeRepairs: stats.metrics.activeRepairs,
-      completedRepairs: stats.metrics.delivered,
-      totalRepairs: stats.metrics.totalRecords,
-      totalCustomers: totalCustomers || 0,
-      totalStaff: totalStaff || 0,
-      totalRevenue: stats.metrics.totalRevenue,
-      metrics: stats.metrics,
+      activeRepairs: safeMetrics.activeRepairs,
+      completedRepairs: safeMetrics.delivered,
+      totalRepairs: safeMetrics.totalRecords,
+      totalCustomers: role === "TECHNICIAN" || role === "TECHNICAL_ASSISTANT" ? 0 : totalCustomers || 0,
+      totalStaff: role === "TECHNICIAN" || role === "TECHNICAL_ASSISTANT" ? 0 : totalStaff || 0,
+      totalRevenue: safeMetrics.totalRevenue,
+      metrics: safeMetrics,
       userAssigned: stats.userAssigned
     });
   } catch (err) {

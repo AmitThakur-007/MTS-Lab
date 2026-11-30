@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
+import { RepairTrendsChart } from './RepairTrendsChart';
+import { StatusDistributionChart } from './StatusDistributionChart';
 import { RecentRepairsWidget } from './RecentRepairsWidget';
 import { Button } from '@/components/ui/button';
 
@@ -23,6 +25,7 @@ export const AccountantOverview: React.FC<AccountantOverviewProps> = ({ data }) 
   const today = data.todayOperations;
   const sys = data.systemSummary;
   const queues = data.queues;
+  const totalWeekIntake = (data.charts?.intakeTrends || []).reduce((sum, item) => sum + item.count, 0);
 
   return (
     <div className="space-y-6 min-w-0" id="accountant-overview-layout">
@@ -97,7 +100,13 @@ export const AccountantOverview: React.FC<AccountantOverviewProps> = ({ data }) 
         />
       </div>
 
-      {/* 3. Recent Transaction Stream */}
+      {/* 3. Intake & Pipeline Status Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <RepairTrendsChart data={data.charts.intakeTrends} totalWeekCount={totalWeekIntake} />
+        <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+      </div>
+
+      {/* 4. Recent Transaction Stream */}
       <RecentRepairsWidget repairs={queues.recentRepairs} />
     </div>
   );

@@ -11,6 +11,7 @@ import { HeadTechnicianOverview } from '@/components/dashboard/overview/HeadTech
 import { TechnicianOverview } from '@/components/dashboard/overview/TechnicianOverview';
 import { ReceptionistOverview } from '@/components/dashboard/overview/ReceptionistOverview';
 import { AccountantOverview } from '@/components/dashboard/overview/AccountantOverview';
+import { InventoryManagerOverview } from '@/components/dashboard/overview/InventoryManagerOverview';
 import { CustomerOverview } from '@/components/dashboard/overview/CustomerOverview';
 import { OverviewLoadingSkeleton } from '@/components/dashboard/overview/OverviewLoadingSkeleton';
 import { OverviewErrorState } from '@/components/dashboard/overview/OverviewErrorState';
@@ -103,6 +104,8 @@ export default function Overview() {
         return <TechnicianOverview data={data} />;
       case 'ACCOUNTANT':
         return <AccountantOverview data={data} />;
+      case 'INVENTORY_MANAGER':
+        return <InventoryManagerOverview data={data} />;
       case 'CUSTOMER':
       case 'USER':
         return <CustomerOverview data={data} />;

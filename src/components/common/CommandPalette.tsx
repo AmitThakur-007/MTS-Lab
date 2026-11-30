@@ -197,7 +197,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         icon: isTechnician ? Wrench : ClipboardList,
         action: () => navigate(isTechnician ? '/technician/repairs' : '/dashboard/repairs'),
         keywords: ['repairs', 'workorders', 'devices', 'queue', 'status'],
-        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN'],
+        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT'],
       },
       {
         id: 'nav-new-repair',
@@ -287,7 +287,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         icon: UserCheck,
         action: () => navigate('/dashboard/attendance'),
         keywords: ['clock in', 'roster', 'check in', 'hr', 'timesheet'],
-        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'ACCOUNTANT'],
+        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT', 'ACCOUNTANT'],
       },
       {
         id: 'nav-repair-damage',
@@ -297,7 +297,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         icon: FileWarning,
         action: () => navigate('/dashboard/repair-damage'),
         keywords: ['damage', 'qc', 'inspection', 'scratches', 'quality'],
-        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN'],
+        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT'],
       },
       {
         id: 'nav-prices',
@@ -317,7 +317,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         icon: BarChart3,
         action: () => navigate('/dashboard/revenue'),
         keywords: ['revenue', 'accounting', 'profit', 'sales', 'cash'],
-        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT', 'LEAD_TECHNICIAN'],
+        roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN'],
       },
       {
         id: 'nav-slides',
@@ -347,7 +347,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         icon: ShieldCheck,
         action: () => navigate('/dashboard/security-surveillance'),
         keywords: ['security', 'devices', 'login audit', 'surveillance'],
-        roles: ['SUPER_ADMIN'],
+        roles: ['SUPER_ADMIN', 'ADMIN'],
       },
       {
         id: 'nav-super-admin',

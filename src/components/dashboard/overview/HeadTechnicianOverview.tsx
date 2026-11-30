@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
+import { StatusDistributionChart } from './StatusDistributionChart';
 import { UrgentRepairsWidget } from './UrgentRepairsWidget';
 import { TechnicianWorkloadWidget } from './TechnicianWorkloadWidget';
 import { RecentRepairsWidget } from './RecentRepairsWidget';
@@ -77,8 +78,11 @@ export const HeadTechnicianOverview: React.FC<HeadTechnicianOverviewProps> = ({ 
         />
       </div>
 
-      {/* 2. Technician Workload & Bench Distribution */}
-      <TechnicianWorkloadWidget workload={queues.technicianWorkload} />
+      {/* 2. Bench Pipeline Status & Technician Workload */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+        <TechnicianWorkloadWidget workload={queues.technicianWorkload} />
+      </div>
 
       {/* 3. Priority Queue & Recent Repairs */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

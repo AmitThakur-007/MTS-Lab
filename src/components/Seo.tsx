@@ -114,12 +114,16 @@ export function updateDocumentSeo({
   }
 }
 
+import { useAuthStore } from '@/store/authStore';
+import { resolveDashboardRouteMeta } from '@/lib/dashboardRoutes';
+
 /**
  * RouteSeo Component: Mounts once inside <Router> to automatically sync
  * title, meta, canonical, and structured data across all static, dynamic, and private routes.
  */
 export function RouteSeo() {
   const location = useLocation();
+  const userRole = useAuthStore((s) => s.user?.role);
 
   useEffect(() => {
     const rawPath = location.pathname;
@@ -155,7 +159,24 @@ export function RouteSeo() {
       }
     }
 
-    // 3. Private portals, authentication, and internal workflows: strictly noindex
+    // 3. Synchronized Dashboard & Technician routes: active module title + strict noindex
+    if (
+      normalizedPath === '/dashboard' ||
+      normalizedPath.startsWith('/dashboard/') ||
+      normalizedPath === '/technician' ||
+      normalizedPath.startsWith('/technician/')
+    ) {
+      const routeMeta = resolveDashboardRouteMeta(normalizedPath, userRole);
+      updateDocumentSeo({
+        title: routeMeta.documentTitle,
+        description: 'Authorized administrative and technician workspace for MTS Lab.',
+        canonical: `${SITE_URL}${normalizedPath}`,
+        noindex: true,
+      });
+      return;
+    }
+
+    // 4. Other private portals, authentication, and internal workflows: strictly noindex
     if (isNoindexRoute(normalizedPath)) {
       updateDocumentSeo({
         title: `${BUSINESS_NAME} – Internal Portal`,
@@ -166,14 +187,14 @@ export function RouteSeo() {
       return;
     }
 
-    // 4. Default fallback for true 404 / unknown routes
+    // 5. Default fallback for true 404 / unknown routes
     updateDocumentSeo({
       title: `Page Not Found | ${BUSINESS_NAME}`,
       description: 'The requested page could not be located on MTS Lab.',
       canonical: `${SITE_URL}${normalizedPath}`,
       noindex: true,
     });
-  }, [location.pathname, location.search]);
+  }, [location.pathname, location.search, userRole]);
 
   return null;
 }

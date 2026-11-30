@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import BrandLogo from '@/components/BrandLogo';
 import { 
   LayoutDashboard, 
@@ -72,10 +72,13 @@ import {
   isTechnicianRole as checkTechnicianRole,
   isLeadTechnicianRole,
   isSuperAdminRole,
-  isManagementRole as checkManagementRole,
   hasAnyRole,
   formatRoleLabel,
 } from '@/lib/roles';
+import {
+  resolveDashboardRouteMeta,
+  isDashboardNavItemActive,
+} from '@/lib/dashboardRoutes';
 
 export { useDashboardSidebar } from '@/context/SidebarContext';
 
@@ -102,6 +105,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const isTechnicianRole = checkTechnicianRole(user?.role);
   const isSuperAdmin = isSuperAdminRole(user?.role);
   const isManagerRole = normalizedRole === 'MANAGER';
+
+  const activeRouteMeta = useMemo(
+    () => resolveDashboardRouteMeta(location.pathname, user?.role),
+    [location.pathname, user?.role]
+  );
 
   // Centralized real-time badge counts (backed by /api/dashboard/nav-badges, /notifications, /repair-transfers/my-requests, /attendance/pending-requests, /access-requests)
   const {
@@ -280,22 +288,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   const roleInfo = getRoleDetails(user?.role);
 
-  const isLinkActive = (item: any) => {
-    const current = location.pathname;
-    if (item.path === '/technician/overview') {
-      return current === '/technician/overview' || current === '/technician' || (isTechnicianRole && (current === '/dashboard' || current === '/dashboard/overview'));
-    }
-    if (item.path === '/technician/repairs') {
-      return current === '/technician/repairs' || (isTechnicianRole && (current === '/dashboard/repairs' || current.startsWith('/dashboard/repairs/')));
-    }
-    if (item.path === '/technician/transfers') {
-      return current === '/technician/transfers' || (isTechnicianRole && current === '/dashboard/transfers');
-    }
-    if (item.path === '/dashboard') {
-      return current === '/dashboard' || current === '/dashboard/overview';
-    }
-    return current === item.path || (item.path !== '/dashboard' && current.startsWith(item.path));
-  };
+  const isLinkActive = (item: { path: string }) =>
+    isDashboardNavItemActive(item.path, location.pathname, normalizedRole);
 
   const getFeatureTooltip = (item: { name: string; path: string }): string => {
     switch (item.name) {
@@ -415,7 +409,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       { name: 'Attendance', path: '/dashboard/attendance', icon: UserCheck, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] },
       { name: 'Repair-Related Damage', path: '/dashboard/repair-damage', icon: FileWarning, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
       { name: 'Staff Management', path: '/dashboard/staff', icon: Users, roles: ['SUPER_ADMIN'] },
-      { name: 'Security & Surveillance', path: '/dashboard/security-surveillance', icon: ShieldCheck, roles: ['SUPER_ADMIN'] },
+      { name: 'Security & Surveillance', path: '/dashboard/security-surveillance', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'ADMIN'] },
       { name: 'Revenue Hub', path: '/dashboard/revenue', icon: BarChart3, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT'] },
       { name: 'Super Admin', path: '/dashboard/super-admin', icon: ShieldAlert, roles: ['SUPER_ADMIN'] },
       { name: 'Theme Controller', path: '/dashboard/theme-controller', icon: Palette, roles: ['SUPER_ADMIN'] },
@@ -745,36 +739,58 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         
         {/* Clean, Responsive Shared Dashboard Header */}
         <header className="pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
-          <div className="h-16 sm:h-[70px] flex items-center justify-between md:justify-end px-3 sm:px-5 lg:px-7 gap-2 sm:gap-4 w-full min-w-0">
+          <div className="h-16 sm:h-[70px] flex items-center justify-between px-3 sm:px-5 lg:px-7 gap-2 sm:gap-4 w-full min-w-0">
           
-          {/* Left (Mobile Only): Drawer Trigger + Mobile Brand */}
-          <div className="flex md:hidden items-center min-w-0 gap-2 sm:gap-3">
+          {/* Left: Mobile Drawer Trigger + Dynamic Active Module Title & Optional Breadcrumb */}
+          <div className="flex items-center min-w-0 gap-2 sm:gap-3 flex-1">
             <Button 
               variant="ghost" 
               size="icon" 
-              className="rounded-xl h-9 w-9 bg-slate-50/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer shadow-2xs" 
+              className="md:hidden rounded-xl h-9 w-9 bg-slate-50/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer shadow-2xs" 
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Open navigation menu"
             >
               <Menu className="h-5 w-5" />
             </Button>
             
-            {/* Mobile Header Brand */}
-            <NavLink to="/dashboard" className="flex items-center gap-2 font-black text-slate-900 dark:text-white tracking-tight text-sm select-none min-w-0">
+            {/* Compact Mobile Logo Mark */}
+            <NavLink to={isTechnicianRole ? '/technician/overview' : '/dashboard'} className="md:hidden flex items-center gap-1.5 font-black text-slate-900 dark:text-white tracking-tight text-sm select-none shrink-0" aria-label="MTS Lab Dashboard">
               <BrandLogo
                 variant="icon"
                 size="xs"
                 linkTo={null}
                 imgClassName="w-7 h-7 drop-shadow-sm shrink-0"
               />
-              <span className="hidden min-[360px]:inline font-extrabold text-sm tracking-tight text-slate-900 dark:text-white truncate">
-                MTS<span className="text-indigo-600 dark:text-indigo-400 font-bold ml-0.5">Lab</span>
-              </span>
+              <span className="hidden min-[360px]:inline text-slate-300 dark:text-slate-700 font-normal" aria-hidden="true">/</span>
             </NavLink>
+
+            {/* Synchronized Page Title & Nested Route Breadcrumb */}
+            <div className="min-w-0 flex flex-col justify-center">
+              {activeRouteMeta.parentTitle && activeRouteMeta.parentPath && (
+                <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 leading-none mb-0.5 min-w-0">
+                  <Link
+                    to={activeRouteMeta.parentPath}
+                    className="hover:text-slate-900 dark:hover:text-white transition-colors truncate"
+                  >
+                    {activeRouteMeta.parentTitle}
+                  </Link>
+                  <ChevronRight className="w-3 h-3 shrink-0 opacity-60" />
+                  <span className="text-slate-700 dark:text-slate-300 truncate">
+                    {activeRouteMeta.title}
+                  </span>
+                </nav>
+              )}
+              <h1
+                data-testid="dashboard-header-title"
+                className="font-extrabold tracking-tight text-slate-900 dark:text-white text-sm sm:text-base lg:text-lg leading-tight truncate"
+              >
+                {activeRouteMeta.title}
+              </h1>
+            </div>
           </div>
 
           {/* Right: Quick Search + Help + Festival Indicator + Theme Selector + Notifications + User Account */}
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 min-w-0">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
             {/* Quick Command Palette Trigger (Cmd+K) */}
             <button
               onClick={() => setIsCommandPaletteOpen(true)}
@@ -799,12 +815,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <Search className="w-4 h-4" />
             </button>
 
-            {/* Keyboard Shortcuts Trigger Button */}
+            {/* Help & Keyboard Shortcuts Trigger Button */}
             <button
               onClick={() => setIsShortcutsOpen(true)}
-              className="hidden lg:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer shadow-2xs shrink-0"
-              title="Keyboard Shortcuts (Cmd + /)"
-              aria-label="Keyboard Shortcuts"
+              className="hidden min-[380px]:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer shadow-2xs shrink-0"
+              title="Workspace Help & Shortcuts (Cmd + /)"
+              aria-label="Workspace Help and Shortcuts"
             >
               <HelpCircle className="w-4 h-4" />
             </button>
@@ -926,6 +942,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     <Moon className="h-4 w-4 text-indigo-500" />
                     <span className="flex-1">Dark Mode</span>
                     {userPreference === 'dark' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-slate-900 dark:text-white" />}
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem
+                    onClick={() => setUserPreference('system')}
+                    className={cn(
+                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer",
+                      userPreference === 'system' && !isFestivalEnforced && "bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white"
+                    )}
+                  >
+                    <Laptop className="h-4 w-4 text-slate-500" />
+                    <span className="flex-1">System (Auto)</span>
+                    {userPreference === 'system' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-slate-900 dark:text-white" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
@@ -1138,11 +1166,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   )}
 
                   <DropdownMenuItem 
-                    onClick={() => navigate('/#contact')} 
+                    onClick={() => setIsShortcutsOpen(true)} 
                     className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                   >
                     <HelpCircle className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                    <span>Help & Support</span>
+                    <span>Help &amp; Shortcuts</span>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
 

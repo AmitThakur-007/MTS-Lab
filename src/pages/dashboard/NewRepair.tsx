@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { 
   User, 
   Smartphone, 
@@ -761,11 +761,11 @@ export default function NewRepair() {
           <Breadcrumb className="min-w-0">
             <BreadcrumbList className="flex-wrap text-xs md:text-sm">
               <BreadcrumbItem>
-                <BreadcrumbLink href="/dashboard" className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Dashboard</BreadcrumbLink>
+                <BreadcrumbLink render={<Link to="/dashboard" />} className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Dashboard</BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator className="text-slate-400 dark:text-slate-600" />
               <BreadcrumbItem>
-                <BreadcrumbLink href="/dashboard/repairs" className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Repairs</BreadcrumbLink>
+                <BreadcrumbLink render={<Link to="/dashboard/repairs" />} className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Repairs</BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator className="text-slate-400 dark:text-slate-600" />
               <BreadcrumbItem>

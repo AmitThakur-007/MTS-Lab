@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { isTechnicianRole } from '@/lib/roles';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Briefcase,
@@ -280,7 +281,7 @@ export default function ManagerDashboard() {
       }, user?.id);
 
       const activeTechs = (Array.isArray(staffRes) ? staffRes : []).filter(
-        (s: any) => ['TECHNICIAN', 'LEAD_TECHNICIAN'].includes(s.role) && s.isActive !== false
+        (s: any) => isTechnicianRole(s.role) && s.isActive !== false
       );
       setTechnicians(activeTechs);
 

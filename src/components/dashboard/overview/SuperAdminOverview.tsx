@@ -18,6 +18,7 @@ import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
 import { RepairTrendsChart } from './RepairTrendsChart';
 import { BrandDistributionWidget } from './BrandDistributionWidget';
+import { StatusDistributionChart } from './StatusDistributionChart';
 import { UrgentRepairsWidget } from './UrgentRepairsWidget';
 import { AttendanceSummaryWidget } from './AttendanceSummaryWidget';
 import { RecentRepairsWidget } from './RecentRepairsWidget';
@@ -127,17 +128,22 @@ export const SuperAdminOverview: React.FC<SuperAdminOverviewProps> = ({ data }) 
           colorScheme="purple"
           badgeText={alerts.pendingAccessRequestsCount > 0 ? 'Review' : 'Active'}
           badgeVariant={alerts.pendingAccessRequestsCount > 0 ? 'destructive' : 'secondary'}
-          onClick={() => navigate('/dashboard/security')}
+          onClick={() => navigate('/dashboard/security-surveillance')}
         />
       </div>
 
-      {/* 3. Charts Row: 7-Day Intake Trend & Top Device Brands */}
+      {/* 3. Charts Row: 7-Day Intake Trend, Status Distribution & Top Device Brands */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <RepairTrendsChart data={data.charts.intakeTrends} totalWeekCount={totalWeekIntake} />
+        <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 min-w-0">
-          <RepairTrendsChart data={data.charts.intakeTrends} totalWeekCount={totalWeekIntake} />
-        </div>
         <div className="min-w-0">
           <BrandDistributionWidget brands={data.charts.topBrands} totalRepairs={sys.totalRepairs} />
+        </div>
+        <div className="lg:col-span-2 min-w-0">
+          <TechnicianWorkloadWidget workload={queues.technicianWorkload} />
         </div>
       </div>
 
@@ -151,10 +157,7 @@ export const SuperAdminOverview: React.FC<SuperAdminOverviewProps> = ({ data }) 
         <AttendanceSummaryWidget summary={att} canManage={true} />
       </div>
 
-      {/* 5. Technician Bench Workload */}
-      <TechnicianWorkloadWidget workload={queues.technicianWorkload} />
-
-      {/* 6. Recent Repairs Table */}
+      {/* 5. Recent Repairs Table */}
       <RecentRepairsWidget repairs={queues.recentRepairs} />
     </div>
   );

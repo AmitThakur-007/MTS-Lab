@@ -27,12 +27,12 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = ({ data }) => {
     switch (s) {
       case 'PENDING':
       case 'RECEIVED':
-        return <Badge variant="outline" className="text-xs text-amber-600 border-amber-300 bg-amber-50">Received / Pending</Badge>;
+        return <Badge variant="outline" className="text-xs text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40">Received / Pending</Badge>;
       case 'IN_PROCESS':
       case 'DIAGNOSING':
-        return <Badge variant="outline" className="text-xs text-blue-600 border-blue-300 bg-blue-50">Under Repair</Badge>;
+        return <Badge variant="outline" className="text-xs text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/40">Under Repair</Badge>;
       case 'WAITING_FOR_PARTS':
-        return <Badge variant="outline" className="text-xs text-purple-600 border-purple-300 bg-purple-50">Waiting for Parts</Badge>;
+        return <Badge variant="outline" className="text-xs text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-purple-950/40">Waiting for Parts</Badge>;
       case 'REPAIRED':
       case 'READY_FOR_PICKUP':
         return <Badge className="text-xs bg-emerald-600 text-white">Ready For Pickup</Badge>;
@@ -127,12 +127,14 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = ({ data }) => {
                 </div>
 
                 <div className="flex items-center justify-between sm:justify-end gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 dark:border-gray-800">
-                  <div className="text-right">
-                    <span className="text-xs text-gray-400 block">Payment Status</span>
-                    <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
-                      {r.paymentStatus || 'UNPAID'}
-                    </span>
-                  </div>
+                  {r.paymentStatus && (
+                    <div className="text-right">
+                      <span className="text-xs text-gray-400 dark:text-gray-500 block">Payment Status</span>
+                      <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                        {r.paymentStatus}
+                      </span>
+                    </div>
+                  )}
                   <Button size="sm" variant="outline" className="text-xs h-8">
                     <span>Track Live</span>
                     <ArrowRight className="w-3.5 h-3.5 ml-1" />

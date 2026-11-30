@@ -2,10 +2,12 @@ import { Router, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
 import { authenticate, AuthRequest } from '../middleware/auth';
+import { authorize } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
 import { broadcastServerChange } from '../services/realtimeSync';
 
 const router = Router();
+router.use(authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']));
 
 // ==========================================
 // 1. GET /api/couriers (List All Shipments)

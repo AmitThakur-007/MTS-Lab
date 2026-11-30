@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
+import { RepairTrendsChart } from './RepairTrendsChart';
+import { StatusDistributionChart } from './StatusDistributionChart';
 import { UrgentRepairsWidget } from './UrgentRepairsWidget';
 import { AttendanceSummaryWidget } from './AttendanceSummaryWidget';
 import { TechnicianWorkloadWidget } from './TechnicianWorkloadWidget';
@@ -34,6 +36,7 @@ export const ManagerOverview: React.FC<ManagerOverviewProps> = ({ data }) => {
   const att = data.staffAttendance;
   const alerts = data.alerts;
   const queues = data.queues;
+  const totalWeekIntake = (data.charts?.intakeTrends || []).reduce((sum, item) => sum + item.count, 0);
 
   return (
     <div className="space-y-6 min-w-0" id="manager-overview-layout">
@@ -108,7 +111,13 @@ export const ManagerOverview: React.FC<ManagerOverviewProps> = ({ data }) => {
         </div>
       )}
 
-      {/* 3. Technician Bench Workload */}
+      {/* 3. Intake Volume & Status Pipeline Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <RepairTrendsChart data={data.charts.intakeTrends} totalWeekCount={totalWeekIntake} />
+        <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+      </div>
+
+      {/* 4. Technician Bench Workload */}
       <TechnicianWorkloadWidget workload={queues.technicianWorkload} />
 
       {/* 4. Priority Queue & Attendance Summary */}

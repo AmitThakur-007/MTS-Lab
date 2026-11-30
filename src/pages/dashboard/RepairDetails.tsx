@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useRealtimeSync } from '@/services/realtime';
 import { useRepairCache } from '@/store/repairCache';
 import RepairRecordDetail from '@/components/repair/RepairRecordDetail';
+import { isTechnicianRole } from '@/lib/roles';
 
 export default function RepairDetails() {
   const { id } = useParams();
@@ -28,7 +29,7 @@ export default function RepairDetails() {
       }
       setTechnicians(
         Array.isArray(staffData)
-          ? staffData.filter((s: any) => ['TECHNICIAN', 'LEAD_TECHNICIAN'].includes(s.role) && s.isActive !== false)
+          ? staffData.filter((s: any) => isTechnicianRole(s.role) && s.isActive !== false)
           : []
       );
       setNotes(Array.isArray(notesData) ? notesData : []);

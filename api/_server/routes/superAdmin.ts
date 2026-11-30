@@ -1,13 +1,16 @@
 import { Router, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { broadcastServerChange } from '../services/realtimeSync';
 import { v4 as uuidv4 } from 'uuid';
-import { supabaseAdmin } from '../config/supabase';
+import { supabaseAdmin, supabasePublic } from '../config/supabase';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
+import { sendEmail } from '../services/emailService';
 import { getSystemThemeConfig, getSystemThemeConfigAsync, updateSystemThemeConfig } from '../services/systemThemeService';
 import { 
   deleteSingleLogRecord, 
@@ -866,6 +869,343 @@ router.post('/system-theme', authenticate, authorize(['SUPER_ADMIN']), async (re
   } catch (err: any) {
     console.error('[UPDATE SYSTEM THEME ERROR]', err);
     return res.status(500).json({ error: 'Failed to update system theme settings.' });
+  }
+});
+
+// ============================================================================
+// 10. Super Admin Two-Step Verified Email Change Flow
+// ============================================================================
+function maskSuperAdminEmail(email: string): string {
+  const parts = String(email || '').split('@');
+  if (parts.length !== 2) return email;
+  const [local, domain] = parts;
+  if (local.length <= 2) return `${local[0] || '*'}***@${domain}`;
+  return `${local[0]}***${local[local.length - 1]}@${domain}`;
+}
+
+router.post('/change-email/request', authenticate, authorize(['SUPER_ADMIN']), async (req: AuthRequest, res: Response) => {
+  try {
+    const { currentPassword } = req.body || {};
+    if (!currentPassword) {
+      return res.status(400).json({ error: 'Current password is required.' });
+    }
+
+    const { data: user, error: userErr } = await supabaseAdmin
+      .from('User')
+      .select('*')
+      .eq('id', req.user!.id)
+      .is('deletedAt', null)
+      .single();
+
+    if (userErr || !user) {
+      return res.status(404).json({ error: 'Super Admin account not found.' });
+    }
+
+    let passwordMatches = false;
+    try {
+      const { data: authData, error: authErr } = await supabasePublic.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+      if (!authErr && authData?.user) passwordMatches = true;
+    } catch (_) {}
+
+    if (!passwordMatches && user.password) {
+      passwordMatches = await bcrypt.compare(currentPassword, user.password);
+    }
+
+    if (!passwordMatches) {
+      return res.status(401).json({ error: 'Current password is incorrect.' });
+    }
+
+    await supabaseAdmin
+      .from('OTPVerification')
+      .update({ isUsed: true })
+      .eq('userId', user.id)
+      .eq('purpose', 'SUPERADMIN_EMAIL_CHANGE_CURRENT')
+      .eq('isUsed', false);
+
+    const code = crypto.randomInt(100000, 1000000).toString();
+    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+    const ticketId = uuidv4();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
+    await supabaseAdmin.from('OTPVerification').insert([
+      {
+        id: ticketId,
+        userId: user.id,
+        email: user.email,
+        codeHash,
+        purpose: 'SUPERADMIN_EMAIL_CHANGE_CURRENT',
+        expiresAt,
+        isUsed: false,
+        attempts: 0,
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+
+    const sent = await sendEmail({
+      to: user.email,
+      subject: 'MTS Lab — Super Admin Email Change Verification (Step 1)',
+      html: `
+        <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+          <h2 style="color: #0f172a; margin-top: 0;">Verify Current Email Address</h2>
+          <p>Hello <strong>${user.name}</strong>,</p>
+          <p>Use this verification code to authorize Step 1 of your primary Super Admin email change:</p>
+          <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #0f172a;">
+            ${code}
+          </div>
+          <p style="color: #64748b; font-size: 13px; margin-top: 16px;">This code expires in 10 minutes.</p>
+        </div>
+      `,
+    });
+
+    if (!sent) {
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', ticketId);
+      return res.status(502).json({ error: 'Failed to deliver verification code to your current email.' });
+    }
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      userRole: user.role,
+      action: 'OTP_REQUESTED',
+      resource: 'User',
+      resourceId: user.id,
+      status: 'SUCCESS',
+      details: { purpose: 'SUPERADMIN_EMAIL_CHANGE_CURRENT' },
+    });
+
+    return res.json({
+      success: true,
+      currentTicket: ticketId,
+      emailMasked: maskSuperAdminEmail(user.email),
+    });
+  } catch (err: any) {
+    console.error('[SUPERADMIN CHANGE EMAIL REQUEST ERROR]', err);
+    return res.status(500).json({ error: 'Failed to initiate Super Admin email change.' });
+  }
+});
+
+router.post('/change-email/verify-current', authenticate, authorize(['SUPER_ADMIN']), async (req: AuthRequest, res: Response) => {
+  try {
+    const { currentTicket, code, newEmail } = req.body || {};
+    if (!currentTicket || !code || !newEmail) {
+      return res.status(400).json({ error: 'Verification ticket, 6-digit code, and new email are required.' });
+    }
+
+    const cleanCode = String(code).trim();
+    const normalizedNewEmail = String(newEmail).trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(normalizedNewEmail)) {
+      return res.status(400).json({ error: 'Please provide a valid new email address.' });
+    }
+
+    const { data: otp } = await supabaseAdmin
+      .from('OTPVerification')
+      .select('*')
+      .eq('id', currentTicket)
+      .eq('userId', req.user!.id)
+      .eq('purpose', 'SUPERADMIN_EMAIL_CHANGE_CURRENT')
+      .maybeSingle();
+
+    if (!otp || otp.isUsed) {
+      return res.status(400).json({ error: 'Invalid or already used verification session.' });
+    }
+    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+      return res.status(400).json({ error: 'Verification code has expired.' });
+    }
+
+    const inputHash = crypto.createHash('sha256').update(cleanCode).digest('hex');
+    if (otp.codeHash !== inputHash) {
+      const nextAttempts = (otp.attempts || 0) + 1;
+      await supabaseAdmin
+        .from('OTPVerification')
+        .update({ attempts: nextAttempts, ...(nextAttempts >= 5 ? { isUsed: true } : {}) })
+        .eq('id', otp.id);
+      return res.status(400).json({ error: 'Incorrect verification code for current email.' });
+    }
+
+    // Check email uniqueness
+    const { data: existingWithNew } = await supabaseAdmin
+      .from('User')
+      .select('id')
+      .ilike('email', normalizedNewEmail)
+      .neq('id', req.user!.id)
+      .is('deletedAt', null)
+      .limit(1);
+
+    if (existingWithNew && existingWithNew.length > 0) {
+      return res.status(409).json({ error: 'Another staff account already uses this email address.' });
+    }
+
+    await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+
+    const newCode = crypto.randomInt(100000, 1000000).toString();
+    const newCodeHash = crypto.createHash('sha256').update(newCode).digest('hex');
+    const newTicket = uuidv4();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
+    await supabaseAdmin
+      .from('User')
+      .update({
+        emailChangePending: normalizedNewEmail,
+        emailChangeCodeHash: newCodeHash,
+        emailChangeExpiresAt: expiresAt,
+        updatedAt: new Date().toISOString(),
+      })
+      .eq('id', req.user!.id);
+
+    await supabaseAdmin.from('OTPVerification').insert([
+      {
+        id: newTicket,
+        userId: req.user!.id,
+        email: normalizedNewEmail,
+        codeHash: newCodeHash,
+        purpose: 'SUPERADMIN_EMAIL_CHANGE_NEW',
+        expiresAt,
+        isUsed: false,
+        attempts: 0,
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+
+    const sent = await sendEmail({
+      to: normalizedNewEmail,
+      subject: 'MTS Lab — Confirm New Super Admin Email Address (Step 2)',
+      html: `
+        <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+          <h2 style="color: #0f172a; margin-top: 0;">Confirm New Email Address</h2>
+          <p>Use this confirmation code to finalize changing your primary Super Admin email to <strong>${normalizedNewEmail}</strong>:</p>
+          <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #059669;">
+            ${newCode}
+          </div>
+          <p style="color: #64748b; font-size: 13px; margin-top: 16px;">This code expires in 10 minutes.</p>
+        </div>
+      `,
+    });
+
+    if (!sent) {
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', newTicket);
+      return res.status(502).json({ error: 'Failed to send confirmation code to the new email address.' });
+    }
+
+    return res.json({
+      success: true,
+      newEmailTicket: newTicket,
+      newEmail: normalizedNewEmail,
+    });
+  } catch (err: any) {
+    console.error('[SUPERADMIN VERIFY CURRENT EMAIL ERROR]', err);
+    return res.status(500).json({ error: 'Failed to verify current email code.' });
+  }
+});
+
+router.post('/change-email/confirm', authenticate, authorize(['SUPER_ADMIN']), async (req: AuthRequest, res: Response) => {
+  try {
+    const { newEmailTicket, code } = req.body || {};
+    if (!newEmailTicket || !code) {
+      return res.status(400).json({ error: 'Confirmation ticket and 6-digit code are required.' });
+    }
+
+    const { data: otp } = await supabaseAdmin
+      .from('OTPVerification')
+      .select('*')
+      .eq('id', newEmailTicket)
+      .eq('userId', req.user!.id)
+      .eq('purpose', 'SUPERADMIN_EMAIL_CHANGE_NEW')
+      .maybeSingle();
+
+    if (!otp || otp.isUsed) {
+      return res.status(400).json({ error: 'Invalid or expired confirmation session.' });
+    }
+    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+      return res.status(400).json({ error: 'Confirmation code has expired.' });
+    }
+
+    const inputHash = crypto.createHash('sha256').update(String(code).trim()).digest('hex');
+    if (otp.codeHash !== inputHash) {
+      const nextAttempts = (otp.attempts || 0) + 1;
+      await supabaseAdmin
+        .from('OTPVerification')
+        .update({ attempts: nextAttempts, ...(nextAttempts >= 5 ? { isUsed: true } : {}) })
+        .eq('id', otp.id);
+      return res.status(400).json({ error: 'Incorrect confirmation code for new email.' });
+    }
+
+    const { data: user } = await supabaseAdmin
+      .from('User')
+      .select('*')
+      .eq('id', req.user!.id)
+      .single();
+
+    if (!user) {
+      return res.status(404).json({ error: 'Super Admin account not found.' });
+    }
+
+    const nextEmail = String(user.emailChangePending || otp.email || '').trim().toLowerCase();
+    if (!nextEmail) {
+      return res.status(400).json({ error: 'No pending email change found.' });
+    }
+
+    const { error: updateErr } = await supabaseAdmin
+      .from('User')
+      .update({
+        email: nextEmail,
+        emailVerified: true,
+        emailChangePending: null,
+        emailChangeCodeHash: null,
+        emailChangeExpiresAt: null,
+        updatedAt: new Date().toISOString(),
+      })
+      .eq('id', user.id);
+
+    if (updateErr) {
+      return res.status(500).json({ error: 'Failed to update primary email.' });
+    }
+
+    await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+
+    if (user.supabaseUid) {
+      try {
+        await supabaseAdmin.auth.admin.updateUserById(user.supabaseUid, {
+          email: nextEmail,
+          email_confirm: true,
+        });
+      } catch (_) {}
+    }
+
+    try {
+      await supabaseAdmin.from('Session').delete().eq('userId', user.id);
+    } catch (_) {}
+
+    await logAudit({
+      userId: user.id,
+      userEmail: nextEmail,
+      userName: user.name,
+      userRole: user.role,
+      action: 'EMAIL_CHANGED',
+      resource: 'User',
+      resourceId: user.id,
+      status: 'SUCCESS',
+      details: { previousEmail: user.email, newEmail: nextEmail },
+      previousValue: { email: user.email },
+      newValue: { email: nextEmail },
+    });
+
+    await broadcastServerChange('User', 'UPDATE', user.id, { id: user.id, email: nextEmail });
+
+    return res.json({
+      success: true,
+      email: nextEmail,
+      message: 'Super Admin primary email updated! Please sign in with your new email.',
+    });
+  } catch (err: any) {
+    console.error('[SUPERADMIN CONFIRM EMAIL ERROR]', err);
+    return res.status(500).json({ error: 'Failed to finalize email change.' });
   }
 });
 

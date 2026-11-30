@@ -1,15 +1,15 @@
-import { useState, useEffect } from 'react';
-import { 
-  Shield, 
-  Lock, 
-  Clock, 
-  Monitor, 
-  Smartphone, 
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Shield,
+  Lock,
+  Clock,
+  Monitor,
+  Smartphone,
   Laptop,
   Tablet,
   Globe,
-  LogOut, 
-  CircleCheck as CheckCircle2, 
+  LogOut,
+  CircleCheck as CheckCircle2,
   AlertCircle,
   Key,
   ShieldAlert,
@@ -25,7 +25,14 @@ import {
   Save,
   Loader2,
   ChevronRight,
-  Trash2
+  Trash2,
+  Palette,
+  Sun,
+  Moon,
+  Sparkles,
+  LaptopMinimal,
+  SlidersHorizontal,
+  Info,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -35,37 +42,114 @@ import { Badge } from '@/components/ui/badge';
 import { api } from '@/services/api';
 import { formatRoleLabel, isSuperAdminRole } from '@/lib/roles';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme, ThemePreference } from '@/context/ThemeContext';
 import { toast } from 'sonner';
-import { motion } from 'motion/react';
 import { ImageUpload } from '@/components/ImageUpload';
 import { Label } from '@/components/ui/label';
 import { useRealtimeSync } from '@/services/realtime';
+import { cn } from '@/lib/utils';
+
+const THEME_OPTIONS: {
+  id: ThemePreference;
+  label: string;
+  description: string;
+  icon: typeof Sun;
+  swatch: string;
+}[] = [
+  {
+    id: 'global',
+    label: 'Global System Default',
+    description: 'Follow the central theme configured by MTS Lab leadership.',
+    icon: Globe,
+    swatch: 'from-indigo-500 to-slate-700',
+  },
+  {
+    id: 'system',
+    label: 'System (Auto)',
+    description: 'Automatically match your operating system Light or Dark appearance.',
+    icon: LaptopMinimal,
+    swatch: 'from-slate-100 to-slate-900',
+  },
+  {
+    id: 'light',
+    label: 'Crisp Light',
+    description: 'Bright high-clarity workspace surface for daytime lab lighting.',
+    icon: Sun,
+    swatch: 'from-white to-slate-200',
+  },
+  {
+    id: 'dark',
+    label: 'Studio Dark',
+    description: 'Low-glare dark workspace surface for bench diagnostics.',
+    icon: Moon,
+    swatch: 'from-slate-800 to-slate-950',
+  },
+  {
+    id: 'night',
+    label: 'Midnight Night',
+    description: 'Deep slate night theme tuned for extended evening shifts.',
+    icon: Sparkles,
+    swatch: 'from-indigo-950 to-slate-950',
+  },
+  {
+    id: 'neutral-default',
+    label: 'Neutral Default',
+    description: 'Balanced neutral lab surface with minimal visual contrast.',
+    icon: Palette,
+    swatch: 'from-zinc-200 to-zinc-400',
+  },
+];
 
 export default function Settings() {
   const { user, logout, updateUser } = useAuthStore();
+  const {
+    userPreference,
+    effectiveTheme,
+    globalTheme,
+    isFestivalEnforced,
+    setUserPreference,
+  } = useAppTheme();
+
   const [activities, setActivities] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Profile Form
+  // Profile Form synced strictly with authStore user (excluding direct email mutation)
   const [profileForm, setProfileForm] = useState({
     name: user?.name || '',
-    email: user?.email || '',
     username: user?.username || '',
     phoneNumber: user?.phoneNumber || '',
     department: user?.department || '',
     address: user?.address || '',
-    profileImage: user?.profileImage || ''
+    profileImage: user?.profileImage || '',
   });
+
+  useEffect(() => {
+    setProfileForm({
+      name: user?.name || '',
+      username: user?.username || '',
+      phoneNumber: user?.phoneNumber || '',
+      department: user?.department || '',
+      address: user?.address || '',
+      profileImage: user?.profileImage || '',
+    });
+  }, [
+    user?.name,
+    user?.username,
+    user?.phoneNumber,
+    user?.department,
+    user?.address,
+    user?.profileImage,
+  ]);
 
   // Password change state
   const [passForm, setPassForm] = useState({
     currentPassword: '',
     newPassword: '',
     confirmPassword: '',
-    code: ''
+    code: '',
   });
   const [pwdStep, setPwdStep] = useState<'INPUT' | 'OTP'>('INPUT');
   const [pwdTicket, setPwdTicket] = useState('');
@@ -73,7 +157,9 @@ export default function Settings() {
   const [pwdLoading, setPwdLoading] = useState(false);
 
   // Super Admin Email Change state
-  const [emailChangeStep, setEmailChangeStep] = useState<'IDLE' | 'STEP1_OTP' | 'STEP2_NEW_EMAIL' | 'STEP3_CONFIRM_OTP'>('IDLE');
+  const [emailChangeStep, setEmailChangeStep] = useState<
+    'IDLE' | 'STEP1_OTP' | 'STEP2_NEW_EMAIL' | 'STEP3_CONFIRM_OTP'
+  >('IDLE');
   const [emailChangeCurrentPass, setEmailChangeCurrentPass] = useState('');
   const [emailChangeCurrentOtp, setEmailChangeCurrentOtp] = useState('');
   const [emailChangeNewEmail, setEmailChangeNewEmail] = useState('');
@@ -82,37 +168,63 @@ export default function Settings() {
   const [emailChangeNewTicket, setEmailChangeNewTicket] = useState('');
   const [emailChangeLoading, setEmailChangeLoading] = useState(false);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const [actData, sessData] = await Promise.all([
-        api.get('/auth/activity'),
-        api.get('/auth/sessions')
+        api.get('/auth/activity').catch(() => []),
+        api.get('/auth/sessions').catch(() => []),
       ]);
-      setActivities(actData);
-      setSessions(sessData);
+      setActivities(Array.isArray(actData) ? actData : []);
+      setSessions(Array.isArray(sessData) ? sessData : []);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
   // Multi-device real-time sync for sessions and security activity
   useRealtimeSync(['session', 'user'], () => {
     fetchData();
   });
 
+  const handleCancelEdit = () => {
+    setProfileForm({
+      name: user?.name || '',
+      username: user?.username || '',
+      phoneNumber: user?.phoneNumber || '',
+      department: user?.department || '',
+      address: user?.address || '',
+      profileImage: user?.profileImage || '',
+    });
+    setIsEditing(false);
+  };
+
   const handleProfileUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!profileForm.name.trim()) {
+      return toast.error('Full name cannot be empty');
+    }
+
     setSubmitting(true);
     try {
-      const updatedUser = await api.patch('/api/profile', profileForm);
-      updateUser(updatedUser);
-      toast.success('Profile updated successfully');
+      const res: any = await api.patch('/auth/profile', {
+        name: profileForm.name.trim(),
+        username: profileForm.username.trim(),
+        phoneNumber: profileForm.phoneNumber.trim(),
+        department: profileForm.department.trim(),
+        address: profileForm.address.trim(),
+        profileImage: profileForm.profileImage,
+      });
+      const updatedUser = res?.user || res;
+      if (updatedUser && typeof updatedUser === 'object') {
+        updateUser(updatedUser);
+      }
+      toast.success(res?.message || 'Profile updated successfully');
       setIsEditing(false);
     } catch (err: any) {
       toast.error(err.message || 'Failed to update profile');
@@ -135,7 +247,7 @@ export default function Settings() {
     try {
       const res: any = await api.post('/auth/password-change/request', {
         currentPassword: passForm.currentPassword,
-        newPassword: passForm.newPassword
+        newPassword: passForm.newPassword,
       });
       setPwdTicket(res.pwdTicket);
       setPwdEmailMasked(res.emailMasked || user?.email || '');
@@ -159,7 +271,7 @@ export default function Settings() {
     try {
       await api.post('/auth/password-change/confirm', {
         pwdTicket,
-        code: passForm.code.trim()
+        code: passForm.code.trim(),
       });
       toast.success('Password updated successfully! Logging out for security...');
       setTimeout(() => {
@@ -182,7 +294,7 @@ export default function Settings() {
     setEmailChangeLoading(true);
     try {
       const res: any = await api.post('/admin/change-email/request', {
-        currentPassword: emailChangeCurrentPass
+        currentPassword: emailChangeCurrentPass,
       });
       setEmailChangeCurrentTicket(res.currentTicket);
       setEmailChangeStep('STEP1_OTP');
@@ -209,7 +321,7 @@ export default function Settings() {
       const res: any = await api.post('/admin/change-email/verify-current', {
         currentTicket: emailChangeCurrentTicket,
         code: emailChangeCurrentOtp.trim(),
-        newEmail: emailChangeNewEmail.trim()
+        newEmail: emailChangeNewEmail.trim(),
       });
       setEmailChangeNewTicket(res.newEmailTicket);
       setEmailChangeStep('STEP3_CONFIRM_OTP');
@@ -232,7 +344,7 @@ export default function Settings() {
     try {
       const res: any = await api.post('/admin/change-email/confirm', {
         newEmailTicket: emailChangeNewTicket,
-        code: emailChangeNewOtp.trim()
+        code: emailChangeNewOtp.trim(),
       });
       toast.success(res.message || 'Super Admin email changed successfully! Logging out...');
       setTimeout(() => {
@@ -249,7 +361,7 @@ export default function Settings() {
     try {
       await api.delete(`/auth/sessions/${sessionId}`);
       toast.success('Session terminated successfully');
-      setSessions(prev => prev.filter(s => s.id !== sessionId));
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
     } catch (err: any) {
       toast.error(err.message || 'Failed to terminate session');
     }
@@ -276,321 +388,586 @@ export default function Settings() {
   };
 
   if (loading) {
-     return (
-       <div className="h-full flex items-center justify-center p-20">
-         <Loader2 className="h-10 w-10 animate-spin text-indigo-500" />
-       </div>
-     );
+    return (
+      <div className="h-full flex items-center justify-center p-16">
+        <Loader2 className="h-9 w-9 animate-spin text-indigo-600 dark:text-indigo-400" />
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-8 pb-20">
+    <div className="max-w-6xl mx-auto space-y-6 pb-20 min-w-0">
       <div className="flex flex-col gap-1">
-        <h2 className="text-4xl font-black tracking-tight text-slate-900 dark:text-white">Personal Vault</h2>
-        <p className="text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest text-[10px]">Manage your profile and security credentials</p>
+        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          Account &amp; Workspace Settings
+        </h2>
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
+          Manage your profile identity, display appearance, security credentials, and active terminals.
+        </p>
       </div>
 
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className="bg-slate-100/80 dark:bg-slate-800/80 p-1.5 rounded-2xl h-auto flex flex-wrap sm:inline-flex border border-slate-200/60 dark:border-slate-700/60">
-          <TabsTrigger value="profile" className="rounded-xl py-3 px-6 font-bold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-lg data-[state=active]:shadow-slate-200/50 dark:data-[state=active]:shadow-none transition-all">
-            <UserIcon className="h-4 w-4 mr-2" /> Identity
+        <TabsList className="bg-slate-100/90 dark:bg-slate-800/80 p-1.5 rounded-xl h-auto flex flex-wrap gap-1 border border-slate-200/70 dark:border-slate-700/70 w-full sm:w-fit">
+          <TabsTrigger
+            value="profile"
+            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+          >
+            <UserIcon className="h-4 w-4 mr-1.5" /> Identity
           </TabsTrigger>
-          <TabsTrigger value="security" className="rounded-xl py-3 px-6 font-bold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-lg data-[state=active]:shadow-slate-200/50 dark:data-[state=active]:shadow-none transition-all">
-            <Lock className="h-4 w-4 mr-2" /> Security
+          <TabsTrigger
+            value="appearance"
+            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+          >
+            <Palette className="h-4 w-4 mr-1.5" /> Display &amp; Theme
           </TabsTrigger>
-          <TabsTrigger value="sessions" className="rounded-xl py-3 px-6 font-bold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-lg data-[state=active]:shadow-slate-200/50 dark:data-[state=active]:shadow-none transition-all">
-            <Monitor className="h-4 w-4 mr-2" /> Sessions
+          <TabsTrigger
+            value="workspace"
+            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+          >
+            <SlidersHorizontal className="h-4 w-4 mr-1.5" /> Shop &amp; Locale
           </TabsTrigger>
-          <TabsTrigger value="activity" className="rounded-xl py-3 px-6 font-bold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-lg data-[state=active]:shadow-slate-200/50 dark:data-[state=active]:shadow-none transition-all">
-            <History className="h-4 w-4 mr-2" /> Logs
+          <TabsTrigger
+            value="security"
+            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+          >
+            <Lock className="h-4 w-4 mr-1.5" /> Security
+          </TabsTrigger>
+          <TabsTrigger
+            value="sessions"
+            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+          >
+            <Monitor className="h-4 w-4 mr-1.5" /> Sessions
+          </TabsTrigger>
+          <TabsTrigger
+            value="activity"
+            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+          >
+            <History className="h-4 w-4 mr-1.5" /> Logs
           </TabsTrigger>
         </TabsList>
 
+        {/* 1. Identity & Profile */}
         <TabsContent value="profile" className="space-y-6">
-          <Card className="rounded-[40px] border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden bg-white dark:bg-slate-900">
-             {/* Profile Header */}
-             <div className="h-48 bg-slate-100 dark:bg-slate-800 relative group">
-                {user?.profileImage && (
-                  <img src={user.profileImage} className="w-full h-full object-cover blur-sm opacity-20" alt="" />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-slate-900 via-transparent to-transparent" />
-                <div className="absolute -bottom-12 left-10">
-                   <div className="w-32 h-32 rounded-[32px] bg-white dark:bg-slate-800 p-1.5 shadow-2xl shadow-slate-300 dark:shadow-none border border-slate-100 dark:border-slate-700">
-                      <div className="w-full h-full rounded-[26px] bg-slate-50 dark:bg-slate-900 flex items-center justify-center text-slate-300 dark:text-slate-600 overflow-hidden">
-                         {user?.profileImage ? (
-                           <img src={user.profileImage} className="w-full h-full object-cover" alt={user.name} />
-                         ) : (
-                           <UserIcon className="h-12 w-12" />
-                         )}
-                      </div>
-                   </div>
+          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
+            <div className="h-32 sm:h-40 bg-gradient-to-r from-indigo-50 via-slate-100 to-blue-50 dark:from-slate-800 dark:via-slate-900 dark:to-indigo-950/60 relative">
+              {user?.profileImage && (
+                <img
+                  src={user.profileImage}
+                  className="w-full h-full object-cover blur-sm opacity-20"
+                  alt=""
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-slate-900 via-transparent to-transparent" />
+              <div className="absolute -bottom-10 left-5 sm:left-8">
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white dark:bg-slate-800 p-1 shadow-md border border-slate-200 dark:border-slate-700">
+                  <div className="w-full h-full rounded-xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-slate-400 dark:text-slate-500 overflow-hidden">
+                    {user?.profileImage ? (
+                      <img src={user.profileImage} className="w-full h-full object-cover" alt={user.name} />
+                    ) : (
+                      <UserIcon className="h-9 w-9" />
+                    )}
+                  </div>
                 </div>
-             </div>
+              </div>
+            </div>
 
-             <div className="pt-20 pb-10 px-10">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
-                   <div>
-                      <h3 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">{user?.name}</h3>
-                      <div className="flex items-center gap-2 mt-2">
-                         <Badge className="bg-indigo-600 text-white font-black px-4 py-1 rounded-full text-[10px] tracking-widest shadow-lg shadow-indigo-100 dark:shadow-none">
-                            {formatRoleLabel(user?.role)}
-                         </Badge>
-                         <span className="text-slate-400 dark:text-slate-400 font-bold flex items-center gap-1.5 text-xs">
-                           <MapPin className="h-3 w-3" /> {user?.address || 'Location Not Set'}
-                         </span>
-                      </div>
-                   </div>
-                   {!isEditing ? (
-                     <Button 
-                       onClick={() => setIsEditing(true)}
-                       className="rounded-[20px] h-14 px-8 font-black bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 shadow-xl shadow-slate-200 dark:shadow-none cursor-pointer"
-                     >
-                        <Edit2 className="h-5 w-5 mr-3" /> Update Profile
-                     </Button>
-                   ) : (
-                     <div className="flex gap-3">
-                       <Button 
-                         variant="outline" 
-                         onClick={() => setIsEditing(false)}
-                         className="rounded-[20px] h-14 px-8 font-bold border-slate-200"
-                       >
-                          Cancel
-                       </Button>
-                       <Button 
-                         onClick={handleProfileUpdate}
-                         className="rounded-[20px] h-14 px-8 font-black bg-black shadow-xl shadow-slate-200"
-                         disabled={submitting}
-                       >
-                          {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <><Save className="h-5 w-5 mr-3" /> Save Changes</>}
-                       </Button>
-                     </div>
-                   )}
+            <div className="pt-14 pb-5 px-5 sm:px-8">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div className="min-w-0">
+                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
+                    {user?.name || 'Team Member'}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                    <Badge className="bg-indigo-600 text-white font-semibold px-3 py-0.5 rounded-full text-[11px] tracking-wide">
+                      {formatRoleLabel(user?.role)}
+                    </Badge>
+                    <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1 text-xs">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" /> {user?.address || 'Location Not Set'}
+                    </span>
+                  </div>
                 </div>
-             </div>
 
-             <CardContent className="px-10 pb-12 pt-4">
-                {isEditing ? (
-                  <form onSubmit={handleProfileUpdate} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    <div className="grid md:grid-cols-2 gap-8">
-                       <div className="space-y-6">
-                          <div className="space-y-2">
-                             <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">Full Identity</Label>
-                             <Input 
-                               className="h-14 rounded-2xl bg-slate-50 border-none font-bold placeholder:text-slate-300"
-                               value={profileForm.name}
-                               onChange={e => setProfileForm({...profileForm, name: e.target.value})}
-                             />
-                          </div>
-                          <div className="space-y-2">
-                             <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">System Username</Label>
-                             <Input 
-                               className="h-14 rounded-2xl bg-slate-50 border-none font-bold placeholder:text-slate-300"
-                               value={profileForm.username}
-                               onChange={e => setProfileForm({...profileForm, username: e.target.value})}
-                             />
-                          </div>
-                          <div className="space-y-2">
-                             <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">Electronic Mail</Label>
-                             <Input 
-                               type="email"
-                               className="h-14 rounded-2xl bg-slate-50 border-none font-bold placeholder:text-slate-300"
-                               value={profileForm.email}
-                               onChange={e => setProfileForm({...profileForm, email: e.target.value})}
-                             />
-                          </div>
-                       </div>
-                       <div className="space-y-6">
-                          <div className="space-y-2">
-                             <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">Communication Line</Label>
-                             <Input 
-                               className="h-14 rounded-2xl bg-slate-50 border-none font-bold placeholder:text-slate-300"
-                               placeholder="e.g. 98XXXXXXXX"
-                               value={profileForm.phoneNumber}
-                               onChange={e => setProfileForm({...profileForm, phoneNumber: e.target.value})}
-                             />
-                          </div>
-                          <div className="space-y-2">
-                             <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">Department</Label>
-                             <Input 
-                               className="h-14 rounded-2xl bg-slate-50 border-none font-bold placeholder:text-slate-300"
-                               value={profileForm.department}
-                               onChange={e => setProfileForm({...profileForm, department: e.target.value})}
-                             />
-                          </div>
-                          <div className="space-y-2">
-                             <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">Coordinates (Address)</Label>
-                             <Input 
-                               className="h-14 rounded-2xl bg-slate-50 border-none font-bold placeholder:text-slate-300"
-                               value={profileForm.address}
-                               onChange={e => setProfileForm({...profileForm, address: e.target.value})}
-                             />
-                          </div>
-                       </div>
-                    </div>
-                    <div className="space-y-4">
-                      <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">Appearance Profile</Label>
-                      <ImageUpload 
-                        value={profileForm.profileImage}
-                        onChange={(url) => setProfileForm({...profileForm, profileImage: url})}
-                        onRemove={() => setProfileForm({...profileForm, profileImage: ''})}
-                      />
-                    </div>
-                  </form>
+                {!isEditing ? (
+                  <Button
+                    onClick={() => setIsEditing(true)}
+                    className="rounded-xl h-10 px-5 font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 cursor-pointer shrink-0"
+                  >
+                    <Edit2 className="h-4 w-4 mr-2" /> Update Profile
+                  </Button>
                 ) : (
-                  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    <div className="p-6 rounded-[32px] bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-start gap-4">
-                       <div className="h-12 w-12 rounded-2xl bg-white dark:bg-slate-700 shadow-sm flex items-center justify-center text-indigo-500 shrink-0">
-                          <Mail className="h-6 w-6" />
-                       </div>
-                       <div>
-                          <p className="font-black text-[10px] text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1">Electronic Mail</p>
-                          <p className="font-black text-slate-900 dark:text-white">{user?.email}</p>
-                       </div>
-                    </div>
-                    <div className="p-6 rounded-[32px] bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-start gap-4">
-                       <div className="h-12 w-12 rounded-2xl bg-white dark:bg-slate-700 shadow-sm flex items-center justify-center text-emerald-500 shrink-0">
-                          <Phone className="h-6 w-6" />
-                       </div>
-                       <div>
-                          <p className="font-black text-[10px] text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1">Communication Line</p>
-                          <p className="font-black text-slate-900 dark:text-white">{user?.phoneNumber || 'Unlinked'}</p>
-                       </div>
-                    </div>
-                    <div className="p-6 rounded-[32px] bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-start gap-4">
-                       <div className="h-12 w-12 rounded-2xl bg-white dark:bg-slate-700 shadow-sm flex items-center justify-center text-amber-500 shrink-0">
-                          <AtSign className="h-6 w-6" />
-                       </div>
-                       <div>
-                          <p className="font-black text-[10px] text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1">System Handle</p>
-                          <p className="font-black text-slate-900 dark:text-white">@{user?.username || user?.name.toLowerCase().replace(' ', '')}</p>
-                       </div>
-                    </div>
-                    <div className="p-6 rounded-[32px] bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-start gap-4">
-                       <div className="h-12 w-12 rounded-2xl bg-white dark:bg-slate-700 shadow-sm flex items-center justify-center text-rose-500 shrink-0">
-                          <Building2 className="h-6 w-6" />
-                       </div>
-                       <div>
-                          <p className="font-black text-[10px] text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1">Assignment Unit</p>
-                          <p className="font-black text-slate-900 dark:text-white">{user?.department || 'Operations'}</p>
-                       </div>
-                    </div>
-                    <div className="p-6 rounded-[32px] bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-start gap-4">
-                       <div className="h-12 w-12 rounded-2xl bg-white dark:bg-slate-700 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0">
-                          <BadgeCheck className="h-6 w-6" />
-                       </div>
-                       <div>
-                          <p className="font-black text-[10px] text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1">Personnel ID</p>
-                          <p className="font-mono text-xs font-black text-slate-900 dark:text-white truncate max-w-[120px]">{user?.id}</p>
-                       </div>
-                    </div>
-                    <div className="bg-indigo-600 dark:bg-indigo-700 p-8 rounded-[40px] text-white flex flex-col justify-between shadow-2xl shadow-indigo-200 dark:shadow-none">
-                       <Shield className="h-10 w-10 opacity-70" />
-                       <div>
-                         <h4 className="text-xl font-black mb-2 tracking-tight">Access Clearance</h4>
-                         <p className="text-indigo-100/70 text-[10px] font-bold uppercase tracking-widest">Authorized for {formatRoleLabel(user?.role)} operations</p>
-                       </div>
-                    </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleCancelEdit}
+                      className="rounded-xl h-10 px-4 font-semibold border-slate-200 dark:border-slate-700 cursor-pointer"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={handleProfileUpdate}
+                      disabled={submitting}
+                      className="rounded-xl h-10 px-5 font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+                    >
+                      {submitting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          <Save className="h-4 w-4 mr-2" /> Save Changes
+                        </>
+                      )}
+                    </Button>
                   </div>
                 )}
-             </CardContent>
+              </div>
+            </div>
+
+            <CardContent className="px-5 sm:px-8 pb-8 pt-2">
+              {isEditing ? (
+                <form onSubmit={handleProfileUpdate} className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                          Full Name
+                        </Label>
+                        <Input
+                          className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          value={profileForm.name}
+                          onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                          required
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                          System Username
+                        </Label>
+                        <Input
+                          className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          value={profileForm.username}
+                          onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                          Registered Email (Verified)
+                        </Label>
+                        <Input
+                          type="email"
+                          readOnly
+                          disabled
+                          className="h-11 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 font-medium text-slate-600 dark:text-slate-400 cursor-not-allowed"
+                          value={user?.email || ''}
+                        />
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Email changes require verification under the Security tab or Super Admin approval.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                          Phone Number
+                        </Label>
+                        <Input
+                          className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          placeholder="e.g. 98XXXXXXXX"
+                          value={profileForm.phoneNumber}
+                          onChange={(e) =>
+                            setProfileForm({ ...profileForm, phoneNumber: e.target.value })
+                          }
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                          Department
+                        </Label>
+                        <Input
+                          className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          value={profileForm.department}
+                          onChange={(e) =>
+                            setProfileForm({ ...profileForm, department: e.target.value })
+                          }
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                          Address
+                        </Label>
+                        <Input
+                          className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          value={profileForm.address}
+                          onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                      Profile Photo
+                    </Label>
+                    <ImageUpload
+                      value={profileForm.profileImage}
+                      onChange={(url) => setProfileForm({ ...profileForm, profileImage: url })}
+                      onRemove={() => setProfileForm({ ...profileForm, profileImage: '' })}
+                    />
+                  </div>
+                </form>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+                      <Mail className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                        Electronic Mail
+                      </p>
+                      <p className="font-semibold text-sm text-slate-900 dark:text-white break-all">
+                        {user?.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <Phone className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                        Phone Number
+                      </p>
+                      <p className="font-semibold text-sm text-slate-900 dark:text-white">
+                        {user?.phoneNumber || 'Unlinked'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                      <AtSign className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                        System Handle
+                      </p>
+                      <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                        @{user?.username || user?.name?.toLowerCase().replace(/\s+/g, '') || 'staff'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+                      <Building2 className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                        Department
+                      </p>
+                      <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                        {user?.department || 'Operations'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0">
+                      <BadgeCheck className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                        Personnel ID
+                      </p>
+                      <p className="font-mono text-xs font-semibold text-slate-900 dark:text-white truncate">
+                        {user?.id}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="bg-indigo-600 dark:bg-indigo-700 p-5 rounded-xl text-white flex flex-col justify-between">
+                    <div className="flex items-center justify-between">
+                      <Shield className="h-6 w-6 opacity-85" />
+                      <Badge className="bg-white/15 text-white border-none text-[10px]">
+                        VERIFIED ROLE
+                      </Badge>
+                    </div>
+                    <div className="mt-3">
+                      <h4 className="text-base font-bold tracking-tight">Access Clearance</h4>
+                      <p className="text-indigo-100/90 text-xs font-medium mt-0.5">
+                        Authorized for {formatRoleLabel(user?.role)} operations
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </CardContent>
           </Card>
         </TabsContent>
 
+        {/* 2. Display & Theme Preferences */}
+        <TabsContent value="appearance" className="space-y-6">
+          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
+            <CardHeader className="p-5 sm:p-6 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                    Display &amp; Color Theme
+                  </CardTitle>
+                  <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                    Personal preference applies immediately across all dashboard pages and persists across logins.
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="text-xs font-semibold">
+                  Active: {effectiveTheme.replace(/-/g, ' ').toUpperCase()}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="p-5 sm:p-6 pt-3 space-y-5">
+              {isFestivalEnforced && (
+                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex items-start gap-3">
+                  <Sparkles className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <div>
+                    <p className="font-semibold">
+                      Global Festival Mode Active ({globalTheme.effectiveTheme.replace(/-/g, ' ').toUpperCase()})
+                    </p>
+                    <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                      {globalTheme.festivalGreeting}. Your saved personal theme preference will resume automatically once the scheduled festival theme ends.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {THEME_OPTIONS.map((option) => {
+                  const Icon = option.icon;
+                  const isSelected = userPreference === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => setUserPreference(option.id)}
+                      className={cn(
+                        'text-left p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-3',
+                        isSelected
+                          ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/30 ring-1 ring-indigo-600 dark:ring-indigo-400'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400">
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                            {option.label}
+                          </span>
+                        </div>
+                        <span
+                          className={`w-6 h-6 rounded-full bg-gradient-to-br ${option.swatch} border border-slate-300 dark:border-slate-600 shrink-0`}
+                        />
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        {option.description}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 3. Shop & Locale Information (Honest Read-Only Lab Context) */}
+        <TabsContent value="workspace" className="space-y-6">
+          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
+            <CardHeader className="p-5 sm:p-6 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                    Workshop &amp; Regional Defaults
+                  </CardTitle>
+                  <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                    System-wide operational standards enforced across all MTS Lab stations.
+                  </CardDescription>
+                </div>
+                <Badge variant="secondary" className="text-xs font-semibold">
+                  Read-Only System Config
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="p-5 sm:p-6 pt-3 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Service Lab Identity
+                  </p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                    Mobile Technology Station — Kathmandu Central Lab
+                  </p>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Billing Currency
+                  </p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                    Nepalese Rupee — NPR (Rs.)
+                  </p>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Operational Timezone
+                  </p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                    Nepal Standard Time — Asia/Kathmandu (UTC+05:45)
+                  </p>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Intake &amp; Logistics Channels
+                  </p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                    Walk-In Desk &amp; Nationwide Courier Dispatch
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-100/70 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-start gap-3 text-xs text-slate-600 dark:text-slate-300">
+                <Info className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                <span>
+                  Currency formatting, repair ticket prefixes, and NPT daily attendance cutoffs are centrally locked so reporting remains consistent across branches and shifts.
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 4. Security & Password Change */}
         <TabsContent value="security" className="space-y-6">
-          {/* Password Change Card with Mandatory Email OTP */}
-          <Card className="rounded-[40px] border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden bg-white dark:bg-slate-900">
-            <CardHeader className="p-10 pb-4">
-              <div className="flex items-center gap-5">
-                <div className="h-16 w-16 bg-black dark:bg-slate-800 border border-transparent dark:border-slate-700 rounded-[24px] flex items-center justify-center text-white shadow-2xl shadow-black/20">
-                  <Key className="h-8 w-8 text-indigo-400" />
+          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
+            <CardHeader className="p-5 sm:p-6 pb-3">
+              <div className="flex items-center gap-4">
+                <div className="h-12 w-12 bg-slate-900 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center justify-center text-indigo-400 shrink-0">
+                  <Key className="h-6 w-6" />
                 </div>
                 <div>
-                  <CardTitle className="text-2xl font-black">Re-Encrypt Credentials (2FA)</CardTitle>
-                  <CardDescription className="font-bold text-slate-400">Password changes require current password and email OTP confirmation.</CardDescription>
+                  <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                    Password &amp; 2FA Verification
+                  </CardTitle>
+                  <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    Password updates require your current password and a 6-digit email verification code.
+                  </CardDescription>
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="p-10">
+            <CardContent className="p-5 sm:p-6 pt-3">
               {pwdStep === 'INPUT' ? (
-                <form onSubmit={handleRequestPasswordOtp} className="max-w-md space-y-6">
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">Current Password</Label>
-                      <Input 
-                        type="password" 
-                        placeholder="Existing password"
-                        className="h-14 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 font-bold text-slate-900 dark:text-white"
-                        value={passForm.currentPassword}
-                        onChange={e => setPassForm({...passForm, currentPassword: e.target.value})}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">New Password</Label>
-                      <Input 
-                        type="password" 
-                        placeholder="Min 8 chars, uppercase, lowercase, numbers"
-                        className="h-14 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 font-bold text-slate-900 dark:text-white"
-                        value={passForm.newPassword}
-                        onChange={e => setPassForm({...passForm, newPassword: e.target.value})}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">Confirm New Password</Label>
-                      <Input 
-                        type="password" 
-                        placeholder="Re-enter new password"
-                        className="h-14 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 font-bold text-slate-900 dark:text-white"
-                        value={passForm.confirmPassword}
-                        onChange={e => setPassForm({...passForm, confirmPassword: e.target.value})}
-                        required
-                      />
-                    </div>
+                <form onSubmit={handleRequestPasswordOtp} className="max-w-md space-y-4">
+                  <div className="space-y-1.5">
+                    <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                      Current Password
+                    </Label>
+                    <Input
+                      type="password"
+                      placeholder="Enter existing password"
+                      className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-white"
+                      value={passForm.currentPassword}
+                      onChange={(e) =>
+                        setPassForm({ ...passForm, currentPassword: e.target.value })
+                      }
+                      required
+                    />
                   </div>
-                  <Button 
-                    type="submit" 
+                  <div className="space-y-1.5">
+                    <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                      New Password
+                    </Label>
+                    <Input
+                      type="password"
+                      placeholder="Minimum 8 characters"
+                      className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-white"
+                      value={passForm.newPassword}
+                      onChange={(e) => setPassForm({ ...passForm, newPassword: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                      Confirm New Password
+                    </Label>
+                    <Input
+                      type="password"
+                      placeholder="Re-enter new password"
+                      className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-white"
+                      value={passForm.confirmPassword}
+                      onChange={(e) =>
+                        setPassForm({ ...passForm, confirmPassword: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+                  <Button
+                    type="submit"
                     disabled={pwdLoading}
-                    className="h-14 w-full sm:w-auto px-10 rounded-2xl bg-black dark:bg-white text-white dark:text-slate-900 font-black text-sm transition-all active:scale-95 shadow-xl shadow-slate-200 dark:shadow-none cursor-pointer"
+                    className="h-11 w-full sm:w-auto px-6 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold text-sm cursor-pointer"
                   >
-                    {pwdLoading ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : <Shield className="h-4 w-4 mr-2" />}
+                    {pwdLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : (
+                      <Shield className="h-4 w-4 mr-2" />
+                    )}
                     Send Verification Code
                   </Button>
                 </form>
               ) : (
-                <form onSubmit={handleConfirmPasswordChange} className="max-w-md space-y-6">
-                  <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 text-xs font-semibold">
-                    A 6-digit verification code was dispatched to: <b>{pwdEmailMasked}</b>. Enter it below to authorize this password change.
+                <form onSubmit={handleConfirmPasswordChange} className="max-w-md space-y-4">
+                  <div className="p-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 text-xs font-medium">
+                    A 6-digit verification code was sent to <b>{pwdEmailMasked}</b>. Enter it below to finalize your password change.
                   </div>
 
-                  <div className="space-y-2">
-                    <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">6-Digit Email Code</Label>
-                    <Input 
-                      type="text" 
+                  <div className="space-y-1.5">
+                    <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                      6-Digit Email Code
+                    </Label>
+                    <Input
+                      type="text"
                       maxLength={6}
                       placeholder="000000"
-                      className="h-14 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 font-bold text-center text-xl tracking-widest text-slate-900 dark:text-white"
+                      className="h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-center text-xl tracking-widest text-slate-900 dark:text-white"
                       value={passForm.code}
-                      onChange={e => setPassForm({...passForm, code: e.target.value.replace(/\D/g, '')})}
+                      onChange={(e) =>
+                        setPassForm({ ...passForm, code: e.target.value.replace(/\D/g, '') })
+                      }
                       required
                       autoFocus
                     />
                   </div>
 
-                  <div className="flex gap-3">
-                    <Button 
-                      type="submit" 
+                  <div className="flex flex-wrap gap-3">
+                    <Button
+                      type="submit"
                       disabled={pwdLoading || passForm.code.length !== 6}
-                      className="h-14 flex-1 rounded-2xl bg-emerald-600 hover:bg-emerald-700 font-black text-sm transition-all shadow-xl shadow-emerald-200 dark:shadow-none text-white cursor-pointer"
+                      className="h-11 flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 font-semibold text-sm text-white cursor-pointer"
                     >
-                      {pwdLoading ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+                      {pwdLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      ) : (
+                        <CheckCircle2 className="h-4 w-4 mr-2" />
+                      )}
                       Confirm Password Change
                     </Button>
-                    <Button 
-                      type="button" 
-                      variant="outline" 
+                    <Button
+                      type="button"
+                      variant="outline"
                       onClick={() => setPwdStep('INPUT')}
-                      className="h-14 rounded-2xl font-bold px-5 border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="h-11 rounded-xl font-semibold px-4 border-slate-200 dark:border-slate-700"
                     >
                       Cancel
                     </Button>
@@ -602,41 +979,54 @@ export default function Settings() {
 
           {/* Super Admin Email Change Section (Exclusive to SUPER_ADMIN) */}
           {isSuperAdminRole(user?.role) && (
-            <Card className="rounded-[40px] border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden bg-white dark:bg-slate-900">
-              <CardHeader className="p-10 pb-4">
-                <div className="flex items-center gap-5">
-                  <div className="h-16 w-16 bg-slate-900 dark:bg-slate-800 border border-transparent dark:border-slate-700 rounded-[24px] flex items-center justify-center text-amber-400 shadow-2xl shadow-slate-900/20">
-                    <Mail className="h-8 w-8" />
+            <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
+              <CardHeader className="p-5 sm:p-6 pb-3">
+                <div className="flex items-center gap-4">
+                  <div className="h-12 w-12 bg-slate-900 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center justify-center text-amber-400 shrink-0">
+                    <Mail className="h-6 w-6" />
                   </div>
                   <div>
-                    <CardTitle className="text-2xl font-black">Primary Super Admin Email</CardTitle>
-                    <CardDescription className="font-bold text-slate-400">Current Primary: <span className="font-bold text-slate-800 dark:text-slate-200">{user.email}</span></CardDescription>
+                    <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                      Primary Super Admin Email
+                    </CardTitle>
+                    <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                      Current Primary:{' '}
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {user?.email}
+                      </span>
+                    </CardDescription>
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="p-10">
+              <CardContent className="p-5 sm:p-6 pt-3">
                 {emailChangeStep === 'IDLE' && (
                   <form onSubmit={handleEmailChangeRequest} className="max-w-md space-y-4">
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                      Changing the primary Super Admin email requires two-step cryptographic verification on both your current and new email addresses.
+                      Changing the primary Super Admin email requires two-step OTP verification on both your current and new email addresses.
                     </p>
-                    <div className="space-y-2">
-                      <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">Verify Super Admin Password</Label>
-                      <Input 
-                        type="password" 
+                    <div className="space-y-1.5">
+                      <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                        Verify Super Admin Password
+                      </Label>
+                      <Input
+                        type="password"
                         placeholder="Current password"
-                        className="h-14 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 font-bold text-slate-900 dark:text-white"
+                        className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-white"
                         value={emailChangeCurrentPass}
-                        onChange={e => setEmailChangeCurrentPass(e.target.value)}
+                        onChange={(e) => setEmailChangeCurrentPass(e.target.value)}
                         required
                       />
                     </div>
-                    <Button 
-                      type="submit" 
+                    <Button
+                      type="submit"
                       disabled={emailChangeLoading || !emailChangeCurrentPass}
-                      className="h-14 w-full sm:w-auto px-8 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-black text-sm cursor-pointer"
+                      className="h-11 w-full sm:w-auto px-6 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold text-sm cursor-pointer"
                     >
-                      {emailChangeLoading ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : <Shield className="h-4 w-4 mr-2" />}
+                      {emailChangeLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      ) : (
+                        <Shield className="h-4 w-4 mr-2" />
+                      )}
                       Begin Step 1 (Verify Current Email)
                     </Button>
                   </form>
@@ -644,50 +1034,64 @@ export default function Settings() {
 
                 {emailChangeStep === 'STEP1_OTP' && (
                   <form onSubmit={handleEmailChangeVerifyCurrent} className="max-w-md space-y-4">
-                    <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-semibold">
-                      Step 1 of 2: Enter the 6-digit verification code dispatched to <b>{user.email}</b> and provide your new email address.
+                    <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-medium">
+                      Step 1 of 2: Enter the 6-digit code sent to <b>{user?.email}</b> and specify the new email address.
                     </div>
 
-                    <div className="space-y-2">
-                      <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">Current Email Code</Label>
-                      <Input 
-                        type="text" 
+                    <div className="space-y-1.5">
+                      <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                        Current Email Code
+                      </Label>
+                      <Input
+                        type="text"
                         maxLength={6}
                         placeholder="000000"
-                        className="h-14 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 font-bold text-center text-xl tracking-widest text-slate-900 dark:text-white"
+                        className="h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-center text-xl tracking-widest text-slate-900 dark:text-white"
                         value={emailChangeCurrentOtp}
-                        onChange={e => setEmailChangeCurrentOtp(e.target.value.replace(/\D/g, ''))}
+                        onChange={(e) =>
+                          setEmailChangeCurrentOtp(e.target.value.replace(/\D/g, ''))
+                        }
                         required
                         autoFocus
                       />
                     </div>
 
-                    <div className="space-y-2">
-                      <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">New Super Admin Email Address</Label>
-                      <Input 
-                        type="email" 
+                    <div className="space-y-1.5">
+                      <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                        New Super Admin Email Address
+                      </Label>
+                      <Input
+                        type="email"
                         placeholder="e.g. newadmin@mtslab.com"
-                        className="h-14 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 font-bold text-sm text-slate-900 dark:text-white"
+                        className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-sm text-slate-900 dark:text-white"
                         value={emailChangeNewEmail}
-                        onChange={e => setEmailChangeNewEmail(e.target.value)}
+                        onChange={(e) => setEmailChangeNewEmail(e.target.value)}
                         required
                       />
                     </div>
 
-                    <div className="flex gap-3">
-                      <Button 
-                        type="submit" 
-                        disabled={emailChangeLoading || emailChangeCurrentOtp.length !== 6 || !emailChangeNewEmail}
-                        className="h-14 flex-1 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 font-black text-sm cursor-pointer"
+                    <div className="flex flex-wrap gap-3">
+                      <Button
+                        type="submit"
+                        disabled={
+                          emailChangeLoading ||
+                          emailChangeCurrentOtp.length !== 6 ||
+                          !emailChangeNewEmail
+                        }
+                        className="h-11 flex-1 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold text-sm cursor-pointer"
                       >
-                        {emailChangeLoading ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : <ChevronRight className="h-4 w-4 mr-2" />}
+                        {emailChangeLoading ? (
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 mr-2" />
+                        )}
                         Continue to Step 2
                       </Button>
-                      <Button 
-                        type="button" 
-                        variant="outline" 
+                      <Button
+                        type="button"
+                        variant="outline"
                         onClick={() => setEmailChangeStep('IDLE')}
-                        className="h-14 rounded-2xl font-bold px-5 border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className="h-11 rounded-xl font-semibold px-4 border-slate-200 dark:border-slate-700"
                       >
                         Cancel
                       </Button>
@@ -697,38 +1101,44 @@ export default function Settings() {
 
                 {emailChangeStep === 'STEP3_CONFIRM_OTP' && (
                   <form onSubmit={handleEmailChangeConfirm} className="max-w-md space-y-4">
-                    <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs font-semibold">
-                      Step 2 of 2: Enter the 6-digit confirmation code dispatched to <b>{emailChangeNewEmail}</b>.
+                    <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs font-medium">
+                      Step 2 of 2: Enter the 6-digit confirmation code sent to <b>{emailChangeNewEmail}</b>.
                     </div>
 
-                    <div className="space-y-2">
-                      <Label className="font-black text-[10px] uppercase tracking-widest text-slate-400 pl-1">New Email Confirmation Code</Label>
-                      <Input 
-                        type="text" 
+                    <div className="space-y-1.5">
+                      <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                        New Email Confirmation Code
+                      </Label>
+                      <Input
+                        type="text"
                         maxLength={6}
                         placeholder="000000"
-                        className="h-14 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 font-bold text-center text-xl tracking-widest text-slate-900 dark:text-white"
+                        className="h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-center text-xl tracking-widest text-slate-900 dark:text-white"
                         value={emailChangeNewOtp}
-                        onChange={e => setEmailChangeNewOtp(e.target.value.replace(/\D/g, ''))}
+                        onChange={(e) => setEmailChangeNewOtp(e.target.value.replace(/\D/g, ''))}
                         required
                         autoFocus
                       />
                     </div>
 
-                    <div className="flex gap-3">
-                      <Button 
-                        type="submit" 
+                    <div className="flex flex-wrap gap-3">
+                      <Button
+                        type="submit"
                         disabled={emailChangeLoading || emailChangeNewOtp.length !== 6}
-                        className="h-14 flex-1 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-xl shadow-emerald-200 dark:shadow-none cursor-pointer"
+                        className="h-11 flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm cursor-pointer"
                       >
-                        {emailChangeLoading ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
-                        Finalize Super Admin Email Change
+                        {emailChangeLoading ? (
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4 mr-2" />
+                        )}
+                        Finalize Email Change
                       </Button>
-                      <Button 
-                        type="button" 
-                        variant="outline" 
+                      <Button
+                        type="button"
+                        variant="outline"
                         onClick={() => setEmailChangeStep('IDLE')}
-                        className="h-14 rounded-2xl font-bold px-5 border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className="h-11 rounded-xl font-semibold px-4 border-slate-200 dark:border-slate-700"
                       >
                         Cancel
                       </Button>
@@ -739,162 +1149,218 @@ export default function Settings() {
             </Card>
           )}
 
-          <Card className="rounded-[40px] border border-rose-200/80 dark:border-rose-950/60 bg-rose-50/20 dark:bg-rose-950/20 shadow-2xl shadow-rose-100/50 dark:shadow-none p-10">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-8">
-              <div className="space-y-4 max-w-xl">
-                <div className="p-3 bg-rose-600 rounded-2xl text-white w-fit shadow-xl shadow-rose-200 dark:shadow-none">
-                  <ShieldAlert className="h-6 w-6" />
+          <Card className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 p-5 sm:p-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 max-w-xl">
+                <div className="p-2.5 bg-rose-600 rounded-xl text-white shrink-0">
+                  <ShieldAlert className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-slate-900 dark:text-white">Total System Isolation</h3>
-                  <CardDescription className="mt-2 text-slate-500 dark:text-slate-400 font-bold leading-relaxed">
-                    Detected unauthorized pattern? This will instantly terminate all active sessions across all devices linked to this personnel ID.
-                  </CardDescription>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                    Terminate All Active Sessions
+                  </h3>
+                  <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                    Suspect unauthorized account usage? Sign out immediately across all terminals and browsers linked to your account.
+                  </p>
                 </div>
               </div>
-              <Button 
-                variant="destructive" 
-                className="rounded-3xl font-black h-20 px-10 text-lg shadow-2xl shadow-rose-200 dark:shadow-none uppercase tracking-widest cursor-pointer"
+              <Button
+                variant="destructive"
+                className="rounded-xl font-semibold h-11 px-5 text-sm cursor-pointer shrink-0"
                 onClick={handleLogoutAll}
               >
-                Terminate Cross-Hub Access
+                <LogOut className="h-4 w-4 mr-2" />
+                Sign Out All Devices
               </Button>
             </div>
           </Card>
         </TabsContent>
 
+        {/* 5. Active Sessions */}
         <TabsContent value="sessions" className="space-y-6">
-          <Card className="rounded-[40px] border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden bg-white dark:bg-slate-900">
-            <CardHeader className="p-10 pb-6 flex flex-row items-center justify-between">
+          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
+            <CardHeader className="p-5 sm:p-6 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <CardTitle className="text-2xl font-black">Active Access Hubs</CardTitle>
-                <CardDescription className="font-bold text-slate-500 dark:text-slate-400">Terminals currently interfacing with your staff credentials.</CardDescription>
+                <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                  Active Device Sessions
+                </CardTitle>
+                <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  Terminals currently signed in with your MTS Lab account.
+                </CardDescription>
               </div>
               {sessions.length > 1 && (
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   size="sm"
                   onClick={handleRevokeOtherSessions}
-                  className="rounded-xl font-bold border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                  className="rounded-xl font-semibold border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer self-start sm:self-auto"
                 >
                   Revoke Other Devices
                 </Button>
               )}
             </CardHeader>
-            <CardContent className="px-10 pb-10 space-y-4">
-              {sessions.map((sess) => (
-                <div key={sess.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-6 rounded-[28px] bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/60 group hover:bg-white dark:hover:bg-slate-800 hover:shadow-xl hover:shadow-slate-100 dark:hover:shadow-none transition-all gap-4">
-                  <div className="flex items-center gap-5">
-                    <div className="w-14 h-14 bg-white dark:bg-slate-700 rounded-2xl flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform shrink-0">
-                      {sess.deviceType === 'SMARTPHONE' || sess.userAgent?.includes('Mobile') ? (
-                        <Smartphone className="h-6 w-6 text-indigo-500" />
-                      ) : sess.deviceType === 'TABLET' ? (
-                        <Tablet className="h-6 w-6 text-indigo-500" />
-                      ) : sess.deviceType === 'LAPTOP' ? (
-                        <Laptop className="h-6 w-6 text-indigo-500" />
-                      ) : (
-                        <Monitor className="h-6 w-6 text-slate-400" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2.5">
-                        <p className="font-black text-slate-900 dark:text-white text-lg">
-                          {sess.deviceName || (sess.browser ? `${sess.browser} on ${sess.os}` : 'Work Terminal')}
-                        </p>
-                        {sess.isCurrent && (
-                          <Badge className="bg-emerald-500 text-white border-none font-black text-[10px] px-3 py-0.5 rounded-full shadow-lg shadow-emerald-100 dark:shadow-none tracking-wider">
-                            THIS DEVICE
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 mt-1.5">
-                        {sess.deviceType && (
-                          <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-md uppercase tracking-wider">
-                            {sess.deviceType}
-                          </span>
-                        )}
-                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                          <MapPin className="h-3 w-3 text-slate-400" /> {sess.ipAddress || 'Internal Network'}
-                        </span>
-                        <span className="text-slate-300 dark:text-slate-700">•</span>
-                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                          <Clock className="h-3 w-3 text-slate-400" /> {new Date(sess.lastActiveAt || sess.createdAt).toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {!sess.isCurrent && (
-                    <Button 
-                      variant="ghost" 
-                      size="sm"
-                      onClick={() => handleRevokeSession(sess.id)}
-                      className="rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 self-end sm:self-center font-bold text-xs cursor-pointer"
-                    >
-                      <Trash2 className="h-4 w-4 mr-1.5" /> End Session
-                    </Button>
-                  )}
+            <CardContent className="px-5 sm:px-6 pb-6 space-y-3">
+              {sessions.length === 0 ? (
+                <div className="py-10 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
+                  <Monitor className="h-8 w-8 mx-auto text-slate-400 mb-2" />
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                    No active session records found
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Your current session will appear here after authentication sync completes.
+                  </p>
                 </div>
-              ))}
+              ) : (
+                sessions.map((sess) => (
+                  <div
+                    key={sess.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 gap-3"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-11 h-11 bg-white dark:bg-slate-700 rounded-xl flex items-center justify-center border border-slate-200/70 dark:border-slate-600 shrink-0">
+                        {sess.deviceType === 'SMARTPHONE' || sess.userAgent?.includes('Mobile') ? (
+                          <Smartphone className="h-5 w-5 text-indigo-500" />
+                        ) : sess.deviceType === 'TABLET' ? (
+                          <Tablet className="h-5 w-5 text-indigo-500" />
+                        ) : sess.deviceType === 'LAPTOP' ? (
+                          <Laptop className="h-5 w-5 text-indigo-500" />
+                        ) : (
+                          <Monitor className="h-5 w-5 text-slate-500 dark:text-slate-300" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-bold text-slate-900 dark:text-white text-sm sm:text-base truncate">
+                            {sess.deviceName ||
+                              (sess.browser ? `${sess.browser} on ${sess.os}` : 'Work Terminal')}
+                          </p>
+                          {sess.isCurrent && (
+                            <Badge className="bg-emerald-600 text-white border-none font-bold text-[10px] px-2.5 py-0.5 rounded-full">
+                              THIS DEVICE
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2.5 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {sess.deviceType && (
+                            <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded uppercase">
+                              {sess.deviceType}
+                            </span>
+                          )}
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3 w-3" /> {sess.ipAddress || 'Internal Network'}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />{' '}
+                            {new Date(sess.lastActiveAt || sess.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {!sess.isCurrent && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRevokeSession(sess.id)}
+                        className="rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 self-end sm:self-center font-semibold text-xs cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="h-4 w-4 mr-1.5" /> End Session
+                      </Button>
+                    )}
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
         </TabsContent>
 
+        {/* 6. Authentication Logs */}
         <TabsContent value="activity">
-          <Card className="rounded-[40px] border border-slate-200/80 dark:border-slate-800 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden bg-white dark:bg-slate-900 min-w-0">
-            <CardHeader className="p-6 sm:p-8">
-              <CardTitle className="text-2xl font-black">Authentication Matrix</CardTitle>
-              <CardDescription className="font-bold text-slate-500 dark:text-slate-400">Review chronological access attempts and outcome vectors.</CardDescription>
+          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900 min-w-0">
+            <CardHeader className="p-5 sm:p-6">
+              <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                Authentication Activity Logs
+              </CardTitle>
+              <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                Chronological sign-in attempts and device verification records.
+              </CardDescription>
             </CardHeader>
-            <div className="mts-table-scroll">
-              <table className="w-full min-w-[640px] text-left">
-                <thead>
-                  <tr className="bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800">
-                    <th className="px-4 sm:px-6 py-4 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">Time-Stamp</th>
-                    <th className="px-4 sm:px-6 py-4 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">Authorization Status</th>
-                    <th className="px-4 sm:px-6 py-4 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">Device / Terminal</th>
-                    <th className="px-4 sm:px-6 py-4 font-black text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-400">IP Address</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {activities.map((act) => (
-                    <tr key={act.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="px-4 sm:px-6 py-4">
-                        <div className="flex flex-col">
-                           <span className="font-black text-slate-900 dark:text-white text-sm">{new Date(act.createdAt).toLocaleDateString()}</span>
-                           <span className="text-[10px] font-bold text-slate-400">{new Date(act.createdAt).toLocaleTimeString()}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 sm:px-6 py-4">
-                        {act.status === 'SUCCESS' ? (
-                          <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-black text-[10px] uppercase tracking-widest">
-                             <CheckCircle2 className="h-4 w-4" /> Cleared
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-black text-[10px] uppercase tracking-widest">
-                             <AlertCircle className="h-4 w-4" /> Breach/Denied
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 sm:px-6 py-4">
-                        <div className="flex flex-col">
-                          <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                            {act.deviceName || (act.browser ? `${act.browser} on ${act.os}` : 'Device')}
-                          </span>
-                          <span className="text-[11px] text-slate-400 font-medium">
-                            {act.deviceType || 'DESKTOP'}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-4 sm:px-6 py-4">
-                        <span className="font-mono text-[10px] font-black text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                          {act.ipAddress || 'LOCAL'}
-                        </span>
-                      </td>
+            <div className="overflow-x-auto">
+              {activities.length === 0 ? (
+                <div className="px-6 pb-8">
+                  <div className="py-10 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
+                    <History className="h-8 w-8 mx-auto text-slate-400 mb-2" />
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      No login activity recorded yet
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <table className="w-full min-w-[600px] text-left">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-800/60 border-y border-slate-200/70 dark:border-slate-800">
+                      <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Timestamp
+                      </th>
+                      <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Status
+                      </th>
+                      <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Device / Terminal
+                      </th>
+                      <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        IP Address
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {activities.map((act) => (
+                      <tr
+                        key={act.id}
+                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="px-4 sm:px-6 py-3.5">
+                          <div className="flex flex-col">
+                            <span className="font-semibold text-slate-900 dark:text-white text-xs sm:text-sm">
+                              {new Date(act.createdAt).toLocaleDateString()}
+                            </span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                              {new Date(act.createdAt).toLocaleTimeString()}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 sm:px-6 py-3.5">
+                          {act.status === 'SUCCESS' ? (
+                            <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
+                              <CheckCircle2 className="h-4 w-4" /> Verified
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400 font-semibold text-xs">
+                              <AlertCircle className="h-4 w-4" /> Denied
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 sm:px-6 py-3.5">
+                          <div className="flex flex-col">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              {act.deviceName ||
+                                (act.browser ? `${act.browser} on ${act.os}` : 'Device')}
+                            </span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {act.deviceType || 'DESKTOP'}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 sm:px-6 py-3.5">
+                          <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700">
+                            {act.ipAddress || 'LOCAL'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           </Card>
         </TabsContent>
@@ -902,4 +1368,3 @@ export default function Settings() {
     </div>
   );
 }
-

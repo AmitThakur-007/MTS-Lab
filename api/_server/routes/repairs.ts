@@ -36,6 +36,34 @@ const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 export const ALLOWED_SMS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'];
+const FRONT_DESK_OPS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'];
+const REPAIR_EXPORT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'];
+const OPS_REPAIR_VIEW_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'MANAGER',
+  'RECEPTIONIST',
+  'ACCOUNTANT',
+  'LEAD_TECHNICIAN',
+  'TECHNICIAN',
+  'TECHNICAL_ASSISTANT',
+];
+const RESTRICTED_BASIC_TECH_ROLES = new Set(['TECHNICIAN', 'TECHNICAL_ASSISTANT']);
+
+function scrubRepairFinancialFields<T extends Record<string, any>>(record: T): T {
+  if (!record || typeof record !== 'object') return record;
+  return {
+    ...record,
+    estimatedCost: null,
+    advancePaid: null,
+    totalPaid: null,
+    paymentStatus: null,
+    estimated_cost: null,
+    advance_paid: null,
+    total_paid: null,
+    payment_status: null,
+  } as T;
+}
 
 /**
  * Authoritatively enriches a repair entity with accurate timeline tracking timestamps:
@@ -386,16 +414,21 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       .select('*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, role, email)', { count: 'exact' });
 
     const role = normalizeRole(req.user!.role);
+    if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
+      return res.status(403).json({ error: 'Access denied: Repair records are restricted to authorized operations personnel.' });
+    }
+
     const scopeStr = String(scope || '').toLowerCase();
     const isAssignedToMeOnly = String(assignedToMeOnly || '').toLowerCase() === 'true';
     const isIncludeCompleted = String(includeCompleted || '').toLowerCase() === 'true';
     const isTechRole = ['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT', 'TECH'].includes(role);
+    const isBasicTech = RESTRICTED_BASIC_TECH_ROLES.has(role);
 
     // SERVER-SIDE TECHNICIAN ISOLATION (Definitive Fix for IDOR and Workbench Visibility)
-    // 1. Regular TECHNICIANS must NEVER be able to see or query other technicians' repairs.
+    // 1. Regular TECHNICIANS & TECHNICAL_ASSISTANTS must NEVER be able to see or query other technicians' repairs.
     // 2. When on the technician bench (scope=active) or assignedToMeOnly=true, the logged-in technician's own assigned repairs are strictly returned.
     // 3. If a manager or admin explicitly queries a specific technicianId (or UNASSIGNED), honor that parameter; otherwise for technician bench views, enforce isolation.
-    if (role === 'TECHNICIAN' || isAssignedToMeOnly || (isTechRole && scopeStr === 'active' && !technicianId)) {
+    if (isBasicTech || isAssignedToMeOnly || (isTechRole && scopeStr === 'active' && !technicianId)) {
       query = query.eq('technicianId', req.user!.id);
 
       // Technicians must NEVER query or see cancelled devices across any views or date presets
@@ -494,7 +527,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
     const smsSummaries = getAllRepairSmsSummaries();
     const repairsWithSms = (repairs || []).map((r: any) => {
       const enriched = enrichRepairTimeline(r);
-      return {
+      const baseRecord = {
         ...enriched,
         smsSummary: smsSummaries[r.id] || (r.repairNumber ? smsSummaries[r.repairNumber] : null) || {
           repairId: r.id,
@@ -508,6 +541,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
           lastRecordId: null,
         },
       };
+      return isBasicTech ? scrubRepairFinancialFields(baseRecord) : baseRecord;
     });
 
     if (isPaginatedRequest) {
@@ -553,7 +587,7 @@ router.get('/stats', authenticate, async (req: AuthRequest, res: Response) => {
 // ----------------------------------------------------
 // 1.8 GET /technician/completed-work — Authoritative Completed Work for Technician
 // ----------------------------------------------------
-router.get('/technician/completed-work', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/technician/completed-work', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT']), async (req: AuthRequest, res: Response) => {
   try {
     const role = normalizeRole(req.user!.role);
     const {
@@ -566,7 +600,7 @@ router.get('/technician/completed-work', authenticate, async (req: AuthRequest, 
       limit = '20'
     } = req.query as Record<string, string>;
 
-    const targetTechId = (role === 'TECHNICIAN' || !technicianId) ? req.user!.id : String(technicianId);
+    const targetTechId = (RESTRICTED_BASIC_TECH_ROLES.has(role) || !technicianId) ? req.user!.id : String(technicianId);
 
     const validPreset: DateFilterPreset = (['ALL', 'TODAY', 'YESTERDAY', 'THIS_WEEK', 'THIS_MONTH', 'CUSTOM'].includes(String(preset).toUpperCase())
       ? String(preset).toUpperCase()
@@ -671,7 +705,7 @@ router.get('/technician/completed-work', authenticate, async (req: AuthRequest, 
 // ----------------------------------------------------
 // 2. GET /export — Export repairs to Excel
 // ----------------------------------------------------
-router.get('/export', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/export', authenticate, authorize(REPAIR_EXPORT_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { status, search, startDate, endDate } = req.query;
     let query = supabaseAdmin.from('Repair').select('*, technician:User!Repair_technicianId_fkey(name)');
@@ -715,7 +749,7 @@ router.get('/export', authenticate, async (req: AuthRequest, res: Response) => {
 // ----------------------------------------------------
 // 3. GET /import/template — Excel Template
 // ----------------------------------------------------
-router.get('/import/template', authenticate, (_req: Request, res: Response) => {
+router.get('/import/template', authenticate, authorize(FRONT_DESK_OPS_ROLES), (_req: Request, res: Response) => {
   const sampleData = [
     {
       'Customer Name': 'Ram Bahadur',
@@ -740,7 +774,7 @@ router.get('/import/template', authenticate, (_req: Request, res: Response) => {
 // ----------------------------------------------------
 // 4. POST /import/preview — Excel Upload Preview
 // ----------------------------------------------------
-router.post('/import/preview', authenticate, upload.single('file') as any, (req: AuthRequest, res: Response) => {
+router.post('/import/preview', authenticate, authorize(FRONT_DESK_OPS_ROLES), upload.single('file') as any, (req: AuthRequest, res: Response) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No Excel file provided for import preview.' });
@@ -775,7 +809,7 @@ router.post('/import/preview', authenticate, upload.single('file') as any, (req:
 // ----------------------------------------------------
 // 5. POST /import/confirm — Batch Import Confirm
 // ----------------------------------------------------
-router.post('/import/confirm', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/import/confirm', authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { items } = req.body;
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -883,52 +917,49 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: 'Invalid repair ID.' });
     }
 
+    const role = normalizeRole(req.user!.role);
+    if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
+      return res.status(403).json({ error: 'Access denied: Repair ticket access requires authorized operations clearance.' });
+    }
+
+    const isBasicTech = RESTRICTED_BASIC_TECH_ROLES.has(role);
+
     const { data: repair, error } = await supabaseAdmin
       .from('Repair')
       .select('*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, email, role)')
       .eq('id', id)
       .single();
 
-    if (error || !repair) {
-      // Fallback: lookup by repairNumber
+    let resolvedRepair = (!error && repair) ? repair : null;
+    if (!resolvedRepair) {
       const { data: byNum } = await supabaseAdmin
         .from('Repair')
         .select('*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, email, role)')
         .eq('repairNumber', id)
         .single();
+      if (byNum) resolvedRepair = byNum;
+    }
 
-      if (byNum) {
-        const role = normalizeRole(req.user!.role);
-        if (role === 'TECHNICIAN') {
-          const st = String(byNum.status || '').toUpperCase().trim();
-          if (st === 'CANCELLED' || st === 'CANNOT_REPAIR') {
-            return res.status(404).json({ error: 'Repair ticket not found or has been cancelled.' });
-          }
-        }
-        return res.json(
-          normalizeRepairRecord({
-            ...enrichRepairTimeline(byNum),
-            smsSummary: getRepairSmsSummary(byNum.id),
-          })
-        );
-      }
+    if (!resolvedRepair) {
       return res.status(404).json({ error: 'Repair ticket not found.' });
     }
 
-    const role = normalizeRole(req.user!.role);
-    if (role === 'TECHNICIAN') {
-      const st = String(repair.status || '').toUpperCase().trim();
+    if (isBasicTech) {
+      const st = String(resolvedRepair.status || '').toUpperCase().trim();
       if (st === 'CANCELLED' || st === 'CANNOT_REPAIR') {
         return res.status(404).json({ error: 'Repair ticket not found or has been cancelled.' });
       }
+      if (resolvedRepair.technicianId !== req.user!.id) {
+        return res.status(403).json({ error: 'Access denied: You can only view repair tickets assigned to you.' });
+      }
     }
 
-    return res.json(
-      normalizeRepairRecord({
-        ...enrichRepairTimeline(repair),
-        smsSummary: getRepairSmsSummary(repair.id),
-      })
-    );
+    const normalized = normalizeRepairRecord({
+      ...enrichRepairTimeline(resolvedRepair),
+      smsSummary: getRepairSmsSummary(resolvedRepair.id),
+    });
+
+    return res.json(isBasicTech ? scrubRepairFinancialFields(normalized) : normalized);
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to load repair record.' });
   }
@@ -940,6 +971,25 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 router.get('/:id/notes', authenticate, async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+    const role = normalizeRole(req.user!.role);
+    if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
+      return res.status(403).json({ error: 'Access denied: Repair notes are restricted to operations personnel.' });
+    }
+
+    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
+      const { data: repairRec } = await supabaseAdmin
+        .from('Repair')
+        .select('id, technicianId')
+        .eq('id', id)
+        .maybeSingle();
+      if (!repairRec) {
+        return res.status(404).json({ error: 'Repair ticket not found.' });
+      }
+      if (repairRec.technicianId !== req.user!.id) {
+        return res.status(403).json({ error: 'Access denied: You can only view notes for repairs assigned to you.' });
+      }
+    }
+
     const { data: notes, error } = await supabaseAdmin
       .from('TechnicianNote')
       .select('*')
@@ -958,7 +1008,7 @@ router.get('/:id/notes', authenticate, async (req: AuthRequest, res: Response) =
 // ----------------------------------------------------
 // 9. POST / & POST /repair — Single Repair Intake
 // ----------------------------------------------------
-router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/', authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const {
       customerId,
@@ -1518,9 +1568,9 @@ const handleBatchRepairIntake = async (req: AuthRequest, res: Response) => {
 };
 
 // Register batch endpoint under multiple matching routes for zero-failure resilience
-router.post('/batch', authenticate, handleBatchRepairIntake);
-router.post('/repairs/batch', authenticate, handleBatchRepairIntake);
-router.post('/repair/batch', authenticate, handleBatchRepairIntake);
+router.post('/batch', authenticate, authorize(FRONT_DESK_OPS_ROLES), handleBatchRepairIntake);
+router.post('/repairs/batch', authenticate, authorize(FRONT_DESK_OPS_ROLES), handleBatchRepairIntake);
+router.post('/repair/batch', authenticate, authorize(FRONT_DESK_OPS_ROLES), handleBatchRepairIntake);
 
 // ----------------------------------------------------
 // 11. PATCH /:id & PUT /:id — Update Repair
@@ -1531,6 +1581,9 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
     const rawBody = req.body || {};
 
     const role = normalizeRole(req.user!.role);
+    if (['USER', 'CUSTOMER', 'INVENTORY_MANAGER', 'ACCOUNTANT'].includes(role)) {
+      return res.status(403).json({ error: 'Access denied: Your role does not permit modifying repair tickets.' });
+    }
 
     // Fetch existing repair first to verify permissions and assignments
     const { data: existingRepair, error: preFetchErr } = await supabaseAdmin
@@ -1570,8 +1623,8 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
       }
     }
 
-    // Role-based authorization: Technicians can ONLY update repairs assigned to them
-    if (role === 'TECHNICIAN') {
+    // Role-based authorization: Technicians & Technical Assistants can ONLY update repairs assigned to them
+    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
       if (existingRepair.technicianId !== req.user!.id) {
         logAuditFromRequest(req, {
           action: 'UNAUTHORIZED_REPAIR_UPDATE',
@@ -1626,6 +1679,17 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
       if (ALLOWED_REPAIR_COLUMNS.has(key)) {
         updateData[key] = rawBody[key];
       }
+    }
+
+    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
+      delete updateData.estimatedCost;
+      delete updateData.advancePaid;
+      delete updateData.totalPaid;
+      delete updateData.paymentStatus;
+      delete updateData.technicianId;
+      delete updateData.assignedAt;
+      delete updateData.assignedById;
+      delete updateData.assignedByName;
     }
 
     if (updateData.estimatedCost !== undefined) updateData.estimatedCost = parseFloat(updateData.estimatedCost) || 0;
@@ -1819,7 +1883,7 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
 
     await broadcastServerChange('Repair', 'UPDATE', id, updated);
 
-    return res.json(updated);
+    return res.json(RESTRICTED_BASIC_TECH_ROLES.has(role) ? scrubRepairFinancialFields(updated) : updated);
   } catch (err: any) {
     console.error('[REPAIR UPDATE EXCEPTION]', err);
     return res.status(500).json({ error: 'Failed to update repair.' });
@@ -1832,7 +1896,7 @@ router.put('/:id', authenticate, handleRepairUpdate);
 // ----------------------------------------------------
 // 12. PATCH /:id/technician-update — Technician Progress
 // ----------------------------------------------------
-router.patch('/:id/technician-update', authenticate, async (req: AuthRequest, res: Response) => {
+router.patch('/:id/technician-update', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT']), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const {
@@ -1862,7 +1926,7 @@ router.patch('/:id/technician-update', authenticate, async (req: AuthRequest, re
     }
 
     const role = normalizeRole(req.user!.role);
-    if (role === 'TECHNICIAN') {
+    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
       // 1. Ownership check: Must be assigned to this technician
       if (existingRepair.technicianId !== req.user!.id) {
         logAuditFromRequest(req, {
@@ -2006,11 +2070,15 @@ router.patch('/:id/technician-update', authenticate, async (req: AuthRequest, re
 
     await broadcastServerChange('Repair', 'UPDATE', id, updatedRepair);
 
+    const safeUpdated = RESTRICTED_BASIC_TECH_ROLES.has(role)
+      ? scrubRepairFinancialFields(updatedRepair)
+      : updatedRepair;
+
     return res.json({
       success: true,
       message: 'Repair progress updated successfully.',
-      ...updatedRepair,
-      repair: updatedRepair
+      ...safeUpdated,
+      repair: safeUpdated
     });
   } catch (err: any) {
     console.error('[TECHNICIAN UPDATE EXCEPTION]', err);
@@ -2434,8 +2502,27 @@ router.post('/:id/notes', authenticate, async (req: AuthRequest, res: Response) 
     const { id } = req.params;
     const { note, isInternal = true } = req.body;
 
+    const role = normalizeRole(req.user!.role);
+    if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
+      return res.status(403).json({ error: 'Access denied: Adding repair notes is restricted to operations personnel.' });
+    }
+
     if (!note) {
       return res.status(400).json({ error: 'Note text is required.' });
+    }
+
+    const { data: repairRec } = await supabaseAdmin
+      .from('Repair')
+      .select('repairNumber, technicianId, createdById')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!repairRec) {
+      return res.status(404).json({ error: 'Repair ticket not found.' });
+    }
+
+    if (RESTRICTED_BASIC_TECH_ROLES.has(role) && repairRec.technicianId !== req.user!.id) {
+      return res.status(403).json({ error: 'Access denied: You can only add notes to repairs assigned to you.' });
     }
 
     const noteId = uuidv4();
@@ -2491,7 +2578,7 @@ router.post('/:id/notes', authenticate, async (req: AuthRequest, res: Response) 
 // ----------------------------------------------------
 // 16. POST /:id/courier-dispatch — Courier Dispatch & Outbound Logistics
 // ----------------------------------------------------
-router.post('/:id/courier-dispatch', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/:id/courier-dispatch', authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const {
@@ -2589,7 +2676,7 @@ router.post('/:id/courier-dispatch', authenticate, async (req: AuthRequest, res:
 // ----------------------------------------------------
 // 17. POST /:id/re-problem — Mark Re-problem
 // ----------------------------------------------------
-router.post('/:id/re-problem', authenticate, async (req: Request, res: Response) => {
+router.post('/:id/re-problem', authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { description } = req.body;

@@ -280,7 +280,7 @@ router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'REC
 });
 
 // 3. GET /api/customers/lookup
-router.get('/lookup', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/lookup', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
     const { phone, name, q } = req.query;
     const queryTerm = (phone || name || q || '') as string;
@@ -315,7 +315,7 @@ router.get('/lookup', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // 4. GET /api/customers/search
-router.get('/search', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/search', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
     const { q } = req.query;
     if (!q || String(q).trim().length === 0) {
@@ -345,7 +345,7 @@ router.get('/search', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // 5. GET /api/customers/:id
-router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { data: customer, error } = await supabaseAdmin
@@ -377,7 +377,7 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // 6. GET /api/customers/:id/repairs
-router.get('/:id/repairs', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/:id/repairs', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { page, limit, status, dateFrom, dateTo } = req.query;

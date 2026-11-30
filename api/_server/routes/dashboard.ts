@@ -568,123 +568,423 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
       );
     }
 
-    // ========================================================================
-    // STRUCTURE AUTHORITATIVE RESPONSE
-    // ========================================================================
-    const overviewPayload = {
-      role,
-      user: {
-        id: currentUser.id,
-        name: currentUser.name,
-        email: currentUser.email,
-        role: currentUser.role,
-        department: currentUser.department || 'MTS Lab Nepal',
-      },
-      serverTime: {
-        ...serverTimeInfo,
-        serverDateNPT: todayStr,
-      },
-      systemSummary: {
-        totalRepairs,
-        totalRecords: totalRepairs,
-        activeRepairs,
-        completedRepairs,
-        pendingRepairs,
-        inProgressRepairs,
-        repairedRepairs,
-        readyForPickupRepairs,
-        ready: readyForPickupRepairs,
-        deliveredRepairs,
-        reProblemRepairs,
-        cannotRepairCount,
-        cancelledCount,
-        unassignedRepairs,
-        assignedRepairs: Math.max(0, activeRepairs - unassignedRepairs),
-        urgentPriorityCount,
-        highPriorityCount,
-        totalCustomers: totalCustomersCount || 0,
-        totalStaff: authorizedStaff.length,
-        totalTechnicians: technicianWorkloadList.length,
-        totalBranches: 1,
-      },
-      todayOperations: {
-        todayNewRepairs,
-        todayCompletedRepairs,
-        todayDeliveredRepairs,
-        todayPendingRepairs,
-        todayRevenue,
-        weekRevenue,
-        monthRevenue,
-        totalRevenue,
-        pendingReceivables,
-      },
-      staffAttendance: {
-        totalStaff: authorizedStaff.length,
-        presentToday: staffPresentToday,
-        lateToday: staffLateToday,
-        absentToday: staffAbsentToday,
-        notMarkedToday: staffNotMarkedToday,
-        pendingRequestsCount: pendingAttendanceRequestsCount,
-      },
-      inventorySummary: {
-        totalItems: allInventory.length,
-        lowStockCount: lowStockItems.length,
-        outOfStockCount: outOfStockItems.length,
-        lowStockItems: lowStockItems.slice(0, 6),
-      },
-      warrantySummary: {
-        totalWarranties: totalWarrantiesCount || 0,
-        activeWarrantiesCount: activeWarrantiesCount || 0,
-      },
-      courierSummary: {
-        courierInCount,
-        courierOutCount,
-        courierPendingCount,
-      },
-      damageSummary: {
-        todayDamagesCount: todayDamages.length,
-        thisMonthDamagesCount: thisMonthDamages.length,
-        totalDamageCost,
-      },
-      alerts: {
-        urgentRepairsCount: urgentPriorityCount,
-        highPriorityCount,
-        lowStockCount: lowStockItems.length,
-        unassignedRepairsCount: unassignedRepairs,
-        pendingTransfersCount: pendingTransfers.length,
-        pendingAccessRequestsCount: pendingAccessRequests.length,
-        unreadNotificationsCount: unreadNotificationsCount || 0,
-      },
-      technicianCockpit: {
-        assignedToMeTotal: myActiveRepairs.length,
-        myInProgressCount: myInProgress.length,
-        myWaitingPartsCount: myWaitingParts.length,
-        myCompletedTodayCount: myCompletedToday.length,
-        myUrgentCount: myUrgentRepairs.length,
-        myHighCount: myHighRepairs.length,
-        myReProblemCount: myReProblemRepairs.length,
-        myActiveRepairs: myActiveRepairs.slice(0, 10),
-        incomingTransfers: myIncomingTransfers,
-        outgoingTransfers: myOutgoingTransfers,
-        todayAttendance: myTodayAttendance,
-        attendanceRate: myAttendanceRate,
-      },
-      charts: {
-        intakeTrends: chartIntakeData,
-        topBrands,
-        statusBreakdown: statusMap,
-      },
-      queues: {
-        urgentQueue,
-        unassignedQueue,
-        readyForPickupQueue,
-        recentRepairs,
-        technicianWorkload: technicianWorkloadList,
-        pendingAccessRequests: pendingAccessRequests.slice(0, 5),
-        pendingTransfers: pendingTransfers.slice(0, 5),
-        customerRepairs,
-      },
+    const FINANCIAL_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT']);
+    const isFinancialRole = FINANCIAL_ROLES.has(role);
+    const isFrontDesk = role === 'RECEPTIONIST';
+    const isBasicTech = role === 'TECHNICIAN' || role === 'TECHNICAL_ASSISTANT';
+    const isLeadTech = role === 'LEAD_TECHNICIAN' || role === 'HEAD_TECHNICIAN';
+    const isInventoryManager = role === 'INVENTORY_MANAGER';
+    const isCustomerOrUser = role === 'CUSTOMER' || role === 'USER';
+
+    const scrubRepairFinancials = (r: any) => {
+      if (!r || typeof r !== 'object') return r;
+      const { estimatedCost: _ec, advancePaid: _ap, totalPaid: _tp, paymentStatus: _ps, ...rest } = r;
+      return rest;
     };
+
+    const totalStockUnits = allInventory.reduce(
+      (sum, item) => sum + Math.max(0, Number(item.currentStock) || 0),
+      0
+    );
+    const categoryBreakdownMap = new Map<string, { category: string; count: number; totalStock: number }>();
+    allInventory.forEach((item) => {
+      const cat = String(item.category || 'Uncategorized').trim() || 'Uncategorized';
+      const existing = categoryBreakdownMap.get(cat) || { category: cat, count: 0, totalStock: 0 };
+      existing.count += 1;
+      existing.totalStock += Math.max(0, Number(item.currentStock) || 0);
+      categoryBreakdownMap.set(cat, existing);
+    });
+    const categoryBreakdown = Array.from(categoryBreakdownMap.values()).sort((a, b) => b.count - a.count);
+
+    const enrichedInventorySummary = {
+      totalItems: allInventory.length,
+      totalStockUnits,
+      lowStockCount: lowStockItems.length,
+      outOfStockCount: outOfStockItems.length,
+      lowStockItems: lowStockItems.slice(0, 8),
+      outOfStockItems: outOfStockItems.slice(0, 8),
+      categoryBreakdown,
+    };
+
+    const sanitizedMyActiveRepairs = myActiveRepairs.slice(0, 10).map(scrubRepairFinancials);
+    const sanitizedCustomerRepairs = customerRepairs.map((r: any) => ({
+      id: r.id,
+      repairNumber: r.repairNumber,
+      deviceBrand: r.deviceBrand,
+      deviceModel: r.deviceModel,
+      status: r.status,
+      priority: r.priority,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+      isCourierIn: r.isCourierIn,
+      courierInStatus: r.courierInStatus,
+      isCourierOut: r.isCourierOut,
+      courierOutStatus: r.courierOutStatus,
+    }));
+
+    // ========================================================================
+    // STRUCTURE AUTHORITATIVE ROLE-SCOPED RESPONSE
+    // ========================================================================
+    let overviewPayload: any;
+
+    if (isCustomerOrUser) {
+      overviewPayload = {
+        role,
+        user: {
+          id: currentUser.id,
+          name: currentUser.name,
+          email: currentUser.email,
+          role: currentUser.role,
+          department: currentUser.department || 'MTS Lab Nepal',
+        },
+        serverTime: {
+          ...serverTimeInfo,
+          serverDateNPT: todayStr,
+        },
+        systemSummary: {
+          totalRepairs: 0,
+          totalRecords: 0,
+          activeRepairs: 0,
+          completedRepairs: 0,
+          pendingRepairs: 0,
+          inProgressRepairs: 0,
+          repairedRepairs: 0,
+          readyForPickupRepairs: 0,
+          ready: 0,
+          deliveredRepairs: 0,
+          reProblemRepairs: 0,
+          cannotRepairCount: 0,
+          cancelledCount: 0,
+          unassignedRepairs: 0,
+          assignedRepairs: 0,
+          urgentPriorityCount: 0,
+          highPriorityCount: 0,
+          totalCustomers: 0,
+          totalStaff: 0,
+          totalTechnicians: 0,
+          totalBranches: 1,
+        },
+        todayOperations: {
+          todayNewRepairs: 0,
+          todayCompletedRepairs: 0,
+          todayDeliveredRepairs: 0,
+          todayPendingRepairs: 0,
+          todayRevenue: 0,
+          weekRevenue: 0,
+          monthRevenue: 0,
+          totalRevenue: 0,
+          pendingReceivables: 0,
+        },
+        staffAttendance: {
+          totalStaff: 0,
+          presentToday: 0,
+          lateToday: 0,
+          absentToday: 0,
+          notMarkedToday: 0,
+          pendingRequestsCount: 0,
+        },
+        inventorySummary: {
+          totalItems: 0,
+          totalStockUnits: 0,
+          lowStockCount: 0,
+          outOfStockCount: 0,
+          lowStockItems: [],
+          outOfStockItems: [],
+          categoryBreakdown: [],
+        },
+        warrantySummary: {
+          totalWarranties: 0,
+          activeWarrantiesCount: 0,
+        },
+        courierSummary: {
+          courierInCount: 0,
+          courierOutCount: 0,
+          courierPendingCount: 0,
+        },
+        damageSummary: {
+          todayDamagesCount: 0,
+          thisMonthDamagesCount: 0,
+          totalDamageCost: 0,
+        },
+        alerts: {
+          urgentRepairsCount: 0,
+          highPriorityCount: 0,
+          lowStockCount: 0,
+          unassignedRepairsCount: 0,
+          pendingTransfersCount: 0,
+          pendingAccessRequestsCount: 0,
+          unreadNotificationsCount: unreadNotificationsCount || 0,
+        },
+        technicianCockpit: {
+          assignedToMeTotal: 0,
+          myInProgressCount: 0,
+          myWaitingPartsCount: 0,
+          myCompletedTodayCount: 0,
+          myUrgentCount: 0,
+          myHighCount: 0,
+          myReProblemCount: 0,
+          myActiveRepairs: [],
+          incomingTransfers: [],
+          outgoingTransfers: [],
+          todayAttendance: null,
+          attendanceRate: 100,
+        },
+        charts: {
+          intakeTrends: [],
+          topBrands: [],
+          statusBreakdown: {},
+        },
+        queues: {
+          urgentQueue: [],
+          unassignedQueue: [],
+          readyForPickupQueue: [],
+          recentRepairs: [],
+          technicianWorkload: [],
+          pendingAccessRequests: [],
+          pendingTransfers: [],
+          customerRepairs: sanitizedCustomerRepairs,
+        },
+      };
+    } else if (isInventoryManager) {
+      overviewPayload = {
+        role,
+        user: {
+          id: currentUser.id,
+          name: currentUser.name,
+          email: currentUser.email,
+          role: currentUser.role,
+          department: currentUser.department || 'MTS Lab Nepal',
+        },
+        serverTime: {
+          ...serverTimeInfo,
+          serverDateNPT: todayStr,
+        },
+        systemSummary: {
+          totalRepairs: 0,
+          totalRecords: 0,
+          activeRepairs: 0,
+          completedRepairs: 0,
+          pendingRepairs: 0,
+          inProgressRepairs: 0,
+          repairedRepairs: 0,
+          readyForPickupRepairs: 0,
+          ready: 0,
+          deliveredRepairs: 0,
+          reProblemRepairs: 0,
+          cannotRepairCount: 0,
+          cancelledCount: 0,
+          unassignedRepairs: 0,
+          assignedRepairs: 0,
+          urgentPriorityCount: 0,
+          highPriorityCount: 0,
+          totalCustomers: 0,
+          totalStaff: 0,
+          totalTechnicians: 0,
+          totalBranches: 1,
+        },
+        todayOperations: {
+          todayNewRepairs: 0,
+          todayCompletedRepairs: 0,
+          todayDeliveredRepairs: 0,
+          todayPendingRepairs: 0,
+          todayRevenue: 0,
+          weekRevenue: 0,
+          monthRevenue: 0,
+          totalRevenue: 0,
+          pendingReceivables: 0,
+        },
+        staffAttendance: {
+          totalStaff: 0,
+          presentToday: 0,
+          lateToday: 0,
+          absentToday: 0,
+          notMarkedToday: 0,
+          pendingRequestsCount: 0,
+        },
+        inventorySummary: enrichedInventorySummary,
+        warrantySummary: {
+          totalWarranties: 0,
+          activeWarrantiesCount: 0,
+        },
+        courierSummary: {
+          courierInCount: 0,
+          courierOutCount: 0,
+          courierPendingCount: 0,
+        },
+        damageSummary: {
+          todayDamagesCount: 0,
+          thisMonthDamagesCount: 0,
+          totalDamageCost: 0,
+        },
+        alerts: {
+          urgentRepairsCount: 0,
+          highPriorityCount: 0,
+          lowStockCount: lowStockItems.length,
+          unassignedRepairsCount: 0,
+          pendingTransfersCount: 0,
+          pendingAccessRequestsCount: 0,
+          unreadNotificationsCount: unreadNotificationsCount || 0,
+        },
+        technicianCockpit: {
+          assignedToMeTotal: 0,
+          myInProgressCount: 0,
+          myWaitingPartsCount: 0,
+          myCompletedTodayCount: 0,
+          myUrgentCount: 0,
+          myHighCount: 0,
+          myReProblemCount: 0,
+          myActiveRepairs: [],
+          incomingTransfers: [],
+          outgoingTransfers: [],
+          todayAttendance: null,
+          attendanceRate: 100,
+        },
+        charts: {
+          intakeTrends: [],
+          topBrands: [],
+          statusBreakdown: {},
+        },
+        queues: {
+          urgentQueue: [],
+          unassignedQueue: [],
+          readyForPickupQueue: [],
+          recentRepairs: [],
+          technicianWorkload: [],
+          pendingAccessRequests: [],
+          pendingTransfers: [],
+          customerRepairs: [],
+        },
+      };
+    } else {
+      const canSeeSecurityAlerts = role === 'SUPER_ADMIN' || role === 'ADMIN';
+      const canSeeReceivables = isFinancialRole || isFrontDesk;
+      const canSeeQueueLists = !isBasicTech;
+      const queueFilter = (list: any[]) =>
+        isFinancialRole || isFrontDesk ? list : list.map(scrubRepairFinancials);
+
+      overviewPayload = {
+        role,
+        user: {
+          id: currentUser.id,
+          name: currentUser.name,
+          email: currentUser.email,
+          role: currentUser.role,
+          department: currentUser.department || 'MTS Lab Nepal',
+        },
+        serverTime: {
+          ...serverTimeInfo,
+          serverDateNPT: todayStr,
+        },
+        systemSummary: {
+          totalRepairs,
+          totalRecords: totalRepairs,
+          activeRepairs,
+          completedRepairs,
+          pendingRepairs,
+          inProgressRepairs,
+          repairedRepairs,
+          readyForPickupRepairs,
+          ready: readyForPickupRepairs,
+          deliveredRepairs,
+          reProblemRepairs,
+          cannotRepairCount,
+          cancelledCount,
+          unassignedRepairs,
+          assignedRepairs: Math.max(0, activeRepairs - unassignedRepairs),
+          urgentPriorityCount,
+          highPriorityCount,
+          totalCustomers: isBasicTech ? 0 : (totalCustomersCount || 0),
+          totalStaff: isBasicTech ? 0 : authorizedStaff.length,
+          totalTechnicians: technicianWorkloadList.length,
+          totalBranches: 1,
+        },
+        todayOperations: {
+          todayNewRepairs,
+          todayCompletedRepairs,
+          todayDeliveredRepairs,
+          todayPendingRepairs,
+          todayRevenue: isFinancialRole ? todayRevenue : 0,
+          weekRevenue: isFinancialRole ? weekRevenue : 0,
+          monthRevenue: isFinancialRole ? monthRevenue : 0,
+          totalRevenue: isFinancialRole ? totalRevenue : 0,
+          pendingReceivables: canSeeReceivables ? pendingReceivables : 0,
+        },
+        staffAttendance: isBasicTech
+          ? {
+              totalStaff: 0,
+              presentToday: 0,
+              lateToday: 0,
+              absentToday: 0,
+              notMarkedToday: 0,
+              pendingRequestsCount: 0,
+            }
+          : {
+              totalStaff: authorizedStaff.length,
+              presentToday: staffPresentToday,
+              lateToday: staffLateToday,
+              absentToday: staffAbsentToday,
+              notMarkedToday: staffNotMarkedToday,
+              pendingRequestsCount: pendingAttendanceRequestsCount,
+            },
+        inventorySummary: enrichedInventorySummary,
+        warrantySummary: isBasicTech
+          ? { totalWarranties: 0, activeWarrantiesCount: 0 }
+          : {
+              totalWarranties: totalWarrantiesCount || 0,
+              activeWarrantiesCount: activeWarrantiesCount || 0,
+            },
+        courierSummary: isBasicTech
+          ? { courierInCount: 0, courierOutCount: 0, courierPendingCount: 0 }
+          : {
+              courierInCount,
+              courierOutCount,
+              courierPendingCount,
+            },
+        damageSummary: {
+          todayDamagesCount: todayDamages.length,
+          thisMonthDamagesCount: thisMonthDamages.length,
+          totalDamageCost: isFinancialRole ? totalDamageCost : 0,
+        },
+        alerts: {
+          urgentRepairsCount: isBasicTech ? myUrgentRepairs.length : urgentPriorityCount,
+          highPriorityCount: isBasicTech ? myHighRepairs.length : highPriorityCount,
+          lowStockCount: lowStockItems.length,
+          unassignedRepairsCount: isBasicTech ? 0 : unassignedRepairs,
+          pendingTransfersCount: isBasicTech ? myIncomingTransfers.length : pendingTransfers.length,
+          pendingAccessRequestsCount: canSeeSecurityAlerts ? pendingAccessRequests.length : 0,
+          unreadNotificationsCount: unreadNotificationsCount || 0,
+        },
+        technicianCockpit: {
+          assignedToMeTotal: myActiveRepairs.length,
+          myInProgressCount: myInProgress.length,
+          myWaitingPartsCount: myWaitingParts.length,
+          myCompletedTodayCount: myCompletedToday.length,
+          myUrgentCount: myUrgentRepairs.length,
+          myHighCount: myHighRepairs.length,
+          myReProblemCount: myReProblemRepairs.length,
+          myActiveRepairs: sanitizedMyActiveRepairs,
+          incomingTransfers: myIncomingTransfers,
+          outgoingTransfers: myOutgoingTransfers,
+          todayAttendance: myTodayAttendance,
+          attendanceRate: myAttendanceRate,
+        },
+        charts: {
+          intakeTrends: chartIntakeData,
+          topBrands,
+          statusBreakdown: statusMap,
+        },
+        queues: {
+          urgentQueue: canSeeQueueLists ? queueFilter(urgentQueue) : [],
+          unassignedQueue: canSeeQueueLists ? queueFilter(unassignedQueue) : [],
+          readyForPickupQueue: isFinancialRole || isFrontDesk ? queueFilter(readyForPickupQueue) : [],
+          recentRepairs: canSeeQueueLists ? queueFilter(recentRepairs) : [],
+          technicianWorkload: isBasicTech ? [] : technicianWorkloadList,
+          pendingAccessRequests: canSeeSecurityAlerts ? pendingAccessRequests.slice(0, 5) : [],
+          pendingTransfers: (isFinancialRole || isLeadTech) ? pendingTransfers.slice(0, 5) : [],
+          customerRepairs: [],
+        },
+      };
+    }
 
     res.setHeader('Cache-Control', 'private, max-age=5, stale-while-revalidate=15');
     return res.json(overviewPayload);
@@ -702,6 +1002,31 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
 // ============================================================================
 router.get('/stats', authenticate, async (req: AuthRequest, res: Response) => {
   try {
+    const role = normalizeRole(req.user?.role || 'USER');
+    const isFinancialRole = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT'].includes(role);
+    const isRestrictedNonOps = ['INVENTORY_MANAGER', 'USER', 'CUSTOMER'].includes(role);
+
+    if (isRestrictedNonOps) {
+      return res.json({
+        activeRepairs: 0,
+        completedRepairs: 0,
+        totalRepairs: 0,
+        totalCustomers: 0,
+        totalStaff: 0,
+        totalRevenue: 0,
+        metrics: {
+          totalRecords: 0,
+          activeRepairs: 0,
+          delivered: 0,
+          totalRevenue: 0,
+          pendingReceivables: 0,
+          estimatedTotalSum: 0,
+          totalPaidSum: 0,
+        },
+        userAssigned: null,
+      });
+    }
+
     const [stats, customersRes, staffRes] = await Promise.all([
       computeRepairDashboardStats({
         preset: (req.query.preset as any) || 'ALL',
@@ -720,15 +1045,25 @@ router.get('/stats', authenticate, async (req: AuthRequest, res: Response) => {
         .is('deletedAt', null),
     ]);
 
+    const safeMetrics = isFinancialRole
+      ? stats.metrics
+      : {
+          ...stats.metrics,
+          totalRevenue: 0,
+          estimatedTotalSum: 0,
+          totalPaidSum: 0,
+          pendingReceivables: role === 'RECEPTIONIST' ? stats.metrics.pendingReceivables : 0,
+        };
+
     res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
     return res.json({
-      activeRepairs: stats.metrics.activeRepairs,
-      completedRepairs: stats.metrics.delivered,
-      totalRepairs: stats.metrics.totalRecords,
-      totalCustomers: customersRes.count || 0,
-      totalStaff: staffRes.count || 0,
-      totalRevenue: stats.metrics.totalRevenue,
-      metrics: stats.metrics,
+      activeRepairs: safeMetrics.activeRepairs,
+      completedRepairs: safeMetrics.delivered,
+      totalRepairs: safeMetrics.totalRecords,
+      totalCustomers: role === 'TECHNICIAN' || role === 'TECHNICAL_ASSISTANT' ? 0 : (customersRes.count || 0),
+      totalStaff: role === 'TECHNICIAN' || role === 'TECHNICAL_ASSISTANT' ? 0 : (staffRes.count || 0),
+      totalRevenue: safeMetrics.totalRevenue,
+      metrics: safeMetrics,
       userAssigned: stats.userAssigned
     });
   } catch (err: any) {

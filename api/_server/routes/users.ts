@@ -153,10 +153,12 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const {
       name,
+      username,
       role,
       phoneNumber,
       department,
       address,
+      profileImage,
       branchId,
       accountStatus,
       isActive,
@@ -190,11 +192,29 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       updatedAt: new Date().toISOString(),
     };
 
-    if (name !== undefined) updatePayload.name = name.trim();
-    if (phoneNumber !== undefined) updatePayload.phoneNumber = phoneNumber ? phoneNumber.trim() : null;
-    if (department !== undefined) updatePayload.department = department ? department.trim() : null;
-    if (address !== undefined) updatePayload.address = address ? address.trim() : null;
+    if (name !== undefined) updatePayload.name = String(name).trim();
+    if (phoneNumber !== undefined) updatePayload.phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
+    if (department !== undefined) updatePayload.department = department ? String(department).trim() : null;
+    if (address !== undefined) updatePayload.address = address ? String(address).trim() : null;
+    if (profileImage !== undefined) updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
     if (branchId !== undefined) updatePayload.branchId = branchId || null;
+
+    if (username !== undefined) {
+      const normalizedUsername = username ? String(username).trim().toLowerCase() : null;
+      if (normalizedUsername) {
+        const { data: conflict } = await supabaseAdmin
+          .from('User')
+          .select('id')
+          .ilike('username', normalizedUsername)
+          .neq('id', id)
+          .is('deletedAt', null)
+          .limit(1);
+        if (conflict && conflict.length > 0) {
+          return res.status(409).json({ error: 'Username is already taken by another staff member.' });
+        }
+      }
+      updatePayload.username = normalizedUsername;
+    }
 
     // Role, accountStatus, isActive, 2FA toggle can only be changed by Admin/SuperAdmin
     if (isSuperAdminOrAdmin) {
@@ -262,9 +282,10 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       newValue: { name: updated.name, role: updated.role, department: updated.department, phoneNumber: updated.phoneNumber },
     });
 
-    await broadcastServerChange('User', 'UPDATE', id, updated);
+    const { password: _pw, ...safeUpdated } = updated;
+    await broadcastServerChange('User', 'UPDATE', id, safeUpdated);
 
-    return res.json(updated);
+    return res.json(safeUpdated);
   } catch (err: any) {
     console.error('[USER UPDATE ERROR]', err);
     return res.status(500).json({ error: 'Failed to update staff record.' });
@@ -275,6 +296,14 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 const handle2FAToggle = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+    const callerRole = normalizeRole(req.user!.role);
+    const isSelf = req.user!.id === id;
+    const isSuperAdminOrAdmin = callerRole === 'SUPER_ADMIN' || callerRole === 'ADMIN';
+
+    if (!isSelf && !isSuperAdminOrAdmin) {
+      return res.status(403).json({ error: 'You are not authorized to modify 2FA settings for this account.' });
+    }
+
     const { enabled, twoFactorEnabled } = req.body;
     const isEnabled = enabled !== undefined ? Boolean(enabled) : Boolean(twoFactorEnabled);
 

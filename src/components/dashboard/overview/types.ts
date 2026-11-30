@@ -50,11 +50,20 @@ export interface LowStockItem {
   status: string;
 }
 
+export interface InventoryCategoryStat {
+  category: string;
+  count: number;
+  totalStock: number;
+}
+
 export interface InventorySummary {
   totalItems: number;
+  totalStockUnits?: number;
   lowStockCount: number;
   outOfStockCount: number;
   lowStockItems: LowStockItem[];
+  outOfStockItems?: LowStockItem[];
+  categoryBreakdown?: InventoryCategoryStat[];
 }
 
 export interface WarrantySummary {

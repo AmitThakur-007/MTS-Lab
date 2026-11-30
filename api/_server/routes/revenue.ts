@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
 import { authenticate, AuthRequest } from '../middleware/auth';
-import { normalizeRole } from '../middleware/rbac';
+import { authorize, normalizeRole } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
 import { broadcastServerChange } from '../services/realtimeSync';
 import { getDamageOverviewMetrics, queryDamageRecords, initializeDamageStorage } from '../services/damageStorage';
@@ -11,7 +11,7 @@ const router = Router();
 
 // Allowed roles for full Revenue Hub Analytics
 const REVENUE_ANALYTICS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT'];
-const REVENUE_VIEW_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'RECEPTIONIST'];
+const REVENUE_VIEW_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT', 'LEAD_TECHNICIAN'];
 
 /**
  * Calculates authoritative Nepal (NPT / UTC+05:45) calendar dates & date ranges.
@@ -823,7 +823,7 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
 // ============================================================================
 // 3. POST /api/revenue/payments — Record Repair Payment or Settlement
 // ============================================================================
-router.post('/payments', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/payments', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
     const currentUser = req.user;
     if (!currentUser) {

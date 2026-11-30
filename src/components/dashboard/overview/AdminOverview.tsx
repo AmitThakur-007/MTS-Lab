@@ -16,6 +16,7 @@ import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
 import { RepairTrendsChart } from './RepairTrendsChart';
 import { BrandDistributionWidget } from './BrandDistributionWidget';
+import { StatusDistributionChart } from './StatusDistributionChart';
 import { UrgentRepairsWidget } from './UrgentRepairsWidget';
 import { AttendanceSummaryWidget } from './AttendanceSummaryWidget';
 import { RecentRepairsWidget } from './RecentRepairsWidget';
@@ -109,7 +110,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ data }) => {
           subtitle={`${data.courierSummary.courierPendingCount} parcels in transit`}
           icon={Truck}
           colorScheme="teal"
-          onClick={() => navigate('/dashboard/couriers')}
+          onClick={() => navigate('/dashboard/courier')}
         />
 
         <OverviewStatCard
@@ -118,41 +119,36 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ data }) => {
           subtitle={`${data.warrantySummary.totalWarranties} total registered`}
           icon={BatteryCharging}
           colorScheme="cyan"
-          onClick={() => navigate('/dashboard/battery-warranties')}
+          onClick={() => navigate('/dashboard/battery-warranty')}
         />
       </div>
 
-      {/* 3. Charts: 7-Day Intake Trend & Device Brands */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 min-w-0">
-          <RepairTrendsChart data={data.charts.intakeTrends} totalWeekCount={totalWeekIntake} />
-        </div>
-        <div className="min-w-0">
-          <BrandDistributionWidget brands={data.charts.topBrands} totalRepairs={sys.totalRepairs} />
-        </div>
+      {/* 3. Charts: 7-Day Intake Trend & Status Distribution */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <RepairTrendsChart data={data.charts.intakeTrends} totalWeekCount={totalWeekIntake} />
+        <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
       </div>
 
-      {/* 4. Priority Queue & Ready for Handover */}
+      {/* 4. Device Brands & Ready for Handover */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <BrandDistributionWidget brands={data.charts.topBrands} totalRepairs={sys.totalRepairs} />
+        <ReadyForPickupWidget repairs={queues.readyForPickupQueue} />
+      </div>
+
+      {/* 5. Priority Queue & Low Stock Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <UrgentRepairsWidget
           urgentRepairs={queues.urgentQueue}
           urgentCount={alerts.urgentRepairsCount}
           highPriorityCount={alerts.highPriorityCount}
         />
-        <ReadyForPickupWidget repairs={queues.readyForPickupQueue} />
+        <InventoryAlertsWidget summary={data.inventorySummary} />
       </div>
 
-      {/* 5. Technician Workload & Low Stock Alerts */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 min-w-0">
-          <TechnicianWorkloadWidget workload={queues.technicianWorkload} />
-        </div>
-        <div className="min-w-0">
-          <InventoryAlertsWidget summary={data.inventorySummary} />
-        </div>
-      </div>
+      {/* 6. Technician Workload */}
+      <TechnicianWorkloadWidget workload={queues.technicianWorkload} />
 
-      {/* 6. Recent Repairs Table */}
+      {/* 7. Recent Repairs Table */}
       <RecentRepairsWidget repairs={queues.recentRepairs} />
     </div>
   );

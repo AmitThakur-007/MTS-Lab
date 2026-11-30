@@ -7,8 +7,63 @@ import { supabaseAdmin, supabasePublic, config } from '../config/supabase';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { logAudit } from '../services/auditService';
 import { sendEmail } from '../services/emailService';
+import { broadcastServerChange } from '../services/realtimeSync';
 
 const router = Router();
+
+interface PendingPasswordChange {
+  userId: string;
+  passwordHash: string;
+  expiresAt: number;
+}
+const pendingPasswordChanges = new Map<string, PendingPasswordChange>();
+
+function prunePendingPasswordChanges() {
+  const now = Date.now();
+  for (const [k, v] of pendingPasswordChanges.entries()) {
+    if (v.expiresAt < now) pendingPasswordChanges.delete(k);
+  }
+}
+
+async function persistAuthSession(params: {
+  userId: string;
+  refreshToken: string;
+  deviceIdentifier?: string | null;
+  deviceName?: string | null;
+  deviceType?: string | null;
+  browser?: string | null;
+  os?: string | null;
+  userAgent?: string | null;
+  ipAddress?: string | null;
+}) {
+  try {
+    const nowIso = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const sessionId = uuidv4();
+    await supabaseAdmin.from('Session').insert([
+      {
+        id: sessionId,
+        userId: params.userId,
+        refreshToken: params.refreshToken,
+        deviceIdentifier: params.deviceIdentifier || null,
+        deviceName:
+          params.deviceName ||
+          (params.browser ? `${params.browser} on ${params.os || 'Workstation'}` : 'Workstation Browser'),
+        deviceType: params.deviceType || 'DESKTOP',
+        browser: params.browser || null,
+        os: params.os || null,
+        userAgent: params.userAgent || null,
+        ipAddress: params.ipAddress || null,
+        lastActiveAt: nowIso,
+        expiresAt,
+        createdAt: nowIso,
+      },
+    ]);
+    await broadcastServerChange('session', 'CREATE', sessionId, { userId: params.userId });
+  } catch (err) {
+    console.warn('[SESSION PERSIST WARN - NON FATAL]', err);
+  }
+}
 
 // Helper to generate access & refresh tokens
 function generateTokens(user: any) {
@@ -352,6 +407,18 @@ router.post('/login', async (req: Request, res: Response) => {
     // Direct Login without 2FA
     const { token, refreshToken } = generateTokens(user);
 
+    await persistAuthSession({
+      userId: user.id,
+      refreshToken,
+      deviceIdentifier,
+      deviceName,
+      deviceType,
+      browser,
+      os,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      ipAddress: ipAddress || req.ip || (req.headers['x-forwarded-for'] as string) || null,
+    });
+
     await logAudit({
       userId: user.id,
       userEmail: user.email,
@@ -470,6 +537,19 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
 
     const user = users[0];
     const { token, refreshToken } = generateTokens(user);
+
+    const dev = (req.body && typeof req.body.device === 'object' && req.body.device) ? req.body.device : {};
+    await persistAuthSession({
+      userId: user.id,
+      refreshToken,
+      deviceIdentifier: req.body?.deviceIdentifier || dev.deviceIdentifier || (req.headers['x-device-identifier'] as string) || null,
+      deviceName: req.body?.deviceName || dev.deviceName || null,
+      deviceType: req.body?.deviceType || dev.deviceType || 'DESKTOP',
+      browser: req.body?.browser || dev.browser || null,
+      os: req.body?.os || dev.os || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+    });
 
     await logAudit({
       userId: user.id,
@@ -590,6 +670,25 @@ router.post('/refresh', async (req: Request, res: Response) => {
     const user = users[0];
     const { token: newToken, refreshToken: newRefreshToken } = generateTokens(user);
 
+    try {
+      const { data: existingSession } = await supabaseAdmin
+        .from('Session')
+        .select('id')
+        .eq('refreshToken', refreshToken)
+        .maybeSingle();
+
+      if (existingSession) {
+        await supabaseAdmin
+          .from('Session')
+          .update({
+            refreshToken: newRefreshToken,
+            lastActiveAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          })
+          .eq('id', existingSession.id);
+      }
+    } catch (_) {}
+
     return res.json({
       success: true,
       token: newToken,
@@ -617,11 +716,35 @@ router.post('/refresh', async (req: Request, res: Response) => {
 router.post('/logout', async (req: Request, res: Response) => {
   try {
     const authHeader = req.headers.authorization;
+    let token = '';
     if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.split(' ')[1];
+      token = authHeader.substring(7).trim();
+    } else if (req.cookies && req.cookies.token) {
+      token = req.cookies.token;
+    }
+
+    const refreshToken = req.body?.refreshToken || req.headers['x-refresh-token'] || req.cookies?.refreshToken;
+    const deviceIdentifier = req.headers['x-device-identifier'] as string | undefined;
+
+    if (refreshToken) {
+      try {
+        await supabaseAdmin.from('Session').delete().eq('refreshToken', String(refreshToken));
+      } catch (_) {}
+    }
+
+    if (token) {
       try {
         const decoded = jwt.verify(token, config.jwtSecret) as any;
         if (decoded && decoded.id) {
+          if (deviceIdentifier) {
+            try {
+              await supabaseAdmin
+                .from('Session')
+                .delete()
+                .eq('userId', decoded.id)
+                .eq('deviceIdentifier', deviceIdentifier);
+            } catch (_) {}
+          }
           await logAudit({
             userId: decoded.id,
             userEmail: decoded.email,
@@ -631,19 +754,287 @@ router.post('/logout', async (req: Request, res: Response) => {
             resourceId: decoded.id,
             status: 'SUCCESS',
             ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
-            userAgent: req.headers['user-agent'] || null,
+            userAgent: (req.headers['user-agent'] as string) || null,
             details: { message: 'User logged out' },
           });
         }
       } catch (_) {}
     }
   } catch (_) {}
+  res.clearCookie('token');
+  res.clearCookie('refreshToken');
   return res.json({ success: true, message: 'Logged out successfully.' });
 });
 
 // 6. GET /api/auth/me
 router.get('/me', authenticate, async (req: AuthRequest, res: Response) => {
   return res.json({ user: req.user });
+});
+
+// 6b. PATCH /api/auth/profile — Self-service profile update (non-email identity & contact details)
+router.patch('/profile', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    const { name, username, phoneNumber, department, address, profileImage } = req.body || {};
+    const updatePayload: Record<string, any> = {
+      updatedAt: new Date().toISOString(),
+    };
+
+    if (name !== undefined) {
+      const trimmed = String(name).trim();
+      if (trimmed.length < 2) {
+        return res.status(400).json({ error: 'Name must be at least 2 characters long.' });
+      }
+      updatePayload.name = trimmed;
+    }
+
+    if (username !== undefined) {
+      const normalizedUsername = username ? String(username).trim().toLowerCase() : null;
+      if (normalizedUsername) {
+        const { data: conflict } = await supabaseAdmin
+          .from('User')
+          .select('id')
+          .ilike('username', normalizedUsername)
+          .neq('id', req.user!.id)
+          .is('deletedAt', null)
+          .limit(1);
+        if (conflict && conflict.length > 0) {
+          return res.status(409).json({ error: 'That username is already in use by another staff member.' });
+        }
+      }
+      updatePayload.username = normalizedUsername;
+    }
+
+    if (phoneNumber !== undefined) updatePayload.phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
+    if (department !== undefined) updatePayload.department = department ? String(department).trim() : null;
+    if (address !== undefined) updatePayload.address = address ? String(address).trim() : null;
+    if (profileImage !== undefined) updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
+
+    const { data: updated, error: updateErr } = await supabaseAdmin
+      .from('User')
+      .update(updatePayload)
+      .eq('id', req.user!.id)
+      .select('id, email, username, name, role, phoneNumber, department, address, profileImage, branchId, accountStatus, isActive, emailVerified, twoFactorEnabled')
+      .single();
+
+    if (updateErr || !updated) {
+      return res.status(500).json({ error: 'Failed to update profile.' });
+    }
+
+    await logAudit({
+      userId: req.user!.id,
+      userEmail: updated.email,
+      userName: updated.name,
+      userRole: updated.role,
+      action: 'PROFILE_UPDATED',
+      resource: 'User',
+      resourceId: req.user!.id,
+      status: 'SUCCESS',
+      details: { changedFields: Object.keys(updatePayload).filter((k) => k !== 'updatedAt') },
+    });
+
+    await broadcastServerChange('User', 'UPDATE', req.user!.id, updated);
+
+    return res.json({
+      ...updated,
+      user: updated,
+      success: true,
+    });
+  } catch (err: any) {
+    console.error('[PROFILE UPDATE ERROR]', err);
+    return res.status(500).json({ error: 'Failed to update profile details.' });
+  }
+});
+
+// 6c. POST /api/auth/password-change/request — Verify current password & send OTP
+router.post('/password-change/request', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    prunePendingPasswordChanges();
+    const { currentPassword, newPassword } = req.body || {};
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Current password and new password are required.' });
+    }
+    if (typeof newPassword !== 'string' || newPassword.length < 8) {
+      return res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+    }
+
+    const { data: user, error: userErr } = await supabaseAdmin
+      .from('User')
+      .select('*')
+      .eq('id', req.user!.id)
+      .is('deletedAt', null)
+      .single();
+
+    if (userErr || !user) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    let passwordMatches = false;
+    try {
+      const { data: authData, error: authErr } = await supabasePublic.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+      if (!authErr && authData?.user) passwordMatches = true;
+    } catch (_) {}
+
+    if (!passwordMatches && user.password) {
+      passwordMatches = await bcrypt.compare(currentPassword, user.password);
+    }
+
+    if (!passwordMatches) {
+      return res.status(401).json({ error: 'Current password is incorrect.' });
+    }
+
+    await supabaseAdmin
+      .from('OTPVerification')
+      .update({ isUsed: true })
+      .eq('userId', user.id)
+      .eq('purpose', 'PASSWORD_CHANGE')
+      .eq('isUsed', false);
+
+    const pwdTicket = uuidv4();
+    const code = crypto.randomInt(100000, 1000000).toString();
+    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+    const expiresAtMs = Date.now() + 10 * 60 * 1000;
+    const newPasswordHash = await bcrypt.hash(newPassword, 10);
+
+    pendingPasswordChanges.set(pwdTicket, {
+      userId: user.id,
+      passwordHash: newPasswordHash,
+      expiresAt: expiresAtMs,
+    });
+
+    await supabaseAdmin.from('OTPVerification').insert([
+      {
+        id: pwdTicket,
+        userId: user.id,
+        email: user.email,
+        codeHash,
+        purpose: 'PASSWORD_CHANGE',
+        expiresAt: new Date(expiresAtMs).toISOString(),
+        isUsed: false,
+        attempts: 0,
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+
+    const sent = await sendEmail({
+      to: user.email,
+      subject: 'MTS Lab — Confirm Password Change Verification Code',
+      html: `
+        <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+          <h2 style="color: #0f172a; margin-top: 0;">Password Change Verification</h2>
+          <p>Hello <strong>${user.name}</strong>,</p>
+          <p>Use this 6-digit verification code to confirm changing your account password:</p>
+          <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #0f172a;">
+            ${code}
+          </div>
+          <p style="color: #64748b; font-size: 13px; margin-top: 16px;">This code expires in 10 minutes. If you did not initiate this request, keep your account safe and ignore this message.</p>
+        </div>
+      `,
+    });
+
+    if (!sent) {
+      pendingPasswordChanges.delete(pwdTicket);
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', pwdTicket);
+      return res.status(502).json({ error: 'Unable to send verification email at this moment.' });
+    }
+
+    return res.json({
+      success: true,
+      pwdTicket,
+      emailMasked: maskEmailAddress(user.email),
+    });
+  } catch (err: any) {
+    console.error('[PASSWORD CHANGE REQUEST ERROR]', err);
+    return res.status(500).json({ error: 'Failed to initiate password change.' });
+  }
+});
+
+// 6d. POST /api/auth/password-change/confirm — Confirm OTP & update password
+router.post('/password-change/confirm', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    prunePendingPasswordChanges();
+    const { pwdTicket, code } = req.body || {};
+
+    if (!pwdTicket || !code) {
+      return res.status(400).json({ error: 'Verification ticket and 6-digit code are required.' });
+    }
+
+    const pending = pendingPasswordChanges.get(pwdTicket);
+    if (!pending || pending.userId !== req.user!.id || pending.expiresAt < Date.now()) {
+      return res.status(400).json({ error: 'Password change session expired. Please submit the form again.' });
+    }
+
+    const { data: otp } = await supabaseAdmin
+      .from('OTPVerification')
+      .select('*')
+      .eq('id', pwdTicket)
+      .eq('userId', req.user!.id)
+      .eq('purpose', 'PASSWORD_CHANGE')
+      .maybeSingle();
+
+    if (!otp || otp.isUsed) {
+      return res.status(400).json({ error: 'Invalid or already used verification session.' });
+    }
+
+    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+      pendingPasswordChanges.delete(pwdTicket);
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+      return res.status(400).json({ error: 'Verification code has expired.' });
+    }
+
+    const inputHash = crypto.createHash('sha256').update(String(code).trim()).digest('hex');
+    if (otp.codeHash !== inputHash) {
+      const nextAttempts = (otp.attempts || 0) + 1;
+      await supabaseAdmin
+        .from('OTPVerification')
+        .update({ attempts: nextAttempts, ...(nextAttempts >= 5 ? { isUsed: true } : {}) })
+        .eq('id', otp.id);
+      if (nextAttempts >= 5) pendingPasswordChanges.delete(pwdTicket);
+      return res.status(400).json({ error: 'Incorrect verification code. Please check your email.' });
+    }
+
+    const { error: updateErr } = await supabaseAdmin
+      .from('User')
+      .update({
+        password: pending.passwordHash,
+        failedLoginAttempts: 0,
+        updatedAt: new Date().toISOString(),
+      })
+      .eq('id', req.user!.id);
+
+    if (updateErr) {
+      return res.status(500).json({ error: 'Failed to update password.' });
+    }
+
+    pendingPasswordChanges.delete(pwdTicket);
+    await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+
+    try {
+      await supabaseAdmin.from('Session').delete().eq('userId', req.user!.id);
+    } catch (_) {}
+
+    await logAudit({
+      userId: req.user!.id,
+      userEmail: req.user!.email,
+      userName: req.user!.name,
+      userRole: req.user!.role,
+      action: 'PASSWORD_CHANGED',
+      resource: 'User',
+      resourceId: req.user!.id,
+      status: 'SUCCESS',
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      details: { method: 'SETTINGS_OTP_CONFIRM' },
+    });
+
+    return res.json({ success: true, message: 'Password updated successfully.' });
+  } catch (err: any) {
+    console.error('[PASSWORD CHANGE CONFIRM ERROR]', err);
+    return res.status(500).json({ error: 'Failed to confirm password change.' });
+  }
 });
 
 // Helper to mask email address uniformly without disclosing user details
@@ -1209,68 +1600,154 @@ router.get('/activity', authenticate, async (req: AuthRequest, res: Response) =>
   }
 });
 
-// 13. GET /api/auth/sessions
+// 13. GET /api/auth/sessions — Real persisted sessions from DB
 router.get('/sessions', authenticate, async (req: AuthRequest, res: Response) => {
-  return res.json([
-    {
-      id: 'current-session',
-      userId: req.user!.id,
-      deviceName: 'Current Browser Session',
-      deviceType: 'DESKTOP',
-      lastActiveAt: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-    },
-  ]);
-});
-
-// 14. POST /api/auth/logout
-router.post('/logout', async (req: Request, res: Response) => {
   try {
-    const authHeader = req.headers.authorization;
-    let token = '';
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      token = authHeader.substring(7).trim();
-    } else if (req.cookies && req.cookies.token) {
-      token = req.cookies.token;
+    const currentDeviceId = (req.headers['x-device-identifier'] as string) || null;
+    const currentRefreshToken = (req.headers['x-refresh-token'] as string) || null;
+    const nowIso = new Date().toISOString();
+
+    const { data: sessions, error } = await supabaseAdmin
+      .from('Session')
+      .select('id, userId, deviceIdentifier, deviceName, deviceType, browser, os, userAgent, ipAddress, lastActiveAt, expiresAt, createdAt')
+      .eq('userId', req.user!.id)
+      .gte('expiresAt', nowIso)
+      .order('lastActiveAt', { ascending: false });
+
+    if (error) {
+      console.warn('[GET SESSIONS QUERY WARN]', error);
     }
 
-    let user: any = null;
-    if (token) {
-      try {
-        const decoded = jwt.verify(token, config.jwtSecret) as any;
-        if (decoded?.id || decoded?.sub) {
-          user = decoded;
-        }
-      } catch (_) { }
+    const list = Array.isArray(sessions) ? sessions : [];
+    if (list.length === 0) {
+      return res.json([
+        {
+          id: 'current-browser-session',
+          userId: req.user!.id,
+          deviceIdentifier: currentDeviceId,
+          deviceName: 'Current Browser Session',
+          deviceType: 'DESKTOP',
+          userAgent: req.headers['user-agent'] || null,
+          ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+          lastActiveAt: nowIso,
+          createdAt: nowIso,
+          isCurrent: true,
+        },
+      ]);
     }
 
-    if (user) {
-      await logAudit({
-        userId: user.id || user.sub,
-        userEmail: user.email,
-        userName: user.name,
-        userRole: user.role,
-        action: 'LOGOUT',
-        resource: 'Auth',
-        status: 'SUCCESS',
-        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
-        userAgent: req.headers['user-agent'] || null,
-        details: { message: 'User logged out successfully' },
-      });
+    let matchedCurrent = false;
+    const mapped = list.map((s: any, idx: number) => {
+      const matchesDevice = Boolean(currentDeviceId && s.deviceIdentifier && s.deviceIdentifier === currentDeviceId);
+      const isCurrent = (!matchedCurrent && matchesDevice) || (!currentDeviceId && !currentRefreshToken && idx === 0);
+      if (isCurrent) matchedCurrent = true;
+      return {
+        ...s,
+        isCurrent,
+      };
+    });
+
+    if (!matchedCurrent && mapped.length > 0) {
+      mapped[0].isCurrent = true;
     }
 
-    res.clearCookie('token');
-    res.clearCookie('refreshToken');
-    return res.json({ success: true, message: 'Logged out successfully.' });
+    return res.json(mapped);
   } catch (err: any) {
-    return res.json({ success: true, message: 'Logged out.' });
+    console.error('[GET SESSIONS ERROR]', err);
+    return res.status(500).json({ error: 'Failed to load active sessions.' });
   }
 });
 
-// 15. POST /api/auth/logout-all
+// 13b. DELETE /api/auth/sessions/:id — Revoke specific session
+router.delete('/sessions/:id', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    if (id === 'current-browser-session') {
+      return res.status(400).json({ error: 'Use sign out to end your current session.' });
+    }
+
+    const { data: sessionRow } = await supabaseAdmin
+      .from('Session')
+      .select('id, userId')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!sessionRow) {
+      return res.status(404).json({ error: 'Session not found.' });
+    }
+    if (sessionRow.userId !== req.user!.id) {
+      return res.status(403).json({ error: 'Access denied: Cannot revoke another user session.' });
+    }
+
+    await supabaseAdmin.from('Session').delete().eq('id', id).eq('userId', req.user!.id);
+    await broadcastServerChange('session', 'DELETE', id, { userId: req.user!.id });
+
+    await logAudit({
+      userId: req.user!.id,
+      userEmail: req.user!.email,
+      userName: req.user!.name,
+      userRole: req.user!.role,
+      action: 'SESSION_REVOKED',
+      resource: 'Session',
+      resourceId: id,
+      status: 'SUCCESS',
+      details: { revokedSessionId: id },
+    });
+
+    return res.json({ success: true, message: 'Session revoked successfully.' });
+  } catch (err: any) {
+    console.error('[REVOKE SESSION ERROR]', err);
+    return res.status(500).json({ error: 'Failed to revoke session.' });
+  }
+});
+
+// 13c. DELETE /api/auth/sessions-revoke-other — Revoke all other device sessions
+router.delete('/sessions-revoke-other', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    const currentDeviceId = (req.headers['x-device-identifier'] as string) || null;
+    const { data: sessions } = await supabaseAdmin
+      .from('Session')
+      .select('id, deviceIdentifier, lastActiveAt')
+      .eq('userId', req.user!.id)
+      .order('lastActiveAt', { ascending: false });
+
+    const list = Array.isArray(sessions) ? sessions : [];
+    const keepSession =
+      (currentDeviceId && list.find((s) => s.deviceIdentifier === currentDeviceId)) || list[0];
+
+    const idsToDelete = list.filter((s) => !keepSession || s.id !== keepSession.id).map((s) => s.id);
+    if (idsToDelete.length > 0) {
+      await supabaseAdmin.from('Session').delete().in('id', idsToDelete);
+      await broadcastServerChange('session', 'DELETE', 'other-sessions', { userId: req.user!.id });
+    }
+
+    await logAudit({
+      userId: req.user!.id,
+      userEmail: req.user!.email,
+      userName: req.user!.name,
+      userRole: req.user!.role,
+      action: 'OTHER_SESSIONS_REVOKED',
+      resource: 'Session',
+      status: 'SUCCESS',
+      details: { revokedCount: idsToDelete.length },
+    });
+
+    return res.json({ success: true, revokedCount: idsToDelete.length, message: 'Other sessions revoked.' });
+  } catch (err: any) {
+    console.error('[REVOKE OTHER SESSIONS ERROR]', err);
+    return res.status(500).json({ error: 'Failed to revoke other sessions.' });
+  }
+});
+
+// 14. POST /api/auth/logout-all
 router.post('/logout-all', authenticate, async (req: AuthRequest, res: Response) => {
   try {
     if (req.user) {
+      try {
+        await supabaseAdmin.from('Session').delete().eq('userId', req.user.id);
+        await broadcastServerChange('session', 'DELETE', 'all', { userId: req.user.id });
+      } catch (_) {}
+
       await logAudit({
         userId: req.user.id,
         userEmail: req.user.email,
@@ -1280,7 +1757,7 @@ router.post('/logout-all', authenticate, async (req: AuthRequest, res: Response)
         resource: 'Auth',
         status: 'SUCCESS',
         ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
-        userAgent: req.headers['user-agent'] || null,
+        userAgent: (req.headers['user-agent'] as string) || null,
         details: { message: 'User terminated sessions on all devices' },
       });
     }

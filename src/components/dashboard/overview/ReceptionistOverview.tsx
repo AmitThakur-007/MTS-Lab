@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
+import { StatusDistributionChart } from './StatusDistributionChart';
 import { ReadyForPickupWidget } from './ReadyForPickupWidget';
 import { RecentRepairsWidget } from './RecentRepairsWidget';
 import { Button } from '@/components/ui/button';
@@ -89,7 +90,7 @@ export const ReceptionistOverview: React.FC<ReceptionistOverviewProps> = ({ data
           subtitle={`${data.courierSummary.courierPendingCount} parcels in transit`}
           icon={Truck}
           colorScheme="teal"
-          onClick={() => navigate('/dashboard/couriers')}
+          onClick={() => navigate('/dashboard/courier')}
         />
 
         <OverviewStatCard
@@ -98,12 +99,15 @@ export const ReceptionistOverview: React.FC<ReceptionistOverviewProps> = ({ data
           subtitle={`${data.warrantySummary.totalWarranties} total registered`}
           icon={BatteryCharging}
           colorScheme="cyan"
-          onClick={() => navigate('/dashboard/battery-warranties')}
+          onClick={() => navigate('/dashboard/battery-warranty')}
         />
       </div>
 
-      {/* 3. Ready For Pickup Handover Queue */}
-      <ReadyForPickupWidget repairs={queues.readyForPickupQueue} />
+      {/* 3. Pipeline Status & Ready For Pickup Handover Queue */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+        <ReadyForPickupWidget repairs={queues.readyForPickupQueue} />
+      </div>
 
       {/* 4. Recent Repair Intake Stream */}
       <RecentRepairsWidget repairs={queues.recentRepairs} />
