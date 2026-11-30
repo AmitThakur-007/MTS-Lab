@@ -249,7 +249,17 @@ export function getPanelWrapperAnchorStyle(
   };
 }
 
-interface MobileViewportState {
+export interface ViewportMetricsInput {
+  innerWidth: number;
+  innerHeight: number;
+  clientHeight?: number;
+  vvHeight?: number | null;
+  vvOffsetTop?: number | null;
+  baselineHeight: number;
+  isInputFocused?: boolean;
+}
+
+export interface MobileViewportState {
   isMobile: boolean;
   isKeyboardOpen: boolean;
   maxHeightPx: number | null;
@@ -262,6 +272,68 @@ const DEFAULT_VIEWPORT_STATE: MobileViewportState = {
   maxHeightPx: null,
   bottomOffsetPx: null,
 };
+
+export function isCompactMobileViewport(innerWidth: number, innerHeight: number): boolean {
+  return innerWidth <= 767 || (innerHeight > 0 && innerHeight <= 500 && innerWidth <= 1024);
+}
+
+/**
+ * Computes mobile keyboard state and safe visible-viewport bounds across:
+ * - iOS Safari (layoutHeight stays tall while visualViewport.height shrinks)
+ * - Android Chrome 108+ resizes-visual (visualViewport.height shrinks & visualViewport.offsetTop may pan)
+ * - Android browsers/WebViews using resizes-content (both window.innerHeight and visualViewport.height shrink)
+ * - Browsers without window.visualViewport support (fallback via baselineHeight drop)
+ */
+export function computeMobileViewportState({
+  innerWidth,
+  innerHeight,
+  clientHeight = 0,
+  vvHeight = null,
+  vvOffsetTop = null,
+  baselineHeight,
+  isInputFocused = false,
+}: ViewportMetricsInput): MobileViewportState {
+  const layoutHeight = Math.max(0, innerHeight || clientHeight || 0);
+  const visibleHeight = vvHeight !== null && vvHeight > 0 ? vvHeight : layoutHeight;
+  const offsetTop = vvOffsetTop !== null && Number.isFinite(vvOffsetTop) ? Math.max(0, vvOffsetTop) : 0;
+  const refBaseline = Math.max(baselineHeight || 0, layoutHeight, visibleHeight);
+
+  const isMobile = isCompactMobileViewport(innerWidth, Math.min(layoutHeight || visibleHeight, visibleHeight || layoutHeight));
+  if (!isMobile || visibleHeight <= 0) {
+    return DEFAULT_VIEWPORT_STATE;
+  }
+
+  const layoutVsVvDiff = Math.max(0, layoutHeight - visibleHeight);
+  const keyboardInset = Math.max(0, layoutHeight - (visibleHeight + offsetTop));
+  const baselineDrop = Math.max(0, refBaseline - visibleHeight);
+  const dropThreshold = isInputFocused ? 95 : 110;
+
+  const isKeyboardOpen =
+    layoutVsVvDiff > dropThreshold ||
+    keyboardInset > dropThreshold ||
+    baselineDrop > dropThreshold;
+
+  if (!isKeyboardOpen) {
+    return {
+      isMobile: true,
+      isKeyboardOpen: false,
+      maxHeightPx: null,
+      bottomOffsetPx: null,
+    };
+  }
+
+  const edgeMargin = visibleHeight < 300 ? 6 : 10;
+  const rawMaxHeight = Math.floor(visibleHeight - edgeMargin * 2);
+  const maxHeightPx = Math.max(120, Math.min(rawMaxHeight, Math.floor(visibleHeight - 8)));
+  const bottomOffsetPx = Math.max(edgeMargin, Math.round(keyboardInset + edgeMargin));
+
+  return {
+    isMobile: true,
+    isKeyboardOpen: true,
+    maxHeightPx,
+    bottomOffsetPx,
+  };
+}
 
 export default function WhatsAppChatWidget() {
   const location = useLocation();
@@ -294,12 +366,75 @@ export default function WhatsAppChatWidget() {
     moved: boolean;
   } | null>(null);
   const suppressNextClickRef = useRef(false);
+  const baselineViewportRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
+  const settleTimersRef = useRef<number[]>([]);
 
   const errorId = useId();
   const positionMenuId = useId();
 
   const charCount = countMessageChars(message);
   const isLeftAligned = position.endsWith('-left');
+
+  const clearSettleTimers = useCallback(() => {
+    for (const timerId of settleTimersRef.current) {
+      window.clearTimeout(timerId);
+    }
+    settleTimersRef.current = [];
+  }, []);
+
+  const syncBaselineViewport = useCallback((isTextareaFocused: boolean) => {
+    if (typeof window === 'undefined') return 0;
+    const width = window.innerWidth || 0;
+    const layoutHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    const vvHeight = window.visualViewport?.height || layoutHeight;
+    const maxObserved = Math.max(layoutHeight, vvHeight);
+
+    const prev = baselineViewportRef.current;
+    if (prev.width === 0 || Math.abs(width - prev.width) > 40) {
+      baselineViewportRef.current = { width, height: maxObserved };
+    } else if (!isTextareaFocused || maxObserved > prev.height) {
+      baselineViewportRef.current = { width, height: Math.max(prev.height, maxObserved) };
+    }
+    return baselineViewportRef.current.height;
+  }, []);
+
+  const updateViewportMetrics = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const isTextareaFocused = document.activeElement === textareaRef.current;
+    const baselineHeight = syncBaselineViewport(isTextareaFocused);
+
+    if (!isOpen) {
+      setViewportState((prev) =>
+        !prev.isMobile && !prev.isKeyboardOpen && prev.maxHeightPx === null && prev.bottomOffsetPx === null
+          ? prev
+          : DEFAULT_VIEWPORT_STATE
+      );
+      return;
+    }
+
+    const vv = window.visualViewport;
+    const next = computeMobileViewportState({
+      innerWidth: window.innerWidth || 0,
+      innerHeight: window.innerHeight || 0,
+      clientHeight: document.documentElement.clientHeight || 0,
+      vvHeight: vv ? vv.height : null,
+      vvOffsetTop: vv ? vv.offsetTop : null,
+      baselineHeight,
+      isInputFocused: isTextareaFocused,
+    });
+
+    setViewportState((prev) => {
+      if (
+        prev.isMobile === next.isMobile &&
+        prev.isKeyboardOpen === next.isKeyboardOpen &&
+        prev.maxHeightPx === next.maxHeightPx &&
+        prev.bottomOffsetPx === next.bottomOffsetPx
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, [isOpen, syncBaselineViewport]);
 
   const focusTextareaAtEnd = useCallback((el: HTMLTextAreaElement | null) => {
     if (!el) return;
@@ -321,12 +456,13 @@ export default function WhatsAppChatWidget() {
       suppressNextClickRef.current = false;
       return;
     }
+    syncBaselineViewport(false);
     flushSync(() => {
       setHasUnreadNotice(false);
       setIsOpen(true);
     });
     focusTextareaAtEnd(textareaRef.current);
-  }, [focusTextareaAtEnd]);
+  }, [focusTextareaAtEnd, syncBaselineViewport]);
 
   const handleCloseWidget = useCallback((restoreFocus = true) => {
     flushSync(() => {
@@ -414,61 +550,38 @@ export default function WhatsAppChatWidget() {
     return () => clearInterval(interval);
   }, []);
 
-  // Track mobile visualViewport for virtual keyboard adaptation (iOS Safari + Android Chrome)
+  // Track mobile visualViewport for virtual keyboard adaptation (iOS Safari + Android browsers)
   useEffect(() => {
-    if (!isOpen || typeof window === 'undefined') {
-      setViewportState(DEFAULT_VIEWPORT_STATE);
-      return;
-    }
-
-    const updateViewportMetrics = () => {
-      const isMobile = window.innerWidth <= 767;
-      if (!isMobile) {
-        setViewportState(DEFAULT_VIEWPORT_STATE);
-        return;
-      }
-
-      const vv = window.visualViewport;
-      const layoutHeight = window.innerHeight || document.documentElement.clientHeight;
-      const vvHeight = vv ? vv.height : layoutHeight;
-      const vvOffsetTop = vv ? vv.offsetTop : 0;
-      const keyboardInset = Math.max(0, layoutHeight - (vvHeight + vvOffsetTop));
-      const isKeyboardOpen = layoutHeight - vvHeight > 110 || keyboardInset > 110;
-
-      if (isKeyboardOpen) {
-        setViewportState({
-          isMobile: true,
-          isKeyboardOpen: true,
-          maxHeightPx: Math.max(200, Math.floor(vvHeight - 16)),
-          bottomOffsetPx: Math.max(8, Math.round(keyboardInset + 8)),
-        });
-      } else {
-        setViewportState({
-          isMobile: true,
-          isKeyboardOpen: false,
-          maxHeightPx: null,
-          bottomOffsetPx: null,
-        });
-      }
-    };
+    if (typeof window === 'undefined') return;
 
     updateViewportMetrics();
 
     const vv = window.visualViewport;
-    window.addEventListener('resize', updateViewportMetrics);
-    if (vv) {
+    const handleOrientationChange = () => {
+      clearSettleTimers();
+      const id = window.setTimeout(() => updateViewportMetrics(), 160);
+      settleTimersRef.current.push(id);
+      updateViewportMetrics();
+    };
+
+    window.addEventListener('resize', updateViewportMetrics, { passive: true });
+    window.addEventListener('orientationchange', handleOrientationChange);
+
+    if (isOpen && vv) {
       vv.addEventListener('resize', updateViewportMetrics);
       vv.addEventListener('scroll', updateViewportMetrics);
     }
 
     return () => {
+      clearSettleTimers();
       window.removeEventListener('resize', updateViewportMetrics);
+      window.removeEventListener('orientationchange', handleOrientationChange);
       if (vv) {
         vv.removeEventListener('resize', updateViewportMetrics);
         vv.removeEventListener('scroll', updateViewportMetrics);
       }
     };
-  }, [isOpen]);
+  }, [isOpen, updateViewportMetrics, clearSettleTimers]);
 
   // Keyboard navigation: Close on Escape key
   useEffect(() => {
@@ -533,13 +646,46 @@ export default function WhatsAppChatWidget() {
     if (validationError) setValidationError(null);
   };
 
+  const scrollTextareaIntoBody = useCallback(() => {
+    if (!bodyRef.current || document.activeElement !== textareaRef.current) return;
+    requestAnimationFrame(() => {
+      if (bodyRef.current && document.activeElement === textareaRef.current) {
+        bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+      }
+    });
+  }, []);
+
   const handleTextareaFocus = () => {
-    if (bodyRef.current) {
-      requestAnimationFrame(() => {
-        if (bodyRef.current) {
-          bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-        }
-      });
+    if (
+      typeof window !== 'undefined' &&
+      isCompactMobileViewport(window.innerWidth, window.innerHeight) &&
+      isPositionMenuOpen
+    ) {
+      setIsPositionMenuOpen(false);
+    }
+
+    updateViewportMetrics();
+    scrollTextareaIntoBody();
+
+    // Android OEM keyboards often animate over 100-450ms after focus before reporting final viewport bounds
+    clearSettleTimers();
+    for (const delay of [100, 260, 450]) {
+      const id = window.setTimeout(() => {
+        updateViewportMetrics();
+        scrollTextareaIntoBody();
+      }, delay);
+      settleTimersRef.current.push(id);
+    }
+  };
+
+  const handleTextareaBlur = () => {
+    clearSettleTimers();
+    updateViewportMetrics();
+    for (const delay of [100, 280]) {
+      const id = window.setTimeout(() => {
+        updateViewportMetrics();
+      }, delay);
+      settleTimersRef.current.push(id);
     }
   };
 
@@ -922,6 +1068,7 @@ export default function WhatsAppChatWidget() {
                       value={message}
                       onChange={handleMessageChange}
                       onFocus={handleTextareaFocus}
+                      onBlur={handleTextareaBlur}
                       placeholder="Type your repair inquiry, phone model, or defect details..."
                       aria-invalid={!!validationError}
                       aria-describedby={validationError ? errorId : undefined}

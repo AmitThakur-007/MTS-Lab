@@ -325,5 +325,131 @@ test('16. Customizable 6-position floating layout, drag-snap, Reset to Default, 
   assert.equal(keyboardStyle.bottom, '290px', 'Lifts panel above mobile keyboard when open');
 });
 
+test('17. Android (resizes-content, resizes-visual, visualViewport panning, landscape, fallback) and iOS keyboard preservation', async () => {
+  const {
+    computeMobileViewportState,
+    isCompactMobileViewport,
+    getPanelWrapperAnchorStyle,
+  } = await import('../src/components/common/WhatsAppChatWidget');
+
+  // A. Android resizes-content (Samsung Internet / MIUI / Vivo / OPPO / WebViews):
+  //    window.innerHeight AND visualViewport.height BOTH shrink from 800 to 430
+  const androidResizesContent = computeMobileViewportState({
+    innerWidth: 390,
+    innerHeight: 430,
+    vvHeight: 430,
+    vvOffsetTop: 0,
+    baselineHeight: 800,
+    isInputFocused: true,
+  });
+  assert.equal(androidResizesContent.isMobile, true);
+  assert.equal(androidResizesContent.isKeyboardOpen, true, 'Detects Android keyboard even when innerHeight shrinks with visualViewport');
+  assert.equal(androidResizesContent.bottomOffsetPx, 10, 'Anchors 10px above shortened visible bottom');
+  assert.ok(androidResizesContent.maxHeightPx !== null && androidResizesContent.maxHeightPx <= 414, 'Clamps maxHeight inside 430px visible viewport');
+
+  // Even if user previously anchored panel at top-right or middle-right, keyboard-open anchors above keyboard
+  const topRightWhileKeyboard = getPanelWrapperAnchorStyle('top-right', androidResizesContent);
+  assert.equal(topRightWhileKeyboard.bottom, '10px');
+  assert.equal(topRightWhileKeyboard.top, undefined);
+
+  // B. Android Chrome 108+ resizes-visual (innerHeight stays 844, visualViewport shrinks to 450)
+  const androidResizesVisual = computeMobileViewportState({
+    innerWidth: 412,
+    innerHeight: 844,
+    vvHeight: 450,
+    vvOffsetTop: 0,
+    baselineHeight: 844,
+    isInputFocused: true,
+  });
+  assert.equal(androidResizesVisual.isKeyboardOpen, true);
+  assert.equal(androidResizesVisual.bottomOffsetPx, 404, 'Lifts panel above 394px keyboard + 10px margin');
+  assert.equal(androidResizesVisual.maxHeightPx, 430, 'Fits panel strictly inside 450px visible area');
+
+  // C. Android Chrome resizes-visual with browser panning (vv.offsetTop = 180)
+  const androidPanned = computeMobileViewportState({
+    innerWidth: 412,
+    innerHeight: 844,
+    vvHeight: 450,
+    vvOffsetTop: 180,
+    baselineHeight: 844,
+    isInputFocused: true,
+  });
+  assert.equal(androidPanned.isKeyboardOpen, true);
+  assert.equal(androidPanned.bottomOffsetPx, 224, 'Accounts for vvOffsetTop so panel bottom stays 10px above visible bottom');
+  assert.equal(androidPanned.maxHeightPx, 430, 'Panel top stays inside visualViewport even after browser pan');
+
+  // D. Android landscape short screen (e.g. 844x390 rotated, keyboard reduces vvHeight to 200)
+  assert.equal(isCompactMobileViewport(844, 390), true, 'Treats mobile landscape as compact viewport');
+  const androidLandscape = computeMobileViewportState({
+    innerWidth: 844,
+    innerHeight: 390,
+    vvHeight: 200,
+    vvOffsetTop: 0,
+    baselineHeight: 390,
+    isInputFocused: true,
+  });
+  assert.equal(androidLandscape.isKeyboardOpen, true);
+  assert.ok(androidLandscape.maxHeightPx !== null && androidLandscape.maxHeightPx <= 192, 'Never exceeds 200px visible height in landscape');
+  assert.equal(androidLandscape.bottomOffsetPx, 196);
+
+  // E. Missing visualViewport fallback (uses layoutHeight vs baselineHeight)
+  const noVvFallback = computeMobileViewportState({
+    innerWidth: 360,
+    innerHeight: 420,
+    vvHeight: null,
+    vvOffsetTop: null,
+    baselineHeight: 780,
+    isInputFocused: true,
+  });
+  assert.equal(noVvFallback.isKeyboardOpen, true);
+  assert.equal(noVvFallback.bottomOffsetPx, 10);
+  assert.equal(noVvFallback.maxHeightPx, 400);
+
+  // F. iOS Safari preservation (keyboard closed -> null overrides; keyboard open -> lifts above keyboard)
+  const iosClosed = computeMobileViewportState({
+    innerWidth: 390,
+    innerHeight: 844,
+    vvHeight: 844,
+    vvOffsetTop: 0,
+    baselineHeight: 844,
+    isInputFocused: false,
+  });
+  assert.equal(iosClosed.isMobile, true);
+  assert.equal(iosClosed.isKeyboardOpen, false);
+  assert.equal(iosClosed.maxHeightPx, null, 'Preserves CSS compact 55svh/55dvh sizing when keyboard closed');
+
+  const iosOpen = computeMobileViewportState({
+    innerWidth: 390,
+    innerHeight: 844,
+    vvHeight: 500,
+    vvOffsetTop: 0,
+    baselineHeight: 844,
+    isInputFocused: true,
+  });
+  assert.equal(iosOpen.isKeyboardOpen, true);
+  assert.equal(iosOpen.bottomOffsetPx, 354);
+  assert.equal(iosOpen.maxHeightPx, 480);
+
+  // G. Desktop & iPad stay untouched
+  const ipadPortrait = computeMobileViewportState({
+    innerWidth: 768,
+    innerHeight: 1024,
+    vvHeight: 700,
+    vvOffsetTop: 0,
+    baselineHeight: 1024,
+    isInputFocused: true,
+  });
+  assert.equal(ipadPortrait.isMobile, false);
+
+  // H. Greeting bubble & chips are NOT hidden via display:none when keyboard is open
+  const cssContent = fs.readFileSync(path.join(projectRoot, 'src/index.css'), 'utf-8');
+  assert.ok(
+    !cssContent.includes('.mts-wa-panel[data-keyboard-open="true"] .mts-wa-welcome-row'),
+    'Must not hide greeting/welcome row when keyboard opens; keep scrollable in body'
+  );
+  assert.ok(cssContent.includes('min-height: 0') && cssContent.includes('overflow-y: auto'), 'Enforces internal flex vertical scroll');
+});
+
+
 
 
