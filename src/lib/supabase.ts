@@ -122,13 +122,43 @@ export function sanitizeRepairForSupabase(repair: any) {
 /**
  * Broadcast an entity update or sync to Supabase Realtime Channel
  */
-let sharedBroadcastChannel: any = null;
+let sharedBroadcastChannel: ReturnType<SupabaseClient['channel']> | null = null;
 
 function getSharedBroadcastChannel() {
   if (!sharedBroadcastChannel && supabase) {
     sharedBroadcastChannel = supabase.channel('mts_app_db_changes');
   }
   return sharedBroadcastChannel;
+}
+
+async function broadcastClientChannelEvent(
+  event: string,
+  payload: Record<string, unknown>
+): Promise<void> {
+  const channel = getSharedBroadcastChannel();
+  if (!channel) return;
+
+  // Use WebSocket delivery only when socket is actively connected AND channel is joined;
+  // otherwise use explicit REST httpSend() so we never trigger the deprecated send() fallback.
+  const canUseWebSocket = Boolean(
+    supabase?.realtime?.isConnected() && channel.state === 'joined'
+  );
+
+  if (canUseWebSocket) {
+    const status = await channel.send({
+      type: 'broadcast',
+      event,
+      payload,
+    });
+    if (status === 'ok') {
+      return;
+    }
+  }
+
+  const result = await channel.httpSend(event, payload, { timeout: 5000 });
+  if ('error' in result) {
+    console.warn(`[SUPABASE REALTIME] httpSend failed for ${event}:`, result.error);
+  }
 }
 
 export async function syncRepairToSupabase(repair: any) {
@@ -148,23 +178,13 @@ export async function syncRepairToSupabase(repair: any) {
         })
       );
     }
-    const channel = getSharedBroadcastChannel();
-    if (channel && channel.state !== 'joined') {
-      await channel.subscribe();
-    }
-    if (channel) {
-      await channel.send({
-        type: 'broadcast',
-        event: 'repair_sync',
-        payload: {
-          entity: 'repair',
-          action: 'UPDATE',
-          id: String(repair.id),
-          data: sanitized,
-          ...sanitized
-        }
-      });
-    }
+    await broadcastClientChannelEvent('repair_sync', {
+      entity: 'repair',
+      action: 'UPDATE',
+      id: String(repair.id),
+      data: sanitized,
+      ...sanitized
+    });
   } catch (err) {
     console.warn('[SUPABASE REALTIME] Sync repair notice:', err);
   }
@@ -176,17 +196,10 @@ export async function syncRepairToSupabase(repair: any) {
 export async function deleteRepairFromSupabase(repairId: string) {
   if (!repairId) return;
   try {
-    const channel = getSharedBroadcastChannel();
-    if (channel && channel.state !== 'joined') {
-      await channel.subscribe();
-    }
-    if (channel) {
-      await channel.send({
-        type: 'broadcast',
-        event: 'repair_delete',
-        payload: { id: repairId, timestamp: Date.now() }
-      });
-    }
+    await broadcastClientChannelEvent('repair_delete', {
+      id: repairId,
+      timestamp: Date.now()
+    });
   } catch (err) {
     console.warn('[SUPABASE REALTIME] Delete repair notice:', err);
   }
@@ -198,20 +211,12 @@ export async function deleteRepairFromSupabase(repairId: string) {
 export async function syncEntityToSupabase(entityName: string, id: string, data: any) {
   if (!entityName || !id || !data) return;
   try {
-    const channel = getSharedBroadcastChannel();
-    if (channel && channel.state !== 'joined') {
-      await channel.subscribe();
-    }
-    await channel.send({
-      type: 'broadcast',
-      event: `${entityName.toLowerCase()}_sync`,
-      payload: {
-        ...data,
-        entity: entityName.toLowerCase(),
-        id: String(id),
-        updatedAt: data.updatedAt ? new Date(data.updatedAt).toISOString() : new Date().toISOString(),
-        lastSyncTimestamp: Date.now()
-      }
+    await broadcastClientChannelEvent(`${entityName.toLowerCase()}_sync`, {
+      ...data,
+      entity: entityName.toLowerCase(),
+      id: String(id),
+      updatedAt: data.updatedAt ? new Date(data.updatedAt).toISOString() : new Date().toISOString(),
+      lastSyncTimestamp: Date.now()
     });
   } catch (err) {
     console.warn(`[SUPABASE REALTIME] Sync ${entityName} notice:`, err);
@@ -224,14 +229,10 @@ export async function syncEntityToSupabase(entityName: string, id: string, data:
 export async function deleteEntityFromSupabase(entityName: string, id: string) {
   if (!entityName || !id) return;
   try {
-    const channel = supabase.channel('mts_app_db_changes');
-    if (channel.state !== 'joined') {
-      await channel.subscribe();
-    }
-    await channel.send({
-      type: 'broadcast',
-      event: `${entityName.toLowerCase()}_delete`,
-      payload: { entity: entityName.toLowerCase(), id: String(id), timestamp: Date.now() }
+    await broadcastClientChannelEvent(`${entityName.toLowerCase()}_delete`, {
+      entity: entityName.toLowerCase(),
+      id: String(id),
+      timestamp: Date.now()
     });
   } catch (err) {
     console.warn(`[SUPABASE REALTIME] Delete ${entityName} notice:`, err);

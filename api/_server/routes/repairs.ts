@@ -844,9 +844,9 @@ router.post('/bulk-delete', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), a
     }
 
     // Broadcast realtime event for each deleted record to synchronize all open role dashboards
-    for (const delId of ids) {
-      await broadcastServerChange('Repair', 'DELETE', delId);
-    }
+    await Promise.allSettled(
+      ids.map((delId) => broadcastServerChange('Repair', 'DELETE', delId))
+    );
 
     await logAuditFromRequest(req, {
       action: 'BULK_DELETE_REPAIRS',

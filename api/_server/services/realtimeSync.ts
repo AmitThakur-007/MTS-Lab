@@ -1,5 +1,6 @@
 // api/_server/services/realtimeSync.ts
-import { Response } from 'express';
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import type { Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 
 export interface RealtimeServerEvent {
@@ -10,30 +11,13 @@ export interface RealtimeServerEvent {
   timestamp: number;
 }
 
+const REALTIME_CHANNEL_NAME = 'mts_app_db_changes';
+const REALTIME_EVENT_NAME = 'db_event';
+const HTTP_SEND_TIMEOUT_MS = 5000;
 const MAX_EVENT_BUFFER = 200;
 const recentEventsBuffer: RealtimeServerEvent[] = [];
 
-let serverBroadcastChannel: any = null;
-let isChannelSubscribing = false;
-
-function getOrCreateServerChannel() {
-  if (!serverBroadcastChannel && supabaseAdmin) {
-    try {
-      serverBroadcastChannel = supabaseAdmin.channel('mts_app_db_changes');
-      if (serverBroadcastChannel && !isChannelSubscribing) {
-        isChannelSubscribing = true;
-        serverBroadcastChannel.subscribe((status: string) => {
-          if (status === 'SUBSCRIBED') {
-            console.log('[SERVER REALTIME] Connected to broadcast channel mts_app_db_changes');
-          }
-        });
-      }
-    } catch (e) {
-      console.warn('[SERVER REALTIME] Error initializing channel:', e);
-    }
-  }
-  return serverBroadcastChannel;
-}
+let activeBroadcastCount = 0;
 
 /**
  * Register an active SSE client connection (no-op in serverless environment to prevent memory leaks)
@@ -53,9 +37,15 @@ export function getRecentEvents(sinceTimestamp: number = 0): RealtimeServerEvent
 }
 
 /**
- * Broadcast change to Supabase realtime channel and append to in-memory recovery buffer
+ * Broadcast change to Supabase Realtime channel via explicit REST httpSend()
+ * and append synchronously to the in-memory recovery buffer.
  */
-export async function broadcastServerChange(entityName: string, action: 'CREATE' | 'UPDATE' | 'DELETE', id: string, data?: any) {
+export async function broadcastServerChange(
+  entityName: string,
+  action: 'CREATE' | 'UPDATE' | 'DELETE',
+  id: string,
+  data?: any
+): Promise<void> {
   const entityLower = entityName.toLowerCase();
   const payload: RealtimeServerEvent = {
     entity: entityLower,
@@ -65,24 +55,46 @@ export async function broadcastServerChange(entityName: string, action: 'CREATE'
     timestamp: Date.now(),
   };
 
-  // Add to in-memory sliding buffer for offline/reconnect catching up
+  // Add to in-memory sliding buffer synchronously for offline/reconnect catching up
   recentEventsBuffer.push(payload);
   if (recentEventsBuffer.length > MAX_EVENT_BUFFER) {
     recentEventsBuffer.shift();
   }
 
-  // Broadcast to Supabase Realtime channel
+  if (!supabaseAdmin) {
+    return;
+  }
+
+  let channel: RealtimeChannel | null = null;
+  activeBroadcastCount += 1;
+
   try {
-    const channel = getOrCreateServerChannel();
-    if (channel) {
-      await channel.send({
-        type: 'broadcast',
-        event: 'db_event',
-        payload,
-      });
+    channel = supabaseAdmin.channel(REALTIME_CHANNEL_NAME);
+    const result = await channel.httpSend(REALTIME_EVENT_NAME, payload, {
+      timeout: HTTP_SEND_TIMEOUT_MS,
+    });
+
+    if ('error' in result) {
+      console.warn(
+        `[SERVER REALTIME] Explicit httpSend did not confirm delivery for ${entityLower}:${action}`,
+        { id: payload.id, status: result.status, error: result.error }
+      );
     }
   } catch (err) {
-    // Non-fatal if Supabase channel is disconnected
+    // Non-fatal: Realtime notifications must never fail or corrupt primary database writes
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(
+      `[SERVER REALTIME] Explicit httpSend failed for ${entityLower}:${action}:`,
+      message
+    );
+  } finally {
+    activeBroadcastCount = Math.max(0, activeBroadcastCount - 1);
+    if (channel && activeBroadcastCount === 0) {
+      await supabaseAdmin.removeChannel(channel).catch((cleanupErr) => {
+        const message = cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr);
+        console.warn('[SERVER REALTIME] Channel cleanup notice:', message);
+      });
+    }
   }
 }
 
