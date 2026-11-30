@@ -38,9 +38,9 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ data }) => {
   const totalWeekIntake = data.charts.intakeTrends.reduce((sum, item) => sum + item.count, 0);
 
   return (
-    <div className="space-y-6" id="admin-overview-layout">
+    <div className="space-y-6 min-w-0" id="admin-overview-layout">
       {/* 1. Primary Operational KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <OverviewStatCard
           title="Active Repairs"
           value={sys.activeRepairs}
@@ -82,7 +82,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ data }) => {
       </div>
 
       {/* 2. Secondary Operations Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <OverviewStatCard
           title="Ready For Handover"
           value={sys.readyForPickupRepairs}

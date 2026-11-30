@@ -67,18 +67,18 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
   ];
 
   return (
-    <div id="security-metrics-summary-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+    <div id="security-metrics-summary-grid" className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 min-w-0">
       {cards.map((card) => {
         const Icon = card.icon;
         return (
           <Card 
             key={card.id} 
             id={card.id} 
-            className={`shadow-xs border border-slate-200/80 bg-white transition-all duration-200 hover:shadow-md ${card.borderAccent}`}
+            className={`shadow-xs border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 transition-all duration-200 hover:shadow-md min-w-0 ${card.borderAccent}`}
           >
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">
+            <CardContent className="p-4 min-w-0">
+              <div className="flex items-start justify-between gap-2 min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 break-words leading-snug min-w-0 flex-1">
                   {card.title}
                 </p>
                 <div className={`p-2 rounded-lg shrink-0 ${card.iconBg} relative`}>
@@ -92,17 +92,17 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
                 </div>
               </div>
 
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-2xl font-bold tracking-tight text-slate-900">
+              <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                   {loading ? '—' : card.value}
                 </span>
                 {card.liveBeacon && stats.activeStaffNow > 0 && (
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-emerald-100 text-emerald-800">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
                     Live
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 mt-1 line-clamp-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 break-words leading-snug">
                 {card.description}
               </p>
             </CardContent>

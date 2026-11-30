@@ -49,12 +49,12 @@ export const TechnicianHeader: React.FC<TechnicianHeaderProps> = ({
   }, []);
 
   return (
-    <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white dark:bg-slate-900 p-5 sm:p-6 md:p-7 rounded-[24px] sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm transition-colors">
-      <div className="space-y-1.5 max-w-2xl min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
-            <Wrench className="h-6 w-6 sm:h-7 sm:w-7 text-indigo-600 dark:text-indigo-400 shrink-0" />
-            <span className="truncate">{title}</span>
+    <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 md:p-7 rounded-[24px] sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm transition-colors w-full min-w-0">
+      <div className="space-y-1.5 max-w-2xl w-full min-w-0 lg:flex-1">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h1 className="text-lg sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-start sm:items-center gap-2.5 min-w-0">
+            <Wrench className="h-5 w-5 sm:h-7 sm:w-7 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5 sm:mt-0" />
+            <span className="whitespace-normal break-words leading-tight">{title}</span>
           </h1>
           <Badge
             variant="outline"
@@ -64,13 +64,13 @@ export const TechnicianHeader: React.FC<TechnicianHeaderProps> = ({
             {badgeText}
           </Badge>
         </div>
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium break-words leading-relaxed">
           Welcome back, <strong className="text-slate-900 dark:text-white font-extrabold">{user?.name || 'Abishek thakur'}</strong> • {subtitle || 'MTS Lab precision repair operations & quality control bench.'}
         </p>
       </div>
 
       {/* Right controls: Nepal Time Indicator + Refresh + Custom Actions */}
-      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0 self-stretch sm:self-auto justify-end">
+      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0 justify-start lg:justify-end">
         {/* NPT Time Indicator */}
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 text-xs shadow-2xs">
           <Clock className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />

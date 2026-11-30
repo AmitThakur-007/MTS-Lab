@@ -25,9 +25,9 @@ export const AccountantOverview: React.FC<AccountantOverviewProps> = ({ data }) 
   const queues = data.queues;
 
   return (
-    <div className="space-y-6" id="accountant-overview-layout">
+    <div className="space-y-6 min-w-0" id="accountant-overview-layout">
       {/* 1. Financial Revenue KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <OverviewStatCard
           title="Today's Revenue"
           value={`NPR ${today.todayRevenue.toLocaleString()}`}
@@ -68,7 +68,7 @@ export const AccountantOverview: React.FC<AccountantOverviewProps> = ({ data }) 
       </div>
 
       {/* 2. Secondary Breakdown */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <OverviewStatCard
           title="All-Time Revenue"
           value={`NPR ${today.totalRevenue.toLocaleString()}`}

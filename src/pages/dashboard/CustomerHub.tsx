@@ -557,7 +557,7 @@ export default function CustomerHub() {
       </div>
 
       {/* Overview Statistics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
         {/* Card 1: Total Active Customers */}
         <div
           onClick={() => handleStatClick('ALL')}
@@ -700,7 +700,7 @@ export default function CustomerHub() {
           </div>
 
           {/* District & Status Filters */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap min-w-0">
             <Select
               value={districtFilter}
               onValueChange={val => {
@@ -709,7 +709,7 @@ export default function CustomerHub() {
                 fetchCustomers(searchQuery, val, statusFilter, timeFilter, sortBy, sortOrder, 1, limit);
               }}
             >
-              <SelectTrigger className="w-[140px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
+              <SelectTrigger className="w-full sm:w-[140px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
                 <MapPin className="w-3.5 h-3.5 mr-1 text-slate-400" />
                 <SelectValue placeholder="District" />
               </SelectTrigger>
@@ -729,7 +729,7 @@ export default function CustomerHub() {
                 fetchCustomers(searchQuery, districtFilter, val, timeFilter, sortBy, sortOrder, 1, limit, false, notificationFilter);
               }}
             >
-              <SelectTrigger className="w-[125px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
+              <SelectTrigger className="w-full sm:w-[125px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -748,7 +748,7 @@ export default function CustomerHub() {
                 fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, 1, limit, false, val);
               }}
             >
-              <SelectTrigger className="w-[155px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
+              <SelectTrigger className="w-full sm:w-[155px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
                 <SelectValue placeholder="Notification" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -769,7 +769,7 @@ export default function CustomerHub() {
                 fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, val, sortOrder, 1, limit);
               }}
             >
-              <SelectTrigger className="w-[145px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
+              <SelectTrigger className="w-full sm:w-[145px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
                 <ArrowUpDown className="w-3.5 h-3.5 mr-1 text-slate-400" />
                 <SelectValue placeholder="Sort By" />
               </SelectTrigger>

@@ -350,14 +350,14 @@ export function BatteryWarrantyMetricSkeleton() {
     <div
       role="status"
       aria-label="Loading battery warranty metrics"
-      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4"
+      className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0"
     >
       {Array.from({ length: 6 }).map((_, idx) => (
         <div
           key={idx}
           className={cn(
             'rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#11161f] p-4 flex items-center gap-3 shadow-2xs',
-            idx === 5 && 'col-span-2 sm:col-span-1'
+            idx === 5 && 'min-[380px]:col-span-2 sm:col-span-1'
           )}
         >
           <Skeleton className="w-10 h-10 rounded-xl shrink-0 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />

@@ -158,33 +158,33 @@ export default function SecuritySurveillance() {
   };
 
   return (
-    <div id="security-surveillance-page" className="p-4 sm:p-6 space-y-6 max-w-[1600px] mx-auto">
+    <div id="security-surveillance-page" className="p-2 sm:p-4 lg:p-6 space-y-5 sm:space-y-6 w-full min-w-0 max-w-[1600px] mx-auto">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200/80 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-blue-600 text-white rounded-lg shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs min-w-0">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="p-2 bg-blue-600 text-white rounded-lg shadow-xs shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight break-words leading-snug">
                 Security &amp; Activity Surveillance Center
               </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed break-words">
                 Authoritative staff presence, device restrictions, hardware telemetry, and real-time audit logging.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
           <Button
             id="global-surveillance-refresh-btn"
             variant="outline"
             size="sm"
             onClick={handleManualRefresh}
             disabled={refreshing}
-            className="h-9 text-xs bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
+            className="h-9 text-xs bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 w-full sm:w-auto justify-center"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />
             {refreshing ? 'Syncing...' : 'Sync Live Telemetry'}
@@ -196,12 +196,12 @@ export default function SecuritySurveillance() {
       <SecurityMetricsSummary stats={stats} loading={statsLoading} />
 
       {/* Tabbed Interactive Control Panels */}
-      <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-4">
-        <TabsList className="bg-slate-100/80 p-1 rounded-xl h-auto border border-slate-200/70 grid grid-cols-2 md:grid-cols-4 gap-1">
+      <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-4 min-w-0">
+        <TabsList className="bg-slate-100/80 dark:bg-slate-800/80 p-1 rounded-xl h-auto w-full border border-slate-200/70 dark:border-slate-700 grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-4 gap-1">
           <TabsTrigger
             id="tab-trigger-staff"
             value="staff"
-            className="py-2 px-3 text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-xs rounded-lg flex items-center justify-center gap-2"
+            className="py-2 px-3 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-blue-700 dark:data-[state=active]:text-blue-400 data-[state=active]:shadow-xs rounded-lg flex items-center justify-center gap-2 min-w-0"
           >
             <Users className="w-4 h-4" />
             <span>Active Staff ({staff.filter(s => s.presenceStatus === 'ONLINE').length} Online)</span>
@@ -210,25 +210,25 @@ export default function SecuritySurveillance() {
           <TabsTrigger
             id="tab-trigger-devices"
             value="devices"
-            className="py-2 px-3 text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-xs rounded-lg flex items-center justify-center gap-2"
+            className="py-2 px-3 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-400 data-[state=active]:shadow-xs rounded-lg flex items-center justify-center gap-2 min-w-0"
           >
-            <Laptop className="w-4 h-4" />
-            <span>Device Control ({devices.length})</span>
+            <Laptop className="w-4 h-4 shrink-0" />
+            <span className="truncate">Device Control ({devices.length})</span>
           </TabsTrigger>
 
           <TabsTrigger
             id="tab-trigger-timeline"
             value="timeline"
-            className="py-2 px-3 text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-blue-700 data-[state=active]:shadow-xs rounded-lg flex items-center justify-center gap-2"
+            className="py-2 px-3 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-blue-700 dark:data-[state=active]:text-blue-400 data-[state=active]:shadow-xs rounded-lg flex items-center justify-center gap-2 min-w-0"
           >
-            <Activity className="w-4 h-4" />
-            <span>Activity Timeline</span>
+            <Activity className="w-4 h-4 shrink-0" />
+            <span className="truncate">Activity Timeline</span>
           </TabsTrigger>
 
           <TabsTrigger
             id="tab-trigger-requests"
             value="requests"
-            className="py-2 px-3 text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-xs rounded-lg flex items-center justify-center gap-2 relative"
+            className="py-2 px-3 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400 data-[state=active]:shadow-xs rounded-lg flex items-center justify-center gap-2 relative min-w-0"
           >
             <KeyRound className="w-4 h-4" />
             <span>Access Requests</span>

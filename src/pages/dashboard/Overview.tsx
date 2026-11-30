@@ -67,7 +67,7 @@ export default function Overview() {
 
   if (loading && !data) {
     return (
-      <div className="max-w-7xl mx-auto px-2 sm:px-4 py-4 sm:py-6">
+      <div className="max-w-7xl 2xl:max-w-[1600px] w-full min-w-0 mx-auto px-1 sm:px-4 py-4 sm:py-6">
         <OverviewLoadingSkeleton />
       </div>
     );
@@ -75,7 +75,7 @@ export default function Overview() {
 
   if (error && !data) {
     return (
-      <div className="max-w-7xl mx-auto px-2 sm:px-4 py-4 sm:py-6">
+      <div className="max-w-7xl 2xl:max-w-[1600px] w-full min-w-0 mx-auto px-1 sm:px-4 py-4 sm:py-6">
         <OverviewErrorState error={error} onRetry={() => fetchOverview(true)} />
       </div>
     );
@@ -113,7 +113,7 @@ export default function Overview() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-2 sm:px-4 py-4 sm:py-6 pb-20">
+    <div className="max-w-7xl 2xl:max-w-[1600px] w-full min-w-0 mx-auto px-1 sm:px-4 py-4 sm:py-6 pb-20">
       <OverviewHeader data={data} loading={loading} onRefresh={() => fetchOverview(false)} />
       {renderRoleDashboard()}
     </div>

@@ -93,12 +93,12 @@ export const OverviewStatCard: React.FC<OverviewStatCardProps> = ({
     <div
       id={id}
       onClick={onClick}
-      className={`relative bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 rounded-xl p-4 sm:p-5 transition-all duration-150 ${
+      className={`relative min-w-0 bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 rounded-xl p-4 sm:p-5 transition-all duration-150 ${
         onClick ? `cursor-pointer hover:shadow-xs ${styles.borderHover}` : ''
       }`}
     >
-      <div className="flex items-start justify-between gap-3 mb-2.5">
-        <span className="text-xs sm:text-sm font-medium text-gray-500 dark:text-gray-400 leading-tight">
+      <div className="flex items-start justify-between gap-3 mb-2.5 min-w-0">
+        <span className="text-xs sm:text-sm font-medium text-gray-500 dark:text-gray-400 leading-tight break-words min-w-0">
           {title}
         </span>
         <div className={`p-2 rounded-lg shrink-0 ${styles.iconBg}`}>
@@ -106,13 +106,13 @@ export const OverviewStatCard: React.FC<OverviewStatCardProps> = ({
         </div>
       </div>
 
-      <div className="flex items-baseline justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white truncate">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 min-w-0">
+        <div className="min-w-0 flex-1">
+          <div className="text-lg sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white break-words leading-snug">
             {isLoading ? <div className="h-7 w-16 bg-gray-200 dark:bg-gray-800 animate-pulse rounded-md" /> : value}
           </div>
           {subtitle && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-snug break-words">
               {subtitle}
             </p>
           )}

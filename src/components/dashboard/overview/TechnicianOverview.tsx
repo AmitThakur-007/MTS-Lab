@@ -65,9 +65,9 @@ export const TechnicianOverview: React.FC<TechnicianOverviewProps> = ({ data }) 
   };
 
   return (
-    <div className="space-y-6" id="technician-overview-layout">
+    <div className="space-y-6 min-w-0" id="technician-overview-layout">
       {/* 1. Technician Workbench KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <OverviewStatCard
           title="My Active Bench"
           value={tech.assignedToMeTotal}
@@ -186,7 +186,7 @@ export const TechnicianOverview: React.FC<TechnicianOverviewProps> = ({ data }) 
                     {getPriorityBadge(repair.priority)}
                     {getStatusBadge(repair.status)}
                   </div>
-                  <div className="text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                  <div className="text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100 break-words">
                     {repair.deviceBrand} {repair.deviceModel}
                     <span className="text-gray-400 dark:text-gray-500 font-normal ml-1.5">
                       — {repair.customerName}

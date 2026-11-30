@@ -849,10 +849,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       <main className="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-950 md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:shadow-md md:border border-slate-200/70 dark:border-slate-800/80 overflow-hidden relative transition-colors">
         
         {/* Clean, Responsive Shared Dashboard Header */}
-        <header className="h-16 sm:h-[70px] pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between md:justify-end px-3 sm:px-5 lg:px-7 shrink-0 z-20 gap-2 sm:gap-4 transition-colors">
+        <header className="pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
+          <div className="h-16 sm:h-[70px] flex items-center justify-between md:justify-end px-3 sm:px-5 lg:px-7 gap-2 sm:gap-4 w-full min-w-0">
           
           {/* Left (Mobile Only): Drawer Trigger + Mobile Brand */}
-          <div className="flex md:hidden items-center min-w-0 gap-2 sm:gap-3 shrink-0">
+          <div className="flex md:hidden items-center min-w-0 gap-2 sm:gap-3">
             <Button 
               variant="ghost" 
               size="icon" 
@@ -864,21 +865,21 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </Button>
             
             {/* Mobile Header Brand */}
-            <NavLink to="/dashboard" className="flex items-center gap-2 font-black text-slate-900 dark:text-white tracking-tight text-sm select-none shrink-0">
+            <NavLink to="/dashboard" className="flex items-center gap-2 font-black text-slate-900 dark:text-white tracking-tight text-sm select-none min-w-0">
               <BrandLogo
                 variant="icon"
                 size="xs"
                 linkTo={null}
-                imgClassName="w-7 h-7 drop-shadow-sm"
+                imgClassName="w-7 h-7 drop-shadow-sm shrink-0"
               />
-              <span className="hidden min-[360px]:inline font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">
+              <span className="hidden min-[360px]:inline font-extrabold text-sm tracking-tight text-slate-900 dark:text-white truncate">
                 MTS<span className="text-indigo-600 dark:text-indigo-400 font-bold ml-0.5">Lab</span>
               </span>
             </NavLink>
           </div>
 
           {/* Right: Quick Search + Help + Festival Indicator + Theme Selector + Notifications + User Account */}
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 min-w-0">
             {/* Quick Command Palette Trigger (Cmd+K) */}
             <button
               onClick={() => setIsCommandPaletteOpen(true)}
@@ -1267,6 +1268,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </DropdownMenu>
 
           </div>
+          </div>
         </header>
 
         {/* Viewport Content Area */}
@@ -1274,7 +1276,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           "flex-1 overflow-y-auto p-3 sm:p-5 min-w-0 w-full transition-all",
           isCollapsed ? "lg:p-7 xl:p-8" : "lg:p-5 xl:p-6"
         )}>
-          <div className="max-w-7xl mx-auto w-full min-w-0">
+          <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto w-full min-w-0">
             <FestivalDecorations />
             {children}
           </div>

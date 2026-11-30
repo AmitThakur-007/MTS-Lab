@@ -29,9 +29,9 @@ export const ReceptionistOverview: React.FC<ReceptionistOverviewProps> = ({ data
   const queues = data.queues;
 
   return (
-    <div className="space-y-6" id="receptionist-overview-layout">
+    <div className="space-y-6 min-w-0" id="receptionist-overview-layout">
       {/* 1. Front-Desk KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <OverviewStatCard
           title="Today's Intake"
           value={`+${today.todayNewRepairs}`}
@@ -73,7 +73,7 @@ export const ReceptionistOverview: React.FC<ReceptionistOverviewProps> = ({ data
       </div>
 
       {/* 2. Secondary Operations Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <OverviewStatCard
           title="Total Customers"
           value={sys.totalCustomers.toLocaleString()}

@@ -946,22 +946,22 @@ export default function Repairs() {
   };
 
   return (
-    <div className="space-y-6 pb-28">
+    <div className="space-y-6 pb-28 min-w-0 w-full">
       {/* Top Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">Repair Management</h1>
-            <Badge variant="outline" className="font-semibold text-xs border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 break-words">Repair Management</h1>
+            <Badge variant="outline" className="font-semibold text-xs border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
               {user?.role?.replace(/_/g, ' ')}
             </Badge>
           </div>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+          <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-1 leading-relaxed break-words">
             Real-time multi-brand repair records, instant assignment, status transitions, and payments.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
           <DashboardRefreshButton
             onRefresh={fetchData}
             size="default"
@@ -1029,7 +1029,7 @@ export default function Repairs() {
       </div>
 
       {/* 1. Dashboard Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 min-w-0">
         {/* Total Repairs */}
         <Card
           onClick={() => setActiveStatusTab('ALL')}

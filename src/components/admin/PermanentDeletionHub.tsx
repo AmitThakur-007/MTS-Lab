@@ -483,16 +483,16 @@ export default function PermanentDeletionHub() {
           )}
 
           {/* Repairs Table */}
-          <Card className="rounded-2xl border border-slate-200 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="bg-slate-900 text-white px-6 py-4 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-extrabold text-white flex items-center gap-2">
+          <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden min-w-0">
+            <CardHeader className="bg-slate-900 text-white px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
+                <CardTitle className="text-base font-extrabold text-white flex flex-wrap items-center gap-2">
                   <span>Repair Database Records</span>
-                  <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs font-semibold">
+                  <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs font-semibold shrink-0">
                     {filteredRepairs.length} Matches
                   </Badge>
                 </CardTitle>
-                <CardDescription className="text-slate-400 text-xs mt-0.5">
+                <CardDescription className="text-slate-400 text-xs mt-0.5 leading-relaxed break-words">
                   Permanent deletion requires Super Admin auth and confirmation dialog (No 2FA required).
                 </CardDescription>
               </div>
@@ -707,19 +707,19 @@ export default function PermanentDeletionHub() {
           )}
 
           {/* Warranties Table */}
-          <Card className="rounded-2xl border border-slate-200 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="bg-slate-900 text-white px-6 py-4 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-extrabold text-white flex items-center gap-2">
+          <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden min-w-0">
+            <CardHeader className="bg-slate-900 text-white px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
+                <CardTitle className="text-base font-extrabold text-white flex flex-wrap items-center gap-2">
                   <span>Battery Warranty Hub Records</span>
-                  <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs font-semibold">
+                  <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs font-semibold shrink-0">
                     {filteredWarranties.length} Matches
                   </Badge>
-                  <Badge className="bg-rose-600/30 text-rose-300 border-rose-500/40 text-[10px] font-bold">
+                  <Badge className="bg-rose-600/30 text-rose-300 border-rose-500/40 text-[10px] font-bold shrink-0">
                     EMAIL 2FA MANDATORY
                   </Badge>
                 </CardTitle>
-                <CardDescription className="text-slate-400 text-xs mt-0.5">
+                <CardDescription className="text-slate-400 text-xs mt-0.5 leading-relaxed break-words">
                   Permanent deletion strictly requires 2FA Email verification code before purge.
                 </CardDescription>
               </div>

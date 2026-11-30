@@ -306,24 +306,24 @@ export default function TechnicianManager() {
   }
 
   return (
-    <div ref={containerRef} className="@container w-full max-w-full min-w-0 space-y-6 pb-12 overflow-x-hidden">
+    <div ref={containerRef} className="@container w-full max-w-full min-w-0 space-y-6 pb-12 overflow-x-clip">
       {/* Top Main Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-border/80 pb-4 min-w-0">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 w-full sm:flex-1">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20 shrink-0 mt-0.5 sm:mt-0">
               <UserCog className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground truncate">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground whitespace-normal break-words leading-tight">
                   Technician Manager
                 </h1>
                 <Badge variant="secondary" className="text-xs font-normal shrink-0">
                   Control Center
                 </Badge>
               </div>
-              <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 line-clamp-2 sm:line-clamp-1">
+              <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed break-words">
                 Centralized technician workloads, repair transfers, active queues, and workorder priority management.
               </p>
             </div>

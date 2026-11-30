@@ -155,37 +155,37 @@ export const RecordDamageDialog: React.FC<Props> = ({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent 
         id="record-damage-dialog"
-        className="w-[calc(100vw-1.5rem)] sm:w-full max-w-2xl rounded-3xl p-0 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900 max-h-[90vh] flex flex-col"
+        className="w-[calc(100vw-1rem)] sm:w-full max-w-2xl rounded-3xl p-0 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900 max-h-[90dvh] flex flex-col"
       >
-        <DialogHeader className="p-4 sm:p-6 pb-4 bg-slate-900 text-white shrink-0">
-          <div className="flex items-center gap-3">
+        <DialogHeader className="p-4 sm:p-6 pr-10 pb-4 bg-slate-900 text-white shrink-0">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-rose-600/30 border border-rose-400/30 text-rose-400 flex items-center justify-center shrink-0">
               <FileWarning className="h-5 w-5" />
             </div>
-            <div className="min-w-0">
-              <DialogTitle className="text-lg sm:text-xl font-black text-white truncate">
+            <div className="min-w-0 flex-1 text-left">
+              <DialogTitle className="text-base sm:text-xl font-black text-white whitespace-normal break-words leading-snug">
                 Record Repair-Related Damage
               </DialogTitle>
-              <DialogDescription className="font-medium text-slate-400 text-xs mt-0.5 truncate">
+              <DialogDescription className="font-medium text-slate-400 text-xs mt-0.5 whitespace-normal break-words leading-relaxed">
                 Document component or device damage incident occurring during repair
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
             {/* Staff Selector */}
             <div className="space-y-1.5 min-w-0">
-              <Label className="text-xs font-bold text-slate-700">Staff Member *</Label>
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Staff Member *</Label>
               <Select value={formData.staffId} onValueChange={v => setFormData({ ...formData, staffId: v })}>
-                <SelectTrigger className="h-11 rounded-xl border-slate-200 bg-slate-50 text-xs font-bold">
+                <SelectTrigger className="h-11 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold dark:text-white">
                   <SelectValue placeholder="Select Technician / Receptionist / Staff" />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl shadow-xl max-h-64">
                   {staffList.map(s => (
                     <SelectItem key={s.id} value={s.id} className="text-xs py-2">
-                      <div className="font-bold text-slate-900">{s.name}</div>
+                      <div className="font-bold text-slate-900 dark:text-white">{s.name}</div>
                       <div className="text-[10px] text-slate-400">{s.role?.replace(/_/g, ' ')} • {s.email}</div>
                     </SelectItem>
                   ))}
@@ -196,9 +196,9 @@ export const RecordDamageDialog: React.FC<Props> = ({
             {/* Repair Job Live Link (Optional) */}
             <div className="space-y-1.5 relative min-w-0">
               <div className="flex items-center justify-between flex-wrap gap-1">
-                <Label className="text-xs font-bold text-slate-700">Associated Repair Job (Optional)</Label>
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Associated Repair Job (Optional)</Label>
                 {formData.repairNumber && (
-                  <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                     <Check className="h-3 w-3" /> Linked to #{formData.repairNumber}
                   </span>
                 )}
@@ -396,18 +396,18 @@ export const RecordDamageDialog: React.FC<Props> = ({
             </div>
           </div>
 
-          <DialogFooter className="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+          <DialogFooter className="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
             <Button
               type="button"
               variant="ghost"
               onClick={onClose}
-              className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer h-10 px-4"
+              className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
             >
               Cancel
             </Button>
             <Button 
               type="submit" 
-              className="rounded-xl h-10 sm:h-11 px-5 sm:px-6 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow-md cursor-pointer"
+              className="rounded-xl min-h-[44px] sm:min-h-0 h-10 sm:h-11 px-5 sm:px-6 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow-md cursor-pointer w-full sm:w-auto"
               disabled={submitting}
             >
               {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileWarning className="mr-2 h-4 w-4 text-rose-400" />}

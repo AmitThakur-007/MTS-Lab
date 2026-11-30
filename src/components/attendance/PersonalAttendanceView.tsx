@@ -83,7 +83,7 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
               </span>
             </div>
 
-            <h2 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white truncate">
+            <h2 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white break-words leading-tight">
               Hello, {userName}
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-medium">

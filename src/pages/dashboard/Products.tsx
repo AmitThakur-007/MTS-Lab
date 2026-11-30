@@ -159,28 +159,28 @@ export default function Products() {
   );
 
   return (
-    <div className="space-y-10 pb-32">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-        <div className="space-y-1.5">
-          <h2 className="text-4xl font-extrabold tracking-tight text-slate-900">Product Inventory</h2>
-          <p className="text-slate-500 font-medium text-lg">Manage your high-precision spare parts and accessories.</p>
+    <div className="space-y-6 sm:space-y-10 pb-24 sm:pb-32 min-w-0 w-full">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6 min-w-0">
+        <div className="space-y-1.5 min-w-0">
+          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white break-words">Product Inventory</h2>
+          <p className="text-slate-500 dark:text-slate-400 font-medium text-sm sm:text-lg break-words">Manage your high-precision spare parts and accessories.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <DashboardRefreshButton
             onRefresh={fetchProducts}
             size="default"
             label="Refresh Inventory"
           />
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-            <DialogTrigger render={<Button className="h-14 px-8 rounded-2xl bg-black hover:bg-slate-800 text-white font-bold shadow-xl shadow-black/20" />}>
-              <Plus className="mr-2 h-6 w-6" /> Add New Product
+            <DialogTrigger render={<Button className="h-11 sm:h-14 px-5 sm:px-8 rounded-2xl bg-black hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold shadow-xl shadow-black/20 w-full sm:w-auto" />}>
+              <Plus className="mr-2 h-5 w-5 sm:h-6 sm:w-6" /> Add New Product
             </DialogTrigger>
-          <DialogContent className="max-w-md rounded-[32px] p-8 border-none shadow-2xl">
-            <DialogHeader>
-              <DialogTitle className="text-2xl font-bold">Add Inventory Item</DialogTitle>
+          <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl max-h-[90dvh] overflow-y-auto">
+            <DialogHeader className="pr-8">
+              <DialogTitle className="text-xl sm:text-2xl font-bold">Add Inventory Item</DialogTitle>
               <DialogDescription className="font-medium">Populate your laboratory with new components.</DialogDescription>
             </DialogHeader>
-            <div className="space-y-5 py-4">
+            <div className="space-y-4 sm:space-y-5 py-3 sm:py-4">
               <div className="space-y-2">
                 <label className="text-xs font-black uppercase tracking-widest text-slate-400">Product Name</label>
                 <Input 
@@ -199,7 +199,7 @@ export default function Products() {
                   onChange={e => setNewProduct({...newProduct, description: e.target.value})}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-xs font-black uppercase tracking-widest text-slate-400">Unit Price (Rs.)</label>
                   <Input 
@@ -267,13 +267,13 @@ export default function Products() {
       </div>
 
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-          <DialogContent className="max-w-md rounded-[32px] p-8 border-none shadow-2xl">
-            <DialogHeader>
-              <DialogTitle className="text-2xl font-bold">Edit System Asset</DialogTitle>
+          <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl max-h-[90dvh] flex flex-col">
+            <DialogHeader className="pr-8 shrink-0">
+              <DialogTitle className="text-xl sm:text-2xl font-bold">Edit System Asset</DialogTitle>
               <DialogDescription className="font-medium">Modify the parameters of this component.</DialogDescription>
             </DialogHeader>
             {editingProduct && (
-              <div className="space-y-5 py-4 overflow-y-auto max-h-[60vh] pr-2">
+              <div className="space-y-4 sm:space-y-5 py-3 sm:py-4 overflow-y-auto flex-1 min-h-0 pr-1">
                 <div className="space-y-2">
                   <label className="text-xs font-black uppercase tracking-widest text-slate-400">Product Name</label>
                   <Input 
@@ -290,7 +290,7 @@ export default function Products() {
                     onChange={e => setEditingProduct({...editingProduct, description: e.target.value})}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <label className="text-xs font-black uppercase tracking-widest text-slate-400">Unit Price (Rs.)</label>
                     <Input 
@@ -310,7 +310,7 @@ export default function Products() {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <label className="text-xs font-black uppercase tracking-widest text-slate-400">Category Tag</label>
                     <Input 
@@ -368,19 +368,19 @@ export default function Products() {
         </Dialog>
       </div>
 
-      <Card className="rounded-[40px] border-none shadow-2xl shadow-slate-200/50 overflow-hidden bg-white">
-        <CardContent className="p-10">
-          <div className="relative mb-8 max-w-md">
+      <Card className="rounded-3xl sm:rounded-[40px] border border-slate-200/70 dark:border-slate-800 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden bg-white dark:bg-slate-900 min-w-0">
+        <CardContent className="p-4 sm:p-8 lg:p-10 min-w-0">
+          <div className="relative mb-6 sm:mb-8 max-w-md">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
             <Input 
               placeholder="Search components..." 
-              className="pl-12 h-14 rounded-2xl border-slate-100 bg-slate-50 focus:bg-white transition-all font-medium"
+              className="pl-12 h-12 sm:h-14 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 transition-all font-medium"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
             />
           </div>
 
-          <div className="min-w-0 w-full rounded-[32px] border border-slate-100 dark:border-slate-800 overflow-hidden">
+          <div className="min-w-0 w-full rounded-2xl sm:rounded-[32px] border border-slate-100 dark:border-slate-800 overflow-hidden">
             <Table className="min-w-[780px]">
               <TableHeader className="bg-slate-50/50">
                 <TableRow className="hover:bg-transparent border-slate-100">

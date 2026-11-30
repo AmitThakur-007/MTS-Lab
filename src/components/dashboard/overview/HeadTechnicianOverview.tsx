@@ -32,9 +32,9 @@ export const HeadTechnicianOverview: React.FC<HeadTechnicianOverviewProps> = ({ 
   const queues = data.queues;
 
   return (
-    <div className="space-y-6" id="head-technician-overview-layout">
+    <div className="space-y-6 min-w-0" id="head-technician-overview-layout">
       {/* 1. Technical Hub KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <OverviewStatCard
           title="Active Workshop Repairs"
           value={sys.activeRepairs}

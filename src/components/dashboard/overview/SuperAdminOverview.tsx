@@ -40,9 +40,9 @@ export const SuperAdminOverview: React.FC<SuperAdminOverviewProps> = ({ data }) 
   const totalWeekIntake = data.charts.intakeTrends.reduce((sum, item) => sum + item.count, 0);
 
   return (
-    <div className="space-y-6" id="super-admin-overview-layout">
+    <div className="space-y-6 min-w-0" id="super-admin-overview-layout">
       {/* 1. Primary Operational KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <OverviewStatCard
           id="stat-active-repairs"
           title="Active Repairs"
@@ -89,7 +89,7 @@ export const SuperAdminOverview: React.FC<SuperAdminOverviewProps> = ({ data }) 
       </div>
 
       {/* 2. Secondary Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <OverviewStatCard
           title="Total Customers"
           value={sys.totalCustomers.toLocaleString()}

@@ -36,9 +36,9 @@ export const ManagerOverview: React.FC<ManagerOverviewProps> = ({ data }) => {
   const queues = data.queues;
 
   return (
-    <div className="space-y-6" id="manager-overview-layout">
+    <div className="space-y-6 min-w-0" id="manager-overview-layout">
       {/* 1. Manager KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <OverviewStatCard
           title="Active Repairs"
           value={sys.activeRepairs}

@@ -848,7 +848,7 @@ export default function BatteryWarrantyManagement() {
       {loading && warranties.length === 0 ? (
         <BatteryWarrantyMetricSkeleton />
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0">
           {/* Total Warranties */}
           <button
             type="button"

@@ -248,32 +248,32 @@ export default function RepairRelatedDamage() {
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8 pb-20 max-w-7xl mx-auto px-1 sm:px-2" id="repair-damage-dashboard">
+    <div className="space-y-5 sm:space-y-7 pb-20 w-full min-w-0 max-w-7xl 2xl:max-w-[1600px] mx-auto px-0 sm:px-2 overflow-x-clip" id="repair-damage-dashboard">
       {/* ========================================================================= */}
       {/* 1. HEADER SECTION & ROLE BADGE */}
       {/* ========================================================================= */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 sm:p-6 lg:p-7 rounded-3xl border border-slate-200/70 shadow-xs">
-        <div className="space-y-1.5 min-w-0 flex-1">
-          <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-100 shadow-2xs shrink-0">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 lg:p-7 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs w-full min-w-0">
+        <div className="space-y-1.5 w-full min-w-0 lg:flex-1">
+          <div className="flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-100 dark:border-rose-900/60 shadow-2xs shrink-0">
               <FileWarning className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-slate-900 truncate">
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <h1 className="text-lg sm:text-2xl lg:text-3xl font-black tracking-tight text-slate-900 dark:text-white whitespace-normal break-words leading-tight">
                   {isElevated ? 'Repair-Related Damage Hub' : 'My Repair-Related Damage'}
                 </h1>
                 <Badge variant="outline" className={cn(
                   "text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border shrink-0",
-                  isSuperAdmin ? "bg-purple-50 text-purple-700 border-purple-200" :
-                  isAdmin ? "bg-indigo-50 text-indigo-700 border-indigo-200" :
-                  isManager ? "bg-amber-50 text-amber-700 border-amber-200" :
-                  "bg-slate-100 text-slate-700 border-slate-200"
+                  isSuperAdmin ? "bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800" :
+                  isAdmin ? "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800" :
+                  isManager ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800" :
+                  "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                 )}>
                   {userRole.replace(/_/g, ' ')}
                 </Badge>
               </div>
-              <p className="text-xs sm:text-sm font-medium text-slate-500 truncate mt-0.5">
+              <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 whitespace-normal break-words leading-relaxed mt-1">
                 {isSuperAdmin || isAdmin 
                   ? 'Complete oversight, audit trails, and administrative damage record control' 
                   : isManager 
@@ -284,13 +284,15 @@ export default function RepairRelatedDamage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap w-full md:w-auto shrink-0 justify-start sm:justify-end">
-          <DashboardRefreshButton 
-            onRefresh={async () => {
-              await fetchOverviewStats();
-              await fetchRecords();
-            }} 
-          />
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0 justify-start lg:justify-end">
+          <div className="w-full sm:w-auto [&>button]:w-full sm:[&>button]:w-auto [&>button]:min-h-[44px] sm:[&>button]:min-h-0">
+            <DashboardRefreshButton 
+              onRefresh={async () => {
+                await fetchOverviewStats();
+                await fetchRecords();
+              }} 
+            />
+          </div>
 
           <Button
             type="button"
@@ -298,9 +300,9 @@ export default function RepairRelatedDamage() {
             size="sm"
             onClick={handleExportExcel}
             disabled={exporting || records.length === 0}
-            className="rounded-xl border-slate-200 font-bold text-xs h-10 px-3.5 gap-1.5 hover:bg-slate-50 cursor-pointer shadow-2xs"
+            className="rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 font-bold text-xs min-h-[44px] sm:min-h-0 h-10 px-3.5 gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer shadow-2xs w-full sm:w-auto justify-center"
           >
-            {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 text-slate-600" />}
+            {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />}
             <span>Export</span>
           </Button>
 
@@ -308,9 +310,9 @@ export default function RepairRelatedDamage() {
             <Button
               type="button"
               onClick={() => setIsRecordModalOpen(true)}
-              className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm h-10 sm:h-11 px-4 sm:px-5 gap-2 shadow-md cursor-pointer flex-1 sm:flex-initial"
+              className="col-span-2 sm:col-span-1 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-extrabold text-xs sm:text-sm min-h-[44px] h-11 px-4 sm:px-5 gap-2 shadow-md cursor-pointer w-full sm:w-auto justify-center"
             >
-              <Plus className="h-4 w-4 text-rose-400 shrink-0" />
+              <Plus className="h-4 w-4 text-rose-400 dark:text-rose-200 shrink-0" />
               <span>Record Damage</span>
             </Button>
           )}
@@ -321,11 +323,11 @@ export default function RepairRelatedDamage() {
       {/* ROLE INFORMATIONAL BANNER FOR MANAGERS */}
       {/* ========================================================================= */}
       {isManager && (
-        <div className="p-4 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-start gap-3 text-xs text-amber-900">
-          <Info className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+        <div className="p-4 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200">
+          <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div className="space-y-0.5 min-w-0 flex-1">
             <span className="font-bold">Manager Workspace Policy:</span>
-            <p className="text-amber-800 leading-relaxed font-medium">
+            <p className="text-amber-800 dark:text-amber-300/90 leading-relaxed font-medium break-words">
               You are authorized to log new repair damage incidents and inspect team records. In accordance with MTS strict audit guidelines, modifying or deleting existing records is reserved exclusively for Super Admin and Admin roles.
             </p>
           </div>
@@ -378,19 +380,19 @@ export default function RepairRelatedDamage() {
       {/* 4. RECORDS LIST (GRID OR TABLE VIEW) */}
       {/* ========================================================================= */}
       {loadingRecords ? (
-        <div className="bg-white rounded-3xl border border-slate-200/70 p-12 text-center flex flex-col items-center justify-center gap-3">
-          <Loader2 className="h-8 w-8 text-indigo-600 animate-spin" />
-          <p className="text-xs font-bold text-slate-500">Retrieving repair-related damage records...</p>
+        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-3">
+          <Loader2 className="h-8 w-8 text-indigo-600 dark:text-indigo-400 animate-spin" />
+          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">Retrieving repair-related damage records...</p>
         </div>
       ) : records.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200/70 p-12 text-center flex flex-col items-center justify-center gap-3">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-2xs">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-3">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-100 dark:border-emerald-900/60 shadow-2xs">
             <CheckCircle2 className="h-7 w-7" />
           </div>
-          <h3 className="text-base font-bold text-slate-900">
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
             {isElevated ? 'No Repair-Related Damage Records' : 'Zero Damage Incidents Recorded'}
           </h3>
-          <p className="text-xs text-slate-500 max-w-sm">
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed">
             {isElevated 
               ? 'No component or device damage reports found matching your current filter criteria.'
               : 'You have a clean repair record with no logged damage incidents matching current filters.'}
@@ -399,9 +401,9 @@ export default function RepairRelatedDamage() {
             <Button
               type="button"
               onClick={() => setIsRecordModalOpen(true)}
-              className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs h-9 px-4 mt-2 gap-1.5 shadow-md cursor-pointer"
+              className="rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs min-h-[44px] sm:min-h-0 h-10 px-4 mt-2 gap-1.5 shadow-md cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5 text-rose-400" />
+              <Plus className="h-3.5 w-3.5 text-rose-400 dark:text-rose-200" />
               Record First Incident
             </Button>
           )}

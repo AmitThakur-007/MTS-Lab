@@ -18,7 +18,7 @@ export const OverviewLoadingSkeleton: React.FC = () => {
       </div>
 
       {/* Top Stat Cards Skeleton */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 rounded-xl p-5 shadow-xs">
             <div className="flex justify-between items-start mb-3">

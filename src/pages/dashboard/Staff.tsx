@@ -673,7 +673,7 @@ export function StaffManagementContent() {
         </div>
 
         {/* Metric Counters Skeleton */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 min-w-0">
           <StatCardSkeleton />
           <StatCardSkeleton />
           <StatCardSkeleton />
@@ -715,17 +715,17 @@ export function StaffManagementContent() {
       )}
 
       {/* Top Header & Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-slate-900/10">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm min-w-0">
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
               <Users className="h-5 w-5 text-indigo-400 dark:text-white" />
             </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 break-words">
                 Staff Management
               </h1>
-              <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+              <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 break-words">
                 Manage accounts, assign operational roles, and enforce security policies
               </p>
             </div>
@@ -750,7 +750,7 @@ export function StaffManagementContent() {
       </div>
 
       {/* Metric Counters Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 min-w-0">
         <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
             <Users className="h-5 w-5" />

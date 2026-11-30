@@ -160,8 +160,8 @@ export const DamageFilters: React.FC<Props> = ({
                 className={cn(
                   "rounded-xl text-xs font-bold h-8 sm:h-9 px-2.5 sm:px-3.5 cursor-pointer transition-all",
                   periodTab === tab.id 
-                    ? "bg-slate-900 text-white hover:bg-slate-800 shadow-xs" 
-                    : "text-slate-600 hover:bg-slate-100"
+                    ? "bg-slate-900 text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 shadow-xs" 
+                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 )}
               >
                 {tab.label}
@@ -169,13 +169,13 @@ export const DamageFilters: React.FC<Props> = ({
             ))}
           </div>
 
-          <div className="flex items-center justify-between w-full sm:w-auto gap-3">
-            <div className="text-xs font-bold text-slate-500 whitespace-nowrap">
-              Showing <span className="text-slate-900 font-extrabold">{filteredCount}</span> of {totalRecordsCount} records
+          <div className="flex flex-wrap items-center justify-between w-full sm:w-auto gap-2.5 sm:gap-3">
+            <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              Showing <span className="text-slate-900 dark:text-white font-extrabold">{filteredCount}</span> of {totalRecordsCount} records
             </div>
 
             {/* View Mode Toggle (Grid vs Table) */}
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200/60 shrink-0">
+            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/60 dark:border-slate-700 shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
@@ -184,6 +184,7 @@ export const DamageFilters: React.FC<Props> = ({
                   viewMode === 'grid' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 )}
                 title="Grid View"
+                aria-label="Grid View"
               >
                 <LayoutGrid className="h-4 w-4" />
               </button>
@@ -195,6 +196,7 @@ export const DamageFilters: React.FC<Props> = ({
                   viewMode === 'table' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 )}
                 title="Table View"
+                aria-label="Table View"
               >
                 <List className="h-4 w-4" />
               </button>
@@ -204,9 +206,9 @@ export const DamageFilters: React.FC<Props> = ({
 
         {/* Custom Range Selectors (when CUSTOM is active) */}
         {periodTab === 'CUSTOM' && (
-          <div className="p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-in fade-in duration-200">
+          <div className="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-in fade-in duration-200">
             <div className="space-y-1 min-w-0">
-              <Label className="text-[11px] font-bold text-slate-600 truncate block">Specific Date</Label>
+              <Label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate block">Specific Date</Label>
               <Input 
                 type="date"
                 value={customDate}
@@ -294,7 +296,7 @@ export const DamageFilters: React.FC<Props> = ({
           {isElevated && (
             <div className="min-w-0">
               <Select value={selectedStaffFilter} onValueChange={setSelectedStaffFilter}>
-                <SelectTrigger className="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-bold">
+                <SelectTrigger className="h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
                   <SelectValue placeholder="All Staff Members" />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl shadow-xl max-h-60">
@@ -313,7 +315,7 @@ export const DamageFilters: React.FC<Props> = ({
           {/* Component Filter */}
           <div className="min-w-0">
             <Select value={selectedComponentFilter} onValueChange={setSelectedComponentFilter}>
-              <SelectTrigger className="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-bold">
+              <SelectTrigger className="h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
                 <SelectValue placeholder="All Components" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl shadow-xl max-h-60">
@@ -328,7 +330,7 @@ export const DamageFilters: React.FC<Props> = ({
           {/* Damage Type Filter */}
           <div className="min-w-0">
             <Select value={selectedTypeFilter} onValueChange={setSelectedTypeFilter}>
-              <SelectTrigger className="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-bold">
+              <SelectTrigger className="h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
                 <SelectValue placeholder="All Damage Types" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl shadow-xl max-h-60">
@@ -346,31 +348,31 @@ export const DamageFilters: React.FC<Props> = ({
           <div className="flex items-center gap-2 flex-wrap pt-1">
             <span className="text-[11px] font-bold text-slate-400 shrink-0">Active filters:</span>
             {searchQuery && (
-              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 text-slate-800 border-slate-200">
+              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700">
                 <span className="truncate max-w-[120px]">Search: {searchQuery}</span>
                 <X className="h-3 w-3 cursor-pointer shrink-0" onClick={() => setSearchQuery('')} />
               </Badge>
             )}
             {selectedStaffFilter !== 'ALL' && (
-              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 text-slate-800 border-slate-200">
+              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700">
                 <span className="truncate max-w-[120px]">Staff: {staffList.find(s => s.id === selectedStaffFilter)?.name || selectedStaffFilter}</span>
                 <X className="h-3 w-3 cursor-pointer shrink-0" onClick={() => setSelectedStaffFilter('ALL')} />
               </Badge>
             )}
             {selectedComponentFilter !== 'ALL' && (
-              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 text-slate-800 border-slate-200">
+              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700">
                 <span className="truncate max-w-[120px]">Component: {selectedComponentFilter}</span>
                 <X className="h-3 w-3 cursor-pointer shrink-0" onClick={() => setSelectedComponentFilter('ALL')} />
               </Badge>
             )}
             {selectedTypeFilter !== 'ALL' && (
-              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 text-slate-800 border-slate-200">
+              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700">
                 <span className="truncate max-w-[120px]">Type: {DAMAGE_TYPES.find(t => t.value === selectedTypeFilter)?.label || selectedTypeFilter}</span>
                 <X className="h-3 w-3 cursor-pointer shrink-0" onClick={() => setSelectedTypeFilter('ALL')} />
               </Badge>
             )}
             {periodTab !== 'ALL' && (
-              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 text-slate-800 border-slate-200">
+              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700">
                 <span>Period: {periodTab.replace(/_/g, ' ')}</span>
                 <X className="h-3 w-3 cursor-pointer shrink-0" onClick={() => setPeriodTab('ALL')} />
               </Badge>
@@ -380,7 +382,7 @@ export const DamageFilters: React.FC<Props> = ({
               variant="ghost"
               size="sm"
               onClick={handleResetFilters}
-              className="h-6 text-[10px] font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 rounded-lg cursor-pointer"
+              className="h-7 text-[10px] font-bold text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2 rounded-lg cursor-pointer"
             >
               Reset all filters
             </Button>

@@ -738,7 +738,7 @@ export default function ManagerDashboard() {
 
       {/* 2. Operations Overview KPI Metrics Grid */}
       {loading && !hasCachedRepairs ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0">
           <StatCardSkeleton />
           <StatCardSkeleton />
           <StatCardSkeleton />
@@ -747,7 +747,7 @@ export default function ManagerDashboard() {
           <StatCardSkeleton />
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0">
           {/* Total Repairs */}
           <Card
             onClick={() => { setStatusFilter('ALL'); setTechFilter('ALL'); }}
@@ -849,17 +849,17 @@ export default function ManagerDashboard() {
             "p-4 rounded-3xl border transition-all cursor-pointer hover:shadow-md",
             statusFilter === 'RE_PROBLEM'
               ? "border-rose-600 bg-rose-600 text-white shadow-md"
-              : "border-rose-200 bg-rose-50/50 text-slate-900"
+              : "border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/30 text-slate-900 dark:text-rose-200"
           )}
         >
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-rose-700">
+          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
             <span className={statusFilter === 'RE_PROBLEM' ? 'text-white' : ''}>Warranty Issues</span>
-            <RotateCcw className={cn("h-4 w-4", statusFilter === 'RE_PROBLEM' ? "text-white" : "text-rose-600")} />
+            <RotateCcw className={cn("h-4 w-4", statusFilter === 'RE_PROBLEM' ? "text-white" : "text-rose-600 dark:text-rose-400")} />
           </div>
-          <div className={cn("mt-2 text-2xl sm:text-3xl font-black", statusFilter === 'RE_PROBLEM' ? "text-white" : "text-rose-700")}>
+          <div className={cn("mt-2 text-2xl sm:text-3xl font-black", statusFilter === 'RE_PROBLEM' ? "text-white" : "text-rose-700 dark:text-rose-300")}>
             {stats.reproblem}
           </div>
-          <p className={cn("text-[11px] font-bold mt-1", statusFilter === 'RE_PROBLEM' ? "text-rose-100" : "text-rose-600")}>
+          <p className={cn("text-[11px] font-bold mt-1", statusFilter === 'RE_PROBLEM' ? "text-rose-100" : "text-rose-600 dark:text-rose-400")}>
             Re-problem cases
           </p>
           </Card>
@@ -870,26 +870,26 @@ export default function ManagerDashboard() {
       <UserOverviewCards />
 
       {/* 3. Technician Workload Hub */}
-      <Card className="rounded-[36px] border-slate-200 shadow-sm bg-white overflow-hidden">
-        <CardHeader className="p-6 sm:p-8 bg-slate-50/60 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <CardTitle className="text-xl font-bold text-slate-900 flex items-center gap-2.5">
-              <Users className="h-5 w-5 text-indigo-600" />
-              Specialist Workload & Capacity Tracker
+      <Card className="rounded-3xl sm:rounded-[36px] border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden min-w-0">
+        <CardHeader className="p-4 sm:p-6 lg:p-8 bg-slate-50/60 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+              <Users className="h-5 w-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>Specialist Workload &amp; Capacity Tracker</span>
             </CardTitle>
-            <CardDescription className="text-xs text-slate-500 mt-1">
+            <CardDescription className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
               Live distribution of active repair cases across technicians. Reassign tickets to prevent bottlenecks.
             </CardDescription>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="bg-white border-slate-200 text-xs font-bold text-slate-700 px-3 py-1">
+          <div className="flex items-center gap-2 shrink-0">
+            <Badge variant="outline" className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 px-3 py-1">
               {technicians.length} Active Specialists
             </Badge>
           </div>
         </CardHeader>
 
-        <CardContent className="p-6 sm:p-8">
+        <CardContent className="p-4 sm:p-6 lg:p-8">
           {workload.length === 0 ? (
             <div className="text-center py-8 text-slate-400 text-xs font-bold uppercase tracking-wider">
               No technician workload records detected.

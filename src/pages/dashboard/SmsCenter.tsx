@@ -616,7 +616,7 @@ export default function SmsCenter() {
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3.5 min-w-0">
           {/* 1. Total SMS Sent */}
           <Card
             onClick={() => handleCardClick('TOTAL_SMS_SENT', 'Total SMS Sent', 'All SMS messages confirmed sent')}

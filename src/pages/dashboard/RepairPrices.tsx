@@ -1146,7 +1146,7 @@ export default function RepairPrices() {
       {/* ========================================================= */}
       {/* 2. STATS STRIP                                            */}
       {/* ========================================================= */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-5 gap-3 min-w-0">
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Services</span>
           <div className="text-xl sm:text-2xl font-black text-slate-950 dark:text-white mt-0.5">{metrics.total}</div>
@@ -1163,7 +1163,7 @@ export default function RepairPrices() {
           <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Phone Brands</span>
           <div className="text-xl sm:text-2xl font-black text-indigo-700 dark:text-indigo-400 mt-0.5">{metrics.uniqueBrands}</div>
         </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs col-span-2 lg:col-span-1">
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs min-[380px]:col-span-2 lg:col-span-1 min-w-0">
           <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">Distinct Models</span>
           <div className="text-xl sm:text-2xl font-black text-purple-700 dark:text-purple-400 mt-0.5">{metrics.uniqueModels}</div>
         </div>

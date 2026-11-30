@@ -202,21 +202,21 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
       <Card className="rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xs hover:shadow-md transition-all bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
         <div>
           {/* Card Header */}
-          <CardHeader className="p-5 sm:p-6 pb-3 sm:pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between gap-3 space-y-0">
-            <div className="flex items-center gap-3 min-w-0">
+          <CardHeader className="p-4 sm:p-6 pb-3 sm:pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
+            <div className="flex items-start sm:items-center gap-3 min-w-0 w-full sm:flex-1">
               <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-800/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-xs shrink-0">
                 <UserCheck className="h-5 w-5" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight truncate">
+                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight break-words">
                     Attendance
                   </h3>
                   <Badge variant="outline" className="rounded-lg bg-indigo-50/70 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-extrabold text-[10px] px-2 py-0.5 shrink-0">
                     {currentMonthName}
                   </Badge>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium break-words leading-snug mt-0.5">
                   Your verified monthly presence & activity status
                 </p>
               </div>
@@ -226,7 +226,7 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
               variant="outline"
               size="sm"
               onClick={() => navigate('/dashboard/attendance')}
-              className="h-8.5 px-3 rounded-xl border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-indigo-600 dark:hover:text-indigo-400 gap-1 shrink-0 cursor-pointer shadow-2xs"
+              className="h-9 sm:h-8.5 px-3 rounded-xl border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-indigo-600 dark:hover:text-indigo-400 gap-1 shrink-0 cursor-pointer shadow-2xs w-full sm:w-auto justify-center"
             >
               <span>View Attendance</span>
               <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
@@ -267,23 +267,23 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
             ) : (
               <div className="space-y-3.5">
                 {/* 3 Metrics Grid */}
-                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2.5 sm:gap-3">
                   {/* Present Days */}
-                  <div className="p-3 sm:p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-center space-y-0.5">
-                    <span className="text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block truncate">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-center space-y-0.5 min-w-0">
+                    <span className="text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">
                       Present
                     </span>
                     <strong className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-400 block">
                       {attendanceData.stats.presentCount}
                     </strong>
-                    <span className="text-[10px] font-semibold text-emerald-600/90 dark:text-emerald-400/80 block truncate">
+                    <span className="text-[10px] font-semibold text-emerald-600/90 dark:text-emerald-400/80 block">
                       Days on duty
                     </span>
                   </div>
 
                   {/* Absent Days */}
-                  <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-center space-y-0.5">
-                    <span className="text-[10px] font-extrabold text-slate-600 dark:text-slate-400 uppercase tracking-wider block truncate">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-center space-y-0.5 min-w-0">
+                    <span className="text-[10px] font-extrabold text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
                       Absent
                     </span>
                     <strong className={cn(
@@ -292,20 +292,20 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
                     )}>
                       {attendanceData.stats.absentCount}
                     </strong>
-                    <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 block truncate">
+                    <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 block">
                       Days off duty
                     </span>
                   </div>
 
                   {/* Rate / Percentage */}
-                  <div className="p-3 sm:p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 text-center space-y-0.5">
-                    <span className="text-[10px] font-extrabold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider block truncate">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 text-center space-y-0.5 min-w-0">
+                    <span className="text-[10px] font-extrabold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider block">
                       Rate
                     </span>
-                    <strong className="text-xl sm:text-2xl font-black text-indigo-700 block">
+                    <strong className="text-xl sm:text-2xl font-black text-indigo-700 dark:text-indigo-400 block">
                       {attendanceData.stats.attendanceRate !== null ? `${attendanceData.stats.attendanceRate}%` : '—'}
                     </strong>
-                    <span className="text-[10px] font-semibold text-indigo-600/90 block truncate">
+                    <span className="text-[10px] font-semibold text-indigo-600/90 dark:text-indigo-400/80 block">
                       Monthly score
                     </span>
                   </div>
@@ -366,14 +366,14 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
       <Card className="rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xs hover:shadow-md transition-all bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
         <div>
           {/* Card Header */}
-          <CardHeader className="p-5 sm:p-6 pb-3 sm:pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between gap-3 space-y-0">
-            <div className="flex items-center gap-3 min-w-0">
+          <CardHeader className="p-4 sm:p-6 pb-3 sm:pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
+            <div className="flex items-start sm:items-center gap-3 min-w-0 w-full sm:flex-1">
               <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-100 dark:border-rose-800/60 flex items-center justify-center text-rose-600 dark:text-rose-400 shadow-xs shrink-0">
                 <FileWarning className="h-5 w-5" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight truncate">
+                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight break-words">
                     Repair Damage Record
                   </h3>
                   {damageData.overview && (
@@ -382,7 +382,7 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
                     </Badge>
                   )}
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium break-words leading-snug mt-0.5">
                   Tracked component damage & quality control logs
                 </p>
               </div>
@@ -392,7 +392,7 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
               variant="outline"
               size="sm"
               onClick={() => navigate('/dashboard/repair-damage')}
-              className="h-8.5 px-3 rounded-xl border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-rose-600 dark:hover:text-rose-400 gap-1 shrink-0 cursor-pointer shadow-2xs"
+              className="h-9 sm:h-8.5 px-3 rounded-xl border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-rose-600 dark:hover:text-rose-400 gap-1 shrink-0 cursor-pointer shadow-2xs w-full sm:w-auto justify-center"
             >
               <span>View Records</span>
               <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
@@ -433,42 +433,42 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
             ) : (
               <div className="space-y-3.5">
                 {/* 3 Metrics Grid */}
-                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2.5 sm:gap-3">
                   {/* Total Records */}
-                  <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-center space-y-0.5">
-                    <span className="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider block truncate">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-center space-y-0.5 min-w-0">
+                    <span className="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                       Total Records
                     </span>
                     <strong className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 block">
                       {damageData.overview.totalRecords ?? 0}
                     </strong>
-                    <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 block truncate">
+                    <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 block">
                       All-time logged
                     </span>
                   </div>
 
                   {/* This Month */}
-                  <div className="p-3 sm:p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/60 text-center space-y-0.5">
-                    <span className="text-[10px] font-extrabold text-rose-800 dark:text-rose-300 uppercase tracking-wider block truncate">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/60 text-center space-y-0.5 min-w-0">
+                    <span className="text-[10px] font-extrabold text-rose-800 dark:text-rose-300 uppercase tracking-wider block">
                       This Month
                     </span>
                     <strong className="text-xl sm:text-2xl font-black text-rose-700 dark:text-rose-400 block">
                       {damageData.overview.thisMonthRecords ?? 0}
                     </strong>
-                    <span className="text-[10px] font-semibold text-rose-600/90 dark:text-rose-400/80 block truncate">
+                    <span className="text-[10px] font-semibold text-rose-600/90 dark:text-rose-400/80 block">
                       Current cycle
                     </span>
                   </div>
 
                   {/* Today or Est Cost */}
-                  <div className="p-3 sm:p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-center space-y-0.5">
-                    <span className="text-[10px] font-extrabold text-amber-800 dark:text-amber-300 uppercase tracking-wider block truncate">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-center space-y-0.5 min-w-0">
+                    <span className="text-[10px] font-extrabold text-amber-800 dark:text-amber-300 uppercase tracking-wider block">
                       Today Logged
                     </span>
                     <strong className="text-xl sm:text-2xl font-black text-amber-700 dark:text-amber-400 block">
                       {damageData.overview.todayRecords ?? 0}
                     </strong>
-                    <span className="text-[10px] font-semibold text-amber-600/90 dark:text-amber-400/80 block truncate">
+                    <span className="text-[10px] font-semibold text-amber-600/90 dark:text-amber-400/80 block">
                       Recent activity
                     </span>
                   </div>

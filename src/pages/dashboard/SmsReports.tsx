@@ -678,7 +678,7 @@ export default function SmsReports() {
   const isAnyRefreshing = statsLoading || staffPageLoading || dailyPageLoading || historyLoading;
 
   return (
-    <div className="w-full max-w-full min-w-0 space-y-6 pb-12 overflow-x-hidden">
+    <div className="w-full max-w-full min-w-0 space-y-6 pb-12 overflow-x-clip">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
@@ -848,7 +848,7 @@ export default function SmsReports() {
         {statsLoading ? (
           <SmsKpiCardsSkeleton count={6} />
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0">
             <Card
               role="button"
               tabIndex={0}
@@ -1058,7 +1058,7 @@ export default function SmsReports() {
         {statsLoading ? (
           <SmsKpiCardsSkeleton count={5} />
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 min-w-0">
             <Card
               role="button"
               tabIndex={0}
@@ -1217,14 +1217,14 @@ export default function SmsReports() {
           </span>
         </div>
         {statsLoading ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 min-w-0">
             <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 min-w-0">
             <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 shadow-xs">
               <CardContent className="p-3.5 sm:p-4">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">

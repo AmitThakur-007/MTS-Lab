@@ -1054,7 +1054,7 @@ export default function TechnicianDashboard() {
         <div className="space-y-6">
 
           {/* A. 9-Card Executive Dashboard Statistics */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 min-w-0">
             {/* Total Assigned */}
             <div className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-indigo-50/50 dark:bg-indigo-950/30 border-indigo-200/80 dark:border-indigo-800/50">
               <div className="flex items-center justify-between">

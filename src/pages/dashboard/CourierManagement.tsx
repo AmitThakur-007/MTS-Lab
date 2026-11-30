@@ -870,7 +870,7 @@ export default function CourierManagement() {
       </div>
 
       {/* 2. Interactive KPI Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 min-w-0">
 
         {/* Total Shipments */}
         <button
@@ -1001,7 +1001,7 @@ export default function CourierManagement() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
 
           {/* Direction Tabs */}
-          <div className="inline-flex p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700 shrink-0">
+          <div className="flex flex-wrap sm:inline-flex p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700 max-w-full">
             <button
               onClick={() => setActiveTab('ALL')}
               className={cn(

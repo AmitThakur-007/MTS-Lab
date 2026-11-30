@@ -259,13 +259,13 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
       </div>
 
       {/* Metric Highlight Banners */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
         <Card className="border-red-500/30 bg-red-500/5 min-w-0">
           <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
-            <div className="min-w-0">
-              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-red-500 truncate">Urgent Repairs</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-red-500 break-words leading-snug">Urgent Repairs</p>
               <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{urgentCount}</h3>
-              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">Immediate escalation</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">Immediate escalation</p>
             </div>
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-500/10 flex items-center justify-center text-red-500 shrink-0">
               <Flame className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -275,10 +275,10 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
 
         <Card className="border-amber-500/30 bg-amber-500/5 min-w-0">
           <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
-            <div className="min-w-0">
-              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-amber-500 truncate">High Priority</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-amber-500 break-words leading-snug">High Priority</p>
               <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{highCount}</h3>
-              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">Expedited queue</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">Expedited queue</p>
             </div>
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500 shrink-0">
               <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -288,12 +288,12 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
 
         <Card className="border-border min-w-0">
           <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
-            <div className="min-w-0">
-              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">Active Workorders</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground break-words leading-snug">Active Workorders</p>
               <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">
                 {repairs.filter(r => r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length}
               </h3>
-              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">In workshop queue</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">In workshop queue</p>
             </div>
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-muted flex items-center justify-center text-muted-foreground shrink-0">
               <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -303,10 +303,10 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
 
         <Card className="border-border min-w-0">
           <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
-            <div className="min-w-0">
-              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">Active Specialists</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground break-words leading-snug">Active Specialists</p>
               <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{technicians.length}</h3>
-              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">Assigned benches</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">Assigned benches</p>
             </div>
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-muted flex items-center justify-center text-muted-foreground shrink-0">
               <UserCheck className="w-4 h-4 sm:w-5 sm:h-5" />
