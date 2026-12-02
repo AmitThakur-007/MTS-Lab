@@ -4,6 +4,7 @@
  */
 
 export const REPAIRS_PER_PAGE = 40;
+export const BATTERY_WARRANTIES_PER_PAGE = 20;
 
 export interface PaginationMeta {
   page: number;

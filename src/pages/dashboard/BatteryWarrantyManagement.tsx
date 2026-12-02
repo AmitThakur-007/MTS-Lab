@@ -79,6 +79,8 @@ import {
 } from '@/components/common/SkeletonLoaders';
 import { cn } from '@/lib/utils';
 import { motion } from 'motion/react';
+import { Pagination } from '@/components/common/Pagination';
+import { BATTERY_WARRANTIES_PER_PAGE } from '@/lib/pagination';
 
 export default function BatteryWarrantyManagement() {
   const { user } = useAuthStore();
@@ -96,18 +98,29 @@ export default function BatteryWarrantyManagement() {
   const [confirmingImport, setConfirmingImport] = useState(false);
 
   const [warranties, setWarranties] = useState<any[]>([]);
-  const [summary, setSummary] = useState({
+  const [summary, setSummary] = useState<{
+    total: number;
+    active: number;
+    expiringSoon: number;
+    expired: number;
+    claims: number;
+    twoYears?: number;
+  }>({
     total: 0,
     active: 0,
     expiringSoon: 0,
     expired: 0,
-    claims: 0
+    claims: 0,
+    twoYears: undefined,
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Search & Filters
+  // Pagination & Search/Filters
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [periodFilter, setPeriodFilter] = useState('ALL');
   const [dateFilter, setDateFilter] = useState<'ALL' | 'TODAY' | 'YESTERDAY' | 'CUSTOM'>('ALL');
@@ -154,11 +167,25 @@ export default function BatteryWarrantyManagement() {
   const [newBatteryType, setNewBatteryType] = useState('Original Replacement Battery');
   const [creatingWarranty, setCreatingWarranty] = useState(false);
 
-  const fetchWarranties = async (silent = false) => {
+  const recordsCardRef = useRef<HTMLDivElement | null>(null);
+  const fetchSeqRef = useRef(0);
+  const skipNextFetchEffectRef = useRef(false);
+
+  const fetchWarranties = async (
+    silent = false,
+    pageOverride?: number,
+    searchOverride?: string
+  ) => {
+    const seq = ++fetchSeqRef.current;
+    const requestedPage = Math.max(1, pageOverride ?? currentPage);
+    const activeSearch = (searchOverride !== undefined ? searchOverride : appliedSearch).trim();
+
     if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (searchQuery.trim()) params.append('search', searchQuery.trim());
+      params.append('page', String(requestedPage));
+      params.append('limit', String(BATTERY_WARRANTIES_PER_PAGE));
+      if (activeSearch) params.append('search', activeSearch);
       if (statusFilter !== 'ALL') params.append('status', statusFilter);
       if (periodFilter !== 'ALL') params.append('period', periodFilter);
       if (dateFilter !== 'ALL') params.append('dateFilter', dateFilter);
@@ -169,12 +196,39 @@ export default function BatteryWarrantyManagement() {
 
       const res: any = await api.get(`/battery-warranties?${params.toString()}`);
 
+      // Ignore superseded responses from rapid page/filter switches
+      if (seq !== fetchSeqRef.current) return;
+
       // Parse array from raw list or nested payload
       const list: any[] = Array.isArray(res)
         ? res
         : (res?.warranties || res?.data || []);
 
+      const resolvedTotal =
+        typeof res?.pagination?.totalRecords === 'number'
+          ? res.pagination.totalRecords
+          : typeof res?.filteredCount === 'number'
+          ? res.filteredCount
+          : list.length;
+
+      const resolvedTotalPages =
+        typeof res?.pagination?.totalPages === 'number'
+          ? res.pagination.totalPages
+          : Math.max(1, Math.ceil(resolvedTotal / BATTERY_WARRANTIES_PER_PAGE));
+
+      const resolvedPage =
+        typeof res?.pagination?.page === 'number'
+          ? Math.min(Math.max(1, res.pagination.page), resolvedTotalPages)
+          : Math.min(requestedPage, resolvedTotalPages);
+
       setWarranties(list);
+      setTotalRecords(resolvedTotal);
+      setSelectedWarrantyIds(prev => prev.filter(id => list.some(item => item.id === id)));
+
+      if (resolvedPage !== currentPage) {
+        skipNextFetchEffectRef.current = true;
+        setCurrentPage(resolvedPage);
+      }
 
       // Dynamically calculate metrics for KPI cards
       const now = new Date();
@@ -203,19 +257,23 @@ export default function BatteryWarrantyManagement() {
         setSummary(res.summary);
       } else {
         setSummary({
-          total: list.length,
+          total: resolvedTotal,
           active: activeCount,
           expiringSoon: expiringSoonCount,
           expired: expiredCount,
-          claims: claimsCount
+          claims: claimsCount,
+          twoYears: undefined,
         });
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       console.error('Error fetching battery warranties:', err);
       toast.error(err.message || 'Failed to load battery warranties');
     } finally {
-      if (!silent) setLoading(false);
-      setRefreshing(false);
+      if (seq === fetchSeqRef.current) {
+        if (!silent) setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
@@ -240,8 +298,12 @@ export default function BatteryWarrantyManagement() {
   }, []);
 
   useEffect(() => {
+    if (skipNextFetchEffectRef.current) {
+      skipNextFetchEffectRef.current = false;
+      return;
+    }
     fetchWarranties();
-  }, [statusFilter, periodFilter, dateFilter, startDate, endDate]);
+  }, [currentPage, appliedSearch, statusFilter, periodFilter, dateFilter, startDate, endDate]);
 
   // Real-time synchronization across devices (debounced for smooth, non-flickering updates)
   const realtimeEntities = useMemo(() => ['batteryWarranty', 'batteryWarrantyClaim', 'repair'], []);
@@ -256,12 +318,27 @@ export default function BatteryWarrantyManagement() {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchWarranties();
+    const trimmed = searchQuery.trim();
+    if (trimmed === appliedSearch && currentPage === 1) {
+      fetchWarranties(false, 1, trimmed);
+    } else {
+      setAppliedSearch(trimmed);
+      setCurrentPage(1);
+    }
   };
 
   const handleRefresh = () => {
     setRefreshing(true);
     fetchWarranties(true);
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    const totalPages = Math.max(1, Math.ceil(totalRecords / BATTERY_WARRANTIES_PER_PAGE));
+    const bounded = Math.min(Math.max(1, nextPage), totalPages);
+    if (bounded === currentPage) return;
+    setSelectedWarrantyIds([]);
+    setCurrentPage(bounded);
+    recordsCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   // Excel Export Handler
@@ -373,7 +450,11 @@ export default function BatteryWarrantyManagement() {
         setIsImportModalOpen(false);
         setImportFile(null);
         setPreviewData(null);
-        fetchWarranties();
+        if (currentPage !== 1) {
+          setCurrentPage(1);
+        } else {
+          fetchWarranties(false, 1);
+        }
       } else {
         toast.error(res?.error || "Failed to import records.");
       }
@@ -640,7 +721,11 @@ export default function BatteryWarrantyManagement() {
       toast.success(res.message || 'Battery warranty created successfully!');
       setIsCreateModalOpen(false);
       setSelectedRepairId('');
-      fetchWarranties(true);
+      if (currentPage !== 1) {
+        setCurrentPage(1);
+      } else {
+        fetchWarranties(true, 1);
+      }
     } catch (err: any) {
       toast.error(err.message || 'Failed to create battery warranty');
     } finally {
@@ -659,14 +744,16 @@ export default function BatteryWarrantyManagement() {
 
   const twoYearPlanCount = useMemo(
     () =>
-      warranties.filter(
-        (w) =>
-          w.warrantyPeriod === '2_YEARS' ||
-          w.warrantyPeriod === '24 Months' ||
-          w.warrantyPeriod === '2 Years' ||
-          w.warrantyDurationMonths === 24
-      ).length,
-    [warranties]
+      typeof summary.twoYears === 'number'
+        ? summary.twoYears
+        : warranties.filter(
+            (w) =>
+              w.warrantyPeriod === '2_YEARS' ||
+              w.warrantyPeriod === '24 Months' ||
+              w.warrantyPeriod === '2 Years' ||
+              w.warrantyDurationMonths === 24
+          ).length,
+    [summary.twoYears, warranties]
   );
 
   const getPeriodLabel = (item: any, withPlan = false) => {
@@ -856,6 +943,7 @@ export default function BatteryWarrantyManagement() {
             onClick={() => {
               setStatusFilter('ALL');
               setPeriodFilter('ALL');
+              setCurrentPage(1);
             }}
             className={cn(
               "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
@@ -881,7 +969,10 @@ export default function BatteryWarrantyManagement() {
           <button
             type="button"
             aria-pressed={statusFilter === 'ACTIVE'}
-            onClick={() => setStatusFilter((prev) => (prev === 'ACTIVE' ? 'ALL' : 'ACTIVE'))}
+            onClick={() => {
+              setStatusFilter((prev) => (prev === 'ACTIVE' ? 'ALL' : 'ACTIVE'));
+              setCurrentPage(1);
+            }}
             className={cn(
               "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
               statusFilter === 'ACTIVE'
@@ -906,7 +997,10 @@ export default function BatteryWarrantyManagement() {
           <button
             type="button"
             aria-pressed={periodFilter === '2_YEARS'}
-            onClick={() => setPeriodFilter((prev) => (prev === '2_YEARS' ? 'ALL' : '2_YEARS'))}
+            onClick={() => {
+              setPeriodFilter((prev) => (prev === '2_YEARS' ? 'ALL' : '2_YEARS'));
+              setCurrentPage(1);
+            }}
             className={cn(
               "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
               periodFilter === '2_YEARS'
@@ -931,7 +1025,10 @@ export default function BatteryWarrantyManagement() {
           <button
             type="button"
             aria-pressed={statusFilter === 'EXPIRING_SOON'}
-            onClick={() => setStatusFilter((prev) => (prev === 'EXPIRING_SOON' ? 'ALL' : 'EXPIRING_SOON'))}
+            onClick={() => {
+              setStatusFilter((prev) => (prev === 'EXPIRING_SOON' ? 'ALL' : 'EXPIRING_SOON'));
+              setCurrentPage(1);
+            }}
             className={cn(
               "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
               statusFilter === 'EXPIRING_SOON'
@@ -956,7 +1053,10 @@ export default function BatteryWarrantyManagement() {
           <button
             type="button"
             aria-pressed={statusFilter === 'EXPIRED'}
-            onClick={() => setStatusFilter((prev) => (prev === 'EXPIRED' ? 'ALL' : 'EXPIRED'))}
+            onClick={() => {
+              setStatusFilter((prev) => (prev === 'EXPIRED' ? 'ALL' : 'EXPIRED'));
+              setCurrentPage(1);
+            }}
             className={cn(
               "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
               statusFilter === 'EXPIRED'
@@ -981,7 +1081,10 @@ export default function BatteryWarrantyManagement() {
           <button
             type="button"
             aria-pressed={statusFilter === 'CLAIMED'}
-            onClick={() => setStatusFilter((prev) => (prev === 'CLAIMED' ? 'ALL' : 'CLAIMED'))}
+            onClick={() => {
+              setStatusFilter((prev) => (prev === 'CLAIMED' ? 'ALL' : 'CLAIMED'));
+              setCurrentPage(1);
+            }}
             className={cn(
               "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0 col-span-2 sm:col-span-1",
               statusFilter === 'CLAIMED'
@@ -1022,6 +1125,7 @@ export default function BatteryWarrantyManagement() {
                   setDateFilter('ALL');
                   setStartDate('');
                   setEndDate('');
+                  setCurrentPage(1);
                 }}
                 className={cn(
                   "h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
@@ -1036,7 +1140,10 @@ export default function BatteryWarrantyManagement() {
                 type="button"
                 size="sm"
                 variant={dateFilter === 'TODAY' ? 'default' : 'outline'}
-                onClick={() => setDateFilter('TODAY')}
+                onClick={() => {
+                  setDateFilter('TODAY');
+                  setCurrentPage(1);
+                }}
                 className={cn(
                   "h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   dateFilter === 'TODAY'
@@ -1050,7 +1157,10 @@ export default function BatteryWarrantyManagement() {
                 type="button"
                 size="sm"
                 variant={dateFilter === 'YESTERDAY' ? 'default' : 'outline'}
-                onClick={() => setDateFilter('YESTERDAY')}
+                onClick={() => {
+                  setDateFilter('YESTERDAY');
+                  setCurrentPage(1);
+                }}
                 className={cn(
                   "h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   dateFilter === 'YESTERDAY'
@@ -1064,7 +1174,10 @@ export default function BatteryWarrantyManagement() {
                 type="button"
                 size="sm"
                 variant={dateFilter === 'CUSTOM' ? 'default' : 'outline'}
-                onClick={() => setDateFilter('CUSTOM')}
+                onClick={() => {
+                  setDateFilter('CUSTOM');
+                  setCurrentPage(1);
+                }}
                 className={cn(
                   "h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   dateFilter === 'CUSTOM'
@@ -1084,7 +1197,10 @@ export default function BatteryWarrantyManagement() {
                   <Input
                     type="date"
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    onChange={(e) => {
+                      setStartDate(e.target.value);
+                      setCurrentPage(1);
+                    }}
                     className="h-8 text-xs w-36 rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 dark:text-slate-100"
                   />
                 </div>
@@ -1093,7 +1209,10 @@ export default function BatteryWarrantyManagement() {
                   <Input
                     type="date"
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    onChange={(e) => {
+                      setEndDate(e.target.value);
+                      setCurrentPage(1);
+                    }}
                     className="h-8 text-xs w-36 rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 dark:text-slate-100"
                   />
                 </div>
@@ -1104,6 +1223,7 @@ export default function BatteryWarrantyManagement() {
                     onClick={() => {
                       setStartDate('');
                       setEndDate('');
+                      setCurrentPage(1);
                     }}
                     className="h-8 px-2 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   >
@@ -1138,7 +1258,13 @@ export default function BatteryWarrantyManagement() {
               {/* Period Filter */}
               <div className="flex items-center gap-1.5">
                 <Label className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">Duration:</Label>
-                <Select value={periodFilter} onValueChange={setPeriodFilter}>
+                <Select
+                  value={periodFilter}
+                  onValueChange={(value) => {
+                    setPeriodFilter(value);
+                    setCurrentPage(1);
+                  }}
+                >
                   <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold w-38 text-slate-800 dark:text-slate-100">
                     <SelectValue placeholder="All Periods" />
                   </SelectTrigger>
@@ -1154,7 +1280,13 @@ export default function BatteryWarrantyManagement() {
               {/* Status Filter */}
               <div className="flex items-center gap-1.5">
                 <Label className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">Status:</Label>
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <Select
+                  value={statusFilter}
+                  onValueChange={(value) => {
+                    setStatusFilter(value);
+                    setCurrentPage(1);
+                  }}
+                >
                   <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold w-36 text-slate-800 dark:text-slate-100">
                     <SelectValue placeholder="All Status" />
                   </SelectTrigger>
@@ -1170,17 +1302,19 @@ export default function BatteryWarrantyManagement() {
               </div>
 
               {/* Clear Filter Button */}
-              {(searchQuery || statusFilter !== 'ALL' || periodFilter !== 'ALL' || dateFilter !== 'ALL') && (
+              {(searchQuery || appliedSearch || statusFilter !== 'ALL' || periodFilter !== 'ALL' || dateFilter !== 'ALL') && (
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => {
                     setSearchQuery('');
+                    setAppliedSearch('');
                     setStatusFilter('ALL');
                     setPeriodFilter('ALL');
                     setDateFilter('ALL');
                     setStartDate('');
                     setEndDate('');
+                    setCurrentPage(1);
                   }}
                   className="h-10 px-3 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-xs font-semibold cursor-pointer"
                 >
@@ -1238,13 +1372,13 @@ export default function BatteryWarrantyManagement() {
       )}
 
       {/* Main Table / Cards of Warranties */}
-      <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
+      <Card ref={recordsCardRef} className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden scroll-mt-4">
         <CardHeader className="bg-slate-900 dark:bg-slate-950 text-white px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800">
           <div className="min-w-0">
             <CardTitle className="text-base font-extrabold tracking-tight text-white flex items-center gap-2 flex-wrap">
               <span>Registered Battery Warranties</span>
               <Badge variant="outline" className="border-slate-600 text-slate-300 text-xs font-semibold">
-                {warranties.length} Records
+                {totalRecords} Records
               </Badge>
               {isSuperAdmin && (
                 <Badge className="bg-rose-600/30 text-rose-300 border-rose-500/40 text-[10px] font-bold">
@@ -1268,7 +1402,7 @@ export default function BatteryWarrantyManagement() {
               </div>
               <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">No Battery Warranties Found</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
-                {searchQuery || statusFilter !== 'ALL' || periodFilter !== 'ALL' || dateFilter !== 'ALL'
+                {searchQuery || appliedSearch || statusFilter !== 'ALL' || periodFilter !== 'ALL' || dateFilter !== 'ALL'
                   ? 'No warranty matches your filter criteria. Try adjusting your search query or filter selection.'
                   : 'No battery replacement warranties registered yet. When a new repair includes battery warranty, it will appear here automatically.'}
               </p>
@@ -1781,6 +1915,20 @@ export default function BatteryWarrantyManagement() {
           )}
         </CardContent>
       </Card>
+
+      {/* Responsive 20-record Pagination Control */}
+      {!loading && totalRecords > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={totalRecords}
+          pageSize={BATTERY_WARRANTIES_PER_PAGE}
+          onPageChange={handlePageChange}
+          itemLabel="record"
+          itemsLabel="records"
+          hideNavigationOnSinglePage
+          className="mt-4"
+        />
+      )}
 
       {/* ==================================================== */}
       {/* 1. CERTIFICATE PREVIEW & ACTIONS DIALOG */}

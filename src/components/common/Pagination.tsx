@@ -14,6 +14,7 @@ interface PaginationProps {
   itemsLabel?: string;
   compact?: boolean;
   disabled?: boolean;
+  hideNavigationOnSinglePage?: boolean;
 }
 
 export const Pagination: React.FC<PaginationProps> = ({
@@ -26,6 +27,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   itemsLabel = 'repairs',
   compact = false,
   disabled = false,
+  hideNavigationOnSinglePage = false,
 }) => {
   const safePageSize = Math.max(1, pageSize);
   const totalPages = Math.max(1, Math.ceil(totalItems / safePageSize));
@@ -70,11 +72,12 @@ export const Pagination: React.FC<PaginationProps> = ({
   const pages = getPageNumbers();
   const isFirstPage = safeCurrentPage <= 1;
   const isLastPage = safeCurrentPage >= totalPages;
+  const showNavigationControls = !hideNavigationOnSinglePage || totalPages > 1;
 
   return (
     <nav
       className={cn(
-        "flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 bg-white/95 dark:bg-slate-900/95 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs transition-colors",
+        "w-full min-w-0 max-w-full flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 bg-white/95 dark:bg-slate-900/95 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs transition-colors",
         className
       )}
       aria-label="Pagination Navigation"
@@ -92,8 +95,9 @@ export const Pagination: React.FC<PaginationProps> = ({
         </span>
       </div>
 
-      {/* Pagination Controls */}
-      <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap justify-center">
+      {/* Pagination Controls (omitted on single-page views when hideNavigationOnSinglePage is enabled) */}
+      {showNavigationControls && (
+      <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap justify-center min-w-0 max-w-full">
         {/* First Page */}
         {!compact && (
           <Button
@@ -191,6 +195,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           </Button>
         )}
       </div>
+      )}
     </nav>
   );
 };

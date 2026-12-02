@@ -158,6 +158,8 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       datePreset,
       startDate,
       endDate,
+      page,
+      limit,
     } = req.query;
 
     const { todayStr, yesterdayStr } = getAuthoritativeNepalDates();
@@ -344,7 +346,44 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       });
     }
 
-    // Return unified response
+    const hasPaginationParams = page !== undefined || limit !== undefined;
+
+    if (hasPaginationParams) {
+      const requestedPage = Number.parseInt(String(page ?? '1'), 10);
+      const requestedLimit = Number.parseInt(String(limit ?? '20'), 10);
+      const safeLimit =
+        Number.isFinite(requestedLimit) && requestedLimit > 0
+          ? Math.min(requestedLimit, 100)
+          : 20;
+      const totalFiltered = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / safeLimit));
+      const safePage =
+        Number.isFinite(requestedPage) && requestedPage >= 1
+          ? Math.min(requestedPage, totalPages)
+          : 1;
+      const startIndex = (safePage - 1) * safeLimit;
+      const paginated = filtered.slice(startIndex, startIndex + safeLimit);
+
+      return res.json({
+        success: true,
+        data: paginated,
+        warranties: paginated,
+        summary,
+        total: enrichedList.length,
+        filteredCount: totalFiltered,
+        todayCount: summary.today,
+        yesterdayCount: summary.yesterday,
+        pagination: {
+          page: safePage,
+          limit: safeLimit,
+          total: totalFiltered,
+          totalRecords: totalFiltered,
+          totalPages,
+        },
+      });
+    }
+
+    // Return unified response (unpaginated callers)
     return res.json({
       success: true,
       data: filtered,
