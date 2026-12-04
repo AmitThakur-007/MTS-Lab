@@ -1,0 +1,914 @@
+# MTS LAB — Complete Repair Management Dashboard Optimization, Workorder Redesign, Data Accuracy, and Responsive UI Fix
+
+## Role
+
+Act as a Senior Full-Stack Engineer, UI/UX Architect, and Database Performance Specialist. Inspect the existing MTS LAB Repair Management Dashboard and upgrade its current implementation based on the two attached screenshots.
+
+The screenshots show the existing Repairs dashboard, including its sidebar, header, repair records table, customer information, technician assignments, status badges, payment information, and action controls.
+
+Your task is to improve the existing system into a professional, fast, reliable, and fully responsive smartphone repair management dashboard.
+
+**CRITICAL: Preserve the existing working system. Fix actual bugs, improve existing workflows, and reuse the current architecture. Do not rebuild the application or replace working functionality unnecessarily.**
+
+---
+
+# 1. Critical Repair Table Layout — Eliminate Desktop Horizontal Scrolling
+
+The current repair table has a major layout problem: columns are extending beyond the visible container, and the Customer column is partially hidden at the left edge in one screenshot. In the other screenshot, the rightmost columns are cut off.
+
+Fix the actual layout problem.
+
+### A. Desktop Table Layout
+
+The following information must be accessible:
+
+1. REPAIR #
+2. DATE
+3. CUSTOMER
+4. DEVICE / MODEL
+5. PROBLEM
+6. TECHNICIAN
+7. STATUS
+8. PAYMENT
+9. ACTIONS
+
+On desktop and laptop screens, restructure the table so all important columns fit within the available dashboard content width without requiring horizontal scrolling.
+
+Use a carefully optimized layout with proportional column widths.
+
+### B. Merge Repair Number and Date
+
+Save horizontal space by combining the Repair Number and Date/Time into one stacked column.
+
+Example:
+
+<box border radius="lg" padding={3} gap={2}>
+  **#MTS-2026-4301**
+  <text color="secondary" size="xs">Dec 04, 2026 · 01:25 PM</text>
+</box>
+
+Requirements:
+
+- Repair number appears on the first line in bold.
+- Date and time appear below in smaller muted text.
+- Preserve the complete repair number.
+- Preserve the actual repair creation date and time.
+- Do not change the underlying database fields.
+
+### C. Optimize Column Widths
+
+Use `table-layout: fixed`, proportional widths, or an equivalent responsive grid strategy where appropriate.
+
+Ensure:
+
+- Customer name remains readable.
+- Phone number is visible.
+- Device/model is identifiable.
+- Problem descriptions use controlled truncation when necessary.
+- Technician name and avatar remain aligned.
+- Status badges remain fully visible.
+- Payment amount and payment status remain visible.
+- Actions remain accessible.
+
+For long problem descriptions:
+
+- Use single-line truncation where appropriate.
+- Add a tooltip or accessible detail view to reveal the complete text.
+- Do not permanently lose access to the original description.
+
+### D. Keep Important Columns Accessible
+
+Keep the following information visible and properly aligned:
+
+- STATUS.
+- PAYMENT.
+- ACTIONS.
+
+The View button and three-dot action menu must never be cut off.
+
+Do not use `overflow-x-hidden` blindly if it causes content to disappear. Fix the actual column sizing and parent-container layout.
+
+**Expected desktop result:** A clean, balanced repair table with all nine logical information groups accessible without horizontal scrolling at normal desktop and laptop widths.
+
+---
+
+# 2. Customer Direct Contact Actions
+
+Improve the Customer column by adding two compact contact actions beside or underneath the customer's phone number.
+
+### A. Phone Call
+
+Add a small phone icon button.
+
+Requirements:
+
+- Icon size approximately 16–18px.
+- Use a `tel:` link.
+- Use the existing customer phone number.
+- Support Nepal phone numbers correctly.
+- Handle existing numbers with or without the `+977` prefix.
+- Avoid adding duplicate country codes.
+- Tooltip: "Call Customer".
+
+Example:
+
+`tel:+9779869276668`
+
+### B. WhatsApp Contact
+
+Add a small WhatsApp icon button.
+
+Requirements:
+
+- Use the official WhatsApp Click-to-Chat URL.
+- Use the existing customer phone number.
+- Normalize Nepal numbers safely.
+- Do not send messages automatically.
+- Open WhatsApp with a prefilled message.
+- Use the actual customer name, device model, and repair number.
+- Properly URL-encode the message.
+- Tooltip: "Message on WhatsApp".
+
+Suggested message:
+
+"Namaste [Customer Name], regarding your [Device Model] repair ([Repair Number]), this is MTS LAB. Please contact us for further information."
+
+Example URL format:
+
+`https://wa.me/9779869276668?text=...`
+
+Do not hardcode customer information or phone numbers.
+
+---
+
+# 3. Fully Responsive Repair Management Dashboard
+
+Optimize the entire dashboard, including the sidebar, header, KPI cards, filter bar, repair table, and workorder views.
+
+## A. Desktop and Laptops — 1024px to 1920px+
+
+- Display the full optimized repair table.
+- Eliminate unnecessary horizontal scrolling.
+- Keep the sidebar collapsible.
+- Maintain balanced whitespace.
+- Keep the top navigation properly aligned.
+- Prevent content from being clipped by the sidebar.
+- Ensure the table fits the main content area.
+
+## B. Tablets and iPads — 768px to 1023px
+
+- Automatically adapt the sidebar to a compact icon rail or collapsible drawer.
+- Display KPI cards in a balanced 2-column or 3-column grid.
+- Condense table padding.
+- Keep important columns readable.
+- Use horizontal scrolling only when genuinely necessary.
+- Ensure the complete rightmost columns remain accessible.
+- Support portrait and landscape orientations.
+
+## C. Smartphones and iPhones — 320px to 767px
+
+Do not simply shrink the desktop table.
+
+Convert repair rows into professional, compact **Mobile Workorder Cards**.
+
+Each card should clearly display:
+
+- Repair number.
+- Date and time.
+- Customer name.
+- Customer phone number.
+- Call and WhatsApp buttons.
+- Device/model.
+- Problem description.
+- Assigned technician.
+- Repair status.
+- Payment amount and payment status.
+- View and additional actions.
+
+Requirements:
+
+- No horizontal page scrolling.
+- No clipped text.
+- No overlapping content.
+- Clear separation between information groups.
+- Compact but readable design.
+- Touch targets at least 44 × 44px where appropriate.
+- Buttons should wrap or stack naturally.
+- Preserve all existing row actions.
+- Support both portrait and landscape orientations.
+
+Use the existing responsive architecture and avoid duplicating business logic between desktop and mobile presentations.
+
+## D. Large Screens and Workshop TV Displays — 2560px and Above
+
+Support large monitors, ultrawide displays, and supported Smart TV browsers.
+
+- Use a balanced maximum-width or fluid content layout.
+- Prevent excessive stretching.
+- Maintain readable typography.
+- Keep KPI cards proportional.
+- Ensure tables remain organized.
+- Provide a clear visual hierarchy.
+- Preserve dashboard navigation.
+
+---
+
+# 4. Repair Status Filters — Fix Real Data and All Status Buttons
+
+<badge color="danger">Critical data accuracy requirement</badge>
+
+The following status buttons must display accurate, real backend data and work correctly:
+
+- All Jobs
+- Pending
+- Received
+- In Progress
+- Repaired
+- Delivered
+- Re-Problem
+- Cancelled
+
+### A. Fix the Status Filter Functionality
+
+Every status button must:
+
+1. Display the correct number of matching repair records.
+2. Filter the repair list when clicked.
+3. Display only records belonging to the selected status.
+4. Update the selected visual state.
+5. Work together with date filters and search.
+6. Work correctly with pagination.
+7. Update when records change.
+8. Preserve the existing role-based access rules.
+
+### B. All Jobs
+
+The All Jobs button must display the correct total number of repair records visible to the current authorized user.
+
+Do not count the same repair more than once.
+
+### C. Individual Status Counts
+
+Each status count must be calculated using actual backend records and the existing repair status definitions.
+
+Ensure that:
+
+- Pending displays actual pending repairs.
+- Received displays actual received repairs.
+- In Progress displays actual repairs currently in progress.
+- Repaired displays actual completed repair work.
+- Delivered displays actual delivered repairs.
+- Re-Problem displays actual records classified under that status.
+- Cancelled displays actual cancelled repairs.
+
+Do not use hardcoded counts or frontend sample data.
+
+### D. Critical: Fix Cancelled Button Data Error
+
+Investigate and fix the existing **Cancelled** button issue.
+
+Inspect:
+
+- Frontend status filtering.
+- Backend query conditions.
+- Database status values.
+- Status capitalization and normalization.
+- Status transitions.
+- Deleted versus cancelled record handling.
+- Dashboard summary calculations.
+- Pagination and filtering interactions.
+
+Determine why cancelled records are missing, incorrectly counted, or displayed under the wrong category.
+
+Requirements:
+
+- Include actual cancelled records.
+- Exclude unrelated statuses.
+- Do not confuse cancelled records with deleted records.
+- Do not count the same record twice.
+- Do not silently change the existing meaning of cancellation.
+- Ensure the count matches the records shown when Cancelled is selected.
+
+If the system uses multiple internal representations of cancellation, inspect and map them correctly without breaking existing data.
+
+### E. Status and Date Filter Combination
+
+All status buttons must work with existing date filters:
+
+- All.
+- Today.
+- Yesterday.
+- This Week.
+- This Month.
+- Custom.
+
+Use the existing `Asia/Kathmandu` timezone for date-based filtering.
+
+Ensure status filtering and date filtering do not override or invalidate each other.
+
+### F. Real-Time Updates
+
+When a repair changes status:
+
+- Update the corresponding status count.
+- Update All Jobs if necessary.
+- Update the visible repair list.
+- Move the record to the correct status category.
+- Keep the dashboard consistent across authorized users.
+
+Use the existing real-time infrastructure where available.
+
+Do not introduce unnecessary full-page refreshes.
+
+---
+
+# 5. Interactive Workorder Drawer / Modal
+
+Improve the existing View action.
+
+When a user clicks View, open a professional, responsive workorder detail drawer or modal.
+
+It must display complete repair information without losing existing functionality.
+
+### A. Repair Information
+
+Display:
+
+- Repair number.
+- Date and time.
+- Customer name.
+- Customer phone.
+- Device/model.
+- Reported problem.
+- Customer remarks.
+- Assigned technician.
+- Current repair status.
+- Payment information.
+- Existing repair history.
+- Other available repair fields.
+
+Do not hide existing information simply to make the panel look cleaner.
+
+### B. Quick Status Switcher
+
+Provide a clear status management interface using the actual supported statuses:
+
+- Pending.
+- Received.
+- In Progress.
+- Repaired.
+- Delivered.
+- Re-Problem.
+- Cancelled.
+
+Requirements:
+
+- Display valid status transitions.
+- Save changes through existing backend APIs.
+- Reflect successful updates immediately.
+- Update dashboard counts.
+- Handle invalid transitions according to existing business rules.
+- Display confirmation for sensitive operations where appropriate.
+- Display meaningful error messages if an update fails.
+
+Do not create a new status workflow that conflicts with the existing repair lifecycle.
+
+### C. Technician Assignment
+
+Provide an assignment dropdown populated with real active technicians from the existing staff data.
+
+Examples from the screenshots include:
+
+- Anish Patel.
+- Manoj Acharya.
+- Keshab Buddha.
+
+These are examples only. Load actual technician records from the existing backend.
+
+Requirements:
+
+- Support reassignment.
+- Display the currently assigned technician.
+- Respect role permissions.
+- Persist the change.
+- Update the repair list immediately after a successful assignment.
+
+### D. Cost and Payment Breakdown
+
+Display the existing financial information clearly:
+
+- Estimated repair cost.
+- Final repair cost.
+- Spare parts costs, if supported.
+- Advance payment.
+- Remaining balance.
+- Payment status.
+
+Use NPR formatting.
+
+Support existing payment states:
+
+- Unpaid.
+- Partial.
+- Paid.
+
+Do not fabricate financial values or change payment calculations.
+
+Any payment update must use existing authorized backend operations.
+
+### E. Printing Workorder Receipts
+
+Provide professional printing support for:
+
+- Thermal receipt/job sheet.
+- A4 job sheet.
+
+Preserve existing receipt formats and business information where available.
+
+Make the printed document readable, properly aligned, and suitable for physical printing.
+
+---
+
+# 6. Fix Total Repairs Estimated Amount Calculation
+
+The Total Repairs summary currently shows an estimated amount such as:
+
+`Est. Rs 0`
+
+even when repair records may contain actual estimated amounts.
+
+Investigate the root cause.
+
+Requirements:
+
+- Calculate the amount from actual repair records.
+- Use the correct existing estimate/total fields.
+- Avoid double counting.
+- Apply the existing business rules for which records contribute to the total.
+- Respect role-based data visibility.
+- Display NPR formatting.
+- Update after relevant repair changes.
+- Handle empty or null values safely.
+
+Do not assume the correct financial field. Inspect the actual database schema and existing calculation logic before fixing it.
+
+Clearly distinguish estimated revenue from collected payments and outstanding balances.
+
+---
+
+# 7. Device Name and Model Formatting
+
+Fix inconsistent device names and capitalization.
+
+Examples currently visible:
+
+- `apple Ip17pm`
+- `xiaomi Redmi note 11`
+- `realme Real me c71`
+
+Improve presentation to use clean, consistent device naming.
+
+Examples:
+
+- Apple iPhone 17 Pro Max.
+- Xiaomi Redmi Note 11.
+- Realme C71.
+- Samsung Galaxy S9.
+
+These are formatting examples. Do not automatically assume every shorthand model can be expanded accurately.
+
+Requirements:
+
+- Preserve the original stored device data.
+- Normalize display formatting safely.
+- Avoid incorrect model identification.
+- Use device brand/model badges or subtle category icons where useful.
+- Support smartphones, iPhones, Samsung devices, tablets, iPads, laptops, and other existing supported device categories.
+- Avoid excessive icons or decorative elements.
+
+Do not change the underlying repair record values simply to improve frontend presentation.
+
+---
+
+# 8. Top Action Bar and Filters — Fully Functional
+
+Audit and fix every existing top-level action.
+
+The following controls must work correctly:
+
+| Action | Expected behavior |
+|---|---|
+| Live Sync | Display genuine synchronization state and last successful update time |
+| Refresh | Reload repair data without unnecessary full-page refresh |
+| Print Report | Generate a printable report using actual filtered data |
+| Download Template | Download the correct supported import template |
+| Import Excel | Import valid Excel records with validation and error feedback |
+| Export Excel | Export actual authorized repair records |
+| + Register Repair | Open the existing new repair registration workflow |
+| Quick Search (⌘K) | Open or focus global quick search |
+| Date Filters | Filter actual records by selected date range |
+| Status Filters | Display and filter accurate repair records |
+
+### A. Live Sync
+
+- Display an accurate last-sync timestamp.
+- Use the existing real-time connection if available.
+- Distinguish connected, reconnecting, and disconnected states.
+- Do not display a fake live status.
+
+### B. Refresh
+
+- Refresh data reliably.
+- Prevent duplicate requests.
+- Preserve the current filter and pagination state where appropriate.
+- Display loading feedback.
+
+### C. Print Report — Critical
+
+Fix the existing Print Report functionality so it works correctly.
+
+Requirements:
+
+- Generate a printable report using actual backend data.
+- Respect the currently selected date range and status filters where applicable.
+- Include the appropriate repair information.
+- Include a clear report title and generation date.
+- Format dates using `Asia/Kathmandu`.
+- Use NPR formatting.
+- Ensure the report is readable in A4 printing.
+- Avoid printing navigation bars, buttons, sidebars, or unrelated dashboard elements.
+- Ensure table columns fit the printed page.
+- Support print preview and the browser's normal print dialog.
+- Handle empty reports gracefully.
+
+Do not print only the currently visible screen if the selected report is expected to contain all matching records.
+
+Clearly distinguish between printing the current page and printing all filtered results.
+
+### D. Excel Import and Export
+
+Preserve existing functionality while fixing errors.
+
+- Validate file format.
+- Validate required fields.
+- Display meaningful row-level errors.
+- Prevent accidental duplicate imports where existing business rules require uniqueness.
+- Export real authorized data.
+- Respect current filters when the existing export workflow supports filtered export.
+- Do not expose restricted information.
+
+### E. Register Repair
+
+Preserve the existing registration workflow and validation.
+
+Ensure the registration interface works on desktop and mobile.
+
+---
+
+# 9. KPI Cards — Accurate and Responsive
+
+Optimize the five existing KPI cards:
+
+1. Total Repairs.
+2. Pending.
+3. Received.
+4. In Progress.
+5. Repaired / Ready.
+
+Ensure:
+
+- Values come from actual backend data.
+- Counts are accurate.
+- Cards update after relevant repair operations.
+- Labels remain readable.
+- Amounts and numbers do not overflow.
+- Clickable cards filter the corresponding records if that is the existing behavior.
+- Loading skeletons match the actual card layout.
+- All cards support Light Mode and Dark Mode.
+
+The status filter group must also correctly represent Delivered, Re-Problem, and Cancelled even if these are displayed separately from the five primary KPI cards.
+
+Do not remove existing status filters to simplify the interface.
+
+---
+
+# 10. Sidebar, Navigation, and Header Fixes
+
+Inspect the sidebar and top header shown in the screenshots.
+
+Fix:
+
+- Sidebar and content overlap.
+- Incorrect sidebar width calculations.
+- Clipped first table column.
+- Misaligned header controls.
+- Duplicate scrollbars.
+- Unnecessary nested overflow.
+- Incorrect content padding when sidebar is expanded or collapsed.
+
+Requirements:
+
+- Maintain one consistent sidebar system.
+- Ensure the sidebar toggle works.
+- Keep header controls aligned.
+- Preserve the existing logo.
+- Preserve profile and notification interactions.
+- Ensure the main content starts at the correct position.
+- Avoid clipping the leftmost or rightmost content.
+
+On smartphones, use the existing mobile navigation drawer or a suitable compact navigation pattern.
+
+---
+
+# 11. Dark Mode and Light Mode
+
+<badge color="success">Required across the entire dashboard</badge>
+
+Ensure the Repair Management Dashboard works completely in both themes.
+
+Inspect:
+
+- Page backgrounds.
+- Sidebar.
+- Header.
+- KPI cards.
+- Repair tables.
+- Mobile workorder cards.
+- Status badges.
+- Payment indicators.
+- Workorder drawer.
+- Forms and inputs.
+- Dropdowns.
+- Notification panels.
+- Modals.
+- Tooltips.
+- Print-related screens.
+- Skeleton loading.
+- Empty and error states.
+- Pagination.
+- Focus and hover states.
+
+Requirements:
+
+- Use the existing global theme controller.
+- Do not create a duplicate theme system.
+- Ensure the sun icon toggles themes correctly.
+- Persist the user's existing theme preference according to current behavior.
+- Avoid hardcoded colors that break either theme.
+- Maintain readable text and sufficient contrast.
+
+The print report should use print-appropriate styling regardless of the active dashboard theme.
+
+---
+
+# 12. Skeleton Loading and Smooth Performance
+
+Implement or improve skeleton loading for:
+
+- KPI cards.
+- Repair table rows.
+- Mobile workorder cards.
+- Workorder details.
+- Search results.
+- Report data.
+
+Requirements:
+
+- Match actual component dimensions.
+- Prevent layout shifts.
+- Support both themes.
+- Avoid fake data.
+- Avoid unnecessary flashing during navigation.
+- Retain existing valid data during background refreshes where appropriate.
+
+Optimize:
+
+- Database queries.
+- API calls.
+- Dashboard statistics.
+- Filtering and pagination.
+- Table rendering.
+- Search.
+- Real-time updates.
+- Modal and drawer interactions.
+
+Avoid unnecessary component re-renders and full-page reloads.
+
+---
+
+# 13. Data Accuracy, Security, and Existing Business Logic
+
+This dashboard manages real customer repair records and financial information.
+
+Preserve:
+
+- Existing repair records.
+- Repair number generation.
+- Customer information.
+- Device and problem information.
+- Technician assignments.
+- Payment records.
+- Status history.
+- Repair lifecycle rules.
+- Existing audit logs.
+- Role-based access control.
+
+Important restrictions:
+
+1. Do not replace backend data with mock data.
+2. Do not hardcode status counts.
+3. Do not invent financial calculations.
+4. Do not confuse Cancelled and Deleted records.
+5. Do not bypass role permissions.
+6. Do not introduce duplicate repair records.
+7. Do not break existing API contracts unnecessarily.
+8. Do not remove existing features.
+9. Do not rebuild the repair system from scratch.
+
+All status changes, payment changes, technician assignments, and repair updates must be persisted through the existing authorized backend operations.
+
+---
+
+# 14. Implementation Workflow
+
+Follow this sequence:
+
+**Step 1 — Inspect**
+
+Study both attached screenshots and inspect the actual repository, database schema, API endpoints, shared dashboard components, and repair workflow.
+
+**Step 2 — Identify Root Causes**
+
+Document the actual causes of:
+
+- Table clipping.
+- Missing Customer column content.
+- Right-edge overflow.
+- Incorrect status counts.
+- Cancelled filter errors.
+- Incorrect estimated amount.
+- Broken Print Report behavior.
+- Device-name inconsistencies.
+- Responsive layout problems.
+
+**Step 3 — Fix Data and Functional Issues**
+
+Prioritize accurate status filters, Cancelled records, KPI calculations, and Print Report.
+
+**Step 4 — Optimize the Interface**
+
+Implement the desktop table optimization and mobile workorder card layout.
+
+**Step 5 — Improve Workorder Interactions**
+
+Enhance the View drawer, customer contact actions, technician assignment, and supported status/payment workflows.
+
+**Step 6 — Responsive and Theme Verification**
+
+Test all layouts across device sizes and both themes.
+
+**Step 7 — Regression Testing**
+
+Confirm that all existing repair operations and role permissions still work.
+
+Do not start by replacing the entire dashboard.
+
+---
+
+# 15. Testing and Acceptance Checklist
+
+## Repair Table
+
+- [ ] All nine logical information groups are accessible.
+- [ ] Repair number and date/time are combined into one stacked column.
+- [ ] Customer column is no longer clipped.
+- [ ] Device/model is readable.
+- [ ] Long problems have accessible full descriptions.
+- [ ] Technician details remain visible.
+- [ ] Status badges remain visible.
+- [ ] Payment amount and payment status remain visible.
+- [ ] View and action menus remain accessible.
+- [ ] No unnecessary desktop horizontal scrolling.
+
+## Customer Contact
+
+- [ ] Phone icon opens the correct telephone number.
+- [ ] WhatsApp icon opens the correct customer chat.
+- [ ] Phone number normalization works.
+- [ ] Prefilled message includes correct repair details.
+- [ ] No automatic messages are sent.
+
+## Status Filters and Data
+
+- [ ] All Jobs displays accurate real data.
+- [ ] Pending displays accurate real data.
+- [ ] Received displays accurate real data.
+- [ ] In Progress displays accurate real data.
+- [ ] Repaired displays accurate real data.
+- [ ] Delivered displays accurate real data.
+- [ ] Re-Problem displays accurate real data.
+- [ ] Cancelled displays accurate real data.
+- [ ] Cancelled count matches cancelled records.
+- [ ] Deleted records are not incorrectly counted as cancelled.
+- [ ] Status filters work with date filters.
+- [ ] Counts update after status changes.
+
+## Workorder
+
+- [ ] View drawer opens correctly.
+- [ ] Full repair details are displayed.
+- [ ] Status updates persist.
+- [ ] Technician reassignment persists.
+- [ ] Payment information is accurate.
+- [ ] Existing receipt printing works.
+- [ ] Relevant KPI counts update after changes.
+
+## Reports and Actions
+
+- [ ] Live Sync reflects actual synchronization state.
+- [ ] Refresh works.
+- [ ] Print Report works.
+- [ ] A4 printing is correctly formatted.
+- [ ] Download Template works.
+- [ ] Import Excel works.
+- [ ] Export Excel works.
+- [ ] Register Repair works.
+- [ ] Quick Search shortcut works.
+- [ ] Date filters work.
+
+## Responsive Testing
+
+- [ ] 320px smartphone.
+- [ ] 360px smartphone.
+- [ ] 375px iPhone.
+- [ ] 390px iPhone.
+- [ ] 430px smartphone.
+- [ ] Android smartphone.
+- [ ] iPad portrait.
+- [ ] iPad landscape.
+- [ ] Tablet.
+- [ ] Laptop.
+- [ ] Desktop.
+- [ ] Ultrawide monitor.
+- [ ] 2560px+ display.
+- [ ] Supported Smart TV browser.
+
+## Theme Testing
+
+- [ ] Light Mode.
+- [ ] Dark Mode.
+- [ ] Theme switching without page refresh.
+- [ ] Correct table and badge contrast.
+- [ ] Correct modal and drawer contrast.
+- [ ] Correct skeleton appearance.
+
+## Technical Testing
+
+- [ ] No new console errors.
+- [ ] No broken API requests.
+- [ ] No duplicate API calls.
+- [ ] No missing records.
+- [ ] No duplicate counting.
+- [ ] No broken navigation.
+- [ ] No unintended page overflow.
+- [ ] Existing permissions remain intact.
+- [ ] Lint passes.
+- [ ] Type-check passes.
+- [ ] Automated tests pass where available.
+- [ ] Production build succeeds.
+
+---
+
+# 16. Final Implementation Report
+
+After completing the implementation, provide:
+
+1. Root causes identified from the screenshots and codebase.
+2. Exact files and components modified.
+3. Desktop table layout improvements.
+4. Mobile workorder card implementation.
+5. Customer call and WhatsApp integration details.
+6. Status-filter and Cancelled data bug fixes.
+7. KPI and estimated amount calculation corrections.
+8. Print Report implementation and verification.
+9. Workorder drawer improvements.
+10. Responsive device testing results.
+11. Dark Mode and Light Mode verification.
+12. Lint, type-check, automated test, and build results.
+13. Any remaining limitations.
+
+**Do not claim a feature is fixed or tested unless it has actually been verified.**
+
+---
+
+# FINAL EXPECTED RESULT
+
+Transform the existing MTS LAB Repair Management Dashboard into a professional, reliable, and highly responsive repair-management interface.
+
+On desktops, the repair table must fit cleanly without unnecessary horizontal scrolling. On smartphones, repair records must display as organized mobile workorder cards. Customers must be directly contactable by phone or WhatsApp.
+
+All eight repair status filters — All Jobs, Pending, Received, In Progress, Repaired, Delivered, Re-Problem, and Cancelled — must display accurate real backend data and work correctly. The Cancelled data issue must be fixed at its actual source. Print Report must generate a proper, usable report.
+
+The complete dashboard must support Light Mode and Dark Mode and work smoothly across iPhones, Android smartphones, iPads, tablets, laptops, desktops, ultrawide monitors, and supported Smart TV browsers.
+
+**Prioritize data accuracy, preserve existing functionality, fix the root causes, and optimize the current system rather than rebuilding it.**

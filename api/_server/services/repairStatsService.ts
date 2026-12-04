@@ -157,6 +157,8 @@ export interface ComputeRepairStatsParams {
   userId?: string;
 }
 
+const RESTRICTED_BASIC_TECH_ROLES = new Set(['TECHNICIAN', 'TECHNICAL_ASSISTANT']);
+
 export async function computeRepairDashboardStats(params: ComputeRepairStatsParams) {
   const {
     preset = 'ALL',
@@ -170,40 +172,59 @@ export async function computeRepairDashboardStats(params: ComputeRepairStatsPara
 
   const calInfo = getNepalCalendarInfo();
   const { startIso, endIso } = getNptIsoBoundsForPreset(preset, startDate, endDate);
+  const normalizedUserRole = normalizeRole(userRole);
+  const isBasicTech = RESTRICTED_BASIC_TECH_ROLES.has(normalizedUserRole);
 
-  // System-wide query across all valid registered repairs
-  let query = supabaseAdmin
-    .from('Repair')
-    .select('id, status, priority, estimatedCost, advancePaid, totalPaid, createdAt, updatedAt, technicianId, branchId, expectedCompletionDate');
+  // Batch-fetch all matching repairs to bypass PostgREST default 1000-row cap
+  const allRecords: any[] = [];
+  const BATCH_SIZE = 1000;
+  let offset = 0;
 
-  // Filter by branch if specified
-  if (branchId && branchId !== 'ALL') {
-    query = query.eq('branchId', String(branchId));
+  while (true) {
+    let query = supabaseAdmin
+      .from('Repair')
+      .select('id, status, priority, estimatedCost, advancePaid, totalPaid, createdAt, updatedAt, technicianId, branchId, expectedCompletionDate')
+      .order('createdAt', { ascending: false })
+      .range(offset, offset + BATCH_SIZE - 1);
+
+    if (branchId && branchId !== 'ALL') {
+      query = query.eq('branchId', String(branchId));
+    }
+    if (isBasicTech && userId) {
+      query = query.eq('technicianId', String(userId));
+      query = query.not('status', 'in', '("CANCELLED","CANNOT_REPAIR")');
+    } else if (technicianId && technicianId !== 'ALL') {
+      if (String(technicianId).toLowerCase() === 'unassigned' || technicianId === 'null') {
+        query = query.is('technicianId', null);
+      } else {
+        query = query.eq('technicianId', String(technicianId));
+      }
+    }
+    if (startIso) {
+      query = query.gte('createdAt', startIso);
+    }
+    if (endIso) {
+      query = query.lt('createdAt', endIso);
+    }
+
+    const { data: batch, error } = await query;
+    if (error) {
+      throw error;
+    }
+    if (!batch || batch.length === 0) break;
+    allRecords.push(...batch);
+    if (batch.length < BATCH_SIZE) break;
+    offset += BATCH_SIZE;
   }
-
-  // Filter by date range bounds if specified
-  if (startIso) {
-    query = query.gte('createdAt', startIso);
-  }
-  if (endIso) {
-    query = query.lt('createdAt', endIso);
-  }
-
-  const { data: records, error } = await query;
-  if (error) {
-    throw error;
-  }
-
-  const allRecords = Array.isArray(records) ? records : [];
 
   // Canonical Status Sets
   const PENDING_LIST = ['PENDING'];
   const RECEIVED_LIST = ['RECEIVED'];
   const IN_PROGRESS_LIST = ['IN_PROCESS', 'IN_PROGRESS', 'DIAGNOSING', 'WAITING_FOR_PARTS', 'TESTING', 'REPAIRING'];
-  const REPAIRED_LIST = ['REPAIRED', 'REPROBLEM_FIXED'];
+  const REPAIRED_LIST = ['REPAIRED', 'REPROBLEM_FIXED', 'WARRANTY_FIXED'];
   const READY_LIST = ['READY_FOR_PICKUP', 'READY', 'READY_FOR_DELIVERY'];
-  const REPAIRED_OR_READY_LIST = ['REPAIRED', 'READY_FOR_PICKUP', 'READY', 'READY_FOR_DELIVERY', 'REPROBLEM_FIXED'];
-  const DELIVERED_LIST = ['DELIVERED', 'COMPLETED'];
+  const REPAIRED_OR_READY_LIST = [...REPAIRED_LIST, ...READY_LIST];
+  const DELIVERED_LIST = ['DELIVERED', 'COMPLETED', 'DISPATCHED_VIA_COURIER', 'COURIER_DISPATCHED'];
   const RE_PROBLEM_LIST = ['RE_PROBLEM', 'REPROBLEM'];
   const CANNOT_REPAIR_LIST = ['CANNOT_REPAIR'];
   const CANCELLED_LIST = ['CANCELLED'];
@@ -219,7 +240,7 @@ export async function computeRepairDashboardStats(params: ComputeRepairStatsPara
   let delivered = 0;
   let reProblem = 0;
   let cannotRepair = 0;
-  let cancelled = 0;
+  let cancelledOnly = 0;
   let unassigned = 0;
   let assigned = 0;
   let urgentPriorityCount = 0;
@@ -251,9 +272,10 @@ export async function computeRepairDashboardStats(params: ComputeRepairStatsPara
     const p = (r.priority || 'NORMAL').toUpperCase().trim();
 
     const isDelivered = DELIVERED_LIST.includes(s);
-    const isCancelled = CANCELLED_LIST.includes(s);
+    const isCancelledOnly = CANCELLED_LIST.includes(s);
     const isCannotRepair = CANNOT_REPAIR_LIST.includes(s);
-    const isActive = !isDelivered && !isCancelled && !isCannotRepair;
+    const isCancelledAny = isCancelledOnly || isCannotRepair;
+    const isActive = !isDelivered && !isCancelledAny;
 
     if (isActive) {
       activeRepairs++;
@@ -282,17 +304,25 @@ export async function computeRepairDashboardStats(params: ComputeRepairStatsPara
       reProblem++;
     } else if (isCannotRepair) {
       cannotRepair++;
-    } else if (isCancelled) {
-      cancelled++;
+    } else if (isCancelledOnly) {
+      cancelledOnly++;
     }
 
-    const paid = Number(r.totalPaid) || Number(r.advancePaid) || 0;
-    const est = Number(r.estimatedCost) || 0;
-    totalPaidSum += isNaN(paid) ? 0 : paid;
-    estimatedTotalSum += isNaN(est) ? 0 : est;
+    if (!isBasicTech) {
+      const paidRaw = r.totalPaid ?? r.advancePaid ?? 0;
+      const estRaw = r.estimatedCost ?? 0;
+      const paid = Number(paidRaw);
+      const est = Number(estRaw);
+      const safePaid = isNaN(paid) ? 0 : paid;
+      const safeEst = isNaN(est) ? 0 : est;
 
-    if (isActive && paid < est) {
-      pendingReceivables += (est - paid);
+      if (!isCancelledAny) {
+        estimatedTotalSum += safeEst;
+        if (safePaid < safeEst) {
+          pendingReceivables += (safeEst - safePaid);
+        }
+      }
+      totalPaidSum += safePaid;
     }
 
     // Accumulate target user personal workbench statistics if matching
@@ -376,6 +406,8 @@ export async function computeRepairDashboardStats(params: ComputeRepairStatsPara
     }
   }
 
+  const totalCancelled = cancelledOnly + cannotRepair;
+
   const systemMetrics = {
     total: totalRecords,
     totalRecords,
@@ -399,8 +431,9 @@ export async function computeRepairDashboardStats(params: ComputeRepairStatsPara
     reproblem: reProblem,
     cannotRepair,
     cannotRepairCount: cannotRepair,
-    cancelled,
-    cancelledCount: cancelled,
+    cancelledOnly,
+    cancelled: totalCancelled,
+    cancelledCount: totalCancelled,
     unassigned,
     unassignedRepairs: unassigned,
     assigned,

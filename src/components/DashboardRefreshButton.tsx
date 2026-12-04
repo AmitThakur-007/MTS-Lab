@@ -94,7 +94,7 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
 
   const formattedTime = lastUpdated 
     ? format(lastUpdated, 'HH:mm:ss')
-    : format(new Date(), 'HH:mm:ss');
+    : '--:--:--';
 
   return (
     <div className={cn("inline-flex items-center gap-1.5 sm:gap-2 max-w-full shrink-0", className)}>
@@ -104,14 +104,14 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
           className={cn(
             "hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-bold transition-all duration-300 shadow-xs select-none shrink-0",
             isRefreshing
-              ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+              ? "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/70"
               : justSynced
-              ? "bg-emerald-100/90 text-emerald-800 border-emerald-300 ring-2 ring-emerald-400/30"
+              ? "bg-emerald-100/90 text-emerald-800 border-emerald-300 ring-2 ring-emerald-400/30 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700"
               : connectionStatus === 'connected' 
-              ? "bg-emerald-50/80 text-emerald-700 border-emerald-200/80"
+              ? "bg-emerald-50/80 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60"
               : connectionStatus === 'connecting'
-              ? "bg-amber-50 text-amber-700 border-amber-200"
-              : "bg-slate-50 text-slate-500 border-slate-200"
+              ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60"
+              : "bg-slate-50 text-slate-500 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-700"
           )}
           title={
             isRefreshing
@@ -131,7 +131,7 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
               isRefreshing
                 ? "bg-indigo-500 animate-pulse"
                 : justSynced
-                ? "bg-emerald-600"
+                ? "bg-emerald-600 dark:bg-emerald-400"
                 : connectionStatus === 'connected' 
                 ? "bg-emerald-500" 
                 : connectionStatus === 'connecting' 
@@ -163,7 +163,7 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
         className={cn(
           "rounded-2xl font-bold tracking-tight transition-all active:scale-95 shadow-xs flex items-center gap-1.5 sm:gap-2 select-none shrink-0",
           size === 'sm' ? "h-9 sm:h-10 px-3 text-xs" : size === 'lg' ? "h-12 sm:h-14 px-5 sm:px-6 text-sm sm:text-base" : "h-10 sm:h-11 md:h-12 px-3.5 sm:px-4 md:px-5 text-xs md:text-sm",
-          variant === 'outline' && "bg-white hover:bg-slate-50 border-slate-200 text-slate-800 hover:text-slate-900 shadow-xs",
+          variant === 'outline' && "bg-white hover:bg-slate-50 border-slate-200 text-slate-800 hover:text-slate-900 dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:hover:text-white shadow-xs",
           isRefreshing && "opacity-80 cursor-not-allowed"
         )}
         title="Fetch latest database state across all users and branches"
@@ -172,16 +172,16 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
           className={cn(
             "shrink-0 transition-transform duration-500",
             size === 'sm' ? "h-3.5 w-3.5" : "h-4 w-4 md:h-4.5 md:w-4.5",
-            isRefreshing && "animate-spin text-indigo-600",
-            justSynced && !isRefreshing && "text-emerald-600"
+            isRefreshing && "animate-spin text-indigo-600 dark:text-indigo-400",
+            justSynced && !isRefreshing && "text-emerald-600 dark:text-emerald-400"
           )} 
         />
         
         <span>{isRefreshing ? refreshingLabel : label}</span>
 
-        {/* Small Timestamp Badge - Only visible on desktop/xl screens to prevent tablet/mobile overflow */}
+        {/* Small Timestamp Badge */}
         {showLastUpdated && lastUpdated && (
-          <span className="hidden xl:inline-block text-[10px] font-medium text-slate-400 border-l border-slate-200 pl-2 ml-0.5 tracking-tight">
+          <span className="hidden lg:inline-block text-[10px] font-medium font-mono text-slate-400 dark:text-slate-400 border-l border-slate-200 dark:border-slate-700 pl-2 ml-0.5 tracking-tight">
             {formattedTime}
           </span>
         )}

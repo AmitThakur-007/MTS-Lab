@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Plus,
   Search,
@@ -8,6 +8,8 @@ import {
   ChevronRight,
   User,
   Smartphone,
+  Tablet,
+  Laptop,
   Calendar,
   Clock,
   CircleCheck as CheckCircle2,
@@ -41,6 +43,7 @@ import {
   FileCheck2,
   RotateCcw,
   MessageSquare,
+  MessageCircle,
   Ban,
   AlertTriangle
 } from 'lucide-react';
@@ -57,24 +60,13 @@ import {
   DropdownMenuLabel,
   DropdownMenuGroup
 } from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import {
   format,
-  isToday,
-  isYesterday,
-  isThisWeek,
-  isThisMonth,
-  parseISO,
-  startOfDay,
-  endOfDay,
-  subDays,
-  startOfWeek,
-  endOfWeek,
-  startOfMonth,
-  endOfMonth
 } from 'date-fns';
 import { Link, useNavigate } from 'react-router-dom';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import {
   Select,
   SelectContent,
@@ -95,7 +87,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { generateRepairReport } from '@/services/reportService';
-import { formatNPR, formatRepairCost, formatNepalPhone } from '@/lib/format';
+import { formatNPR, formatRepairCost } from '@/lib/format';
+import { formatDeviceName, getDeviceCategory } from '@/lib/device';
+import { buildCustomerContactLinks } from '@/lib/nepalPhone';
+import { normalizeRole } from '@/lib/roles';
 import { useRealtimeSync } from '@/services/realtime';
 import {
   isPendingStatus,
@@ -106,21 +101,24 @@ import {
   isReProblemStatus,
   isCancelledStatus,
   calculateRepairMetrics,
-  RepairDashboardMetrics
 } from '@/lib/repairStatus';
 import {
   matchesDatePreset,
   getNepalCalendarInfo,
   DateFilterPreset,
-  toNepalDateString
+  formatNepalDate,
+  formatNepalTime,
+  formatNepalDateTime,
 } from '@/lib/nepalDate';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import ServiceSlipModal from '@/components/repair/ServiceSlipModal';
 import EditRepairModal from '@/components/repair/EditRepairModal';
 import SendSmsModal from '@/components/repair/SendSmsModal';
+import WorkorderDrawer from '@/components/repair/WorkorderDrawer';
+import RepairPrintReportModal from '@/components/repair/RepairPrintReportModal';
 import { Pagination } from '@/components/common/Pagination';
 import { REPAIRS_PER_PAGE } from '@/lib/pagination';
-import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { RepairsDashboardSkeleton } from '@/components/common/SkeletonLoaders';
 
 
 // Status badge styling
@@ -255,9 +253,14 @@ export default function Repairs() {
   const [editFormData, setEditFormData] = useState<any>({});
   const [editLoading, setEditLoading] = useState(false);
 
-  const [viewDetailsModalRepair, setViewDetailsModalRepair] = useState<any | null>(null);
+  const [drawerRepair, setDrawerRepair] = useState<any | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isPrintReportOpen, setIsPrintReportOpen] = useState(false);
   const [selectedSlipRepair, setSelectedSlipRepair] = useState<any | null>(null);
   const [isSlipModalOpen, setIsSlipModalOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(() => (isCacheValidForUser ? new Date() : null));
+  const fetchInFlightRef = useRef(false);
 
   // Courier Dispatch & Re-Problem Modal States
   const [courierDispatchModalRepair, setCourierDispatchModalRepair] = useState<any | null>(null);
@@ -280,16 +283,18 @@ export default function Repairs() {
   const [reProblemLoading, setReProblemLoading] = useState(false);
 
   // Role permissions - Permanent deletion strictly restricted to SUPER_ADMIN ONLY
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-  const isAdmin = user?.role === 'ADMIN' || isSuperAdmin;
-  const isManager = user?.role === 'MANAGER';
-  const isReceptionist = user?.role === 'RECEPTIONIST';
+  const normalizedUserRole = normalizeRole(user?.role);
+  const isSuperAdmin = normalizedUserRole === 'SUPER_ADMIN';
+  const isAdmin = normalizedUserRole === 'ADMIN' || isSuperAdmin;
+  const isManager = normalizedUserRole === 'MANAGER';
+  const isReceptionist = normalizedUserRole === 'RECEPTIONIST';
+  const isRestrictedBasicTech = ['TECHNICIAN', 'TECHNICAL_ASSISTANT'].includes(normalizedUserRole);
   const canDelete = isSuperAdmin;
-  const canAssign = isSuperAdmin || isAdmin || isManager || isReceptionist;
+  const canAssign = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN'].includes(normalizedUserRole);
   const canEdit = isSuperAdmin || isAdmin || isManager || isReceptionist;
   const canCreate = isSuperAdmin || isAdmin || isManager || isReceptionist;
-  const canManageExcel = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(user?.role || '');
-  const canSendSms = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(user?.role || '');
+  const canManageExcel = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(normalizedUserRole);
+  const canSendSms = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(normalizedUserRole);
   const canCancel = isSuperAdmin || isAdmin || isManager || isReceptionist;
 
   // Cancellation Modal state
@@ -349,10 +354,23 @@ export default function Repairs() {
   const [previewData, setPreviewData] = useState<any | null>(null);
   const [confirmingImport, setConfirmingImport] = useState(false);
 
-  // Technicians list for assignment
+  // Technicians list for assignment (includes all active technical bench roles)
   const technicians = useMemo(() => {
-    return staffList.filter((s: any) => s.role === 'TECHNICIAN' && s.isActive !== false);
+    const TECH_ROLES = new Set(['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT', 'TECH']);
+    return staffList.filter((s: any) => TECH_ROLES.has(normalizeRole(s.role)) && s.isActive !== false);
   }, [staffList]);
+
+  const handleOpenWorkorderDrawer = (repair: any) => {
+    setDrawerRepair(repair);
+    setIsDrawerOpen(true);
+  };
+
+  const handleRepairRecordUpdated = useCallback((updated: any) => {
+    if (!updated?.id) return;
+    setRepairs((prev) => prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)));
+    setDrawerRepair((prev: any) => (prev?.id === updated.id ? { ...prev, ...updated } : prev));
+    useRepairCache.getState().updateRepair(updated.id, updated);
+  }, []);
 
   // Export Repairs Excel Handler
   const handleExportExcel = async () => {
@@ -473,28 +491,35 @@ export default function Repairs() {
     }
   };
 
-  // Fetch all repair records and staff from the real database with SWR background revalidation
+  // Fetch all repair records and staff from the real database with SWR & in-flight guard
   const fetchData = useCallback(async (isBackground = false) => {
+    if (fetchInFlightRef.current) return;
+    fetchInFlightRef.current = true;
     const hasCached = isCacheValidForUser || (cachedRepairs && cachedRepairs.length > 0);
     if (!isBackground && !hasCached) {
       setLoading(true);
+    } else if (!isBackground) {
+      setIsRefreshing(true);
     }
     try {
       const [repairRes, staffRes] = await Promise.all([
         api.get('/repairs'),
         api.get('/staff').catch(() => [])
       ]);
-      const repairList = Array.isArray(repairRes) ? repairRes : [];
+      const repairList = Array.isArray(repairRes) ? repairRes : (Array.isArray(repairRes?.repairs) ? repairRes.repairs : []);
       const staffListData = Array.isArray(staffRes) ? staffRes : [];
       setRepairs(repairList);
       setStaffList(staffListData);
       setCachedRepairs(repairList, user?.id || null);
       setCachedStaffList(staffListData);
+      setLastSyncedAt(new Date());
     } catch (err: any) {
       toast.error(err.message || 'Failed to fetch repair records');
       console.error(err);
     } finally {
-      if (!isBackground) setLoading(false);
+      fetchInFlightRef.current = false;
+      setLoading(false);
+      setIsRefreshing(false);
     }
   }, [isCacheValidForUser, cachedRepairs, setCachedRepairs, setCachedStaffList, user?.id]);
 
@@ -538,11 +563,10 @@ export default function Repairs() {
     return calculateRepairMetrics(dateFilteredRepairs);
   }, [dateFilteredRepairs]);
 
-  // Status Tab filtering logic
+  // Status Tab filtering logic (All Jobs strictly matches total authorized records)
   const statusFilteredRepairs = useMemo(() => {
-    // All Jobs view strictly excludes cancelled devices
     if (activeStatusTab === 'ALL') {
-      return dateFilteredRepairs.filter(r => !isCancelledStatus(r.status));
+      return dateFilteredRepairs;
     }
     if (activeStatusTab === 'PENDING') {
       return dateFilteredRepairs.filter(r => isPendingStatus(r.status));
@@ -565,7 +589,7 @@ export default function Repairs() {
     if (activeStatusTab === 'CANCELLED') {
       return dateFilteredRepairs.filter(r => isCancelledStatus(r.status));
     }
-    return dateFilteredRepairs.filter(r => !isCancelledStatus(r.status));
+    return dateFilteredRepairs;
   }, [dateFilteredRepairs, activeStatusTab]);
 
   // Technician filtering logic
@@ -961,20 +985,21 @@ export default function Repairs() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full lg:w-auto">
           <DashboardRefreshButton
-            onRefresh={fetchData}
+            onRefresh={() => fetchData(false)}
+            isRefreshing={isRefreshing}
+            lastUpdated={lastSyncedAt}
             size="default"
             label="Refresh"
           />
 
           <Button
             variant="outline"
-            onClick={() => generateRepairReport(finalFilteredRepairs, `REPAIR REPORT (${dateFilterPreset})`)}
-            className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold gap-2 shadow-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
-            disabled={finalFilteredRepairs.length === 0}
+            onClick={() => setIsPrintReportOpen(true)}
+            className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold gap-2 shadow-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
           >
-            <Download className="h-4 w-4" /> Print Report
+            <Printer className="h-4 w-4" /> Print Report
           </Button>
 
           {canManageExcel && (
@@ -984,7 +1009,7 @@ export default function Repairs() {
                 size="sm"
                 onClick={handleDownloadTemplate}
                 disabled={downloadingTemplate}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 gap-2 shadow-sm text-xs"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 gap-2 shadow-sm text-xs cursor-pointer"
                 title="Download blank standard Excel template for repairs"
               >
                 {downloadingTemplate ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4 text-slate-500 dark:text-slate-400" />}
@@ -999,7 +1024,7 @@ export default function Repairs() {
                   setPreviewData(null);
                   setIsImportModalOpen(true);
                 }}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 gap-2 shadow-sm text-xs"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 gap-2 shadow-sm text-xs cursor-pointer"
               >
                 <Upload className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                 Import Excel
@@ -1010,7 +1035,7 @@ export default function Repairs() {
                 size="sm"
                 onClick={handleExportExcel}
                 disabled={exportingExcel || repairs.length === 0}
-                className="h-10 rounded-xl border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-semibold gap-2 shadow-sm text-xs"
+                className="h-10 rounded-xl border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-semibold gap-2 shadow-sm text-xs cursor-pointer"
               >
                 {exportingExcel ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
                 Export Excel
@@ -1042,10 +1067,18 @@ export default function Repairs() {
             </span>
             <Layers className={`h-4 w-4 ${activeStatusTab === 'ALL' ? 'text-slate-300 dark:text-indigo-100' : 'text-slate-400 dark:text-slate-500'}`} />
           </div>
-          <div className="mt-2 text-2xl font-black">{metrics.total}</div>
-          <div className={`text-[11px] mt-1 font-medium ${activeStatusTab === 'ALL' ? 'text-slate-300 dark:text-indigo-100' : 'text-slate-400 dark:text-slate-500'}`}>
-            Est. {formatNPR(metrics.estimatedTotalSum)}
-          </div>
+          <div className="mt-2 text-2xl font-black tabular-nums">{metrics.total}</div>
+          {!isRestrictedBasicTech ? (
+            <div className={`text-[11px] mt-1 font-medium tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 ${activeStatusTab === 'ALL' ? 'text-slate-300 dark:text-indigo-100' : 'text-slate-500 dark:text-slate-400'}`}>
+              <span>Est. {formatNPR(metrics.estimatedTotalSum)}</span>
+              <span className="opacity-50">·</span>
+              <span>Paid {formatNPR(metrics.totalPaidSum)}</span>
+            </div>
+          ) : (
+            <div className={`text-[11px] mt-1 font-medium ${activeStatusTab === 'ALL' ? 'text-slate-300 dark:text-indigo-100' : 'text-slate-400 dark:text-slate-500'}`}>
+              Active bench &amp; history
+            </div>
+          )}
         </Card>
 
         {/* Pending */}
@@ -1288,9 +1321,7 @@ export default function Repairs() {
 
       {/* 3. Professional Repair Table & Responsive Cards */}
       {loading ? (
-        <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800">
-          <TableSkeleton rows={8} columns={7} />
-        </div>
+        <RepairsDashboardSkeleton rows={6} />
       ) : finalFilteredRepairs.length === 0 ? (
         <div className="text-center py-24 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
           <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
@@ -1388,511 +1419,581 @@ export default function Repairs() {
             </div>
           )}
 
-          {/* Desktop Table View */}
-          <div className="hidden lg:block min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-            <div className="mts-table-scroll">
-              <table className="w-full min-w-[940px] text-left text-sm text-slate-700 dark:text-slate-200">
-                <thead className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
-                  <tr>
-                    {canDelete && (
-                      <th className="py-3.5 px-4 w-10 text-center">
-                        <button
-                          type="button"
-                          onClick={handleToggleSelectAll}
-                          className={`w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer mx-auto ${isAllVisibleSelected
-                            ? 'bg-slate-900 dark:bg-indigo-600 border-slate-900 dark:border-indigo-600 text-white'
-                            : isSomeVisibleSelected
-                              ? 'bg-slate-200 dark:bg-slate-700 border-slate-400 dark:border-slate-600 text-slate-800 dark:text-slate-200'
-                              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
-                            }`}
-                          title={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"}
-                          aria-label={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"}
-                        >
-                          {isAllVisibleSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                          {!isAllVisibleSelected && isSomeVisibleSelected && <Minus className="w-3 h-3 stroke-[3]" />}
-                        </button>
-                      </th>
-                    )}
-                    <th className="py-3.5 px-4">Repair #</th>
-                    <th className="py-3.5 px-4">Date</th>
-                    <th className="py-3.5 px-4">Customer</th>
-                    <th className="py-3.5 px-4">Device / Model</th>
-                    <th className="py-3.5 px-4">Problem</th>
-                    <th className="py-3.5 px-4">Technician</th>
-                    <th className="py-3.5 px-4">Status</th>
-                    {activeStatusTab === 'REPAIRED' && (
-                      <th className="py-3.5 px-4">Notifications (SMS / WA)</th>
-                    )}
-                    <th className="py-3.5 px-4">Payment</th>
-                    <th className="py-3.5 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                  {paginatedRepairs.map((repair) => {
-                    const statusInfo = statusConfig[repair.status] || {
-
-                      label: repair.status?.replace(/_/g, ' ') || 'Unknown',
-                      badgeClass: 'bg-slate-100 text-slate-700',
-                      bgSoft: 'bg-slate-50',
-                      textClass: 'text-slate-700'
-                    };
-
-                    const smsSummary = repair.smsSummary || {
-                      status: 'NOT_SENT',
-                      count: 0,
-                      totalAttempts: 0,
-                      lastSentAt: null,
-                    };
-
-                    const isUnpaid = !repair.paymentStatus || repair.paymentStatus === 'UNPAID';
-                    const isPartial = repair.paymentStatus === 'PARTIAL';
-                    const isPaid = repair.paymentStatus === 'PAID';
-                    const isSelected = selectedRepairIds.has(repair.id);
-
-                    return (
-                      <tr key={repair.id} className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/60 transition-colors ${isSelected ? 'bg-indigo-50/40 dark:bg-indigo-950/40' : ''}`}>
-                        {/* Row Selection Checkbox */}
-                        {canDelete && (
-                          <td className="py-3.5 px-4 w-10 text-center" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              type="button"
-                              onClick={(e) => handleToggleSelectRepair(repair.id, e)}
-                              className={`w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer mx-auto ${isSelected
-                                ? 'bg-slate-900 dark:bg-indigo-600 border-slate-900 dark:border-indigo-600 text-white shadow-2xs'
+          {/* Desktop (Zero Horizontal Scroll) & Tablet Table View */}
+          <TooltipProvider>
+            <div className="hidden md:block min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+              <div className="mts-table-scroll lg:overflow-x-visible">
+                <table className="w-full min-w-[820px] lg:min-w-0 lg:table-fixed text-left text-xs xl:text-sm text-slate-700 dark:text-slate-200 border-collapse">
+                  <thead className="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[10px] xl:text-[11px] font-bold uppercase tracking-wider">
+                    <tr>
+                      {canDelete && (
+                        <th className="py-3 pl-3 pr-1 lg:px-2 w-9 text-center">
+                          <button
+                            type="button"
+                            onClick={handleToggleSelectAll}
+                            className={`w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer mx-auto ${isAllVisibleSelected
+                              ? 'bg-slate-900 dark:bg-indigo-600 border-slate-900 dark:border-indigo-600 text-white'
+                              : isSomeVisibleSelected
+                                ? 'bg-slate-200 dark:bg-slate-700 border-slate-400 dark:border-slate-600 text-slate-800 dark:text-slate-200'
                                 : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
-                                }`}
-                              aria-label={`Select repair #${repair.repairNumber}`}
-                            >
-                              {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                            </button>
-                          </td>
-                        )}
+                              }`}
+                            title={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"}
+                            aria-label={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"}
+                          >
+                            {isAllVisibleSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                            {!isAllVisibleSelected && isSomeVisibleSelected && <Minus className="w-3 h-3 stroke-[3]" />}
+                          </button>
+                        </th>
+                      )}
+                      <th className="py-3 px-2 lg:px-2.5 w-[15%]">Repair # / Date</th>
+                      <th className="py-3 px-2 lg:px-2.5 w-[18%]">Customer</th>
+                      <th className="py-3 px-2 lg:px-2.5 w-[15%]">Device / Model</th>
+                      <th className="py-3 px-2 lg:px-2.5 w-[15%]">Problem</th>
+                      <th className="py-3 px-2 lg:px-2.5 w-[12%]">Technician</th>
+                      <th className="py-3 px-2 lg:px-2.5 w-[10%]">Status</th>
+                      {!isRestrictedBasicTech && (
+                        <th className="py-3 px-2 lg:px-2.5 w-[9%]">Payment</th>
+                      )}
+                      <th className="py-3 px-2 lg:px-3 text-right w-[104px] xl:w-[116px] md:max-lg:sticky md:max-lg:right-0 md:max-lg:z-10 md:max-lg:bg-slate-50/95 dark:md:max-lg:bg-slate-800/95">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
+                    {paginatedRepairs.map((repair) => {
+                      const statusInfo = statusConfig[repair.status] || {
+                        label: repair.status?.replace(/_/g, ' ') || 'Unknown',
+                        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+                        bgSoft: 'bg-slate-50',
+                        textClass: 'text-slate-700'
+                      };
 
-                        {/* Repair No */}
-                        <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                              className="hover:underline text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <span>#{repair.repairNumber}</span>
-                            </button>
-                            {(repair.receivingMethod === 'COURIER' || repair.isCourierIn) && (
-                              <Badge className="bg-amber-500 text-white font-bold text-[9px] px-1.5 py-0.5 shadow-xs flex items-center gap-0.5">
-                                <Truck className="w-2.5 h-2.5" />
-                                <span>COURIER</span>
-                              </Badge>
-                            )}
-                            {repair.priority === 'URGENT' && (
-                              <Badge className="bg-rose-600 text-white font-black text-[9px] px-1.5 py-0.5 animate-pulse shadow-xs">
-                                URGENT
-                              </Badge>
-                            )}
-                            {repair.priority === 'HIGH' && (
-                              <Badge className="bg-amber-500 text-white font-bold text-[9px] px-1.5 py-0.5 shadow-xs">
-                                HIGH
-                              </Badge>
-                            )}
-                            {repair.priority === 'MEDIUM' && (
-                              <Badge className="bg-yellow-500 text-slate-950 font-bold text-[9px] px-1.5 py-0.5 shadow-xs">
-                                MEDIUM
-                              </Badge>
-                            )}
-                          </div>
-                        </td>
+                      const smsSummary = repair.smsSummary || {
+                        status: 'NOT_SENT',
+                        smsStatus: 'NOT_SENT',
+                        whatsappStatus: 'NOT_SENT',
+                        count: 0,
+                        totalAttempts: 0,
+                        lastSentAt: null,
+                      };
 
-                        {/* Date Created */}
-                        <td className="py-3.5 px-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
-                          <div>{formatDateSafe(repair.createdAt, 'MMM dd, yyyy')}</div>
-                          <div className="text-[10px] text-slate-400 dark:text-slate-500">{formatDateSafe(repair.createdAt, 'hh:mm a')}</div>
-                        </td>
+                      const formattedDevice = formatDeviceName(repair.deviceBrand, repair.deviceModel);
+                      const deviceCat = getDeviceCategory(formattedDevice.brand, formattedDevice.model);
+                      const DeviceIcon = deviceCat === 'TABLET' ? Tablet : deviceCat === 'LAPTOP' ? Laptop : Smartphone;
+                      const contact = buildCustomerContactLinks({
+                        phone: repair.customerPhone,
+                        customerName: repair.customerName,
+                        deviceName: formattedDevice.fullName,
+                        repairNumber: repair.repairNumber,
+                      });
 
-                        {/* Customer */}
-                        <td className="py-3.5 px-4">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[140px]">{repair.customerName}</div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-1">
-                            <Phone className="h-3 w-3 text-slate-400 dark:text-slate-500 inline" />
-                            <span>{repair.customerPhone}</span>
-                          </div>
-                        </td>
+                      const isPartial = repair.paymentStatus === 'PARTIAL';
+                      const isPaid = repair.paymentStatus === 'PAID';
+                      const isSelected = selectedRepairIds.has(repair.id);
+                      const createdNptDate = formatNepalDate(repair.createdAt);
+                      const createdNptTime = formatNepalTime(repair.createdAt);
 
-                        {/* Device / Model */}
-                        <td className="py-3.5 px-4">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[150px]">
-                            {repair.deviceBrand} {repair.deviceModel}
-                          </div>
-                          {repair.imeiNumber && (
-                            <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono truncate max-w-[120px]">
-                              IMEI: {repair.imeiNumber}
-                            </div>
+                      return (
+                        <tr
+                          key={repair.id}
+                          className={`group hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors ${isSelected ? 'bg-indigo-50/40 dark:bg-indigo-950/40' : ''}`}
+                        >
+                          {/* Row Selection Checkbox */}
+                          {canDelete && (
+                            <td className="py-3 pl-3 pr-1 lg:px-2 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                onClick={(e) => handleToggleSelectRepair(repair.id, e)}
+                                className={`w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer mx-auto ${isSelected
+                                  ? 'bg-slate-900 dark:bg-indigo-600 border-slate-900 dark:border-indigo-600 text-white shadow-2xs'
+                                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
+                                  }`}
+                                aria-label={`Select repair #${repair.repairNumber}`}
+                              >
+                                {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                              </button>
+                            </td>
                           )}
-                        </td>
 
-                        {/* Problem */}
-                        <td className="py-3.5 px-4">
-                          <div className="text-xs text-slate-600 dark:text-slate-300 truncate max-w-[160px]" title={repair.problemDescription}>
-                            {repair.problemDescription || 'No description'}
-                          </div>
-                        </td>
+                          {/* Stacked Repair # + Date (NPT) */}
+                          <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenWorkorderDrawer(repair)}
+                                className="font-mono font-bold text-xs xl:text-[13px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer text-left truncate"
+                              >
+                                #{repair.repairNumber}
+                              </button>
+                              {(repair.receivingMethod === 'COURIER' || repair.isCourierIn) && (
+                                <Badge className="bg-amber-500 text-white font-bold text-[9px] px-1 py-0 shadow-2xs">
+                                  <Truck className="w-2.5 h-2.5 mr-0.5" />
+                                  CR
+                                </Badge>
+                              )}
+                              {repair.priority === 'URGENT' && (
+                                <Badge className="bg-rose-600 text-white font-black text-[9px] px-1 py-0 animate-pulse">
+                                  URGENT
+                                </Badge>
+                              )}
+                              {repair.priority === 'HIGH' && (
+                                <Badge className="bg-amber-500 text-white font-bold text-[9px] px-1 py-0">
+                                  HIGH
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" title={`${createdNptDate} · ${createdNptTime} NPT`}>
+                              {createdNptDate} · {createdNptTime}
+                            </div>
+                          </td>
 
-                        {/* Technician */}
-                        <td className="py-3.5 px-4">
-                          {repair.technician?.name ? (
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-6 h-6 rounded-full bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold uppercase">
-                                {repair.technician.name.charAt(0)}
-                              </div>
-                              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[100px]">
-                                {repair.technician.name}
+                          {/* Customer + Call & WhatsApp Icons */}
+                          <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                            <div className="font-semibold text-xs xl:text-[13px] text-slate-900 dark:text-slate-100 truncate" title={repair.customerName}>
+                              {repair.customerName || 'Walk-in'}
+                            </div>
+                            <div className="flex items-center gap-1 mt-0.5 min-w-0">
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                                {contact.displayPhone}
+                              </span>
+                              {contact.isCallable && (
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <a
+                                        href={contact.telHref}
+                                        onClick={(e) => e.stopPropagation()}
+                                        aria-label={`Call ${repair.customerName || 'Customer'}`}
+                                        className="inline-flex items-center justify-center w-6 h-6 rounded-md text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/60 transition-colors shrink-0"
+                                      >
+                                        <Phone className="w-3.5 h-3.5" />
+                                      </a>
+                                    }
+                                  />
+                                  <TooltipContent>Call Customer</TooltipContent>
+                                </Tooltip>
+                              )}
+                              {contact.hasWhatsApp && (
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <a
+                                        href={contact.whatsappHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={(e) => e.stopPropagation()}
+                                        aria-label={`WhatsApp ${repair.customerName || 'Customer'}`}
+                                        className="inline-flex items-center justify-center w-6 h-6 rounded-md text-[#128C7E] hover:bg-[#25D366]/15 dark:text-[#4ade80] dark:hover:bg-[#25D366]/20 transition-colors shrink-0"
+                                      >
+                                        <MessageCircle className="w-3.5 h-3.5" />
+                                      </a>
+                                    }
+                                  />
+                                  <TooltipContent>Message on WhatsApp</TooltipContent>
+                                </Tooltip>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Formatted Device / Model */}
+                          <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <DeviceIcon className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+                              <span
+                                className="font-semibold text-xs xl:text-[13px] text-slate-900 dark:text-slate-100 truncate"
+                                title={formattedDevice.fullName}
+                              >
+                                {formattedDevice.fullName}
                               </span>
                             </div>
-                          ) : (
-                            <button
-                              onClick={() => handleOpenAssignModal(repair)}
-                              className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-800 inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <User className="h-3 w-3" /> Assign
-                            </button>
-                          )}
-                        </td>
+                            {repair.imeiNumber && (
+                              <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono truncate mt-0.5">
+                                IMEI: {repair.imeiNumber}
+                              </div>
+                            )}
+                          </td>
 
-                        {/* Status */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <Badge
-                            onClick={() => handleOpenStatusModal(repair)}
-                            className={`cursor-pointer font-bold text-[11px] px-2.5 py-0.5 rounded-lg border shadow-none ${statusInfo.badgeClass}`}
-                          >
-                            {statusInfo.label}
-                          </Badge>
-                        </td>
+                          {/* 1-Line Truncated Problem with Accessible Tooltip */}
+                          <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenWorkorderDrawer(repair)}
+                                    className="w-full text-left text-xs text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 truncate block cursor-pointer"
+                                  >
+                                    {repair.problemDescription || 'No description'}
+                                  </button>
+                                }
+                              />
+                              <TooltipContent className="max-w-xs whitespace-normal break-words text-xs">
+                                {repair.problemDescription || 'No description provided'}
+                              </TooltipContent>
+                            </Tooltip>
+                          </td>
 
-                        {/* Customer Notifications (Repaired Tab) */}
-                        {activeStatusTab === 'REPAIRED' && (
-                          <td className="py-3.5 px-4 whitespace-nowrap">
+                          {/* Technician */}
+                          <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                            {repair.technician?.name ? (
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <div className="w-5 h-5 xl:w-6 xl:h-6 rounded-full bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold uppercase shrink-0">
+                                  {repair.technician.name.charAt(0)}
+                                </div>
+                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate" title={repair.technician.name}>
+                                  {repair.technician.name}
+                                </span>
+                              </div>
+                            ) : canAssign ? (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenAssignModal(repair)}
+                                className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-800 inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <User className="h-3 w-3 shrink-0" /> Assign
+                              </button>
+                            ) : (
+                              <span className="text-xs text-slate-400">Unassigned</span>
+                            )}
+                          </td>
+
+                          {/* Status (+ compact inline SMS/WA status indicator when Repaired) */}
+                          <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
                             <div className="flex flex-col items-start gap-1">
-                              {/* SMS Status Badge */}
-                              <div className="flex items-center gap-1.5">
-                                {smsSummary.smsStatus === 'SENT' ? (
-                                  <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                                    <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                                    <span>SMS: Sent</span>
-                                  </Badge>
-                                ) : smsSummary.smsStatus === 'OPENED' ? (
-                                  <Badge variant="outline" className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                                    <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400" />
-                                    <span>SMS: Awaiting Conf.</span>
-                                  </Badge>
-                                ) : smsSummary.smsStatus === 'FAILED' ? (
-                                  <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                                    <AlertTriangle className="w-3 h-3 text-rose-600" />
-                                    <span>SMS: Failed</span>
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 font-bold text-[10px] py-0.5 px-2 shadow-2xs">
-                                    SMS: Not Sent
-                                  </Badge>
-                                )}
-                              </div>
+                              <Badge
+                                onClick={() => handleOpenStatusModal(repair)}
+                                className={`cursor-pointer font-bold text-[10px] xl:text-[11px] px-2 py-0.5 rounded-lg border shadow-none whitespace-nowrap ${statusInfo.badgeClass}`}
+                              >
+                                {statusInfo.label}
+                              </Badge>
 
-                              {/* WhatsApp Status Badge */}
-                              <div className="flex items-center gap-1.5">
-                                {smsSummary.whatsappStatus === 'SENT' ? (
-                                  <Badge variant="outline" className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                                    <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400" />
-                                    <span>WA: Sent</span>
-                                  </Badge>
-                                ) : smsSummary.whatsappStatus === 'OPENED' ? (
-                                  <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                                    <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                                    <span>WA: Awaiting Conf.</span>
-                                  </Badge>
-                                ) : smsSummary.whatsappStatus === 'FAILED' ? (
-                                  <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                                    <AlertTriangle className="w-3 h-3 text-rose-600" />
-                                    <span>WA: Failed</span>
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 font-bold text-[10px] py-0.5 px-2 shadow-2xs">
-                                    WA: Not Sent
-                                  </Badge>
-                                )}
-                              </div>
-
-                              {smsSummary.lastSentAt && (
-                                <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-                                  Last: {formatDateSafe(smsSummary.lastSentAt, 'dd MMM, h:mm a')}
+                              {isRepairedOrReadyStatus(repair.status) && (
+                                <span
+                                  className={`text-[9px] font-bold px-1.5 py-0.2 rounded border whitespace-nowrap ${
+                                    smsSummary.smsStatus === 'SENT' || smsSummary.whatsappStatus === 'SENT'
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                                      : 'bg-slate-50 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                                  }`}
+                                  title={`SMS: ${smsSummary.smsStatus || 'NOT_SENT'} | WhatsApp: ${smsSummary.whatsappStatus || 'NOT_SENT'}`}
+                                >
+                                  {smsSummary.smsStatus === 'SENT'
+                                    ? 'SMS Sent'
+                                    : smsSummary.whatsappStatus === 'SENT'
+                                      ? 'WA Sent'
+                                      : 'Not Notified'}
                                 </span>
                               )}
                             </div>
                           </td>
-                        )}
 
-                        {/* Payment */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <div className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
-                            {formatRepairCost(repair.totalCost ?? repair.estimatedCost)}
-                          </div>
-                          <Badge
-                            variant="secondary"
-                            className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded ${isPaid ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' :
-                              isPartial ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800' :
-                                'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                              }`}
-                          >
-                            {repair.paymentStatus || 'UNPAID'}
-                          </Badge>
-                        </td>
-
-                        {/* Actions */}
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => navigateToRepair(repair.id)}
-                              className="h-8 px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
-                            >
-                              <Eye className="h-3.5 w-3.5 mr-1" /> View
-                            </Button>
-
-                            {/* Send Customer SMS button if Repaired */}
-                            {canSendSms && isRepairedOrReadyStatus(repair.status) && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setSmsModalRepair(repair);
-                                  setIsSmsModalOpen(true);
-                                }}
-                                className={`h-8 px-2.5 rounded-xl font-bold text-xs gap-1.5 shadow-2xs cursor-pointer ${
-                                  smsSummary.status === 'SENT'
-                                    ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300'
-                                    : 'border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-300'
-                                }`}
-                                title={
-                                  smsSummary.status === 'SENT'
-                                    ? `Sent ${smsSummary.count} SMS. Click to send again.`
-                                    : 'Send Customer SMS (Google Messages for Web)'
-                                }
+                          {/* Payment */}
+                          {!isRestrictedBasicTech && (
+                            <td className="py-3 px-2 lg:px-2.5 align-middle whitespace-nowrap">
+                              <div className="font-mono text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                                {formatRepairCost(repair.estimatedCost ?? repair.totalCost)}
+                              </div>
+                              <Badge
+                                variant="secondary"
+                                className={`text-[9px] font-bold uppercase px-1.5 py-0 rounded ${isPaid ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' :
+                                  isPartial ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800' :
+                                    'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                                  }`}
                               >
-                                <MessageSquare className={`h-3.5 w-3.5 ${smsSummary.status === 'SENT' ? 'text-emerald-600 dark:text-emerald-400' : 'text-teal-600 dark:text-teal-400'}`} />
-                                <span className="hidden xl:inline">
-                                  {smsSummary.status === 'SENT' ? 'Send SMS Again' : 'Send SMS'}
-                                </span>
+                                {repair.paymentStatus || 'UNPAID'}
+                              </Badge>
+                            </td>
+                          )}
+
+                          {/* Actions */}
+                          <td className="py-3 px-2 lg:px-3 text-right align-middle whitespace-nowrap md:max-lg:sticky md:max-lg:right-0 md:max-lg:z-10 md:max-lg:bg-white dark:md:max-lg:bg-slate-900 md:max-lg:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleOpenWorkorderDrawer(repair)}
+                                className="h-8 px-2 rounded-lg text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5 mr-1" /> View
                               </Button>
-                            )}
 
-                            <DropdownMenu>
-                              <DropdownMenuTrigger render={
-                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" />
-                              }>
-                                <MoreVertical className="h-4 w-4" />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="rounded-2xl w-48 shadow-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-1.5">
-                                <DropdownMenuItem
-                                  onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                                  className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
-                                >
-                                  <Eye className="h-3.5 w-3.5" /> Full Details Page
-                                </DropdownMenuItem>
+                              {canSendSms && isRepairedOrReadyStatus(repair.status) && (
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="icon"
+                                        onClick={() => {
+                                          setSmsModalRepair(repair);
+                                          setIsSmsModalOpen(true);
+                                        }}
+                                        aria-label="Send Customer SMS"
+                                        className={`h-8 w-8 rounded-lg cursor-pointer shrink-0 ${
+                                          smsSummary.status === 'SENT'
+                                            ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                            : 'border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
+                                        }`}
+                                      >
+                                        <MessageSquare className="h-3.5 w-3.5" />
+                                      </Button>
+                                    }
+                                  />
+                                  <TooltipContent>
+                                    {smsSummary.status === 'SENT' ? 'Send SMS Again' : 'Send Ready SMS'}
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
 
-                                <DropdownMenuItem
-                                  onClick={() => handleOpenQuickEdit(repair)}
-                                  className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" /> Edit Repair Info
-                                </DropdownMenuItem>
-
-                                <DropdownMenuItem
-                                  onClick={() => handleOpenStatusModal(repair)}
-                                  className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
-                                >
-                                  <PackageCheck className="h-3.5 w-3.5" /> Update Status
-                                </DropdownMenuItem>
-
-                                {canAssign && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger render={
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`More actions for #${repair.repairNumber}`}
+                                    className="h-8 w-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                  />
+                                }>
+                                  <MoreVertical className="h-4 w-4" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="rounded-2xl w-52 shadow-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-1.5">
                                   <DropdownMenuItem
-                                    onClick={() => handleOpenAssignModal(repair)}
+                                    onClick={() => handleOpenWorkorderDrawer(repair)}
+                                    className="h-9 px-3 rounded-xl font-semibold text-xs cursor-pointer gap-2 text-indigo-600 dark:text-indigo-400"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" /> Quick Workorder Drawer
+                                  </DropdownMenuItem>
+
+                                  <DropdownMenuItem
+                                    onClick={() => navigateToRepair(repair.id)}
                                     className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
                                   >
-                                    <User className="h-3.5 w-3.5" /> Assign Specialist
+                                    <ChevronRight className="h-3.5 w-3.5" /> Full Details Page
                                   </DropdownMenuItem>
-                                )}
 
-                                <DropdownMenuItem
-                                  onClick={() => {
-                                    setSelectedSlipRepair(repair);
-                                    setIsSlipModalOpen(true);
-                                  }}
-                                  className="h-9 px-3 rounded-xl font-semibold text-xs cursor-pointer gap-2 text-slate-800"
-                                >
-                                  <FileText className="h-3.5 w-3.5 text-emerald-600" /> Print Service Slip
-                                </DropdownMenuItem>
+                                  {canEdit && (
+                                    <DropdownMenuItem
+                                      onClick={() => handleOpenQuickEdit(repair)}
+                                      className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
+                                    >
+                                      <Edit3 className="h-3.5 w-3.5" /> Edit Repair Info
+                                    </DropdownMenuItem>
+                                  )}
 
-                                <DropdownMenuItem
-                                  onClick={() => generateRepairReport([repair], `REPAIR JOB #${repair.repairNumber}`)}
-                                  className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
-                                >
-                                  <Printer className="h-3.5 w-3.5" /> Print Job Sheet
-                                </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleOpenStatusModal(repair)}
+                                    className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
+                                  >
+                                    <PackageCheck className="h-3.5 w-3.5" /> Update Status
+                                  </DropdownMenuItem>
 
-                                {/* Send SMS Option */}
-                                {canSendSms && isRepairedOrReadyStatus(repair.status) && (
+                                  {canAssign && (
+                                    <DropdownMenuItem
+                                      onClick={() => handleOpenAssignModal(repair)}
+                                      className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
+                                    >
+                                      <User className="h-3.5 w-3.5" /> Assign Specialist
+                                    </DropdownMenuItem>
+                                  )}
+
                                   <DropdownMenuItem
                                     onClick={() => {
-                                      setSmsModalRepair(repair);
-                                      setIsSmsModalOpen(true);
+                                      setSelectedSlipRepair(repair);
+                                      setIsSlipModalOpen(true);
                                     }}
-                                    className="h-9 px-3 rounded-xl font-bold text-xs cursor-pointer gap-2 text-teal-700 hover:bg-teal-50"
+                                    className="h-9 px-3 rounded-xl font-semibold text-xs cursor-pointer gap-2"
                                   >
-                                    <MessageSquare className="h-3.5 w-3.5 text-teal-600" /> Send Customer SMS
+                                    <FileText className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Print A4 Service Slip
                                   </DropdownMenuItem>
-                                )}
 
-                                {/* Courier Dispatch Option */}
-                                {['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'].includes(user?.role || '') && (
                                   <DropdownMenuItem
-                                    onClick={() => handleOpenCourierDispatch(repair)}
-                                    className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-blue-700 hover:bg-blue-50"
+                                    onClick={() => generateRepairReport([repair], `REPAIR JOB #${repair.repairNumber}`, { hideFinancials: isRestrictedBasicTech })}
+                                    className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
                                   >
-                                    <Truck className="h-3.5 w-3.5 text-blue-600" /> Dispatch Courier Return
+                                    <Printer className="h-3.5 w-3.5" /> Download Job PDF
                                   </DropdownMenuItem>
-                                )}
 
-                                {/* Re-Problem Option */}
-                                <DropdownMenuItem
-                                  onClick={() => handleOpenReProblem(repair)}
-                                  className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-rose-700 hover:bg-rose-50"
-                                >
-                                  <RotateCcw className="h-3.5 w-3.5 text-rose-600" /> Report Re-Problem
-                                </DropdownMenuItem>
-
-                                {/* Cancel Device Option */}
-                                {canCancel && !isCancelledStatus(repair.status) && (
-                                  <DropdownMenuItem
-                                    onClick={() => handleOpenCancelModal(repair)}
-                                    className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-rose-700 hover:bg-rose-50"
-                                  >
-                                    <Ban className="h-3.5 w-3.5 text-rose-600" /> Cancel Device / Repair
-                                  </DropdownMenuItem>
-                                )}
-
-                                {/* Restore Cancelled Device Option */}
-                                {canCancel && isCancelledStatus(repair.status) && (
-                                  <DropdownMenuItem
-                                    onClick={() => handleReopenCancelledRepair(repair)}
-                                    className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-indigo-700 hover:bg-indigo-50"
-                                  >
-                                    <RotateCcw className="h-3.5 w-3.5 text-indigo-600" /> Re-open / Restore
-                                  </DropdownMenuItem>
-                                )}
-
-                                {canDelete && (
-                                  <>
-                                    <DropdownMenuSeparator />
+                                  {canSendSms && isRepairedOrReadyStatus(repair.status) && (
                                     <DropdownMenuItem
-                                      onClick={() => setDeleteRepairData(repair)}
-                                      className="h-9 px-3 rounded-xl font-semibold text-xs text-rose-600 hover:bg-rose-50 cursor-pointer gap-2"
+                                      onClick={() => {
+                                        setSmsModalRepair(repair);
+                                        setIsSmsModalOpen(true);
+                                      }}
+                                      className="h-9 px-3 rounded-xl font-bold text-xs cursor-pointer gap-2 text-teal-700 dark:text-teal-400"
                                     >
-                                      <Trash2 className="h-3.5 w-3.5" /> Delete Record
+                                      <MessageSquare className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" /> Send Customer SMS
                                     </DropdownMenuItem>
-                                  </>
-                                )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                                  )}
 
-          {/* Mobile / Tablet Responsive Cards Layout */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:hidden gap-3">
+                                  {['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(normalizedUserRole) && (
+                                    <DropdownMenuItem
+                                      onClick={() => handleOpenCourierDispatch(repair)}
+                                      className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-blue-700 dark:text-blue-400"
+                                    >
+                                      <Truck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" /> Dispatch Courier Return
+                                    </DropdownMenuItem>
+                                  )}
+
+                                  <DropdownMenuItem
+                                    onClick={() => handleOpenReProblem(repair)}
+                                    className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-rose-700 dark:text-rose-400"
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" /> Report Re-Problem
+                                  </DropdownMenuItem>
+
+                                  {canCancel && !isCancelledStatus(repair.status) && (
+                                    <DropdownMenuItem
+                                      onClick={() => handleOpenCancelModal(repair)}
+                                      className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-rose-700 dark:text-rose-400"
+                                    >
+                                      <Ban className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" /> Cancel Device / Repair
+                                    </DropdownMenuItem>
+                                  )}
+
+                                  {canCancel && isCancelledStatus(repair.status) && (
+                                    <DropdownMenuItem
+                                      onClick={() => handleReopenCancelledRepair(repair)}
+                                      className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-indigo-700 dark:text-indigo-400"
+                                    >
+                                      <RotateCcw className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" /> Re-open / Restore
+                                    </DropdownMenuItem>
+                                  )}
+
+                                  {canDelete && (
+                                    <>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem
+                                        onClick={() => setDeleteRepairData(repair)}
+                                        className="h-9 px-3 rounded-xl font-semibold text-xs text-rose-600 dark:text-rose-400 cursor-pointer gap-2"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" /> Delete Record
+                                      </DropdownMenuItem>
+                                    </>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </TooltipProvider>
+
+          {/* Dedicated Mobile Workorder Cards (<768px / Smartphones) */}
+          <div className="grid grid-cols-1 gap-3 md:hidden min-w-0">
             {paginatedRepairs.map((repair) => {
               const statusInfo = statusConfig[repair.status] || {
-
                 label: repair.status?.replace(/_/g, ' ') || 'Unknown',
-                badgeClass: 'bg-slate-100 text-slate-700',
+                badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
                 bgSoft: 'bg-slate-50',
                 textClass: 'text-slate-700'
               };
               const smsSummary = repair.smsSummary || {
                 status: 'NOT_SENT',
+                smsStatus: 'NOT_SENT',
+                whatsappStatus: 'NOT_SENT',
                 count: 0,
                 totalAttempts: 0,
                 lastSentAt: null,
               };
               const isSelected = selectedRepairIds.has(repair.id);
+              const formattedDevice = formatDeviceName(repair.deviceBrand, repair.deviceModel);
+              const contact = buildCustomerContactLinks({
+                phone: repair.customerPhone,
+                customerName: repair.customerName,
+                deviceName: formattedDevice.fullName,
+                repairNumber: repair.repairNumber,
+              });
+              const isPaid = repair.paymentStatus === 'PAID';
+              const isPartial = repair.paymentStatus === 'PARTIAL';
 
               return (
                 <Card
                   key={repair.id}
-                  className={`rounded-2xl border bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3 hover:border-slate-300 dark:hover:border-slate-700 transition-all ${isSelected ? 'border-indigo-400 bg-indigo-50/30 dark:bg-indigo-950/40 ring-1 ring-indigo-400/50' : 'border-slate-200 dark:border-slate-800'
+                  className={`rounded-2xl border bg-white dark:bg-slate-900 p-3.5 shadow-sm space-y-3 transition-all min-w-0 ${isSelected ? 'border-indigo-400 bg-indigo-50/30 dark:bg-indigo-950/40 ring-1 ring-indigo-400/50' : 'border-slate-200 dark:border-slate-800'
                     }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                  {/* Card Top Bar */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       {canDelete && (
                         <button
                           type="button"
                           onClick={(e) => handleToggleSelectRepair(repair.id, e)}
-                          className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer mr-0.5 ${isSelected
+                          className={`w-6 h-6 rounded-md border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${isSelected
                             ? 'bg-slate-900 border-slate-900 text-white shadow-2xs'
-                            : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
+                            : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800'
                             }`}
                           aria-label={`Select repair #${repair.repairNumber}`}
                         >
                           {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </button>
                       )}
-                      <span className="font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenWorkorderDrawer(repair)}
+                        className="font-mono font-bold text-sm text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                      >
                         #{repair.repairNumber}
-                      </span>
+                      </button>
                       {(repair.receivingMethod === 'COURIER' || repair.isCourierIn) && (
-                        <Badge className="bg-amber-500 text-white font-bold text-[9px] px-1.5 py-0.5 shadow-xs flex items-center gap-0.5">
-                          <Truck className="w-2.5 h-2.5" />
-                          <span>COURIER</span>
+                        <Badge className="bg-amber-500 text-white font-bold text-[9px] px-1.5 py-0.5">
+                          COURIER
                         </Badge>
                       )}
                       {repair.priority === 'URGENT' && (
-                        <Badge className="bg-rose-600 text-white font-black text-[9px] px-1.5 py-0.5 animate-pulse shadow-xs">
+                        <Badge className="bg-rose-600 text-white font-black text-[9px] px-1.5 py-0.5 animate-pulse">
                           URGENT
                         </Badge>
                       )}
-                      {repair.priority === 'HIGH' && (
-                        <Badge className="bg-amber-500 text-white font-bold text-[9px] px-1.5 py-0.5 shadow-xs">
-                          HIGH
-                        </Badge>
-                      )}
-                      {repair.priority === 'MEDIUM' && (
-                        <Badge className="bg-yellow-500 text-slate-950 font-bold text-[9px] px-1.5 py-0.5 shadow-xs">
-                          MEDIUM
-                        </Badge>
-                      )}
-                      <Badge className={`font-bold text-[10px] px-2 py-0.5 rounded-md ${statusInfo.badgeClass}`}>
+                      <Badge
+                        onClick={() => handleOpenStatusModal(repair)}
+                        className={`font-bold text-[10px] px-2 py-0.5 rounded-md cursor-pointer ${statusInfo.badgeClass}`}
+                      >
                         {statusInfo.label}
                       </Badge>
                     </div>
 
                     <DropdownMenu>
                       <DropdownMenuTrigger render={
-                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Actions for #${repair.repairNumber}`}
+                          className="h-11 w-11 -mr-2 -mt-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white shrink-0"
+                        />
                       }>
                         <MoreVertical className="h-4 w-4" />
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="rounded-2xl w-48 shadow-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5">
-                        <DropdownMenuItem onClick={() => navigate(`/dashboard/repairs/${repair.id}`)} className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
-                          <Eye className="h-3.5 w-3.5" /> View Details
+                      <DropdownMenuContent align="end" className="rounded-2xl w-52 shadow-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5">
+                        <DropdownMenuItem onClick={() => handleOpenWorkorderDrawer(repair)} className="h-10 px-3 rounded-xl font-semibold text-xs cursor-pointer gap-2 text-indigo-600 dark:text-indigo-400">
+                          <Eye className="h-3.5 w-3.5" /> Quick Workorder Drawer
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleOpenQuickEdit(repair)} className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
-                          <Edit3 className="h-3.5 w-3.5" /> Edit Info
+                        <DropdownMenuItem onClick={() => navigateToRepair(repair.id)} className="h-10 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2">
+                          <ChevronRight className="h-3.5 w-3.5" /> Full Details Page
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleOpenStatusModal(repair)} className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        {canEdit && (
+                          <DropdownMenuItem onClick={() => handleOpenQuickEdit(repair)} className="h-10 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2">
+                            <Edit3 className="h-3.5 w-3.5" /> Edit Info
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem onClick={() => handleOpenStatusModal(repair)} className="h-10 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2">
                           <PackageCheck className="h-3.5 w-3.5" /> Update Status
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setSelectedSlipRepair(repair);
+                            setIsSlipModalOpen(true);
+                          }}
+                          className="h-10 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
+                        >
+                          <FileText className="h-3.5 w-3.5 text-emerald-600" /> A4 Service Slip
                         </DropdownMenuItem>
                         {canSendSms && isRepairedOrReadyStatus(repair.status) && (
                           <DropdownMenuItem
@@ -1900,38 +2001,38 @@ export default function Repairs() {
                               setSmsModalRepair(repair);
                               setIsSmsModalOpen(true);
                             }}
-                            className="h-9 px-3 rounded-xl font-bold text-xs cursor-pointer gap-2 text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40"
+                            className="h-10 px-3 rounded-xl font-bold text-xs cursor-pointer gap-2 text-teal-700 dark:text-teal-400"
                           >
-                            <MessageSquare className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" /> Send Customer SMS
+                            <MessageSquare className="h-3.5 w-3.5" /> Send Customer SMS
                           </DropdownMenuItem>
                         )}
-                        {['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'].includes(user?.role || '') && (
-                          <DropdownMenuItem onClick={() => handleOpenCourierDispatch(repair)} className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40">
-                            <Truck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" /> Dispatch Courier
+                        {['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(normalizedUserRole) && (
+                          <DropdownMenuItem onClick={() => handleOpenCourierDispatch(repair)} className="h-10 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-blue-700 dark:text-blue-400">
+                            <Truck className="h-3.5 w-3.5" /> Dispatch Courier
                           </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem onClick={() => handleOpenReProblem(repair)} className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40">
-                          <RotateCcw className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" /> Re-Problem Intake
+                        <DropdownMenuItem onClick={() => handleOpenReProblem(repair)} className="h-10 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-rose-700 dark:text-rose-400">
+                          <RotateCcw className="h-3.5 w-3.5" /> Re-Problem Intake
                         </DropdownMenuItem>
                         {canCancel && !isCancelledStatus(repair.status) && (
-                          <DropdownMenuItem onClick={() => handleOpenCancelModal(repair)} className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40">
-                            <Ban className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" /> Cancel Device / Repair
+                          <DropdownMenuItem onClick={() => handleOpenCancelModal(repair)} className="h-10 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-rose-700 dark:text-rose-400">
+                            <Ban className="h-3.5 w-3.5" /> Cancel Repair
                           </DropdownMenuItem>
                         )}
                         {canCancel && isCancelledStatus(repair.status) && (
-                          <DropdownMenuItem onClick={() => handleReopenCancelledRepair(repair)} className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40">
-                            <RotateCcw className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" /> Re-open / Restore
+                          <DropdownMenuItem onClick={() => handleReopenCancelledRepair(repair)} className="h-10 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-indigo-700 dark:text-indigo-400">
+                            <RotateCcw className="h-3.5 w-3.5" /> Restore Repair
                           </DropdownMenuItem>
                         )}
                         {canAssign && (
-                          <DropdownMenuItem onClick={() => handleOpenAssignModal(repair)} className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                          <DropdownMenuItem onClick={() => handleOpenAssignModal(repair)} className="h-10 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2">
                             <User className="h-3.5 w-3.5" /> Assign Tech
                           </DropdownMenuItem>
                         )}
                         {canDelete && (
                           <>
-                            <DropdownMenuSeparator className="bg-slate-100 dark:bg-slate-800" />
-                            <DropdownMenuItem onClick={() => setDeleteRepairData(repair)} className="h-9 px-3 rounded-xl font-semibold text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer gap-2">
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => setDeleteRepairData(repair)} className="h-10 px-3 rounded-xl font-semibold text-xs text-rose-600 dark:text-rose-400 cursor-pointer gap-2">
                               <Trash2 className="h-3.5 w-3.5" /> Delete
                             </DropdownMenuItem>
                           </>
@@ -1940,111 +2041,124 @@ export default function Repairs() {
                     </DropdownMenu>
                   </div>
 
-                  <div className="space-y-1">
-                    <h4 className="font-bold text-slate-900 dark:text-slate-100 text-base">{repair.deviceBrand} {repair.deviceModel}</h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{repair.problemDescription || 'No description provided'}</p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                    <div>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase block">Customer</span>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100 block truncate">{repair.customerName}</span>
-                      <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px]">{repair.customerPhone}</span>
-                    </div>
-
-                    <div>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase block">Specialist</span>
-                      {repair.technician?.name ? (
-                        <span className="font-semibold text-slate-900 dark:text-slate-100 block truncate">{repair.technician.name}</span>
-                      ) : (
-                        <button
-                          onClick={() => handleOpenAssignModal(repair)}
-                          className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 underline"
-                        >
-                          Assign Specialist
-                        </button>
-                      )}
-                      <span className="text-slate-400 dark:text-slate-500 text-[10px] block">{formatDateSafe(repair.createdAt, 'MMM dd, yyyy')}</span>
-                    </div>
-                  </div>
-
-                  {/* SMS Status & Action Box for Repaired devices */}
-                  {isRepairedOrReadyStatus(repair.status) && (
-                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/90 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {/* SMS badge */}
-                          {smsSummary.smsStatus === 'SENT' ? (
-                            <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                              <span>SMS: Sent</span>
-                            </Badge>
-                          ) : smsSummary.smsStatus === 'OPENED' ? (
-                            <Badge variant="outline" className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                              <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400" />
-                              <span>SMS: Awaiting Conf.</span>
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 font-bold text-[10px] py-0.5 px-2 shadow-2xs">
-                              SMS: Not Sent
-                            </Badge>
-                          )}
-
-                          {/* WhatsApp badge */}
-                          {smsSummary.whatsappStatus === 'SENT' ? (
-                            <Badge variant="outline" className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                              <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400" />
-                              <span>WA: Sent</span>
-                            </Badge>
-                          ) : smsSummary.whatsappStatus === 'OPENED' ? (
-                            <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                              <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                              <span>WA: Awaiting Conf.</span>
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 font-bold text-[10px] py-0.5 px-2 shadow-2xs">
-                              WA: Not Sent
-                            </Badge>
-                          )}
-                        </div>
-                        {smsSummary.lastSentAt && (
-                          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                            Last Sent: {formatDateSafe(smsSummary.lastSentAt, 'dd MMM yyyy, h:mm a')}
-                          </p>
-                        )}
-                      </div>
-
-                      {canSendSms && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setSmsModalRepair(repair);
-                            setIsSmsModalOpen(true);
-                          }}
-                          className="h-7 px-2.5 rounded-lg text-xs font-bold gap-1 cursor-pointer shadow-xs border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-300"
-                        >
-                          <MessageSquare className="h-3 w-3 text-teal-600 dark:text-teal-400" />
-                          <span>{smsSummary.count > 0 ? 'Notify Again' : 'Notify Customer'}</span>
-                        </Button>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase font-bold block">Cost / Paid</span>
-                      <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
-                        {formatRepairCost(repair.totalCost ?? repair.estimatedCost)}
+                  {/* Device + Problem + NPT Time */}
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
+                        {formattedDevice.fullName}
+                      </h4>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                        {formatNepalDateTime(repair.createdAt)}
                       </span>
                     </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 break-words">
+                      {repair.problemDescription || 'No description provided'}
+                    </p>
+                  </div>
+
+                  {/* Customer + Direct Call & WhatsApp Buttons + Technician */}
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase block">Customer</span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100 block truncate">
+                          {repair.customerName || 'Walk-in'}
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px]">{contact.displayPhone}</span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {contact.isCallable && (
+                          <a
+                            href={contact.telHref}
+                            aria-label="Call Customer"
+                            className="inline-flex items-center justify-center h-11 min-w-[44px] px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60 font-semibold text-xs gap-1.5"
+                          >
+                            <Phone className="w-4 h-4" />
+                            <span>Call</span>
+                          </a>
+                        )}
+                        {contact.hasWhatsApp && (
+                          <a
+                            href={contact.whatsappHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="Message on WhatsApp"
+                            className="inline-flex items-center justify-center h-11 min-w-[44px] px-2.5 rounded-xl bg-[#25D366]/10 text-[#128C7E] border border-[#25D366]/30 dark:bg-[#25D366]/15 dark:text-[#4ade80] dark:border-[#25D366]/30 font-semibold text-xs"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Tech:{' '}
+                        {repair.technician?.name ? (
+                          <strong className="text-slate-800 dark:text-slate-200">{repair.technician.name}</strong>
+                        ) : canAssign ? (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenAssignModal(repair)}
+                            className="font-semibold text-amber-700 dark:text-amber-400 underline"
+                          >
+                            Assign
+                          </button>
+                        ) : (
+                          <span>Unassigned</span>
+                        )}
+                      </span>
+
+                      {!isRestrictedBasicTech && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                            {formatRepairCost(repair.estimatedCost ?? repair.totalCost)}
+                          </span>
+                          <Badge
+                            variant="secondary"
+                            className={`text-[9px] font-bold uppercase px-1.5 py-0 rounded ${isPaid ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' :
+                              isPartial ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300' :
+                                'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              }`}
+                          >
+                            {repair.paymentStatus || 'UNPAID'}
+                          </Badge>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Card Footer Actions */}
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    {isRepairedOrReadyStatus(repair.status) ? (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-1 rounded-lg border ${
+                          smsSummary.smsStatus === 'SENT' || smsSummary.whatsappStatus === 'SENT'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                            : 'bg-slate-50 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                        }`}
+                      >
+                        {smsSummary.smsStatus === 'SENT'
+                          ? 'SMS Sent'
+                          : smsSummary.whatsappStatus === 'SENT'
+                            ? 'WA Sent'
+                            : 'Notify Pending'}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
+                        {repair.imeiNumber ? `IMEI ${repair.imeiNumber}` : 'Ready to inspect'}
+                      </span>
+                    )}
 
                     <Button
+                      type="button"
                       size="sm"
-                      onClick={() => navigateToRepair(repair.id)}
-                      className="h-8 rounded-xl bg-slate-900 hover:bg-black dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white text-xs font-semibold px-3"
+                      onClick={() => handleOpenWorkorderDrawer(repair)}
+                      className="min-h-[44px] rounded-xl bg-slate-900 hover:bg-black dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white text-xs font-semibold px-4 ml-auto"
                     >
-                      Manage Job <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                      <Eye className="h-3.5 w-3.5 mr-1.5" />
+                      View Workorder
                     </Button>
                   </div>
                 </Card>
@@ -2910,6 +3024,51 @@ export default function Repairs() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ========================================================================= */}
+      {/* WORKORDER QUICK DRAWER / MODAL                                            */}
+      {/* ========================================================================= */}
+      <WorkorderDrawer
+        open={isDrawerOpen}
+        onOpenChange={setIsDrawerOpen}
+        repair={drawerRepair}
+        technicians={technicians}
+        userRole={user?.role || ''}
+        onRepairUpdated={handleRepairRecordUpdated}
+        onOpenEditModal={(r) => handleOpenQuickEdit(r)}
+        onOpenServiceSlip={(r) => {
+          setSelectedSlipRepair(r);
+          setIsSlipModalOpen(true);
+        }}
+        onOpenSmsModal={(r) => {
+          setSmsModalRepair(r);
+          setIsSmsModalOpen(true);
+        }}
+        onOpenCancelModal={(r) => handleOpenCancelModal(r)}
+      />
+
+      {/* ========================================================================= */}
+      {/* A4 PRINT REPORT PREVIEW & PDF EXPORT MODAL                                */}
+      {/* ========================================================================= */}
+      <RepairPrintReportModal
+        open={isPrintReportOpen}
+        onOpenChange={setIsPrintReportOpen}
+        currentPageRepairs={paginatedRepairs}
+        allFilteredRepairsLocal={finalFilteredRepairs}
+        totalFilteredCount={totalFilteredCount}
+        activeStatusTab={activeStatusTab}
+        datePreset={dateFilterPreset}
+        customStartDate={customStartDate}
+        customEndDate={customEndDate}
+        selectedTechId={selectedTechnicianFilter}
+        selectedTechLabel={
+          selectedTechnicianFilter === 'UNASSIGNED'
+            ? 'Unassigned'
+            : technicians.find((t: any) => t.id === selectedTechnicianFilter)?.name
+        }
+        searchQuery={search}
+        hideFinancials={isRestrictedBasicTech}
+      />
     </div>
   );
 }

@@ -857,3 +857,62 @@
 .dark .mts-table-scroll::-webkit-scrollbar-thumb:hover {
   background-color: rgba(34, 211, 238, 0.45);
 }
+
+/* ==========================================================================
+   MTS Lab — Print Stylesheets (A4 Workorder Report & 80mm Thermal Receipt)
+   Hides app shell/sidebar/header during direct printing & enforces crisp ink.
+   ========================================================================== */
+@media print {
+  body.mts-a4-report-print-mode *,
+  body.mts-thermal-print-mode * {
+    visibility: hidden !important;
+  }
+
+  body.mts-a4-report-print-mode #mts-a4-print-target,
+  body.mts-a4-report-print-mode #mts-a4-print-target * {
+    visibility: visible !important;
+  }
+
+  body.mts-a4-report-print-mode #mts-a4-print-target {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 12mm !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  body.mts-a4-report-print-mode #mts-a4-print-target table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  body.mts-a4-report-print-mode #mts-a4-print-target tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body.mts-thermal-print-mode #mts-thermal-receipt-sheet,
+  body.mts-thermal-print-mode #mts-thermal-receipt-sheet * {
+    visibility: visible !important;
+  }
+
+  body.mts-thermal-print-mode #mts-thermal-receipt-sheet {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 78mm !important;
+    max-width: 78mm !important;
+    margin: 0 !important;
+    padding: 3mm !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

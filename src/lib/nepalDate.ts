@@ -234,3 +234,52 @@ export function matchesDatePreset(
       return true;
   }
 }
+
+/**
+ * Formats any timestamp in Nepal Standard Time (Asia/Kathmandu): e.g. "Dec 04, 2026"
+ */
+export function formatNepalDate(val?: string | Date | number | null): string {
+  if (!val) return '—';
+  try {
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return '—';
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: NEPAL_TIMEZONE,
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+    }).format(d);
+  } catch {
+    return '—';
+  }
+}
+
+/**
+ * Formats any timestamp in Nepal Standard Time (Asia/Kathmandu): e.g. "01:25 PM"
+ */
+export function formatNepalTime(val?: string | Date | number | null): string {
+  if (!val) return '';
+  try {
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: NEPAL_TIMEZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(d);
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Formats date and time together in Nepal Standard Time: e.g. "Dec 04, 2026 · 01:25 PM"
+ */
+export function formatNepalDateTime(val?: string | Date | number | null): string {
+  const datePart = formatNepalDate(val);
+  if (datePart === '—') return '—';
+  const timePart = formatNepalTime(val);
+  return timePart ? `${datePart} · ${timePart}` : datePart;
+}
+

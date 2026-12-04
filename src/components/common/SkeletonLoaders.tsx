@@ -502,4 +502,110 @@ export function BatteryWarrantyRecordsSkeleton({
   );
 }
 
+/**
+ * Repair Management Dashboard — Responsive Dual-Theme Skeleton
+ * Matches KPI cards, filter toolbar, 9-group desktop table, and mobile workorder cards.
+ */
+export function RepairsDashboardSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div role="status" aria-label="Loading repair management dashboard" className="space-y-4 sm:space-y-5">
+      {/* 5 KPI Summary Cards Skeleton */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div
+            key={i}
+            className={cn(
+              'rounded-2xl border p-4 sm:p-5 space-y-2.5',
+              i === 0
+                ? 'bg-slate-900 border-slate-800 dark:bg-slate-900 col-span-2 sm:col-span-1'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+            )}
+          >
+            <div className="flex items-center justify-between">
+              <Skeleton className={cn('h-3 w-20', i === 0 ? 'bg-slate-700' : 'bg-slate-200 dark:bg-slate-800')} />
+              <Skeleton className={cn('h-4 w-4 rounded-full', i === 0 ? 'bg-slate-700' : 'bg-slate-200 dark:bg-slate-800')} />
+            </div>
+            <Skeleton className={cn('h-8 w-16', i === 0 ? 'bg-slate-700' : 'bg-slate-300 dark:bg-slate-700')} />
+            <Skeleton className={cn('h-3 w-28', i === 0 ? 'bg-slate-700' : 'bg-slate-200 dark:bg-slate-800')} />
+          </div>
+        ))}
+      </div>
+
+      {/* Filter Bar Skeleton */}
+      <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-8 w-24 rounded-full bg-slate-200 dark:bg-slate-800" />
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Skeleton className="h-9 flex-1 min-w-[200px] rounded-xl bg-slate-200 dark:bg-slate-800" />
+          <Skeleton className="h-9 w-56 rounded-xl bg-slate-200 dark:bg-slate-800" />
+          <Skeleton className="h-9 w-36 rounded-xl bg-slate-200 dark:bg-slate-800" />
+        </div>
+      </div>
+
+      {/* Mobile Workorder Cards Skeleton */}
+      <div className="md:hidden space-y-3">
+        {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
+          <div
+            key={i}
+            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-3"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-28 bg-slate-300 dark:bg-slate-700" />
+                <Skeleton className="h-3 w-36 bg-slate-200 dark:bg-slate-800" />
+              </div>
+              <Skeleton className="h-6 w-20 rounded-full bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <Skeleton className="h-4 w-48 bg-slate-200 dark:bg-slate-800" />
+            <Skeleton className="h-3 w-full bg-slate-200 dark:bg-slate-800" />
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+              <Skeleton className="h-9 w-24 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="flex gap-2">
+                <Skeleton className="h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+                <Skeleton className="h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop Table Skeleton */}
+      <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+        <div className="grid grid-cols-8 gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-3 w-20 bg-slate-200 dark:bg-slate-800" />
+          ))}
+        </div>
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          {Array.from({ length: rows }).map((_, i) => (
+            <div key={i} className="grid grid-cols-8 gap-3 items-center px-4 py-3.5">
+              <div className="space-y-1.5">
+                <Skeleton className="h-3.5 w-24 bg-slate-300 dark:bg-slate-700" />
+                <Skeleton className="h-2.5 w-28 bg-slate-200 dark:bg-slate-800" />
+              </div>
+              <div className="space-y-1.5">
+                <Skeleton className="h-3.5 w-28 bg-slate-300 dark:bg-slate-700" />
+                <Skeleton className="h-2.5 w-24 bg-slate-200 dark:bg-slate-800" />
+              </div>
+              <Skeleton className="h-3.5 w-28 bg-slate-200 dark:bg-slate-800" />
+              <Skeleton className="h-3.5 w-32 bg-slate-200 dark:bg-slate-800" />
+              <Skeleton className="h-5 w-24 rounded-full bg-slate-200 dark:bg-slate-800" />
+              <Skeleton className="h-6 w-20 rounded-full bg-slate-200 dark:bg-slate-800" />
+              <Skeleton className="h-5 w-16 bg-slate-200 dark:bg-slate-800" />
+              <div className="flex justify-end gap-1.5">
+                <Skeleton className="h-8 w-16 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                <Skeleton className="h-8 w-8 rounded-lg bg-slate-200 dark:bg-slate-800" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
 

@@ -30,30 +30,45 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === 'undefined') return false;
     try {
       const storageKey = `mtslab-sidebar-collapsed:${user?.id || 'default'}`;
-      return localStorage.getItem(storageKey) === 'true';
+      const saved = localStorage.getItem(storageKey);
+      if (window.innerWidth >= 768 && window.innerWidth < 1024) {
+        return true;
+      }
+      return saved === 'true';
     } catch {
       return false;
     }
   });
 
-  // Restore user-specific preference when user changes
+  // Restore user-specific preference when user changes and auto-adapt on tablet breakpoint
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    try {
-      const storageKey = `mtslab-sidebar-collapsed:${user?.id || 'default'}`;
-      const saved = localStorage.getItem(storageKey);
-      if (saved !== null) {
-        setIsCollapsed(saved === 'true');
-      }
-    } catch {}
+    const syncResponsiveSidebar = () => {
+      try {
+        const storageKey = `mtslab-sidebar-collapsed:${user?.id || 'default'}`;
+        const saved = localStorage.getItem(storageKey);
+        if (window.innerWidth >= 768 && window.innerWidth < 1024) {
+          setIsCollapsed(true);
+        } else if (saved !== null) {
+          setIsCollapsed(saved === 'true');
+        } else {
+          setIsCollapsed(false);
+        }
+      } catch {}
+    };
+    syncResponsiveSidebar();
+    window.addEventListener('resize', syncResponsiveSidebar);
+    return () => window.removeEventListener('resize', syncResponsiveSidebar);
   }, [user?.id]);
 
   const toggleSidebarCollapse = useCallback(() => {
     setIsCollapsed((prev) => {
       const next = !prev;
       try {
-        const storageKey = `mtslab-sidebar-collapsed:${user?.id || 'default'}`;
-        localStorage.setItem(storageKey, String(next));
+        if (typeof window === 'undefined' || window.innerWidth >= 1024) {
+          const storageKey = `mtslab-sidebar-collapsed:${user?.id || 'default'}`;
+          localStorage.setItem(storageKey, String(next));
+        }
       } catch (_) {}
       return next;
     });
@@ -62,8 +77,10 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
   const setCollapsedWithStorage = useCallback((value: boolean) => {
     setIsCollapsed(value);
     try {
-      const storageKey = `mtslab-sidebar-collapsed:${user?.id || 'default'}`;
-      localStorage.setItem(storageKey, String(value));
+      if (typeof window === 'undefined' || window.innerWidth >= 1024) {
+        const storageKey = `mtslab-sidebar-collapsed:${user?.id || 'default'}`;
+        localStorage.setItem(storageKey, String(value));
+      }
     } catch (_) {}
   }, [user?.id]);
 

@@ -26,11 +26,18 @@ export const IN_PROGRESS_STATUSES = [
 ];
 export const REPAIRED_READY_STATUSES = [
   'REPAIRED',
+  'REPROBLEM_FIXED',
+  'WARRANTY_FIXED',
   'READY_FOR_PICKUP',
   'READY',
   'READY_FOR_DELIVERY'
 ];
-export const DELIVERED_STATUSES = ['DELIVERED', 'COMPLETED'];
+export const DELIVERED_STATUSES = [
+  'DELIVERED',
+  'COMPLETED',
+  'DISPATCHED_VIA_COURIER',
+  'COURIER_DISPATCHED'
+];
 export const RE_PROBLEM_STATUSES = ['RE_PROBLEM', 'REPROBLEM'];
 export const CANCELLED_STATUSES = ['CANCELLED', 'CANNOT_REPAIR'];
 
@@ -99,6 +106,7 @@ export interface RepairDashboardMetrics {
   reProblem: number;
   reproblem: number;
   cannotRepair: number;
+  cancelledOnly: number;
   cancelled: number;
   unassigned: number;
   assigned: number;
@@ -125,7 +133,7 @@ export function calculateRepairMetrics(repairs: any[]): RepairDashboardMetrics {
   let delivered = 0;
   let reProblem = 0;
   let cannotRepair = 0;
-  let cancelled = 0;
+  let cancelledOnly = 0;
   let unassigned = 0;
   let assigned = 0;
   let urgentCount = 0;
@@ -144,7 +152,8 @@ export function calculateRepairMetrics(repairs: any[]): RepairDashboardMetrics {
       const isDelivered = isDeliveredStatus(s);
       const isCancelled = s === 'CANCELLED';
       const isCannotRepair = s === 'CANNOT_REPAIR';
-      const isActive = !isDelivered && !isCancelled && !isCannotRepair;
+      const isCancelledAny = isCancelled || isCannotRepair;
+      const isActive = !isDelivered && !isCancelledAny;
 
       if (isActive) {
         activeRepairs++;
@@ -163,7 +172,7 @@ export function calculateRepairMetrics(repairs: any[]): RepairDashboardMetrics {
         received++;
       } else if (isInProgressStatus(s)) {
         inProgress++;
-      } else if (s === 'REPAIRED' || s === 'REPROBLEM_FIXED') {
+      } else if (s === 'REPAIRED' || s === 'REPROBLEM_FIXED' || s === 'WARRANTY_FIXED') {
         repaired++;
       } else if (['READY_FOR_PICKUP', 'READY', 'READY_FOR_DELIVERY'].includes(s)) {
         ready++;
@@ -174,19 +183,24 @@ export function calculateRepairMetrics(repairs: any[]): RepairDashboardMetrics {
       } else if (isCannotRepair) {
         cannotRepair++;
       } else if (isCancelled) {
-        cancelled++;
+        cancelledOnly++;
       }
 
-      const paid = Number(r.totalPaid) || Number(r.advancePaid) || 0;
-      const est = Number(r.estimatedCost) || Number(r.totalCost) || 0;
-      totalPaidSum += isNaN(paid) ? 0 : paid;
-      estimatedTotalSum += isNaN(est) ? 0 : est;
-
-      if (isActive && paid < est) {
-        pendingReceivables += (est - paid);
+      const rawPaid = r.totalPaid ?? r.advancePaid ?? 0;
+      const rawEst = r.estimatedCost ?? r.totalCost ?? 0;
+      const paid = Number.isFinite(Number(rawPaid)) ? Math.max(0, Number(rawPaid)) : 0;
+      const est = Number.isFinite(Number(rawEst)) ? Math.max(0, Number(rawEst)) : 0;
+      totalPaidSum += paid;
+      if (!isCancelledAny) {
+        estimatedTotalSum += est;
+        if (paid < est) {
+          pendingReceivables += (est - paid);
+        }
       }
     }
   }
+
+  const totalCancelled = cancelledOnly + cannotRepair;
 
   return {
     total: totalRecords,
@@ -197,7 +211,7 @@ export function calculateRepairMetrics(repairs: any[]): RepairDashboardMetrics {
     pending,
     received,
     inProgress,
-    repaired: repaired + ready, // Both repaired and ready for pickup for legacy consumers
+    repaired: repaired + ready,
     ready,
     readyForPickup: ready,
     delivered,
@@ -205,7 +219,8 @@ export function calculateRepairMetrics(repairs: any[]): RepairDashboardMetrics {
     reProblem,
     reproblem: reProblem,
     cannotRepair,
-    cancelled,
+    cancelledOnly,
+    cancelled: totalCancelled,
     unassigned,
     assigned,
     urgentCount,

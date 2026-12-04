@@ -1,134 +1,177 @@
 import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
+import { formatDeviceName } from '../lib/device';
+import { formatNepalDateTime } from '../lib/nepalDate';
 
 // Extending jsPDF with autotable type
 interface jsPDFWithAutoTable extends jsPDF {
   autoTable: (options: any) => jsPDF;
 }
 
-export const generateRepairReport = (data: any[], title: string) => {
-  const doc = new jsPDF() as jsPDFWithAutoTable;
-  const timestamp = format(new Date(), 'dd MMM yyyy, HH:mm');
+const runAutoTable = (doc: jsPDFWithAutoTable, options: any) => {
+  if (typeof doc.autoTable === 'function') {
+    return doc.autoTable(options);
+  }
+  return autoTable(doc, options);
+};
+
+export interface RepairReportOptions {
+  filterSummary?: string;
+  hideFinancials?: boolean;
+}
+
+export const generateRepairReport = (data: any[], title: string, options: RepairReportOptions = {}) => {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }) as jsPDFWithAutoTable;
+  const timestamp = formatNepalDateTime(new Date());
+  const hideFinancials = Boolean(options.hideFinancials);
 
   // Page setup
   const pageWidth = doc.internal.pageSize.getWidth();
 
   // Header Background
   doc.setFillColor(15, 23, 42); // slate-900
-  doc.rect(0, 0, pageWidth, 45, 'F');
+  doc.rect(0, 0, pageWidth, 38, 'F');
   
   // Company Logo (Stylized)
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(28);
+  doc.setFontSize(22);
   doc.setFont('helvetica', 'bold');
-  doc.text('MTS LAB', 20, 25);
+  doc.text('MTS LAB', 14, 18);
   
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(148, 163, 184); // slate-400
-  doc.text('PREMIUM SMARTPHONE RESTORATION', 20, 33);
+  doc.text('PREMIUM SMARTPHONE RESTORATION · KATHMANDU, NEPAL', 14, 25);
+  if (options.filterSummary) {
+    doc.text(`Filters: ${options.filterSummary}`.slice(0, 110), 14, 32);
+  }
   
   // Report Meta (Header Right)
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
-  doc.text('SYSTEM REPORT', 150, 20);
+  doc.text('REPAIR WORKORDER REPORT', pageWidth - 14, 15, { align: 'right' });
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(148, 163, 184);
-  doc.text(`Generated: ${timestamp}`, 150, 26);
-  doc.text(`Total Records: ${data.length}`, 150, 32);
+  doc.text(`Generated (NPT): ${timestamp}`, pageWidth - 14, 21, { align: 'right' });
+  doc.text(`Total Records: ${data.length}`, pageWidth - 14, 27, { align: 'right' });
 
   // Title Section
   doc.setTextColor(15, 23, 42);
-  doc.setFontSize(14);
+  doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
-  doc.text(title.toUpperCase(), 20, 60);
+  doc.text(title.toUpperCase(), 14, 48);
   
   doc.setDrawColor(226, 232, 240); // slate-200
-  doc.line(20, 65, pageWidth - 20, 65);
+  doc.line(14, 52, pageWidth - 14, 52);
 
   // Table Data Preparation
-  const tableRows = data.map(repair => [
-    repair.repairNumber || 'N/A',
-    repair.customerName,
-    repair.customerPhone,
-    `${repair.deviceBrand} ${repair.deviceModel}`,
-    repair.problemDescription?.substring(0, 40) + (repair.problemDescription?.length > 40 ? '...' : ''),
-    { content: repair.status, styles: { fontStyle: 'bold' } }
-  ]);
+  const headRow = hideFinancials
+    ? [['REPAIR # & DATE (NPT)', 'CUSTOMER', 'DEVICE / MODEL', 'PROBLEM', 'TECHNICIAN', 'STATUS']]
+    : [['REPAIR # & DATE (NPT)', 'CUSTOMER', 'DEVICE / MODEL', 'PROBLEM', 'TECHNICIAN', 'STATUS', 'PAYMENT (NPR)']];
 
-  doc.autoTable({
-    startY: 75,
-    head: [['JOB ID', 'CUSTOMER', 'PHONE', 'DEVICE/MODEL', 'PROBLEM', 'STATUS']],
-    body: tableRows,
+  const tableRows = data.map(repair => {
+    const dev = formatDeviceName(repair.deviceBrand, repair.deviceModel);
+    const createdNpt = formatNepalDateTime(repair.createdAt);
+    const num = repair.repairNumber ? (String(repair.repairNumber).startsWith('#') ? repair.repairNumber : `#${repair.repairNumber}`) : 'N/A';
+    const tech = repair.technician?.name || 'Unassigned';
+    const est = Number(repair.estimatedCost ?? 0) || 0;
+    const paid = Number(repair.totalPaid ?? repair.advancePaid ?? 0) || 0;
+    const row = [
+      `${num}\n${createdNpt}`,
+      `${repair.customerName || 'Walk-in'}\n${repair.customerPhone || 'No Phone'}`,
+      dev.fullName,
+      repair.problemDescription || '—',
+      tech,
+      { content: String(repair.status || '').replace(/_/g, ' '), styles: { fontStyle: 'bold' } },
+    ];
+    if (!hideFinancials) {
+      row.push(`Est: Rs ${est.toLocaleString()}\nPaid: Rs ${paid.toLocaleString()}\n${repair.paymentStatus || 'UNPAID'}`);
+    }
+    return row;
+  });
+
+  runAutoTable(doc, {
+    startY: 56,
+    head: headRow,
+    body: tableRows.length > 0 ? tableRows : [['—', 'No matching repair records', '—', '—', '—', '—', ...(hideFinancials ? [] : ['—'])]],
     theme: 'striped',
     headStyles: { 
       fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
-      fontSize: 8,
+      fontSize: 7.5,
       fontStyle: 'bold',
-      cellPadding: 4
+      cellPadding: 3
     },
     bodyStyles: { 
-      fontSize: 8,
-      cellPadding: 4,
-      textColor: [51, 65, 85] // slate-700
+      fontSize: 7.5,
+      cellPadding: 3,
+      textColor: [51, 65, 85],
+      valign: 'top'
     },
     alternateRowStyles: { 
-      fillColor: [248, 250, 252] // slate-50
+      fillColor: [248, 250, 252]
     },
     styles: {
       overflow: 'linebreak',
-      cellWidth: 'wrap'
     },
-    columnStyles: {
-      0: { cellWidth: 25 },
-      1: { cellWidth: 35 },
-      2: { cellWidth: 30 },
-      3: { cellWidth: 40 },
-      4: { cellWidth: 40 },
-      5: { cellWidth: 20 }
+    columnStyles: hideFinancials ? {
+      0: { cellWidth: 40 },
+      1: { cellWidth: 42 },
+      2: { cellWidth: 46 },
+      3: { cellWidth: 78 },
+      4: { cellWidth: 34 },
+      5: { cellWidth: 29 }
+    } : {
+      0: { cellWidth: 38 },
+      1: { cellWidth: 38 },
+      2: { cellWidth: 40 },
+      3: { cellWidth: 66 },
+      4: { cellWidth: 28 },
+      5: { cellWidth: 25 },
+      6: { cellWidth: 34 }
     },
-    margin: { left: 20, right: 20 },
-    didDrawPage: (data) => {
-      // Footer on every page
+    margin: { left: 14, right: 14 },
+    didDrawPage: (drawData: any) => {
       const pageCount = (doc as any).internal.getNumberOfPages();
-      doc.setFontSize(8);
+      doc.setFontSize(7.5);
       doc.setTextColor(148, 163, 184);
       doc.text(
-        `Page ${data.pageNumber} of ${pageCount} | MTS Lab Official Document`,
-        data.settings.margin.left,
-        doc.internal.pageSize.getHeight() - 10
+        `Page ${drawData.pageNumber} of ${pageCount} | MTS Lab Official Workorder Report (Asia/Kathmandu NPT)`,
+        drawData.settings.margin.left,
+        doc.internal.pageSize.getHeight() - 8
       );
     }
   });
 
-  // Final Summary Box
-  const finalY = (doc as any).lastAutoTable.finalY + 15;
-  const summaryBoxW = 100;
-  
-  if (finalY + 40 < doc.internal.pageSize.getHeight()) {
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(pageWidth - summaryBoxW - 20, finalY, summaryBoxW, 30, 3, 3, 'FD');
-    
-    doc.setTextColor(15, 23, 42);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    
-    const totalCost = data.reduce((sum, r) => sum + (r.estimatedCost || 0), 0);
-    const totalPaid = data.reduce((sum, r) => sum + (r.totalPaid || 0), 0);
-    
-    doc.text('Financial Summary', pageWidth - summaryBoxW - 10, finalY + 10);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.text(`Total Estimated: Rs. ${totalCost.toLocaleString()}`, pageWidth - summaryBoxW - 10, finalY + 18);
-    doc.text(`Total Collected: Rs. ${totalPaid.toLocaleString()}`, pageWidth - summaryBoxW - 10, finalY + 24);
+  if (!hideFinancials) {
+    const finalY = ((doc as any).lastAutoTable?.finalY || 120) + 10;
+    const summaryBoxW = 96;
+
+    if (finalY + 34 < doc.internal.pageSize.getHeight()) {
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(pageWidth - summaryBoxW - 14, finalY, summaryBoxW, 28, 3, 3, 'FD');
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFontSize(9.5);
+      doc.setFont('helvetica', 'bold');
+
+      const totalCost = data.reduce((sum, r) => sum + (Number(r.estimatedCost ?? 0) || 0), 0);
+      const totalPaid = data.reduce((sum, r) => sum + (Number(r.totalPaid ?? r.advancePaid ?? 0) || 0), 0);
+      const outstanding = Math.max(0, totalCost - totalPaid);
+
+      doc.text('Financial Summary (NPR)', pageWidth - summaryBoxW - 8, finalY + 8);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text(`Estimated Total: Rs ${totalCost.toLocaleString()}`, pageWidth - summaryBoxW - 8, finalY + 14);
+      doc.text(`Collected Paid: Rs ${totalPaid.toLocaleString()}`, pageWidth - summaryBoxW - 8, finalY + 20);
+      doc.text(`Outstanding Due: Rs ${outstanding.toLocaleString()}`, pageWidth - summaryBoxW - 8, finalY + 25.5);
+    }
   }
 
-  // Save/Download
-  doc.save(`MTS_LAB_REPORT_${format(new Date(), 'yyyy_MM_dd')}.pdf`);
+  doc.save(`MTS_LAB_REPAIRS_${format(new Date(), 'yyyy_MM_dd_HHmm')}.pdf`);
 };
 
 /**
@@ -189,7 +232,7 @@ export const generateFinancialPLReport = (
     ['Total Repair Jobs in Period', `${summary?.totalRepairsCount || 0} (${summary?.completedRepairsCount || 0} Delivered/Ready)`],
   ];
 
-  doc.autoTable({
+  runAutoTable(doc, {
     startY: 63,
     head: [['METRIC', 'AUTHORITATIVE VALUE']],
     body: summaryRows,
@@ -221,7 +264,7 @@ export const generateFinancialPLReport = (
     `${c.margin || 0}%`,
   ]);
 
-  doc.autoTable({
+  runAutoTable(doc, {
     startY: currentY + 5,
     head: [['SERVICE CATEGORY', 'VOLUME', 'REVENUE', 'PARTS COST', 'GROSS PROFIT', 'MARGIN']],
     body: categoryRows.length > 0 ? categoryRows : [['No category data', '-', '-', '-', '-', '-']],
@@ -259,7 +302,7 @@ export const generateFinancialPLReport = (
     `Rs. ${(t.profit || 0).toLocaleString()}`,
   ]);
 
-  doc.autoTable({
+  runAutoTable(doc, {
     startY: currentY + 5,
     head: [['STAFF NAME', 'ROLE', 'COMPLETED JOBS', 'REVENUE GENERATED', 'NET CONTRIBUTION']],
     body: techRows.length > 0 ? techRows : [['No staff data', '-', '-', '-', '-']],
@@ -332,7 +375,7 @@ export const generateRepairProfitabilityReport = (repairs: any[], title: string)
     r.paymentStatus || 'UNPAID',
   ]);
 
-  doc.autoTable({
+  runAutoTable(doc, {
     startY: 58,
     head: [['JOB #', 'CUSTOMER / DEVICE', 'QUOTED', 'COLLECTED', 'PARTS', 'DAMAGE', 'PROFIT', 'MARGIN', 'PAYMENT']],
     body: tableRows,

@@ -151,8 +151,8 @@ export interface FormattedDevice {
  * "samsung S23 ultra" -> "Samsung S23 Ultra", "google pixel 7" -> "Google Pixel 7".
  */
 export function formatDeviceName(rawBrand?: string | null, rawModel?: string | null): FormattedDevice {
-  const cleanBrand = (rawBrand || '').trim();
-  let model = (rawModel || '').trim();
+  const cleanBrand = (rawBrand || '').trim().replace(/\s+/g, ' ');
+  let model = (rawModel || '').trim().replace(/\s+/g, ' ');
 
   if (!cleanBrand && !model) {
     return {
@@ -162,8 +162,12 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
     };
   }
 
+  // Collapse spaced brand tokens like "real me" before matching
+  const collapsedBrandKey = cleanBrand.toLowerCase().replace(/\s+/g, '');
   let brand = cleanBrand
-    ? BRAND_CASING[cleanBrand.toLowerCase()] || (cleanBrand.charAt(0).toUpperCase() + cleanBrand.slice(1))
+    ? BRAND_CASING[cleanBrand.toLowerCase()] ||
+      BRAND_CASING[collapsedBrandKey] ||
+      (cleanBrand.charAt(0).toUpperCase() + cleanBrand.slice(1))
     : '';
 
   // If brand is 'Other' or empty, check if model starts with a known brand (e.g. "Honor 8x")
@@ -178,21 +182,39 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
     }
   }
 
-  // Handle Apple devices (e.g. '12', '13 pro max', 'ip 11', 'xs max', 'iphone 14')
-  if (brand.toLowerCase() === 'apple' || /^(iphone|ipad|ipod|macbook)\b/i.test(model)) {
+  // Strip duplicated brand prefix inside model (including "Real me c71" when brand is "Realme")
+  if (brand && model) {
+    if (brand.toLowerCase() === 'realme') {
+      model = model.replace(/^real\s*me\b\s*/i, '').trim();
+    } else if (brand.toLowerCase() !== 'apple' && brand.toLowerCase() !== 'oneplus') {
+      const dupBrandRegex = new RegExp(`^${brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b\\s*`, 'i');
+      model = model.replace(dupBrandRegex, '').trim();
+    }
+  }
+
+  // Handle Apple devices (e.g. '12', '13 pro max', 'ip 11', 'Ip17pm', 'Ip12pm', 'xs max', 'iphone 14')
+  if (brand.toLowerCase() === 'apple' || /^(iphone|ipad|ipod|macbook|ip\s*\d+)/i.test(model)) {
     brand = 'Apple';
     if (!model) {
       model = 'iPhone';
     } else {
-      // Normalize 'ip 15' or 'ip15' to 'iPhone 15'
-      model = model.replace(/^ip\s*(\d+)/i, 'iPhone $1');
-      model = model.replace(/^ip\s+/i, 'iPhone ');
+      // Expand shorthand model suffixes like "Ip17pm" -> "iPhone 17 Pro Max", "Ip14p" -> "iPhone 14 Pro"
+      model = model
+        .replace(/^ip\s*(\d{1,2})\s*pm\b/i, 'iPhone $1 Pro Max')
+        .replace(/^ip\s*(\d{1,2})\s*p\b/i, 'iPhone $1 Pro')
+        .replace(/^ip\s*(\d{1,2})\s*plus\b/i, 'iPhone $1 Plus')
+        .replace(/^ip\s*(\d{1,2})\s*m\b/i, 'iPhone $1 Mini')
+        .replace(/^ip\s*(\d+)/i, 'iPhone $1')
+        .replace(/^ip\s+/i, 'iPhone ');
       // If it starts with just a number or series like '12', '12 pro', '13 pro max', 'xs max'
       if (/^(\d{1,2}|xs|xr|x|se)\b/i.test(model)) {
         model = 'iPhone ' + model;
       }
-      // Ensure 'iphone' is cased as 'iPhone'
-      model = model.replace(/^iphone\b/i, 'iPhone');
+      // Ensure 'iphone' / 'ipad' / 'macbook' casing
+      model = model
+        .replace(/^iphone\b/i, 'iPhone')
+        .replace(/^ipad\b/i, 'iPad')
+        .replace(/^macbook\b/i, 'MacBook');
       // Fix typos like 'pron max' -> 'Pro Max'
       model = model.replace(/\bpron\b/gi, 'Pro');
       // Capitalize standard Apple suffixes
@@ -202,6 +224,7 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
         .replace(/\bmini\b/gi, 'Mini')
         .replace(/\bplus\b/gi, 'Plus')
         .replace(/\bultra\b/gi, 'Ultra')
+        .replace(/\bair\b/gi, 'Air')
         .replace(/\bse\b/gi, 'SE')
         .replace(/\bxs\b/gi, 'XS')
         .replace(/\bxr\b/gi, 'XR')
@@ -209,7 +232,7 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
     }
   }
 
-  // Handle Samsung devices (e.g. 'S23 ultra', 'note 9', 'J7prime')
+  // Handle Samsung devices (e.g. 'S23 ultra', 'S9', 'note 9', 'a54 5g')
   if (brand.toLowerCase() === 'samsung') {
     brand = 'Samsung';
     if (model) {
@@ -218,11 +241,15 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
         .replace(/\bplus\b/gi, 'Plus')
         .replace(/\bprime\b/gi, 'Prime')
         .replace(/\bfe\b/gi, 'FE')
-        .replace(/\bnote\b/gi, 'Note');
+        .replace(/\b5g\b/gi, '5G')
+        .replace(/\b4g\b/gi, '4G')
+        .replace(/\bnote\b/gi, 'Note')
+        .replace(/\bgalaxy\b/gi, 'Galaxy')
+        .replace(/^([a-z])(\d+[a-z]?)$/i, (_, letter, rest) => `${letter.toUpperCase()}${rest.toUpperCase()}`);
     }
   }
 
-  // Handle OnePlus devices ('1+7 pro' -> '7 Pro')
+  // Handle OnePlus devices ('1+7 pro' -> '7 pro' preserved for strict compatibility)
   if (brand.toLowerCase() === 'oneplus') {
     brand = 'OnePlus';
     if (/^1\+\s*/.test(model)) {
@@ -238,17 +265,41 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
     }
   }
 
-  // Handle Xiaomi / Redmi
+  // Handle Xiaomi / Redmi / Poco
   if (brand.toLowerCase() === 'xiaomi' || brand.toLowerCase() === 'redmi') {
     if (/^redmi\b/i.test(model)) {
-      model = model.replace(/^redmi\b/i, 'Redmi');
+      model = model
+        .replace(/^redmi\b/i, 'Redmi')
+        .replace(/\bnote\b/gi, 'Note')
+        .replace(/\bpro\b/gi, 'Pro')
+        .replace(/\bmax\b/gi, 'Max')
+        .replace(/\bplus\b/gi, 'Plus')
+        .replace(/\b5g\b/gi, '5G')
+        .replace(/\b(\d+)([a-z])\b/g, (_, num, ch) => `${num}${ch.toUpperCase()}`);
+    } else if (/^poco\b/i.test(model)) {
+      model = model
+        .replace(/^poco\b/i, 'Poco')
+        .replace(/\bpro\b/gi, 'Pro')
+        .replace(/\b([a-z])(\d+)([a-z]?)\b/gi, (_, a, b, c) => `${a.toUpperCase()}${b}${c.toUpperCase()}`);
     }
+  }
+
+  // Handle Realme, Vivo, Oppo, Honor, Motorola, Nokia, Nothing model code casing (e.g. c71 -> C71, y20 -> Y20)
+  if (['realme', 'vivo', 'oppo', 'honor', 'nokia', 'motorola', 'nothing'].includes(brand.toLowerCase()) && model) {
+    model = model
+      .replace(/\bpro\b/gi, 'Pro')
+      .replace(/\bplus\b/gi, 'Plus')
+      .replace(/\b5g\b/gi, '5G')
+      .replace(/\b([a-z]{1,2})(\d+[a-z]?)\b/gi, (_, prefix, num) => `${prefix.toUpperCase()}${num.toUpperCase()}`);
   }
 
   // If brand is still unspecified or 'Other'
   if (!brand || brand.toLowerCase() === 'other') {
     brand = model ? 'Device' : 'Smartphone';
   }
+
+  // Clean extra spaces
+  model = model.replace(/\s+/g, ' ').trim();
 
   // Construct full name without duplicating brand
   let fullName = '';
@@ -271,6 +322,16 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
     model: model || 'Model Unspecified',
     fullName: fullName.trim(),
   };
+}
+
+/**
+ * Classifies formatted device for subtle UI iconography
+ */
+export function getDeviceCategory(brand?: string | null, model?: string | null): 'TABLET' | 'LAPTOP' | 'SMARTPHONE' {
+  const combined = `${brand || ''} ${model || ''}`.toLowerCase();
+  if (/\b(ipad|tab|tablet|pad)\b/.test(combined)) return 'TABLET';
+  if (/\b(macbook|laptop|thinkpad|inspiron|pavilion|vivobook|zenbook|ideapad)\b/.test(combined)) return 'LAPTOP';
+  return 'SMARTPHONE';
 }
 
 /**

@@ -1192,10 +1192,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
         {/* Viewport Content Area */}
         <div className={cn(
-          "flex-1 overflow-y-auto p-3 sm:p-5 min-w-0 w-full transition-all",
-          isCollapsed ? "lg:p-7 xl:p-8" : "lg:p-5 xl:p-6"
+          "flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 min-w-0 w-full transition-all",
+          isCollapsed ? "lg:p-6 xl:p-7" : "lg:p-5 xl:p-6"
         )}>
-          <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto w-full min-w-0">
+          <div className="max-w-7xl 2xl:max-w-[1640px] min-[2400px]:max-w-[1840px] mx-auto w-full min-w-0">
             <FestivalDecorations />
             {children}
           </div>
