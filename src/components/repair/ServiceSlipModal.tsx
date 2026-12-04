@@ -285,7 +285,7 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
                 <DialogTitle className="text-sm sm:text-base font-black text-white truncate">
                   Official Service Slip
                 </DialogTitle>
-                <Badge variant="outline" className="hidden xs:inline-flex bg-emerald-500/10 text-emerald-400 border-emerald-500/30 text-[10px] font-bold py-0 h-4 shrink-0">
+                <Badge variant="outline" className="hidden min-[420px]:inline-flex bg-emerald-500/10 text-emerald-400 border-emerald-500/30 text-[10px] font-bold py-0 h-4 shrink-0">
                   A4 / A5
                 </Badge>
               </div>

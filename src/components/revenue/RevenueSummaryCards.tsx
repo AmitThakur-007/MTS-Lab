@@ -58,62 +58,64 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
   const partsCostRatio = grossRev > 0 ? Math.round((partsCost / grossRev) * 100) : 0;
 
   return (
-    <div className="grid gap-4 sm:gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="grid gap-3.5 sm:gap-4 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 min-w-0">
       {/* 1. Gross Revenue Card */}
-      <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-gradient-to-br from-slate-950 to-slate-900 text-white relative overflow-hidden flex flex-col justify-between">
+      <Card className="min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-gradient-to-br from-slate-950 to-slate-900 text-white relative overflow-hidden flex flex-col justify-between">
         <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
           <DollarSign className="w-20 h-20 text-white" />
         </div>
-        <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400">
+        <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 truncate">
                 Gross Revenue
               </span>
-              <Badge className="bg-emerald-500/20 text-emerald-300 border-none text-[10px] font-black px-2 py-0.5">
+              <Badge className="bg-emerald-500/20 text-emerald-300 border-none text-[10px] font-black px-2 py-0.5 shrink-0 whitespace-nowrap">
                 {collectionRate}% of Quote
               </Badge>
             </div>
-            <div className="mt-3">
-              <div className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-white">
+            <div className="mt-3 min-w-0">
+              <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-white tabular-nums break-words">
                 {formatNPR(grossRev)}
               </div>
-              <p className="text-[11px] text-slate-400 font-medium mt-1">
+              <p className="text-[11px] text-slate-400 font-medium mt-1 break-words">
                 Actual money collected in {timeframeLabel}
               </p>
             </div>
           </div>
-          <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-300">
-            <span className="truncate">Advances: {formatNPR(summary?.totalAdvanceCollected || 0)}</span>
-            <span className="font-bold text-emerald-400">+{summary?.paidRepairsCount || 0} Paid</span>
+          <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs text-slate-300 min-w-0">
+            <span className="truncate" title={`Advances: ${formatNPR(summary?.totalAdvanceCollected || 0)}`}>
+              Advances: {formatNPR(summary?.totalAdvanceCollected || 0)}
+            </span>
+            <span className="font-bold text-emerald-400 shrink-0 whitespace-nowrap">+{summary?.paidRepairsCount || 0} Paid</span>
           </div>
         </CardContent>
       </Card>
 
       {/* 2. Net Operating Profit Card */}
-      <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-white flex flex-col justify-between">
-        <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-500">
+      <Card className="min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                 Net Operating Profit
               </span>
-              <span className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
-                <TrendingUp className="w-4 h-4" />
+              <span className="p-1.5 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
+                <TrendingUp className="w-4 h-4 shrink-0" />
               </span>
             </div>
-            <div className="mt-3">
-              <div className={`text-2xl sm:text-3xl font-black font-mono tracking-tight ${netProf >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+            <div className="mt-3 min-w-0">
+              <div className={`text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums break-words ${netProf >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {formatNPR(netProf)}
               </div>
-              <p className="text-[11px] text-slate-500 font-medium mt-1">
-                After parts cost & damage losses
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                After parts cost &amp; damage losses
               </p>
             </div>
           </div>
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-500 font-semibold">Margin Health:</span>
-            <span className={`font-black ${margin >= 40 ? 'text-emerald-600' : margin >= 20 ? 'text-amber-600' : 'text-rose-600'}`}>
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-500 dark:text-slate-400 font-semibold truncate">Margin Health:</span>
+            <span className={`font-black shrink-0 tabular-nums ${margin >= 40 ? 'text-emerald-600 dark:text-emerald-400' : margin >= 20 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'}`}>
               {margin}%
             </span>
           </div>
@@ -121,57 +123,57 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
       </Card>
 
       {/* 3. Parts & COGS Cost Card */}
-      <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-white flex flex-col justify-between">
-        <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-500">
-                Parts & Direct Cost
+      <Card className="min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                Parts &amp; Direct Cost
               </span>
-              <span className="p-1.5 bg-slate-100 text-slate-700 rounded-lg">
-                <Layers className="w-4 h-4" />
+              <span className="p-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg shrink-0">
+                <Layers className="w-4 h-4 shrink-0" />
               </span>
             </div>
-            <div className="mt-3">
-              <div className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-slate-900">
+            <div className="mt-3 min-w-0">
+              <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-slate-900 dark:text-white tabular-nums break-words">
                 {formatNPR(partsCost)}
               </div>
-              <p className="text-[11px] text-slate-500 font-medium mt-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
                 {partsCostRatio}% of gross collections
               </p>
             </div>
           </div>
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Direct Parts Used</span>
-            <span className="font-bold text-slate-900">{summary?.totalRepairsCount || 0} Tickets</span>
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span className="truncate">Direct Parts Used</span>
+            <span className="font-bold text-slate-900 dark:text-slate-100 shrink-0 whitespace-nowrap">{summary?.totalRepairsCount || 0} Tickets</span>
           </div>
         </CardContent>
       </Card>
 
       {/* 4. Outstanding Receivables Card */}
-      <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-white flex flex-col justify-between">
-        <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-500">
+      <Card className="min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                 Pending Receivables
               </span>
-              <span className="p-1.5 bg-amber-50 text-amber-600 rounded-lg">
-                <Clock className="w-4 h-4" />
+              <span className="p-1.5 bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-lg shrink-0">
+                <Clock className="w-4 h-4 shrink-0" />
               </span>
             </div>
-            <div className="mt-3">
-              <div className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-amber-600">
+            <div className="mt-3 min-w-0">
+              <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-amber-600 dark:text-amber-400 tabular-nums break-words">
                 {formatNPR(receivables)}
               </div>
-              <p className="text-[11px] text-slate-500 font-medium mt-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
                 Unpaid balances from customers
               </p>
             </div>
           </div>
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Pending Jobs:</span>
-            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 font-black text-[10px]">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span className="truncate">Pending Jobs:</span>
+            <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-black text-[10px] shrink-0 whitespace-nowrap">
               {(summary?.partialRepairsCount || 0) + (summary?.unpaidRepairsCount || 0)} Repairs
             </Badge>
           </div>
@@ -179,57 +181,57 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
       </Card>
 
       {/* 5. Average Ticket Value Card */}
-      <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-white flex flex-col justify-between">
-        <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-500">
+      <Card className="min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                 Average Ticket
               </span>
-              <span className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg">
-                <Receipt className="w-4 h-4" />
+              <span className="p-1.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-lg shrink-0">
+                <Receipt className="w-4 h-4 shrink-0" />
               </span>
             </div>
-            <div className="mt-3">
-              <div className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-slate-900">
+            <div className="mt-3 min-w-0">
+              <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-slate-900 dark:text-white tabular-nums break-words">
                 {formatNPR(avgTicket)}
               </div>
-              <p className="text-[11px] text-slate-500 font-medium mt-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
                 Average revenue per repair ticket
               </p>
             </div>
           </div>
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Completed Jobs:</span>
-            <span className="font-bold text-slate-900">{summary?.completedRepairsCount || 0} Finished</span>
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span className="truncate">Completed Jobs:</span>
+            <span className="font-bold text-slate-900 dark:text-slate-100 shrink-0 whitespace-nowrap">{summary?.completedRepairsCount || 0} Finished</span>
           </div>
         </CardContent>
       </Card>
 
       {/* 6. Damage & Losses Card */}
-      <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-white flex flex-col justify-between">
-        <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-500">
+      <Card className="min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                 Damage / Losses
               </span>
-              <span className="p-1.5 bg-rose-50 text-rose-600 rounded-lg">
-                <AlertTriangle className="w-4 h-4" />
+              <span className="p-1.5 bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-lg shrink-0">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
               </span>
             </div>
-            <div className="mt-3">
-              <div className={`text-2xl sm:text-3xl font-black font-mono tracking-tight ${damageLoss > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+            <div className="mt-3 min-w-0">
+              <div className={`text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums break-words ${damageLoss > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
                 {formatNPR(damageLoss)}
               </div>
-              <p className="text-[11px] text-slate-500 font-medium mt-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
                 Workshop incident deductions
               </p>
             </div>
           </div>
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Deduction Impact</span>
-            <span className="font-bold text-rose-600">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span className="truncate">Deduction Impact</span>
+            <span className="font-bold text-rose-600 dark:text-rose-400 shrink-0 tabular-nums">
               {grossRev > 0 ? `${((damageLoss / grossRev) * 100).toFixed(1)}%` : '0%'}
             </span>
           </div>

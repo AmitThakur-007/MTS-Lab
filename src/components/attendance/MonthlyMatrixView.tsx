@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { format, addMonths, subMonths } from 'date-fns';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 
 export interface MonthlyStaffReport {
   user: {
@@ -129,15 +130,15 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
   const getTagBadge = (tag: string) => {
     switch (tag) {
       case 'EXCELLENT':
-        return <Badge className="bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 text-[10px] font-bold">EXCELLENT (90%+)</Badge>;
+        return <Badge className="bg-emerald-500/10 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-800/70 text-[10px] font-bold whitespace-nowrap">EXCELLENT (90%+)</Badge>;
       case 'GOOD':
-        return <Badge className="bg-teal-500/10 text-teal-700 border border-teal-500/20 text-[10px] font-bold">GOOD (75–89%)</Badge>;
+        return <Badge className="bg-teal-500/10 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-500/20 dark:border-teal-800/70 text-[10px] font-bold whitespace-nowrap">GOOD (75–89%)</Badge>;
       case 'AVERAGE':
-        return <Badge className="bg-amber-500/10 text-amber-700 border border-amber-500/20 text-[10px] font-bold">AVERAGE (60–74%)</Badge>;
+        return <Badge className="bg-amber-500/10 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-500/20 dark:border-amber-800/70 text-[10px] font-bold whitespace-nowrap">AVERAGE (60–74%)</Badge>;
       case 'NEEDS_ATTENTION':
-        return <Badge className="bg-rose-500/10 text-rose-700 border border-rose-500/20 text-[10px] font-bold">NEEDS ATTENTION (&lt;60%)</Badge>;
+        return <Badge className="bg-rose-500/10 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-500/20 dark:border-rose-800/70 text-[10px] font-bold whitespace-nowrap">NEEDS ATTENTION (&lt;60%)</Badge>;
       default:
-        return <Badge className="bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-bold">NO DATA</Badge>;
+        return <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 text-[10px] font-bold whitespace-nowrap">NO DATA</Badge>;
     }
   };
 
@@ -252,23 +253,23 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden">
         {/* Matrix Legend Header */}
         <div className="p-4 bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+          <div className="text-xs font-bold text-slate-700 dark:text-slate-300 flex flex-wrap items-center gap-2.5">
             <span>Legend:</span>
-            <span className="flex items-center gap-1 font-semibold text-emerald-700">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Present (P)
+            <span className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" /> Present (P)
             </span>
-            <span className="flex items-center gap-1 font-semibold text-amber-700">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Late (L)
+            <span className="flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" /> Late (L)
             </span>
-            <span className="flex items-center gap-1 font-semibold text-sky-700">
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-500" /> Half Day (H)
+            <span className="flex items-center gap-1 font-semibold text-sky-700 dark:text-sky-400">
+              <span className="w-2.5 h-2.5 rounded-full bg-sky-500 shrink-0" /> Half Day (H)
             </span>
-            <span className="flex items-center gap-1 font-semibold text-rose-700">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Absent (A)
+            <span className="flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" /> Absent (A)
             </span>
           </div>
 
-          <div className="text-[11px] text-slate-500 font-medium">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
             * Saturdays highlighted in soft amber (standard rest day in Nepal).
           </div>
         </div>
@@ -297,19 +298,18 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
                     </th>
                   );
                 })}
-                <th className="p-3 text-center min-w-[70px] bg-slate-100">Present</th>
-                <th className="p-3 text-center min-w-[70px] bg-slate-100">Absent</th>
-                <th className="p-3 text-center min-w-[80px] bg-slate-100">Rate</th>
-                <th className="p-3 text-center min-w-[120px] bg-slate-100">Standing</th>
-                <th className="p-3 text-center min-w-[60px] bg-slate-100">Action</th>
+                <th className="p-3 text-center min-w-[70px] bg-slate-100 dark:bg-slate-800">Present</th>
+                <th className="p-3 text-center min-w-[70px] bg-slate-100 dark:bg-slate-800">Absent</th>
+                <th className="p-3 text-center min-w-[80px] bg-slate-100 dark:bg-slate-800">Rate</th>
+                <th className="p-3 text-center min-w-[120px] bg-slate-100 dark:bg-slate-800">Standing</th>
+                <th className="p-3 text-center min-w-[60px] bg-slate-100 dark:bg-slate-800">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={daysInMonth + 6} className="p-10 text-center text-slate-400 font-medium">
-                    <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                    Calculating monthly matrix...
+                  <td colSpan={daysInMonth + 6} className="p-4">
+                    <TableSkeleton rows={5} columns={7} />
                   </td>
                 </tr>
               ) : filteredReport.length === 0 ? (
@@ -364,7 +364,7 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
                             </AvatarFallback>
                           </Avatar>
                           <div className="min-w-0">
-                            <div className="font-bold text-slate-900 dark:text-white truncate max-w-[130px]">
+                            <div className="font-bold text-slate-900 dark:text-white truncate max-w-[130px]" title={user.name}>
                               {user.name}
                             </div>
                             <div className="text-[10px] text-slate-400 dark:text-slate-400 font-semibold truncate">
@@ -404,8 +404,8 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
                           <td
                             key={day}
                             className={cn(
-                              'p-1 text-center border-r border-slate-100 font-mono text-[10px]',
-                              isSaturday && !log && 'bg-amber-50/50'
+                              'p-1 text-center border-r border-slate-100 dark:border-slate-800/70 font-mono text-[10px]',
+                              isSaturday && !log && 'bg-amber-50/50 dark:bg-amber-950/20'
                             )}
                             title={`${user.name} — ${dateStr}: ${log ? log.status : isSaturday ? 'Saturday (Off)' : 'Unmarked'}`}
                           >
@@ -422,17 +422,17 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
                       })}
 
                       {/* Summary Present */}
-                      <td className="p-2.5 text-center font-bold text-emerald-700 bg-emerald-50/20">
+                      <td className="p-2.5 text-center font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50/20 dark:bg-emerald-950/20 tabular-nums">
                         {presentDays}
                       </td>
 
                       {/* Summary Absent */}
-                      <td className="p-2.5 text-center font-bold text-rose-700 bg-rose-50/20">
+                      <td className="p-2.5 text-center font-bold text-rose-700 dark:text-rose-400 bg-rose-50/20 dark:bg-rose-950/20 tabular-nums">
                         {absentDays}
                       </td>
 
                       {/* Summary Rate */}
-                      <td className="p-2.5 text-center font-black text-slate-900">
+                      <td className="p-2.5 text-center font-black text-slate-900 dark:text-white tabular-nums">
                         {attendanceRate !== null
                           ? `${attendanceRate}%`
                           : '—'}
@@ -448,10 +448,11 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-7 w-7 p-0 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer"
+                          className="h-7 w-7 p-0 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer shrink-0"
                           title="Open Detailed Staff Calendar"
+                          aria-label={`View calendar for ${user.name}`}
                         >
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
                         </Button>
                       </td>
                     </tr>

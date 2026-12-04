@@ -49,6 +49,8 @@ import {
 import { format, formatDistanceToNow } from 'date-fns';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
+import { useDashboardSidebar } from '@/context/SidebarContext';
+import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 
 interface AuditLog {
   id: string;
@@ -79,6 +81,7 @@ export default function ActivityTimelineSurveillance({
   initialUserId,
   staffList,
 }: ActivityTimelineSurveillanceProps) {
+  const { isCollapsed } = useDashboardSidebar();
   const { user } = useAuthStore();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
@@ -362,20 +365,20 @@ export default function ActivityTimelineSurveillance({
   };
 
   return (
-    <Card id="activity-timeline-surveillance-card" className="border-slate-200/80 shadow-xs bg-white">
-      <CardHeader className="p-5 border-b border-slate-100 pb-4">
+    <Card id="activity-timeline-surveillance-card" className="border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
+      <CardHeader className="p-5 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-              <Activity className="w-5 h-5 text-blue-600" />
-              System Activity &amp; Audit Surveillance Timeline
+          <div className="min-w-0">
+            <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span>System Activity &amp; Audit Surveillance Timeline</span>
             </CardTitle>
-            <CardDescription className="text-slate-500 text-xs mt-0.5">
+            <CardDescription className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
               Authoritative, tamper-evident audit record capturing authentication, authorization, and administrative events.
             </CardDescription>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {isSuperAdmin && selectedLogIds.length > 0 && (
               <Button
                 id="bulk-delete-timeline-btn"
@@ -385,7 +388,7 @@ export default function ActivityTimelineSurveillance({
                 className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold"
                 title="Bulk delete selected records"
               >
-                <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete Selected ({selectedLogIds.length})
+                <Trash2 className="w-3.5 h-3.5 mr-1 shrink-0" /> Delete Selected ({selectedLogIds.length})
               </Button>
             )}
             {isSuperAdmin && (
@@ -394,10 +397,10 @@ export default function ActivityTimelineSurveillance({
                 variant="outline"
                 size="sm"
                 onClick={() => setIsClearLogsOpen(true)}
-                className="h-8 text-xs bg-white border-rose-200 text-rose-700 hover:bg-rose-50 font-bold"
+                className="h-8 text-xs bg-white dark:bg-slate-800 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold"
                 title="Clear activity timeline category"
               >
-                <AlertTriangle className="w-3.5 h-3.5 mr-1 text-rose-600" /> Clear Timeline
+                <AlertTriangle className="w-3.5 h-3.5 mr-1 text-rose-600 dark:text-rose-400 shrink-0" /> Clear Timeline
               </Button>
             )}
             <Button
@@ -405,18 +408,18 @@ export default function ActivityTimelineSurveillance({
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
-              className="h-8 text-xs bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+              className="h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
             >
-              <Download className="w-3.5 h-3.5 mr-1" /> Export CSV
+              <Download className="w-3.5 h-3.5 mr-1 shrink-0" /> Export CSV
             </Button>
             <Button
               id="refresh-timeline-btn"
               variant="outline"
               size="sm"
               onClick={() => fetchTimeline()}
-              className="h-8 text-xs bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+              className="h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
             >
-              <RefreshCw className="w-3.5 h-3.5 mr-1" /> Refresh
+              <RefreshCw className="w-3.5 h-3.5 mr-1 shrink-0" /> Refresh
             </Button>
           </div>
         </div>
@@ -424,25 +427,25 @@ export default function ActivityTimelineSurveillance({
         {/* Multi-criteria filters */}
         <div className="mt-4 space-y-3">
           <form onSubmit={handleSearchSubmit} className="flex gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 shrink-0" />
               <Input
                 id="timeline-search-input"
                 placeholder="Search by staff name, action, resource, IP, or payload details..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 text-sm h-9 bg-slate-50/50"
+                className="pl-9 text-sm h-9 bg-slate-50/50 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-100"
               />
             </div>
-            <Button type="submit" size="sm" className="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs">
+            <Button type="submit" size="sm" className="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs shrink-0">
               Search
             </Button>
           </form>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2.5 text-xs">
             {/* Staff Filter */}
-            <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">Staff Member</label>
+            <div className="min-w-0">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Staff Member</label>
               <select
                 id="timeline-staff-filter"
                 value={selectedStaffId}
@@ -450,7 +453,7 @@ export default function ActivityTimelineSurveillance({
                   setSelectedStaffId(e.target.value);
                   setPage(1);
                 }}
-                className="w-full h-8 bg-slate-50 border border-slate-200 rounded-md px-2 text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full h-8 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="ALL">All Staff Personnel</option>
                 {staffList.map((s) => (
@@ -462,8 +465,8 @@ export default function ActivityTimelineSurveillance({
             </div>
 
             {/* Category Filter */}
-            <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">Action Category</label>
+            <div className="min-w-0">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Action Category</label>
               <select
                 id="timeline-category-filter"
                 value={categoryFilter}
@@ -471,7 +474,7 @@ export default function ActivityTimelineSurveillance({
                   setCategoryFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full h-8 bg-slate-50 border border-slate-200 rounded-md px-2 text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full h-8 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="ALL">All Categories</option>
                 <option value="AUTH">Authentication (Login/Logout/2FA)</option>
@@ -481,8 +484,8 @@ export default function ActivityTimelineSurveillance({
             </div>
 
             {/* Resource Filter */}
-            <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">Resource Entity</label>
+            <div className="min-w-0">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Resource Entity</label>
               <select
                 id="timeline-resource-filter"
                 value={resourceFilter}
@@ -490,7 +493,7 @@ export default function ActivityTimelineSurveillance({
                   setResourceFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full h-8 bg-slate-50 border border-slate-200 rounded-md px-2 text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full h-8 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="ALL">All Resources</option>
                 <option value="User">User Accounts</option>
@@ -505,8 +508,8 @@ export default function ActivityTimelineSurveillance({
             </div>
 
             {/* Date Range Start */}
-            <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+            <div className="min-w-0">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">From Date</label>
               <Input
                 id="timeline-start-date"
                 type="date"
@@ -515,13 +518,13 @@ export default function ActivityTimelineSurveillance({
                   setStartDate(e.target.value);
                   setPage(1);
                 }}
-                className="h-8 text-xs bg-slate-50/50"
+                className="h-8 text-xs bg-slate-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
               />
             </div>
 
             {/* Date Range End */}
-            <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+            <div className="min-w-0">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">To Date</label>
               <Input
                 id="timeline-end-date"
                 type="date"
@@ -530,7 +533,7 @@ export default function ActivityTimelineSurveillance({
                   setEndDate(e.target.value);
                   setPage(1);
                 }}
-                className="h-8 text-xs bg-slate-50/50"
+                className="h-8 text-xs bg-slate-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
               />
             </div>
           </div>
@@ -538,54 +541,53 @@ export default function ActivityTimelineSurveillance({
       </CardHeader>
 
       <CardContent className="p-0">
-        <Table id="timeline-audit-table" className="min-w-[860px]">
-            <TableHeader className="bg-slate-50/80">
-              <TableRow>
+        <div className="mts-table-scroll">
+          <Table id="timeline-audit-table" className={isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0"}>
+            <TableHeader className="bg-slate-50/80 dark:bg-slate-800/80">
+              <TableRow className="dark:border-slate-800">
                 {isSuperAdmin && (
                   <TableHead className="w-10 text-center">
                     <button
                       type="button"
                       onClick={handleToggleSelectAll}
-                      className="p-1 hover:bg-slate-200 rounded cursor-pointer"
+                      className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer"
                       title={selectedLogIds.length === logs.length && logs.length > 0 ? "Deselect all" : "Select all logs on page"}
+                      aria-label={selectedLogIds.length === logs.length && logs.length > 0 ? "Deselect all logs" : "Select all logs"}
                     >
                       {logs.length > 0 && selectedLogIds.length === logs.length ? (
-                        <CheckSquare className="w-4 h-4 text-blue-600" />
+                        <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                       ) : (
-                        <Square className="w-4 h-4 text-slate-400" />
+                        <Square className="w-4 h-4 text-slate-400 shrink-0" />
                       )}
                     </button>
                   </TableHead>
                 )}
-                <TableHead className="w-[180px]">Timestamp</TableHead>
-                <TableHead>Staff Identity</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Target Resource</TableHead>
-                <TableHead>Network / IP</TableHead>
-                <TableHead>Details Summary</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="whitespace-nowrap">Timestamp</TableHead>
+                <TableHead className="whitespace-nowrap">Staff Identity</TableHead>
+                <TableHead className="whitespace-nowrap">Action</TableHead>
+                <TableHead className="whitespace-nowrap">Target Resource</TableHead>
+                <TableHead className="whitespace-nowrap">Network / IP</TableHead>
+                <TableHead className="whitespace-nowrap">Details Summary</TableHead>
+                <TableHead className="text-right whitespace-nowrap">Actions</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="dark:divide-slate-800">
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={isSuperAdmin ? 8 : 7} className="text-center py-12 text-slate-500">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-                      <p className="text-xs">Querying audit logs...</p>
-                    </div>
+                  <TableCell colSpan={isSuperAdmin ? 8 : 7} className="p-4">
+                    <TableSkeleton rows={6} columns={isSuperAdmin ? 7 : 6} />
                   </TableCell>
                 </TableRow>
               ) : error ? (
                 <TableRow>
-                  <TableCell colSpan={isSuperAdmin ? 8 : 7} className="text-center py-10 text-rose-600">
-                    <p className="text-sm font-bold text-rose-700">{error}</p>
-                    <p className="text-xs text-slate-500 mt-1">Unable to load activity logs from server.</p>
+                  <TableCell colSpan={isSuperAdmin ? 8 : 7} className="text-center py-10 text-rose-600 dark:text-rose-400">
+                    <p className="text-sm font-bold text-rose-700 dark:text-rose-300">{error}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Unable to load activity logs from server.</p>
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => fetchTimeline()}
-                      className="mt-3 h-8 px-4 text-xs font-bold border-rose-200 text-rose-700 hover:bg-rose-50"
+                      className="mt-3 h-8 px-4 text-xs font-bold border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                     >
                       Retry
                     </Button>
@@ -593,8 +595,8 @@ export default function ActivityTimelineSurveillance({
                 </TableRow>
               ) : logs.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={isSuperAdmin ? 8 : 7} className="text-center py-10 text-slate-500">
-                    <p className="text-sm font-medium text-slate-700">
+                  <TableCell colSpan={isSuperAdmin ? 8 : 7} className="text-center py-10 text-slate-500 dark:text-slate-400">
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
                       {hasActiveFilters ? 'No activity records match your criteria.' : 'No activity records logged in system yet.'}
                     </p>
                     {hasActiveFilters && (
@@ -614,62 +616,65 @@ export default function ActivityTimelineSurveillance({
                 </TableRow>
               ) : (
                 logs.map((log) => (
-                  <TableRow key={log.id} id={`audit-log-row-${log.id}`} className={`hover:bg-slate-50/60 ${selectedLogIds.includes(log.id) ? 'bg-blue-50/40' : ''}`}>
+                  <TableRow key={log.id} id={`audit-log-row-${log.id}`} className={`hover:bg-slate-50/60 dark:hover:bg-slate-800/40 dark:border-slate-800 ${selectedLogIds.includes(log.id) ? 'bg-blue-50/40 dark:bg-blue-950/20' : ''}`}>
                     {isSuperAdmin && (
                       <TableCell className="text-center">
                         <button
                           type="button"
                           onClick={() => handleToggleSelectLog(log.id)}
-                          className="p-1 hover:bg-slate-200 rounded cursor-pointer"
+                          className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer"
                           title="Select record for deletion"
+                          aria-label={`Select activity log ${log.action}`}
                         >
                           {selectedLogIds.includes(log.id) ? (
-                            <CheckSquare className="w-4 h-4 text-blue-600" />
+                            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                           ) : (
-                            <Square className="w-4 h-4 text-slate-300" />
+                            <Square className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
                           )}
                         </button>
                       </TableCell>
                     )}
-                    <TableCell>
-                      <div className="text-xs">
-                        <p className="font-semibold text-slate-800">
+                    <TableCell className="whitespace-nowrap">
+                      <div className="text-xs tabular-nums">
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">
                           {format(new Date(log.createdAt), 'MMM d, yyyy')}
                         </p>
-                        <p className="text-[11px] text-slate-500 font-mono">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                           {format(new Date(log.createdAt), 'HH:mm:ss')}
                         </p>
                       </div>
                     </TableCell>
 
-                    <TableCell>
-                      <div className="text-xs">
-                        <p className="font-medium text-slate-900">{log.userName || log.userEmail || 'System Process'}</p>
+                    <TableCell className="min-w-0">
+                      <div className="text-xs min-w-0">
+                        <p className="font-medium text-slate-900 dark:text-slate-100 truncate max-w-[160px]" title={log.userName || log.userEmail || 'System Process'}>
+                          {log.userName || log.userEmail || 'System Process'}
+                        </p>
                         {log.userRole && (
                           <span className="text-[10px] text-slate-400 font-mono">{log.userRole}</span>
                         )}
                       </div>
                     </TableCell>
 
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
                       {getActionBadge(log.action, log.status)}
                     </TableCell>
 
-                    <TableCell>
-                      <div className="text-xs">
-                        <span className="font-medium text-slate-800">{log.resource}</span>
+                    <TableCell className="min-w-0">
+                      <div className="text-xs min-w-0">
+                        <span className="font-medium text-slate-800 dark:text-slate-200">{log.resource}</span>
                         {log.resourceId && (
-                          <span className="text-[10px] text-slate-400 block font-mono truncate max-w-[120px]">
+                          <span className="text-[10px] text-slate-400 block font-mono truncate max-w-[120px]" title={`#${log.resourceId}`}>
                             #{log.resourceId}
                           </span>
                         )}
                       </div>
                     </TableCell>
 
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <div className="text-xs">
                         {log.ipAddress ? (
-                          <span className="font-mono bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded-sm border border-slate-200">
+                          <span className="font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700">
                             {log.ipAddress}
                           </span>
                         ) : (
@@ -678,13 +683,16 @@ export default function ActivityTimelineSurveillance({
                       </div>
                     </TableCell>
 
-                    <TableCell>
-                      <p className="text-xs text-slate-600 truncate max-w-[280px]">
+                    <TableCell className="min-w-0">
+                      <p
+                        className="text-xs text-slate-600 dark:text-slate-300 truncate max-w-[260px]"
+                        title={log.details ? (typeof log.details === 'string' ? log.details : JSON.stringify(log.details)) : '—'}
+                      >
                         {log.details ? (typeof log.details === 'string' ? log.details : JSON.stringify(log.details)) : '—'}
                       </p>
                     </TableCell>
 
-                    <TableCell className="text-right">
+                    <TableCell className="text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1">
                         <Button
                           id={`inspect-log-btn-${log.id}`}
@@ -719,18 +727,19 @@ export default function ActivityTimelineSurveillance({
               )}
             </TableBody>
           </Table>
+        </div>
 
         {/* Pagination bar */}
-        <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-slate-500 tabular-nums">
+        <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
             Showing{' '}
-            <span className="font-semibold text-slate-800">
+            <span className="font-semibold text-slate-800 dark:text-slate-200">
               {total === 0 ? 0 : (page - 1) * limit + 1}
               {total > 0 && logs.length > 0 ? `–${Math.min((page - 1) * limit + logs.length, total)}` : ''}
             </span>{' '}
-            of <span className="font-semibold text-slate-800">{total}</span> total events
-            <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
-            <span className="font-medium text-slate-600">
+            of <span className="font-semibold text-slate-800 dark:text-slate-200">{total}</span> total events
+            <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+            <span className="font-medium text-slate-600 dark:text-slate-300">
               Page {page} of {totalPages}
             </span>
           </p>
@@ -742,9 +751,9 @@ export default function ActivityTimelineSurveillance({
               size="sm"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1 || loading}
-              className="h-8 text-xs"
+              className="h-8 text-xs shrink-0"
             >
-              <ChevronLeft className="w-3.5 h-3.5 mr-1" /> Prev
+              <ChevronLeft className="w-3.5 h-3.5 mr-1 shrink-0" /> Prev
             </Button>
 
             {totalPages > 1 && (() => {

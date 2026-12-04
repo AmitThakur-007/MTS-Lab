@@ -71,6 +71,7 @@ import {
 import { SmsKpiCardsSkeleton, TableSkeleton } from '@/components/common/SkeletonLoaders';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 export interface SmsStatsState {
   totalSmsSent: number;
@@ -102,6 +103,7 @@ export type SmsMetricType =
 export default function SmsCenter() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const { isCollapsed } = useDashboardSidebar();
   const userRole = (user?.role || '').toUpperCase().trim();
   const isAuthorized = ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST', 'MANAGER'].includes(userRole);
   const isReadOnly = userRole === 'MANAGER';
@@ -524,17 +526,17 @@ export default function SmsCenter() {
   }
 
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-6 pb-16 min-w-0 w-full overflow-x-clip">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-5">
-        <div>
-          <div className="flex items-center gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
-              <Smartphone className="w-5 h-5" />
+              <Smartphone className="w-5 h-5 shrink-0" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
                   SMS & Customer Notification Center
                 </h1>
                 <Badge variant="outline" className="text-[10px] font-mono text-cyan-600 border-cyan-500/30 bg-cyan-50/50 dark:bg-cyan-950/30">
@@ -663,7 +665,7 @@ export default function SmsCenter() {
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3.5 min-w-0">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 sm:gap-3.5 min-w-0">
           {/* 1. Total SMS Sent */}
           <Card
             onClick={() => handleCardClick('TOTAL_SMS_SENT', 'Total SMS Sent', 'All SMS messages confirmed sent')}
@@ -1103,7 +1105,7 @@ export default function SmsCenter() {
                 </div>
               ) : (
                 <div className="mts-table-scroll">
-                  <table className="w-full min-w-[920px] text-left text-xs">
+                  <table className={cn("w-full text-left text-xs", isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[880px] xl:min-w-0")}>
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-950/60">
                         <th className="py-3 px-3.5">Repair #</th>
@@ -1132,26 +1134,26 @@ export default function SmsCenter() {
                             </td>
 
                             {/* Customer Name */}
-                            <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[130px]">
+                            <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[130px]" title={item.customerName}>
                               {item.customerName}
                             </td>
 
                             {/* Customer Phone */}
-                            <td className="py-3 px-3 font-mono">
+                            <td className="py-3 px-3 font-mono whitespace-nowrap">
                               <div className="flex items-center gap-1.5">
-                                <span className={cn("text-xs font-semibold", isPhoneValid ? "text-slate-700 dark:text-slate-300" : "text-rose-600")}>
+                                <span className={cn("text-xs font-semibold tabular-nums", isPhoneValid ? "text-slate-700 dark:text-slate-300" : "text-rose-600")}>
                                   {item.phoneValidation?.displayFormatted || item.customerPhoneRaw}
                                 </span>
                               </div>
                             </td>
 
                             {/* Device Model */}
-                            <td className="py-3 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[140px]">
+                            <td className="py-3 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[140px]" title={`${item.deviceBrand || ''} ${item.deviceModel || ''}`.trim()}>
                               <span className="font-semibold">{item.deviceBrand}</span> {item.deviceModel}
                             </td>
 
                             {/* Problem */}
-                            <td className="py-3 px-3 text-slate-500 truncate max-w-[160px] italic">
+                            <td className="py-3 px-3 text-slate-500 truncate max-w-[160px] italic" title={item.problemDescription || 'Inspection'}>
                               {item.problemDescription || 'Inspection'}
                             </td>
 
@@ -1215,11 +1217,12 @@ export default function SmsCenter() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="h-7 text-xs text-slate-500 px-1.5"
+                                  className="h-7 text-xs text-slate-500 px-1.5 shrink-0"
                                   onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
                                   title="View Repair Ticket Details"
+                                  aria-label={`View repair #${item.repairNumber}`}
                                 >
-                                  <Eye className="w-3.5 h-3.5" />
+                                  <Eye className="w-3.5 h-3.5 shrink-0" />
                                 </Button>
                               </div>
                             </td>
@@ -1442,7 +1445,7 @@ export default function SmsCenter() {
                 </div>
               ) : (
                 <div className="mts-table-scroll">
-                  <table className="w-full min-w-[920px] text-left text-xs">
+                  <table className={cn("w-full text-left text-xs", isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[880px] xl:min-w-0")}>
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-950/60">
                         <th className="py-3 px-3.5">Repair #</th>
@@ -1464,31 +1467,31 @@ export default function SmsCenter() {
                         return (
                           <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/60 transition-colors">
                             {/* Repair Number */}
-                            <td className="py-3 px-3.5 font-mono font-bold text-slate-900 dark:text-slate-100">
+                            <td className="py-3 px-3.5 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                               <span className="text-cyan-600 hover:underline cursor-pointer" onClick={() => navigate(`/dashboard/repairs/${item.id}`)}>
                                 #{item.repairNumber}
                               </span>
                             </td>
 
                             {/* Customer Name */}
-                            <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[130px]">
+                            <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[130px]" title={item.customerName}>
                               {item.customerName}
                             </td>
 
                             {/* Customer Phone */}
-                            <td className="py-3 px-3 font-mono">
-                              <span className={cn("text-xs font-semibold", isPhoneValid ? "text-slate-700 dark:text-slate-300" : "text-rose-600")}>
+                            <td className="py-3 px-3 font-mono whitespace-nowrap">
+                              <span className={cn("text-xs font-semibold tabular-nums", isPhoneValid ? "text-slate-700 dark:text-slate-300" : "text-rose-600")}>
                                 {item.phoneValidation?.displayFormatted || item.customerPhoneRaw}
                               </span>
                             </td>
 
                             {/* Device Model */}
-                            <td className="py-3 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[140px]">
+                            <td className="py-3 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[140px]" title={`${item.deviceBrand || ''} ${item.deviceModel || ''}`.trim()}>
                               <span className="font-semibold">{item.deviceBrand}</span> {item.deviceModel}
                             </td>
 
                             {/* Problem */}
-                            <td className="py-3 px-3 text-slate-500 truncate max-w-[160px] italic">
+                            <td className="py-3 px-3 text-slate-500 truncate max-w-[160px] italic" title={item.problemDescription || 'Inspection'}>
                               {item.problemDescription || 'Inspection'}
                             </td>
 
@@ -1552,11 +1555,12 @@ export default function SmsCenter() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="h-7 text-xs text-slate-500 px-1.5"
+                                  className="h-7 text-xs text-slate-500 px-1.5 shrink-0"
                                   onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
                                   title="View Repair Ticket Details"
+                                  aria-label={`View repair #${item.repairNumber}`}
                                 >
-                                  <Eye className="w-3.5 h-3.5" />
+                                  <Eye className="w-3.5 h-3.5 shrink-0" />
                                 </Button>
                               </div>
                             </td>
@@ -1646,7 +1650,7 @@ export default function SmsCenter() {
                 </div>
               ) : (
                 <div className="mts-table-scroll">
-                  <table className="w-full min-w-[860px] text-left text-xs">
+                  <table className={cn("w-full text-left text-xs", isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0")}>
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                         <th className="py-2.5 px-3">Repair #</th>
@@ -1847,7 +1851,7 @@ export default function SmsCenter() {
                 </div>
               ) : (
                 <div className="mts-table-scroll">
-                  <table className="w-full min-w-[860px] text-left text-xs">
+                  <table className={cn("w-full text-left text-xs", isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0")}>
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                         <th className="py-2.5 px-3">Repair #</th>
@@ -1868,18 +1872,18 @@ export default function SmsCenter() {
 
                         return (
                           <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100">
+                            <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                               <span className="text-cyan-600 hover:underline cursor-pointer" onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}>
                                 #{item.repairNumber}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-200">
+                            <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-200 truncate max-w-[140px]" title={item.customerName}>
                               {item.customerName}
                             </td>
-                            <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400">
+                            <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums">
                               {item.customerPhoneNormalized || item.customerPhoneRaw}
                             </td>
-                            <td className="py-2.5 px-3">
+                            <td className="py-2.5 px-3 whitespace-nowrap">
                               <Badge variant="outline" className={cn(
                                 "text-[10px]",
                                 isWa ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400" : "text-slate-600 dark:text-slate-300"
@@ -1887,7 +1891,7 @@ export default function SmsCenter() {
                                 {isWa ? 'WhatsApp' : item.channel?.replace(/_/g, ' ') || 'SMS'}
                               </Badge>
                             </td>
-                            <td className="py-2.5 px-3">
+                            <td className="py-2.5 px-3 whitespace-nowrap">
                               <Badge variant="outline" className={cn(
                                 "text-[10px] font-bold",
                                 isConfirmed
@@ -1899,13 +1903,13 @@ export default function SmsCenter() {
                                 {item.status.replace(/_/g, ' ')}
                               </Badge>
                             </td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 truncate max-w-[160px]" title={`${item.senderStaffName || ''} (${item.senderStaffRole || ''})`}>
                               {item.senderStaffName} ({item.senderStaffRole})
                             </td>
-                            <td className="py-2.5 px-3 max-w-[240px] truncate text-slate-500 italic">
+                            <td className="py-2.5 px-3 max-w-[240px] truncate text-slate-500 italic" title={item.messageContent}>
                               "{item.messageContent}"
                             </td>
-                            <td className="py-2.5 px-3 text-right text-slate-400 text-[11px] font-mono">
+                            <td className="py-2.5 px-3 text-right text-slate-400 text-[11px] font-mono whitespace-nowrap">
                               {item.createdAt ? new Date(item.createdAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '—'}
                             </td>
                           </tr>
@@ -2040,7 +2044,7 @@ export default function SmsCenter() {
               </div>
             ) : (
               <div className="mts-table-scroll rounded-lg border border-slate-200 dark:border-slate-800">
-                <table className="w-full min-w-[860px] text-left text-xs">
+                <table className="w-full min-w-[720px] lg:min-w-0 text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-950 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
                     <tr>
                       <th className="py-2 px-3">Repair #</th>
@@ -2062,7 +2066,7 @@ export default function SmsCenter() {
 
                       return (
                         <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-2.5 px-3 font-mono font-bold">
+                          <td className="py-2.5 px-3 font-mono font-bold whitespace-nowrap">
                             <span
                               className="text-cyan-600 hover:underline cursor-pointer"
                               onClick={() => {
@@ -2074,10 +2078,10 @@ export default function SmsCenter() {
                             </span>
                           </td>
                           <td className="py-2.5 px-3">
-                            <div className="font-semibold text-slate-800 dark:text-slate-200">{item.customerName || 'Customer'}</div>
+                            <div className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[140px]" title={item.customerName || 'Customer'}>{item.customerName || 'Customer'}</div>
                             <div className="font-mono text-[11px] text-slate-500">{item.customerPhoneNormalized || item.customerPhoneRaw || '—'}</div>
                           </td>
-                          <td className="py-2.5 px-3">
+                          <td className="py-2.5 px-3 whitespace-nowrap">
                             <Badge
                               variant="outline"
                               className={cn(
@@ -2090,7 +2094,7 @@ export default function SmsCenter() {
                               {isWa ? 'WhatsApp' : 'SMS'}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-3">
+                          <td className="py-2.5 px-3 whitespace-nowrap">
                             <Badge
                               variant="outline"
                               className={cn(
@@ -2106,7 +2110,7 @@ export default function SmsCenter() {
                             </Badge>
                           </td>
                           <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
-                            <div>{item.senderStaffName || 'Staff'}</div>
+                            <div className="truncate max-w-[130px]" title={item.senderStaffName || 'Staff'}>{item.senderStaffName || 'Staff'}</div>
                             <div className="text-[10px] text-slate-400">{item.senderStaffRole || ''}</div>
                           </td>
                           <td className="py-2.5 px-3 max-w-[200px]">
@@ -2121,10 +2125,11 @@ export default function SmsCenter() {
                                     navigator.clipboard.writeText(item.messageContent);
                                     toast.success('Message copied!');
                                   }}
-                                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 p-1"
+                                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 p-1 cursor-pointer"
                                   title="Copy text"
+                                  aria-label="Copy message content"
                                 >
-                                  <Copy className="w-3 h-3" />
+                                  <Copy className="w-3 h-3 shrink-0" />
                                 </button>
                               )}
                             </div>

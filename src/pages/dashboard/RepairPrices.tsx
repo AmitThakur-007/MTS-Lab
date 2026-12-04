@@ -74,6 +74,7 @@ import RepairPricesImportModal from '@/components/repair-prices/RepairPricesImpo
 import RepairPricesExportModal from '@/components/repair-prices/RepairPricesExportModal';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 export interface RepairPriceRecord {
   id: string;
@@ -188,6 +189,7 @@ function getCategoryVisuals(categoryName: string) {
 
 export default function RepairPrices() {
   const { token, user } = useAuthStore();
+  const { isCollapsed } = useDashboardSidebar();
   const isAdmin = user && (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN' || user.role === 'RECEPTIONIST');
 
   // Main Data States
@@ -1652,12 +1654,13 @@ export default function RepairPrices() {
                   
                   {/* Table View (Desktop & Tablet) */}
                   <div className="mts-table-scroll">
-                    <table className="w-full min-w-[820px] text-left text-sm text-slate-700 dark:text-slate-300">
+                    <table className={`w-full text-left text-sm text-slate-700 dark:text-slate-300 ${isCollapsed ? 'min-w-[760px] lg:min-w-0' : 'min-w-[820px] xl:min-w-0'}`}>
                       <thead className="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase font-bold text-slate-400 border-b border-slate-200 dark:border-slate-700 tracking-wider">
                         <tr>
                           <th className="px-4 py-3.5 w-10 text-center">
                             <input
                               type="checkbox"
+                              aria-label="Select all visible services"
                               checked={paginatedServices.data.length > 0 && paginatedServices.data.every(s => selectedServiceIds.has(s.id))}
                               onChange={() => {
                                 const visibleIds = paginatedServices.data.map(s => s.id);

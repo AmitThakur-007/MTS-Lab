@@ -63,6 +63,7 @@ import { cn } from '@/lib/utils';
 import { Pagination } from '@/components/common/Pagination';
 import { REPAIRS_PER_PAGE, clampPage } from '@/lib/pagination';
 import TechnicianHeader from './TechnicianHeader';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 import {
   DeviceCategory,
   DEVICE_CATEGORIES,
@@ -84,6 +85,7 @@ export type StatusFilterTab =
   | 'REPAIRED';
 
 export default function TechnicianRepairs() {
+  const { isCollapsed } = useDashboardSidebar();
   const { user } = useAuthStore();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -594,7 +596,7 @@ export default function TechnicianRepairs() {
       <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3.5 transition-colors">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           {/* Debounced Search */}
-          <div className="relative flex-1 min-w-[240px]">
+          <div className="relative flex-1 min-w-0 sm:min-w-[220px]">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <Input
               placeholder="Search Repair #, Customer, Phone, Model, Serial, IMEI, Problem..."
@@ -901,7 +903,7 @@ export default function TechnicianRepairs() {
         /* Compact Table View */
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm min-w-0">
           <div className="mts-table-scroll">
-            <table className="w-full min-w-[920px] text-left text-xs text-slate-700 dark:text-slate-300">
+            <table className={cn("w-full text-left text-xs text-slate-700 dark:text-slate-300", isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[900px] xl:min-w-0")}>
               <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                 <tr>
                   <th className="py-3 px-4">Repair #</th>

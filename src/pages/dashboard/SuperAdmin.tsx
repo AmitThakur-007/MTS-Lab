@@ -66,8 +66,11 @@ import { useAuthStore } from '@/store/authStore';
 import { useDashboardCache } from '@/store/dashboardCache';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
+import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 
 export default function SuperAdmin() {
+  const { isCollapsed } = useDashboardSidebar();
   const cachedSuperAdmin = useDashboardCache.getState().superAdmin;
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletionType, setDeletionType] = useState<'ALL' | 'DATE' | 'MONTH' | 'YEAR' | 'RANGE'>('ALL');
@@ -734,11 +737,11 @@ export default function SuperAdmin() {
               </div>
 
               {/* Logs Table */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden min-w-0">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden min-w-0 bg-white dark:bg-slate-900">
                 <div className="mts-table-scroll">
-                  <table className="w-full min-w-[820px] text-left text-xs border-collapse">
+                  <table className={`w-full text-left text-xs border-collapse ${isCollapsed ? 'min-w-[780px] lg:min-w-0' : 'min-w-[840px] xl:min-w-0'}`}>
                     <thead>
-                      <tr className="bg-slate-100/80 border-b border-slate-200 font-bold text-slate-600 uppercase tracking-wider text-[10px]">
+                      <tr className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-[10px]">
                         {isSuperAdmin && (
                           <th className="py-3.5 px-3 w-10 text-center">
                             <button
@@ -746,43 +749,43 @@ export default function SuperAdmin() {
                               onClick={handleToggleSelectAll}
                               className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer transition-colors"
                               title={selectedLogIds.length === auditLogs.length && auditLogs.length > 0 ? "Deselect all" : "Select all logs on page"}
+                              aria-label={selectedLogIds.length === auditLogs.length && auditLogs.length > 0 ? "Deselect all logs on page" : "Select all logs on page"}
                             >
                               {auditLogs.length > 0 && selectedLogIds.length === auditLogs.length ? (
-                                <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                                <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
                               ) : (
-                                <Square className="h-4 w-4 text-slate-400" />
+                                <Square className="h-4 w-4 text-slate-400 shrink-0" />
                               )}
                             </button>
                           </th>
                         )}
-                        <th className="py-3.5 px-4">Timestamp</th>
-                        <th className="py-3.5 px-4">Action</th>
-                        <th className="py-3.5 px-4">Actor / Role</th>
-                        <th className="py-3.5 px-4">Resource</th>
-                        <th className="py-3.5 px-4">Details</th>
-                        <th className="py-3.5 px-4">IP / Device</th>
-                        <th className="py-3.5 px-4 text-center">Actions</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Timestamp</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Action</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Actor / Role</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Resource</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Details</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">IP / Device</th>
+                        <th className="py-3.5 px-4 text-center whitespace-nowrap">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {auditLoading ? (
                         <tr>
-                          <td colSpan={isSuperAdmin ? 8 : 7} className="py-12 text-center text-slate-400">
-                            <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2 text-indigo-500" />
-                            <p className="font-semibold text-xs">Loading Security Audit Logs...</p>
+                          <td colSpan={isSuperAdmin ? 8 : 7} className="p-4">
+                            <TableSkeleton rows={6} columns={isSuperAdmin ? 7 : 6} />
                           </td>
                         </tr>
                       ) : auditError ? (
                         <tr>
-                          <td colSpan={isSuperAdmin ? 8 : 7} className="py-12 text-center text-rose-500">
-                            <AlertTriangle className="h-8 w-8 mx-auto mb-2 text-rose-500" />
-                            <p className="font-bold text-xs text-rose-700">{auditError}</p>
-                            <p className="text-[11px] text-slate-500 mt-1">Unable to load audit logs from the database.</p>
+                          <td colSpan={isSuperAdmin ? 8 : 7} className="py-12 text-center text-rose-500 dark:text-rose-400">
+                            <AlertTriangle className="h-8 w-8 mx-auto mb-2 text-rose-500 dark:text-rose-400 shrink-0" />
+                            <p className="font-bold text-xs text-rose-700 dark:text-rose-300">{auditError}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Unable to load audit logs from the database.</p>
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => fetchAuditLogs()}
-                              className="mt-3 h-8 px-4 text-xs font-bold border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
+                              className="mt-3 h-8 px-4 text-xs font-bold border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                             >
                               Retry
                             </Button>
@@ -791,8 +794,8 @@ export default function SuperAdmin() {
                       ) : auditLogs.length === 0 ? (
                         <tr>
                           <td colSpan={isSuperAdmin ? 8 : 7} className="py-12 text-center text-slate-400">
-                            <Activity className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                            <p className="font-semibold text-xs text-slate-700">
+                            <Activity className="h-8 w-8 mx-auto mb-2 opacity-30 shrink-0" />
+                            <p className="font-semibold text-xs text-slate-700 dark:text-slate-300">
                               {hasActiveFilters ? 'No audit logs matching current filter criteria' : 'No audit logs recorded in system yet'}
                             </p>
                             {hasActiveFilters && (
@@ -812,7 +815,7 @@ export default function SuperAdmin() {
                         </tr>
                       ) : (
                         auditLogs.map((log) => (
-                          <tr key={log.id} className={`hover:bg-slate-50/80 transition-colors ${selectedLogIds.includes(log.id) ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''}`}>
+                          <tr key={log.id} className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors ${selectedLogIds.includes(log.id) ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''}`}>
                             {isSuperAdmin && (
                               <td className="py-3.5 px-3 text-center">
                                 <button
@@ -820,79 +823,88 @@ export default function SuperAdmin() {
                                   onClick={() => handleToggleSelectLog(log.id)}
                                   className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer transition-colors"
                                   title="Select log for deletion"
+                                  aria-label={`Select audit log ${log.action}`}
                                 >
                                   {selectedLogIds.includes(log.id) ? (
-                                    <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                                    <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
                                   ) : (
-                                    <Square className="h-4 w-4 text-slate-300 dark:text-slate-600" />
+                                    <Square className="h-4 w-4 text-slate-300 dark:text-slate-600 shrink-0" />
                                   )}
                                 </button>
                               </td>
                             )}
-                            <td className="py-3.5 px-4 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                            <td className="py-3.5 px-4 whitespace-nowrap text-slate-500 dark:text-slate-400 font-mono text-[11px] tabular-nums">
                               {format(new Date(log.createdAt), 'dd MMM yyyy HH:mm:ss')}
                             </td>
                             <td className="py-3.5 px-4 whitespace-nowrap">
-                              <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black border ${getActionBadgeColor(log.action)}`}>
+                              <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black border shrink-0 ${getActionBadgeColor(log.action)}`}>
                                 {log.status === 'SUCCESS' ? (
-                                  <CheckCircle className="h-3 w-3 text-emerald-600" />
+                                  <CheckCircle className="h-3 w-3 text-emerald-600 shrink-0" />
                                 ) : (
-                                  <XCircle className="h-3 w-3 text-rose-600" />
+                                  <XCircle className="h-3 w-3 text-rose-600 shrink-0" />
                                 )}
                                 {log.action}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4">
-                              <div className="font-bold text-slate-900 truncate max-w-[140px]">{log.userName || log.user?.name || 'System'}</div>
-                              <div className="text-[10px] text-slate-400 truncate max-w-[140px]">{log.userEmail || log.user?.email || 'N/A'}</div>
+                            <td className="py-3.5 px-4 min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[140px]" title={log.userName || log.user?.name || 'System'}>
+                                {log.userName || log.user?.name || 'System'}
+                              </div>
+                              <div className="text-[10px] text-slate-400 truncate max-w-[140px]" title={log.userEmail || log.user?.email || 'N/A'}>
+                                {log.userEmail || log.user?.email || 'N/A'}
+                              </div>
                               {(log.userRole || log.user?.role) && (
-                                <Badge className="text-[9px] font-black bg-slate-100 text-slate-600 mt-0.5 px-1.5 py-0">
+                                <Badge className="text-[9px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 mt-0.5 px-1.5 py-0">
                                   {log.userRole || log.user?.role}
                                 </Badge>
                               )}
                             </td>
-                            <td className="py-3.5 px-4">
-                              <Badge className="text-[10px] font-bold bg-indigo-50 text-indigo-700 border-indigo-200">
+                            <td className="py-3.5 px-4 min-w-0">
+                              <Badge className="text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800">
                                 {log.resource}
                               </Badge>
                               {log.resourceId && (
-                                <div className="font-mono text-[9px] text-slate-400 truncate max-w-[90px] mt-0.5">
+                                <div className="font-mono text-[9px] text-slate-400 truncate max-w-[90px] mt-0.5" title={`ID: ${log.resourceId}`}>
                                   ID: {log.resourceId}
                                 </div>
                               )}
                             </td>
-                            <td className="py-3.5 px-4 font-medium text-slate-700 max-w-[280px]">
-                              <p className="line-clamp-2 text-xs leading-relaxed">{log.details || 'No event description'}</p>
+                            <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300 max-w-[260px]">
+                              <p className="line-clamp-2 text-xs leading-relaxed" title={log.details || 'No event description'}>
+                                {log.details || 'No event description'}
+                              </p>
                             </td>
-                            <td className="py-3.5 px-4 text-[11px] text-slate-500 whitespace-nowrap">
+                            <td className="py-3.5 px-4 text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
                               <div className="font-mono">{log.ipAddress || '127.0.0.1'}</div>
-                              <div className="text-[10px] text-slate-400 truncate max-w-[120px]">
+                              <div className="text-[10px] text-slate-400 truncate max-w-[120px]" title={log.deviceInfo || log.userAgent || 'Terminal'}>
                                 {log.deviceInfo || log.userAgent?.slice(0, 30) || 'Terminal'}
                               </div>
                             </td>
-                            <td className="py-3.5 px-4 text-center">
+                            <td className="py-3.5 px-4 text-center whitespace-nowrap">
                               <div className="flex items-center justify-center gap-1">
                                 <Button 
                                   size="sm" 
                                   variant="ghost" 
-                                  className="h-8 w-8 p-0 rounded-lg hover:bg-slate-200 cursor-pointer"
+                                  className="h-8 w-8 p-0 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                                   onClick={() => setSelectedLog(log)}
                                   title="Inspect log details"
+                                  aria-label="Inspect log details"
                                 >
-                                  <Eye className="h-4 w-4 text-slate-600" />
+                                  <Eye className="h-4 w-4 text-slate-600 dark:text-slate-300 shrink-0" />
                                 </Button>
                                 {isSuperAdmin && (
                                   <Button 
                                     size="sm" 
                                     variant="ghost" 
-                                    className="h-8 w-8 p-0 rounded-lg hover:bg-rose-100 text-rose-500 hover:text-rose-700 cursor-pointer"
+                                    className="h-8 w-8 p-0 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/50 text-rose-500 dark:text-rose-400 hover:text-rose-700 cursor-pointer"
                                     onClick={() => {
                                       setTargetDeleteLog(log);
                                       setIsSingleDeleteOpen(true);
                                     }}
                                     title="Permanently Delete Log Record (Super Admin)"
+                                    aria-label="Delete audit log record"
                                   >
-                                    <Trash2 className="h-4 w-4" />
+                                    <Trash2 className="h-4 w-4 shrink-0" />
                                   </Button>
                                 )}
                               </div>
@@ -905,30 +917,30 @@ export default function SuperAdmin() {
                 </div>
 
                 {/* Pagination footer */}
-                <div className="bg-slate-50 p-4 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-3">
-                  <div className="text-xs text-slate-500 font-semibold">
+                <div className="bg-slate-50 dark:bg-slate-800/60 p-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-3">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold tabular-nums">
                     Page <b>{auditPage}</b> of <b>{auditTotalPages}</b> &bull; Showing{' '}
                     <b>{auditTotal === 0 ? 0 : (auditPage - 1) * auditLimit + 1}</b>–<b>{Math.min(auditPage * auditLimit, auditTotal)}</b> of{' '}
                     <b>{auditTotal}</b> logs
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <Button
                       size="sm"
                       variant="outline"
                       disabled={auditPage <= 1 || auditLoading}
                       onClick={() => setAuditPage(p => Math.max(1, p - 1))}
-                      className="h-9 px-3 rounded-xl font-bold text-xs"
+                      className="h-9 px-3 rounded-xl font-bold text-xs shrink-0"
                     >
-                      <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                      <ChevronLeft className="h-4 w-4 mr-1 shrink-0" /> Previous
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
                       disabled={auditPage >= auditTotalPages || auditLoading}
                       onClick={() => setAuditPage(p => Math.min(auditTotalPages, p + 1))}
-                      className="h-9 px-3 rounded-xl font-bold text-xs"
+                      className="h-9 px-3 rounded-xl font-bold text-xs shrink-0"
                     >
-                      Next <ChevronRight className="h-4 w-4 ml-1" />
+                      Next <ChevronRight className="h-4 w-4 ml-1 shrink-0" />
                     </Button>
                   </div>
                 </div>

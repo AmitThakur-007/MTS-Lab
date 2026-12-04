@@ -97,7 +97,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
           aria-label="Go to first page"
           title="First page"
         >
-          <ChevronsLeft className="h-4 w-4" />
+          <ChevronsLeft className="h-4 w-4 shrink-0" />
         </Button>
 
         {/* Previous Page */}
@@ -107,11 +107,11 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
           size="sm"
           disabled={safeCurrentPage <= 1}
           onClick={() => onPageChange(safeCurrentPage - 1)}
-          className="h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+          className="h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
           aria-label="Go to previous page"
         >
-          <ChevronLeft className="h-3.5 w-3.5 mr-1" />
-          <span className="hidden xs:inline">Prev</span>
+          <ChevronLeft className="h-3.5 w-3.5 min-[420px]:mr-1 shrink-0" />
+          <span className="hidden min-[420px]:inline">Prev</span>
         </Button>
 
         {/* Numeric Page Buttons */}
@@ -159,11 +159,11 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
           size="sm"
           disabled={safeCurrentPage >= totalPages}
           onClick={() => onPageChange(safeCurrentPage + 1)}
-          className="h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+          className="h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
           aria-label="Go to next page"
         >
-          <span className="hidden xs:inline">Next</span>
-          <ChevronRight className="h-3.5 w-3.5 ml-1" />
+          <span className="hidden min-[420px]:inline">Next</span>
+          <ChevronRight className="h-3.5 w-3.5 min-[420px]:ml-1 shrink-0" />
         </Button>
 
         {/* Last Page */}
@@ -173,11 +173,11 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
           size="icon"
           disabled={safeCurrentPage >= totalPages}
           onClick={() => onPageChange(totalPages)}
-          className="h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+          className="h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
           aria-label="Go to last page"
           title="Last page"
         >
-          <ChevronsRight className="h-4 w-4" />
+          <ChevronsRight className="h-4 w-4 shrink-0" />
         </Button>
       </div>
     </nav>

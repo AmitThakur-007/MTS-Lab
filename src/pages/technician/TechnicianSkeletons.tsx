@@ -85,7 +85,7 @@ export const TechnicianTableSkeleton: React.FC = () => {
   return (
     <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm animate-pulse min-w-0">
       <div className="mts-table-scroll">
-        <table className="w-full min-w-[860px] text-left text-xs">
+        <table className="w-full min-w-[820px] xl:min-w-0 text-left text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
             <tr>
               <th className="py-3 px-4"><div className="h-3 w-16 bg-slate-200 dark:bg-slate-700 rounded" /></th>

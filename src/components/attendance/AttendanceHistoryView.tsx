@@ -34,6 +34,8 @@ import { cn } from '@/lib/utils';
 import { StaffRosterItem } from './TodayRosterView';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
+import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 
 export interface AttendanceHistoryRecord {
   id: string;
@@ -94,6 +96,7 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
   onDeleteRecord,
   onRefresh,
 }) => {
+  const { isCollapsed } = useDashboardSidebar();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUser, setSelectedUser] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
@@ -152,36 +155,36 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
     switch (status) {
       case 'PRESENT':
         return (
-          <Badge className="bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 text-xs font-bold gap-1 px-2 py-0.5">
-            <CheckCircle2 className="w-3.5 h-3.5" />
+          <Badge className="bg-emerald-500/10 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
             PRESENT
           </Badge>
         );
       case 'LATE':
         return (
-          <Badge className="bg-amber-500/10 text-amber-700 border border-amber-500/20 text-xs font-bold gap-1 px-2 py-0.5">
-            <Clock className="w-3.5 h-3.5" />
+          <Badge className="bg-amber-500/10 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-500/20 dark:border-amber-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <Clock className="w-3.5 h-3.5 shrink-0" />
             LATE
           </Badge>
         );
       case 'HALF_DAY':
         return (
-          <Badge className="bg-sky-500/10 text-sky-700 border border-sky-500/20 text-xs font-bold gap-1 px-2 py-0.5">
-            <Clock className="w-3.5 h-3.5" />
+          <Badge className="bg-sky-500/10 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-500/20 dark:border-sky-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <Clock className="w-3.5 h-3.5 shrink-0" />
             HALF DAY
           </Badge>
         );
       case 'ABSENT':
         return (
-          <Badge className="bg-rose-500/10 text-rose-700 border border-rose-500/20 text-xs font-bold gap-1 px-2 py-0.5">
-            <XCircle className="w-3.5 h-3.5" />
+          <Badge className="bg-rose-500/10 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-500/20 dark:border-rose-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <XCircle className="w-3.5 h-3.5 shrink-0" />
             ABSENT
           </Badge>
         );
       default:
         return (
-          <Badge className="bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold gap-1 px-2 py-0.5">
-            <HelpCircle className="w-3.5 h-3.5" />
+          <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <HelpCircle className="w-3.5 h-3.5 shrink-0" />
             {status}
           </Badge>
         );
@@ -263,7 +266,7 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
             {/* Status Filter */}
             <div className="min-w-0">
               <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                <SelectTrigger className="h-9 text-xs bg-slate-50/50 border-slate-200 rounded-xl w-full">
+                <SelectTrigger className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl w-full">
                   <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>
                 <SelectContent>
@@ -283,14 +286,16 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 placeholder="From Date"
-                className="h-9 text-xs bg-slate-50/50 border-slate-200 rounded-xl px-2 flex-1 min-w-0"
+                aria-label="Filter from date"
+                className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-2 flex-1 min-w-0"
               />
               <Input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 placeholder="To Date"
-                className="h-9 text-xs bg-slate-50/50 border-slate-200 rounded-xl px-2 flex-1 min-w-0"
+                aria-label="Filter to date"
+                className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-2 flex-1 min-w-0"
               />
               {(startDate || endDate || selectedUser !== 'ALL' || selectedStatus !== 'ALL' || searchQuery) && (
                 <Button
@@ -303,7 +308,7 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
                     setStartDate('');
                     setEndDate('');
                   }}
-                  className="h-9 px-2 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl shrink-0"
+                  className="h-9 px-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl shrink-0 cursor-pointer"
                   title="Clear All Filters"
                 >
                   Clear
@@ -315,9 +320,8 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
           {/* Records Table */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden w-full min-w-0">
             {isLoading ? (
-              <div className="p-12 text-center text-slate-400 font-medium">
-                <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                Loading attendance history logs...
+              <div className="p-4">
+                <TableSkeleton rows={6} columns={6} />
               </div>
             ) : filteredRecords.length === 0 ? (
               <div className="p-12 text-center text-slate-400 font-medium">
@@ -327,15 +331,18 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
               <>
                 {/* Desktop & Tablet Table */}
                 <div className="hidden md:block mts-table-scroll">
-                  <table className="w-full text-left border-collapse min-w-[860px]">
+                  <table className={cn(
+                    "w-full text-left border-collapse",
+                    isCollapsed ? "min-w-[760px] lg:min-w-0" : "min-w-[820px] xl:min-w-0"
+                  )}>
                     <thead>
                       <tr className="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 select-none">
-                        <th className="py-3.5 pl-5 pr-3 w-[15%] min-w-[110px]">Date</th>
-                        <th className="py-3.5 px-3 w-[25%] min-w-[200px]">Staff Member</th>
-                        <th className="py-3.5 px-3 w-[16%] min-w-[130px]">Status</th>
-                        <th className="py-3.5 px-3 w-[18%] min-w-[150px]">Time & Method</th>
-                        <th className="py-3.5 px-3 w-[16%] min-w-[140px]">Recorded By / Notes</th>
-                        <th className="py-3.5 pl-3 pr-5 w-[10%] min-w-[90px] text-right">Actions</th>
+                        <th className="py-3.5 pl-4 pr-3 w-[14%] min-w-0">Date</th>
+                        <th className="py-3.5 px-3 w-[24%] min-w-0">Staff Member</th>
+                        <th className="py-3.5 px-3 w-[16%] min-w-0">Status</th>
+                        <th className="py-3.5 px-3 w-[18%] min-w-0">Time & Method</th>
+                        <th className="py-3.5 px-3 w-[18%] min-w-0">Recorded By / Notes</th>
+                        <th className="py-3.5 pl-3 pr-4 w-[10%] min-w-0 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
@@ -536,7 +543,7 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
             </div>
           ) : (
             <div className="mts-table-scroll">
-              <table className="w-full text-left border-collapse min-w-[700px]">
+              <table className="w-full text-left border-collapse min-w-[660px] lg:min-w-0">
                 <thead>
                   <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px] font-bold uppercase tracking-wider select-none border-b dark:border-slate-800">
                     <th className="py-3.5 pl-5 pr-3 w-[25%]">Timestamp (NPT)</th>

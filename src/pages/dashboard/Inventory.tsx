@@ -88,6 +88,7 @@ import { InventoryFilesManager } from '@/components/inventory/InventoryFilesMana
 import { StatCardSkeleton, TableSkeleton, FilterBarSkeleton } from '@/components/common/SkeletonLoaders';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 const REPAIR_CATEGORIES = [
   'Displays',
@@ -189,6 +190,7 @@ export function getDeviceType(item: any): 'Smartphone' | 'Tablet' | 'iPad' | 'La
 
 export default function Inventory() {
   const { token, user } = useAuthStore();
+  const { isCollapsed } = useDashboardSidebar();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const isAdmin = isSuperAdmin || user?.role === 'ADMIN';
   const isManager = user?.role === 'MANAGER';
@@ -2330,7 +2332,7 @@ export default function Inventory() {
                 /* Table View */
                 <Card className="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden min-w-0">
                   <div className="mts-table-scroll">
-                    <Table className="min-w-[820px]">
+                    <Table className={isCollapsed ? "min-w-[760px] lg:min-w-0" : "min-w-[820px] xl:min-w-0"}>
                       <TableHeader className="bg-slate-50/80 dark:bg-slate-800/70">
                         <TableRow className="border-slate-100 dark:border-slate-800">
                           <TableHead className="w-12 text-center py-4"></TableHead>
@@ -2351,14 +2353,20 @@ export default function Inventory() {
                           return (
                             <TableRow key={item.id} className={cn("border-slate-100 dark:border-slate-800 transition-colors", isSelected ? "bg-indigo-50/30 dark:bg-indigo-950/20" : "hover:bg-slate-50/50 dark:hover:bg-slate-800/40")}>
                               <TableCell className="py-4 text-center">
-                                <button onClick={() => handleToggleSelectId(item.id)} className="text-slate-400 hover:text-black dark:hover:text-white">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleSelectId(item.id)}
+                                  aria-label={`Select ${item.name}`}
+                                  title={`Select ${item.name}`}
+                                  className="text-slate-400 hover:text-black dark:hover:text-white"
+                                >
                                   {isSelected ? <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" /> : <Square className="h-4 w-4 shrink-0" />}
                                 </button>
                               </TableCell>
 
                               <TableCell className="py-4" onClick={() => handleOpenDetails(item)}>
-                                <div className="cursor-pointer">
-                                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm block hover:underline">{item.name}</span>
+                                <div className="cursor-pointer min-w-0">
+                                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm block hover:underline break-words" title={item.name}>{item.name}</span>
                                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                                     {item.storageLocation && (
                                       <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded font-mono">

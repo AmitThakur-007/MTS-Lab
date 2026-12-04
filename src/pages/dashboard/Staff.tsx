@@ -88,6 +88,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import { StatCardSkeleton, TableSkeleton, FilterBarSkeleton } from '@/components/common/SkeletonLoaders';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 // Safe date formatter that will never throw RangeError on invalid or missing date
 const formatSafeDate = (dateVal: any, formatStr: string = 'MMM dd, yyyy', fallback: string = 'N/A'): string => {
@@ -201,6 +202,7 @@ const getRoleConfig = (role: string | null | undefined) => {
 
 export function StaffManagementContent() {
   const { user: currentUser } = useAuthStore();
+  const { isCollapsed } = useDashboardSidebar();
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -1094,7 +1096,8 @@ export function StaffManagementContent() {
             "min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden",
             viewMode === 'grid' ? "hidden" : "hidden md:block"
           )}>
-              <Table className="min-w-[860px]">
+            <div className="mts-table-scroll">
+              <Table className={isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0"}>
                 <TableHeader className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 px-6 py-4">
@@ -1145,12 +1148,12 @@ export function StaffManagementContent() {
                               )}
                             </div>
                             <div className="min-w-0">
-                              <span className="font-bold text-slate-900 dark:text-slate-100 block text-sm leading-snug">
+                              <span className="font-bold text-slate-900 dark:text-slate-100 block text-sm leading-snug" title={displayName}>
                                 {displayName}
                               </span>
-                              <span className="text-xs text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1 mt-0.5">
-                                <AtSign className="h-3 w-3" />
-                                {displayUsername}
+                              <span className="text-xs text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1 mt-0.5" title={`@${displayUsername}`}>
+                                <AtSign className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{displayUsername}</span>
                               </span>
                             </div>
                           </div>
@@ -1164,7 +1167,7 @@ export function StaffManagementContent() {
                               {roleConfig.label}
                             </Badge>
                             {u?.department && (
-                              <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 flex items-center gap-1 pl-0.5 truncate max-w-[120px] lg:max-w-[160px]">
+                              <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 flex items-center gap-1 pl-0.5 truncate max-w-[120px] lg:max-w-[160px]" title={u.department}>
                                 <Building2 className="h-3 w-3 shrink-0" /> {u.department}
                               </div>
                             )}
@@ -1277,6 +1280,7 @@ export function StaffManagementContent() {
                   })}
                 </TableBody>
               </Table>
+            </div>
           </div>
 
           <Pagination

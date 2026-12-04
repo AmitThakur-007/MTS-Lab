@@ -34,6 +34,8 @@ import {
 import { cn } from '@/lib/utils';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
+import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 
 export interface StaffRosterItem {
   userId: string;
@@ -100,6 +102,7 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
   onOpenStaffHistory,
   onOpenPurgeModal,
 }) => {
+  const { isCollapsed } = useDashboardSidebar();
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -145,43 +148,43 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
     switch (status) {
       case 'PRESENT':
         return (
-          <Badge className="bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 text-xs font-bold gap-1 px-2 py-0.5">
-            <CheckCircle2 className="w-3.5 h-3.5" />
+          <Badge className="bg-emerald-500/10 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
             PRESENT
           </Badge>
         );
       case 'LATE':
         return (
-          <Badge className="bg-amber-500/10 text-amber-700 border border-amber-500/20 text-xs font-bold gap-1 px-2 py-0.5">
-            <Clock className="w-3.5 h-3.5" />
+          <Badge className="bg-amber-500/10 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-500/20 dark:border-amber-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <Clock className="w-3.5 h-3.5 shrink-0" />
             LATE
           </Badge>
         );
       case 'HALF_DAY':
         return (
-          <Badge className="bg-sky-500/10 text-sky-700 border border-sky-500/20 text-xs font-bold gap-1 px-2 py-0.5">
-            <Clock className="w-3.5 h-3.5" />
+          <Badge className="bg-sky-500/10 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-500/20 dark:border-sky-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <Clock className="w-3.5 h-3.5 shrink-0" />
             HALF DAY
           </Badge>
         );
       case 'ABSENT':
         return (
-          <Badge className="bg-rose-500/10 text-rose-700 border border-rose-500/20 text-xs font-bold gap-1 px-2 py-0.5">
-            <XCircle className="w-3.5 h-3.5" />
+          <Badge className="bg-rose-500/10 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-500/20 dark:border-rose-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <XCircle className="w-3.5 h-3.5 shrink-0" />
             ABSENT
           </Badge>
         );
       case 'PENDING':
         return (
-          <Badge className="bg-purple-500/10 text-purple-700 border border-purple-500/20 text-xs font-bold gap-1 px-2 py-0.5">
-            <HelpCircle className="w-3.5 h-3.5" />
+          <Badge className="bg-purple-500/10 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-500/20 dark:border-purple-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <HelpCircle className="w-3.5 h-3.5 shrink-0" />
             PENDING
           </Badge>
         );
       default:
         return (
-          <Badge className="bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold gap-1 px-2 py-0.5">
-            <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
+          <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <HelpCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             NOT MARKED
           </Badge>
         );
@@ -270,9 +273,8 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
       {/* Roster List / Table */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden w-full min-w-0">
         {isLoading ? (
-          <div className="p-12 text-center text-slate-400 text-sm font-medium">
-            <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-            Loading attendance roster...
+          <div className="p-4">
+            <TableSkeleton rows={6} columns={5} />
           </div>
         ) : filteredRoster.length === 0 ? (
           <div className="p-12 text-center text-slate-500 dark:text-slate-400">
@@ -286,14 +288,17 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
           <>
             {/* Desktop & Tablet Table View (horizontal scrollable wrapper if viewport is constricted) */}
             <div className="hidden md:block mts-table-scroll w-full">
-              <table className="w-full text-left border-collapse min-w-[940px]">
+              <table className={cn(
+                "w-full text-left border-collapse",
+                isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0"
+              )}>
                 <thead>
                   <tr className="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 select-none">
-                    <th className="py-3.5 pl-5 pr-3 w-[26%] min-w-[240px]">Staff Member</th>
-                    <th className="py-3.5 px-3 w-[16%] min-w-[140px]">Department / Role</th>
-                    <th className="py-3.5 px-3 w-[18%] min-w-[160px]">Status & Check-In</th>
-                    <th className="py-3.5 px-3 w-[28%] min-w-[270px] text-center">Fast Attendance Action</th>
-                    <th className="py-3.5 pl-3 pr-5 w-[12%] min-w-[110px] text-right">Options</th>
+                    <th className="py-3.5 pl-4 pr-3 w-[26%] min-w-0">Staff Member</th>
+                    <th className="py-3.5 px-3 w-[16%] min-w-0">Department / Role</th>
+                    <th className="py-3.5 px-3 w-[18%] min-w-0">Status & Check-In</th>
+                    <th className="py-3.5 px-3 w-[28%] min-w-0 text-center">Fast Attendance Action</th>
+                    <th className="py-3.5 pl-3 pr-4 w-[12%] min-w-0 text-right">Options</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
@@ -521,7 +526,7 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
             </div>
 
             {/* Mobile Card Layout (Screen < 768px) */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
               {paginatedRoster.data.map((staff) => {
                 const initials = (staff.name || 'Staff')
                   .split(' ')

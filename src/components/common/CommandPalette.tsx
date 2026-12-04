@@ -722,7 +722,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               Cancel
             </button>
           </div>
-          <span className="hidden xs:inline font-sans text-slate-400 text-[10px] sm:text-[11px]">
+          <span className="hidden min-[420px]:inline font-sans text-slate-400 text-[10px] sm:text-[11px]">
             MTS LAB Command Center
           </span>
         </div>

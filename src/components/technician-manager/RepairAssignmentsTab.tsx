@@ -48,6 +48,7 @@ import { STATUS_STYLES, getPriorityMeta } from '@/pages/technician/types';
 import { formatTimeAgo } from '@/lib/timeUtils';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 interface RepairAssignmentsTabProps {
   repairs: RepairItem[];
@@ -82,6 +83,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
   initialSelectedRepair = null,
   containerWidth = 1200
 }) => {
+  const { isCollapsed } = useDashboardSidebar();
   // Tabs: 'unassigned' | 'all'
   const [activeSubTab, setActiveSubTab] = useState<'unassigned' | 'all'>('unassigned');
   
@@ -527,7 +529,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
           {/* 2. Desktop Table Layout (for screens lg and above or spacious containers) */}
           <div className="hidden lg:block min-w-0 border border-border rounded-xl bg-card overflow-hidden shadow-sm">
             <div className="mts-table-scroll w-full">
-              <table className="w-full min-w-[880px] text-sm text-left">
+              <table className={`w-full text-sm text-left ${isCollapsed ? 'min-w-[800px] lg:min-w-0' : 'min-w-[880px] xl:min-w-0'}`}>
                 <thead className="text-xs uppercase bg-muted/60 text-muted-foreground border-b border-border font-medium">
                   <tr>
                     <th className="px-4 py-3 whitespace-nowrap">Repair # & Priority</th>

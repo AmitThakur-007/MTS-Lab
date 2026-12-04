@@ -66,6 +66,7 @@ import { useRealtimeSync } from '@/services/realtime';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { motion, AnimatePresence } from 'motion/react';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 const NEPAL_DISTRICTS = [
   'Kathmandu', 'Lalitpur', 'Bhaktapur', 'Morang', 'Sunsari', 'Jhapa', 'Kaski',
@@ -89,6 +90,7 @@ interface CustomerStats {
 export default function CustomerHub() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const { isCollapsed } = useDashboardSidebar();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const isAdminOrManager = ['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(user?.role || '');
 
@@ -944,19 +946,23 @@ export default function CustomerHub() {
         /* TABLE VIEW */
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0">
           <div className="mts-table-scroll">
-            <table className="w-full text-left border-collapse min-w-[840px]">
+            <table className={cn(
+              "w-full text-left border-collapse",
+              isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0"
+            )}>
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <th className="py-3.5 px-4 w-12 text-center">
+                  <th className="py-3.5 px-3 w-11 text-center">
                     <button
                       onClick={handleSelectAllOnPage}
                       className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                       title="Select all on current page"
+                      aria-label="Select all customers on current page"
                     >
                       {selectedIds.size === customers.length && customers.length > 0 ? (
-                        <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                        <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                       ) : (
-                        <Square className="w-4 h-4" />
+                        <Square className="w-4 h-4 shrink-0" />
                       )}
                     </button>
                   </th>
@@ -987,79 +993,82 @@ export default function CustomerHub() {
                       )}
                     >
                       {/* Checkbox */}
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-3.5 px-3 text-center">
                         <button
                           onClick={() => toggleSelectCustomer(c.id)}
                           className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                          aria-label={`Select customer ${c.name || c.customerId}`}
                         >
                           {isSelected ? (
-                            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                           ) : (
-                            <Square className="w-4 h-4" />
+                            <Square className="w-4 h-4 shrink-0" />
                           )}
                         </button>
                       </td>
 
                       {/* Customer ID */}
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-slate-100">
+                      <td className="py-3.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         <button
                           onClick={() => navigate(`/dashboard/customers/${c.id}`)}
                           className="hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer inline-flex items-center gap-1"
                         >
                           {c.customerId || 'CUS-???'}
-                          <ExternalLink className="w-3 h-3 text-slate-400 opacity-60" />
+                          <ExternalLink className="w-3 h-3 text-slate-400 opacity-60 shrink-0" />
                         </button>
                       </td>
 
                       {/* Name & Badge */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2.5">
+                      <td className="py-3.5 px-3 min-w-0 max-w-[200px]">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <div className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
                             {c.name ? c.name.charAt(0).toUpperCase() : 'C'}
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <span
                               onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                              className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                              className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer block truncate"
+                              title={c.name}
                             >
                               {c.name}
                             </span>
                             {isArchived && (
-                              <span className="ml-1.5 px-1.5 py-0.2 rounded-sm bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[10px] font-bold uppercase">
+                              <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded-sm bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[10px] font-bold uppercase">
                                 Archived
                               </span>
                             )}
                             {c.email && (
-                              <p className="text-[11px] text-slate-400 truncate max-w-[160px]">{c.email}</p>
+                              <p className="text-[11px] text-slate-400 truncate max-w-[160px]" title={c.email}>{c.email}</p>
                             )}
                           </div>
                         </div>
                       </td>
 
                       {/* Phone */}
-                      <td className="py-3.5 px-4 font-medium">
+                      <td className="py-3.5 px-3 font-medium whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
-                          <span>{c.phone}</span>
+                          <span className="tabular-nums">{c.phone}</span>
                           <button
                             onClick={() => copyToClipboard(c.phone, 'Phone number')}
-                            className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer"
+                            className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
                             title="Copy phone"
+                            aria-label={`Copy phone ${c.phone}`}
                           >
-                            <Copy className="w-3 h-3" />
+                            <Copy className="w-3 h-3 shrink-0" />
                           </button>
                         </div>
                         {c.alternativePhone && (
-                          <span className="text-[10px] text-slate-400 block">Alt: {c.alternativePhone}</span>
+                          <span className="text-[10px] text-slate-400 block tabular-nums">Alt: {c.alternativePhone}</span>
                         )}
                       </td>
 
                       {/* Location */}
-                      <td className="py-3.5 px-4">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      <td className="py-3.5 px-3 min-w-0 max-w-[160px]">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 block truncate" title={c.district || 'Kathmandu'}>
                           {c.district || 'Kathmandu'}
                         </span>
                         {c.municipality && (
-                          <span className="text-[11px] text-slate-400 block truncate max-w-[140px]">
+                          <span className="text-[11px] text-slate-400 block truncate max-w-[140px]" title={c.municipality}>
                             {c.municipality}
                           </span>
                         )}
@@ -1143,16 +1152,17 @@ export default function CustomerHub() {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
                           <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                            className="h-8 w-8 rounded-lg text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                            className="h-8 w-8 rounded-lg text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer shrink-0"
                             title="View Profile & Repairs"
+                            aria-label={`View profile for ${c.name}`}
                           >
-                            <Eye className="w-4 h-4" />
+                            <Eye className="w-4 h-4 shrink-0" />
                           </Button>
 
                           {isAdminOrManager && (
@@ -1161,10 +1171,11 @@ export default function CustomerHub() {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => handleOpenEdit(c)}
-                                className="h-8 w-8 rounded-lg text-slate-500 hover:text-amber-600 cursor-pointer"
+                                className="h-8 w-8 rounded-lg text-slate-500 hover:text-amber-600 cursor-pointer shrink-0"
                                 title="Edit Customer"
+                                aria-label={`Edit ${c.name}`}
                               >
-                                <Edit3 className="w-4 h-4" />
+                                <Edit3 className="w-4 h-4 shrink-0" />
                               </Button>
 
                               {isArchived ? (
@@ -1172,20 +1183,22 @@ export default function CustomerHub() {
                                   variant="ghost"
                                   size="icon"
                                   onClick={() => handleRestore(c)}
-                                  className="h-8 w-8 rounded-lg text-emerald-600 hover:text-emerald-700 cursor-pointer"
+                                  className="h-8 w-8 rounded-lg text-emerald-600 hover:text-emerald-700 cursor-pointer shrink-0"
                                   title="Restore Customer"
+                                  aria-label={`Restore ${c.name}`}
                                 >
-                                  <RotateCcw className="w-4 h-4" />
+                                  <RotateCcw className="w-4 h-4 shrink-0" />
                                 </Button>
                               ) : (
                                 <Button
                                   variant="ghost"
                                   size="icon"
                                   onClick={() => handleOpenDelete(c)}
-                                  className="h-8 w-8 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
+                                  className="h-8 w-8 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
                                   title="Delete / Archive Customer"
+                                  aria-label={`Delete or archive ${c.name}`}
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-4 h-4 shrink-0" />
                                 </Button>
                               )}
                             </>

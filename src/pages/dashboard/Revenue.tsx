@@ -13,8 +13,7 @@ import {
   PieChart,
   ShieldCheck,
   AlertTriangle,
-  Award,
-  Sparkles
+  Award
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -347,7 +346,7 @@ export default function Revenue() {
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-3">
           <button
             onClick={() => setActiveTab('repairs')}
-            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
               activeTab === 'repairs'
                 ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
@@ -358,7 +357,7 @@ export default function Revenue() {
           </button>
           <button
             onClick={() => setActiveTab('journal')}
-            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
               activeTab === 'journal'
                 ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
@@ -369,13 +368,13 @@ export default function Revenue() {
           </button>
           <button
             onClick={() => setActiveTab('intelligence')}
-            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
               activeTab === 'intelligence'
                 ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+            <PieChart className="w-4 h-4 text-amber-500 shrink-0" />
             <span>Loss &amp; Margin Intelligence</span>
           </button>
         </div>
@@ -398,20 +397,20 @@ export default function Revenue() {
 
         {/* Tab 3: Financial & Loss Intelligence */}
         {activeTab === 'intelligence' && (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 min-w-0">
+          <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-w-0">
             {/* Top Profit Service */}
             <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Top Service Earner</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Top Service Earner</span>
                 <span className="p-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
-                  <Award className="w-4 h-4" />
+                  <Award className="w-4 h-4 shrink-0" />
                 </span>
               </div>
-              <div>
-                <h4 className="text-lg font-black text-slate-900 dark:text-white">
+              <div className="min-w-0">
+                <h4 className="text-lg font-black text-slate-900 dark:text-white break-words">
                   {overviewData?.insights?.mostProfitableCategory?.category || 'Display & Glass Restoration'}
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
                   Generated {formatNPR(overviewData?.insights?.mostProfitableCategory?.revenue || 0)} with {overviewData?.insights?.mostProfitableCategory?.margin || 0}% margin.
                 </p>
               </div>
@@ -419,17 +418,17 @@ export default function Revenue() {
 
             {/* Damage Loss Deductions */}
             <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Workshop Incident Impact</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Workshop Incident Impact</span>
                 <span className="p-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-lg shrink-0">
-                  <AlertTriangle className="w-4 h-4" />
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
                 </span>
               </div>
-              <div>
-                <h4 className="text-lg font-black text-rose-600 dark:text-rose-400 font-mono">
+              <div className="min-w-0">
+                <h4 className="text-lg font-black text-rose-600 dark:text-rose-400 font-mono tabular-nums break-words">
                   {formatNPR(overviewData?.insights?.damageLossImpact || 0)}
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
                   Total workshop repair damages deducted from gross revenue in {getTimeframeLabel(timeframe)}.
                 </p>
               </div>
@@ -437,17 +436,17 @@ export default function Revenue() {
 
             {/* Parts Cost Efficiency Ratio */}
             <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">COGS Parts Ratio</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">COGS Parts Ratio</span>
                 <span className="p-1.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-lg shrink-0">
-                  <Layers className="w-4 h-4" />
+                  <Layers className="w-4 h-4 shrink-0" />
                 </span>
               </div>
-              <div>
-                <h4 className="text-lg font-black text-slate-900 dark:text-white font-mono">
+              <div className="min-w-0">
+                <h4 className="text-lg font-black text-slate-900 dark:text-white font-mono tabular-nums break-words">
                   {overviewData?.insights?.partsCostRatio || 0}% of Inflow
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
                   Healthy target is below 45% for smartphone hardware restoration operations.
                 </p>
               </div>

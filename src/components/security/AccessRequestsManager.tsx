@@ -60,6 +60,8 @@ import { api } from '@/services/api';
 import { toast } from 'sonner';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
+import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 
 const ASSIGNABLE_ROLES = [
   { value: 'RECEPTIONIST', label: 'Receptionist (Front Desk)' },
@@ -82,6 +84,7 @@ export default function AccessRequestsManager({
   loading,
   onRefresh,
 }: AccessRequestsManagerProps) {
+  const { isCollapsed } = useDashboardSidebar();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
   const [requestsPage, setRequestsPage] = useState(1);
@@ -180,29 +183,29 @@ export default function AccessRequestsManager({
   };
 
   return (
-    <Card id="access-requests-manager-card" className="border-slate-200/80 shadow-xs bg-white">
-      <CardHeader className="p-5 border-b border-slate-100 pb-4">
+    <Card id="access-requests-manager-card" className="border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
+      <CardHeader className="p-5 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-emerald-600" />
-              Access Requests &amp; Role Provisioning
+          <div className="min-w-0">
+            <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>Access Requests &amp; Role Provisioning</span>
             </CardTitle>
-            <CardDescription className="text-slate-500 text-xs mt-0.5">
+            <CardDescription className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
               Review incoming staff onboarding requests, assign authoritative RBAC roles, and authorize verified hardware.
             </CardDescription>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <Button
               id="system-repair-btn"
               variant="outline"
               size="sm"
               onClick={handleSystemRepair}
               disabled={repairing}
-              className="h-8 text-xs bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+              className="h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
             >
-              <Wrench className={`w-3.5 h-3.5 mr-1 ${repairing ? 'animate-spin' : ''}`} />
+              <Wrench className={`w-3.5 h-3.5 mr-1 shrink-0 ${repairing ? 'animate-spin' : ''}`} />
               {repairing ? 'Repairing...' : 'Auto-Repair Database'}
             </Button>
 
@@ -211,36 +214,36 @@ export default function AccessRequestsManager({
               variant="outline"
               size="sm"
               onClick={onRefresh}
-              className="h-8 text-xs bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+              className="h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
             >
-              <RefreshCw className="w-3.5 h-3.5 mr-1" /> Refresh
+              <RefreshCw className="w-3.5 h-3.5 mr-1 shrink-0" /> Refresh
             </Button>
           </div>
         </div>
 
         {/* Filter Bar */}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="relative sm:col-span-2">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <div className="relative sm:col-span-2 min-w-0">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 shrink-0" />
             <Input
               id="requests-search-input"
               placeholder="Search by applicant name, email, role, device, or hardware ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 text-sm h-9 bg-slate-50/50"
+              className="pl-9 text-sm h-9 bg-slate-50/50 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-100"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-100/70 p-1 rounded-lg">
+          <div className="flex items-center gap-1.5 bg-slate-100/70 dark:bg-slate-800 p-1 rounded-lg">
             {(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const).map((status) => (
               <button
                 key={status}
                 id={`filter-request-${status.toLowerCase()}`}
                 onClick={() => setStatusFilter(status)}
-                className={`flex-1 py-1 px-2 text-xs font-medium rounded-md transition-all ${
+                className={`flex-1 py-1 px-2 text-xs font-medium rounded-md transition-all cursor-pointer ${
                   statusFilter === status
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {status === 'ALL' ? 'All' : status.charAt(0) + status.slice(1).toLowerCase()}
@@ -251,32 +254,30 @@ export default function AccessRequestsManager({
       </CardHeader>
 
       <CardContent className="p-0">
-        <Table id="access-requests-table" className="min-w-[860px]">
-            <TableHeader className="bg-slate-50/80">
-              <TableRow>
-                <TableHead className="w-[260px]">Applicant Identity</TableHead>
-                <TableHead>Requested Role</TableHead>
-                <TableHead>Device Profile</TableHead>
-                <TableHead>Attempts &amp; Lockout</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Submitted</TableHead>
-                <TableHead className="text-right">Decision Actions</TableHead>
+        <div className="mts-table-scroll">
+          <Table id="access-requests-table" className={isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0"}>
+            <TableHeader className="bg-slate-50/80 dark:bg-slate-800/80">
+              <TableRow className="dark:border-slate-800">
+                <TableHead className="whitespace-nowrap">Applicant Identity</TableHead>
+                <TableHead className="whitespace-nowrap">Requested Role</TableHead>
+                <TableHead className="whitespace-nowrap">Device Profile</TableHead>
+                <TableHead className="whitespace-nowrap">Attempts &amp; Lockout</TableHead>
+                <TableHead className="whitespace-nowrap">Status</TableHead>
+                <TableHead className="whitespace-nowrap">Submitted</TableHead>
+                <TableHead className="text-right whitespace-nowrap">Decision Actions</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="dark:divide-slate-800">
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-slate-500">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
-                      <p className="text-xs">Loading access requests...</p>
-                    </div>
+                  <TableCell colSpan={7} className="p-4">
+                    <TableSkeleton rows={6} columns={7} />
                   </TableCell>
                 </TableRow>
               ) : filteredRequests.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-10 text-slate-500">
-                    <p className="text-sm font-medium text-slate-700">No access requests in this category.</p>
+                  <TableCell colSpan={7} className="text-center py-10 text-slate-500 dark:text-slate-400">
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No access requests in this category.</p>
                     <p className="text-xs text-slate-400 mt-1">Pending onboarding requests will show up here in real time.</p>
                   </TableCell>
                 </TableRow>
@@ -284,65 +285,65 @@ export default function AccessRequestsManager({
                 paginatedRequests.map((req) => {
                   const isBlocked = (req.totalRequests || req.requestNumber || 1) >= 3;
                   return (
-                    <TableRow key={req.id} id={`request-row-${req.id}`} className="hover:bg-slate-50/60">
+                    <TableRow key={req.id} id={`request-row-${req.id}`} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 dark:border-slate-800">
                       <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-8 w-8 border border-slate-200">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Avatar className="h-8 w-8 border border-slate-200 dark:border-slate-700 shrink-0">
                             <AvatarImage src={req.profilePhoto} alt={req.fullName} />
-                            <AvatarFallback className="bg-slate-100 text-slate-700 text-xs font-semibold">
+                            <AvatarFallback className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold">
                               {req.fullName ? req.fullName.slice(0, 2).toUpperCase() : 'U'}
                             </AvatarFallback>
                           </Avatar>
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 truncate">{req.fullName}</p>
-                            <p className="text-xs text-slate-500 truncate">{req.email}</p>
+                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate" title={req.fullName}>{req.fullName}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate" title={req.email}>{req.email}</p>
                           </div>
                         </div>
                       </TableCell>
 
-                      <TableCell>
-                        <Badge variant="outline" className="font-semibold text-slate-700 bg-slate-50">
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant="outline" className="font-semibold text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 dark:border-slate-700">
                           {req.requestedRole || 'RECEPTIONIST'}
                         </Badge>
                       </TableCell>
 
-                      <TableCell>
-                        <div className="text-xs">
-                          <p className="font-medium text-slate-800">{req.deviceName || 'Workstation'}</p>
-                          <p className="text-[11px] text-slate-500">
+                      <TableCell className="min-w-0">
+                        <div className="text-xs min-w-0">
+                          <p className="font-medium text-slate-800 dark:text-slate-200 truncate" title={req.deviceName || 'Workstation'}>{req.deviceName || 'Workstation'}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={`${req.browser || ''} on ${req.os || 'Unknown OS'}`}>
                             {req.browser || ''} on {req.os || 'Unknown OS'}
                           </p>
                         </div>
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
-                          <span className={`text-xs font-bold ${isBlocked ? 'text-rose-600' : 'text-slate-700'}`}>
+                          <span className={`text-xs font-bold tabular-nums ${isBlocked ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'}`}>
                             {req.totalRequests || req.requestNumber || 1} / 3
                           </span>
                           {isBlocked && (
-                            <Badge className="bg-rose-100 text-rose-800 border-rose-200 text-[10px] py-0">
+                            <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 text-[10px] py-0">
                               Locked
                             </Badge>
                           )}
                         </div>
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         {req.status === 'PENDING' && (
-                          <Badge className="bg-amber-100 text-amber-800 border-amber-200">Pending</Badge>
+                          <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800">Pending</Badge>
                         )}
                         {req.status === 'APPROVED' && (
-                          <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">Approved</Badge>
+                          <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800">Approved</Badge>
                         )}
                         {req.status === 'REJECTED' && (
-                          <Badge className="bg-rose-100 text-rose-800 border-rose-200">Rejected</Badge>
+                          <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800">Rejected</Badge>
                         )}
                       </TableCell>
 
-                      <TableCell>
-                        <div className="text-xs text-slate-600">
-                          <p className="font-medium text-slate-800">
+                      <TableCell className="whitespace-nowrap">
+                        <div className="text-xs text-slate-600 dark:text-slate-400">
+                          <p className="font-medium text-slate-800 dark:text-slate-200">
                             {formatDistanceToNow(new Date(req.createdAt), { addSuffix: true })}
                           </p>
                           <p className="text-[10px] text-slate-400">
@@ -351,7 +352,7 @@ export default function AccessRequestsManager({
                         </div>
                       </TableCell>
 
-                      <TableCell className="text-right">
+                      <TableCell className="text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           {req.status === 'PENDING' ? (
                             <>
@@ -361,7 +362,7 @@ export default function AccessRequestsManager({
                                 onClick={() => handleOpenApproveDialog(req)}
                                 className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5"
                               >
-                                <Check className="w-3.5 h-3.5 mr-1" />
+                                <Check className="w-3.5 h-3.5 mr-1 shrink-0" />
                                 Approve
                               </Button>
 
@@ -370,9 +371,9 @@ export default function AccessRequestsManager({
                                 size="sm"
                                 variant="outline"
                                 onClick={() => handleReject(req)}
-                                className="h-7 text-xs border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5"
+                                className="h-7 text-xs border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 px-2.5"
                               >
-                                <X className="w-3.5 h-3.5 mr-1" />
+                                <X className="w-3.5 h-3.5 mr-1 shrink-0" />
                                 Reject
                               </Button>
                             </>
@@ -382,7 +383,7 @@ export default function AccessRequestsManager({
                               variant="outline"
                               size="sm"
                               onClick={() => handleOpenApproveDialog(req)}
-                              className="h-7 text-xs text-slate-600 hover:text-slate-900 px-2"
+                              className="h-7 text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-2"
                             >
                               Edit Role
                             </Button>
@@ -395,9 +396,10 @@ export default function AccessRequestsManager({
                               size="sm"
                               onClick={() => handleResetAttempts(req)}
                               title="Reset Lockout Attempts"
-                              className="h-7 w-7 p-0 text-amber-600 hover:bg-amber-50"
+                              aria-label="Reset Lockout Attempts"
+                              className="h-7 w-7 p-0 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
                             >
-                              <RotateCcw className="w-3.5 h-3.5" />
+                              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                             </Button>
                           )}
                         </div>
@@ -408,6 +410,7 @@ export default function AccessRequestsManager({
               )}
             </TableBody>
           </Table>
+        </div>
 
         {!loading && filteredRequests.length > 0 && (
           <Pagination

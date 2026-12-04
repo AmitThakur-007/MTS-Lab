@@ -7,7 +7,7 @@ export function CourierMetricsSkeleton() {
     <div
       role="status"
       aria-label="Loading courier summary metrics"
-      className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 min-w-0"
+      className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 min-w-0"
     >
       {Array.from({ length: 6 }).map((_, idx) => (
         <div

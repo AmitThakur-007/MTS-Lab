@@ -99,6 +99,7 @@ import {
 import { getRepairTimelineMetrics } from '@/lib/repairTimeline';
 import { calculateRepairMetrics } from '@/lib/repairStatus';
 import { StatCardSkeleton, TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 
 const statusConfig: Record<string, { label: string; badge: string; bgSoft: string; textClass: string }> = {
@@ -123,6 +124,7 @@ type DateFilterOption = 'ALL' | 'TODAY' | 'YESTERDAY' | 'THIS_WEEK' | 'THIS_MONT
 const MANAGER_REALTIME_ENTITIES = ['repair', 'technicianNote', 'repairTransfer', 'repairLog', 'notification', 'user'];
 
 export default function ManagerDashboard() {
+  const { isCollapsed } = useDashboardSidebar();
   const { user } = useAuthStore();
   const navigate = useNavigate();
 
@@ -1200,11 +1202,14 @@ export default function ManagerDashboard() {
             {/* Desktop Table */}
             <div className="hidden lg:block bg-white dark:bg-slate-900 rounded-[32px] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-w-0">
               <div className="mts-table-scroll">
-                <table className="w-full min-w-[940px] text-left text-sm text-slate-700 dark:text-slate-200">
+                <table className={cn(
+                  "w-full text-left text-sm text-slate-700 dark:text-slate-200",
+                  isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[900px] xl:min-w-0"
+                )}>
                   <thead className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
                     <tr>
                       <th className="py-4 px-4">Job #</th>
-                      <th className="py-4 px-4 min-w-[210px]">Repair Timeline & Tracking</th>
+                      <th className="py-4 px-4 min-w-[170px] xl:min-w-[200px]">Repair Timeline & Tracking</th>
                       <th className="py-4 px-4">Customer</th>
                       <th className="py-4 px-4">Device & Problem</th>
                       <th className="py-4 px-4">Priority</th>
@@ -1245,7 +1250,10 @@ export default function ManagerDashboard() {
 
                           {/* Customer */}
                           <td className="py-4 px-4">
-                            <div className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[140px]">
+                            <div
+                              className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[140px]"
+                              title={repair.customerName || repair.customer?.name}
+                            >
                               {repair.customerName || repair.customer?.name}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-1">
@@ -1256,7 +1264,10 @@ export default function ManagerDashboard() {
 
                           {/* Device & Problem */}
                           <td className="py-4 px-4 max-w-[200px]">
-                            <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                            <div
+                              className="font-bold text-slate-900 dark:text-slate-100 truncate"
+                              title={`${repair.deviceBrand || ''} ${repair.deviceModel || ''}`.trim()}
+                            >
                               {repair.deviceBrand} {repair.deviceModel}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 truncate" title={repair.problemDescription}>

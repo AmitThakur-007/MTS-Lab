@@ -50,9 +50,11 @@ import { formatNPR } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useRealtimeSync } from '@/services/realtime';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 export default function Products() {
   const { token } = useAuthStore();
+  const { isCollapsed } = useDashboardSidebar();
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -399,7 +401,7 @@ export default function Products() {
           </div>
 
           <div className="mts-table-scroll min-w-0 w-full rounded-2xl sm:rounded-[32px] border border-slate-100 dark:border-slate-800 overflow-hidden">
-            <Table className="min-w-[760px]">
+            <Table className={isCollapsed ? "min-w-[700px] lg:min-w-0" : "min-w-[760px] xl:min-w-0"}>
               <TableHeader className="bg-slate-50/50 dark:bg-slate-800/70">
                 <TableRow className="hover:bg-transparent border-slate-100 dark:border-slate-800">
                   <TableHead className="font-black uppercase tracking-widest text-[10px] text-slate-400 dark:text-slate-400 px-4 lg:px-6 py-4">Product Identity</TableHead>
@@ -424,7 +426,7 @@ export default function Products() {
                         <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 overflow-hidden shadow-sm border border-white dark:border-slate-700 shrink-0">
                           <img src={p.imageUrl || "https://images.unsplash.com/photo-1556656793-062ff98782fe?w=100&h=100&q=80"} className="w-full h-full object-cover" alt="" />
                         </div>
-                        <span className="font-bold text-slate-900 dark:text-slate-100 break-words">{p.name}</span>
+                        <span className="font-bold text-slate-900 dark:text-slate-100 break-words" title={p.name}>{p.name}</span>
                       </div>
                     </TableCell>
                     <TableCell className="px-4 lg:px-6 py-4">
@@ -458,7 +460,11 @@ export default function Products() {
                     </TableCell>
                     <TableCell className="px-4 lg:px-6 py-4">
                       <DropdownMenu>
-                        <DropdownMenuTrigger className="flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-100 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 outline-none transition-colors shrink-0">
+                        <DropdownMenuTrigger
+                          className="flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-100 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 outline-none transition-colors shrink-0"
+                          title="Product actions"
+                          aria-label={`Actions for ${p.name}`}
+                        >
                           <MoreVertical className="h-5 w-5 text-slate-400 shrink-0" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="rounded-2xl w-48 p-2">

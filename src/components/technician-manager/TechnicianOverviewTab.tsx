@@ -39,6 +39,7 @@ import { STATUS_STYLES, getPriorityMeta } from '@/pages/technician/types';
 import { formatTimeAgo } from '@/lib/timeUtils';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 interface TechnicianOverviewTabProps {
   summary: TechnicianSummary | null;
@@ -63,6 +64,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
   onRefresh,
   containerWidth = 1200,
 }) => {
+  const { isCollapsed } = useDashboardSidebar();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'NORMAL' | 'HEAVY' | 'OVERLOADED'>('ALL');
   const [roleFilter, setRoleFilter] = useState('ALL');
@@ -514,7 +516,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
 
         {/* Desktop Table View */}
         <div className="hidden lg:block mts-table-scroll w-full">
-          <table className="w-full min-w-[960px] text-left border-collapse text-xs">
+          <table className={`w-full text-left border-collapse text-xs ${isCollapsed ? 'min-w-[840px] lg:min-w-0' : 'min-w-[920px] xl:min-w-0'}`}>
             <thead>
               <tr className="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">
                 <th className="py-3 px-4 whitespace-nowrap">Technician</th>

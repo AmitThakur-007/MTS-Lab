@@ -71,23 +71,23 @@ const NEPAL_DISTRICTS = [
 ];
 
 const STATUS_META: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  DELIVERED: { label: 'Delivered', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: <Check className="w-3 h-3" /> },
-  REPAIRED: { label: 'Repaired', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: <Check className="w-3 h-3" /> },
-  IN_PROCESS: { label: 'In Process', color: 'bg-blue-100 text-blue-800 border-blue-200', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
-  RECEIVED: { label: 'Received', color: 'bg-slate-100 text-slate-700 border-slate-200', icon: <Clock className="w-3 h-3" /> },
-  DIAGNOSING: { label: 'Diagnosing', color: 'bg-violet-100 text-violet-800 border-violet-200', icon: <Smartphone className="w-3 h-3" /> },
-  WAITING_FOR_PARTS: { label: 'Waiting Parts', color: 'bg-amber-100 text-amber-800 border-amber-200', icon: <Clock className="w-3 h-3" /> },
-  TESTING: { label: 'Testing', color: 'bg-cyan-100 text-cyan-800 border-cyan-200', icon: <Check className="w-3 h-3" /> },
-  READY_FOR_PICKUP: { label: 'Ready', color: 'bg-lime-100 text-lime-800 border-lime-200', icon: <Check className="w-3 h-3" /> },
-  CANCELLED: { label: 'Cancelled', color: 'bg-rose-100 text-rose-700 border-rose-200', icon: <X className="w-3 h-3" /> },
-  CANNOT_REPAIR: { label: 'Cannot Repair', color: 'bg-rose-100 text-rose-700 border-rose-200', icon: <X className="w-3 h-3" /> },
-  RE_PROBLEM: { label: 'Re-Problem', color: 'bg-orange-100 text-orange-800 border-orange-200', icon: <AlertCircle className="w-3 h-3" /> },
+  DELIVERED: { label: 'Delivered', color: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70', icon: <Check className="w-3 h-3 shrink-0" /> },
+  REPAIRED: { label: 'Repaired', color: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70', icon: <Check className="w-3 h-3 shrink-0" /> },
+  IN_PROCESS: { label: 'In Process', color: 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800/70', icon: <Loader2 className="w-3 h-3 animate-spin shrink-0" /> },
+  RECEIVED: { label: 'Received', color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700', icon: <Clock className="w-3 h-3 shrink-0" /> },
+  DIAGNOSING: { label: 'Diagnosing', color: 'bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-800/70', icon: <Smartphone className="w-3 h-3 shrink-0" /> },
+  WAITING_FOR_PARTS: { label: 'Waiting Parts', color: 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/70', icon: <Clock className="w-3 h-3 shrink-0" /> },
+  TESTING: { label: 'Testing', color: 'bg-cyan-100 dark:bg-cyan-950/60 text-cyan-800 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800/70', icon: <Check className="w-3 h-3 shrink-0" /> },
+  READY_FOR_PICKUP: { label: 'Ready', color: 'bg-lime-100 dark:bg-lime-950/60 text-lime-800 dark:text-lime-300 border-lime-200 dark:border-lime-800/70', icon: <Check className="w-3 h-3 shrink-0" /> },
+  CANCELLED: { label: 'Cancelled', color: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/70', icon: <X className="w-3 h-3 shrink-0" /> },
+  CANNOT_REPAIR: { label: 'Cannot Repair', color: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/70', icon: <X className="w-3 h-3 shrink-0" /> },
+  RE_PROBLEM: { label: 'Re-Problem', color: 'bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 border-orange-200 dark:border-orange-800/70', icon: <AlertCircle className="w-3 h-3 shrink-0" /> },
 };
 
 function RepairStatusBadge({ status }: { status: string }) {
-  const meta = STATUS_META[status] || { label: status?.replace(/_/g, ' '), color: 'bg-slate-100 text-slate-700 border-slate-200', icon: null };
+  const meta = STATUS_META[status] || { label: status?.replace(/_/g, ' '), color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700', icon: null };
   return (
-    <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border', meta.color)}>
+    <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap shrink-0', meta.color)}>
       {meta.icon}
       {meta.label}
     </span>
@@ -397,7 +397,7 @@ export default function CustomerProfile() {
     : 'Never';
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-8 pb-24 space-y-6">
+    <div className="w-full max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-8 pb-24 space-y-6 min-w-0">
 
       {/* Top Nav */}
       <div className="flex items-center gap-2 sm:gap-3 pt-2 flex-wrap">
@@ -405,14 +405,15 @@ export default function CustomerProfile() {
           variant="outline"
           size="icon"
           onClick={() => navigate('/dashboard/customers')}
-          className="rounded-full h-10 w-10 border-slate-200 hover:bg-slate-50 shrink-0 cursor-pointer"
+          className="rounded-full h-10 w-10 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+          aria-label="Back to customers"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-4 w-4 shrink-0" />
         </Button>
         <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium flex-wrap min-w-0">
-          <Link to="/dashboard/customers" className="hover:text-slate-700 transition-colors whitespace-nowrap">Customers</Link>
+          <Link to="/dashboard/customers" className="hover:text-slate-700 dark:hover:text-slate-200 transition-colors whitespace-nowrap">Customers</Link>
           <ChevronRight className="h-3 w-3 shrink-0" />
-          <span className="text-slate-700 font-bold truncate max-w-[160px] xs:max-w-[220px] sm:max-w-xs" title={customer.name}>{customer.name}</span>
+          <span className="text-slate-700 dark:text-slate-200 font-bold truncate max-w-[160px] min-[420px]:max-w-[220px] sm:max-w-xs" title={customer.name}>{customer.name}</span>
         </div>
         <div className="ml-auto flex items-center gap-2">
           {canEdit && !customer.archived && (
@@ -420,7 +421,7 @@ export default function CustomerProfile() {
               variant="outline"
               size="sm"
               onClick={() => setIsArchiveOpen(true)}
-              className="h-9 rounded-xl text-xs font-bold border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer shrink-0"
+              className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
             >
               <Archive className="w-3.5 h-3.5 mr-1.5 shrink-0" />
               <span className="truncate">Archive</span>
@@ -449,9 +450,9 @@ export default function CustomerProfile() {
       <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6">
 
         {/* LEFT — Customer Profile Card */}
-        <div className="space-y-4">
+        <div className="space-y-4 min-w-0">
           {/* Profile Card */}
-          <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+          <Card className="rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             {/* Dark header */}
             <div className="bg-slate-950 text-white p-5 sm:p-7">
               <div className="flex items-start justify-between gap-3">
@@ -476,9 +477,11 @@ export default function CustomerProfile() {
                     variant="ghost"
                     size="icon"
                     onClick={openEdit}
+                    aria-label="Edit customer profile"
+                    title="Edit customer profile"
                     className="h-9 w-9 rounded-xl text-white/60 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
                   >
-                    <Edit3 className="h-4 w-4" />
+                    <Edit3 className="h-4 w-4 shrink-0" />
                   </Button>
                 )}
               </div>
@@ -487,92 +490,92 @@ export default function CustomerProfile() {
             <CardContent className="p-5 sm:p-6 space-y-4">
               {/* Contact Info */}
               <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                    <Phone className="h-3.5 w-3.5 text-slate-600" />
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
+                    <Phone className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Phone</p>
-                    <p className="text-sm font-bold text-slate-900 font-mono">{customer.phone}</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-white font-mono tabular-nums">{customer.phone}</p>
                   </div>
                 </div>
                 {customer.alternativePhone && (
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                      <Phone className="h-3.5 w-3.5 text-slate-400" />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
+                      <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Alt. Phone</p>
-                      <p className="text-sm font-bold text-slate-700 font-mono">{customer.alternativePhone}</p>
+                      <p className="text-sm font-bold text-slate-700 dark:text-slate-200 font-mono tabular-nums">{customer.alternativePhone}</p>
                     </div>
                   </div>
                 )}
                 {customer.email && (
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                      <Mail className="h-3.5 w-3.5 text-slate-600" />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
+                      <Mail className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Email</p>
-                      <p className="text-sm font-bold text-slate-700 break-all">{customer.email}</p>
+                      <p className="text-sm font-bold text-slate-700 dark:text-slate-200 break-all">{customer.email}</p>
                     </div>
                   </div>
                 )}
                 {(customer.address || customer.district || customer.municipality) && (
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 mt-0.5">
-                      <MapPin className="h-3.5 w-3.5 text-slate-600" />
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 mt-0.5">
+                      <MapPin className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Location</p>
-                      <p className="text-sm font-bold text-slate-700">
+                      <p className="text-sm font-bold text-slate-700 dark:text-slate-200 break-words">
                         {[customer.address, customer.municipality, customer.district].filter(Boolean).join(', ')}
                       </p>
                       {customer.landmark && (
-                        <p className="text-[11px] text-slate-400 mt-0.5">Near: {customer.landmark}</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5 break-words">Near: {customer.landmark}</p>
                       )}
                     </div>
                   </div>
                 )}
               </div>
 
-              <Separator />
+              <Separator className="dark:bg-slate-800" />
 
               {/* Stats */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 text-center">
-                  <p className="text-2xl font-black text-slate-900">{customer.totalRepairs || 0}</p>
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 text-center">
+                  <p className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">{customer.totalRepairs || 0}</p>
                   <p className="text-xs font-bold text-slate-400 uppercase tracking-wide leading-tight mt-0.5">Total Repairs</p>
                 </div>
-                <div className="p-3 bg-amber-50 rounded-2xl border border-amber-100 text-center">
-                  <p className="text-2xl font-black text-amber-700">{customer.activeRepairsCount || 0}</p>
-                  <p className="text-xs font-bold text-amber-400 uppercase tracking-wide leading-tight mt-0.5">Active</p>
+                <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-2xl border border-amber-100 dark:border-amber-900/60 text-center">
+                  <p className="text-2xl font-black text-amber-700 dark:text-amber-300 tabular-nums">{customer.activeRepairsCount || 0}</p>
+                  <p className="text-xs font-bold text-amber-500 dark:text-amber-400 uppercase tracking-wide leading-tight mt-0.5">Active</p>
                 </div>
-                <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-100 text-center">
-                  <p className="text-2xl font-black text-emerald-700">{customer.completedRepairs || 0}</p>
-                  <p className="text-xs font-bold text-emerald-400 uppercase tracking-wide leading-tight mt-0.5">Completed</p>
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-100 dark:border-emerald-900/60 text-center">
+                  <p className="text-2xl font-black text-emerald-700 dark:text-emerald-300 tabular-nums">{customer.completedRepairs || 0}</p>
+                  <p className="text-xs font-bold text-emerald-500 dark:text-emerald-400 uppercase tracking-wide leading-tight mt-0.5">Completed</p>
                 </div>
-                <div className="p-3 bg-rose-50 rounded-2xl border border-rose-100 text-center">
-                  <p className="text-2xl font-black text-rose-600">{customer.cancelledRepairs || 0}</p>
-                  <p className="text-xs font-bold text-rose-300 uppercase tracking-wide leading-tight mt-0.5">Cancelled</p>
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-2xl border border-rose-100 dark:border-rose-900/60 text-center">
+                  <p className="text-2xl font-black text-rose-600 dark:text-rose-300 tabular-nums">{customer.cancelledRepairs || 0}</p>
+                  <p className="text-xs font-bold text-rose-400 uppercase tracking-wide leading-tight mt-0.5">Cancelled</p>
                 </div>
               </div>
 
               {/* Last Visit */}
-              <div className="flex items-center justify-between text-xs p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span className="font-bold text-slate-500 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" />
+              <div className="flex items-center justify-between text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
+                <span className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
                   Last Visit
                 </span>
-                <span className="font-bold text-slate-800">{lastVisitStr}</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">{lastVisitStr}</span>
               </div>
 
-              <div className="flex items-center justify-between text-xs p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span className="font-bold text-slate-500 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5" />
+              <div className="flex items-center justify-between text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
+                <span className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 shrink-0" />
                   Customer Since
                 </span>
-                <span className="font-bold text-slate-800">
+                <span className="font-bold text-slate-800 dark:text-slate-200">
                   {customer.createdAt ? format(parseISO(customer.createdAt), 'dd MMM yyyy') : 'Unknown'}
                 </span>
               </div>
@@ -581,9 +584,9 @@ export default function CustomerProfile() {
               {canCreateRepair && (
                 <Button
                   onClick={handleNewRepair}
-                  className="w-full h-11 rounded-2xl bg-slate-950 hover:bg-slate-800 text-white font-extrabold text-sm shadow-lg shadow-slate-900/15 transition-all cursor-pointer"
+                  className="w-full h-11 rounded-2xl bg-slate-950 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-extrabold text-sm shadow-lg shadow-slate-900/15 transition-all cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 mr-2" />
+                  <Plus className="w-4 h-4 mr-2 shrink-0" />
                   + New Repair
                 </Button>
               )}
@@ -746,12 +749,12 @@ export default function CustomerProfile() {
         </div>
 
         {/* RIGHT — Repair History */}
-        <div className="space-y-4">
+        <div className="space-y-4 min-w-0">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
-                <History className="w-5 h-5 text-slate-400" />
+              <h3 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                <History className="w-5 h-5 text-slate-400 shrink-0" />
                 Repair History
               </h3>
               <p className="text-xs text-slate-400 font-medium mt-0.5">
@@ -849,9 +852,9 @@ export default function CustomerProfile() {
                         {/* Device Icon */}
                         <div className={cn(
                           'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
-                          isActiveStatus(repair.status) ? 'bg-amber-50 text-amber-600 border border-amber-200' : 'bg-slate-100 text-slate-500'
+                          isActiveStatus(repair.status) ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                         )}>
-                          <Smartphone className="w-5 h-5" />
+                          <Smartphone className="w-5 h-5 shrink-0" />
                         </div>
 
                         {/* Content */}
@@ -859,7 +862,7 @@ export default function CustomerProfile() {
                           <div className="flex items-start justify-between gap-2 flex-wrap">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-mono font-black text-xs text-slate-600">{repair.repairNumber}</span>
+                                <span className="font-mono font-black text-xs text-slate-600 dark:text-slate-300">{repair.repairNumber}</span>
                                 <RepairStatusBadge status={repair.status} />
                                 {repair.priority === 'URGENT' && (
                                   <Badge className="text-[9px] px-1.5 py-0.5 bg-rose-600 text-white font-bold animate-pulse">URGENT</Badge>
@@ -868,30 +871,30 @@ export default function CustomerProfile() {
                                   <Badge className="text-[9px] px-1.5 py-0.5 bg-amber-500 text-white font-bold">HIGH</Badge>
                                 )}
                               </div>
-                              <h4 className="font-extrabold text-slate-900 mt-1">
+                              <h4 className="font-extrabold text-slate-900 dark:text-white mt-1 break-words">
                                 {repair.deviceBrand} {repair.deviceModel}
                               </h4>
-                              <p className="text-xs text-slate-500 font-medium mt-0.5 line-clamp-1">
+                              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 line-clamp-1" title={repair.problemDescription}>
                                 {repair.problemDescription}
                               </p>
                             </div>
-                            <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition-colors shrink-0 mt-1" />
+                            <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors shrink-0 mt-1" />
                           </div>
 
                           {/* Meta row */}
                           <div className="mt-3 flex items-center gap-3 flex-wrap text-[11px] text-slate-400 font-medium">
                             <span className="flex items-center gap-1">
-                              <Calendar className="w-3 h-3" />
+                              <Calendar className="w-3 h-3 shrink-0" />
                               {repair.createdAt ? format(parseISO(repair.createdAt), 'dd MMM yyyy') : '—'}
                             </span>
                             {repair.technician && (
                               <span className="flex items-center gap-1">
-                                <User className="w-3 h-3" />
+                                <User className="w-3 h-3 shrink-0" />
                                 {repair.technician.name}
                               </span>
                             )}
                             {repair.estimatedCost && (
-                              <span className="font-bold text-slate-600">
+                              <span className="font-bold text-slate-600 dark:text-slate-300 tabular-nums">
                                 {formatNPR(repair.estimatedCost)}
                               </span>
                             )}
@@ -907,10 +910,10 @@ export default function CustomerProfile() {
                                 <div className={cn(
                                   'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold border max-w-full',
                                   repair.batteryWarranty.status === 'ACTIVE'
-                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
                                     : repair.batteryWarranty.status === 'EXPIRED'
-                                    ? 'bg-slate-100 text-slate-500 border-slate-200'
-                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/70'
                                 )}>
                                   <BatteryCharging className="w-3 h-3 shrink-0" />
                                   <span className="truncate">Battery Warranty</span>
@@ -923,10 +926,10 @@ export default function CustomerProfile() {
                                 </div>
                               )}
                               {(repair.isCourierIn || repair.isReturnCourierDispatched) && (
-                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
                                   <Truck className="w-3 h-3 shrink-0" />
                                   Courier
-                                  {repair.courierCompany && <span className="truncate max-w-[80px]">· {repair.courierCompany}</span>}
+                                  {repair.courierCompany && <span className="truncate max-w-[100px]" title={repair.courierCompany}>· {repair.courierCompany}</span>}
                                 </div>
                               )}
                             </div>
@@ -978,7 +981,7 @@ export default function CustomerProfile() {
               // Layout — flex column so header/footer are fixed, body scrolls
               'flex flex-col',
               // Appearance
-              'bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden',
+              'bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden',
               // Animation
               'outline-none duration-150',
               'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
@@ -986,17 +989,17 @@ export default function CustomerProfile() {
             )}
           >
             {/* ── HEADER — never scrolls ── */}
-            <div className="flex items-center gap-3 px-5 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-slate-100 shrink-0">
+            <div className="flex items-center gap-3 px-5 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
               {/* Icon */}
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950 text-white flex items-center justify-center shrink-0">
-                <Edit3 className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950 dark:bg-cyan-500 text-white dark:text-slate-950 flex items-center justify-center shrink-0">
+                <Edit3 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
               </div>
               {/* Title + description */}
               <div className="min-w-0 flex-1">
-                <DialogPrimitive.Title className="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">
+                <DialogPrimitive.Title className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
                   Edit Customer Profile
                 </DialogPrimitive.Title>
-                <DialogPrimitive.Description className="text-[11px] sm:text-xs text-slate-500 mt-0.5 leading-snug">
+                <DialogPrimitive.Description className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                   Update contact and address information.
                 </DialogPrimitive.Description>
               </div>
@@ -1006,12 +1009,12 @@ export default function CustomerProfile() {
                 className={cn(
                   'shrink-0 flex items-center justify-center',
                   'w-8 h-8 sm:w-9 sm:h-9 rounded-xl',
-                  'text-slate-400 hover:text-slate-700 hover:bg-slate-100',
+                  'text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800',
                   'transition-colors cursor-pointer outline-none',
                   'focus-visible:ring-2 focus-visible:ring-slate-300',
                 )}
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 shrink-0" />
               </DialogPrimitive.Close>
             </div>
 
@@ -1134,19 +1137,19 @@ export default function CustomerProfile() {
             </div>
 
             {/* ── FOOTER — never scrolls ── */}
-            <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-t border-slate-100 shrink-0 bg-white">
+            <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-t border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900">
               <Button
                 variant="ghost"
                 onClick={requestCloseEdit}
                 disabled={editSaving}
-                className="rounded-xl text-xs font-bold text-slate-500 hover:text-slate-700 cursor-pointer"
+                className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 onClick={handleSaveEdit}
                 disabled={editSaving}
-                className="h-10 px-5 sm:px-6 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs shadow-sm cursor-pointer min-w-[120px] justify-center"
+                className="h-10 px-5 sm:px-6 rounded-xl bg-slate-950 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-bold text-xs shadow-sm cursor-pointer min-w-[120px] justify-center"
               >
                 {editSaving ? (
                   <><Loader2 className="h-4 w-4 animate-spin mr-1.5 shrink-0" />Saving...</>
@@ -1162,19 +1165,19 @@ export default function CustomerProfile() {
 
       {/* Archive / Restore confirmation */}
       <Dialog open={isArchiveOpen} onOpenChange={(open) => { if (!open) setIsArchiveOpen(false); }}>
-        <DialogContent showCloseButton={false} className="w-[calc(100vw-1.5rem)] sm:w-full max-w-md rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-2xl">
+        <DialogContent showCloseButton={false} className="w-[calc(100vw-1.5rem)] sm:w-full max-w-md rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
           <div className="flex items-start gap-4">
             <div className={cn(
               "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0",
-              customer?.archived ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
+              customer?.archived ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400" : "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400"
             )}>
-              {customer?.archived ? <RotateCcw className="w-5 h-5" /> : <Archive className="w-5 h-5" />}
+              {customer?.archived ? <RotateCcw className="w-5 h-5 shrink-0" /> : <Archive className="w-5 h-5 shrink-0" />}
             </div>
             <div className="min-w-0">
-              <DialogTitle className="text-base font-extrabold text-slate-900">
+              <DialogTitle className="text-base font-extrabold text-slate-900 dark:text-white">
                 {customer?.archived ? 'Restore Customer?' : 'Archive Customer?'}
               </DialogTitle>
-              <DialogDescription className="text-sm text-slate-500 mt-1.5 break-words">
+              <DialogDescription className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 break-words">
                 {customer?.archived
                   ? `This will make ${customer?.name} visible in the Customer Hub again. All historical repair, warranty, and courier records remain intact.`
                   : `This will hide ${customer?.name} from the Customer Hub while keeping all repair, warranty, and courier history intact. You can restore it later from the "Archived" view.`}
@@ -1183,7 +1186,7 @@ export default function CustomerProfile() {
           </div>
 
           {!customer?.archived && canHardDelete && (customer?.totalRepairs || 0) === 0 && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-100 p-3 text-xs text-rose-700">
+            <div className="mt-4 flex items-start gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/60 p-3 text-xs text-rose-700 dark:text-rose-300">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>This customer has no repair or warranty history, so it can also be permanently deleted. Archiving is recommended to avoid accidental data loss.</span>
             </div>
@@ -1193,7 +1196,7 @@ export default function CustomerProfile() {
             <Button
               variant="ghost"
               onClick={() => setIsArchiveOpen(false)}
-              className="rounded-xl text-xs font-bold text-slate-500 cursor-pointer"
+              className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 cursor-pointer"
             >
               Cancel
             </Button>
@@ -1203,7 +1206,7 @@ export default function CustomerProfile() {
                 disabled={archiveBusy}
                 className="rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
               >
-                {archiveBusy ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <X className="w-4 h-4 mr-1.5" />}
+                {archiveBusy ? <Loader2 className="w-4 h-4 animate-spin mr-1.5 shrink-0" /> : <X className="w-4 h-4 mr-1.5 shrink-0" />}
                 Delete Permanently
               </Button>
             )}
@@ -1213,7 +1216,7 @@ export default function CustomerProfile() {
                 disabled={archiveBusy}
                 className="rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
               >
-                {archiveBusy ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <RotateCcw className="w-4 h-4 mr-1.5" />}
+                {archiveBusy ? <Loader2 className="w-4 h-4 animate-spin mr-1.5 shrink-0" /> : <RotateCcw className="w-4 h-4 mr-1.5 shrink-0" />}
                 Restore Customer
               </Button>
             ) : (
@@ -1222,7 +1225,7 @@ export default function CustomerProfile() {
                 disabled={archiveBusy}
                 className="rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
               >
-                {archiveBusy ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Archive className="w-4 h-4 mr-1.5" />}
+                {archiveBusy ? <Loader2 className="w-4 h-4 animate-spin mr-1.5 shrink-0" /> : <Archive className="w-4 h-4 mr-1.5 shrink-0" />}
                 Archive Customer
               </Button>
             )}
@@ -1232,14 +1235,14 @@ export default function CustomerProfile() {
 
       {/* Discard unsaved changes */}
       <Dialog open={isDiscardOpen} onOpenChange={(open) => { if (!open) setIsDiscardOpen(false); }}>
-        <DialogContent showCloseButton={false} className="w-[calc(100vw-1.5rem)] sm:w-full max-w-sm rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-2xl">
+        <DialogContent showCloseButton={false} className="w-[calc(100vw-1.5rem)] sm:w-full max-w-sm rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
           <div className="flex items-start gap-4">
-            <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-5 h-5" />
+            <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
             </div>
             <div className="min-w-0">
-              <DialogTitle className="text-base font-extrabold text-slate-900">Discard changes?</DialogTitle>
-              <DialogDescription className="text-sm text-slate-500 mt-1.5 break-words">
+              <DialogTitle className="text-base font-extrabold text-slate-900 dark:text-white">Discard changes?</DialogTitle>
+              <DialogDescription className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 break-words">
                 You have unsaved changes to this customer. If you leave now, your changes will be lost.
               </DialogDescription>
             </div>
@@ -1248,7 +1251,7 @@ export default function CustomerProfile() {
             <Button
               variant="ghost"
               onClick={() => setIsDiscardOpen(false)}
-              className="rounded-xl text-xs font-bold text-slate-600 cursor-pointer"
+              className="rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
             >
               Continue Editing
             </Button>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   UserCheck,
   Clock,
@@ -18,6 +18,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export interface PersonalDailyLog {
   date: string;
@@ -61,6 +63,21 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
   selectedMonth,
   onMonthChange,
 }) => {
+  const [logsPage, setLogsPage] = useState(1);
+
+  useEffect(() => {
+    setLogsPage(1);
+  }, [selectedMonth]);
+
+  useEffect(() => {
+    setLogsPage((prev) => clampPage(prev, dailyLogs.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [dailyLogs.length]);
+
+  const paginatedDailyLogs = useMemo(
+    () => paginateArray(dailyLogs, logsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [dailyLogs, logsPage]
+  );
+
   const isCheckedInToday = todayRecord && (todayRecord.status === 'PRESENT' || todayRecord.status === 'LATE' || todayRecord.status === 'HALF_DAY');
   const isAbsentToday = todayRecord && todayRecord.status === 'ABSENT';
   const todayStatus = todayRecord?.status || 'NOT_MARKED';
@@ -236,18 +253,18 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
 
         {/* Calendar Grid */}
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {dailyLogs.map((log) => {
+          {paginatedDailyLogs.data.map((log) => {
             const isSaturday = log.dayOfWeek === 'Sat';
 
             return (
               <div
                 key={log.date}
                 className={cn(
-                  'p-4 flex items-center justify-between gap-4 transition-colors',
+                  'p-4 flex items-center justify-between gap-4 transition-colors min-w-0',
                   log.isToday ? 'bg-indigo-50/40 dark:bg-indigo-950/20 font-semibold' : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/50'
                 )}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={cn(
                       'w-10 h-10 rounded-xl flex flex-col items-center justify-center text-xs font-bold shrink-0',
@@ -262,9 +279,9 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
                     <span className="text-xs font-mono">{log.date.split('-')[2]}</span>
                   </div>
 
-                  <div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                      <span>{log.date}</span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+                      <span className="tabular-nums">{log.date}</span>
                       {log.isToday && (
                         <Badge className="bg-indigo-600 text-white text-[9px] font-bold px-1.5 py-0">
                           TODAY
@@ -278,7 +295,7 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
                     </div>
                     {log.record?.formattedCheckInTime && log.record.formattedCheckInTime !== '—' && (
                       <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
-                        <Clock className="w-3 h-3 text-slate-400" />
+                        <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                         Check-in at {log.record.formattedCheckInTime}
                       </div>
                     )}
@@ -286,29 +303,29 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
                 </div>
 
                 {/* Status Badge */}
-                <div>
+                <div className="shrink-0">
                   {log.status === 'PRESENT' && (
-                    <Badge className="bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-xs font-bold gap-1">
-                      <CheckCircle2 className="w-3 h-3" /> PRESENT
+                    <Badge className="bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-xs font-bold gap-1 whitespace-nowrap">
+                      <CheckCircle2 className="w-3 h-3 shrink-0" /> PRESENT
                     </Badge>
                   )}
                   {log.status === 'LATE' && (
-                    <Badge className="bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 text-xs font-bold gap-1">
-                      <Clock className="w-3 h-3" /> LATE
+                    <Badge className="bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 text-xs font-bold gap-1 whitespace-nowrap">
+                      <Clock className="w-3 h-3 shrink-0" /> LATE
                     </Badge>
                   )}
                   {log.status === 'HALF_DAY' && (
-                    <Badge className="bg-sky-500/10 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400 border border-sky-500/20 text-xs font-bold gap-1">
-                      <Clock className="w-3 h-3" /> HALF DAY
+                    <Badge className="bg-sky-500/10 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400 border border-sky-500/20 text-xs font-bold gap-1 whitespace-nowrap">
+                      <Clock className="w-3 h-3 shrink-0" /> HALF DAY
                     </Badge>
                   )}
                   {log.status === 'ABSENT' && (
-                    <Badge className="bg-rose-500/10 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/20 text-xs font-bold gap-1">
-                      <XCircle className="w-3 h-3" /> ABSENT
+                    <Badge className="bg-rose-500/10 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/20 text-xs font-bold gap-1 whitespace-nowrap">
+                      <XCircle className="w-3 h-3 shrink-0" /> ABSENT
                     </Badge>
                   )}
                   {log.status === 'NOT_MARKED' && !log.isFuture && (
-                    <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                    <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 text-xs font-bold whitespace-nowrap">
                       NOT MARKED
                     </Badge>
                   )}
@@ -321,6 +338,18 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
           })}
         </div>
       </div>
+
+      {dailyLogs.length > 0 && (
+        <Pagination
+          currentPage={paginatedDailyLogs.meta.page}
+          totalItems={paginatedDailyLogs.meta.total}
+          pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+          onPageChange={(p) => setLogsPage(clampPage(p, dailyLogs.length, DEFAULT_DASHBOARD_PAGE_SIZE))}
+          itemLabel="day"
+          itemsLabel="days"
+          hideNavigationOnSinglePage
+        />
+      )}
     </div>
   );
 };

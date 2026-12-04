@@ -34,6 +34,7 @@ import {
   StatCardSkeleton,
   SmsReportContainerSkeleton,
 } from '@/components/common/SkeletonLoaders';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 const SMS_REPORT_PAGE_SIZE = 20;
 const AUTHORIZED_SMS_REPORT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] as const;
@@ -73,6 +74,7 @@ const DEFAULT_PAGINATION: PaginationState = {
 
 export default function SmsReports() {
   const { user } = useAuthStore();
+  const { isCollapsed } = useDashboardSidebar();
   const userRole = normalizeRole(user?.role);
   const isAuthorized = hasAnyRole(user?.role, AUTHORIZED_SMS_REPORT_ROLES);
 
@@ -848,7 +850,7 @@ export default function SmsReports() {
         {statsLoading ? (
           <SmsKpiCardsSkeleton count={6} />
         ) : (
-          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 min-w-0">
             <Card
               role="button"
               tabIndex={0}
@@ -1058,7 +1060,7 @@ export default function SmsReports() {
         {statsLoading ? (
           <SmsKpiCardsSkeleton count={5} />
         ) : (
-          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 min-w-0">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4 min-w-0">
             <Card
               role="button"
               tabIndex={0}
@@ -1362,7 +1364,7 @@ export default function SmsReports() {
                         </span>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 xs:grid-cols-4 gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800 text-xs tabular-nums">
+                    <div className="grid grid-cols-2 min-[420px]:grid-cols-4 gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800 text-xs tabular-nums">
                       <div>
                         <span className="text-[10px] text-slate-500 dark:text-slate-400 block">SMS Sent</span>
                         <span className="font-bold text-emerald-700 dark:text-emerald-400">{staff.smsSent}</span>
@@ -1386,7 +1388,7 @@ export default function SmsReports() {
 
               {/* Tablet / Desktop table layout */}
               <div className="hidden md:block mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80">
-                <table className="w-full min-w-[720px] text-left text-xs">
+                <table className="w-full min-w-[680px] lg:min-w-0 text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-3">Staff Member</th>
@@ -1552,7 +1554,7 @@ export default function SmsReports() {
 
               {/* Tablet / Desktop table layout */}
               <div className="hidden md:block mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80">
-                <table className="w-full min-w-[580px] text-left text-xs">
+                <table className="w-full min-w-[580px] lg:min-w-0 text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-3">Date (NPT)</th>
@@ -1808,7 +1810,7 @@ export default function SmsReports() {
 
               {/* Tablet / Desktop table layout */}
               <div className="hidden md:block mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80">
-                <table className="w-full min-w-[860px] text-left text-xs">
+                <table className={cn('w-full text-left text-xs', isCollapsed ? 'min-w-[780px] lg:min-w-0' : 'min-w-[840px] xl:min-w-0')}>
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-3">Ticket #</th>
@@ -1840,7 +1842,7 @@ export default function SmsReports() {
                           <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                             #{log.repairNumber || '—'}
                           </td>
-                          <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">
+                          <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[140px]" title={log.customerName || 'Customer'}>
                             {log.customerName || 'Customer'}
                           </td>
                           <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
@@ -1874,7 +1876,7 @@ export default function SmsReports() {
                               {String(log.status || 'UNKNOWN').replace(/_/g, ' ')}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">
+                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[130px]" title={log.senderStaffName || 'System'}>
                             {log.senderStaffName || 'System'}
                           </td>
                           <td

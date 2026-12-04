@@ -45,9 +45,11 @@ import { cn } from '@/lib/utils';
 import { motion } from 'motion/react';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 export default function PermanentDeletionHub() {
   const { user } = useAuthStore();
+  const { isCollapsed } = useDashboardSidebar();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
   // Sub-tabs: REPAIRS vs WARRANTIES
@@ -421,7 +423,7 @@ export default function PermanentDeletionHub() {
         <TabsContent value="REPAIRS" className="space-y-4">
           
           {/* Action Bar & Search Toolbar */}
-          <Card className="rounded-2xl border border-slate-200 shadow-xs bg-white">
+          <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
             <CardContent className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 
@@ -540,93 +542,96 @@ export default function PermanentDeletionHub() {
                 </div>
               ) : (
                 <div className="mts-table-scroll">
-                  <table className="w-full min-w-[880px] text-left border-collapse">
+                  <table className={cn("w-full text-left border-collapse", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
                     <thead>
-                      <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                      <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         <th className="py-3.5 pl-4 pr-2 w-10">
                           <button
                             type="button"
                             onClick={handleToggleSelectAllRepairs}
-                            className="text-slate-400 hover:text-slate-700 cursor-pointer flex items-center"
+                            aria-label="Select all visible repairs"
+                            title="Select all visible repairs"
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer flex items-center"
                           >
                             {paginatedRepairs.data.length > 0 && paginatedRepairs.data.every(r => selectedRepairIds.includes(r.id)) ? (
-                              <CheckSquare className="w-4 h-4 text-rose-600" />
+                              <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
                             ) : (
-                              <Square className="w-4 h-4" />
+                              <Square className="w-4 h-4 shrink-0" />
                             )}
                           </button>
                         </th>
-                        <th className="py-3.5 px-4">Repair Job #</th>
-                        <th className="py-3.5 px-4">Customer</th>
-                        <th className="py-3.5 px-4">Device</th>
-                        <th className="py-3.5 px-4">Status</th>
-                        <th className="py-3.5 px-4">Cost / Advance</th>
-                        <th className="py-3.5 px-4">Created Date</th>
-                        <th className="py-3.5 px-4 text-right">Action</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Repair Job #</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Customer</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Device</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Cost / Advance</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Created Date</th>
+                        <th className="py-3.5 px-4 text-right whitespace-nowrap">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
                       {paginatedRepairs.data.map((r) => {
                         const isSelected = selectedRepairIds.includes(r.id);
                         return (
-                          <tr key={r.id} className={cn("transition-colors", isSelected ? "bg-rose-50/60" : "hover:bg-slate-50/60")}>
+                          <tr key={r.id} className={cn("transition-colors", isSelected ? "bg-rose-50/60 dark:bg-rose-950/20" : "hover:bg-slate-50/60 dark:hover:bg-slate-800/40")}>
                             <td className="py-4 pl-4 pr-2">
                               <button
                                 type="button"
                                 onClick={() => handleToggleSelectRepair(r.id)}
+                                aria-label={`Select repair #${r.repairNumber}`}
                                 className="text-slate-400 hover:text-rose-600 cursor-pointer flex items-center"
                               >
                                 {isSelected ? (
-                                  <CheckSquare className="w-4 h-4 text-rose-600" />
+                                  <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
                                 ) : (
-                                  <Square className="w-4 h-4" />
+                                  <Square className="w-4 h-4 shrink-0" />
                                 )}
                               </button>
                             </td>
 
-                            <td className="py-4 px-4 font-black font-mono text-slate-900">
+                            <td className="py-4 px-4 font-black font-mono text-slate-900 dark:text-white whitespace-nowrap">
                               #{r.repairNumber}
                             </td>
 
-                            <td className="py-4 px-4">
-                              <div className="flex flex-col">
-                                <span className="font-bold text-slate-900">{r.customerName}</span>
-                                <span className="text-[11px] text-slate-500 font-mono">{r.customerPhone}</span>
+                            <td className="py-4 px-4 min-w-0">
+                              <div className="flex flex-col min-w-0">
+                                <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[160px]" title={r.customerName}>{r.customerName}</span>
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">{r.customerPhone}</span>
                               </div>
                             </td>
 
-                            <td className="py-4 px-4">
-                              <div className="flex flex-col">
-                                <span className="font-bold text-slate-800">{r.deviceBrand?.toUpperCase()} {r.deviceModel}</span>
-                                <span className="text-[10px] text-slate-400 truncate max-w-[160px]">{r.problemDescription}</span>
+                            <td className="py-4 px-4 min-w-0">
+                              <div className="flex flex-col min-w-0">
+                                <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]" title={`${r.deviceBrand?.toUpperCase()} ${r.deviceModel}`}>{r.deviceBrand?.toUpperCase()} {r.deviceModel}</span>
+                                <span className="text-[10px] text-slate-400 truncate max-w-[160px]" title={r.problemDescription}>{r.problemDescription}</span>
                               </div>
                             </td>
 
-                            <td className="py-4 px-4">
-                              <Badge variant="outline" className="font-bold text-[10px]">
+                            <td className="py-4 px-4 whitespace-nowrap">
+                              <Badge variant="outline" className="font-bold text-[10px] dark:border-slate-700 dark:text-slate-300">
                                 {r.status?.replace(/_/g, ' ')}
                               </Badge>
                             </td>
 
-                            <td className="py-4 px-4 font-mono">
+                            <td className="py-4 px-4 font-mono whitespace-nowrap tabular-nums">
                               <div className="flex flex-col">
-                                <span className="font-bold text-slate-900">{formatNPR(r.estimatedCost || 0)}</span>
-                                <span className="text-[10px] text-emerald-600 font-semibold">Adv: {formatNPR(r.advancePaid || 0)}</span>
+                                <span className="font-bold text-slate-900 dark:text-white">{formatNPR(r.estimatedCost || 0)}</span>
+                                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Adv: {formatNPR(r.advancePaid || 0)}</span>
                               </div>
                             </td>
 
-                            <td className="py-4 px-4 text-[11px] text-slate-500">
+                            <td className="py-4 px-4 text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
                               {r.createdAt ? format(new Date(r.createdAt), 'dd MMM yyyy') : '-'}
                             </td>
 
-                            <td className="py-4 px-4 text-right">
+                            <td className="py-4 px-4 text-right whitespace-nowrap">
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleOpenRepairDeleteDialog(r)}
-                                className="h-8 px-2.5 rounded-lg text-rose-600 hover:bg-rose-100 hover:text-rose-700 text-xs font-bold gap-1"
+                                className="h-8 px-2.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/50 hover:text-rose-700 text-xs font-bold gap-1"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5 shrink-0" />
                                 <span>Delete</span>
                               </Button>
                             </td>
@@ -661,7 +666,7 @@ export default function PermanentDeletionHub() {
         <TabsContent value="WARRANTIES" className="space-y-4">
           
           {/* Action Bar & Search Toolbar */}
-          <Card className="rounded-2xl border border-slate-200 shadow-xs bg-white">
+          <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
             <CardContent className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 
@@ -780,99 +785,102 @@ export default function PermanentDeletionHub() {
                 </div>
               ) : (
                 <div className="mts-table-scroll">
-                  <table className="w-full min-w-[920px] text-left border-collapse">
+                  <table className={cn("w-full text-left border-collapse", isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[900px] xl:min-w-0")}>
                     <thead>
-                      <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                      <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         <th className="py-3.5 pl-4 pr-2 w-10">
                           <button
                             type="button"
                             onClick={handleToggleSelectAllWarranties}
-                            className="text-slate-400 hover:text-slate-700 cursor-pointer flex items-center"
+                            aria-label="Select all visible warranties"
+                            title="Select all visible warranties"
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer flex items-center"
                           >
                             {paginatedWarranties.data.length > 0 && paginatedWarranties.data.every(w => selectedWarrantyIds.includes(w.id)) ? (
-                              <CheckSquare className="w-4 h-4 text-rose-600" />
+                              <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
                             ) : (
-                              <Square className="w-4 h-4" />
+                              <Square className="w-4 h-4 shrink-0" />
                             )}
                           </button>
                         </th>
-                        <th className="py-3.5 px-4">Warranty ID & Job #</th>
-                        <th className="py-3.5 px-4">Customer</th>
-                        <th className="py-3.5 px-4">Device</th>
-                        <th className="py-3.5 px-4">Duration & Expiry</th>
-                        <th className="py-3.5 px-4">Status</th>
-                        <th className="py-3.5 px-4">Claims</th>
-                        <th className="py-3.5 px-4 text-right">Action</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Warranty ID & Job #</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Customer</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Device</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Duration & Expiry</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Claims</th>
+                        <th className="py-3.5 px-4 text-right whitespace-nowrap">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
                       {paginatedWarranties.data.map((w) => {
                         const isSelected = selectedWarrantyIds.includes(w.id);
                         return (
-                          <tr key={w.id} className={cn("transition-colors", isSelected ? "bg-rose-50/60" : "hover:bg-slate-50/60")}>
+                          <tr key={w.id} className={cn("transition-colors", isSelected ? "bg-rose-50/60 dark:bg-rose-950/20" : "hover:bg-slate-50/60 dark:hover:bg-slate-800/40")}>
                             <td className="py-4 pl-4 pr-2">
                               <button
                                 type="button"
                                 onClick={() => handleToggleSelectWarranty(w.id)}
+                                aria-label={`Select warranty ${w.warrantyNumber}`}
                                 className="text-slate-400 hover:text-rose-600 cursor-pointer flex items-center"
                               >
                                 {isSelected ? (
-                                  <CheckSquare className="w-4 h-4 text-rose-600" />
+                                  <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
                                 ) : (
-                                  <Square className="w-4 h-4" />
+                                  <Square className="w-4 h-4 shrink-0" />
                                 )}
                               </button>
                             </td>
 
-                            <td className="py-4 px-4 font-black font-mono text-slate-900">
+                            <td className="py-4 px-4 font-black font-mono text-slate-900 dark:text-white whitespace-nowrap">
                               <div className="flex flex-col">
                                 <span className="flex items-center gap-1">
-                                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                   {w.warrantyNumber}
                                 </span>
-                                <span className="text-[11px] text-blue-600 font-semibold">Job #{w.repairNumber}</span>
+                                <span className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">Job #{w.repairNumber}</span>
                               </div>
                             </td>
 
-                            <td className="py-4 px-4">
+                            <td className="py-4 px-4 min-w-0">
+                              <div className="flex flex-col min-w-0">
+                                <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[160px]" title={w.customerName}>{w.customerName}</span>
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">{w.customerPhone}</span>
+                              </div>
+                            </td>
+
+                            <td className="py-4 px-4 min-w-0">
+                              <div className="flex flex-col min-w-0">
+                                <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]" title={`${w.deviceBrand?.toUpperCase()} ${w.deviceModel}`}>{w.deviceBrand?.toUpperCase()} {w.deviceModel}</span>
+                                <span className="text-[10px] text-slate-400 truncate max-w-[160px]" title={w.batteryType || 'Replacement Battery'}>{w.batteryType || 'Replacement Battery'}</span>
+                              </div>
+                            </td>
+
+                            <td className="py-4 px-4 whitespace-nowrap">
                               <div className="flex flex-col">
-                                <span className="font-bold text-slate-900">{w.customerName}</span>
-                                <span className="text-[11px] text-slate-500 font-mono">{w.customerPhone}</span>
+                                <span className="font-bold text-slate-800 dark:text-slate-200">{w.warrantyPeriod === '1_YEAR' ? '1 Year' : '6 Months'}</span>
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">Exp: {w.expiryDate ? format(new Date(w.expiryDate), 'dd MMM yyyy') : '-'}</span>
                               </div>
                             </td>
 
-                            <td className="py-4 px-4">
-                              <div className="flex flex-col">
-                                <span className="font-bold text-slate-800">{w.deviceBrand?.toUpperCase()} {w.deviceModel}</span>
-                                <span className="text-[10px] text-slate-400">{w.batteryType || 'Replacement Battery'}</span>
-                              </div>
-                            </td>
-
-                            <td className="py-4 px-4">
-                              <div className="flex flex-col">
-                                <span className="font-bold text-slate-800">{w.warrantyPeriod === '1_YEAR' ? '1 Year' : '6 Months'}</span>
-                                <span className="text-[11px] text-slate-500">Exp: {w.expiryDate ? format(new Date(w.expiryDate), 'dd MMM yyyy') : '-'}</span>
-                              </div>
-                            </td>
-
-                            <td className="py-4 px-4">
-                              <Badge variant="outline" className="font-bold text-[10px]">
+                            <td className="py-4 px-4 whitespace-nowrap">
+                              <Badge variant="outline" className="font-bold text-[10px] dark:border-slate-700 dark:text-slate-300">
                                 {w.status}
                               </Badge>
                             </td>
 
-                            <td className="py-4 px-4">
-                              <span className="font-bold text-slate-700">{w.claimCount || 0} Claim(s)</span>
+                            <td className="py-4 px-4 whitespace-nowrap">
+                              <span className="font-bold text-slate-700 dark:text-slate-300">{w.claimCount || 0} Claim(s)</span>
                             </td>
 
-                            <td className="py-4 px-4 text-right">
+                            <td className="py-4 px-4 text-right whitespace-nowrap">
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleOpenWarrantyDeleteDialog(w)}
-                                className="h-8 px-2.5 rounded-lg text-rose-600 hover:bg-rose-100 hover:text-rose-700 text-xs font-bold gap-1"
+                                className="h-8 px-2.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/50 hover:text-rose-700 text-xs font-bold gap-1"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5 shrink-0" />
                                 <span>Delete (2FA)</span>
                               </Button>
                             </td>

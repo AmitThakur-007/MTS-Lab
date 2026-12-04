@@ -34,8 +34,8 @@ export function SmsKpiCardsSkeleton({ count = 6 }: { count?: number }) {
     <div className={cn(
       "grid gap-3 sm:gap-4",
       count === 7 
-        ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-7"
-        : "grid-cols-2 md:grid-cols-3 lg:grid-cols-6"
+        ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7"
+        : "grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6"
     )}>
       {Array.from({ length: count }).map((_, i) => (
         <Card 
@@ -350,7 +350,7 @@ export function BatteryWarrantyMetricSkeleton() {
     <div
       role="status"
       aria-label="Loading battery warranty metrics"
-      className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0"
+      className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 min-w-0"
     >
       {Array.from({ length: 6 }).map((_, idx) => (
         <div
@@ -430,7 +430,7 @@ export function BatteryWarrantyRecordsSkeleton({
 
       {/* Tablet / Desktop table skeleton */}
       <div className="hidden md:block mts-table-scroll">
-        <table className="w-full min-w-[1040px] text-left border-collapse">
+        <table className="w-full min-w-[820px] xl:min-w-0 text-left border-collapse">
           <thead>
             <tr className="border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-[#0d1118]">
               {isSuperAdmin && (

@@ -111,7 +111,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             aria-label="Go to first page"
             className="hidden sm:inline-flex h-8 w-8 sm:h-9 sm:w-9 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed"
           >
-            <ChevronsLeft className="h-4 w-4" />
+            <ChevronsLeft className="h-4 w-4 shrink-0" />
           </Button>
         )}
 
@@ -123,10 +123,10 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(safeCurrentPage - 1)}
           disabled={disabled || isFirstPage}
           aria-label="Go to previous page"
-          className="h-9 sm:h-9 px-2.5 sm:px-3 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed"
+          className="h-9 sm:h-9 px-2.5 sm:px-3 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed shrink-0"
         >
-          <ChevronLeft className="h-4 w-4 sm:mr-1" />
-          <span className="hidden xs:inline sm:inline">Previous</span>
+          <ChevronLeft className="h-4 w-4 shrink-0 min-[420px]:mr-1" />
+          <span className="hidden min-[420px]:inline">Previous</span>
         </Button>
 
         {/* Numeric Page Buttons */}
@@ -176,10 +176,10 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(safeCurrentPage + 1)}
           disabled={disabled || isLastPage}
           aria-label="Go to next page"
-          className="h-9 sm:h-9 px-2.5 sm:px-3 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed"
+          className="h-9 sm:h-9 px-2.5 sm:px-3 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed shrink-0"
         >
-          <span className="hidden xs:inline sm:inline">Next</span>
-          <ChevronRight className="h-4 w-4 sm:ml-1" />
+          <span className="hidden min-[420px]:inline">Next</span>
+          <ChevronRight className="h-4 w-4 shrink-0 min-[420px]:ml-1" />
         </Button>
 
         {/* Last Page */}
@@ -191,9 +191,9 @@ export const Pagination: React.FC<PaginationProps> = ({
             onClick={() => onPageChange(totalPages)}
             disabled={disabled || isLastPage}
             aria-label="Go to last page"
-            className="hidden sm:inline-flex h-8 w-8 sm:h-9 sm:w-9 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed"
+            className="hidden sm:inline-flex h-8 w-8 sm:h-9 sm:w-9 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed shrink-0"
           >
-            <ChevronsRight className="h-4 w-4" />
+            <ChevronsRight className="h-4 w-4 shrink-0" />
           </Button>
         )}
       </div>

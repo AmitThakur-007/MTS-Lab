@@ -48,6 +48,7 @@ import { toast } from 'sonner';
 import { api } from '@/services/api';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 interface TransferRequestsTabProps {
   transfers: EnrichedTransferRequest[];
@@ -66,6 +67,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
   onSelectRepair,
   containerWidth = 1200,
 }) => {
+  const { isCollapsed } = useDashboardSidebar();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<TransferStatus>('ALL');
   const [datePreset, setDatePreset] = useState<'ALL' | 'TODAY' | 'YESTERDAY' | 'THIS_WEEK' | 'THIS_MONTH'>('ALL');
@@ -462,7 +464,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           {/* Desktop Table View */}
           <div className="hidden lg:block min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
             <div className="mts-table-scroll w-full">
-              <table className="w-full min-w-[920px] text-left border-collapse text-xs">
+              <table className={`w-full text-left border-collapse text-xs ${isCollapsed ? 'min-w-[820px] lg:min-w-0' : 'min-w-[900px] xl:min-w-0'}`}>
                 <thead>
                   <tr className="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">
                     <th className="py-3 px-4 whitespace-nowrap">Repair Workorder</th>
@@ -490,10 +492,10 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                             <span className="font-mono font-black text-xs text-indigo-600 dark:text-indigo-400 block">
                               #{t.repairNumber}
                             </span>
-                            <span className="font-extrabold text-slate-900 dark:text-white truncate block max-w-[180px]">
+                            <span className="font-extrabold text-slate-900 dark:text-white truncate block max-w-[180px]" title={`${t.deviceBrand || ''} ${t.deviceModel || ''}`.trim()}>
                               {t.deviceBrand} {t.deviceModel}
                             </span>
-                            <span className="text-[11px] text-slate-400 truncate block max-w-[180px]">
+                            <span className="text-[11px] text-slate-400 truncate block max-w-[180px]" title={`${t.customerName || ''} ${t.customerPhone ? `(${t.customerPhone})` : ''}`.trim()}>
                               {t.customerName} {t.customerPhone ? `(${t.customerPhone})` : ''}
                             </span>
                           </div>

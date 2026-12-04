@@ -1336,7 +1336,7 @@ export default function Settings() {
                   </div>
                 </div>
               ) : (
-                <table className="w-full min-w-[600px] text-left">
+                <table className="w-full min-w-[600px] md:min-w-0 text-left">
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-800/60 border-y border-slate-200/70 dark:border-slate-800">
                       <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">

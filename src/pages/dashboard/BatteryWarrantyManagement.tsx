@@ -81,9 +81,11 @@ import { cn } from '@/lib/utils';
 import { motion } from 'motion/react';
 import { Pagination } from '@/components/common/Pagination';
 import { BATTERY_WARRANTIES_PER_PAGE } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 
 export default function BatteryWarrantyManagement() {
   const { user } = useAuthStore();
+  const { isCollapsed } = useDashboardSidebar();
   const navigate = useNavigate();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const canManageExcel = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(user?.role || '');
@@ -935,7 +937,7 @@ export default function BatteryWarrantyManagement() {
       {loading && warranties.length === 0 ? (
         <BatteryWarrantyMetricSkeleton />
       ) : (
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 min-w-0">
           {/* Total Warranties */}
           <button
             type="button"
@@ -1086,7 +1088,7 @@ export default function BatteryWarrantyManagement() {
               setCurrentPage(1);
             }}
             className={cn(
-              "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0 col-span-2 sm:col-span-1",
+              "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0 col-span-1 min-[380px]:col-span-2 sm:col-span-1",
               statusFilter === 'CLAIMED'
                 ? "bg-purple-50/80 dark:bg-purple-950/35 border-purple-500 dark:border-purple-500/70 ring-1 ring-purple-500/30 shadow-sm"
                 : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-800 shadow-xs"
@@ -1653,7 +1655,10 @@ export default function BatteryWarrantyManagement() {
 
               {/* Tablet & Desktop Table Layout (>= md) */}
               <div className="hidden md:block mts-table-scroll">
-                <table className="w-full min-w-[1060px] text-left border-collapse">
+                <table className={cn(
+                  "w-full text-left border-collapse",
+                  isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[880px] xl:min-w-0"
+                )}>
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       {isSuperAdmin && (
@@ -1663,22 +1668,23 @@ export default function BatteryWarrantyManagement() {
                             onClick={handleSelectAllFiltered}
                             className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer flex items-center"
                             title={selectedWarrantyIds.length === warranties.length ? 'Deselect All' : 'Select All'}
+                            aria-label={selectedWarrantyIds.length === warranties.length ? 'Deselect all warranties' : 'Select all warranties'}
                           >
                             {selectedWarrantyIds.length === warranties.length && warranties.length > 0 ? (
-                              <CheckSquare className="w-4 h-4 text-rose-600" />
+                              <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
                             ) : (
-                              <Square className="w-4 h-4" />
+                              <Square className="w-4 h-4 shrink-0" />
                             )}
                           </button>
                         </th>
                       )}
-                      <th className={cn("py-3.5 px-4 whitespace-nowrap", !isSuperAdmin && "sm:px-6")}>Warranty ID &amp; Job #</th>
-                      <th className="py-3.5 px-4 whitespace-nowrap">Customer</th>
-                      <th className="py-3.5 px-4 whitespace-nowrap">Device &amp; Battery</th>
-                      <th className="py-3.5 px-4 whitespace-nowrap">Dates &amp; Duration</th>
-                      <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
-                      <th className="py-3.5 px-4 whitespace-nowrap">Claims</th>
-                      <th className="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">Actions</th>
+                      <th className={cn("py-3.5 px-3 xl:px-4 whitespace-nowrap", !isSuperAdmin && "sm:pl-5")}>Warranty ID &amp; Job #</th>
+                      <th className="py-3.5 px-3 xl:px-4 whitespace-nowrap">Customer</th>
+                      <th className="py-3.5 px-3 xl:px-4 whitespace-nowrap">Device &amp; Battery</th>
+                      <th className="py-3.5 px-3 xl:px-4 whitespace-nowrap">Dates &amp; Duration</th>
+                      <th className="py-3.5 px-3 xl:px-4 whitespace-nowrap">Status</th>
+                      <th className="py-3.5 px-3 xl:px-4 whitespace-nowrap">Claims</th>
+                      <th className="py-3.5 px-3 xl:px-4 sm:pr-5 text-right whitespace-nowrap">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -1704,18 +1710,19 @@ export default function BatteryWarrantyManagement() {
                                 type="button"
                                 onClick={() => handleToggleSelectWarranty(item.id)}
                                 className="text-slate-400 hover:text-rose-600 cursor-pointer flex items-center"
+                                aria-label={`Select warranty ${item.warrantyNumber}`}
                               >
                                 {isSelected ? (
-                                  <CheckSquare className="w-4 h-4 text-rose-600" />
+                                  <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
                                 ) : (
-                                  <Square className="w-4 h-4" />
+                                  <Square className="w-4 h-4 shrink-0" />
                                 )}
                               </button>
                             </td>
                           )}
 
                           {/* Warranty Number & Repair Number */}
-                          <td className={cn("py-4 px-4", !isSuperAdmin && "sm:px-6")}>
+                          <td className={cn("py-4 px-3 xl:px-4", !isSuperAdmin && "sm:pl-5")}>
                             <div className="flex flex-col">
                               <span className="font-extrabold text-slate-900 dark:text-white font-mono text-xs flex items-center gap-1.5 whitespace-nowrap">
                                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -1728,7 +1735,7 @@ export default function BatteryWarrantyManagement() {
                                   className="text-[11px] text-blue-600 dark:text-cyan-400 hover:text-blue-800 dark:hover:text-cyan-300 font-semibold text-left mt-0.5 hover:underline cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                                 >
                                   Job #{item.repairNumber}
-                                  <ExternalLink className="w-2.5 h-2.5" />
+                                  <ExternalLink className="w-2.5 h-2.5 shrink-0" />
                                 </button>
                               ) : (
                                 <div className="flex items-center gap-1 mt-0.5 flex-wrap">
@@ -1747,9 +1754,9 @@ export default function BatteryWarrantyManagement() {
                           </td>
 
                           {/* Customer (Unclipped) */}
-                          <td className="py-4 px-4 min-w-[180px] max-w-[240px]">
-                            <div className="flex flex-col gap-0.5">
-                              <span className="font-bold text-slate-900 dark:text-white text-xs break-words">
+                          <td className="py-4 px-3 xl:px-4 min-w-0 max-w-[220px]">
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                              <span className="font-bold text-slate-900 dark:text-white text-xs break-words" title={item.customerName}>
                                 {item.customerName}
                               </span>
                               <div className="flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 font-mono">
@@ -1759,7 +1766,7 @@ export default function BatteryWarrantyManagement() {
                                 </a>
                               </div>
                               {item.customerAddress && (
-                                <span className="text-[10px] text-slate-500 dark:text-slate-400 break-words leading-snug">
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400 break-words leading-snug" title={item.customerAddress}>
                                   {item.customerAddress}
                                 </span>
                               )}
@@ -1767,9 +1774,12 @@ export default function BatteryWarrantyManagement() {
                           </td>
 
                           {/* Device (Unclipped) */}
-                          <td className="py-4 px-4 min-w-[180px] max-w-[240px]">
-                            <div className="flex flex-col gap-0.5">
-                              <span className="font-bold text-slate-800 dark:text-slate-100 text-xs break-words">
+                          <td className="py-4 px-3 xl:px-4 min-w-0 max-w-[220px]">
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                              <span
+                                className="font-bold text-slate-800 dark:text-slate-100 text-xs break-words"
+                                title={`${(item.deviceBrand || '').toUpperCase()} ${item.deviceModel || ''}`.trim()}
+                              >
                                 {(item.deviceBrand || '').toUpperCase()} {item.deviceModel}
                               </span>
                               {item.batteryType && (
@@ -1843,17 +1853,17 @@ export default function BatteryWarrantyManagement() {
                           </td>
 
                           {/* Action Buttons */}
-                          <td className="py-4 px-4 sm:px-6 text-right whitespace-nowrap">
+                          <td className="py-4 px-3 xl:px-4 sm:pr-5 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               {/* Certificate / View */}
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => handleOpenCertificate(item)}
-                                className="h-8 px-2.5 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                                className="h-8 px-2.5 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer shrink-0"
                                 title="View & Download PDF Certificate"
                               >
-                                <FileText className="w-3.5 h-3.5 mr-1 text-slate-600 dark:text-slate-300" />
+                                <FileText className="w-3.5 h-3.5 mr-1 text-slate-600 dark:text-slate-300 shrink-0" />
                                 Certificate
                               </Button>
 
@@ -1862,10 +1872,10 @@ export default function BatteryWarrantyManagement() {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => handleOpenClaimModal(item)}
-                                className="h-8 px-2.5 rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold cursor-pointer"
+                                className="h-8 px-2.5 rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold cursor-pointer shrink-0"
                                 title="Process Warranty Claim"
                               >
-                                <Wrench className="w-3.5 h-3.5 mr-1 text-emerald-700 dark:text-emerald-400" />
+                                <Wrench className="w-3.5 h-3.5 mr-1 text-emerald-700 dark:text-emerald-400 shrink-0" />
                                 Claim
                               </Button>
 
@@ -1874,10 +1884,11 @@ export default function BatteryWarrantyManagement() {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => handleShareWhatsApp(item)}
-                                className="h-8 w-8 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 cursor-pointer"
+                                className="h-8 w-8 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 cursor-pointer shrink-0"
                                 title="Share on WhatsApp"
+                                aria-label={`Share warranty ${item.warrantyNumber} on WhatsApp`}
                               >
-                                <MessageCircle className="w-4 h-4" />
+                                <MessageCircle className="w-4 h-4 shrink-0" />
                               </Button>
 
                               {/* Create New Repair From Warranty */}
@@ -1885,10 +1896,11 @@ export default function BatteryWarrantyManagement() {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => handleCreateNewRepairFromWarranty(item)}
-                                className="h-8 w-8 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-600 dark:text-cyan-400 cursor-pointer"
+                                className="h-8 w-8 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-600 dark:text-cyan-400 cursor-pointer shrink-0"
                                 title="Create New Repair with this Customer"
+                                aria-label={`Create repair for ${item.customerName}`}
                               >
-                                <Plus className="w-4 h-4" />
+                                <Plus className="w-4 h-4 shrink-0" />
                               </Button>
 
                               {/* Super Admin Permanent Delete Button (2FA Protected) */}
@@ -1897,10 +1909,11 @@ export default function BatteryWarrantyManagement() {
                                   variant="ghost"
                                   size="icon"
                                   onClick={() => handleOpenDeleteModal(item)}
-                                  className="h-8 w-8 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                  className="h-8 w-8 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 cursor-pointer shrink-0"
                                   title="Permanently Delete Warranty (2FA Required)"
+                                  aria-label={`Delete warranty ${item.warrantyNumber}`}
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-4 h-4 shrink-0" />
                                 </Button>
                               )}
                             </div>

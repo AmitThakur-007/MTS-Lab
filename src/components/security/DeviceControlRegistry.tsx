@@ -47,6 +47,8 @@ import { toast } from 'sonner';
 import { api } from '@/services/api';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
+import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 
 interface DeviceItem {
   id: string;
@@ -89,6 +91,7 @@ export default function DeviceControlRegistry({
   selectedUserIdFilter,
   onClearUserFilter,
 }: DeviceControlRegistryProps) {
+  const { isCollapsed } = useDashboardSidebar();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'APPROVED' | 'REVOKED'>('ALL');
   const [devicesPage, setDevicesPage] = useState(1);
@@ -182,27 +185,28 @@ export default function DeviceControlRegistry({
   };
 
   return (
-    <Card id="device-control-registry-card" className="border-slate-200/80 shadow-xs bg-white">
-      <CardHeader className="p-5 border-b border-slate-100 pb-4">
+    <Card id="device-control-registry-card" className="border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
+      <CardHeader className="p-5 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-              <Laptop className="w-5 h-5 text-indigo-600" />
-              Hardware &amp; Device Control Registry
+          <div className="min-w-0">
+            <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <Laptop className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>Hardware &amp; Device Control Registry</span>
             </CardTitle>
-            <CardDescription className="text-slate-500 text-xs mt-0.5">
+            <CardDescription className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
               Enforce backend device authorization, inspect hardware telemetry, and revoke compromised workstations.
             </CardDescription>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {selectedUserIdFilter && (
-              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs gap-1.5 py-1">
+              <Badge variant="outline" className="bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 text-xs gap-1.5 py-1">
                 <span>Filtered by Staff Member</span>
                 <button
                   id="clear-user-device-filter-btn"
                   onClick={onClearUserFilter}
-                  className="font-bold hover:text-blue-900"
+                  aria-label="Clear user filter"
+                  className="font-bold hover:text-blue-900 dark:hover:text-blue-100 cursor-pointer"
                 >
                   ✕
                 </button>
@@ -213,36 +217,36 @@ export default function DeviceControlRegistry({
               variant="outline"
               size="sm"
               onClick={onRefresh}
-              className="h-8 text-xs bg-white border-slate-200 text-slate-700"
+              className="h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
             >
-              <RefreshCw className="w-3.5 h-3.5 mr-1" /> Refresh
+              <RefreshCw className="w-3.5 h-3.5 mr-1 shrink-0" /> Refresh
             </Button>
           </div>
         </div>
 
         {/* Filter controls */}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="relative sm:col-span-2">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <div className="relative sm:col-span-2 min-w-0">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 shrink-0" />
             <Input
               id="device-search-input"
               placeholder="Search by device name, OS, browser, IP, fingerprint, or staff..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 text-sm h-9 bg-slate-50/50"
+              className="pl-9 text-sm h-9 bg-slate-50/50 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-100"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-100/70 p-1 rounded-lg">
+          <div className="flex items-center gap-1.5 bg-slate-100/70 dark:bg-slate-800 p-1 rounded-lg">
             {(['ALL', 'APPROVED', 'REVOKED'] as const).map((status) => (
               <button
                 key={status}
                 id={`filter-device-${status.toLowerCase()}`}
                 onClick={() => setStatusFilter(status)}
-                className={`flex-1 py-1 px-2 text-xs font-medium rounded-md transition-all ${
+                className={`flex-1 py-1 px-2 text-xs font-medium rounded-md transition-all cursor-pointer ${
                   statusFilter === status
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {status === 'ALL' ? 'All Devices' : status === 'APPROVED' ? 'Authorized' : 'Blocked / Revoked'}
@@ -253,32 +257,30 @@ export default function DeviceControlRegistry({
       </CardHeader>
 
       <CardContent className="p-0">
-        <Table id="device-registry-table" className="min-w-[860px]">
-            <TableHeader className="bg-slate-50/80">
-              <TableRow>
-                <TableHead className="w-[260px]">Device / Hardware</TableHead>
-                <TableHead>Associated Staff</TableHead>
-                <TableHead>OS &amp; Browser</TableHead>
-                <TableHead>IP &amp; Fingerprint</TableHead>
-                <TableHead>Access Status</TableHead>
-                <TableHead>Last Connection</TableHead>
-                <TableHead className="text-right">Security Actions</TableHead>
+        <div className="mts-table-scroll">
+          <Table id="device-registry-table" className={isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0"}>
+            <TableHeader className="bg-slate-50/80 dark:bg-slate-800/80">
+              <TableRow className="dark:border-slate-800">
+                <TableHead className="whitespace-nowrap">Device / Hardware</TableHead>
+                <TableHead className="whitespace-nowrap">Associated Staff</TableHead>
+                <TableHead className="whitespace-nowrap">OS &amp; Browser</TableHead>
+                <TableHead className="whitespace-nowrap">IP &amp; Fingerprint</TableHead>
+                <TableHead className="whitespace-nowrap">Access Status</TableHead>
+                <TableHead className="whitespace-nowrap">Last Connection</TableHead>
+                <TableHead className="text-right whitespace-nowrap">Security Actions</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="dark:divide-slate-800">
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-slate-500">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-                      <p className="text-xs">Loading hardware authorization registry...</p>
-                    </div>
+                  <TableCell colSpan={7} className="p-4">
+                    <TableSkeleton rows={6} columns={7} />
                   </TableCell>
                 </TableRow>
               ) : filteredDevices.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-10 text-slate-500">
-                    <p className="text-sm font-medium text-slate-700">No registered devices match your criteria.</p>
+                  <TableCell colSpan={7} className="text-center py-10 text-slate-500 dark:text-slate-400">
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No registered devices match your criteria.</p>
                     <p className="text-xs text-slate-400 mt-1">When staff log in from browsers, their workstations are registered here.</p>
                   </TableCell>
                 </TableRow>
@@ -286,17 +288,17 @@ export default function DeviceControlRegistry({
                 paginatedDevices.map((device) => {
                   const isBlocked = device.status === 'REVOKED' || device.status === 'BLOCKED';
                   return (
-                    <TableRow key={device.id} id={`device-row-${device.id}`} className={isBlocked ? 'bg-rose-50/30 hover:bg-rose-50/50' : 'hover:bg-slate-50/60'}>
+                    <TableRow key={device.id} id={`device-row-${device.id}`} className={isBlocked ? 'bg-rose-50/30 dark:bg-rose-950/20 hover:bg-rose-50/50 dark:hover:bg-rose-950/30 dark:border-slate-800' : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/40 dark:border-slate-800'}>
                       <TableCell>
-                        <div className="flex items-center gap-3">
-                          <div className={`p-2 rounded-lg shrink-0 ${isBlocked ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'}`}>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className={`p-2 rounded-lg shrink-0 ${isBlocked ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}>
                             {getDeviceIcon(device.deviceType, device.os)}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 truncate">
+                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate" title={device.deviceName || 'Workstation Terminal'}>
                               {device.deviceName || 'Workstation Terminal'}
                             </p>
-                            <p className="text-[11px] text-slate-500 font-mono truncate max-w-[170px]">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate max-w-[170px]" title={device.deviceIdentifier || 'Unknown'}>
                               ID: {device.deviceIdentifier ? `${device.deviceIdentifier.slice(0, 12)}...` : 'Unknown'}
                             </p>
                           </div>
@@ -305,16 +307,16 @@ export default function DeviceControlRegistry({
 
                       <TableCell>
                         {device.user ? (
-                          <div className="flex items-center gap-2">
-                            <Avatar className="h-7 w-7 border border-slate-200">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Avatar className="h-7 w-7 border border-slate-200 dark:border-slate-700 shrink-0">
                               <AvatarImage src={device.user.profileImage} alt={device.user.name} />
-                              <AvatarFallback className="bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                              <AvatarFallback className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-semibold">
                                 {device.user.name ? device.user.name.slice(0, 2).toUpperCase() : 'U'}
                               </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-800 truncate">{device.user.name}</p>
-                              <p className="text-[11px] text-slate-400 truncate">{device.user.email}</p>
+                              <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate" title={device.user.name}>{device.user.name}</p>
+                              <p className="text-[11px] text-slate-400 truncate" title={device.user.email}>{device.user.email}</p>
                             </div>
                           </div>
                         ) : (
@@ -322,17 +324,17 @@ export default function DeviceControlRegistry({
                         )}
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell className="min-w-0">
                         <div className="text-xs">
-                          <p className="font-medium text-slate-800">{device.os || 'Unknown OS'}</p>
-                          <p className="text-[11px] text-slate-500">{device.browser || 'Unknown Browser'}</p>
+                          <p className="font-medium text-slate-800 dark:text-slate-200">{device.os || 'Unknown OS'}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">{device.browser || 'Unknown Browser'}</p>
                         </div>
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell className="min-w-0">
                         <div className="text-xs">
                           {device.ipAddress ? (
-                            <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded-sm border border-slate-200 text-slate-700">
+                            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
                               {device.ipAddress}
                             </span>
                           ) : (
@@ -344,23 +346,23 @@ export default function DeviceControlRegistry({
                         </div>
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         {isBlocked ? (
-                          <Badge className="bg-rose-100 text-rose-800 border-rose-200 gap-1 text-[11px]">
-                            <ShieldAlert className="w-3 h-3" /> Blocked / Revoked
+                          <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 gap-1 text-[11px]">
+                            <ShieldAlert className="w-3 h-3 shrink-0" /> Blocked / Revoked
                           </Badge>
                         ) : (
-                          <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 gap-1 text-[11px]">
-                            <ShieldCheck className="w-3 h-3" /> Authorized
+                          <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 gap-1 text-[11px]">
+                            <ShieldCheck className="w-3 h-3 shrink-0" /> Authorized
                           </Badge>
                         )}
                       </TableCell>
 
-                      <TableCell>
-                        <div className="text-xs text-slate-600">
+                      <TableCell className="whitespace-nowrap">
+                        <div className="text-xs text-slate-600 dark:text-slate-400">
                           {device.lastUsedAt ? (
                             <div>
-                              <p className="font-medium text-slate-800">
+                              <p className="font-medium text-slate-800 dark:text-slate-200">
                                 {formatDistanceToNow(new Date(device.lastUsedAt), { addSuffix: true })}
                               </p>
                               <p className="text-[10px] text-slate-400">
@@ -373,7 +375,7 @@ export default function DeviceControlRegistry({
                         </div>
                       </TableCell>
 
-                      <TableCell className="text-right">
+                      <TableCell className="text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
                             id={`inspect-device-btn-${device.id}`}
@@ -381,9 +383,10 @@ export default function DeviceControlRegistry({
                             size="sm"
                             onClick={() => setInspectDevice(device)}
                             title="Inspect Hardware Telemetry"
-                            className="h-7 w-7 p-0 text-slate-500 hover:text-blue-600 hover:bg-blue-50"
+                            aria-label="Inspect Hardware Telemetry"
+                            className="h-7 w-7 p-0 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40"
                           >
-                            <Info className="w-4 h-4" />
+                            <Info className="w-4 h-4 shrink-0" />
                           </Button>
 
                           {isBlocked ? (
@@ -393,9 +396,9 @@ export default function DeviceControlRegistry({
                               variant="outline"
                               onClick={() => handleApproveDevice(device)}
                               disabled={actionLoadingId === device.id}
-                              className="h-7 text-xs px-2 bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                              className="h-7 text-xs px-2 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                              <CheckCircle2 className="w-3.5 h-3.5 mr-1 shrink-0" />
                               Unblock
                             </Button>
                           ) : (
@@ -405,9 +408,9 @@ export default function DeviceControlRegistry({
                               variant="outline"
                               onClick={() => setConfirmBlockDevice(device)}
                               disabled={actionLoadingId === device.id}
-                              className="h-7 text-xs px-2 bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
+                              className="h-7 text-xs px-2 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100"
                             >
-                              <Ban className="w-3.5 h-3.5 mr-1" />
+                              <Ban className="w-3.5 h-3.5 mr-1 shrink-0" />
                               Block Device
                             </Button>
                           )}
@@ -418,9 +421,10 @@ export default function DeviceControlRegistry({
                             size="sm"
                             onClick={() => setConfirmDeleteDevice(device)}
                             title="Delete Record"
-                            className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                            aria-label="Delete Record"
+                            className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5 shrink-0" />
                           </Button>
                         </div>
                       </TableCell>
@@ -430,6 +434,7 @@ export default function DeviceControlRegistry({
               )}
             </TableBody>
           </Table>
+        </div>
 
         {!loading && filteredDevices.length > 0 && (
           <Pagination

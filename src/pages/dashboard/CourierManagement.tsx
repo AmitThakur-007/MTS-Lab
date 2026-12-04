@@ -72,6 +72,7 @@ import {
 import { api } from '@/services/api';
 import { useRealtimeSync } from '@/services/realtime';
 import { useAuthStore } from '@/store/authStore';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 import { toast } from 'sonner';
 import { formatNepalPhone } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -138,6 +139,7 @@ const DEFAULT_STATS = {
 
 export default function CourierManagement() {
   const { user } = useAuthStore();
+  const { isCollapsed } = useDashboardSidebar();
   const navigate = useNavigate();
   const canArchive = hasAnyRole(user?.role, COURIER_ARCHIVE_ROLES);
 
@@ -1028,7 +1030,7 @@ export default function CourierManagement() {
       {statsLoading ? (
         <CourierMetricsSkeleton />
       ) : (
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 min-w-0">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 min-w-0">
           <button
             type="button"
             aria-pressed={!viewArchived && statusFilter === 'ALL'}
@@ -1304,7 +1306,7 @@ export default function CourierManagement() {
                 setCurrentPage(1);
               }}
             >
-              <SelectTrigger className="h-9 w-full xs:w-[160px] sm:w-[165px] rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-white">
+              <SelectTrigger className="h-9 w-full min-[420px]:w-[160px] sm:w-[165px] rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-white">
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -1657,7 +1659,10 @@ export default function CourierManagement() {
           <>
             {/* Desktop Data Grid (lg+) */}
             <div className="hidden lg:block min-w-0 mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <table className="w-full min-w-[960px] text-left text-xs border-collapse">
+              <table className={cn(
+                'w-full text-left text-xs border-collapse',
+                isCollapsed ? 'min-w-[820px] lg:min-w-0' : 'min-w-[880px] xl:min-w-0'
+              )}>
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-extrabold uppercase tracking-wider text-[10px]">
                     <th className="py-2.5 px-3 w-9">
@@ -1736,25 +1741,32 @@ export default function CourierManagement() {
                               <button
                                 type="button"
                                 onClick={() => copyToClipboard(shipment.repairNumber, `rep-${shipment.id}`)}
-                                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5"
+                                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 shrink-0"
                                 title="Copy Repair Number"
+                                aria-label={`Copy repair number ${shipment.repairNumber}`}
                               >
                                 {copiedId === `rep-${shipment.id}` ? (
-                                  <Check className="w-3 h-3 text-emerald-500" />
+                                  <Check className="w-3 h-3 text-emerald-500 shrink-0" />
                                 ) : (
-                                  <Copy className="w-3 h-3" />
+                                  <Copy className="w-3 h-3 shrink-0" />
                                 )}
                               </button>
                             </div>
-                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate max-w-[160px]">
+                            <span
+                              className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate max-w-[160px]"
+                              title={`${(shipment.deviceBrand || '').toUpperCase()} ${shipment.deviceModel || ''}`.trim()}
+                            >
                               {(shipment.deviceBrand || '').toUpperCase()} {shipment.deviceModel}
                             </span>
                           </div>
                         </td>
 
                         <td className="py-2.5 px-3 align-middle">
-                          <div className="space-y-1 min-w-[155px] max-w-[210px]">
-                            <span className="font-bold text-slate-900 dark:text-white block truncate text-xs">
+                          <div className="space-y-1 min-w-0 max-w-[200px]">
+                            <span
+                              className="font-bold text-slate-900 dark:text-white block truncate text-xs"
+                              title={view.contactName}
+                            >
                               {view.contactName}
                             </span>
                             {view.contactPhone && (
@@ -1763,9 +1775,9 @@ export default function CourierManagement() {
                                   type="button"
                                   onClick={() => handleDirectCall(view.contactPhone)}
                                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-mono font-semibold text-[10px] cursor-pointer tabular-nums"
-                                  title="Call Contact"
+                                  title={`Call ${view.contactPhone}`}
                                 >
-                                  <Phone className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
+                                  <Phone className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                   <span>{view.contactPhone}</span>
                                 </button>
                                 <button
@@ -1773,10 +1785,11 @@ export default function CourierManagement() {
                                   onClick={() =>
                                     openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')
                                   }
-                                  className="p-1 rounded bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-400 cursor-pointer"
+                                  className="p-1 rounded bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-400 cursor-pointer shrink-0"
                                   title="Send WhatsApp Update"
+                                  aria-label={`Send WhatsApp update for ${shipment.repairNumber}`}
                                 >
-                                  <MessageSquare className="w-3 h-3" />
+                                  <MessageSquare className="w-3 h-3 shrink-0" />
                                 </button>
                               </div>
                             )}
@@ -1786,14 +1799,17 @@ export default function CourierManagement() {
                         <td className="py-2.5 px-3 whitespace-nowrap align-middle">
                           <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs">
                             <MapPin className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
-                            <span className="truncate max-w-[115px]">{view.district}</span>
+                            <span className="truncate max-w-[115px]" title={view.district}>{view.district}</span>
                           </div>
                         </td>
 
                         <td className="py-2.5 px-3 align-middle">
-                          <div className="space-y-1 min-w-[155px] max-w-[220px]">
-                            <div className="flex items-center gap-1.5">
-                              <strong className="font-bold text-slate-900 dark:text-white text-xs truncate">
+                          <div className="space-y-1 min-w-0 max-w-[205px]">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <strong
+                                className="font-bold text-slate-900 dark:text-white text-xs truncate"
+                                title={view.courierName || 'Pending Partner'}
+                              >
                                 {view.courierName || 'Pending Partner'}
                               </strong>
                               {isNepalCanMove(view.courierName) && (
@@ -1803,13 +1819,17 @@ export default function CourierManagement() {
                                   rel="noopener noreferrer"
                                   className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 shrink-0"
                                   title="Open Nepal Can Move Tracking Portal"
+                                  aria-label="Open Nepal Can Move Tracking Portal"
                                 >
-                                  <ExternalLink className="w-3 h-3" />
+                                  <ExternalLink className="w-3 h-3 shrink-0" />
                                 </a>
                               )}
                             </div>
-                            <div className="flex items-center gap-1">
-                              <span className="font-mono text-[11px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-cyan-800/70 tabular-nums truncate max-w-[160px]">
+                            <div className="flex items-center gap-1 min-w-0">
+                              <span
+                                className="font-mono text-[11px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-cyan-800/70 tabular-nums truncate max-w-[155px]"
+                                title={view.trackingNo || 'No AWB'}
+                              >
                                 {view.trackingNo || 'No AWB'}
                               </span>
                               {view.trackingNo && (
@@ -1818,11 +1838,12 @@ export default function CourierManagement() {
                                   onClick={() => copyToClipboard(view.trackingNo, `awb-${shipment.id}`)}
                                   className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 shrink-0"
                                   title="Copy AWB Number"
+                                  aria-label={`Copy AWB ${view.trackingNo}`}
                                 >
                                   {copiedId === `awb-${shipment.id}` ? (
-                                    <Check className="w-3 h-3 text-emerald-500" />
+                                    <Check className="w-3 h-3 text-emerald-500 shrink-0" />
                                   ) : (
-                                    <Copy className="w-3 h-3" />
+                                    <Copy className="w-3 h-3 shrink-0" />
                                   )}
                                 </button>
                               )}
@@ -1869,9 +1890,9 @@ export default function CourierManagement() {
                               variant="ghost"
                               size="sm"
                               onClick={() => openDetailModal(shipment)}
-                              className="h-7 px-2 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              className="h-7 px-2 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                             >
-                              <Eye className="w-3 h-3 mr-1" /> View
+                              <Eye className="w-3 h-3 mr-1 shrink-0" /> View
                             </Button>
 
                             <Button
@@ -1879,19 +1900,20 @@ export default function CourierManagement() {
                               variant="ghost"
                               size="icon"
                               onClick={() => openEditModalFor(shipment)}
-                              className="h-7 w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              className="h-7 w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                               title="Edit Shipment"
                               aria-label={`Edit shipment ${shipment.repairNumber}`}
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
+                              <Edit3 className="w-3.5 h-3.5 shrink-0" />
                             </Button>
 
                             <DropdownMenu>
                               <DropdownMenuTrigger
                                 aria-label={`More actions for ${shipment.repairNumber}`}
-                                className="h-7 w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer outline-none"
+                                title="More actions"
+                                className="h-7 w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer outline-none shrink-0"
                               >
-                                <MoreVertical className="w-3.5 h-3.5" />
+                                <MoreVertical className="w-3.5 h-3.5 shrink-0" />
                               </DropdownMenuTrigger>
                               <DropdownMenuContent
                                 align="end"

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -20,6 +20,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { formatNPR } from '@/lib/format';
 import { TrendingUp, Award, Smartphone, Wrench, BarChart3, Layers } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 interface RevenueChartsProps {
   trend: Array<{
@@ -71,8 +73,18 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
   grossRevenue,
 }) => {
   const [activeChartTab, setActiveChartTab] = useState<'area' | 'bar'>('area');
+  const [techPage, setTechPage] = useState(1);
   const { effectiveTheme } = useTheme();
   const isDark = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
+
+  useEffect(() => {
+    setTechPage((prev) => clampPage(prev, technicianPerformance?.length || 0, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [technicianPerformance?.length]);
+
+  const paginatedTechnicians = useMemo(
+    () => paginateArray(technicianPerformance || [], techPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [technicianPerformance, techPage]
+  );
 
   // Theme-aware chart colors
   const grossRevColor = isDark ? '#60a5fa' : '#0f172a';
@@ -209,13 +221,16 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
           <CardContent className="p-5 flex-1 overflow-y-auto max-h-[380px] space-y-4">
             {categoryBreakdown && categoryBreakdown.length > 0 ? (
               categoryBreakdown.map((item, idx) => (
-                <div key={idx} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-slate-800 dark:text-slate-200 truncate max-w-[180px]">
+                <div key={idx} className="space-y-1.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2 text-xs min-w-0">
+                    <span
+                      className="font-extrabold text-slate-800 dark:text-slate-200 truncate min-w-0"
+                      title={item.category}
+                    >
                       {item.category}
                     </span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-black text-slate-900 dark:text-white">
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono font-black text-slate-900 dark:text-white tabular-nums">
                         {formatNPR(item.revenue)}
                       </span>
                       <Badge variant="outline" className="bg-slate-50 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 px-1.5 py-0">
@@ -229,9 +244,11 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
                       style={{ width: `${Math.min(100, Math.max(5, item.percentage))}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
                     <span>{item.count} tickets</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">Margin: {item.margin}% (Profit: {formatNPR(item.profit)})</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 truncate" title={`Margin: ${item.margin}% (Profit: ${formatNPR(item.profit)})`}>
+                      Margin: {item.margin}% (Profit: {formatNPR(item.profit)})
+                    </span>
                   </div>
                 </div>
               ))
@@ -257,21 +274,21 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
               Market revenue distribution across smartphone manufacturers.
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-5 flex-1">
+          <CardContent className="p-5 flex-1 min-w-0">
             {brandBreakdown && brandBreakdown.length > 0 ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-4 min-w-0">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 min-w-0">
                   {brandBreakdown.slice(0, 6).map((b, i) => (
-                    <div key={i} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-700/60 flex flex-col justify-between">
-                      <div className="flex items-center justify-between">
-                        <span className="font-extrabold text-xs text-slate-900 dark:text-slate-100">{b.brand}</span>
-                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-xs">
+                    <div key={i} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-700/60 flex flex-col justify-between min-w-0">
+                      <div className="flex items-center justify-between gap-1.5 min-w-0">
+                        <span className="font-extrabold text-xs text-slate-900 dark:text-slate-100 truncate" title={b.brand}>{b.brand}</span>
+                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-xs shrink-0 tabular-nums">
                           {b.percentage}%
                         </span>
                       </div>
-                      <div className="mt-2 flex items-baseline justify-between">
-                        <span className="text-sm font-black font-mono text-slate-900 dark:text-white">{formatNPR(b.revenue)}</span>
-                        <span className="text-[10px] text-slate-400 font-medium">{b.count} jobs</span>
+                      <div className="mt-2 flex items-baseline justify-between gap-1.5 min-w-0">
+                        <span className="text-sm font-black font-mono text-slate-900 dark:text-white truncate tabular-nums" title={formatNPR(b.revenue)}>{formatNPR(b.revenue)}</span>
+                        <span className="text-[10px] text-slate-400 font-medium shrink-0 whitespace-nowrap">{b.count} jobs</span>
                       </div>
                     </div>
                   ))}
@@ -296,57 +313,74 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
               Direct revenue, parts cost management, and profit generated per staff technician.
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-0 flex-1 mts-table-scroll">
-            <table className="w-full min-w-[540px] text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-400">
-                  <th className="px-5 py-3">Technician</th>
-                  <th className="px-4 py-3 text-center">Jobs Done</th>
-                  <th className="px-4 py-3 text-right">Revenue</th>
-                  <th className="px-4 py-3 text-right">Parts Cost</th>
-                  <th className="px-5 py-3 text-right">Net Contribution</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
-                {technicianPerformance && technicianPerformance.length > 0 ? (
-                  technicianPerformance.map((tech, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-slate-950 dark:bg-slate-800 text-white font-black text-[10px] flex items-center justify-center shrink-0 border border-slate-800 dark:border-slate-700">
-                            {tech.name ? tech.name.charAt(0).toUpperCase() : 'T'}
+          <CardContent className="p-0 flex-1 flex flex-col justify-between min-w-0">
+            <div className="mts-table-scroll">
+              <table className="w-full min-w-[520px] lg:min-w-0 text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-400">
+                    <th className="px-4 py-3">Technician</th>
+                    <th className="px-3 py-3 text-center">Jobs Done</th>
+                    <th className="px-3 py-3 text-right">Revenue</th>
+                    <th className="px-3 py-3 text-right">Parts Cost</th>
+                    <th className="px-4 py-3 text-right">Net Contribution</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {paginatedTechnicians.data.length > 0 ? (
+                    paginatedTechnicians.data.map((tech, idx) => (
+                      <tr key={tech.id || idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
+                        <td className="px-4 py-3.5 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-7 h-7 rounded-lg bg-slate-950 dark:bg-slate-800 text-white font-black text-[10px] flex items-center justify-center shrink-0 border border-slate-800 dark:border-slate-700">
+                              {tech.name ? tech.name.charAt(0).toUpperCase() : 'T'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-extrabold text-slate-900 dark:text-white truncate" title={tech.name}>{tech.name}</p>
+                              <p className="text-[10px] text-slate-400 uppercase font-semibold truncate">{tech.role?.replace(/_/g, ' ')}</p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="font-extrabold text-slate-900 dark:text-white truncate">{tech.name}</p>
-                            <p className="text-[10px] text-slate-400 uppercase font-semibold">{tech.role?.replace(/_/g, ' ')}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-center">
-                        <Badge variant="outline" className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-black border-slate-200 dark:border-slate-700 text-[10px]">
-                          {tech.completedCount} finished
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
-                        {formatNPR(tech.revenue)}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-slate-500 dark:text-slate-400">
-                        {formatNPR(tech.cost)}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400">
-                        {formatNPR(tech.profit)}
+                        </td>
+                        <td className="px-3 py-3.5 text-center whitespace-nowrap">
+                          <Badge variant="outline" className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-black border-slate-200 dark:border-slate-700 text-[10px]">
+                            {tech.completedCount} finished
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap tabular-nums">
+                          {formatNPR(tech.revenue)}
+                        </td>
+                        <td className="px-3 py-3.5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
+                          {formatNPR(tech.cost)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 whitespace-nowrap tabular-nums">
+                          {formatNPR(tech.profit)}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={5} className="py-12 text-center text-slate-400 text-xs">
+                        No technician contributions in this period.
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={5} className="py-12 text-center text-slate-400 text-xs">
-                      No technician contributions in this period.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {(technicianPerformance?.length || 0) > 0 && (
+              <Pagination
+                currentPage={paginatedTechnicians.meta.page}
+                totalItems={paginatedTechnicians.meta.total}
+                pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                onPageChange={(p) =>
+                  setTechPage(clampPage(p, technicianPerformance?.length || 0, DEFAULT_DASHBOARD_PAGE_SIZE))
+                }
+                itemLabel="technician"
+                itemsLabel="technicians"
+                compact
+                hideNavigationOnSinglePage
+                className="rounded-none border-x-0 border-b-0 border-t border-slate-100 dark:border-slate-800 shadow-none"
+              />
+            )}
           </CardContent>
         </Card>
       </div>

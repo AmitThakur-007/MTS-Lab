@@ -27,9 +27,12 @@ import { formatNPR } from '@/lib/format';
 import { exportToCSV } from '@/services/reportService';
 import { toast } from 'sonner';
 import { Pagination } from '@/components/common/Pagination';
+import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { useDashboardSidebar } from '@/context/SidebarContext';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export const FinancialTransactionsJournal: React.FC = () => {
+  const { isCollapsed } = useDashboardSidebar();
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -134,55 +137,55 @@ export const FinancialTransactionsJournal: React.FC = () => {
   const totalInflow = filteredTransactions.reduce((acc, t) => acc + (t.amount || 0), 0);
 
   return (
-    <Card className="rounded-2xl border-slate-200/80 shadow-xs bg-white overflow-hidden">
-      <CardHeader className="p-5 pb-4 border-b border-slate-100 bg-slate-50/40">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <CardTitle className="text-base font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-              <Receipt className="w-4 h-4 text-emerald-600" />
-              Financial Transaction Journal & Cash Inflow
+    <Card className="min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
+      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
+            <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+              <Receipt className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="truncate">Financial Transaction Journal &amp; Cash Inflow</span>
             </CardTitle>
-            <CardDescription className="text-xs text-slate-500 font-medium">
+            <CardDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
               Real-time ledger of all intake advances, settlement balances, counter payments, and digital collections.
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
-              className="rounded-xl border-slate-200 text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-slate-100"
+              className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              Export Journal CSV
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>Export Journal CSV</span>
             </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={fetchTransactions}
-              className="rounded-xl border-slate-200 text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-slate-100"
+              className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-slate-600" />
-              Refresh
+              <RefreshCw className={`w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
             </Button>
           </div>
         </div>
 
         {/* Filter & Search Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-3">
-          <div className="relative md:col-span-2">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-3 min-w-0">
+          <div className="relative md:col-span-2 min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 shrink-0" />
             <Input
               placeholder="Search by job#, customer, phone, ref..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 text-xs font-medium rounded-xl border-slate-200 bg-white"
+              className="pl-9 h-9 text-xs font-medium rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <Select value={methodFilter} onValueChange={setMethodFilter}>
-              <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 bg-white">
+              <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                 <SelectValue placeholder="Payment Method" />
               </SelectTrigger>
               <SelectContent className="rounded-xl shadow-xl">
@@ -196,75 +199,111 @@ export const FinancialTransactionsJournal: React.FC = () => {
             </Select>
           </div>
 
-          <div className="flex items-center justify-end">
-            <div className="bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-100 text-xs font-extrabold text-emerald-800">
-              Filtered Inflow: <span className="font-mono text-emerald-900">{formatNPR(totalInflow)}</span>
+          <div className="flex items-center sm:justify-end min-w-0">
+            <div className="bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-xl border border-emerald-100 dark:border-emerald-800/80 text-xs font-extrabold text-emerald-800 dark:text-emerald-300 truncate max-w-full">
+              Filtered Inflow: <span className="font-mono text-emerald-900 dark:text-emerald-200 tabular-nums">{formatNPR(totalInflow)}</span>
             </div>
           </div>
         </div>
       </CardHeader>
 
-      <CardContent className="p-0">
-        <div className="mts-table-scroll">
-          <table className="w-full min-w-[760px] text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/50 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                <th className="px-5 py-3.5">Date & Time</th>
-                <th className="px-4 py-3.5">Job / Customer</th>
-                <th className="px-4 py-3.5">Description</th>
-                <th className="px-4 py-3.5 text-center">Payment Method</th>
-                <th className="px-4 py-3.5">Reference</th>
-                <th className="px-5 py-3.5 text-right">Inflow Amount</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-slate-400" />
-                    Loading transaction journal...
-                  </td>
-                </tr>
-              ) : paginatedTransactions.data.length > 0 ? (
-                paginatedTransactions.data.map((tx, idx) => (
-                  <tr key={tx.id || idx} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-5 py-3.5">
-                      <div className="font-mono font-bold text-slate-900">{tx.nepalDate || tx.date?.slice(0, 10)}</div>
-                      <div className="text-[10px] text-slate-400">{tx.date ? new Date(tx.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</div>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="font-mono font-black text-slate-900">{tx.repairNumber}</div>
-                      <div className="text-slate-600 font-semibold truncate max-w-[160px]">{tx.customerName}</div>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="text-slate-800 font-medium truncate max-w-[220px]">{tx.description}</p>
-                      <Badge variant="outline" className="bg-slate-50 text-slate-500 border-slate-200 text-[9px] font-bold px-1.5 py-0">
-                        {tx.type}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <Badge className="bg-slate-900 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
+      <CardContent className="p-0 min-w-0">
+        {loading ? (
+          <div className="p-4 sm:p-5">
+            <TableSkeleton rows={6} columns={6} />
+          </div>
+        ) : paginatedTransactions.data.length === 0 ? (
+          <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-xs">
+            No transactions recorded in journal.
+          </div>
+        ) : (
+          <>
+            {/* Mobile Stacked Cards (< md) */}
+            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+              {paginatedTransactions.data.map((tx, idx) => (
+                <div key={tx.id || idx} className="p-4 space-y-2 text-xs min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono font-black text-slate-900 dark:text-white">{tx.repairNumber}</div>
+                      <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 break-words">{tx.customerName}</div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm tabular-nums">
+                        +{formatNPR(tx.amount)}
+                      </div>
+                      <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+                        {tx.nepalDate || tx.date?.slice(0, 10)}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-slate-700 dark:text-slate-300 font-medium break-words">{tx.description}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-1.5">
+                      <Badge className="bg-slate-900 dark:bg-slate-800 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
                         {tx.method}
                       </Badge>
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-500">
-                      {tx.reference || '—'}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-mono font-black text-emerald-700 text-sm">
-                      +{formatNPR(tx.amount)}
-                    </td>
+                      <Badge variant="outline" className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0">
+                        {tx.type}
+                      </Badge>
+                    </div>
+                    {tx.reference && (
+                      <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]" title={tx.reference}>
+                        Ref: {tx.reference}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block mts-table-scroll">
+              <table className={`w-full text-left border-collapse ${isCollapsed ? 'min-w-[700px] lg:min-w-0' : 'min-w-[760px] xl:min-w-0'}`}>
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="px-4 xl:px-5 py-3.5 whitespace-nowrap">Date &amp; Time</th>
+                    <th className="px-3 xl:px-4 py-3.5">Job / Customer</th>
+                    <th className="px-3 xl:px-4 py-3.5">Description</th>
+                    <th className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">Payment Method</th>
+                    <th className="px-3 xl:px-4 py-3.5">Reference</th>
+                    <th className="px-4 xl:px-5 py-3.5 text-right whitespace-nowrap">Inflow Amount</th>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
-                    No transactions recorded in journal.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {paginatedTransactions.data.map((tx, idx) => (
+                    <tr key={tx.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                      <td className="px-4 xl:px-5 py-3.5 whitespace-nowrap">
+                        <div className="font-mono font-bold text-slate-900 dark:text-white">{tx.nepalDate || tx.date?.slice(0, 10)}</div>
+                        <div className="text-[10px] text-slate-400 dark:text-slate-500">{tx.date ? new Date(tx.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</div>
+                      </td>
+                      <td className="px-3 xl:px-4 py-3.5 min-w-0 max-w-[180px]">
+                        <div className="font-mono font-black text-slate-900 dark:text-white">{tx.repairNumber}</div>
+                        <div className="text-slate-600 dark:text-slate-300 font-semibold truncate" title={tx.customerName}>{tx.customerName}</div>
+                      </td>
+                      <td className="px-3 xl:px-4 py-3.5 min-w-0 max-w-[240px]">
+                        <p className="text-slate-800 dark:text-slate-200 font-medium truncate" title={tx.description}>{tx.description}</p>
+                        <Badge variant="outline" className="bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0 mt-0.5">
+                          {tx.type}
+                        </Badge>
+                      </td>
+                      <td className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">
+                        <Badge className="bg-slate-900 dark:bg-slate-800 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
+                          {tx.method}
+                        </Badge>
+                      </td>
+                      <td className="px-3 xl:px-4 py-3.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[140px]" title={tx.reference || ''}>
+                        {tx.reference || '—'}
+                      </td>
+                      <td className="px-4 xl:px-5 py-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm whitespace-nowrap tabular-nums">
+                        +{formatNPR(tx.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
 
         {!loading && filteredTransactions.length > 0 && (
           <Pagination
@@ -277,7 +316,7 @@ export const FinancialTransactionsJournal: React.FC = () => {
             itemLabel="transaction"
             itemsLabel="transactions"
             hideNavigationOnSinglePage
-            className="rounded-none border-x-0 border-b-0 border-t border-slate-100 shadow-none"
+            className="rounded-none border-x-0 border-b-0 border-t border-slate-100 dark:border-slate-800 shadow-none"
           />
         )}
       </CardContent>

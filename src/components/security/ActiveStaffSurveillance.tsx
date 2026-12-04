@@ -30,6 +30,8 @@ import {
 import { formatDistanceToNow, format } from 'date-fns';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
+import { useDashboardSidebar } from '@/context/SidebarContext';
+import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 
 interface StaffUser {
   id: string;
@@ -64,6 +66,7 @@ export default function ActiveStaffSurveillance({
   onSelectUserForTimeline,
   onInspectDevices,
 }: ActiveStaffSurveillanceProps) {
+  const { isCollapsed } = useDashboardSidebar();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ONLINE' | 'IDLE' | 'OFFLINE'>('ALL');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
@@ -141,60 +144,60 @@ export default function ActiveStaffSurveillance({
   };
 
   return (
-    <Card id="active-staff-surveillance-card" className="border-slate-200/80 shadow-xs bg-white">
-      <CardHeader className="p-5 border-b border-slate-100 pb-4">
+    <Card id="active-staff-surveillance-card" className="border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
+      <CardHeader className="p-5 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-              <Users className="w-5 h-5 text-blue-600" />
-              Staff Accounts &amp; Live Presence Surveillance
+          <div className="min-w-0">
+            <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <Users className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span>Staff Accounts &amp; Live Presence Surveillance</span>
             </CardTitle>
-            <CardDescription className="text-slate-500 text-xs mt-0.5">
+            <CardDescription className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
               Live heartbeat telemetry tracking staff online activity, authenticated sessions, and hardware associations.
             </CardDescription>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-md border border-slate-200 flex items-center gap-2">
-              <span className="font-medium text-slate-700">Online:</span>
-              <span className="font-semibold text-emerald-600">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/80 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 flex items-center gap-2">
+              <span className="font-medium text-slate-700 dark:text-slate-300">Online:</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                 {staff.filter((s) => s.presenceStatus === 'ONLINE').length}
               </span>
-              <span className="text-slate-300">|</span>
-              <span className="font-medium text-slate-700">Idle:</span>
-              <span className="font-semibold text-amber-600">
+              <span className="text-slate-300 dark:text-slate-600">|</span>
+              <span className="font-medium text-slate-700 dark:text-slate-300">Idle:</span>
+              <span className="font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
                 {staff.filter((s) => s.presenceStatus === 'IDLE').length}
               </span>
-              <span className="text-slate-300">|</span>
-              <span className="font-medium text-slate-700">Total:</span>
-              <span className="font-semibold text-slate-900">{staff.length}</span>
+              <span className="text-slate-300 dark:text-slate-600">|</span>
+              <span className="font-medium text-slate-700 dark:text-slate-300">Total:</span>
+              <span className="font-semibold text-slate-900 dark:text-white tabular-nums">{staff.length}</span>
             </div>
           </div>
         </div>
 
         {/* Filters */}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <div className="relative min-w-0">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 shrink-0" />
             <Input
               id="staff-search-input"
               placeholder="Search by name, email, IP, or dept..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 text-sm h-9 bg-slate-50/50"
+              className="pl-9 text-sm h-9 bg-slate-50/50 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-100"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-100/70 p-1 rounded-lg">
+          <div className="flex items-center gap-1.5 bg-slate-100/70 dark:bg-slate-800 p-1 rounded-lg">
             {(['ALL', 'ONLINE', 'IDLE', 'OFFLINE'] as const).map((status) => (
               <button
                 key={status}
                 id={`filter-presence-${status.toLowerCase()}`}
                 onClick={() => setStatusFilter(status)}
-                className={`flex-1 py-1 px-2 text-xs font-medium rounded-md transition-all ${
+                className={`flex-1 py-1 px-2 text-xs font-medium rounded-md transition-all cursor-pointer ${
                   statusFilter === status
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {status === 'ALL' ? 'All' : status.charAt(0) + status.slice(1).toLowerCase()}
@@ -202,14 +205,14 @@ export default function ActiveStaffSurveillance({
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <Filter className="w-4 h-4 text-slate-400 shrink-0" />
             <select
               id="staff-role-select"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
               aria-label="Filter staff by assigned role"
-              className="w-full text-xs h-9 bg-slate-50 border border-slate-200 rounded-md px-2.5 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full text-xs h-9 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
             >
               <option value="ALL">All Roles</option>
               <option value="SUPER_ADMIN">Super Admin</option>
@@ -225,50 +228,48 @@ export default function ActiveStaffSurveillance({
       </CardHeader>
 
       <CardContent className="p-0">
-        <Table id="active-staff-surveillance-table" className="min-w-[860px]">
-            <TableHeader className="bg-slate-50/80">
-              <TableRow>
-                <TableHead className="w-[280px]">Staff Member</TableHead>
-                <TableHead>Role &amp; Security</TableHead>
-                <TableHead>Presence Status</TableHead>
-                <TableHead>Hardware &amp; Devices</TableHead>
-                <TableHead>Connection Telemetry</TableHead>
-                <TableHead>Last Active</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+        <div className="mts-table-scroll">
+          <Table id="active-staff-surveillance-table" className={isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0"}>
+            <TableHeader className="bg-slate-50/80 dark:bg-slate-800/80">
+              <TableRow className="dark:border-slate-800">
+                <TableHead className="whitespace-nowrap">Staff Member</TableHead>
+                <TableHead className="whitespace-nowrap">Role &amp; Security</TableHead>
+                <TableHead className="whitespace-nowrap">Presence Status</TableHead>
+                <TableHead className="whitespace-nowrap">Hardware &amp; Devices</TableHead>
+                <TableHead className="whitespace-nowrap">Connection Telemetry</TableHead>
+                <TableHead className="whitespace-nowrap">Last Active</TableHead>
+                <TableHead className="text-right whitespace-nowrap">Actions</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="dark:divide-slate-800">
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-slate-500">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-                      <p className="text-xs">Gathering real-time staff telemetry...</p>
-                    </div>
+                  <TableCell colSpan={7} className="p-4">
+                    <TableSkeleton rows={6} columns={7} />
                   </TableCell>
                 </TableRow>
               ) : filteredStaff.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-10 text-slate-500">
-                    <p className="text-sm font-medium text-slate-700">No staff members match the selected filters.</p>
+                  <TableCell colSpan={7} className="text-center py-10 text-slate-500 dark:text-slate-400">
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No staff members match the selected filters.</p>
                     <p className="text-xs text-slate-400 mt-1">Try adjusting your search query or presence filter.</p>
                   </TableCell>
                 </TableRow>
               ) : (
                 paginatedStaff.map((user) => {
                   return (
-                    <TableRow key={user.id} id={`staff-row-${user.id}`} className="hover:bg-slate-50/60">
+                    <TableRow key={user.id} id={`staff-row-${user.id}`} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 dark:border-slate-800">
                       <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-9 w-9 border border-slate-200">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Avatar className="h-9 w-9 border border-slate-200 dark:border-slate-700 shrink-0">
                             <AvatarImage src={user.profileImage} alt={user.name} />
-                            <AvatarFallback className="bg-slate-100 text-slate-700 text-xs font-semibold">
+                            <AvatarFallback className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold">
                               {user.name ? user.name.slice(0, 2).toUpperCase() : 'U'}
                             </AvatarFallback>
                           </Avatar>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-sm font-semibold text-slate-900 truncate">{user.name}</p>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate" title={user.name}>{user.name}</p>
                               {user.accountStatus === 'ACTIVE' && user.isActive ? (
                                 <span title="Account Active & Verified">
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
@@ -279,46 +280,46 @@ export default function ActiveStaffSurveillance({
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-slate-500 truncate">{user.email}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate" title={user.email}>{user.email}</p>
                             {user.department && (
-                              <p className="text-[11px] text-slate-400 truncate">Dept: {user.department}</p>
+                              <p className="text-[11px] text-slate-400 truncate" title={user.department}>Dept: {user.department}</p>
                             )}
                           </div>
                         </div>
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <div className="flex flex-col gap-1 items-start">
                           {getRoleBadge(user.role)}
                           <div className="flex items-center gap-1 mt-0.5">
                             {user.twoFactorEnabled ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-sm border border-emerald-200">
-                                <ShieldCheck className="w-3 h-3" /> 2FA Active
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded-sm border border-emerald-200 dark:border-emerald-800">
+                                <ShieldCheck className="w-3 h-3 shrink-0" /> 2FA Active
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-sm border border-amber-200">
-                                <ShieldAlert className="w-3 h-3" /> 2FA Inactive
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-1.5 py-0.5 rounded-sm border border-amber-200 dark:border-amber-800">
+                                <ShieldAlert className="w-3 h-3 shrink-0" /> 2FA Inactive
                               </span>
                             )}
                           </div>
                         </div>
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         {getPresenceBadge(user.presenceStatus)}
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           <button
                             id={`view-devices-btn-${user.id}`}
                             onClick={() => onInspectDevices?.(user.id)}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 bg-blue-50/70 hover:bg-blue-100/70 px-2.5 py-1 rounded-md border border-blue-200 transition-colors"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/70 dark:hover:bg-blue-950/70 px-2.5 py-1 rounded-md border border-blue-200 dark:border-blue-800 transition-colors"
                           >
-                            <Laptop className="w-3.5 h-3.5" />
+                            <Laptop className="w-3.5 h-3.5 shrink-0" />
                             <span>{user.activeDevicesCount} Approved</span>
                             {user.devicesCount > user.activeDevicesCount && (
-                              <span className="text-[10px] bg-rose-100 text-rose-700 px-1 rounded-sm font-bold">
+                              <span className="text-[10px] bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-1 rounded-sm font-bold">
                                 {user.devicesCount - user.activeDevicesCount} Blocked
                               </span>
                             )}
@@ -326,28 +327,28 @@ export default function ActiveStaffSurveillance({
                         </div>
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell className="min-w-0">
                         <div className="text-xs">
                           {user.lastIpAddress ? (
-                            <div className="font-mono text-slate-700 bg-slate-100/70 px-2 py-0.5 rounded-sm inline-block border border-slate-200">
+                            <div className="font-mono text-slate-700 dark:text-slate-300 bg-slate-100/70 dark:bg-slate-800 px-2 py-0.5 rounded-sm inline-block border border-slate-200 dark:border-slate-700">
                               {user.lastIpAddress}
                             </div>
                           ) : (
                             <span className="text-slate-400">No IP logged</span>
                           )}
                           {user.lastKnownDevice && (
-                            <p className="text-[11px] text-slate-500 mt-1 line-clamp-1 truncate max-w-[180px]">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1 truncate max-w-[180px]" title={user.lastKnownDevice}>
                               {user.lastKnownDevice}
                             </p>
                           )}
                         </div>
                       </TableCell>
 
-                      <TableCell>
-                        <div className="text-xs text-slate-600">
+                      <TableCell className="whitespace-nowrap">
+                        <div className="text-xs text-slate-600 dark:text-slate-400">
                           {user.lastActiveAt ? (
                             <div>
-                              <p className="font-medium text-slate-800">
+                              <p className="font-medium text-slate-800 dark:text-slate-200">
                                 {formatDistanceToNow(new Date(user.lastActiveAt), { addSuffix: true })}
                               </p>
                               <p className="text-[10px] text-slate-400">
@@ -360,16 +361,16 @@ export default function ActiveStaffSurveillance({
                         </div>
                       </TableCell>
 
-                      <TableCell className="text-right">
+                      <TableCell className="text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
                             id={`staff-timeline-btn-${user.id}`}
                             variant="outline"
                             size="sm"
                             onClick={() => onSelectUserForTimeline?.(user.id)}
-                            className="h-7 text-xs px-2.5 bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-blue-600"
+                            className="h-7 text-xs px-2.5 bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-blue-600"
                           >
-                            <Activity className="w-3.5 h-3.5 mr-1" />
+                            <Activity className="w-3.5 h-3.5 mr-1 shrink-0" />
                             Activity
                           </Button>
                         </div>
@@ -380,6 +381,7 @@ export default function ActiveStaffSurveillance({
               )}
             </TableBody>
           </Table>
+        </div>
 
         {!loading && filteredStaff.length > 0 && (
           <Pagination
