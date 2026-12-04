@@ -1,10 +1,31 @@
 import { Router, Request, Response } from 'express';
+import multer from 'multer';
 import { broadcastServerChange } from '../services/realtimeSync';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize } from '../middleware/rbac';
+import { logAuditFromRequest } from '../services/auditService';
 import { sanitizeServiceDescription } from '../../../src/lib/warrantyPolicy';
+import {
+  IMPORT_MAX_FILE_SIZE_BYTES,
+  parseServiceItem as parseServiceItemBase,
+  serializeServiceNotes as serializeServiceNotesBase,
+  validateUploadFile,
+  parseSpreadsheetBuffer,
+  loadAllRepairPricesSnapshot,
+  evaluateImportRows,
+  executeRepairPriceImport,
+  buildExportFile,
+  buildTemplateFile,
+  buildErrorReportFile,
+  buildImportResultReportFile,
+  type ImportMode,
+  type ExportFormat,
+  type ExportScope,
+  type TemplateType,
+  type RepairPriceOverlayContext,
+} from '../services/repairPriceImportExportService';
 
 const router = Router();
 
@@ -40,75 +61,7 @@ export function notifyRepairPricesChanged() {
 // Metadata & Sanitization Helpers
 // ==========================================
 export function parseServiceItem(item: any, isPublic: boolean = false) {
-  if (!item) return item;
-  let originalPrice: number | null = null;
-  let rating: number | null = null;
-  let ratingCount: number | null = null;
-  let deviceType: string | null = null;
-  let customIcon: string | null = null;
-  let cleanNotes = item.notes || '';
-
-  if (item.notes && typeof item.notes === 'string' && item.notes.includes('<!--MTS_META:')) {
-    try {
-      const match = item.notes.match(/<!--MTS_META:([\s\S]*?)-->/);
-      if (match && match[1]) {
-        const meta = JSON.parse(match[1]);
-        if (meta.originalPrice !== undefined && meta.originalPrice !== null && !isNaN(Number(meta.originalPrice))) {
-          originalPrice = Number(meta.originalPrice);
-        }
-        if (meta.rating !== undefined && meta.rating !== null && !isNaN(Number(meta.rating))) {
-          rating = Number(meta.rating);
-        }
-        if (meta.ratingCount !== undefined && meta.ratingCount !== null && !isNaN(Number(meta.ratingCount))) {
-          ratingCount = Number(meta.ratingCount);
-        }
-        if (meta.deviceType) deviceType = String(meta.deviceType).trim();
-        if (meta.icon) customIcon = String(meta.icon).trim();
-        cleanNotes = item.notes.replace(/<!--MTS_META:[\s\S]*?-->/, '').trim();
-      }
-    } catch (e) {
-      // ignore parse error
-    }
-  }
-
-  // Automatic smart deviceType detection if not explicitly set
-  if (!deviceType) {
-    const text = `${item.brand || ''} ${item.model || ''} ${item.serviceName || ''} ${item.category || ''}`.toLowerCase();
-    if (text.includes('macbook') || text.includes('laptop') || text.includes('notebook') || text.includes('thinkpad')) {
-      deviceType = 'Laptop';
-    } else if (text.includes('smart tv') || text.includes('television') || text.includes('oled tv') || text.includes('bravia')) {
-      deviceType = 'Smart TV';
-    } else if (text.includes('ipad')) {
-      deviceType = 'iPad';
-    } else if (text.includes('tablet') || text.includes('tab ') || text.includes('tab-')) {
-      deviceType = 'Tablet';
-    } else {
-      deviceType = 'Smartphone';
-    }
-  }
-
-  const result: any = {
-    ...item,
-    notes: cleanNotes || null,
-    originalPrice,
-    rating,
-    ratingCount,
-    deviceType,
-    icon: customIcon || null,
-  };
-
-  if (isPublic) {
-    delete result.createdBy;
-    delete result.updatedBy;
-    if (result.description) {
-      result.description = sanitizeServiceDescription(result, result.description);
-    }
-    if (result.problem) {
-      result.problem = sanitizeServiceDescription(result, result.problem);
-    }
-  }
-
-  return result;
+  return parseServiceItemBase(item, isPublic, sanitizeServiceDescription);
 }
 
 export function serializeServiceNotes(
@@ -121,30 +74,374 @@ export function serializeServiceNotes(
     icon?: string | null;
   }
 ): string | null {
-  let baseNotes = notes ? notes.replace(/<!--MTS_META:[\s\S]*?-->/, '').trim() : '';
-  const metaObj: any = {};
-  if (meta.originalPrice !== undefined && meta.originalPrice !== null && !isNaN(Number(meta.originalPrice)) && Number(meta.originalPrice) > 0) {
-    metaObj.originalPrice = Number(meta.originalPrice);
+  return serializeServiceNotesBase(notes, meta);
+}
+
+function getOverlayContext(): RepairPriceOverlayContext {
+  return {
+    inMemoryPricesOverlay,
+    deletedPriceIds,
+    notifyChanged: notifyRepairPricesChanged,
+  };
+}
+
+const importUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: IMPORT_MAX_FILE_SIZE_BYTES,
+  },
+});
+
+function parseCommaOrArrayParam(raw: unknown): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.flatMap((v) => String(v).split(',')).map((s) => s.trim()).filter(Boolean);
   }
-  if (meta.rating !== undefined && meta.rating !== null && !isNaN(Number(meta.rating)) && Number(meta.rating) > 0) {
-    metaObj.rating = Number(meta.rating);
+  return String(raw).split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+function sendSpreadsheetBuffer(
+  res: Response,
+  file: { buffer: Buffer; filename: string; contentType: string },
+  format: ExportFormat
+) {
+  const buf = Buffer.isBuffer(file.buffer) ? file.buffer : Buffer.from(file.buffer);
+  if (!buf || buf.length === 0) {
+    return res.status(500).json({ error: 'Generated export file is empty.' });
   }
-  if (meta.ratingCount !== undefined && meta.ratingCount !== null && !isNaN(Number(meta.ratingCount)) && Number(meta.ratingCount) > 0) {
-    metaObj.ratingCount = Number(meta.ratingCount);
+  if (format === 'xlsx' && (buf.length < 4 || buf[0] !== 0x50 || buf[1] !== 0x4b)) {
+    return res.status(500).json({ error: 'Generated Excel workbook failed signature verification.' });
   }
-  if (meta.deviceType && meta.deviceType.trim()) {
-    metaObj.deviceType = meta.deviceType.trim();
-  }
-  if (meta.icon && meta.icon.trim()) {
-    metaObj.icon = meta.icon.trim();
+  if (format === 'csv' && (buf.length < 3 || buf[0] !== 0xef || buf[1] !== 0xbb || buf[2] !== 0xbf)) {
+    return res.status(500).json({ error: 'Generated CSV file failed UTF-8 BOM verification.' });
   }
 
-  if (Object.keys(metaObj).length > 0) {
-    const metaTag = `<!--MTS_META:${JSON.stringify(metaObj)}-->`;
-    return baseNotes ? `${baseNotes}\n${metaTag}` : metaTag;
-  }
-  return baseNotes || null;
+  const safeName = file.filename.replace(/["\\\r\n]/g, '_');
+  res.setHeader('Content-Type', file.contentType);
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`
+  );
+  res.setHeader('Content-Length', String(buf.length));
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return res.status(200).end(buf);
 }
+
+// ==========================================
+// 0. BULK EXPORT & IMPORT WORKFLOW (Placed before /:id)
+// ==========================================
+
+// GET /api/repair-prices/export
+router.get('/export', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
+  try {
+    const rawFormat = String(req.query.format || 'xlsx').toLowerCase();
+    const format: ExportFormat = rawFormat === 'csv' ? 'csv' : 'xlsx';
+    const scope = String(req.query.scope || 'all').toLowerCase() as ExportScope;
+    const statusParam = String(req.query.status || 'ALL').toUpperCase();
+    const searchParam = String(req.query.search || '').trim();
+    const sortBy = String(req.query.sortBy || 'name');
+
+    const selectedBrands = parseCommaOrArrayParam(req.query.brands);
+    const selectedModels = parseCommaOrArrayParam(req.query.models);
+    const selectedCategories = parseCommaOrArrayParam(req.query.categories);
+    const selectedIds = new Set(parseCommaOrArrayParam(req.query.ids));
+
+    const currentBrand = String(req.query.currentBrand || '').trim();
+    const currentModel = String(req.query.currentModel || '').trim();
+    const currentCategory = String(req.query.currentCategory || '').trim();
+
+    let records = await loadAllRepairPricesSnapshot(getOverlayContext());
+
+    // Status filter
+    if (statusParam === 'ACTIVE' || statusParam === 'INACTIVE') {
+      records = records.filter((r) => String(r.status || 'ACTIVE').toUpperCase() === statusParam);
+    }
+
+    // Scope filter
+    if (scope === 'selected') {
+      if (selectedIds.size === 0) {
+        return res.status(400).json({ error: 'No selected records specified for export.' });
+      }
+      records = records.filter((r) => selectedIds.has(String(r.id)));
+    } else if (scope === 'brands') {
+      if (selectedBrands.length === 0) {
+        return res.status(400).json({ error: 'Select at least one brand to export.' });
+      }
+      const brandSet = new Set(selectedBrands.map((b) => b.toLowerCase()));
+      records = records.filter((r) => brandSet.has(String(r.brand || '').trim().toLowerCase()));
+    } else if (scope === 'models') {
+      if (selectedModels.length === 0) {
+        return res.status(400).json({ error: 'Select at least one model to export.' });
+      }
+      const modelSet = new Set(selectedModels.map((m) => m.toLowerCase()));
+      records = records.filter((r) => {
+        const modelOnly = String(r.model || '').trim().toLowerCase();
+        const brandModel = `${String(r.brand || '').trim()}::${String(r.model || '').trim()}`.toLowerCase();
+        return modelSet.has(modelOnly) || modelSet.has(brandModel);
+      });
+    } else if (scope === 'categories') {
+      if (selectedCategories.length === 0) {
+        return res.status(400).json({ error: 'Select at least one service category to export.' });
+      }
+      const catSet = new Set(selectedCategories.map((c) => c.toLowerCase()));
+      records = records.filter((r) => catSet.has(String(r.category || '').trim().toLowerCase()));
+    } else if (scope === 'current_view') {
+      if (searchParam) {
+        const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
+        records = records.filter((item) => {
+          const text = [
+            item.brand,
+            item.model,
+            item.variant || '',
+            item.category,
+            item.problem || '',
+            item.serviceName || '',
+            item.description || '',
+            item.notes || '',
+            String(item.price ?? ''),
+          ]
+            .join(' ')
+            .toLowerCase();
+          return queryTokens.every((t) => text.includes(t));
+        });
+      } else {
+        if (currentBrand) {
+          records = records.filter((r) => String(r.brand || '').toLowerCase() === currentBrand.toLowerCase());
+        }
+        if (currentModel) {
+          records = records.filter((r) => String(r.model || '').toLowerCase() === currentModel.toLowerCase());
+        }
+        if (currentCategory) {
+          records = records.filter((r) => String(r.category || '').toLowerCase() === currentCategory.toLowerCase());
+        }
+      }
+    } else if (scope === 'filtered') {
+      if (searchParam) {
+        const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
+        records = records.filter((item) => {
+          const text = [
+            item.brand,
+            item.model,
+            item.variant || '',
+            item.category,
+            item.problem || '',
+            item.serviceName || '',
+            item.description || '',
+            item.notes || '',
+            String(item.price ?? ''),
+          ]
+            .join(' ')
+            .toLowerCase();
+          return queryTokens.every((t) => text.includes(t));
+        });
+      }
+    }
+
+    // Apply matching sort order
+    records = [...records].sort((a, b) => {
+      if (sortBy === 'priceAsc') return Number(a.price || 0) - Number(b.price || 0);
+      if (sortBy === 'priceDesc') return Number(b.price || 0) - Number(a.price || 0);
+      if (sortBy === 'updatedAt') {
+        const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+        const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+        return dateB - dateA;
+      }
+      const brandCmp = String(a.brand || '').localeCompare(String(b.brand || ''));
+      if (brandCmp !== 0) return brandCmp;
+      const modelCmp = String(a.model || '').localeCompare(String(b.model || ''));
+      if (modelCmp !== 0) return modelCmp;
+      return String(a.serviceName || a.problem || '').localeCompare(String(b.serviceName || b.problem || ''));
+    });
+
+    const exported = await buildExportFile(records, format);
+
+    await logAuditFromRequest(req, {
+      action: 'EXPORT',
+      resource: 'RepairPrice',
+      status: 'SUCCESS',
+      details: {
+        format,
+        scope,
+        statusFilter: statusParam,
+        recordCount: records.length,
+        filename: exported.filename,
+      },
+    });
+
+    return sendSpreadsheetBuffer(res, exported, format);
+  } catch (err: any) {
+    console.error('[REPAIR PRICES EXPORT ERROR]', err);
+    return res.status(500).json({ error: err.message || 'Failed to export repair prices.' });
+  }
+});
+
+// GET /api/repair-prices/import/template
+router.get('/import/template', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
+  try {
+    const rawType = String(req.query.type || 'complete').toLowerCase();
+    const type: TemplateType =
+      rawType === 'price-update' ? 'price-update' : rawType === 'new-models' ? 'new-models' : 'complete';
+    const rawFormat = String(req.query.format || 'xlsx').toLowerCase();
+    const format: ExportFormat = rawFormat === 'csv' ? 'csv' : 'xlsx';
+
+    const template = await buildTemplateFile(type, format);
+    return sendSpreadsheetBuffer(res, template, format);
+  } catch (err: any) {
+    console.error('[REPAIR PRICES TEMPLATE ERROR]', err);
+    return res.status(500).json({ error: 'Failed to generate import template.' });
+  }
+});
+
+// POST /api/repair-prices/import/preview
+router.post(
+  '/import/preview',
+  authenticate,
+  authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']),
+  (req: AuthRequest, res: Response, next) => {
+    importUpload.single('file')(req, res, (err: any) => {
+      if (err) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({
+            error: `File exceeds the ${Math.round(IMPORT_MAX_FILE_SIZE_BYTES / (1024 * 1024))} MB limit.`,
+          });
+        }
+        return res.status(400).json({ error: err.message || 'Invalid file upload.' });
+      }
+      next();
+    });
+  },
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const rawMode = String(req.body?.mode || 'ADD_AND_UPDATE').toUpperCase();
+      const mode: ImportMode =
+        rawMode === 'ADD_ONLY' || rawMode === 'UPDATE_ONLY' || rawMode === 'ADD_AND_UPDATE'
+          ? (rawMode as ImportMode)
+          : 'ADD_AND_UPDATE';
+
+      if (!req.file) {
+        return res.status(400).json({ error: 'Please select an Excel (.xlsx) or CSV (.csv) file to upload.' });
+      }
+
+      const validatedFile = validateUploadFile(req.file);
+      const parsed = parseSpreadsheetBuffer(req.file.buffer, validatedFile.ext, mode);
+      const snapshot = await loadAllRepairPricesSnapshot(getOverlayContext());
+      const evaluated = evaluateImportRows(parsed.rows, snapshot, mode);
+
+      return res.json({
+        mode,
+        fileName: validatedFile.fileName,
+        fileSize: validatedFile.fileSize,
+        detectedColumns: parsed.detectedColumns,
+        unexpectedColumns: parsed.unexpectedColumns,
+        missingColumns: parsed.missingColumns,
+        summary: evaluated.summary,
+        rows: evaluated.rows,
+        normalizedInputs: parsed.rows.map(({ rawRow: _rawRow, ...rest }) => rest),
+      });
+    } catch (err: any) {
+      return res.status(400).json({ error: err.message || 'Failed to validate uploaded file.' });
+    }
+  }
+);
+
+// POST /api/repair-prices/import/confirm
+router.post('/import/confirm', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
+  try {
+    const rawMode = String(req.body?.mode || 'ADD_AND_UPDATE').toUpperCase();
+    const mode: ImportMode =
+      rawMode === 'ADD_ONLY' || rawMode === 'UPDATE_ONLY' || rawMode === 'ADD_AND_UPDATE'
+        ? (rawMode as ImportMode)
+        : 'ADD_AND_UPDATE';
+
+    const submissionId = String(req.body?.submissionId || '').trim();
+    if (!submissionId || submissionId.length < 8) {
+      return res.status(400).json({ error: 'A valid import submissionId is required to prevent duplicate imports.' });
+    }
+
+    const fileName = String(req.body?.fileName || 'import.xlsx').trim();
+    const fileSize = Number(req.body?.fileSize || 0);
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+
+    if (rows.length === 0) {
+      return res.status(400).json({ error: 'No validated rows submitted for import.' });
+    }
+
+    const result = await executeRepairPriceImport({
+      mode,
+      submissionId,
+      fileName,
+      fileSize,
+      rows,
+      userId: req.user?.id || null,
+      overlay: getOverlayContext(),
+    });
+
+    await logAuditFromRequest(req, {
+      action: 'BULK_IMPORT',
+      resource: 'RepairPrice',
+      resourceId: submissionId,
+      status: result.status === 'FAILED' ? 'FAILED' : 'SUCCESS',
+      details: {
+        fileName: result.fileName,
+        fileSize: result.fileSize,
+        mode: result.mode,
+        totalRows: result.totalRows,
+        createdCount: result.createdCount,
+        updatedCount: result.updatedCount,
+        skippedCount: result.skippedCount,
+        unchangedCount: result.unchangedCount,
+        failedCount: result.failedCount,
+        deduplicated: Boolean(result.deduplicated),
+        completedAt: result.completedAt,
+      },
+    });
+
+    return res.json(result);
+  } catch (err: any) {
+    console.error('[REPAIR PRICES IMPORT CONFIRM ERROR]', err);
+    const status = err?.status && Number.isInteger(err.status) ? err.status : 500;
+    return res.status(status).json({ error: err.message || 'Failed to apply repair price import.' });
+  }
+});
+
+// POST /api/repair-prices/import/error-report
+router.post('/import/error-report', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
+  try {
+    const rawFormat = String(req.body?.format || 'xlsx').toLowerCase();
+    const format: ExportFormat = rawFormat === 'csv' ? 'csv' : 'xlsx';
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+    const sourceFileName = String(req.body?.fileName || '').trim();
+
+    if (rows.length === 0) {
+      return res.status(400).json({ error: 'No invalid rows provided to generate error report.' });
+    }
+
+    const file = await buildErrorReportFile(rows, format, sourceFileName);
+    return sendSpreadsheetBuffer(res, file, format);
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Failed to generate error report.' });
+  }
+});
+
+// POST /api/repair-prices/import/report
+router.post('/import/report', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
+  try {
+    const rawFormat = String(req.body?.format || 'xlsx').toLowerCase();
+    const format: ExportFormat = rawFormat === 'csv' ? 'csv' : 'xlsx';
+    const report = req.body?.report;
+
+    if (!report || typeof report !== 'object') {
+      return res.status(400).json({ error: 'Import summary report payload is required.' });
+    }
+
+    const file = await buildImportResultReportFile(report, format);
+    return sendSpreadsheetBuffer(res, file, format);
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Failed to generate import summary report.' });
+  }
+});
 
 // ==========================================
 // 1. FOLDERS CATALOG (Placed before /:id)

@@ -447,9 +447,11 @@ export const api = {
 
   getBlob: async (endpoint: string, options: any = {}) => {
     const { token } = useAuthStore.getState();
+    const deviceId = getDeviceIdentifier();
     const headers = {
       ...options.headers,
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
     };
     let res = await fetch(`${API_BASE}${endpoint}`, {
       ...options,
@@ -463,7 +465,8 @@ export const api = {
           ...options,
           headers: {
             ...options.headers,
-            Authorization: `Bearer ${newToken}`
+            Authorization: `Bearer ${newToken}`,
+            ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
           },
           credentials: 'include'
         });
@@ -480,13 +483,35 @@ export const api = {
       }
       throw new Error(errMsg);
     }
-    return res.blob();
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    const arrayBuffer = await res.arrayBuffer();
+    if (arrayBuffer.byteLength === 0) {
+      throw new Error('Downloaded file was empty.');
+    }
+    if (contentType.includes('text/html') || contentType.includes('application/json')) {
+      const text = new TextDecoder().decode(arrayBuffer);
+      let errMsg = 'Server returned an unexpected response instead of a downloadable file.';
+      try {
+        const parsed = JSON.parse(text);
+        errMsg = parsed.error || parsed.message || errMsg;
+      } catch {
+        // non-JSON HTML fallback page
+      }
+      throw new Error(errMsg);
+    }
+
+    return new Blob([arrayBuffer], {
+      type: contentType || 'application/octet-stream',
+    });
   },
 
   download: async (endpoint: string, fallbackFilename?: string) => {
     const { token } = useAuthStore.getState();
-    const headers: any = {
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    const deviceId = getDeviceIdentifier();
+    const headers: Record<string, string> = {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
     };
     let res = await fetch(`${API_BASE}${endpoint}`, {
       method: 'GET',
@@ -499,7 +524,8 @@ export const api = {
         res = await fetch(`${API_BASE}${endpoint}`, {
           method: 'GET',
           headers: {
-            Authorization: `Bearer ${newToken}`
+            Authorization: `Bearer ${newToken}`,
+            ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
           },
           credentials: 'include'
         });
@@ -516,23 +542,61 @@ export const api = {
       }
       throw new Error(errMsg);
     }
-    const blob = await res.blob();
+
     const disposition = res.headers.get('content-disposition');
     let filename = fallbackFilename || 'download.xlsx';
     if (disposition && disposition.includes('filename=')) {
-      const match = disposition.match(/filename="?([^"]+)"?/);
+      const match = disposition.match(/filename="?([^";]+)"?/i);
       if (match && match[1]) {
-        filename = match[1];
+        filename = match[1].trim();
       }
     }
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    const arrayBuffer = await res.arrayBuffer();
+    if (arrayBuffer.byteLength === 0) {
+      throw new Error('Downloaded file was empty.');
+    }
+
+    if (contentType.includes('text/html') || contentType.includes('application/json')) {
+      const text = new TextDecoder().decode(arrayBuffer);
+      let errMsg = 'Server returned an invalid document response instead of the requested file.';
+      try {
+        const parsed = JSON.parse(text);
+        errMsg = parsed.error || parsed.message || errMsg;
+      } catch {
+        // HTML response (e.g. proxy fallback)
+      }
+      throw new Error(errMsg);
+    }
+
+    const lowerName = filename.toLowerCase();
+    const bytes = new Uint8Array(arrayBuffer);
+    if (
+      lowerName.endsWith('.xlsx') &&
+      (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b)
+    ) {
+      throw new Error('Downloaded Excel workbook is invalid or corrupted.');
+    }
+
+    const resolvedMimeType = lowerName.endsWith('.xlsx')
+      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      : lowerName.endsWith('.csv')
+        ? 'text/csv;charset=utf-8'
+        : contentType || 'application/octet-stream';
+
+    const blob = new Blob([arrayBuffer], { type: resolvedMimeType });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
+    a.style.display = 'none';
     a.href = url;
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    window.URL.revokeObjectURL(url);
-    document.body.removeChild(a);
+    window.setTimeout(() => {
+      window.URL.revokeObjectURL(url);
+      a.remove();
+    }, 1500);
   },
 
   post: async <T = any>(endpoint: string, data?: any, options: any = {}): Promise<T> => {

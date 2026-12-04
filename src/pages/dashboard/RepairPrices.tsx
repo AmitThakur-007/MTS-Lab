@@ -49,7 +49,9 @@ import {
   Cable,
   Droplets,
   Share2,
-  Info
+  Info,
+  Upload,
+  Download
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,6 +70,8 @@ import { Link } from 'react-router-dom';
 import { useRealtimeSync } from '@/services/realtime';
 import { syncEntityToSupabase as syncEntityToRtdb, deleteEntityFromSupabase as deleteEntityFromRtdb, syncEntityToSupabase, deleteEntityFromSupabase } from '@/lib/supabase';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
+import RepairPricesImportModal from '@/components/repair-prices/RepairPricesImportModal';
+import RepairPricesExportModal from '@/components/repair-prices/RepairPricesExportModal';
 
 export interface RepairPriceRecord {
   id: string;
@@ -229,6 +233,9 @@ export default function RepairPrices() {
 
   const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   // Service Form State
   const [serviceFormData, setServiceFormData] = useState({
@@ -1121,6 +1128,24 @@ export default function RepairPrices() {
             <ExternalLink className="w-3.5 h-3.5" />
             <span>Public Finder</span>
           </Link>
+
+          <Button
+            onClick={() => setIsImportModalOpen(true)}
+            variant="outline"
+            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-800 dark:text-slate-200 font-bold h-11 px-4 text-xs gap-1.5"
+          >
+            <Upload className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>Import Data</span>
+          </Button>
+
+          <Button
+            onClick={() => setIsExportModalOpen(true)}
+            variant="outline"
+            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-800 dark:text-slate-200 font-bold h-11 px-4 text-xs gap-1.5"
+          >
+            <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>Export Data</span>
+          </Button>
 
           <Button
             onClick={openCreateFolderModal}
@@ -2317,6 +2342,26 @@ export default function RepairPrices() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ========================================================= */}
+      {/* 14. IMPORT & EXPORT MODALS                                */}
+      {/* ========================================================= */}
+      <RepairPricesImportModal
+        open={isImportModalOpen}
+        onOpenChange={setIsImportModalOpen}
+        onImportSuccess={fetchData}
+      />
+
+      <RepairPricesExportModal
+        open={isExportModalOpen}
+        onOpenChange={setIsExportModalOpen}
+        records={records}
+        currentPath={currentPath}
+        globalSearch={globalSearch}
+        statusFilter={statusFilter}
+        sortBy={sortBy}
+        selectedServiceIds={selectedServiceIds}
+      />
 
     </div>
   );

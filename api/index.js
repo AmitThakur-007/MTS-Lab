@@ -9967,7 +9967,9 @@ router8.get("/", authenticate, async (req, res) => {
       dateFilter,
       datePreset,
       startDate,
-      endDate
+      endDate,
+      page,
+      limit
     } = req.query;
     const { todayStr, yesterdayStr } = getAuthoritativeNepalDates();
     const activeDateFilter = String(dateFilter || datePreset || "ALL").toUpperCase();
@@ -10097,6 +10099,34 @@ router8.get("/", authenticate, async (req, res) => {
         const imei = (w.imeiNumber || "").toLowerCase();
         const bType = (w.batteryType || "").toLowerCase();
         return wNum.includes(q) || rNum.includes(q) || cName.includes(q) || cPhone.includes(q) || cAddr.includes(q) || cEmail.includes(q) || dModel.includes(q) || dBrand.includes(q) || imei.includes(q) || bType.includes(q);
+      });
+    }
+    const hasPaginationParams = page !== void 0 || limit !== void 0;
+    if (hasPaginationParams) {
+      const requestedPage = Number.parseInt(String(page ?? "1"), 10);
+      const requestedLimit = Number.parseInt(String(limit ?? "20"), 10);
+      const safeLimit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : 20;
+      const totalFiltered = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / safeLimit));
+      const safePage = Number.isFinite(requestedPage) && requestedPage >= 1 ? Math.min(requestedPage, totalPages) : 1;
+      const startIndex = (safePage - 1) * safeLimit;
+      const paginated = filtered.slice(startIndex, startIndex + safeLimit);
+      return res.json({
+        success: true,
+        data: paginated,
+        warranties: paginated,
+        summary,
+        total: enrichedList.length,
+        filteredCount: totalFiltered,
+        todayCount: summary.today,
+        yesterdayCount: summary.yesterday,
+        pagination: {
+          page: safePage,
+          limit: safeLimit,
+          total: totalFiltered,
+          totalRecords: totalFiltered,
+          totalPages
+        }
       });
     }
     return res.json({
@@ -12924,7 +12954,8 @@ var repairDamage_default = router10;
 
 // api/_server/routes/repairPrices.ts
 import { Router as Router11 } from "express";
-import { v4 as uuidv414 } from "uuid";
+import multer3 from "multer";
+import { v4 as uuidv415 } from "uuid";
 
 // src/lib/warrantyPolicy.ts
 var NON_WARRANTY_CATEGORY_KEYWORDS = [
@@ -13171,27 +13202,24 @@ function sanitizeServiceDescription(service, description) {
   return sanitized;
 }
 
-// api/_server/routes/repairPrices.ts
-var router11 = Router11();
-var customRepairFoldersRegistry = /* @__PURE__ */ new Map();
-var inMemoryPricesOverlay = /* @__PURE__ */ new Map();
-var deletedPriceIds = /* @__PURE__ */ new Set();
-function getFolderKey2(brand, model, category) {
-  return `${(brand || "").trim().toLowerCase()}|${(model || "").trim().toLowerCase()}|${(category || "").trim().toLowerCase()}`;
-}
-var priceChangeListeners = [];
-function onRepairPricesChanged(fn) {
-  priceChangeListeners.push(fn);
-}
-function notifyRepairPricesChanged() {
-  priceChangeListeners.forEach((fn) => {
-    try {
-      fn();
-    } catch (_) {
+// api/_server/services/repairPriceImportExportService.ts
+import * as XLSX2 from "xlsx";
+import { v4 as uuidv414 } from "uuid";
+var IMPORT_MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
+var IMPORT_MAX_ROWS = 2e3;
+var IMPORT_BATCH_CHUNK_SIZE = 100;
+var ALLOWED_DEVICE_TYPES = ["Smartphone", "Tablet", "iPad", "Laptop", "Smart TV"];
+var activeSubmissions = /* @__PURE__ */ new Set();
+var completedSubmissions = /* @__PURE__ */ new Map();
+function cleanupExpiredSubmissions() {
+  const now = Date.now();
+  for (const [key, val] of completedSubmissions.entries()) {
+    if (val.expiresAt <= now) {
+      completedSubmissions.delete(key);
     }
-  });
+  }
 }
-function parseServiceItem(item, isPublic = false) {
+function parseServiceItem(item, isPublic = false, sanitizePublicDesc) {
   if (!item) return item;
   let originalPrice = null;
   let rating = null;
@@ -13217,7 +13245,7 @@ function parseServiceItem(item, isPublic = false) {
         if (meta.icon) customIcon = String(meta.icon).trim();
         cleanNotes = item.notes.replace(/<!--MTS_META:[\s\S]*?-->/, "").trim();
       }
-    } catch (e) {
+    } catch {
     }
   }
   if (!deviceType) {
@@ -13246,17 +13274,19 @@ function parseServiceItem(item, isPublic = false) {
   if (isPublic) {
     delete result.createdBy;
     delete result.updatedBy;
-    if (result.description) {
-      result.description = sanitizeServiceDescription(result, result.description);
-    }
-    if (result.problem) {
-      result.problem = sanitizeServiceDescription(result, result.problem);
+    if (sanitizePublicDesc) {
+      if (result.description) {
+        result.description = sanitizePublicDesc(result, result.description);
+      }
+      if (result.problem) {
+        result.problem = sanitizePublicDesc(result, result.problem);
+      }
     }
   }
   return result;
 }
 function serializeServiceNotes(notes, meta) {
-  let baseNotes = notes ? notes.replace(/<!--MTS_META:[\s\S]*?-->/, "").trim() : "";
+  const baseNotes = notes ? String(notes).replace(/<!--MTS_META:[\s\S]*?-->/, "").trim() : "";
   const metaObj = {};
   if (meta.originalPrice !== void 0 && meta.originalPrice !== null && !isNaN(Number(meta.originalPrice)) && Number(meta.originalPrice) > 0) {
     metaObj.originalPrice = Number(meta.originalPrice);
@@ -13280,6 +13310,1733 @@ ${metaTag}` : metaTag;
   }
   return baseNotes || null;
 }
+var FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/;
+function sanitizeSpreadsheetCell(value) {
+  if (value === null || value === void 0) return "";
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : "";
+  }
+  if (typeof value === "boolean") {
+    return value;
+  }
+  const str = String(value);
+  if (str.length === 0) return "";
+  if (FORMULA_PREFIX_REGEX.test(str) || FORMULA_PREFIX_REGEX.test(str.trimStart())) {
+    return `'${str}`;
+  }
+  return str;
+}
+function sanitizeCsvRow(values) {
+  return values.map((val) => {
+    const safeVal = sanitizeSpreadsheetCell(val);
+    const str = String(safeVal);
+    if (str.includes('"') || str.includes(",") || str.includes("\n") || str.includes("\r")) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  }).join(",");
+}
+function buildCsvBuffer(headers, rows) {
+  const lines = [sanitizeCsvRow(headers), ...rows.map((r) => sanitizeCsvRow(r))];
+  return Buffer.from("\uFEFF" + lines.join("\r\n"), "utf-8");
+}
+function buildExcelBufferFromArrays(sheets) {
+  const wb = XLSX2.utils.book_new();
+  for (const sheet of sheets) {
+    const safeRows = sheet.rows.map((row) => row.map((cell) => sanitizeSpreadsheetCell(cell)));
+    const aoa = [sheet.headers.map((h) => sanitizeSpreadsheetCell(h)), ...safeRows];
+    const ws = XLSX2.utils.aoa_to_sheet(aoa);
+    if (sheet.colWidths && sheet.colWidths.length > 0) {
+      ws["!cols"] = sheet.colWidths.map((wch) => ({ wch }));
+    } else {
+      ws["!cols"] = sheet.headers.map((h, idx) => {
+        let maxLen = String(h).length;
+        for (let r = 0; r < Math.min(safeRows.length, 50); r++) {
+          const valLen = String(safeRows[r]?.[idx] ?? "").length;
+          if (valLen > maxLen) maxLen = valLen;
+        }
+        return { wch: Math.min(Math.max(maxLen + 3, 12), 48) };
+      });
+    }
+    XLSX2.utils.book_append_sheet(wb, ws, sheet.name.slice(0, 31));
+  }
+  return XLSX2.write(wb, { type: "buffer", bookType: "xlsx" });
+}
+var HEADER_ALIASES = {
+  id: "id",
+  service_id: "id",
+  serviceid: "id",
+  record_id: "id",
+  recordid: "id",
+  brand: "brand",
+  brand_name: "brand",
+  brandname: "brand",
+  device_brand: "brand",
+  devicebrand: "brand",
+  make: "brand",
+  model: "model",
+  model_name: "model",
+  modelname: "model",
+  device_model: "model",
+  devicemodel: "model",
+  variant: "variant",
+  model_variant: "variant",
+  modelvariant: "variant",
+  category: "category",
+  service_category: "category",
+  servicecategory: "category",
+  repair_category: "category",
+  service_name: "serviceName",
+  servicename: "serviceName",
+  service: "serviceName",
+  repair_service: "serviceName",
+  repair_service_name: "serviceName",
+  problem: "serviceName",
+  service_problem: "serviceName",
+  description: "description",
+  service_description: "description",
+  servicedescription: "description",
+  technical_notes: "description",
+  notes: "description",
+  price: "price",
+  price_npr: "price",
+  pricenpr: "price",
+  npr_price: "price",
+  repair_price: "price",
+  amount: "price",
+  cost: "price",
+  price_type: "priceType",
+  pricetype: "priceType",
+  pricing_type: "priceType",
+  status: "status",
+  is_active: "status",
+  isactive: "status",
+  active: "status",
+  visibility: "status",
+  estimated_time: "estimatedTime",
+  estimatedtime: "estimatedTime",
+  estimated_turnaround: "estimatedTime",
+  turnaround: "estimatedTime",
+  device_type: "deviceType",
+  devicetype: "deviceType",
+  hardware_type: "deviceType",
+  original_price: "originalPrice",
+  original_price_npr: "originalPrice",
+  originalprice: "originalPrice",
+  mrp: "originalPrice",
+  // Read-only export columns (safely ignored on re-import without flagging unexpected)
+  created_at: "__readonly__",
+  createdat: "__readonly__",
+  creation_date: "__readonly__",
+  updated_at: "__readonly__",
+  updatedat: "__readonly__",
+  last_updated: "__readonly__",
+  last_updated_date: "__readonly__"
+};
+function normalizeHeaderName(raw) {
+  return String(raw ?? "").replace(/\*+/g, "").replace(/\((required|optional)\)/gi, "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+function validateUploadFile(file) {
+  const fileName = String(file?.originalname || "").trim();
+  const buffer = file?.buffer;
+  const fileSize = buffer ? buffer.length : Number(file?.size || 0);
+  if (!fileName || !buffer || fileSize === 0) {
+    throw new Error("Uploaded file is empty. Please choose a valid .xlsx or .csv file.");
+  }
+  if (fileSize > IMPORT_MAX_FILE_SIZE_BYTES) {
+    throw new Error(`File exceeds maximum allowed size of ${Math.round(IMPORT_MAX_FILE_SIZE_BYTES / (1024 * 1024))} MB.`);
+  }
+  const lowerName = fileName.toLowerCase();
+  const extMatch = lowerName.endsWith(".xlsx") ? "xlsx" : lowerName.endsWith(".csv") ? "csv" : null;
+  if (!extMatch) {
+    throw new Error("Unsupported file format. Only Excel (.xlsx) and CSV (.csv) files are accepted.");
+  }
+  if (extMatch === "xlsx") {
+    const isZip = buffer.length >= 4 && buffer[0] === 80 && buffer[1] === 75;
+    if (!isZip) {
+      throw new Error("Invalid Excel (.xlsx) file content. The file signature does not match a valid .xlsx workbook.");
+    }
+  } else {
+    const hasNullBytes = buffer.includes(0);
+    const isBinaryMagic = buffer.length >= 2 && buffer[0] === 80 && buffer[1] === 75 || // PK (zip/xlsx)
+    buffer.length >= 2 && buffer[0] === 77 && buffer[1] === 90 || // MZ (exe/dll)
+    buffer.length >= 4 && buffer.subarray(0, 4).toString("ascii") === "%PDF" || buffer.length >= 4 && buffer[0] === 127 && buffer[1] === 69 && buffer[2] === 76 && buffer[3] === 70;
+    if (hasNullBytes || isBinaryMagic) {
+      throw new Error("Invalid CSV file content. Binary or executable file content is not allowed.");
+    }
+    const sampleHead = buffer.subarray(0, Math.min(buffer.length, 512)).toString("utf-8").trimStart().toLowerCase();
+    if (sampleHead.startsWith("<!doctype") || sampleHead.startsWith("<html") || sampleHead.startsWith("<script")) {
+      throw new Error("Invalid CSV file content. HTML or script payloads are not permitted.");
+    }
+  }
+  return { ext: extMatch, fileName, fileSize };
+}
+function parseCsvMatrix(csvText) {
+  const cleanText = csvText.replace(/^\uFEFF/, "");
+  const rows = [];
+  let currentRow = [];
+  let currentField = "";
+  let inQuotes = false;
+  for (let i = 0; i < cleanText.length; i++) {
+    const ch = cleanText[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (cleanText[i + 1] === '"') {
+          currentField += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        currentField += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        currentRow.push(currentField);
+        currentField = "";
+      } else if (ch === "\r") {
+        if (cleanText[i + 1] === "\n") i++;
+        currentRow.push(currentField);
+        rows.push(currentRow);
+        currentRow = [];
+        currentField = "";
+      } else if (ch === "\n") {
+        currentRow.push(currentField);
+        rows.push(currentRow);
+        currentRow = [];
+        currentField = "";
+      } else {
+        currentField += ch;
+      }
+    }
+  }
+  if (currentField.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentField);
+    rows.push(currentRow);
+  }
+  return rows;
+}
+function parseSpreadsheetBuffer(buffer, ext, mode) {
+  let matrix = [];
+  if (ext === "csv") {
+    const csvStr = buffer.toString("utf-8");
+    matrix = parseCsvMatrix(csvStr);
+  } else {
+    let wb;
+    try {
+      wb = XLSX2.read(buffer, {
+        type: "buffer",
+        cellFormula: false,
+        cellHTML: false,
+        cellStyles: false,
+        WTF: false
+      });
+    } catch {
+      throw new Error("Unable to read Excel (.xlsx) workbook. The file may be corrupted or password-protected.");
+    }
+    if (wb.vbaraw) {
+      throw new Error("Macro-enabled workbooks are not permitted for security reasons. Please save as standard .xlsx or .csv.");
+    }
+    const firstSheetName = wb.SheetNames[0];
+    if (!firstSheetName) {
+      throw new Error("Excel workbook contains no worksheets.");
+    }
+    const ws = wb.Sheets[firstSheetName];
+    matrix = XLSX2.utils.sheet_to_json(ws, {
+      header: 1,
+      defval: "",
+      blankrows: true,
+      raw: true
+    });
+  }
+  if (!matrix || matrix.length === 0) {
+    throw new Error("Spreadsheet is empty. Please include column headers and at least one service row.");
+  }
+  const headerRow = matrix[0] || [];
+  const detectedColumns = [];
+  const unexpectedColumns = [];
+  const columnFieldMap = /* @__PURE__ */ new Map();
+  const mappedFields = /* @__PURE__ */ new Set();
+  for (let colIdx = 0; colIdx < headerRow.length; colIdx++) {
+    const rawHeader = String(headerRow[colIdx] ?? "").trim();
+    if (!rawHeader) continue;
+    detectedColumns.push(rawHeader);
+    const normalized = normalizeHeaderName(rawHeader);
+    const targetField = HEADER_ALIASES[normalized];
+    if (!targetField) {
+      unexpectedColumns.push(rawHeader);
+    } else if (targetField !== "__readonly__") {
+      if (!columnFieldMap.has(colIdx)) {
+        columnFieldMap.set(colIdx, targetField);
+        mappedFields.add(targetField);
+      }
+    }
+  }
+  if (detectedColumns.length === 0 || mappedFields.size === 0) {
+    throw new Error("No recognized column headers found. Download an official template to see the supported columns.");
+  }
+  const missingColumns = [];
+  const hasIdCol = mappedFields.has("id");
+  const requiredFields = mode === "UPDATE_ONLY" && hasIdCol ? ["price"] : ["brand", "model", "serviceName", "price"];
+  for (const reqField of requiredFields) {
+    if (!mappedFields.has(reqField)) {
+      missingColumns.push(reqField);
+    }
+  }
+  if (mode !== "UPDATE_ONLY" && !mappedFields.has("category")) {
+    missingColumns.push("category");
+  }
+  if (missingColumns.length > 0) {
+    throw new Error(
+      `Missing required column(s): ${missingColumns.join(", ")}. Download an official template to ensure required headers match.`
+    );
+  }
+  const rows = [];
+  for (let rIdx = 1; rIdx < matrix.length; rIdx++) {
+    const rawCells = matrix[rIdx] || [];
+    const isCompletelyEmpty = rawCells.every((cell) => String(cell ?? "").trim() === "");
+    if (isCompletelyEmpty) {
+      continue;
+    }
+    const rowObj = {};
+    const rawRow = {};
+    columnFieldMap.forEach((field, colIdx) => {
+      const cellVal = rawCells[colIdx];
+      rowObj[field] = cellVal;
+    });
+    for (let c = 0; c < headerRow.length; c++) {
+      const h = String(headerRow[c] ?? "").trim();
+      if (h) rawRow[h] = rawCells[c] ?? "";
+    }
+    rows.push({
+      rowNumber: rIdx + 1,
+      // 1-indexed spreadsheet row number (row 1 = headers)
+      id: rowObj.id !== void 0 && rowObj.id !== null ? String(rowObj.id).trim() : "",
+      brand: rowObj.brand !== void 0 && rowObj.brand !== null ? String(rowObj.brand).trim() : "",
+      model: rowObj.model !== void 0 && rowObj.model !== null ? String(rowObj.model).trim() : "",
+      variant: rowObj.variant !== void 0 && rowObj.variant !== null && String(rowObj.variant).trim() !== "" ? String(rowObj.variant).trim() : null,
+      category: rowObj.category !== void 0 ? String(rowObj.category).trim() : void 0,
+      serviceName: rowObj.serviceName !== void 0 && rowObj.serviceName !== null ? String(rowObj.serviceName).trim() : "",
+      description: rowObj.description !== void 0 && rowObj.description !== null ? String(rowObj.description).trim() : void 0,
+      price: rowObj.price,
+      priceType: rowObj.priceType !== void 0 ? String(rowObj.priceType).trim() : void 0,
+      status: rowObj.status,
+      estimatedTime: rowObj.estimatedTime !== void 0 && rowObj.estimatedTime !== null ? String(rowObj.estimatedTime).trim() : void 0,
+      deviceType: rowObj.deviceType !== void 0 && rowObj.deviceType !== null ? String(rowObj.deviceType).trim() : void 0,
+      originalPrice: rowObj.originalPrice,
+      rawRow
+    });
+  }
+  if (rows.length === 0) {
+    throw new Error("The uploaded spreadsheet contains headers but zero data rows.");
+  }
+  if (rows.length > IMPORT_MAX_ROWS) {
+    throw new Error(
+      `Spreadsheet contains ${rows.length} rows, exceeding the maximum batch size of ${IMPORT_MAX_ROWS} rows. Please split into smaller files.`
+    );
+  }
+  return {
+    detectedColumns,
+    unexpectedColumns,
+    missingColumns,
+    rows
+  };
+}
+function normText(val) {
+  return String(val || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+function normVariant(val) {
+  const clean = normText(val);
+  return clean === "standard" ? "" : clean;
+}
+function buildExactBusinessKey(brand, model, variant, serviceName) {
+  return `${normText(brand)}|${normText(model)}|${normVariant(variant)}|${normText(serviceName)}`;
+}
+function buildLooseBusinessKey(brand, model, serviceName) {
+  return `${normText(brand)}|${normText(model)}|${normText(serviceName)}`;
+}
+function parseStrictNumericPrice(raw) {
+  if (raw === void 0 || raw === null) {
+    return { ok: true, value: null };
+  }
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw)) return { ok: false, message: "Price must be a finite number." };
+    if (raw < 0) return { ok: false, message: "Price cannot be negative." };
+    if (raw > 1e7) return { ok: false, message: "Price exceeds maximum allowed NPR limit (10,000,000)." };
+    return { ok: true, value: Math.round(raw * 100) / 100 };
+  }
+  const str = String(raw).trim();
+  if (str === "") {
+    return { ok: true, value: null };
+  }
+  if (FORMULA_PREFIX_REGEX.test(str) && !/^-\d/.test(str)) {
+    return { ok: false, message: "Formulas or leading operators are not permitted in numeric price cells." };
+  }
+  if (str.startsWith("-")) {
+    return { ok: false, message: "Price cannot be negative." };
+  }
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(str)) {
+    return { ok: false, message: `Invalid numeric price "${str}". Enter a non-negative number in NPR (e.g. 7500 or 7500.50).` };
+  }
+  const parsed = Number(str.replace(/,/g, ""));
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return { ok: false, message: `Invalid numeric price "${str}".` };
+  }
+  if (parsed > 1e7) {
+    return { ok: false, message: "Price exceeds maximum allowed NPR limit (10,000,000)." };
+  }
+  return { ok: true, value: Math.round(parsed * 100) / 100 };
+}
+function parsePriceTypeValue(raw) {
+  if (raw === void 0 || raw === null || String(raw).trim() === "") {
+    return { ok: true, value: null };
+  }
+  const normalized = String(raw).trim().toUpperCase().replace(/[\s-]+/g, "_");
+  const aliasMap = {
+    FIXED: "FIXED",
+    FIXED_PRICE: "FIXED",
+    STARTING_FROM: "STARTING_FROM",
+    ON_INSPECTION: "ON_INSPECTION",
+    PRICE_ON_INSPECTION: "ON_INSPECTION",
+    CONTACT_FOR_PRICE: "CONTACT_FOR_PRICE",
+    QUOTE_ON_REQUEST: "CONTACT_FOR_PRICE"
+  };
+  const resolved = aliasMap[normalized];
+  if (!resolved) {
+    return {
+      ok: false,
+      message: `Unsupported price_type "${String(raw).trim()}". Supported values: FIXED, STARTING_FROM, ON_INSPECTION, CONTACT_FOR_PRICE.`
+    };
+  }
+  return { ok: true, value: resolved };
+}
+function parseStatusValue(raw) {
+  if (raw === void 0 || raw === null || String(raw).trim() === "") {
+    return { ok: true, value: null };
+  }
+  if (typeof raw === "boolean") {
+    return { ok: true, value: raw ? "ACTIVE" : "INACTIVE" };
+  }
+  const normalized = String(raw).trim().toUpperCase();
+  if (["ACTIVE", "TRUE", "YES", "1", "ENABLED"].includes(normalized)) {
+    return { ok: true, value: "ACTIVE" };
+  }
+  if (["INACTIVE", "FALSE", "NO", "0", "DISABLED"].includes(normalized)) {
+    return { ok: true, value: "INACTIVE" };
+  }
+  return {
+    ok: false,
+    message: `Unsupported active/status value "${String(raw).trim()}". Use ACTIVE/INACTIVE or TRUE/FALSE.`
+  };
+}
+function parseDeviceTypeValue(raw) {
+  if (raw === void 0 || raw === null || String(raw).trim() === "") {
+    return { ok: true, value: null };
+  }
+  const cleaned = String(raw).trim();
+  const matched = ALLOWED_DEVICE_TYPES.find((t) => t.toLowerCase() === cleaned.toLowerCase());
+  if (!matched) {
+    return {
+      ok: false,
+      message: `Unsupported device_type "${cleaned}". Allowed: ${ALLOWED_DEVICE_TYPES.join(", ")}.`
+    };
+  }
+  return { ok: true, value: matched };
+}
+async function loadAllRepairPricesSnapshot(overlay) {
+  const { data: rawPrices, error } = await supabaseAdmin.from("RepairPrice").select("*").order("brand", { ascending: true }).order("model", { ascending: true });
+  if (error) {
+    throw new Error(`Failed to load repair price catalog: ${error.message}`);
+  }
+  const existingMap = /* @__PURE__ */ new Map();
+  const deletedIds = overlay?.deletedPriceIds || /* @__PURE__ */ new Set();
+  (rawPrices || []).forEach((p) => {
+    if (!deletedIds.has(p.id)) {
+      existingMap.set(p.id, p);
+    }
+  });
+  if (overlay?.inMemoryPricesOverlay) {
+    overlay.inMemoryPricesOverlay.forEach((val, id) => {
+      if (!deletedIds.has(id)) {
+        existingMap.set(id, { ...existingMap.get(id) || {}, ...val });
+      }
+    });
+  }
+  return Array.from(existingMap.values()).map((item) => parseServiceItem(item, false));
+}
+function evaluateImportRows(rawInputs, existingRecords, mode) {
+  const byId = /* @__PURE__ */ new Map();
+  const byExactKey = /* @__PURE__ */ new Map();
+  const byLooseKey = /* @__PURE__ */ new Map();
+  for (const rec of existingRecords) {
+    if (!rec || !rec.id) continue;
+    byId.set(String(rec.id), rec);
+    const exactKey = buildExactBusinessKey(rec.brand, rec.model, rec.variant, rec.serviceName || rec.problem);
+    const exactArr = byExactKey.get(exactKey) || [];
+    exactArr.push(rec);
+    byExactKey.set(exactKey, exactArr);
+    const looseKey = buildLooseBusinessKey(rec.brand, rec.model, rec.serviceName || rec.problem);
+    const looseArr = byLooseKey.get(looseKey) || [];
+    looseArr.push(rec);
+    byLooseKey.set(looseKey, looseArr);
+  }
+  const seenFileIds = /* @__PURE__ */ new Map();
+  const seenFileBusinessKeys = /* @__PURE__ */ new Map();
+  const evaluatedRows = [];
+  for (const input of rawInputs) {
+    const errors = [];
+    const providedFields = [];
+    const idVal = input.id ? String(input.id).trim() : "";
+    const brandVal = String(input.brand || "").trim();
+    const modelVal = String(input.model || "").trim();
+    const variantVal = input.variant !== void 0 && input.variant !== null && String(input.variant).trim() !== "" ? String(input.variant).trim() : null;
+    const hasCategoryProvided = input.category !== void 0 && String(input.category).trim() !== "";
+    const categoryVal = hasCategoryProvided ? String(input.category).trim() : "";
+    const serviceNameVal = String(input.serviceName || "").trim();
+    const hasDescriptionProvided = input.description !== void 0;
+    const descriptionVal = hasDescriptionProvided && String(input.description || "").trim() !== "" ? String(input.description).trim() : null;
+    const hasEstimatedTimeProvided = input.estimatedTime !== void 0 && String(input.estimatedTime || "").trim() !== "";
+    const estimatedTimeVal = hasEstimatedTimeProvided ? String(input.estimatedTime).trim() : null;
+    if (idVal) providedFields.push("id");
+    if (brandVal) providedFields.push("brand");
+    if (modelVal) providedFields.push("model");
+    if (input.variant !== void 0) providedFields.push("variant");
+    if (hasCategoryProvided) providedFields.push("category");
+    if (serviceNameVal) providedFields.push("serviceName");
+    if (hasDescriptionProvided) providedFields.push("description");
+    if (hasEstimatedTimeProvided) providedFields.push("estimatedTime");
+    let idMatchedRecord = null;
+    if (idVal) {
+      idMatchedRecord = byId.get(idVal) || null;
+      if (!idMatchedRecord) {
+        errors.push({ field: "service_id", message: `No existing service found for Service ID "${idVal}".` });
+      }
+    }
+    const effectiveBrand = brandVal || (mode === "UPDATE_ONLY" && idMatchedRecord ? String(idMatchedRecord.brand || "") : "");
+    const effectiveModel = modelVal || (mode === "UPDATE_ONLY" && idMatchedRecord ? String(idMatchedRecord.model || "") : "");
+    const effectiveServiceName = serviceNameVal || (mode === "UPDATE_ONLY" && idMatchedRecord ? String(idMatchedRecord.serviceName || idMatchedRecord.problem || "") : "");
+    if (!effectiveBrand) {
+      errors.push({ field: "brand_name", message: "Brand name is required." });
+    } else if (effectiveBrand.length > 100) {
+      errors.push({ field: "brand_name", message: "Brand name must be 100 characters or fewer." });
+    }
+    if (!effectiveModel) {
+      errors.push({ field: "model_name", message: "Model name is required." });
+    } else if (effectiveModel.length > 120) {
+      errors.push({ field: "model_name", message: "Model name must be 120 characters or fewer." });
+    }
+    if (!effectiveServiceName) {
+      errors.push({ field: "service_name", message: "Service name is required." });
+    } else if (effectiveServiceName.length > 200) {
+      errors.push({ field: "service_name", message: "Service name must be 200 characters or fewer." });
+    }
+    if (variantVal && variantVal.length > 80) {
+      errors.push({ field: "variant", message: "Variant must be 80 characters or fewer." });
+    }
+    const priceTypeRes = parsePriceTypeValue(input.priceType);
+    if ("message" in priceTypeRes) {
+      errors.push({ field: "price_type", message: priceTypeRes.message });
+    } else if (priceTypeRes.value !== null) {
+      providedFields.push("priceType");
+    }
+    const statusRes = parseStatusValue(input.status);
+    if ("message" in statusRes) {
+      errors.push({ field: "is_active", message: statusRes.message });
+    } else if (statusRes.value !== null) {
+      providedFields.push("status");
+    }
+    const deviceTypeRes = parseDeviceTypeValue(input.deviceType);
+    if ("message" in deviceTypeRes) {
+      errors.push({ field: "device_type", message: deviceTypeRes.message });
+    } else if (deviceTypeRes.value !== null) {
+      providedFields.push("deviceType");
+    }
+    const priceRes = parseStrictNumericPrice(input.price);
+    if ("message" in priceRes) {
+      errors.push({ field: "price", message: priceRes.message });
+    } else if (priceRes.value !== null) {
+      providedFields.push("price");
+    }
+    const originalPriceRes = parseStrictNumericPrice(input.originalPrice);
+    if ("message" in originalPriceRes) {
+      errors.push({ field: "original_price", message: originalPriceRes.message });
+    } else if (originalPriceRes.value !== null) {
+      providedFields.push("originalPrice");
+    }
+    const tentativePriceType = priceTypeRes.ok && priceTypeRes.value || idMatchedRecord?.priceType || "FIXED";
+    const priceRequired = tentativePriceType === "FIXED" || tentativePriceType === "STARTING_FROM";
+    if (priceRes.ok && priceRequired && priceRes.value === null) {
+      errors.push({ field: "price", message: "Price (NPR) is required for FIXED and STARTING_FROM services." });
+    }
+    let matchedRecord = idMatchedRecord;
+    let isAmbiguous = false;
+    let ambiguousReason = null;
+    let ambiguousField = null;
+    if (idVal && idMatchedRecord) {
+      if (brandVal && normText(brandVal) !== normText(idMatchedRecord.brand)) {
+        isAmbiguous = true;
+        ambiguousField = "brand_name";
+        ambiguousReason = `Service ID "${idVal}" belongs to brand "${idMatchedRecord.brand}", not "${brandVal}".`;
+      } else if (modelVal && normText(modelVal) !== normText(idMatchedRecord.model)) {
+        isAmbiguous = true;
+        ambiguousField = "model_name";
+        ambiguousReason = `Service ID "${idVal}" belongs to model "${idMatchedRecord.model}", not "${modelVal}".`;
+      }
+    } else if (!idVal && effectiveBrand && effectiveModel && effectiveServiceName) {
+      const exactKey = buildExactBusinessKey(effectiveBrand, effectiveModel, variantVal, effectiveServiceName);
+      const exactMatches = byExactKey.get(exactKey) || [];
+      if (exactMatches.length > 1) {
+        isAmbiguous = true;
+        ambiguousField = "service_name";
+        ambiguousReason = `Ambiguous match: ${exactMatches.length} existing records share Brand "${effectiveBrand}", Model "${effectiveModel}", and Service "${effectiveServiceName}". Include Service ID to update safely.`;
+      } else if (exactMatches.length === 1) {
+        matchedRecord = exactMatches[0];
+      } else if (!variantVal) {
+        const looseKey = buildLooseBusinessKey(effectiveBrand, effectiveModel, effectiveServiceName);
+        const looseMatches = byLooseKey.get(looseKey) || [];
+        if (looseMatches.length > 1) {
+          isAmbiguous = true;
+          ambiguousField = "variant";
+          ambiguousReason = `Ambiguous match: ${looseMatches.length} variants exist for "${effectiveBrand} ${effectiveModel} - ${effectiveServiceName}". Specify Variant or Service ID.`;
+        } else if (looseMatches.length === 1) {
+          matchedRecord = looseMatches[0];
+        }
+      }
+    }
+    if (isAmbiguous && ambiguousReason) {
+      errors.push({ field: ambiguousField || "service_name", message: ambiguousReason });
+    }
+    const willPotentiallyCreate = !matchedRecord && mode !== "UPDATE_ONLY";
+    if (willPotentiallyCreate && !hasCategoryProvided) {
+      errors.push({ field: "category", message: "Category is required when adding new services." });
+    } else if (hasCategoryProvided && categoryVal.length > 100) {
+      errors.push({ field: "category", message: "Category must be 100 characters or fewer." });
+    }
+    let duplicateOfRow = null;
+    if (idVal) {
+      if (seenFileIds.has(idVal)) {
+        duplicateOfRow = seenFileIds.get(idVal);
+      } else {
+        seenFileIds.set(idVal, input.rowNumber);
+      }
+    }
+    if (effectiveBrand && effectiveModel && effectiveServiceName) {
+      const effectiveVariantForKey = variantVal ?? (matchedRecord?.variant ?? null);
+      const fileBizKey = buildExactBusinessKey(effectiveBrand, effectiveModel, effectiveVariantForKey, effectiveServiceName);
+      if (seenFileBusinessKeys.has(fileBizKey)) {
+        duplicateOfRow = duplicateOfRow ?? seenFileBusinessKeys.get(fileBizKey);
+      } else {
+        seenFileBusinessKeys.set(fileBizKey, input.rowNumber);
+      }
+    }
+    const resolvedCategory = hasCategoryProvided ? categoryVal : matchedRecord?.category ? String(matchedRecord.category) : "General";
+    const resolvedPriceType = priceTypeRes.ok && priceTypeRes.value || matchedRecord?.priceType || "FIXED";
+    const resolvedPrice = priceRes.ok && priceRes.value !== null ? priceRes.value : resolvedPriceType === "ON_INSPECTION" || resolvedPriceType === "CONTACT_FOR_PRICE" ? 0 : matchedRecord ? Number(matchedRecord.price ?? 0) : 0;
+    const resolvedStatus = statusRes.ok && statusRes.value || matchedRecord?.status || "ACTIVE";
+    const resolvedDescription = hasDescriptionProvided ? descriptionVal : matchedRecord ? matchedRecord.description || null : null;
+    const resolvedEstimatedTime = hasEstimatedTimeProvided ? estimatedTimeVal : matchedRecord ? matchedRecord.estimatedTime || "1-2 Hours" : "1-2 Hours";
+    const resolvedDeviceType = deviceTypeRes.ok && deviceTypeRes.value || matchedRecord?.deviceType || null;
+    const resolvedOriginalPrice = originalPriceRes.ok && originalPriceRes.value !== null ? originalPriceRes.value : matchedRecord?.originalPrice ?? null;
+    const resolvedVariant = input.variant !== void 0 ? variantVal : matchedRecord?.variant ?? null;
+    if (errors.length > 0) {
+      evaluatedRows.push({
+        rowNumber: input.rowNumber,
+        action: "INVALID",
+        isValid: false,
+        targetId: matchedRecord?.id || null,
+        brand: effectiveBrand,
+        model: effectiveModel,
+        variant: resolvedVariant,
+        category: resolvedCategory,
+        serviceName: effectiveServiceName,
+        description: resolvedDescription,
+        price: resolvedPrice,
+        priceType: resolvedPriceType,
+        status: resolvedStatus,
+        estimatedTime: resolvedEstimatedTime,
+        deviceType: resolvedDeviceType,
+        originalPrice: resolvedOriginalPrice,
+        existingPrice: matchedRecord ? Number(matchedRecord.price ?? 0) : null,
+        newPrice: priceRes.ok ? resolvedPrice : null,
+        priceChanged: false,
+        priceDelta: null,
+        existingStatus: matchedRecord?.status || null,
+        existingPriceType: matchedRecord?.priceType || null,
+        changedFields: [],
+        invalidField: errors[0].field,
+        reason: errors.map((e) => e.message).join(" "),
+        errors,
+        providedFields
+      });
+      continue;
+    }
+    if (duplicateOfRow !== null) {
+      const reasonMsg = `Duplicate row in uploaded spreadsheet (already appears at row ${duplicateOfRow}).`;
+      evaluatedRows.push({
+        rowNumber: input.rowNumber,
+        action: "DUPLICATE",
+        isValid: false,
+        targetId: matchedRecord?.id || null,
+        brand: effectiveBrand,
+        model: effectiveModel,
+        variant: resolvedVariant,
+        category: resolvedCategory,
+        serviceName: effectiveServiceName,
+        description: resolvedDescription,
+        price: resolvedPrice,
+        priceType: resolvedPriceType,
+        status: resolvedStatus,
+        estimatedTime: resolvedEstimatedTime,
+        deviceType: resolvedDeviceType,
+        originalPrice: resolvedOriginalPrice,
+        existingPrice: matchedRecord ? Number(matchedRecord.price ?? 0) : null,
+        newPrice: resolvedPrice,
+        priceChanged: false,
+        priceDelta: null,
+        existingStatus: matchedRecord?.status || null,
+        existingPriceType: matchedRecord?.priceType || null,
+        changedFields: [],
+        invalidField: "service_name",
+        reason: reasonMsg,
+        errors: [{ field: "service_name", message: reasonMsg }],
+        providedFields
+      });
+      continue;
+    }
+    if (matchedRecord) {
+      const existingPrice = Number(matchedRecord.price ?? 0);
+      if (mode === "ADD_ONLY") {
+        evaluatedRows.push({
+          rowNumber: input.rowNumber,
+          action: "SKIP",
+          isValid: true,
+          targetId: matchedRecord.id,
+          brand: matchedRecord.brand,
+          model: matchedRecord.model,
+          variant: matchedRecord.variant || null,
+          category: matchedRecord.category,
+          serviceName: matchedRecord.serviceName || matchedRecord.problem,
+          description: matchedRecord.description || null,
+          price: existingPrice,
+          priceType: matchedRecord.priceType || "FIXED",
+          status: matchedRecord.status || "ACTIVE",
+          estimatedTime: matchedRecord.estimatedTime || null,
+          deviceType: matchedRecord.deviceType || null,
+          originalPrice: matchedRecord.originalPrice ?? null,
+          existingPrice,
+          newPrice: resolvedPrice,
+          priceChanged: false,
+          priceDelta: null,
+          existingStatus: matchedRecord.status || "ACTIVE",
+          existingPriceType: matchedRecord.priceType || "FIXED",
+          changedFields: [],
+          invalidField: null,
+          reason: "Skipped existing record (Add New Records Only mode preserves existing prices).",
+          errors: [],
+          providedFields
+        });
+        continue;
+      }
+      const changedFields = [];
+      if (Math.abs(existingPrice - resolvedPrice) > 1e-4) {
+        changedFields.push("price");
+      }
+      if ((matchedRecord.priceType || "FIXED") !== resolvedPriceType) {
+        changedFields.push("priceType");
+      }
+      if ((matchedRecord.status || "ACTIVE") !== resolvedStatus) {
+        changedFields.push("status");
+      }
+      if (hasCategoryProvided && (matchedRecord.category || "") !== resolvedCategory) {
+        changedFields.push("category");
+      }
+      if (hasDescriptionProvided && (matchedRecord.description || null) !== resolvedDescription) {
+        changedFields.push("description");
+      }
+      if (hasEstimatedTimeProvided && (matchedRecord.estimatedTime || null) !== resolvedEstimatedTime) {
+        changedFields.push("estimatedTime");
+      }
+      if (input.variant !== void 0 && (matchedRecord.variant || null) !== resolvedVariant) {
+        changedFields.push("variant");
+      }
+      if ("value" in deviceTypeRes && deviceTypeRes.value !== null && (matchedRecord.deviceType || null) !== resolvedDeviceType) {
+        changedFields.push("deviceType");
+      }
+      if ("value" in originalPriceRes && originalPriceRes.value !== null && (matchedRecord.originalPrice ?? null) !== resolvedOriginalPrice) {
+        changedFields.push("originalPrice");
+      }
+      if (serviceNameVal && (matchedRecord.serviceName || "") !== effectiveServiceName) {
+        changedFields.push("serviceName");
+      }
+      const priceChanged = changedFields.includes("price");
+      const priceDelta = priceChanged ? Math.round((resolvedPrice - existingPrice) * 100) / 100 : 0;
+      if (changedFields.length === 0) {
+        evaluatedRows.push({
+          rowNumber: input.rowNumber,
+          action: "UNCHANGED",
+          isValid: true,
+          targetId: matchedRecord.id,
+          brand: matchedRecord.brand,
+          model: matchedRecord.model,
+          variant: resolvedVariant,
+          category: resolvedCategory,
+          serviceName: effectiveServiceName,
+          description: resolvedDescription,
+          price: existingPrice,
+          priceType: resolvedPriceType,
+          status: resolvedStatus,
+          estimatedTime: resolvedEstimatedTime,
+          deviceType: resolvedDeviceType,
+          originalPrice: resolvedOriginalPrice,
+          existingPrice,
+          newPrice: resolvedPrice,
+          priceChanged: false,
+          priceDelta: 0,
+          existingStatus: matchedRecord.status || "ACTIVE",
+          existingPriceType: matchedRecord.priceType || "FIXED",
+          changedFields: [],
+          invalidField: null,
+          reason: "No changes detected compared to existing record.",
+          errors: [],
+          providedFields
+        });
+        continue;
+      }
+      evaluatedRows.push({
+        rowNumber: input.rowNumber,
+        action: "UPDATE",
+        isValid: true,
+        targetId: matchedRecord.id,
+        brand: matchedRecord.brand,
+        model: matchedRecord.model,
+        variant: resolvedVariant,
+        category: resolvedCategory,
+        serviceName: effectiveServiceName,
+        description: resolvedDescription,
+        price: resolvedPrice,
+        priceType: resolvedPriceType,
+        status: resolvedStatus,
+        estimatedTime: resolvedEstimatedTime,
+        deviceType: resolvedDeviceType,
+        originalPrice: resolvedOriginalPrice,
+        existingPrice,
+        newPrice: resolvedPrice,
+        priceChanged,
+        priceDelta,
+        existingStatus: matchedRecord.status || "ACTIVE",
+        existingPriceType: matchedRecord.priceType || "FIXED",
+        changedFields,
+        invalidField: null,
+        reason: null,
+        errors: [],
+        providedFields
+      });
+      continue;
+    }
+    if (mode === "UPDATE_ONLY") {
+      evaluatedRows.push({
+        rowNumber: input.rowNumber,
+        action: "SKIP",
+        isValid: true,
+        targetId: null,
+        brand: effectiveBrand,
+        model: effectiveModel,
+        variant: resolvedVariant,
+        category: resolvedCategory,
+        serviceName: effectiveServiceName,
+        description: resolvedDescription,
+        price: resolvedPrice,
+        priceType: resolvedPriceType,
+        status: resolvedStatus,
+        estimatedTime: resolvedEstimatedTime,
+        deviceType: resolvedDeviceType,
+        originalPrice: resolvedOriginalPrice,
+        existingPrice: null,
+        newPrice: resolvedPrice,
+        priceChanged: false,
+        priceDelta: null,
+        existingStatus: null,
+        existingPriceType: null,
+        changedFields: [],
+        invalidField: null,
+        reason: "Skipped new record (Update Existing Records Only mode does not create new entries).",
+        errors: [],
+        providedFields
+      });
+      continue;
+    }
+    evaluatedRows.push({
+      rowNumber: input.rowNumber,
+      action: "CREATE",
+      isValid: true,
+      targetId: null,
+      brand: effectiveBrand,
+      model: effectiveModel,
+      variant: resolvedVariant,
+      category: resolvedCategory,
+      serviceName: effectiveServiceName,
+      description: resolvedDescription,
+      price: resolvedPrice,
+      priceType: resolvedPriceType,
+      status: resolvedStatus,
+      estimatedTime: resolvedEstimatedTime,
+      deviceType: resolvedDeviceType,
+      originalPrice: resolvedOriginalPrice,
+      existingPrice: null,
+      newPrice: resolvedPrice,
+      priceChanged: false,
+      priceDelta: null,
+      existingStatus: null,
+      existingPriceType: null,
+      changedFields: ["create"],
+      invalidField: null,
+      reason: null,
+      errors: [],
+      providedFields
+    });
+  }
+  const newCount = evaluatedRows.filter((r) => r.action === "CREATE").length;
+  const updateCount = evaluatedRows.filter((r) => r.action === "UPDATE").length;
+  const priceChangedCount = evaluatedRows.filter((r) => r.action === "UPDATE" && r.priceChanged).length;
+  const unchangedCount = evaluatedRows.filter((r) => r.action === "UNCHANGED").length;
+  const skippedCount = evaluatedRows.filter((r) => r.action === "SKIP").length;
+  const duplicateCount = evaluatedRows.filter((r) => r.action === "DUPLICATE").length;
+  const invalidCount = evaluatedRows.filter((r) => r.action === "INVALID").length;
+  const validRows = evaluatedRows.filter((r) => r.isValid).length;
+  return {
+    summary: {
+      totalRows: evaluatedRows.length,
+      validRows,
+      newCount,
+      updateCount,
+      priceChangedCount,
+      unchangedCount,
+      skippedCount,
+      duplicateCount,
+      invalidCount,
+      actionableCount: newCount + updateCount
+    },
+    rows: evaluatedRows
+  };
+}
+async function executeRepairPriceImport(params) {
+  cleanupExpiredSubmissions();
+  const { mode, submissionId, fileName, fileSize, rows, userId, overlay } = params;
+  const lockKey = `${userId || "anon"}:${submissionId}`;
+  const existingCompleted = completedSubmissions.get(lockKey);
+  if (existingCompleted) {
+    return {
+      ...existingCompleted.result,
+      deduplicated: true
+    };
+  }
+  if (activeSubmissions.has(lockKey)) {
+    const err = new Error("This import batch is already being processed. Please wait for completion.");
+    err.status = 409;
+    throw err;
+  }
+  if (!Array.isArray(rows) || rows.length === 0) {
+    const err = new Error("No rows provided for import.");
+    err.status = 400;
+    throw err;
+  }
+  if (rows.length > IMPORT_MAX_ROWS) {
+    const err = new Error(`Batch exceeds maximum ${IMPORT_MAX_ROWS} rows.`);
+    err.status = 400;
+    throw err;
+  }
+  activeSubmissions.add(lockKey);
+  try {
+    const snapshot = await loadAllRepairPricesSnapshot(overlay);
+    const snapshotById = new Map(snapshot.map((r) => [String(r.id), r]));
+    const evaluated = evaluateImportRows(rows, snapshot, mode);
+    const toCreateRows = evaluated.rows.filter((r) => r.action === "CREATE");
+    const toUpdateRows = evaluated.rows.filter((r) => r.action === "UPDATE" && r.targetId);
+    const failedRows = evaluated.rows.filter((r) => r.action === "INVALID" || r.action === "DUPLICATE");
+    const skippedCount = evaluated.summary.skippedCount;
+    const unchangedCount = evaluated.summary.unchangedCount;
+    if (toCreateRows.length === 0 && toUpdateRows.length === 0) {
+      const result = {
+        status: failedRows.length > 0 ? "FAILED" : "COMPLETE_SUCCESS",
+        mode,
+        submissionId,
+        fileName,
+        fileSize,
+        totalRows: evaluated.summary.totalRows,
+        createdCount: 0,
+        updatedCount: 0,
+        skippedCount,
+        unchangedCount,
+        failedCount: failedRows.length,
+        message: failedRows.length > 0 ? `Import aborted: ${failedRows.length} row(s) failed validation and 0 valid changes were found.` : "No changes to apply: all valid rows matched existing unchanged or skipped records.",
+        createdIds: [],
+        updatedIds: [],
+        errors: failedRows.map((r) => ({
+          rowNumber: r.rowNumber,
+          brand: r.brand,
+          model: r.model,
+          serviceName: r.serviceName,
+          invalidField: r.invalidField,
+          reason: r.reason || "Validation failed."
+        })),
+        completedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      return result;
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const createdRecords = [];
+    const updatedRecords = [];
+    const rollbackOriginalSnapshots = [];
+    try {
+      for (let i = 0; i < toCreateRows.length; i += IMPORT_BATCH_CHUNK_SIZE) {
+        const chunk = toCreateRows.slice(i, i + IMPORT_BATCH_CHUNK_SIZE).map((r) => {
+          const serializedNotes = serializeServiceNotes(null, {
+            originalPrice: r.originalPrice,
+            deviceType: r.deviceType
+          });
+          return {
+            id: uuidv414(),
+            brand: r.brand.trim(),
+            model: r.model.trim(),
+            variant: r.variant || null,
+            category: r.category.trim(),
+            problem: r.serviceName.trim(),
+            serviceName: r.serviceName.trim(),
+            description: r.description || null,
+            price: r.price,
+            priceType: r.priceType,
+            status: r.status,
+            notes: serializedNotes,
+            estimatedTime: r.estimatedTime || "1-2 Hours",
+            createdBy: userId || null,
+            createdAt: nowIso,
+            updatedAt: nowIso
+          };
+        });
+        const { data: insertedChunk, error: insertErr } = await supabaseAdmin.from("RepairPrice").insert(chunk).select("*");
+        if (insertErr) {
+          throw new Error(`Database batch insert failed: ${insertErr.message}`);
+        }
+        (insertedChunk || chunk).forEach((rec) => createdRecords.push(rec));
+      }
+      if (toUpdateRows.length > 0) {
+        const targetIds = toUpdateRows.map((r) => r.targetId);
+        const { data: rawExistingRows, error: rawFetchErr } = await supabaseAdmin.from("RepairPrice").select("*").in("id", targetIds);
+        if (rawFetchErr) {
+          throw new Error(`Failed to fetch existing records for batch update: ${rawFetchErr.message}`);
+        }
+        const rawById = new Map((rawExistingRows || []).map((rec) => [String(rec.id), rec]));
+        for (let i = 0; i < toUpdateRows.length; i += IMPORT_BATCH_CHUNK_SIZE) {
+          const slice = toUpdateRows.slice(i, i + IMPORT_BATCH_CHUNK_SIZE);
+          const batchRollbackSnapshots = [];
+          const upsertPayload = slice.map((r) => {
+            const rawFromDb = rawById.get(r.targetId);
+            const rawPrev = rawFromDb || snapshotById.get(r.targetId) || {};
+            if (rawFromDb) {
+              batchRollbackSnapshots.push({
+                id: rawFromDb.id,
+                brand: rawFromDb.brand,
+                model: rawFromDb.model,
+                variant: rawFromDb.variant ?? null,
+                category: rawFromDb.category,
+                problem: rawFromDb.problem,
+                serviceName: rawFromDb.serviceName,
+                description: rawFromDb.description ?? null,
+                price: rawFromDb.price,
+                priceType: rawFromDb.priceType,
+                status: rawFromDb.status,
+                notes: rawFromDb.notes ?? null,
+                estimatedTime: rawFromDb.estimatedTime ?? null,
+                createdBy: rawFromDb.createdBy ?? null,
+                updatedBy: rawFromDb.updatedBy ?? null,
+                createdAt: rawFromDb.createdAt,
+                updatedAt: rawFromDb.updatedAt
+              });
+            }
+            const parsedPrev = parseServiceItem(rawPrev, false);
+            const mergedNotes = serializeServiceNotes(rawPrev.notes, {
+              originalPrice: r.originalPrice ?? parsedPrev.originalPrice ?? null,
+              rating: parsedPrev.rating ?? null,
+              ratingCount: parsedPrev.ratingCount ?? null,
+              deviceType: r.deviceType ?? parsedPrev.deviceType ?? null,
+              icon: parsedPrev.icon ?? null
+            });
+            return {
+              id: r.targetId,
+              brand: rawPrev.brand || r.brand,
+              model: rawPrev.model || r.model,
+              variant: r.variant !== void 0 ? r.variant : rawPrev.variant ?? null,
+              category: r.category || rawPrev.category,
+              problem: rawPrev.problem || r.serviceName,
+              serviceName: r.serviceName || rawPrev.serviceName,
+              description: r.description !== void 0 ? r.description : rawPrev.description ?? null,
+              price: r.price,
+              priceType: r.priceType,
+              status: r.status,
+              notes: mergedNotes,
+              estimatedTime: r.estimatedTime || rawPrev.estimatedTime || "1-2 Hours",
+              createdBy: rawPrev.createdBy ?? null,
+              updatedBy: userId || rawPrev.updatedBy || null,
+              createdAt: rawPrev.createdAt || nowIso,
+              updatedAt: nowIso
+            };
+          });
+          rollbackOriginalSnapshots.push(...batchRollbackSnapshots);
+          const { data: upsertedChunk, error: upsertErr } = await supabaseAdmin.from("RepairPrice").upsert(upsertPayload, { onConflict: "id" }).select("*");
+          if (upsertErr) {
+            throw new Error(`Database batch update failed: ${upsertErr.message}`);
+          }
+          (upsertedChunk || upsertPayload).forEach((rec) => updatedRecords.push(rec));
+        }
+      }
+    } catch (batchErr) {
+      try {
+        if (createdRecords.length > 0) {
+          const createdIdsToRollback = createdRecords.map((c) => c.id);
+          await supabaseAdmin.from("RepairPrice").delete().in("id", createdIdsToRollback);
+        }
+      } catch {
+      }
+      try {
+        if (rollbackOriginalSnapshots.length > 0) {
+          for (let i = 0; i < rollbackOriginalSnapshots.length; i += IMPORT_BATCH_CHUNK_SIZE) {
+            const chunk = rollbackOriginalSnapshots.slice(i, i + IMPORT_BATCH_CHUNK_SIZE);
+            await supabaseAdmin.from("RepairPrice").upsert(chunk, { onConflict: "id" });
+          }
+        }
+      } catch {
+      }
+      throw batchErr;
+    }
+    if (overlay) {
+      for (const rec of createdRecords) {
+        overlay.inMemoryPricesOverlay.set(rec.id, rec);
+        overlay.deletedPriceIds.delete(rec.id);
+      }
+      for (const rec of updatedRecords) {
+        overlay.inMemoryPricesOverlay.set(rec.id, rec);
+      }
+      overlay.notifyChanged();
+    }
+    await broadcastServerChange("RepairPrice", "UPDATE", `bulk_import_${submissionId}`, {
+      createdCount: createdRecords.length,
+      updatedCount: updatedRecords.length,
+      mode
+    }).catch(() => {
+    });
+    const status = failedRows.length > 0 ? "PARTIAL_SUCCESS" : "COMPLETE_SUCCESS";
+    const messageParts = [];
+    if (createdRecords.length > 0) messageParts.push(`${createdRecords.length} added`);
+    if (updatedRecords.length > 0) messageParts.push(`${updatedRecords.length} updated`);
+    if (skippedCount + unchangedCount > 0) messageParts.push(`${skippedCount + unchangedCount} skipped/unchanged`);
+    if (failedRows.length > 0) messageParts.push(`${failedRows.length} invalid/duplicate rows excluded`);
+    const finalResult = {
+      status,
+      mode,
+      submissionId,
+      fileName,
+      fileSize,
+      totalRows: evaluated.summary.totalRows,
+      createdCount: createdRecords.length,
+      updatedCount: updatedRecords.length,
+      skippedCount,
+      unchangedCount,
+      failedCount: failedRows.length,
+      message: status === "COMPLETE_SUCCESS" ? `Import completed successfully (${messageParts.join(", ")}).` : `Import partially completed (${messageParts.join(", ")}).`,
+      createdIds: createdRecords.map((r) => r.id),
+      updatedIds: updatedRecords.map((r) => r.id),
+      errors: failedRows.map((r) => ({
+        rowNumber: r.rowNumber,
+        brand: r.brand,
+        model: r.model,
+        serviceName: r.serviceName,
+        invalidField: r.invalidField,
+        reason: r.reason || "Validation failed."
+      })),
+      completedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    completedSubmissions.set(lockKey, {
+      result: finalResult,
+      expiresAt: Date.now() + 10 * 60 * 1e3
+    });
+    return finalResult;
+  } finally {
+    activeSubmissions.delete(lockKey);
+  }
+}
+function formatExportTimestamp(iso) {
+  if (!iso) return "";
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toISOString().replace("T", " ").slice(0, 16);
+  } catch {
+    return "";
+  }
+}
+function buildExportFile(records, format) {
+  const dateStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const headers = [
+    "Service ID",
+    "Brand",
+    "Model",
+    "Variant",
+    "Category",
+    "Service Name",
+    "Description",
+    "Price (NPR)",
+    "Price Type",
+    "Status",
+    "Estimated Time",
+    "Device Type",
+    "Original Price (NPR)",
+    "Created At",
+    "Updated At"
+  ];
+  const rows = records.map((r) => [
+    r.id || "",
+    r.brand || "",
+    r.model || "",
+    r.variant || "",
+    r.category || "",
+    r.serviceName || r.problem || "",
+    r.description || "",
+    typeof r.price === "number" && Number.isFinite(r.price) ? r.price : Number(r.price) || 0,
+    r.priceType || "FIXED",
+    r.status || "ACTIVE",
+    r.estimatedTime || "",
+    r.deviceType || "Smartphone",
+    r.originalPrice !== null && r.originalPrice !== void 0 && Number.isFinite(Number(r.originalPrice)) ? Number(r.originalPrice) : "",
+    formatExportTimestamp(r.createdAt),
+    formatExportTimestamp(r.updatedAt)
+  ]);
+  if (format === "csv") {
+    return {
+      buffer: buildCsvBuffer(headers, rows),
+      filename: `MTS_LAB_Service_Prices_${dateStr}.csv`,
+      contentType: "text/csv; charset=utf-8"
+    };
+  }
+  return {
+    buffer: buildExcelBufferFromArrays([
+      {
+        name: "Service_Prices",
+        headers,
+        rows,
+        colWidths: [38, 14, 22, 14, 18, 38, 36, 14, 20, 12, 16, 14, 18, 18, 18]
+      }
+    ]),
+    filename: `MTS_LAB_Service_Prices_${dateStr}.xlsx`,
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  };
+}
+function buildTemplateFile(type, format) {
+  const instructionHeaders = ["Column Name", "Requirement", "Supported Values / Format", "Example"];
+  const instructionRows = [
+    ["service_id", "Optional (Required only for ID-matched updates)", "UUID from Export file; leave blank for new records", "a4d86421-396a-4d31-9519-6091d645ecf3"],
+    ["brand_name", "Required", "Smartphone / device brand name", "Apple, Samsung, Xiaomi"],
+    ["model_name", "Required", "Device model name", "iPhone 13 Pro Max, Galaxy S21 Ultra"],
+    ["variant", "Optional", "Model variant if applicable (leave blank if standard)", "5G, Global"],
+    ["category", "Required for new records", "Service category (Display, Battery, Camera, Charging, Back Glass, etc.)", "Display"],
+    ["service_name", "Required", "Repair service or problem title", "Display Replacement"],
+    ["description", "Optional", "Technical details shown to customers/staff", "Original OLED panel replacement with calibration"],
+    ["price", "Required (for FIXED / STARTING_FROM)", "Non-negative number in NPR (no currency text)", 7500],
+    ["price_type", "Optional (default: FIXED)", "FIXED, STARTING_FROM, ON_INSPECTION, CONTACT_FOR_PRICE", "FIXED"],
+    ["is_active", "Optional (default: TRUE)", "TRUE, FALSE, ACTIVE, INACTIVE", "TRUE"],
+    ["estimated_time", "Optional (default: 1-2 Hours)", "Estimated repair turnaround time", "1-2 Hours"],
+    ["device_type", "Optional (default: Smartphone)", "Smartphone, Tablet, iPad, Laptop, Smart TV", "Smartphone"],
+    ["original_price", "Optional", "Non-negative strikethrough MRP price in NPR", 9e3]
+  ];
+  let sheetName = "Service_Prices_Import";
+  let baseName = "MTS_LAB_Complete_Service_Prices_Template";
+  let headers = [];
+  let rows = [];
+  if (type === "price-update") {
+    sheetName = "Price_Update_Template";
+    baseName = "MTS_LAB_Price_Update_Template";
+    headers = [
+      "service_id",
+      "brand_name *",
+      "model_name *",
+      "variant",
+      "category",
+      "service_name *",
+      "price *",
+      "price_type",
+      "is_active"
+    ];
+    rows = [
+      ["", "Apple", "iPhone 13 Pro Max", "", "Display", "iPhone 13 Pro Max Original Display Replacement", 24500, "FIXED", "ACTIVE"],
+      ["", "Samsung", "Galaxy S21 Ultra", "", "Display", "Galaxy S21 Ultra Original Display Replacement", 13e3, "FIXED", "ACTIVE"]
+    ];
+  } else if (type === "new-models") {
+    sheetName = "New_Models_Import";
+    baseName = "MTS_LAB_New_Models_Import_Template";
+    headers = [
+      "brand_name *",
+      "model_name *",
+      "variant",
+      "category *",
+      "service_name *",
+      "description",
+      "price *",
+      "price_type",
+      "is_active",
+      "estimated_time"
+    ];
+    rows = [
+      ["Samsung", "Galaxy S25 Ultra", "5G", "Display", "Galaxy S25 Ultra Original AMOLED Display Replacement", "Genuine Samsung Dynamic AMOLED 2X assembly replacement", 34e3, "FIXED", "TRUE", "2-3 Hours"],
+      ["Samsung", "Galaxy S25 Ultra", "5G", "Battery", "Galaxy S25 Ultra Original Battery Replacement (1-Year Warranty)", "Genuine 5000mAh battery replacement with calibration", 5500, "FIXED", "TRUE", "1-2 Hours"],
+      ["Xiaomi", "Redmi Note 14 Pro", "", "Charging", "Redmi Note 14 Pro Charging Port Replacement", "Original sub-board Type-C charging port replacement", 1800, "FIXED", "TRUE", "1 Hour"]
+    ];
+  } else {
+    headers = [
+      "brand_name *",
+      "model_name *",
+      "variant",
+      "category *",
+      "service_name *",
+      "description",
+      "price *",
+      "price_type",
+      "is_active",
+      "estimated_time",
+      "device_type",
+      "original_price"
+    ];
+    rows = [
+      ["Apple", "iPhone 13 Pro Max", "", "Display", "Display Replacement", "High-grade OLED display replacement with True Tone calibration", 24500, "FIXED", "TRUE", "1-2 Hours", "Smartphone", 28e3],
+      ["Samsung", "Galaxy S21 Ultra", "", "Battery", "Original Battery Replacement (1-Year Warranty)", "Genuine Samsung battery replacement with health calibration", 4500, "FIXED", "TRUE", "1 Hour", "Smartphone", 5200],
+      ["Xiaomi", "POCO X6 Pro", "5G", "Motherboard / IC", "Motherboard Diagnostic & IC Repair", "Board-level short circuit and power IC inspection", 0, "ON_INSPECTION", "TRUE", "Same Day", "Smartphone", ""]
+    ];
+  }
+  if (format === "csv") {
+    return {
+      buffer: buildCsvBuffer(headers, rows),
+      filename: `${baseName}.csv`,
+      contentType: "text/csv; charset=utf-8"
+    };
+  }
+  return {
+    buffer: buildExcelBufferFromArrays([
+      { name: sheetName, headers, rows },
+      { name: "Instructions_&_Formats", headers: instructionHeaders, rows: instructionRows, colWidths: [20, 30, 48, 36] }
+    ]),
+    filename: `${baseName}.xlsx`,
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  };
+}
+function buildErrorReportFile(rows, format, sourceFileName) {
+  const dateStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const headers = [
+    "Spreadsheet Row",
+    "Status",
+    "Brand",
+    "Model",
+    "Category",
+    "Service Name",
+    "Price",
+    "Invalid Field",
+    "Reason for Rejection",
+    "Source File"
+  ];
+  const dataRows = rows.map((r) => [
+    r.rowNumber,
+    r.action || "INVALID",
+    r.brand || "",
+    r.model || "",
+    r.category || "",
+    r.serviceName || "",
+    typeof r.price === "number" || typeof r.price === "string" || typeof r.price === "boolean" ? r.price : String(r.price ?? ""),
+    r.invalidField || "",
+    r.reason || "",
+    sourceFileName || ""
+  ]);
+  if (format === "csv") {
+    return {
+      buffer: buildCsvBuffer(headers, dataRows),
+      filename: `MTS_LAB_Import_Errors_${dateStr}.csv`,
+      contentType: "text/csv; charset=utf-8"
+    };
+  }
+  return {
+    buffer: buildExcelBufferFromArrays([
+      { name: "Import_Errors", headers, rows: dataRows }
+    ]),
+    filename: `MTS_LAB_Import_Errors_${dateStr}.xlsx`,
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  };
+}
+function buildImportResultReportFile(report, format) {
+  const dateStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const summaryHeaders = ["Metric", "Value"];
+  const summaryRows = [
+    ["Import Status", report.status],
+    ["Import Mode", report.mode],
+    ["File Name", report.fileName],
+    ["File Size (Bytes)", report.fileSize],
+    ["Total Rows Detected", report.totalRows],
+    ["Created Records", report.createdCount],
+    ["Updated Records", report.updatedCount],
+    ["Skipped Records", report.skippedCount],
+    ["Unchanged Records", report.unchangedCount],
+    ["Failed / Invalid Rows", report.failedCount],
+    ["Completed At", report.completedAt],
+    ["Summary Message", report.message]
+  ];
+  const errorHeaders = ["Row Number", "Brand", "Model", "Service Name", "Invalid Field", "Reason"];
+  const errorRows = (report.errors || []).map((e) => [
+    e.rowNumber,
+    e.brand,
+    e.model,
+    e.serviceName,
+    e.invalidField || "",
+    e.reason
+  ]);
+  if (format === "csv") {
+    const combinedRows = [
+      ...summaryRows.map((r) => [r[0], r[1], "", "", "", ""]),
+      ["", "", "", "", "", ""],
+      errorHeaders,
+      ...errorRows
+    ];
+    return {
+      buffer: buildCsvBuffer(["Report Section / Metric", "Value", "", "", "", ""], combinedRows),
+      filename: `MTS_LAB_Import_Report_${dateStr}.csv`,
+      contentType: "text/csv; charset=utf-8"
+    };
+  }
+  return {
+    buffer: buildExcelBufferFromArrays([
+      { name: "Import_Summary", headers: summaryHeaders, rows: summaryRows, colWidths: [24, 56] },
+      { name: "Rejected_Rows", headers: errorHeaders, rows: errorRows }
+    ]),
+    filename: `MTS_LAB_Import_Report_${dateStr}.xlsx`,
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  };
+}
+
+// api/_server/routes/repairPrices.ts
+var router11 = Router11();
+var customRepairFoldersRegistry = /* @__PURE__ */ new Map();
+var inMemoryPricesOverlay = /* @__PURE__ */ new Map();
+var deletedPriceIds = /* @__PURE__ */ new Set();
+function getFolderKey2(brand, model, category) {
+  return `${(brand || "").trim().toLowerCase()}|${(model || "").trim().toLowerCase()}|${(category || "").trim().toLowerCase()}`;
+}
+var priceChangeListeners = [];
+function onRepairPricesChanged(fn) {
+  priceChangeListeners.push(fn);
+}
+function notifyRepairPricesChanged() {
+  priceChangeListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (_) {
+    }
+  });
+}
+function parseServiceItem2(item, isPublic = false) {
+  return parseServiceItem(item, isPublic, sanitizeServiceDescription);
+}
+function serializeServiceNotes2(notes, meta) {
+  return serializeServiceNotes(notes, meta);
+}
+function getOverlayContext() {
+  return {
+    inMemoryPricesOverlay,
+    deletedPriceIds,
+    notifyChanged: notifyRepairPricesChanged
+  };
+}
+var importUpload = multer3({
+  storage: multer3.memoryStorage(),
+  limits: {
+    fileSize: IMPORT_MAX_FILE_SIZE_BYTES
+  }
+});
+function parseCommaOrArrayParam(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.flatMap((v) => String(v).split(",")).map((s) => s.trim()).filter(Boolean);
+  }
+  return String(raw).split(",").map((s) => s.trim()).filter(Boolean);
+}
+router11.get("/export", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
+  try {
+    const rawFormat = String(req.query.format || "xlsx").toLowerCase();
+    const format = rawFormat === "csv" ? "csv" : "xlsx";
+    const scope = String(req.query.scope || "all").toLowerCase();
+    const statusParam = String(req.query.status || "ALL").toUpperCase();
+    const searchParam = String(req.query.search || "").trim();
+    const sortBy = String(req.query.sortBy || "name");
+    const selectedBrands = parseCommaOrArrayParam(req.query.brands);
+    const selectedModels = parseCommaOrArrayParam(req.query.models);
+    const selectedCategories = parseCommaOrArrayParam(req.query.categories);
+    const selectedIds = new Set(parseCommaOrArrayParam(req.query.ids));
+    const currentBrand = String(req.query.currentBrand || "").trim();
+    const currentModel = String(req.query.currentModel || "").trim();
+    const currentCategory = String(req.query.currentCategory || "").trim();
+    let records = await loadAllRepairPricesSnapshot(getOverlayContext());
+    if (statusParam === "ACTIVE" || statusParam === "INACTIVE") {
+      records = records.filter((r) => String(r.status || "ACTIVE").toUpperCase() === statusParam);
+    }
+    if (scope === "selected") {
+      if (selectedIds.size === 0) {
+        return res.status(400).json({ error: "No selected records specified for export." });
+      }
+      records = records.filter((r) => selectedIds.has(String(r.id)));
+    } else if (scope === "brands") {
+      if (selectedBrands.length === 0) {
+        return res.status(400).json({ error: "Select at least one brand to export." });
+      }
+      const brandSet = new Set(selectedBrands.map((b) => b.toLowerCase()));
+      records = records.filter((r) => brandSet.has(String(r.brand || "").trim().toLowerCase()));
+    } else if (scope === "models") {
+      if (selectedModels.length === 0) {
+        return res.status(400).json({ error: "Select at least one model to export." });
+      }
+      const modelSet = new Set(selectedModels.map((m) => m.toLowerCase()));
+      records = records.filter((r) => {
+        const modelOnly = String(r.model || "").trim().toLowerCase();
+        const brandModel = `${String(r.brand || "").trim()}::${String(r.model || "").trim()}`.toLowerCase();
+        return modelSet.has(modelOnly) || modelSet.has(brandModel);
+      });
+    } else if (scope === "categories") {
+      if (selectedCategories.length === 0) {
+        return res.status(400).json({ error: "Select at least one service category to export." });
+      }
+      const catSet = new Set(selectedCategories.map((c) => c.toLowerCase()));
+      records = records.filter((r) => catSet.has(String(r.category || "").trim().toLowerCase()));
+    } else if (scope === "current_view") {
+      if (searchParam) {
+        const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
+        records = records.filter((item) => {
+          const text = [
+            item.brand,
+            item.model,
+            item.variant || "",
+            item.category,
+            item.problem || "",
+            item.serviceName || "",
+            item.description || "",
+            item.notes || "",
+            String(item.price ?? "")
+          ].join(" ").toLowerCase();
+          return queryTokens.every((t) => text.includes(t));
+        });
+      } else {
+        if (currentBrand) {
+          records = records.filter((r) => String(r.brand || "").toLowerCase() === currentBrand.toLowerCase());
+        }
+        if (currentModel) {
+          records = records.filter((r) => String(r.model || "").toLowerCase() === currentModel.toLowerCase());
+        }
+        if (currentCategory) {
+          records = records.filter((r) => String(r.category || "").toLowerCase() === currentCategory.toLowerCase());
+        }
+      }
+    } else if (scope === "filtered") {
+      if (searchParam) {
+        const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
+        records = records.filter((item) => {
+          const text = [
+            item.brand,
+            item.model,
+            item.variant || "",
+            item.category,
+            item.problem || "",
+            item.serviceName || "",
+            item.description || "",
+            item.notes || "",
+            String(item.price ?? "")
+          ].join(" ").toLowerCase();
+          return queryTokens.every((t) => text.includes(t));
+        });
+      }
+    }
+    records = [...records].sort((a, b) => {
+      if (sortBy === "priceAsc") return Number(a.price || 0) - Number(b.price || 0);
+      if (sortBy === "priceDesc") return Number(b.price || 0) - Number(a.price || 0);
+      if (sortBy === "updatedAt") {
+        const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+        const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+        return dateB - dateA;
+      }
+      const brandCmp = String(a.brand || "").localeCompare(String(b.brand || ""));
+      if (brandCmp !== 0) return brandCmp;
+      const modelCmp = String(a.model || "").localeCompare(String(b.model || ""));
+      if (modelCmp !== 0) return modelCmp;
+      return String(a.serviceName || a.problem || "").localeCompare(String(b.serviceName || b.problem || ""));
+    });
+    const exported = buildExportFile(records, format);
+    await logAuditFromRequest(req, {
+      action: "EXPORT",
+      resource: "RepairPrice",
+      status: "SUCCESS",
+      details: {
+        format,
+        scope,
+        statusFilter: statusParam,
+        recordCount: records.length,
+        filename: exported.filename
+      }
+    });
+    res.setHeader("Content-Type", exported.contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${exported.filename}"`);
+    res.setHeader("Cache-Control", "no-store");
+    return res.send(exported.buffer);
+  } catch (err) {
+    console.error("[REPAIR PRICES EXPORT ERROR]", err);
+    return res.status(500).json({ error: err.message || "Failed to export repair prices." });
+  }
+});
+router11.get("/import/template", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), (req, res) => {
+  try {
+    const rawType = String(req.query.type || "complete").toLowerCase();
+    const type = rawType === "price-update" ? "price-update" : rawType === "new-models" ? "new-models" : "complete";
+    const rawFormat = String(req.query.format || "xlsx").toLowerCase();
+    const format = rawFormat === "csv" ? "csv" : "xlsx";
+    const template = buildTemplateFile(type, format);
+    res.setHeader("Content-Type", template.contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${template.filename}"`);
+    res.setHeader("Cache-Control", "no-store");
+    return res.send(template.buffer);
+  } catch (err) {
+    console.error("[REPAIR PRICES TEMPLATE ERROR]", err);
+    return res.status(500).json({ error: "Failed to generate import template." });
+  }
+});
+router11.post(
+  "/import/preview",
+  authenticate,
+  authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]),
+  (req, res, next) => {
+    importUpload.single("file")(req, res, (err) => {
+      if (err) {
+        if (err.code === "LIMIT_FILE_SIZE") {
+          return res.status(400).json({
+            error: `File exceeds the ${Math.round(IMPORT_MAX_FILE_SIZE_BYTES / (1024 * 1024))} MB limit.`
+          });
+        }
+        return res.status(400).json({ error: err.message || "Invalid file upload." });
+      }
+      next();
+    });
+  },
+  async (req, res) => {
+    try {
+      const rawMode = String(req.body?.mode || "ADD_AND_UPDATE").toUpperCase();
+      const mode = rawMode === "ADD_ONLY" || rawMode === "UPDATE_ONLY" || rawMode === "ADD_AND_UPDATE" ? rawMode : "ADD_AND_UPDATE";
+      if (!req.file) {
+        return res.status(400).json({ error: "Please select an Excel (.xlsx) or CSV (.csv) file to upload." });
+      }
+      const validatedFile = validateUploadFile(req.file);
+      const parsed = parseSpreadsheetBuffer(req.file.buffer, validatedFile.ext, mode);
+      const snapshot = await loadAllRepairPricesSnapshot(getOverlayContext());
+      const evaluated = evaluateImportRows(parsed.rows, snapshot, mode);
+      return res.json({
+        mode,
+        fileName: validatedFile.fileName,
+        fileSize: validatedFile.fileSize,
+        detectedColumns: parsed.detectedColumns,
+        unexpectedColumns: parsed.unexpectedColumns,
+        missingColumns: parsed.missingColumns,
+        summary: evaluated.summary,
+        rows: evaluated.rows,
+        normalizedInputs: parsed.rows.map(({ rawRow: _rawRow, ...rest }) => rest)
+      });
+    } catch (err) {
+      return res.status(400).json({ error: err.message || "Failed to validate uploaded file." });
+    }
+  }
+);
+router11.post("/import/confirm", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
+  try {
+    const rawMode = String(req.body?.mode || "ADD_AND_UPDATE").toUpperCase();
+    const mode = rawMode === "ADD_ONLY" || rawMode === "UPDATE_ONLY" || rawMode === "ADD_AND_UPDATE" ? rawMode : "ADD_AND_UPDATE";
+    const submissionId = String(req.body?.submissionId || "").trim();
+    if (!submissionId || submissionId.length < 8) {
+      return res.status(400).json({ error: "A valid import submissionId is required to prevent duplicate imports." });
+    }
+    const fileName = String(req.body?.fileName || "import.xlsx").trim();
+    const fileSize = Number(req.body?.fileSize || 0);
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+    if (rows.length === 0) {
+      return res.status(400).json({ error: "No validated rows submitted for import." });
+    }
+    const result = await executeRepairPriceImport({
+      mode,
+      submissionId,
+      fileName,
+      fileSize,
+      rows,
+      userId: req.user?.id || null,
+      overlay: getOverlayContext()
+    });
+    await logAuditFromRequest(req, {
+      action: "BULK_IMPORT",
+      resource: "RepairPrice",
+      resourceId: submissionId,
+      status: result.status === "FAILED" ? "FAILED" : "SUCCESS",
+      details: {
+        fileName: result.fileName,
+        fileSize: result.fileSize,
+        mode: result.mode,
+        totalRows: result.totalRows,
+        createdCount: result.createdCount,
+        updatedCount: result.updatedCount,
+        skippedCount: result.skippedCount,
+        unchangedCount: result.unchangedCount,
+        failedCount: result.failedCount,
+        deduplicated: Boolean(result.deduplicated),
+        completedAt: result.completedAt
+      }
+    });
+    return res.json(result);
+  } catch (err) {
+    console.error("[REPAIR PRICES IMPORT CONFIRM ERROR]", err);
+    const status = err?.status && Number.isInteger(err.status) ? err.status : 500;
+    return res.status(status).json({ error: err.message || "Failed to apply repair price import." });
+  }
+});
+router11.post("/import/error-report", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), (req, res) => {
+  try {
+    const rawFormat = String(req.body?.format || "xlsx").toLowerCase();
+    const format = rawFormat === "csv" ? "csv" : "xlsx";
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+    const sourceFileName = String(req.body?.fileName || "").trim();
+    if (rows.length === 0) {
+      return res.status(400).json({ error: "No invalid rows provided to generate error report." });
+    }
+    const file = buildErrorReportFile(rows, format, sourceFileName);
+    res.setHeader("Content-Type", file.contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+    res.setHeader("Cache-Control", "no-store");
+    return res.send(file.buffer);
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to generate error report." });
+  }
+});
+router11.post("/import/report", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), (req, res) => {
+  try {
+    const rawFormat = String(req.body?.format || "xlsx").toLowerCase();
+    const format = rawFormat === "csv" ? "csv" : "xlsx";
+    const report = req.body?.report;
+    if (!report || typeof report !== "object") {
+      return res.status(400).json({ error: "Import summary report payload is required." });
+    }
+    const file = buildImportResultReportFile(report, format);
+    res.setHeader("Content-Type", file.contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+    res.setHeader("Cache-Control", "no-store");
+    return res.send(file.buffer);
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to generate import summary report." });
+  }
+});
 router11.get("/folders", authenticate, async (req, res) => {
   try {
     const { data: prices } = await supabaseAdmin.from("RepairPrice").select("brand, model, category").not("brand", "is", null);
@@ -13323,7 +15080,7 @@ router11.post("/folders", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANA
     const targetCategory = level === "category" ? trimmedName : category && category.trim() ? category.trim() : null;
     const key = getFolderKey2(targetBrand, targetModel, targetCategory);
     const entry = {
-      id: uuidv414(),
+      id: uuidv415(),
       name: trimmedName,
       level,
       brand: targetBrand,
@@ -13505,7 +15262,7 @@ var handleGetPrices = async (req, res) => {
         (p) => (p.brand || "").toLowerCase().includes(s) || (p.model || "").toLowerCase().includes(s) || (p.serviceName || "").toLowerCase().includes(s) || (p.category || "").toLowerCase().includes(s) || (p.problem || "").toLowerCase().includes(s)
       );
     }
-    let parsedPrices = allMerged.map((item) => parseServiceItem(item, isPublic));
+    let parsedPrices = allMerged.map((item) => parseServiceItem2(item, isPublic));
     if (deviceType && deviceType !== "ALL" && deviceType !== "all") {
       const targetDevice = String(deviceType).toLowerCase().trim();
       parsedPrices = parsedPrices.filter((item) => {
@@ -13554,7 +15311,7 @@ router11.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIS
     if (!brand || !model || !serviceName || price === void 0) {
       return res.status(400).json({ error: "Brand, model, service name, and price are required." });
     }
-    const serializedNotes = serializeServiceNotes(notes, {
+    const serializedNotes = serializeServiceNotes2(notes, {
       originalPrice,
       rating,
       ratingCount,
@@ -13562,7 +15319,7 @@ router11.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIS
       icon
     });
     const newPrice = {
-      id: uuidv414(),
+      id: uuidv415(),
       brand: brand.trim(),
       model: model.trim(),
       variant: variant ? variant.trim() : "Standard",
@@ -13589,7 +15346,7 @@ router11.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIS
     }
     inMemoryPricesOverlay.set(finalItem.id, finalItem);
     deletedPriceIds.delete(finalItem.id);
-    const parsedCreated = parseServiceItem(finalItem, false);
+    const parsedCreated = parseServiceItem2(finalItem, false);
     await broadcastServerChange("RepairPrice", "CREATE", finalItem.id, parsedCreated);
     notifyRepairPricesChanged();
     return res.status(201).json(parsedCreated);
@@ -13617,7 +15374,7 @@ var handleUpdatePrice = async (req, res) => {
           }
         }
       }
-      notesToSave = serializeServiceNotes(notesToSave, {
+      notesToSave = serializeServiceNotes2(notesToSave, {
         originalPrice: body.originalPrice,
         rating: body.rating,
         ratingCount: body.ratingCount,
@@ -13649,7 +15406,7 @@ var handleUpdatePrice = async (req, res) => {
       finalItem = { ...existing, ...body, id };
     }
     inMemoryPricesOverlay.set(id, finalItem);
-    const parsedUpdated = parseServiceItem(finalItem, false);
+    const parsedUpdated = parseServiceItem2(finalItem, false);
     await broadcastServerChange("RepairPrice", "UPDATE", id, parsedUpdated);
     notifyRepairPricesChanged();
     return res.json(parsedUpdated);
@@ -13680,7 +15437,7 @@ router11.patch("/:id/toggle-status", authenticate, authorize(["SUPER_ADMIN", "AD
       finalItem = { ...mem, status: newStatus, id };
     }
     inMemoryPricesOverlay.set(id, finalItem);
-    const parsedUpdated = parseServiceItem(finalItem, false);
+    const parsedUpdated = parseServiceItem2(finalItem, false);
     await broadcastServerChange("RepairPrice", "UPDATE", id, parsedUpdated);
     notifyRepairPricesChanged();
     return res.json(parsedUpdated);
@@ -13729,7 +15486,7 @@ var repairPrices_default = router11;
 
 // api/_server/routes/slides.ts
 import { Router as Router12 } from "express";
-import multer3 from "multer";
+import multer4 from "multer";
 import fs4 from "fs";
 import path4 from "path";
 
@@ -13955,7 +15712,7 @@ async function deleteFromCloudinary(publicIdOrUrl, resourceType = "image") {
 // api/_server/services/slidesStorage.ts
 import fs3 from "fs";
 import path3 from "path";
-import { v4 as uuidv415 } from "uuid";
+import { v4 as uuidv416 } from "uuid";
 function deriveSlideDefaults(slide) {
   const title = (slide.title || "").toLowerCase();
   let defaultCategory = "MTS LAB \u2014 SMARTPHONE REPAIR";
@@ -14245,7 +16002,7 @@ async function getSlideById(id) {
 }
 async function createSlide(slideData, userId) {
   await initializeSlidesStorage();
-  const id = slideData.id || uuidv415();
+  const id = slideData.id || uuidv416();
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const derived = deriveSlideDefaults(slideData);
   const newSlide = {
@@ -14442,8 +16199,8 @@ async function duplicateSlide(id, userId) {
 
 // api/_server/routes/slides.ts
 var router12 = Router12();
-var upload3 = multer3({
-  storage: multer3.memoryStorage(),
+var upload3 = multer4({
+  storage: multer4.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 }
   // 25MB
 });
@@ -14725,7 +16482,7 @@ var slides_default = router12;
 
 // api/_server/routes/products.ts
 import { Router as Router13 } from "express";
-import { v4 as uuidv416 } from "uuid";
+import { v4 as uuidv417 } from "uuid";
 var router13 = Router13();
 router13.get("/", async (req, res) => {
   try {
@@ -14752,7 +16509,7 @@ router13.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req
       return res.status(400).json({ error: "Product name and price are required." });
     }
     const newProduct = {
-      id: uuidv416(),
+      id: uuidv417(),
       name: name.trim(),
       description: description ? description.trim() : null,
       price: parseFloat(price) || 0,
@@ -15812,7 +17569,7 @@ var dashboard_default = router15;
 
 // api/_server/routes/revenue.ts
 import { Router as Router16 } from "express";
-import { v4 as uuidv417 } from "uuid";
+import { v4 as uuidv418 } from "uuid";
 var router16 = Router16();
 var REVENUE_VIEW_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT", "LEAD_TECHNICIAN"];
 function getNepalDateRange(timeframe, customStart, customEnd) {
@@ -16488,7 +18245,7 @@ router16.post("/payments", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MAN
     const currentEstCost = Number(repair.estimatedCost || 0);
     const newTotalPaid = Math.round((currentTotalPaid + payAmount) * 100) / 100;
     const newPaymentStatus = newTotalPaid >= currentEstCost && currentEstCost > 0 ? "PAID" : newTotalPaid > 0 ? "PARTIAL" : "UNPAID";
-    const paymentId = uuidv417();
+    const paymentId = uuidv418();
     const { error: payInsertErr } = await supabaseAdmin.from("Payment").insert({
       id: paymentId,
       repairId,
@@ -16617,8 +18374,8 @@ import path7 from "path";
 import fs7 from "fs";
 import crypto3 from "crypto";
 import bcrypt3 from "bcryptjs";
-import multer4 from "multer";
-import { v4 as uuidv419 } from "uuid";
+import multer5 from "multer";
+import { v4 as uuidv420 } from "uuid";
 
 // api/_server/services/systemThemeService.ts
 import fs5 from "fs";
@@ -16862,7 +18619,7 @@ async function updateSystemThemeConfig(updates, user) {
 // api/_server/services/protectedAuditStorage.ts
 import path6 from "path";
 import fs6 from "fs";
-import { v4 as uuidv418 } from "uuid";
+import { v4 as uuidv419 } from "uuid";
 var DATA_DIR4 = path6.join(process.cwd(), "data");
 var PROTECTED_AUDIT_FILE = path6.join(DATA_DIR4, "protected_audit_evidence.json");
 if (!fs6.existsSync(DATA_DIR4)) {
@@ -16903,7 +18660,7 @@ function ensureInitialized() {
 async function recordProtectedDeletionAudit(data) {
   ensureInitialized();
   const record = {
-    id: uuidv418(),
+    id: uuidv419(),
     timestamp: (/* @__PURE__ */ new Date()).toISOString(),
     actorId: data.actorId,
     actorEmail: data.actorEmail || null,
@@ -17176,7 +18933,7 @@ async function clearLogCategoryRecords(scope, actor, meta = {}) {
 
 // api/_server/routes/superAdmin.ts
 var router17 = Router17();
-var upload4 = multer4({ storage: multer4.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
+var upload4 = multer5({ storage: multer5.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
 router17.get("/audit-logs", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
     const { action, resource, userId, role, status, search, page = "1", limit = "15", startDate, endDate } = req.query;
@@ -17517,8 +19274,8 @@ router17.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADM
 router17.post(["/applet", "/share/applet", "/"], authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
     const { title, description, permissions, expiresAt, appletName, visibility, sharingTarget, allowFork } = req.body;
-    const shareId = uuidv419();
-    const shareToken = uuidv419().replace(/-/g, "");
+    const shareId = uuidv420();
+    const shareToken = uuidv420().replace(/-/g, "");
     const cleanTitle = title || appletName || "MTS Lab System";
     const cleanVisibility = visibility || "PUBLIC";
     const cleanPermissions = permissions || (cleanVisibility === "PUBLIC" ? ["READ"] : ["TEAM_READ"]);
@@ -17655,7 +19412,7 @@ router17.post(
         fs7.mkdirSync(publicDir, { recursive: true });
       }
       const publicFilePath = path7.join(publicDir, filename);
-      const tempFilename = `.${filename}.${Date.now()}-${uuidv419().substring(0, 8)}.tmp`;
+      const tempFilename = `.${filename}.${Date.now()}-${uuidv420().substring(0, 8)}.tmp`;
       const tempFilePath = path7.join(publicDir, tempFilename);
       try {
         fs7.writeFileSync(tempFilePath, fileBuffer);
@@ -17871,7 +19628,7 @@ router17.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]),
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").eq("isUsed", false);
     const code = crypto3.randomInt(1e5, 1e6).toString();
     const codeHash = crypto3.createHash("sha256").update(code).digest("hex");
-    const ticketId = uuidv419();
+    const ticketId = uuidv420();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
       {
@@ -17959,7 +19716,7 @@ router17.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
     const newCode = crypto3.randomInt(1e5, 1e6).toString();
     const newCodeHash = crypto3.createHash("sha256").update(newCode).digest("hex");
-    const newTicket = uuidv419();
+    const newTicket = uuidv420();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("User").update({
       emailChangePending: normalizedNewEmail,
@@ -18089,7 +19846,7 @@ var superAdmin_default = router17;
 
 // api/_server/routes/security.ts
 import { Router as Router18 } from "express";
-import { v4 as uuidv420 } from "uuid";
+import { v4 as uuidv421 } from "uuid";
 var router18 = Router18();
 router18.use(authenticate);
 router18.use(authorize(["SUPER_ADMIN", "ADMIN"]));
@@ -18599,7 +20356,7 @@ var handleApproveAccessRequest = async (req, res) => {
           } else {
             await supabaseAdmin.from("ApprovedDevice").insert([
               {
-                id: uuidv420(),
+                id: uuidv421(),
                 userId: existingUser.id,
                 deviceIdentifier: accessReq.deviceIdentifier,
                 deviceName: accessReq.deviceName || "Workstation",
@@ -18796,7 +20553,7 @@ var handleSystemRepair = async (req, res) => {
         if (!dev) {
           await supabaseAdmin.from("ApprovedDevice").insert([
             {
-              id: uuidv420(),
+              id: uuidv421(),
               userId: usr.id,
               deviceIdentifier: `legacy_${usr.id.substring(0, 8)}`,
               deviceName: "Primary Workstation",
@@ -18840,7 +20597,7 @@ var security_default = router18;
 
 // api/_server/routes/upload.ts
 import { Router as Router19 } from "express";
-import multer5 from "multer";
+import multer6 from "multer";
 import fs8 from "fs";
 import path8 from "path";
 import crypto4 from "crypto";
@@ -18865,8 +20622,8 @@ var ALLOWED_FOLDERS = /* @__PURE__ */ new Set([
   "mts_lab/documents",
   "mts_lab/test"
 ]);
-var upload5 = multer5({
-  storage: multer5.memoryStorage(),
+var upload5 = multer6({
+  storage: multer6.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
   // 25MB
   fileFilter: (req, file, cb) => {
@@ -21004,7 +22761,7 @@ async function getAuthoritativeActiveServices() {
     }
     throw new Error("Database service retrieval failed");
   }
-  const parsed = (data || []).map((item) => parseServiceItem(item, true));
+  const parsed = (data || []).map((item) => parseServiceItem2(item, true));
   cachedActiveServices = parsed;
   lastCacheFetchTime = now;
   return parsed;
@@ -21579,7 +23336,7 @@ var seo_default = router22;
 
 // api/_server/routes/sms.ts
 import { Router as Router23 } from "express";
-import { v4 as uuidv421 } from "uuid";
+import { v4 as uuidv422 } from "uuid";
 var router23 = Router23();
 var SMS_SEND_ROLES = ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"];
 var SMS_REPORT_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"];
@@ -22304,7 +24061,7 @@ router23.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, r
     if (!updated) {
       return res.status(404).json({ error: "Notification record could not be updated in the database." });
     }
-    const logId = uuidv421();
+    const logId = uuidv422();
     try {
       const channelLabel = updated.channel === "WHATSAPP" ? "WhatsApp" : updated.channel === "WINDOWS_PHONE_LINK" ? "Windows Phone Link" : updated.channel === "SMS_PROTOCOL" ? "SMS Protocol" : "SMS";
       await supabaseAdmin.from("RepairLog").insert([
@@ -22420,7 +24177,7 @@ var sms_default = router23;
 
 // api/_server/routes/technicianManager.ts
 import { Router as Router24 } from "express";
-import { v4 as uuidv422 } from "uuid";
+import { v4 as uuidv423 } from "uuid";
 var router24 = Router24();
 router24.use(authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]));
 var TECHNICIAN_ROLES = [
@@ -22801,7 +24558,7 @@ router24.post("/assign", async (req, res) => {
       console.error("[ASSIGN TECH ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update technician assignment in database." });
     }
-    const logId = uuidv422();
+    const logId = uuidv423();
     try {
       const logMessage = targetTech ? `Assigned to ${targetTech.name} (${targetTech.role.replace(/_/g, " ")}) by ${req.user.name}${notes ? `. Note: ${notes.trim()}` : ""}` : `Repair unassigned by ${req.user.name}${notes ? `. Note: ${notes.trim()}` : ""}`;
       await supabaseAdmin.from("RepairLog").insert([
@@ -22896,7 +24653,7 @@ router24.post("/priority", async (req, res) => {
       console.error("[UPDATE PRIORITY ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update repair priority in database." });
     }
-    const logId = uuidv422();
+    const logId = uuidv423();
     try {
       const priorityLabel = {
         URGENT: "\u{1F534} URGENT",
