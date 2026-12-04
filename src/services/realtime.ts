@@ -276,9 +276,15 @@ class RealtimeService {
         api.invalidate('/repair-transfers');
         api.invalidate('/technician-manager');
         api.invalidate('/repairs');
+        api.invalidate('/couriers');
       } else if (incomingNormalized.startsWith('repair')) {
         api.invalidate('/repairs');
+        api.invalidate('/couriers');
         api.invalidate('/technician-manager');
+      } else if (incomingNormalized.startsWith('courier')) {
+        api.invalidate('/couriers');
+        api.invalidate('/courier');
+        api.invalidate('/repairs');
       } else if (incomingNormalized.startsWith('accessrequest')) {
         api.invalidate('/access-requests');
         api.invalidate('/security');

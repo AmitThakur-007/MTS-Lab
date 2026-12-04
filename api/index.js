@@ -9308,67 +9308,588 @@ var inventory_default = router6;
 // api/_server/routes/couriers.ts
 import { Router as Router7 } from "express";
 import { v4 as uuidv410 } from "uuid";
+
+// api/_server/services/courierHelpers.ts
+var COURIER_RECORD_COLUMNS = [
+  "id",
+  "repairNumber",
+  "customerId",
+  "customerName",
+  "customerPhone",
+  "customerEmail",
+  "customerAddress",
+  "deviceBrand",
+  "deviceModel",
+  "imeiNumber",
+  "deviceColor",
+  "deviceCondition",
+  "conditionNotes",
+  "problemDescription",
+  "accessoriesReceived",
+  "estimatedCost",
+  "advancePaid",
+  "totalPaid",
+  "paymentStatus",
+  "status",
+  "priority",
+  "receivingMethod",
+  "isCourierIn",
+  "courierInStatus",
+  "courierCompany",
+  "courierTrackingNumber",
+  "courierDate",
+  "courierReceivedDate",
+  "courierInPickupDate",
+  "senderName",
+  "senderPhone",
+  "senderWhatsapp",
+  "originDistrict",
+  "originAddress",
+  "courierInCharge",
+  "courierInPaymentStatus",
+  "courierNotes",
+  "courierStatus",
+  "isCourierOut",
+  "courierOutStatus",
+  "returnCourierCompany",
+  "returnCourierTrackingNumber",
+  "returnCourierDispatchDate",
+  "courierOutDeliveredDate",
+  "destinationDistrict",
+  "destinationAddress",
+  "receiverName",
+  "receiverPhone",
+  "receiverWhatsapp",
+  "courierOutCharge",
+  "courierOutPaymentStatus",
+  "returnCourierNotes",
+  "isReturnCourierDispatched",
+  "returnCourierDispatchedAt",
+  "returnCourierDispatchedById",
+  "returnCourierDispatchedByName",
+  "courierArchived",
+  "hasBatteryWarranty",
+  "batteryWarrantyPeriod",
+  "batteryType",
+  "batteryWarrantyExpiry",
+  "createdById",
+  "createdAt",
+  "updatedAt",
+  "customer:customerId(id, customerId, name, phone, alternativePhone, district, municipality, address)"
+].join(", ");
+var DEFAULT_COURIER_PAGE_SIZE = 30;
+var MAX_COURIER_PAGE_SIZE = 100;
+function sanitizeCourierSearchTerm(raw) {
+  if (!raw) return "";
+  return String(raw).replace(/[\r\n\t]+/g, " ").replace(/[,()*"\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+}
+function isCourierRecordArchived(r) {
+  if (!r) return false;
+  return Boolean(r.courierArchived) || String(r.courierStatus || "").toUpperCase() === "ARCHIVED";
+}
+function isCourierRecordOutbound(r) {
+  if (!r) return false;
+  const statusUpper = String(r.courierStatus || "").toUpperCase();
+  return Boolean(
+    r.isCourierOut || r.isReturnCourierDispatched || r.courierOutStatus || statusUpper === "COURIER_DISPATCHED"
+  );
+}
+function resolveCourierDirection(r, tab = "ALL") {
+  if (tab === "INCOMING" && r?.isCourierIn) return "INCOMING";
+  if (tab === "OUTGOING" && isCourierRecordOutbound(r)) return "OUTGOING";
+  return isCourierRecordOutbound(r) ? "OUTGOING" : "INCOMING";
+}
+function resolveEffectiveCourierStatus(r, preferredDirection) {
+  if (!r) return "PENDING";
+  if (isCourierRecordArchived(r)) return "ARCHIVED";
+  const dir = preferredDirection || resolveCourierDirection(r);
+  const repairStatus = String(r.status || "").toUpperCase().trim();
+  const courierStatus = String(r.courierStatus || "").toUpperCase().trim();
+  if (dir === "OUTGOING") {
+    const outStatus = String(r.courierOutStatus || "").toUpperCase().trim();
+    if (outStatus) return normalizeCourierStatusValue(outStatus);
+    if (courierStatus && courierStatus !== "RECEIVED_AT_LAB") {
+      return normalizeCourierStatusValue(courierStatus);
+    }
+    if (repairStatus === "DELIVERED") return "DELIVERED";
+    if (repairStatus === "CANCELLED") return "CANCELLED";
+    return "DISPATCHED";
+  }
+  const inStatus = String(r.courierInStatus || "").toUpperCase().trim();
+  if (inStatus) return normalizeCourierStatusValue(inStatus);
+  if (courierStatus) return normalizeCourierStatusValue(courierStatus);
+  if (repairStatus === "DELIVERED") return "DELIVERED";
+  if (repairStatus === "CANCELLED") return "CANCELLED";
+  return "RECEIVED_AT_LAB";
+}
+function normalizeCourierStatusValue(raw) {
+  const s = String(raw || "").toUpperCase().trim();
+  if (!s) return "PENDING";
+  if (s === "COURIER_DISPATCHED" || s === "DISPATCHED_VIA_COURIER") return "DISPATCHED";
+  if (s === "RECEIVED") return "RECEIVED_AT_LAB";
+  if (s === "READY") return "READY_FOR_DISPATCH";
+  return s;
+}
+function parseNptDateBoundaryIso(dateStr, endOfDay) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || "").trim());
+  if (!m) {
+    const parsed = new Date(String(dateStr));
+    if (isNaN(parsed.getTime())) return null;
+    if (endOfDay) parsed.setHours(23, 59, 59, 999);
+    else parsed.setHours(0, 0, 0, 0);
+    return parsed.toISOString();
+  }
+  const y = parseInt(m[1], 10);
+  const mo = parseInt(m[2], 10);
+  const d = parseInt(m[3], 10);
+  const startUtcMs = Date.UTC(y, mo - 1, d) - NPT_OFFSET_MS;
+  const targetMs = endOfDay ? startUtcMs + 24 * 60 * 60 * 1e3 - 1 : startUtcMs;
+  return new Date(targetMs).toISOString();
+}
+function getNptBoundsForCourierDateRange(dateRange, startDate, endDate, refDate = /* @__PURE__ */ new Date()) {
+  const preset = String(dateRange || "ALL").toUpperCase().trim();
+  const cal = getNepalCalendarInfo(refDate);
+  if (preset === "TODAY") {
+    return {
+      startIso: parseNptDateBoundaryIso(cal.todayNpt, false),
+      endIso: parseNptDateBoundaryIso(cal.todayNpt, true)
+    };
+  }
+  if (preset === "YESTERDAY") {
+    return {
+      startIso: parseNptDateBoundaryIso(cal.yesterdayNpt, false),
+      endIso: parseNptDateBoundaryIso(cal.yesterdayNpt, true)
+    };
+  }
+  if (preset === "LAST_7_DAYS" || preset === "LAST_30_DAYS") {
+    const daysBack = preset === "LAST_7_DAYS" ? 6 : 29;
+    const todayStartMs = new Date(parseNptDateBoundaryIso(cal.todayNpt, false)).getTime();
+    const startMs = todayStartMs - daysBack * 24 * 60 * 60 * 1e3;
+    return {
+      startIso: new Date(startMs).toISOString(),
+      endIso: parseNptDateBoundaryIso(cal.todayNpt, true)
+    };
+  }
+  if (preset === "CUSTOM" || startDate || endDate) {
+    return {
+      startIso: startDate ? parseNptDateBoundaryIso(startDate, false) : null,
+      endIso: endDate ? parseNptDateBoundaryIso(endDate, true) : null
+    };
+  }
+  return { startIso: null, endIso: null };
+}
+function getRelevantActivityIso(r, tab = "ALL") {
+  const dir = resolveCourierDirection(r, tab);
+  if (dir === "OUTGOING") {
+    return String(
+      r.returnCourierDispatchDate || r.returnCourierDispatchedAt || r.courierDate || r.createdAt || ""
+    );
+  }
+  return String(
+    r.courierReceivedDate || r.courierDate || r.createdAt || ""
+  );
+}
+function matchesCourierFilters(r, filters) {
+  if (!r) return false;
+  const isCourierAny = Boolean(r.isCourierIn || r.isCourierOut || r.isReturnCourierDispatched);
+  if (!isCourierAny) return false;
+  const archived = isCourierRecordArchived(r);
+  const archivedFilter = String(filters.archived || "false").toLowerCase();
+  if (archivedFilter === "only" || filters.status === "ARCHIVED") {
+    if (!archived) return false;
+  } else if (archivedFilter !== "all" && archivedFilter !== "true") {
+    if (archived) return false;
+  }
+  const tab = filters.type === "INCOMING" ? "INCOMING" : filters.type === "OUTGOING" ? "OUTGOING" : "ALL";
+  if (tab === "INCOMING" && !r.isCourierIn) return false;
+  if (tab === "OUTGOING" && !isCourierRecordOutbound(r)) return false;
+  const effectiveDir = resolveCourierDirection(r, tab);
+  if (filters.status && filters.status !== "ALL" && filters.status !== "ARCHIVED") {
+    const targetStatus = normalizeCourierStatusValue(filters.status);
+    const effective = resolveEffectiveCourierStatus(r, effectiveDir);
+    if (targetStatus === "PENDING") {
+      const pendingSet = /* @__PURE__ */ new Set([
+        "COURIER_REQUESTED",
+        "PICKUP_SCHEDULED",
+        "PICKED_UP",
+        "READY_FOR_DISPATCH",
+        "COURIER_BOOKED"
+      ]);
+      if (!pendingSet.has(effective)) return false;
+    } else if (effective !== targetStatus) {
+      return false;
+    }
+  }
+  if (filters.courierCompany && filters.courierCompany !== "ALL") {
+    const target = filters.courierCompany.trim().toLowerCase();
+    const cIn = String(r.courierCompany || "").trim().toLowerCase();
+    const cOut = String(r.returnCourierCompany || "").trim().toLowerCase();
+    if (tab === "INCOMING") {
+      if (cIn !== target) return false;
+    } else if (tab === "OUTGOING") {
+      if (cOut !== target && cIn !== target) return false;
+    } else if (cIn !== target && cOut !== target) {
+      return false;
+    }
+  }
+  if (filters.district && filters.district !== "ALL") {
+    const target = filters.district.trim().toLowerCase();
+    const dIn = String(r.originDistrict || "").trim().toLowerCase();
+    const dOut = String(r.destinationDistrict || "").trim().toLowerCase();
+    const dCust = String(r.customer?.district || "").trim().toLowerCase();
+    if (dIn !== target && dOut !== target && dCust !== target) return false;
+  }
+  if (filters.paymentStatus && filters.paymentStatus !== "ALL") {
+    const targetPay = filters.paymentStatus.trim().toUpperCase();
+    const pIn = String(r.courierInPaymentStatus || "UNPAID").trim().toUpperCase();
+    const pOut = String(r.courierOutPaymentStatus || "UNPAID").trim().toUpperCase();
+    if (effectiveDir === "OUTGOING") {
+      if (pOut !== targetPay) return false;
+    } else if (pIn !== targetPay) {
+      return false;
+    }
+  }
+  const { startIso, endIso } = getNptBoundsForCourierDateRange(
+    filters.dateRange,
+    filters.startDate,
+    filters.endDate
+  );
+  if (startIso || endIso) {
+    const dateCandidate = getRelevantActivityIso(r, tab) || String(r.createdAt || r.updatedAt || "");
+    const ts = dateCandidate ? new Date(dateCandidate).getTime() : NaN;
+    if (isNaN(ts)) return false;
+    if (startIso && ts < new Date(startIso).getTime()) return false;
+    if (endIso && ts > new Date(endIso).getTime()) return false;
+  }
+  const cleanSearch = sanitizeCourierSearchTerm(filters.search).toLowerCase();
+  if (cleanSearch) {
+    const haystack = [
+      r.repairNumber,
+      r.courierTrackingNumber,
+      r.returnCourierTrackingNumber,
+      r.customerName,
+      r.customerPhone,
+      r.senderName,
+      r.senderPhone,
+      r.receiverName,
+      r.receiverPhone,
+      r.imeiNumber,
+      r.deviceBrand,
+      r.deviceModel,
+      r.courierCompany,
+      r.returnCourierCompany,
+      r.originDistrict,
+      r.destinationDistrict,
+      r.originAddress,
+      r.destinationAddress,
+      r.customer?.district,
+      r.courierNotes,
+      r.returnCourierNotes
+    ].filter(Boolean).join(" ").toLowerCase();
+    if (!haystack.includes(cleanSearch)) return false;
+  }
+  return true;
+}
+function sortCourierRecords(records, sortBy = "latest", tab = "ALL") {
+  const copy = [...records];
+  const getTime = (v) => {
+    if (!v) return 0;
+    const t = new Date(v).getTime();
+    return isNaN(t) ? 0 : t;
+  };
+  copy.sort((a, b) => {
+    switch (sortBy) {
+      case "oldest":
+        return getTime(a.createdAt) - getTime(b.createdAt);
+      case "customer": {
+        const na = String(a.customerName || a.senderName || a.receiverName || "").toLowerCase();
+        const nb = String(b.customerName || b.senderName || b.receiverName || "").toLowerCase();
+        return na.localeCompare(nb);
+      }
+      case "district": {
+        const da = String(
+          (isCourierRecordOutbound(a) ? a.destinationDistrict : a.originDistrict) || a.customer?.district || "zzz"
+        ).toLowerCase();
+        const db = String(
+          (isCourierRecordOutbound(b) ? b.destinationDistrict : b.originDistrict) || b.customer?.district || "zzz"
+        ).toLowerCase();
+        return da.localeCompare(db) || getTime(b.updatedAt) - getTime(a.updatedAt);
+      }
+      case "status": {
+        const sa = resolveEffectiveCourierStatus(a, resolveCourierDirection(a, tab));
+        const sb = resolveEffectiveCourierStatus(b, resolveCourierDirection(b, tab));
+        return sa.localeCompare(sb) || getTime(b.updatedAt) - getTime(a.updatedAt);
+      }
+      case "dispatchDate": {
+        const dA = getTime(a.returnCourierDispatchDate || a.courierReceivedDate || a.courierDate || a.createdAt);
+        const dB = getTime(b.returnCourierDispatchDate || b.courierReceivedDate || b.courierDate || b.createdAt);
+        return dB - dA;
+      }
+      case "latest":
+      default:
+        return getTime(b.updatedAt || b.createdAt) - getTime(a.updatedAt || a.createdAt);
+    }
+  });
+  return copy;
+}
+function paginateCourierRecords(items, pageParam, limitParam) {
+  const parsedLimit = Number(limitParam);
+  const limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 ? Math.min(Math.floor(parsedLimit), MAX_COURIER_PAGE_SIZE) : DEFAULT_COURIER_PAGE_SIZE;
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const parsedPage = Number(pageParam);
+  const requestedPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+  const page = Math.min(requestedPage, totalPages);
+  const offset = (page - 1) * limit;
+  const data = items.slice(offset, offset + limit);
+  const startIndex = total === 0 ? 0 : offset + 1;
+  const endIndex = total === 0 ? 0 : offset + data.length;
+  return {
+    shipments: data,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      startIndex,
+      endIndex,
+      hasPrev: page > 1,
+      hasNext: page < totalPages
+    }
+  };
+}
+function computeCourierStats(records, refDate = /* @__PURE__ */ new Date()) {
+  const activeRecords = (records || []).filter(
+    (r) => r && (r.isCourierIn || r.isCourierOut || r.isReturnCourierDispatched) && !isCourierRecordArchived(r)
+  );
+  const cal = getNepalCalendarInfo(refDate);
+  const todayStartIso = parseNptDateBoundaryIso(cal.todayNpt, false);
+  const todayEndIso = parseNptDateBoundaryIso(cal.todayNpt, true);
+  const todayStartMs = new Date(todayStartIso).getTime();
+  const todayEndMs = new Date(todayEndIso).getTime();
+  let incomingTotal = 0;
+  let outgoingTotal = 0;
+  let incomingToday = 0;
+  let outgoingToday = 0;
+  let pendingCount = 0;
+  let inTransit = 0;
+  let receivedAtLab = 0;
+  let readyForDispatch = 0;
+  let dispatched = 0;
+  let delivered = 0;
+  let returnedCount = 0;
+  let cancelledCount = 0;
+  let totalCharges = 0;
+  let unpaidCharges = 0;
+  for (const r of activeRecords) {
+    const isOut = isCourierRecordOutbound(r);
+    const isIn = Boolean(r.isCourierIn);
+    const createdMs = r.createdAt ? new Date(r.createdAt).getTime() : NaN;
+    const isCreatedToday = !isNaN(createdMs) && createdMs >= todayStartMs && createdMs <= todayEndMs;
+    if (isIn) {
+      incomingTotal++;
+      if (isCreatedToday) incomingToday++;
+    }
+    if (isOut) {
+      outgoingTotal++;
+      const dispatchMs = r.returnCourierDispatchDate ? new Date(r.returnCourierDispatchDate).getTime() : createdMs;
+      if (!isNaN(dispatchMs) && dispatchMs >= todayStartMs && dispatchMs <= todayEndMs) {
+        outgoingToday++;
+      }
+    }
+    const effective = resolveEffectiveCourierStatus(r, isOut ? "OUTGOING" : "INCOMING");
+    if (effective === "IN_TRANSIT" || effective === "OUT_FOR_DELIVERY") {
+      inTransit++;
+    } else if (effective === "RECEIVED_AT_LAB") {
+      receivedAtLab++;
+    } else if (effective === "READY_FOR_DISPATCH") {
+      readyForDispatch++;
+      pendingCount++;
+    } else if (effective === "DISPATCHED") {
+      dispatched++;
+    } else if (effective === "DELIVERED") {
+      delivered++;
+    } else if (effective === "RETURNED") {
+      returnedCount++;
+    } else if (effective === "CANCELLED") {
+      cancelledCount++;
+    } else if (effective === "COURIER_REQUESTED" || effective === "PICKUP_SCHEDULED" || effective === "PICKED_UP" || effective === "COURIER_BOOKED") {
+      pendingCount++;
+    }
+    const inCharge = Number(r.courierInCharge) || 0;
+    const outCharge = Number(r.courierOutCharge) || 0;
+    totalCharges += inCharge + outCharge;
+    if (inCharge > 0 && String(r.courierInPaymentStatus || "UNPAID").toUpperCase() !== "PAID") {
+      unpaidCharges += inCharge;
+    }
+    if (outCharge > 0 && String(r.courierOutPaymentStatus || "UNPAID").toUpperCase() !== "PAID") {
+      unpaidCharges += outCharge;
+    }
+  }
+  return {
+    totalShipments: activeRecords.length,
+    incomingTotal,
+    outgoingTotal,
+    incomingToday,
+    outgoingToday,
+    pendingCount,
+    inTransit,
+    receivedAtLab,
+    readyForDispatch,
+    dispatched,
+    delivered,
+    returnedCount,
+    cancelledCount,
+    totalCharges,
+    unpaidCharges
+  };
+}
+function csvSafeCell(val) {
+  let str = val === null || val === void 0 ? "" : String(val);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  const escaped = str.replace(/"/g, '""');
+  return `"${escaped}"`;
+}
+function buildCourierCsvExport(records, tab = "ALL") {
+  const headers = [
+    "Repair Number",
+    "Direction",
+    "Customer Name",
+    "Contact Name",
+    "Phone",
+    "District",
+    "Address",
+    "Device",
+    "IMEI",
+    "Courier Partner",
+    "AWB Tracking Number",
+    "Milestone Status",
+    "Courier Charge (NPR)",
+    "Payment Status",
+    "Activity Date",
+    "Notes"
+  ];
+  const lines = records.map((s) => {
+    const dir = resolveCourierDirection(s, tab);
+    const isOut = dir === "OUTGOING";
+    const contactName = isOut ? s.receiverName || s.customerName || "" : s.senderName || s.customerName || "";
+    const contactPhone = isOut ? s.receiverPhone || s.customerPhone || "" : s.senderPhone || s.customerPhone || "";
+    const district = isOut ? s.destinationDistrict || s.customer?.district || "" : s.originDistrict || s.customer?.district || "";
+    const address = isOut ? s.destinationAddress || s.customerAddress || "" : s.originAddress || s.customerAddress || "";
+    const partner = isOut ? s.returnCourierCompany || "" : s.courierCompany || "";
+    const awb = isOut ? s.returnCourierTrackingNumber || "" : s.courierTrackingNumber || "";
+    const status = resolveEffectiveCourierStatus(s, dir);
+    const charge = isOut ? Number(s.courierOutCharge) || 0 : Number(s.courierInCharge) || 0;
+    const payStatus = isOut ? s.courierOutPaymentStatus || "UNPAID" : s.courierInPaymentStatus || "UNPAID";
+    const activityDateRaw = isOut ? s.returnCourierDispatchDate || s.createdAt : s.courierReceivedDate || s.courierDate || s.createdAt;
+    const activityDate = activityDateRaw ? new Date(activityDateRaw).toISOString().slice(0, 10) : "";
+    const notes = isOut ? s.returnCourierNotes || "" : s.courierNotes || "";
+    const device = `${String(s.deviceBrand || "").toUpperCase()} ${s.deviceModel || ""}`.trim();
+    return [
+      csvSafeCell(s.repairNumber || ""),
+      csvSafeCell(isOut ? "OUTBOUND" : "INBOUND"),
+      csvSafeCell(s.customerName || ""),
+      csvSafeCell(contactName),
+      csvSafeCell(contactPhone),
+      csvSafeCell(district),
+      csvSafeCell(address),
+      csvSafeCell(device),
+      csvSafeCell(s.imeiNumber || ""),
+      csvSafeCell(partner),
+      csvSafeCell(awb),
+      csvSafeCell(status),
+      charge,
+      csvSafeCell(payStatus),
+      csvSafeCell(activityDate),
+      csvSafeCell(notes)
+    ].join(",");
+  });
+  return "\uFEFF" + [headers.map(csvSafeCell).join(","), ...lines].join("\r\n");
+}
+
+// api/_server/routes/couriers.ts
 var router7 = Router7();
 router7.use(authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]));
+var COURIER_ARCHIVE_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER"];
+var ALLOWED_COURIER_MILESTONES = /* @__PURE__ */ new Set([
+  "COURIER_REQUESTED",
+  "PICKUP_SCHEDULED",
+  "PICKED_UP",
+  "IN_TRANSIT",
+  "RECEIVED_AT_LAB",
+  "READY_FOR_DISPATCH",
+  "COURIER_BOOKED",
+  "DISPATCHED",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "RETURNED",
+  "CANCELLED"
+]);
+function parseOptionalNumber(val) {
+  if (val === void 0) return void 0;
+  if (val === null || val === "") return null;
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0) {
+    throw new Error("Courier charge must be a valid non-negative number.");
+  }
+  return num;
+}
+function parseOptionalIsoDate(val) {
+  if (val === void 0) return void 0;
+  if (val === null || val === "") return null;
+  const d = new Date(String(val));
+  if (isNaN(d.getTime())) {
+    throw new Error("Invalid date format provided.");
+  }
+  return d.toISOString();
+}
 router7.get("/", authenticate, async (req, res) => {
   try {
     const {
-      type,
-      status,
-      courierCompany,
-      district,
-      paymentStatus,
-      dateRange,
+      type = "ALL",
+      status = "ALL",
+      courierCompany = "ALL",
+      district = "ALL",
+      paymentStatus = "ALL",
+      dateRange = "ALL",
       startDate,
       endDate,
       search,
-      sortBy = "latest"
+      archived = "false",
+      sortBy = "latest",
+      page = "1",
+      limit = "30"
     } = req.query;
-    let query = supabaseAdmin.from("Repair").select("*").or("isCourierIn.eq.true,isCourierOut.eq.true,isReturnCourierDispatched.eq.true");
-    if (type === "INCOMING") {
-      query = query.eq("isCourierIn", true);
-    } else if (type === "OUTGOING") {
-      query = query.or("isCourierOut.eq.true,isReturnCourierDispatched.eq.true");
-    }
-    if (status && status !== "ALL") {
-      query = query.or(`courierStatus.eq.${status},courierInStatus.eq.${status},courierOutStatus.eq.${status}`);
-    }
-    if (courierCompany && courierCompany !== "ALL") {
-      query = query.or(`courierCompany.eq.${courierCompany},returnCourierCompany.eq.${courierCompany}`);
-    }
-    if (district && district !== "ALL") {
-      query = query.or(`originDistrict.eq.${district},destinationDistrict.eq.${district}`);
-    }
-    if (paymentStatus && paymentStatus !== "ALL") {
-      query = query.or(`courierInPaymentStatus.eq.${paymentStatus},courierOutPaymentStatus.eq.${paymentStatus}`);
-    }
-    if (startDate) {
-      query = query.gte("createdAt", new Date(String(startDate)).toISOString());
-    }
-    if (endDate) {
-      const end = new Date(String(endDate));
-      end.setHours(23, 59, 59, 999);
-      query = query.lte("createdAt", end.toISOString());
-    }
-    if (search) {
-      const s = String(search).trim();
-      query = query.or(`repairNumber.ilike.%${s}%,courierTrackingNumber.ilike.%${s}%,returnCourierTrackingNumber.ilike.%${s}%,customerName.ilike.%${s}%,customerPhone.ilike.%${s}%,senderName.ilike.%${s}%,receiverName.ilike.%${s}%,senderPhone.ilike.%${s}%,receiverPhone.ilike.%${s}%,imeiNumber.ilike.%${s}%`);
-    }
-    if (sortBy === "oldest") {
-      query = query.order("createdAt", { ascending: true });
-    } else if (sortBy === "customer") {
-      query = query.order("customerName", { ascending: true });
-    } else {
-      query = query.order("updatedAt", { ascending: false });
-    }
-    const { data: shipments, error } = await query;
+    const { data: records, error } = await supabaseAdmin.from("Repair").select(COURIER_RECORD_COLUMNS).or("isCourierIn.eq.true,isCourierOut.eq.true,isReturnCourierDispatched.eq.true").order("updatedAt", { ascending: false }).limit(5e3);
     if (error) {
       console.error("[COURIERS GET ERROR]", error);
       return res.status(500).json({ error: "Failed to fetch courier shipments." });
     }
+    const tab = type === "INCOMING" ? "INCOMING" : type === "OUTGOING" ? "OUTGOING" : "ALL";
+    const filtered = (records || []).filter(
+      (r) => matchesCourierFilters(r, {
+        type: String(type),
+        status: String(status),
+        courierCompany: String(courierCompany),
+        district: String(district),
+        paymentStatus: String(paymentStatus),
+        dateRange: String(dateRange),
+        startDate: startDate ? String(startDate) : void 0,
+        endDate: endDate ? String(endDate) : void 0,
+        search: search ? String(search) : void 0,
+        archived: String(archived)
+      })
+    );
+    const sorted = sortCourierRecords(filtered, String(sortBy || "latest"), tab);
+    const paginated = paginateCourierRecords(sorted, String(page), String(limit));
+    res.setHeader("X-Total-Count", String(paginated.pagination.total));
+    res.setHeader("X-Total-Pages", String(paginated.pagination.totalPages));
     return res.json({
       success: true,
-      shipments: shipments || []
+      shipments: paginated.shipments,
+      pagination: paginated.pagination
     });
   } catch (err) {
     console.error("[COURIERS GET EXCEPTION]", err);
@@ -9377,62 +9898,79 @@ router7.get("/", authenticate, async (req, res) => {
 });
 router7.get("/stats", authenticate, async (req, res) => {
   try {
-    const { data: records, error } = await supabaseAdmin.from("Repair").select("isCourierIn, isCourierOut, isReturnCourierDispatched, courierStatus, courierInStatus, courierOutStatus, courierInCharge, courierOutCharge, createdAt").or("isCourierIn.eq.true,isCourierOut.eq.true,isReturnCourierDispatched.eq.true");
+    const {
+      type = "ALL",
+      courierCompany = "ALL",
+      district = "ALL",
+      paymentStatus = "ALL",
+      dateRange = "ALL",
+      startDate,
+      endDate,
+      search
+    } = req.query;
+    const { data: records, error } = await supabaseAdmin.from("Repair").select(COURIER_RECORD_COLUMNS).or("isCourierIn.eq.true,isCourierOut.eq.true,isReturnCourierDispatched.eq.true").limit(5e3);
     if (error) {
       console.error("[COURIERS STATS ERROR]", error);
+      return res.status(500).json({ error: "Failed to load courier statistics." });
     }
-    const list = records || [];
-    let incomingTotal = 0;
-    let outgoingTotal = 0;
-    let inTransit = 0;
-    let receivedAtLab = 0;
-    let readyForDispatch = 0;
-    let dispatched = 0;
-    let delivered = 0;
-    let totalCharges = 0;
-    const todayStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    let incomingToday = 0;
-    let outgoingToday = 0;
-    list.forEach((r) => {
-      const isOut = r.isCourierOut || r.isReturnCourierDispatched || r.courierOutStatus;
-      const isIn = r.isCourierIn || !isOut && r.courierInStatus;
-      if (isIn) {
-        incomingTotal++;
-        if (r.createdAt && String(r.createdAt).startsWith(todayStr)) incomingToday++;
-      }
-      if (isOut) {
-        outgoingTotal++;
-        if (r.createdAt && String(r.createdAt).startsWith(todayStr)) outgoingToday++;
-      }
-      const currentStatus = String(r.courierOutStatus || r.courierInStatus || r.courierStatus || "").toUpperCase();
-      if (currentStatus === "IN_TRANSIT") inTransit++;
-      else if (currentStatus === "RECEIVED_AT_LAB" || currentStatus === "RECEIVED") receivedAtLab++;
-      else if (currentStatus === "READY_FOR_DISPATCH" || currentStatus === "READY") readyForDispatch++;
-      else if (currentStatus === "DISPATCHED" || currentStatus === "COURIER_DISPATCHED") dispatched++;
-      else if (currentStatus === "DELIVERED") delivered++;
-      if (r.courierInCharge) totalCharges += Number(r.courierInCharge) || 0;
-      if (r.courierOutCharge) totalCharges += Number(r.courierOutCharge) || 0;
-    });
+    const allRows = records || [];
+    const tabCohort = allRows.filter(
+      (r) => matchesCourierFilters(r, {
+        type: "ALL",
+        status: "ALL",
+        courierCompany: String(courierCompany),
+        district: String(district),
+        paymentStatus: String(paymentStatus),
+        dateRange: String(dateRange),
+        startDate: startDate ? String(startDate) : void 0,
+        endDate: endDate ? String(endDate) : void 0,
+        search: search ? String(search) : void 0,
+        archived: "false"
+      })
+    );
+    const cohortStats = computeCourierStats(tabCohort);
+    const scopedRows = type === "ALL" ? tabCohort : tabCohort.filter(
+      (r) => matchesCourierFilters(r, {
+        type: String(type),
+        status: "ALL",
+        courierCompany: String(courierCompany),
+        district: String(district),
+        paymentStatus: String(paymentStatus),
+        dateRange: String(dateRange),
+        startDate: startDate ? String(startDate) : void 0,
+        endDate: endDate ? String(endDate) : void 0,
+        search: search ? String(search) : void 0,
+        archived: "false"
+      })
+    );
+    const scopedStats = computeCourierStats(scopedRows);
+    const archivedCount = allRows.filter((r) => isCourierRecordArchived(r)).length;
     return res.json({
-      totalShipments: list.length,
-      incomingTotal,
-      outgoingTotal,
-      incomingToday,
-      outgoingToday,
-      inTransit,
-      receivedAtLab,
-      readyForDispatch,
-      dispatched,
-      delivered,
-      totalCharges
+      ...scopedStats,
+      allShipmentsCount: cohortStats.totalShipments,
+      incomingTotal: cohortStats.incomingTotal,
+      outgoingTotal: cohortStats.outgoingTotal,
+      archivedCount
     });
   } catch (err) {
+    console.error("[COURIERS STATS EXCEPTION]", err);
     return res.status(500).json({ error: "Failed to compute courier statistics." });
   }
 });
 router7.get("/eligible-repairs", authenticate, async (req, res) => {
   try {
-    const { data: repairs, error } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerName, customerPhone, customerAddress, deviceBrand, deviceModel, status, totalPaid, estimatedCost, customer:CustomerId(name, phone, address, district)").order("createdAt", { ascending: false }).limit(100);
+    const searchTerm = sanitizeCourierSearchTerm(
+      req.query.search ? String(req.query.search) : void 0
+    );
+    let query = supabaseAdmin.from("Repair").select(
+      "id, repairNumber, customerName, customerPhone, customerAddress, deviceBrand, deviceModel, status, totalPaid, estimatedCost, customer:customerId(name, phone, address, district)"
+    ).order("createdAt", { ascending: false }).limit(150);
+    if (searchTerm) {
+      query = query.or(
+        `repairNumber.ilike.%${searchTerm}%,customerName.ilike.%${searchTerm}%,customerPhone.ilike.%${searchTerm}%,deviceModel.ilike.%${searchTerm}%`
+      );
+    }
+    const { data: repairs, error } = await query;
     if (error) {
       console.error("[ELIGIBLE REPAIRS ERROR]", error);
       return res.status(500).json({ error: "Failed to load eligible repair jobs." });
@@ -9442,20 +9980,24 @@ router7.get("/eligible-repairs", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to load eligible repairs." });
   }
 });
-router7.get("/filters-metadata", authenticate, async (req, res) => {
+router7.get("/filters-metadata", authenticate, async (_req, res) => {
   try {
-    const { data: repairs } = await supabaseAdmin.from("Repair").select("courierCompany, returnCourierCompany, originDistrict, destinationDistrict").or("isCourierIn.eq.true,isCourierOut.eq.true,isReturnCourierDispatched.eq.true");
+    const { data: repairs } = await supabaseAdmin.from("Repair").select(
+      "courierCompany, returnCourierCompany, originDistrict, destinationDistrict, courierStatus, courierArchived, customer:customerId(district)"
+    ).or("isCourierIn.eq.true,isCourierOut.eq.true,isReturnCourierDispatched.eq.true").limit(5e3);
     const companies = /* @__PURE__ */ new Set();
     const districts = /* @__PURE__ */ new Set();
     (repairs || []).forEach((r) => {
-      if (r.courierCompany) companies.add(r.courierCompany);
-      if (r.returnCourierCompany) companies.add(r.returnCourierCompany);
-      if (r.originDistrict) districts.add(r.originDistrict);
-      if (r.destinationDistrict) districts.add(r.destinationDistrict);
+      if (isCourierRecordArchived(r)) return;
+      if (r.courierCompany) companies.add(String(r.courierCompany).trim());
+      if (r.returnCourierCompany) companies.add(String(r.returnCourierCompany).trim());
+      if (r.originDistrict) districts.add(String(r.originDistrict).trim());
+      if (r.destinationDistrict) districts.add(String(r.destinationDistrict).trim());
+      if (r.customer?.district) districts.add(String(r.customer.district).trim());
     });
     return res.json({
-      courierCompanies: Array.from(companies),
-      districts: Array.from(districts)
+      courierCompanies: Array.from(companies).filter(Boolean).sort((a, b) => a.localeCompare(b)),
+      districts: Array.from(districts).filter(Boolean).sort((a, b) => a.localeCompare(b))
     });
   } catch (err) {
     return res.json({ courierCompanies: [], districts: [] });
@@ -9463,24 +10005,83 @@ router7.get("/filters-metadata", authenticate, async (req, res) => {
 });
 router7.get("/search-customers", authenticate, async (req, res) => {
   try {
-    const { query: queryTerm } = req.query;
-    if (!queryTerm) return res.json([]);
-    const term = String(queryTerm).trim();
-    const { data: customers } = await supabaseAdmin.from("Customer").select("id, name, phone, alternativePhone, address, district, municipality").or(`phone.ilike.%${term}%,name.ilike.%${term}%,alternativePhone.ilike.%${term}%`).limit(10);
+    const term = sanitizeCourierSearchTerm(
+      req.query.query ? String(req.query.query) : void 0
+    );
+    if (!term) return res.json([]);
+    const { data: customers } = await supabaseAdmin.from("Customer").select("id, customerId, name, phone, alternativePhone, address, district, municipality").or(`phone.ilike.%${term}%,name.ilike.%${term}%,alternativePhone.ilike.%${term}%`).limit(10);
     return res.json(customers || []);
   } catch (err) {
     return res.json([]);
   }
 });
+router7.get("/export", authenticate, async (req, res) => {
+  try {
+    const {
+      type = "ALL",
+      status = "ALL",
+      courierCompany = "ALL",
+      district = "ALL",
+      paymentStatus = "ALL",
+      dateRange = "ALL",
+      startDate,
+      endDate,
+      search,
+      archived = "false",
+      sortBy = "latest",
+      ids
+    } = req.query;
+    const { data: records, error } = await supabaseAdmin.from("Repair").select(COURIER_RECORD_COLUMNS).or("isCourierIn.eq.true,isCourierOut.eq.true,isReturnCourierDispatched.eq.true").order("updatedAt", { ascending: false }).limit(5e3);
+    if (error) {
+      console.error("[COURIERS EXPORT ERROR]", error);
+      return res.status(500).json({ error: "Failed to export courier records." });
+    }
+    const tab = type === "INCOMING" ? "INCOMING" : type === "OUTGOING" ? "OUTGOING" : "ALL";
+    const selectedIdSet = ids ? new Set(
+      String(ids).split(",").map((x) => x.trim()).filter(Boolean)
+    ) : null;
+    const filtered = (records || []).filter((r) => {
+      if (selectedIdSet && selectedIdSet.size > 0) {
+        return selectedIdSet.has(r.id);
+      }
+      return matchesCourierFilters(r, {
+        type: String(type),
+        status: String(status),
+        courierCompany: String(courierCompany),
+        district: String(district),
+        paymentStatus: String(paymentStatus),
+        dateRange: String(dateRange),
+        startDate: startDate ? String(startDate) : void 0,
+        endDate: endDate ? String(endDate) : void 0,
+        search: search ? String(search) : void 0,
+        archived: String(archived)
+      });
+    });
+    const sorted = sortCourierRecords(filtered, String(sortBy || "latest"), tab);
+    const csvContent = buildCourierCsvExport(sorted, tab);
+    const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    const filename = `MTS_Courier_Shipments_${stamp}.csv`;
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.send(csvContent);
+  } catch (err) {
+    console.error("[COURIERS EXPORT EXCEPTION]", err);
+    return res.status(500).json({ error: "Failed to generate courier CSV export." });
+  }
+});
 router7.post("/check-duplicate-awb", authenticate, async (req, res) => {
   try {
-    const { trackingNumber } = req.body;
-    if (!trackingNumber) return res.json({ exists: false });
-    const awb = String(trackingNumber).trim();
-    const { data: existing } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerName").or(`courierTrackingNumber.eq.${awb},returnCourierTrackingNumber.eq.${awb}`).limit(1);
+    const awb = sanitizeCourierSearchTerm(req.body?.trackingNumber);
+    const excludeId = req.body?.excludeId ? String(req.body.excludeId).trim() : null;
+    if (!awb) return res.json({ exists: false });
+    const { data: existing } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerName, courierArchived, courierStatus").or(`courierTrackingNumber.eq.${awb},returnCourierTrackingNumber.eq.${awb}`).limit(5);
+    const activeMatches = (existing || []).filter(
+      (r) => (!excludeId || r.id !== excludeId) && !isCourierRecordArchived(r)
+    );
     return res.json({
-      exists: Boolean(existing && existing.length > 0),
-      duplicateRepair: existing?.[0] || null
+      exists: activeMatches.length > 0,
+      duplicateRepair: activeMatches[0] || null
     });
   } catch (err) {
     return res.json({ exists: false });
@@ -9515,8 +10116,18 @@ router7.post("/incoming", authenticate, async (req, res) => {
       problemDescription,
       accessoriesReceived
     } = req.body;
-    if (!courierCompany || !courierTrackingNumber) {
+    if (!courierCompany || !String(courierCompany).trim() || !courierTrackingNumber || !String(courierTrackingNumber).trim()) {
       return res.status(400).json({ error: "Courier partner and tracking number are required." });
+    }
+    let parsedCharge;
+    let parsedCourierDate;
+    let parsedReceivedDate;
+    try {
+      parsedCharge = parseOptionalNumber(courierInCharge);
+      parsedCourierDate = parseOptionalIsoDate(courierDate);
+      parsedReceivedDate = parseOptionalIsoDate(courierReceivedDate);
+    } catch (valErr) {
+      return res.status(400).json({ error: valErr.message });
     }
     const userId = req.user?.id || "system";
     const userName = req.user?.name || "Staff";
@@ -9528,42 +10139,54 @@ router7.post("/incoming", authenticate, async (req, res) => {
       }
       const updatePayload = {
         isCourierIn: true,
-        courierCompany: courierCompany.trim(),
-        courierTrackingNumber: courierTrackingNumber.trim(),
+        courierArchived: false,
+        courierCompany: String(courierCompany).trim(),
+        courierTrackingNumber: String(courierTrackingNumber).trim(),
         courierInStatus: "RECEIVED_AT_LAB",
-        courierStatus: "RECEIVED_AT_LAB",
-        originDistrict: originDistrict || existingRepair.originDistrict || "Kathmandu",
-        originAddress: originAddress || existingRepair.originAddress || null,
-        senderName: senderName || existingRepair.customerName || "Customer",
-        senderPhone: senderPhone || existingRepair.customerPhone || "",
-        senderWhatsapp: senderWhatsapp || null,
+        courierStatus: isCourierRecordOutbound(existingRepair) ? existingRepair.courierOutStatus || existingRepair.courierStatus || "DISPATCHED" : "RECEIVED_AT_LAB",
+        originDistrict: originDistrict ? String(originDistrict).trim() : existingRepair.originDistrict || "Kathmandu",
+        originAddress: originAddress ? String(originAddress).trim() : existingRepair.originAddress || null,
+        senderName: senderName ? String(senderName).trim() : existingRepair.customerName || "Customer",
+        senderPhone: senderPhone ? String(senderPhone).trim() : existingRepair.customerPhone || "",
+        senderWhatsapp: senderWhatsapp ? String(senderWhatsapp).trim() : null,
         courierInPaymentStatus: courierInPaymentStatus || "UNPAID",
-        courierDate: courierDate || now,
-        courierReceivedDate: courierReceivedDate || now,
-        courierNotes: courierNotes || null,
+        courierDate: parsedCourierDate || now,
+        courierReceivedDate: parsedReceivedDate || now,
+        courierNotes: courierNotes ? String(courierNotes).trim() : null,
         updatedAt: now
       };
-      if (courierInCharge !== void 0 && courierInCharge !== null && courierInCharge !== "") {
-        updatePayload.courierInCharge = Number(courierInCharge);
+      if (parsedCharge !== void 0) {
+        updatePayload.courierInCharge = parsedCharge;
       }
-      const { data: updatedRepair, error: updateErr } = await supabaseAdmin.from("Repair").update(updatePayload).eq("id", existingRepairId).select("*").single();
-      if (updateErr) {
+      const { data: updatedRepair, error: updateErr } = await supabaseAdmin.from("Repair").update(updatePayload).eq("id", existingRepairId).select(COURIER_RECORD_COLUMNS).single();
+      if (updateErr || !updatedRepair) {
         console.error("[COURIER INCOMING UPDATE ERROR]", updateErr);
-        return res.status(500).json({ error: updateErr.message || "Failed to update repair courier details." });
+        return res.status(500).json({ error: updateErr?.message || "Failed to update repair courier details." });
       }
+      const updatedRow = updatedRepair;
       try {
         await supabaseAdmin.from("RepairLog").insert([
           {
             id: uuidv410(),
             repairId: existingRepairId,
-            status: updatedRepair.status || "RECEIVED",
-            message: `Inbound courier shipment received via ${courierCompany} (AWB #${courierTrackingNumber}) by ${userName}.`,
+            status: updatedRow.status || "RECEIVED",
+            message: `Inbound courier shipment received via ${String(courierCompany).trim()} (AWB #${String(courierTrackingNumber).trim()}) by ${userName}.`,
             createdAt: now
           }
         ]);
       } catch (logErr) {
         console.warn("[REPAIR LOG FAILED - NON FATAL]", logErr);
       }
+      await logAuditFromRequest(req, {
+        action: "COURIER_INCOMING_LINK",
+        resource: "Repair",
+        resourceId: existingRepairId,
+        details: {
+          repairNumber: existingRepair.repairNumber,
+          courierCompany: updatePayload.courierCompany,
+          courierTrackingNumber: updatePayload.courierTrackingNumber
+        }
+      });
       await broadcastServerChange("Repair", "UPDATE", existingRepairId, updatedRepair);
       return res.json({
         success: true,
@@ -9571,12 +10194,12 @@ router7.post("/incoming", authenticate, async (req, res) => {
         repair: updatedRepair
       });
     }
-    if (!customerName || !customerPhone || !deviceModel) {
+    if (!customerName || !String(customerName).trim() || !customerPhone || !String(customerPhone).trim() || !deviceModel || !String(deviceModel).trim()) {
       return res.status(400).json({ error: "Customer Name, Phone, and Device Model are required for new intake." });
     }
     let customerId = req.body.customerId;
     if (!customerId) {
-      const { data: existingCust } = await supabaseAdmin.from("Customer").select("id").eq("phone", customerPhone.trim()).maybeSingle();
+      const { data: existingCust } = await supabaseAdmin.from("Customer").select("id").eq("phone", String(customerPhone).trim()).maybeSingle();
       if (existingCust) {
         customerId = existingCust.id;
       } else {
@@ -9584,17 +10207,21 @@ router7.post("/incoming", authenticate, async (req, res) => {
         const { data: newCust, error: custErr } = await supabaseAdmin.from("Customer").insert([
           {
             id: newCustomerId,
-            name: customerName.trim(),
-            phone: customerPhone.trim(),
-            alternativePhone: customerWhatsapp || null,
+            customerId: `CUS-${Date.now().toString().slice(-5)}`,
+            name: String(customerName).trim(),
+            phone: String(customerPhone).trim(),
+            alternativePhone: customerWhatsapp ? String(customerWhatsapp).trim() : null,
             district: customerDistrict || originDistrict || "Kathmandu",
-            municipality: customerMunicipality || null,
+            municipality: customerMunicipality ? String(customerMunicipality).trim() : null,
             address: customerAddress || originAddress || null,
             createdAt: now,
             updatedAt: now
           }
         ]).select("id").single();
-        customerId = !custErr && newCust ? newCust.id : newCustomerId;
+        customerId = !custErr && newCust ? newCust.id : null;
+        if (customerId) {
+          await broadcastServerChange("Customer", "CREATE", customerId);
+        }
       }
     }
     const generatedRepairNumber = `MTS-${(/* @__PURE__ */ new Date()).getFullYear()}-${Date.now().toString().slice(-6)}`;
@@ -9603,40 +10230,41 @@ router7.post("/incoming", authenticate, async (req, res) => {
       id: newRepairId,
       repairNumber: generatedRepairNumber,
       customerId: customerId || null,
-      customerName: customerName.trim(),
-      customerPhone: customerPhone.trim(),
+      customerName: String(customerName).trim(),
+      customerPhone: String(customerPhone).trim(),
       deviceBrand: (deviceBrand || "apple").toLowerCase(),
-      deviceModel: deviceModel.trim(),
-      imeiNumber: imeiNumber || null,
+      deviceModel: String(deviceModel).trim(),
+      imeiNumber: imeiNumber ? String(imeiNumber).trim() : null,
       deviceCondition: deviceCondition || "Good (Minor Wear)",
-      problemDescription: problemDescription || "Courier Intake - Diagnostics & Repair",
-      accessoriesReceived: accessoriesReceived || null,
+      problemDescription: problemDescription ? String(problemDescription).trim() : "Courier Intake - Diagnostics & Repair",
+      accessoriesReceived: accessoriesReceived ? String(accessoriesReceived).trim() : null,
       status: "RECEIVED",
       priority: "MEDIUM",
       paymentStatus: "UNPAID",
       receivingMethod: "COURIER",
       isCourierIn: true,
-      courierCompany: courierCompany.trim(),
-      courierTrackingNumber: courierTrackingNumber.trim(),
+      courierArchived: false,
+      courierCompany: String(courierCompany).trim(),
+      courierTrackingNumber: String(courierTrackingNumber).trim(),
       courierInStatus: "RECEIVED_AT_LAB",
       courierStatus: "RECEIVED_AT_LAB",
       originDistrict: originDistrict || customerDistrict || "Kathmandu",
       originAddress: originAddress || customerAddress || null,
-      senderName: senderName || customerName.trim(),
-      senderPhone: senderPhone || customerPhone.trim(),
-      senderWhatsapp: senderWhatsapp || null,
+      senderName: senderName ? String(senderName).trim() : String(customerName).trim(),
+      senderPhone: senderPhone ? String(senderPhone).trim() : String(customerPhone).trim(),
+      senderWhatsapp: senderWhatsapp ? String(senderWhatsapp).trim() : null,
       courierInPaymentStatus: courierInPaymentStatus || "UNPAID",
-      courierDate: courierDate || now,
-      courierReceivedDate: courierReceivedDate || now,
-      courierNotes: courierNotes || null,
+      courierDate: parsedCourierDate || now,
+      courierReceivedDate: parsedReceivedDate || now,
+      courierNotes: courierNotes ? String(courierNotes).trim() : null,
       createdById: userId,
       createdAt: now,
       updatedAt: now
     };
-    if (courierInCharge !== void 0 && courierInCharge !== null && courierInCharge !== "") {
-      newRepairPayload.courierInCharge = Number(courierInCharge);
+    if (parsedCharge !== void 0) {
+      newRepairPayload.courierInCharge = parsedCharge;
     }
-    const { data: createdRepair, error: createErr } = await supabaseAdmin.from("Repair").insert([newRepairPayload]).select("*").single();
+    const { data: createdRepair, error: createErr } = await supabaseAdmin.from("Repair").insert([newRepairPayload]).select(COURIER_RECORD_COLUMNS).single();
     if (createErr) {
       console.error("[COURIER INCOMING CREATE ERROR]", createErr);
       return res.status(500).json({ error: createErr.message || "Failed to create repair from courier intake." });
@@ -9647,13 +10275,23 @@ router7.post("/incoming", authenticate, async (req, res) => {
           id: uuidv410(),
           repairId: newRepairId,
           status: "RECEIVED",
-          message: `Device intake registered via courier (${courierCompany}, AWB #${courierTrackingNumber}) by ${userName}.`,
+          message: `Device intake registered via courier (${String(courierCompany).trim()}, AWB #${String(courierTrackingNumber).trim()}) by ${userName}.`,
           createdAt: now
         }
       ]);
     } catch (logErr) {
       console.warn("[REPAIR LOG FAILED - NON FATAL]", logErr);
     }
+    await logAuditFromRequest(req, {
+      action: "COURIER_INCOMING_CREATE",
+      resource: "Repair",
+      resourceId: newRepairId,
+      details: {
+        repairNumber: generatedRepairNumber,
+        courierCompany: newRepairPayload.courierCompany,
+        courierTrackingNumber: newRepairPayload.courierTrackingNumber
+      }
+    });
     await broadcastServerChange("Repair", "CREATE", newRepairId, createdRepair);
     return res.status(201).json({
       success: true,
@@ -9679,56 +10317,91 @@ router7.post("/outgoing", authenticate, async (req, res) => {
       returnCourierDispatchDate,
       courierOutCharge,
       courierOutPaymentStatus = "UNPAID",
-      returnCourierNotes
+      returnCourierNotes,
+      courierOutStatus = "DISPATCHED"
     } = req.body;
     if (!repairId) {
       return res.status(400).json({ error: "Repair ID is required for outgoing dispatch." });
     }
+    if (!returnCourierCompany || !String(returnCourierCompany).trim()) {
+      return res.status(400).json({ error: "Courier partner is required for outgoing dispatch." });
+    }
+    if (!returnCourierTrackingNumber || !String(returnCourierTrackingNumber).trim()) {
+      return res.status(400).json({ error: "Tracking / AWB number is required for outgoing dispatch." });
+    }
+    let parsedCharge;
+    let parsedDispatchDate;
+    try {
+      parsedCharge = parseOptionalNumber(courierOutCharge);
+      parsedDispatchDate = parseOptionalIsoDate(returnCourierDispatchDate);
+    } catch (valErr) {
+      return res.status(400).json({ error: valErr.message });
+    }
+    const { data: existingRepair, error: fetchErr } = await supabaseAdmin.from("Repair").select("id, repairNumber").eq("id", repairId).maybeSingle();
+    if (fetchErr || !existingRepair) {
+      return res.status(404).json({ error: "Selected repair ticket was not found." });
+    }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const userId = req.user?.id || "system";
     const userName = req.user?.name || "Staff";
+    const resolvedOutStatus = ALLOWED_COURIER_MILESTONES.has(normalizeCourierStatusValue(courierOutStatus)) ? normalizeCourierStatusValue(courierOutStatus) : "DISPATCHED";
     const updatePayload = {
       isCourierOut: true,
-      receiverName: receiverName || null,
-      receiverPhone: receiverPhone || null,
-      receiverWhatsapp: receiverWhatsapp || null,
-      destinationDistrict: destinationDistrict || null,
-      destinationAddress: destinationAddress || null,
-      returnCourierCompany: returnCourierCompany ? returnCourierCompany.trim() : null,
-      returnCourierTrackingNumber: returnCourierTrackingNumber ? returnCourierTrackingNumber.trim() : null,
-      returnCourierNotes: returnCourierNotes || null,
-      returnCourierDispatchDate: returnCourierDispatchDate || now,
+      courierArchived: false,
+      receiverName: receiverName ? String(receiverName).trim() : null,
+      receiverPhone: receiverPhone ? String(receiverPhone).trim() : null,
+      receiverWhatsapp: receiverWhatsapp ? String(receiverWhatsapp).trim() : null,
+      destinationDistrict: destinationDistrict ? String(destinationDistrict).trim() : null,
+      destinationAddress: destinationAddress ? String(destinationAddress).trim() : null,
+      returnCourierCompany: String(returnCourierCompany).trim(),
+      returnCourierTrackingNumber: String(returnCourierTrackingNumber).trim(),
+      returnCourierNotes: returnCourierNotes ? String(returnCourierNotes).trim() : null,
+      returnCourierDispatchDate: parsedDispatchDate || now,
       isReturnCourierDispatched: true,
       returnCourierDispatchedAt: now,
       returnCourierDispatchedById: userId,
       returnCourierDispatchedByName: userName,
       courierOutPaymentStatus: courierOutPaymentStatus || "UNPAID",
-      courierOutStatus: "DISPATCHED",
-      courierStatus: "DISPATCHED",
-      status: "DISPATCHED_VIA_COURIER",
+      courierOutStatus: resolvedOutStatus,
+      courierStatus: resolvedOutStatus,
+      status: resolvedOutStatus === "DELIVERED" ? "DELIVERED" : "DISPATCHED_VIA_COURIER",
       updatedAt: now
     };
-    if (courierOutCharge !== void 0 && courierOutCharge !== null && courierOutCharge !== "") {
-      updatePayload.courierOutCharge = Number(courierOutCharge);
+    if (resolvedOutStatus === "DELIVERED") {
+      updatePayload.courierOutDeliveredDate = now;
     }
-    const { data: updated, error } = await supabaseAdmin.from("Repair").update(updatePayload).eq("id", repairId).select("*").single();
-    if (error) {
+    if (parsedCharge !== void 0) {
+      updatePayload.courierOutCharge = parsedCharge;
+    }
+    const { data: updated, error } = await supabaseAdmin.from("Repair").update(updatePayload).eq("id", repairId).select(COURIER_RECORD_COLUMNS).single();
+    if (error || !updated) {
       console.error("[COURIER OUTGOING ERROR]", error);
-      return res.status(500).json({ error: error.message || "Failed to dispatch courier." });
+      return res.status(500).json({ error: error?.message || "Failed to dispatch courier." });
     }
+    const updatedRow = updated;
     try {
       await supabaseAdmin.from("RepairLog").insert([
         {
           id: uuidv410(),
           repairId,
-          status: "DISPATCHED_VIA_COURIER",
-          message: `Device dispatched to customer via ${returnCourierCompany} (AWB #${returnCourierTrackingNumber}) by ${userName}.`,
+          status: updatedRow.status || "DISPATCHED_VIA_COURIER",
+          message: `Device dispatched to customer via ${updatePayload.returnCourierCompany} (AWB #${updatePayload.returnCourierTrackingNumber}) by ${userName}.`,
           createdAt: now
         }
       ]);
     } catch (logErr) {
       console.warn("[REPAIR LOG FAILED - NON FATAL]", logErr);
     }
+    await logAuditFromRequest(req, {
+      action: "COURIER_OUTGOING_DISPATCH",
+      resource: "Repair",
+      resourceId: repairId,
+      details: {
+        repairNumber: existingRepair.repairNumber,
+        returnCourierCompany: updatePayload.returnCourierCompany,
+        returnCourierTrackingNumber: updatePayload.returnCourierTrackingNumber
+      }
+    });
     await broadcastServerChange("Repair", "UPDATE", repairId, updated);
     return res.json({
       success: true,
@@ -9739,6 +10412,307 @@ router7.post("/outgoing", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to record outgoing dispatch." });
   }
 });
+router7.post("/bulk-status", authenticate, async (req, res) => {
+  try {
+    const { repairIds, ids, status, courierType = "AUTO", notes } = req.body;
+    const targetIds = Array.isArray(repairIds || ids) ? (repairIds || ids).map(String) : [];
+    if (targetIds.length === 0) {
+      return res.status(400).json({ error: "No shipment IDs provided." });
+    }
+    const normalizedStatus = normalizeCourierStatusValue(status);
+    if (!status || !ALLOWED_COURIER_MILESTONES.has(normalizedStatus)) {
+      return res.status(400).json({ error: "Valid courier milestone status is required." });
+    }
+    const { data: existingRows, error: fetchErr } = await supabaseAdmin.from("Repair").select("id, status, isCourierIn, isCourierOut, isReturnCourierDispatched, courierOutStatus").in("id", targetIds);
+    if (fetchErr) {
+      return res.status(500).json({ error: "Failed to inspect target shipments." });
+    }
+    if (!existingRows || existingRows.length === 0) {
+      return res.status(404).json({ error: "No matching shipment records were found." });
+    }
+    const inboundIds = [];
+    const outboundIds = [];
+    for (const row of existingRows) {
+      if (courierType === "INCOMING") {
+        inboundIds.push(row.id);
+      } else if (courierType === "OUTGOING") {
+        outboundIds.push(row.id);
+      } else if (isCourierRecordOutbound(row)) {
+        outboundIds.push(row.id);
+      } else {
+        inboundIds.push(row.id);
+      }
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (inboundIds.length > 0) {
+      const inPayload = {
+        courierStatus: normalizedStatus,
+        courierInStatus: normalizedStatus,
+        updatedAt: now
+      };
+      if (normalizedStatus === "DELIVERED") {
+        inPayload.status = "DELIVERED";
+      }
+      const { error: inErr } = await supabaseAdmin.from("Repair").update(inPayload).in("id", inboundIds);
+      if (inErr) return res.status(500).json({ error: "Failed to update inbound shipments." });
+    }
+    if (outboundIds.length > 0) {
+      const outPayload = {
+        courierStatus: normalizedStatus,
+        courierOutStatus: normalizedStatus,
+        updatedAt: now
+      };
+      if (normalizedStatus === "DELIVERED") {
+        outPayload.status = "DELIVERED";
+        outPayload.courierOutDeliveredDate = now;
+      }
+      const { error: outErr } = await supabaseAdmin.from("Repair").update(outPayload).in("id", outboundIds);
+      if (outErr) return res.status(500).json({ error: "Failed to update outbound shipments." });
+    }
+    const userName = req.user?.name || "Staff";
+    try {
+      const logEntries = existingRows.map((row) => ({
+        id: uuidv410(),
+        repairId: row.id,
+        status: normalizedStatus === "DELIVERED" ? "DELIVERED" : row.status || "IN_TRANSIT",
+        message: `Bulk courier milestone updated to ${normalizedStatus}${notes ? `: ${String(notes).trim()}` : ""} by ${userName}.`,
+        createdAt: now
+      }));
+      await supabaseAdmin.from("RepairLog").insert(logEntries);
+    } catch (logErr) {
+      console.warn("[REPAIR LOG BULK FAILED - NON FATAL]", logErr);
+    }
+    await logAuditFromRequest(req, {
+      action: "COURIER_BULK_STATUS",
+      resource: "Repair",
+      details: {
+        count: existingRows.length,
+        status: normalizedStatus,
+        courierType,
+        inboundUpdated: inboundIds.length,
+        outboundUpdated: outboundIds.length
+      }
+    });
+    await Promise.allSettled(
+      existingRows.map((row) => broadcastServerChange("Repair", "UPDATE", row.id))
+    );
+    return res.json({
+      success: true,
+      message: `Updated ${existingRows.length} shipment${existingRows.length === 1 ? "" : "s"} to ${normalizedStatus.replace(/_/g, " ")}.`,
+      updatedCount: existingRows.length
+    });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to perform bulk status update." });
+  }
+});
+router7.post("/bulk-archive", authenticate, authorize(COURIER_ARCHIVE_ROLES), async (req, res) => {
+  try {
+    const { repairIds, ids } = req.body;
+    const targetIds = Array.isArray(repairIds || ids) ? (repairIds || ids).map(String) : [];
+    if (targetIds.length === 0) {
+      return res.status(400).json({ error: "No shipment IDs provided." });
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const { data: updatedRows, error } = await supabaseAdmin.from("Repair").update({
+      courierArchived: true,
+      courierStatus: "ARCHIVED",
+      updatedAt: now
+    }).in("id", targetIds).select("id, status");
+    if (error) return res.status(500).json({ error: "Failed to archive shipments." });
+    const count = updatedRows?.length || 0;
+    if (count === 0) {
+      return res.status(404).json({ error: "No matching shipment records were found." });
+    }
+    const userName = req.user?.name || "Staff";
+    try {
+      await supabaseAdmin.from("RepairLog").insert(
+        (updatedRows || []).map((row) => ({
+          id: uuidv410(),
+          repairId: row.id,
+          status: row.status || "RECEIVED",
+          message: `Courier shipment record archived by ${userName} (repair history preserved).`,
+          createdAt: now
+        }))
+      );
+    } catch (logErr) {
+      console.warn("[REPAIR LOG BULK ARCHIVE NON FATAL]", logErr);
+    }
+    await logAuditFromRequest(req, {
+      action: "COURIER_BULK_ARCHIVE",
+      resource: "Repair",
+      details: { count, targetIds }
+    });
+    await Promise.allSettled(
+      (updatedRows || []).map((row) => broadcastServerChange("Repair", "UPDATE", row.id))
+    );
+    return res.json({
+      success: true,
+      message: `Archived ${count} courier record${count === 1 ? "" : "s"}.`,
+      archivedCount: count
+    });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to archive shipments." });
+  }
+});
+router7.get("/:id", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { data: shipment, error } = await supabaseAdmin.from("Repair").select(COURIER_RECORD_COLUMNS).eq("id", id).maybeSingle();
+    if (error) {
+      console.error("[COURIER DETAIL ERROR]", error);
+      return res.status(500).json({ error: "Failed to fetch shipment details." });
+    }
+    if (!shipment) {
+      return res.status(404).json({ error: "Shipment record not found." });
+    }
+    const [{ data: logs }, { data: warrantyRows }] = await Promise.all([
+      supabaseAdmin.from("RepairLog").select("id, repairId, status, message, createdAt").eq("repairId", id).order("createdAt", { ascending: false }).limit(50),
+      supabaseAdmin.from("BatteryWarranty").select("id, warrantyNumber, status, warrantyPeriod, registrationDate, expiryDate, claimCount").eq("repairId", id).neq("status", "CANCELLED").order("createdAt", { ascending: false }).limit(1)
+    ]);
+    const shipmentRow = shipment;
+    return res.json({
+      success: true,
+      shipment: {
+        ...shipmentRow,
+        logs: logs || [],
+        batteryWarranty: warrantyRows?.[0] || null,
+        effectiveStatus: resolveEffectiveCourierStatus(shipmentRow)
+      }
+    });
+  } catch (err) {
+    console.error("[COURIER DETAIL EXCEPTION]", err);
+    return res.status(500).json({ error: "Failed to retrieve shipment details." });
+  }
+});
+router7.patch("/:id", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { data: existing, error: fetchErr } = await supabaseAdmin.from("Repair").select("*").eq("id", id).maybeSingle();
+    if (fetchErr) {
+      return res.status(500).json({ error: "Failed to load shipment record for editing." });
+    }
+    if (!existing) {
+      return res.status(404).json({ error: "Shipment record not found." });
+    }
+    const body = req.body || {};
+    let parsedInCharge;
+    let parsedOutCharge;
+    let parsedCourierDate;
+    let parsedReceivedDate;
+    let parsedDispatchDate;
+    try {
+      parsedInCharge = parseOptionalNumber(body.courierInCharge);
+      parsedOutCharge = parseOptionalNumber(body.courierOutCharge);
+      parsedCourierDate = parseOptionalIsoDate(body.courierDate);
+      parsedReceivedDate = parseOptionalIsoDate(body.courierReceivedDate);
+      parsedDispatchDate = parseOptionalIsoDate(body.returnCourierDispatchDate);
+    } catch (valErr) {
+      return res.status(400).json({ error: valErr.message });
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const updatePayload = {
+      updatedAt: now
+    };
+    const assignTrimmed = (field, val, allowEmptyNull = true) => {
+      if (val === void 0) return;
+      if (val === null || String(val).trim() === "") {
+        if (allowEmptyNull) updatePayload[field] = null;
+        return;
+      }
+      updatePayload[field] = String(val).trim();
+    };
+    assignTrimmed("courierCompany", body.courierCompany);
+    assignTrimmed("courierTrackingNumber", body.courierTrackingNumber);
+    assignTrimmed("senderName", body.senderName);
+    assignTrimmed("senderPhone", body.senderPhone);
+    assignTrimmed("senderWhatsapp", body.senderWhatsapp);
+    assignTrimmed("originDistrict", body.originDistrict);
+    assignTrimmed("originAddress", body.originAddress);
+    assignTrimmed("courierInPaymentStatus", body.courierInPaymentStatus);
+    assignTrimmed("courierNotes", body.courierNotes);
+    assignTrimmed("returnCourierCompany", body.returnCourierCompany);
+    assignTrimmed("returnCourierTrackingNumber", body.returnCourierTrackingNumber);
+    assignTrimmed("receiverName", body.receiverName);
+    assignTrimmed("receiverPhone", body.receiverPhone);
+    assignTrimmed("receiverWhatsapp", body.receiverWhatsapp);
+    assignTrimmed("destinationDistrict", body.destinationDistrict);
+    assignTrimmed("destinationAddress", body.destinationAddress);
+    assignTrimmed("courierOutPaymentStatus", body.courierOutPaymentStatus);
+    assignTrimmed("returnCourierNotes", body.returnCourierNotes);
+    assignTrimmed("deviceBrand", body.deviceBrand, false);
+    assignTrimmed("deviceModel", body.deviceModel, false);
+    assignTrimmed("imeiNumber", body.imeiNumber);
+    assignTrimmed("deviceCondition", body.deviceCondition);
+    assignTrimmed("problemDescription", body.problemDescription);
+    assignTrimmed("accessoriesReceived", body.accessoriesReceived);
+    if (parsedInCharge !== void 0) updatePayload.courierInCharge = parsedInCharge;
+    if (parsedOutCharge !== void 0) updatePayload.courierOutCharge = parsedOutCharge;
+    if (parsedCourierDate !== void 0) updatePayload.courierDate = parsedCourierDate;
+    if (parsedReceivedDate !== void 0) updatePayload.courierReceivedDate = parsedReceivedDate;
+    if (parsedDispatchDate !== void 0) updatePayload.returnCourierDispatchDate = parsedDispatchDate;
+    if (body.courierInStatus) {
+      const normalized = normalizeCourierStatusValue(body.courierInStatus);
+      if (!ALLOWED_COURIER_MILESTONES.has(normalized)) {
+        return res.status(400).json({ error: "Invalid inbound courier status." });
+      }
+      updatePayload.courierInStatus = normalized;
+      if (!isCourierRecordOutbound(existing)) {
+        updatePayload.courierStatus = normalized;
+      }
+    }
+    if (body.courierOutStatus) {
+      const normalized = normalizeCourierStatusValue(body.courierOutStatus);
+      if (!ALLOWED_COURIER_MILESTONES.has(normalized)) {
+        return res.status(400).json({ error: "Invalid outbound courier status." });
+      }
+      updatePayload.courierOutStatus = normalized;
+      updatePayload.courierStatus = normalized;
+      updatePayload.isCourierOut = true;
+      if (normalized === "DELIVERED") {
+        updatePayload.status = "DELIVERED";
+        updatePayload.courierOutDeliveredDate = existing.courierOutDeliveredDate || now;
+      }
+    }
+    if (body.returnCourierTrackingNumber || body.returnCourierCompany) {
+      updatePayload.isCourierOut = true;
+    }
+    const { data: updated, error: updErr } = await supabaseAdmin.from("Repair").update(updatePayload).eq("id", id).select(COURIER_RECORD_COLUMNS).single();
+    if (updErr || !updated) {
+      console.error("[COURIER EDIT ERROR]", updErr);
+      return res.status(500).json({ error: updErr?.message || "Failed to update courier shipment." });
+    }
+    const updatedRow = updated;
+    const userName = req.user?.name || "Staff";
+    try {
+      await supabaseAdmin.from("RepairLog").insert([
+        {
+          id: uuidv410(),
+          repairId: id,
+          status: updatedRow.status || existing.status || "RECEIVED",
+          message: `Courier shipment details updated by ${userName}.`,
+          createdAt: now
+        }
+      ]);
+    } catch (logErr) {
+      console.warn("[REPAIR LOG EDIT NON FATAL]", logErr);
+    }
+    await logAuditFromRequest(req, {
+      action: "COURIER_UPDATE",
+      resource: "Repair",
+      resourceId: id,
+      details: { repairNumber: existing.repairNumber, updatedFields: Object.keys(updatePayload) }
+    });
+    await broadcastServerChange("Repair", "UPDATE", id, updated);
+    return res.json({
+      success: true,
+      message: `Shipment #${existing.repairNumber} updated successfully.`,
+      repair: updated
+    });
+  } catch (err) {
+    console.error("[COURIER EDIT EXCEPTION]", err);
+    return res.status(500).json({ error: "Failed to update courier shipment." });
+  }
+});
 router7.patch("/:id/status", authenticate, async (req, res) => {
   try {
     const { id } = req.params;
@@ -9746,35 +10720,64 @@ router7.patch("/:id/status", authenticate, async (req, res) => {
     if (!status) {
       return res.status(400).json({ error: "Status is required." });
     }
+    const normalizedStatus = normalizeCourierStatusValue(status);
+    if (!ALLOWED_COURIER_MILESTONES.has(normalizedStatus)) {
+      return res.status(400).json({ error: "Invalid courier status milestone." });
+    }
+    const { data: existing, error: fetchErr } = await supabaseAdmin.from("Repair").select("id, repairNumber, status, isCourierIn, isCourierOut, isReturnCourierDispatched, courierOutStatus, courierReceivedDate").eq("id", id).maybeSingle();
+    if (fetchErr || !existing) {
+      return res.status(404).json({ error: "Shipment record not found." });
+    }
+    const resolvedDirection = courierType === "INCOMING" || courierType === "OUTGOING" ? courierType : isCourierRecordOutbound(existing) ? "OUTGOING" : "INCOMING";
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const updatePayload = {
-      courierStatus: status,
+      courierStatus: normalizedStatus,
       updatedAt: now
     };
-    if (courierType === "INCOMING") {
-      updatePayload.courierInStatus = status;
+    if (resolvedDirection === "INCOMING") {
+      updatePayload.courierInStatus = normalizedStatus;
+      if (normalizedStatus === "RECEIVED_AT_LAB" && !existing.courierReceivedDate) {
+        updatePayload.courierReceivedDate = now;
+      }
+      if (normalizedStatus === "DELIVERED") {
+        updatePayload.status = "DELIVERED";
+      }
     } else {
-      updatePayload.courierOutStatus = status;
-      if (status === "DELIVERED") {
+      updatePayload.courierOutStatus = normalizedStatus;
+      updatePayload.isCourierOut = true;
+      if (normalizedStatus === "DELIVERED") {
         updatePayload.status = "DELIVERED";
         updatePayload.courierOutDeliveredDate = now;
+      } else if (normalizedStatus === "DISPATCHED" && existing.status !== "DELIVERED") {
+        updatePayload.status = "DISPATCHED_VIA_COURIER";
       }
     }
-    const { data: updated, error } = await supabaseAdmin.from("Repair").update(updatePayload).eq("id", id).select("*").single();
-    if (error) return res.status(500).json({ error: "Failed to update status." });
+    const { data: updated, error } = await supabaseAdmin.from("Repair").update(updatePayload).eq("id", id).select(COURIER_RECORD_COLUMNS).single();
+    if (error || !updated) return res.status(500).json({ error: "Failed to update status." });
+    const updatedRow = updated;
     try {
       await supabaseAdmin.from("RepairLog").insert([
         {
           id: uuidv410(),
           repairId: id,
-          status: updated.status || "IN_TRANSIT",
-          message: `Logistics status updated to ${status}${notes ? `: ${notes}` : ""} by ${req.user?.name || "Staff"}.`,
+          status: updatedRow.status || "IN_TRANSIT",
+          message: `Logistics status updated to ${normalizedStatus}${notes ? `: ${String(notes).trim()}` : ""} by ${req.user?.name || "Staff"}.`,
           createdAt: now
         }
       ]);
     } catch (logErr) {
       console.warn("[REPAIR LOG FAILED - NON FATAL]", logErr);
     }
+    await logAuditFromRequest(req, {
+      action: "COURIER_STATUS_UPDATE",
+      resource: "Repair",
+      resourceId: id,
+      details: {
+        repairNumber: existing.repairNumber,
+        direction: resolvedDirection,
+        status: normalizedStatus
+      }
+    });
     await broadcastServerChange("Repair", "UPDATE", id, updated);
     return res.json({
       success: true,
@@ -9785,70 +10788,81 @@ router7.patch("/:id/status", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to update courier status." });
   }
 });
-router7.post("/bulk-status", authenticate, async (req, res) => {
-  try {
-    const { repairIds, ids, status, courierType, notes } = req.body;
-    const targetIds = repairIds || ids;
-    if (!targetIds || !Array.isArray(targetIds) || targetIds.length === 0) {
-      return res.status(400).json({ error: "No shipment IDs provided." });
-    }
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const updatePayload = {
-      courierStatus: status,
-      updatedAt: now
-    };
-    if (courierType === "INCOMING") {
-      updatePayload.courierInStatus = status;
-    } else {
-      updatePayload.courierOutStatus = status;
-    }
-    const { error } = await supabaseAdmin.from("Repair").update(updatePayload).in("id", targetIds);
-    if (error) return res.status(500).json({ error: "Failed to bulk update status." });
-    for (const id of targetIds) {
-      await broadcastServerChange("Repair", "UPDATE", id);
-    }
-    return res.json({
-      success: true,
-      message: `Updated ${targetIds.length} shipments.`
-    });
-  } catch (err) {
-    return res.status(500).json({ error: "Failed to perform bulk status update." });
-  }
-});
-router7.post("/bulk-archive", authenticate, async (req, res) => {
-  try {
-    const { repairIds, ids } = req.body;
-    const targetIds = repairIds || ids;
-    if (!targetIds || !Array.isArray(targetIds) || targetIds.length === 0) {
-      return res.status(400).json({ error: "No IDs provided." });
-    }
-    const { error } = await supabaseAdmin.from("Repair").update({
-      courierStatus: "ARCHIVED",
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    }).in("id", targetIds);
-    if (error) return res.status(500).json({ error: "Failed to archive shipments." });
-    for (const id of targetIds) {
-      await broadcastServerChange("Repair", "UPDATE", id);
-    }
-    return res.json({
-      success: true,
-      message: `Archived ${targetIds.length} courier records.`
-    });
-  } catch (err) {
-    return res.status(500).json({ error: "Failed to archive shipments." });
-  }
-});
-router7.delete("/:id", authenticate, async (req, res) => {
+router7.post("/:id/restore", authenticate, authorize(COURIER_ARCHIVE_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
+    const { data: existing, error: fetchErr } = await supabaseAdmin.from("Repair").select("id, repairNumber, status, isCourierOut, isReturnCourierDispatched, courierInStatus, courierOutStatus").eq("id", id).maybeSingle();
+    if (fetchErr || !existing) {
+      return res.status(404).json({ error: "Shipment record not found." });
+    }
+    const restoredStatus = isCourierRecordOutbound(existing) ? existing.courierOutStatus || "DISPATCHED" : existing.courierInStatus || "RECEIVED_AT_LAB";
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const { data: updated, error } = await supabaseAdmin.from("Repair").update({
+      courierArchived: false,
+      courierStatus: restoredStatus,
+      updatedAt: now
+    }).eq("id", id).select(COURIER_RECORD_COLUMNS).single();
+    if (error) return res.status(500).json({ error: "Failed to restore courier record." });
+    try {
+      await supabaseAdmin.from("RepairLog").insert([
+        {
+          id: uuidv410(),
+          repairId: id,
+          status: existing.status || "RECEIVED",
+          message: `Courier shipment record restored from archive by ${req.user?.name || "Staff"}.`,
+          createdAt: now
+        }
+      ]);
+    } catch (_) {
+    }
+    await logAuditFromRequest(req, {
+      action: "COURIER_RESTORE",
+      resource: "Repair",
+      resourceId: id,
+      details: { repairNumber: existing.repairNumber }
+    });
+    await broadcastServerChange("Repair", "UPDATE", id, updated);
+    return res.json({
+      success: true,
+      message: `Courier record #${existing.repairNumber} restored.`,
+      repair: updated
+    });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to restore shipment." });
+  }
+});
+router7.delete("/:id", authenticate, authorize(COURIER_ARCHIVE_ROLES), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { data: existing, error: fetchErr } = await supabaseAdmin.from("Repair").select("id, repairNumber, status").eq("id", id).maybeSingle();
+    if (fetchErr || !existing) {
+      return res.status(404).json({ error: "Shipment record not found." });
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
     const { error } = await supabaseAdmin.from("Repair").update({
-      isCourierIn: false,
-      isCourierOut: false,
-      isReturnCourierDispatched: false,
+      courierArchived: true,
       courierStatus: "ARCHIVED",
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      updatedAt: now
     }).eq("id", id);
-    if (error) return res.status(500).json({ error: "Failed to remove courier shipment." });
+    if (error) return res.status(500).json({ error: "Failed to archive courier shipment." });
+    try {
+      await supabaseAdmin.from("RepairLog").insert([
+        {
+          id: uuidv410(),
+          repairId: id,
+          status: existing.status || "RECEIVED",
+          message: `Courier shipment record archived by ${req.user?.name || "Staff"} (core repair preserved).`,
+          createdAt: now
+        }
+      ]);
+    } catch (_) {
+    }
+    await logAuditFromRequest(req, {
+      action: "COURIER_ARCHIVE",
+      resource: "Repair",
+      resourceId: id,
+      details: { repairNumber: existing.repairNumber }
+    });
     await broadcastServerChange("Repair", "UPDATE", id);
     return res.json({ success: true, message: "Courier record archived successfully." });
   } catch (err) {
@@ -13204,6 +14218,7 @@ function sanitizeServiceDescription(service, description) {
 
 // api/_server/services/repairPriceImportExportService.ts
 import * as XLSX2 from "xlsx";
+import ExcelJS from "exceljs";
 import { v4 as uuidv414 } from "uuid";
 var IMPORT_MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
 var IMPORT_MAX_ROWS = 2e3;
@@ -13311,6 +14326,12 @@ ${metaTag}` : metaTag;
   return baseNotes || null;
 }
 var FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/;
+var INVALID_XML_CONTROL_CHARS_REGEX = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\uFFFE\uFFFF]/g;
+var MAX_EXCEL_CELL_CHARS = 32767;
+function sanitizeSpreadsheetText(raw) {
+  const cleaned = raw.replace(INVALID_XML_CONTROL_CHARS_REGEX, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  return cleaned.length > MAX_EXCEL_CELL_CHARS ? cleaned.slice(0, MAX_EXCEL_CELL_CHARS) : cleaned;
+}
 function sanitizeSpreadsheetCell(value) {
   if (value === null || value === void 0) return "";
   if (typeof value === "number") {
@@ -13319,16 +14340,27 @@ function sanitizeSpreadsheetCell(value) {
   if (typeof value === "boolean") {
     return value;
   }
-  const str = String(value);
+  const str = sanitizeSpreadsheetText(String(value));
   if (str.length === 0) return "";
   if (FORMULA_PREFIX_REGEX.test(str) || FORMULA_PREFIX_REGEX.test(str.trimStart())) {
-    return `'${str}`;
+    const prefixed = `'${str}`;
+    return prefixed.length > MAX_EXCEL_CELL_CHARS ? prefixed.slice(0, MAX_EXCEL_CELL_CHARS) : prefixed;
   }
   return str;
 }
-function sanitizeCsvRow(values) {
-  return values.map((val) => {
+function sanitizeCsvRow(values, expectedColumnCount) {
+  const normalizedValues = typeof expectedColumnCount === "number" && expectedColumnCount > 0 ? Array.from(
+    { length: expectedColumnCount },
+    (_, idx) => idx < values.length ? values[idx] : ""
+  ) : values;
+  return normalizedValues.map((val) => {
     const safeVal = sanitizeSpreadsheetCell(val);
+    if (typeof safeVal === "number") {
+      return Number.isFinite(safeVal) ? String(safeVal) : "";
+    }
+    if (typeof safeVal === "boolean") {
+      return safeVal ? "TRUE" : "FALSE";
+    }
     const str = String(safeVal);
     if (str.includes('"') || str.includes(",") || str.includes("\n") || str.includes("\r")) {
       return `"${str.replace(/"/g, '""')}"`;
@@ -13337,30 +14369,104 @@ function sanitizeCsvRow(values) {
   }).join(",");
 }
 function buildCsvBuffer(headers, rows) {
-  const lines = [sanitizeCsvRow(headers), ...rows.map((r) => sanitizeCsvRow(r))];
+  const colCount = headers.length;
+  const lines = [
+    sanitizeCsvRow(headers, colCount),
+    ...rows.map((r) => sanitizeCsvRow(r, colCount))
+  ];
   return Buffer.from("\uFEFF" + lines.join("\r\n"), "utf-8");
 }
-function buildExcelBufferFromArrays(sheets) {
-  const wb = XLSX2.utils.book_new();
+function sanitizeWorksheetName(rawName, usedNames) {
+  let base = sanitizeSpreadsheetText(rawName || "Sheet").replace(/[*?:\\/[\]]/g, "_").trim().slice(0, 31);
+  if (!base) base = "Sheet";
+  let candidate = base;
+  let suffix = 2;
+  while (usedNames.has(candidate.toLowerCase())) {
+    const tag = `_${suffix++}`;
+    candidate = `${base.slice(0, 31 - tag.length)}${tag}`;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+async function buildExcelBufferFromArrays(sheets) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "MTS LAB";
+  workbook.lastModifiedBy = "MTS LAB";
+  const now = /* @__PURE__ */ new Date();
+  workbook.created = now;
+  workbook.modified = now;
+  const usedSheetNames = /* @__PURE__ */ new Set();
   for (const sheet of sheets) {
-    const safeRows = sheet.rows.map((row) => row.map((cell) => sanitizeSpreadsheetCell(cell)));
-    const aoa = [sheet.headers.map((h) => sanitizeSpreadsheetCell(h)), ...safeRows];
-    const ws = XLSX2.utils.aoa_to_sheet(aoa);
-    if (sheet.colWidths && sheet.colWidths.length > 0) {
-      ws["!cols"] = sheet.colWidths.map((wch) => ({ wch }));
-    } else {
-      ws["!cols"] = sheet.headers.map((h, idx) => {
+    const safeSheetName = sanitizeWorksheetName(sheet.name, usedSheetNames);
+    const worksheet = workbook.addWorksheet(safeSheetName, {
+      views: [{ state: "frozen", ySplit: 1 }]
+    });
+    const safeHeaders = sheet.headers.map((h) => sanitizeSpreadsheetCell(h));
+    const safeRows = sheet.rows.map(
+      (row) => Array.from(
+        { length: safeHeaders.length },
+        (_, idx) => sanitizeSpreadsheetCell(idx < row.length ? row[idx] : "")
+      )
+    );
+    worksheet.columns = safeHeaders.map((h, idx) => {
+      let width = sheet.colWidths?.[idx];
+      if (!width || width <= 0) {
         let maxLen = String(h).length;
-        for (let r = 0; r < Math.min(safeRows.length, 50); r++) {
-          const valLen = String(safeRows[r]?.[idx] ?? "").length;
-          if (valLen > maxLen) maxLen = valLen;
+        for (let r = 0; r < Math.min(safeRows.length, 60); r++) {
+          const rawCell = safeRows[r]?.[idx];
+          const firstLine = String(rawCell ?? "").split("\n")[0] || "";
+          if (firstLine.length > maxLen) maxLen = firstLine.length;
         }
-        return { wch: Math.min(Math.max(maxLen + 3, 12), 48) };
+        width = Math.min(Math.max(maxLen + 4, 12), 48);
+      }
+      return { width };
+    });
+    const headerRow = worksheet.addRow(safeHeaders);
+    headerRow.height = 24;
+    headerRow.eachCell((cell) => {
+      cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF0F172A" } };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFF1F5F9" }
+      };
+      cell.border = {
+        bottom: { style: "thin", color: { argb: "FFCBD5E1" } }
+      };
+      cell.alignment = { vertical: "middle", horizontal: "left" };
+    });
+    for (const row of safeRows) {
+      const excelRowValues = row.map((cell) => {
+        if (cell === "" || cell === null || cell === void 0) return null;
+        if (typeof cell === "boolean") return cell ? "TRUE" : "FALSE";
+        return cell;
+      });
+      const addedRow = worksheet.addRow(excelRowValues);
+      addedRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+        const val = cell.value;
+        cell.font = { name: "Calibri", size: 11 };
+        if (typeof val === "number" && Number.isFinite(val)) {
+          cell.numFmt = Number.isInteger(val) ? "#,##0" : "#,##0.##";
+          cell.alignment = { vertical: "top", horizontal: "right" };
+        } else {
+          cell.alignment = { vertical: "top", horizontal: "left", wrapText: false };
+        }
+        void colNumber;
       });
     }
-    XLSX2.utils.book_append_sheet(wb, ws, sheet.name.slice(0, 31));
+    if (safeHeaders.length > 0 && safeRows.length > 0) {
+      worksheet.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: 1, column: safeHeaders.length }
+      };
+    }
   }
-  return XLSX2.write(wb, { type: "buffer", bookType: "xlsx" });
+  const rawOutput = await workbook.xlsx.writeBuffer();
+  const buffer = Buffer.isBuffer(rawOutput) ? rawOutput : Buffer.from(rawOutput);
+  if (buffer.length < 4 || buffer[0] !== 80 || buffer[1] !== 75) {
+    throw new Error("Generated .xlsx buffer failed OOXML ZIP signature verification.");
+  }
+  return buffer;
 }
 var HEADER_ALIASES = {
   id: "id",
@@ -14476,7 +15582,7 @@ function formatExportTimestamp(iso) {
     return "";
   }
 }
-function buildExportFile(records, format) {
+async function buildExportFile(records, format) {
   const dateStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
   const headers = [
     "Service ID",
@@ -14508,7 +15614,7 @@ function buildExportFile(records, format) {
     r.status || "ACTIVE",
     r.estimatedTime || "",
     r.deviceType || "Smartphone",
-    r.originalPrice !== null && r.originalPrice !== void 0 && Number.isFinite(Number(r.originalPrice)) ? Number(r.originalPrice) : "",
+    r.originalPrice !== null && r.originalPrice !== void 0 && r.originalPrice !== "" && Number.isFinite(Number(r.originalPrice)) ? Number(r.originalPrice) : "",
     formatExportTimestamp(r.createdAt),
     formatExportTimestamp(r.updatedAt)
   ]);
@@ -14520,7 +15626,7 @@ function buildExportFile(records, format) {
     };
   }
   return {
-    buffer: buildExcelBufferFromArrays([
+    buffer: await buildExcelBufferFromArrays([
       {
         name: "Service_Prices",
         headers,
@@ -14532,7 +15638,7 @@ function buildExportFile(records, format) {
     contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   };
 }
-function buildTemplateFile(type, format) {
+async function buildTemplateFile(type, format) {
   const instructionHeaders = ["Column Name", "Requirement", "Supported Values / Format", "Example"];
   const instructionRows = [
     ["service_id", "Optional (Required only for ID-matched updates)", "UUID from Export file; leave blank for new records", "a4d86421-396a-4d31-9519-6091d645ecf3"],
@@ -14620,7 +15726,7 @@ function buildTemplateFile(type, format) {
     };
   }
   return {
-    buffer: buildExcelBufferFromArrays([
+    buffer: await buildExcelBufferFromArrays([
       { name: sheetName, headers, rows },
       { name: "Instructions_&_Formats", headers: instructionHeaders, rows: instructionRows, colWidths: [20, 30, 48, 36] }
     ]),
@@ -14628,7 +15734,7 @@ function buildTemplateFile(type, format) {
     contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   };
 }
-function buildErrorReportFile(rows, format, sourceFileName) {
+async function buildErrorReportFile(rows, format, sourceFileName) {
   const dateStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
   const headers = [
     "Spreadsheet Row",
@@ -14662,14 +15768,14 @@ function buildErrorReportFile(rows, format, sourceFileName) {
     };
   }
   return {
-    buffer: buildExcelBufferFromArrays([
+    buffer: await buildExcelBufferFromArrays([
       { name: "Import_Errors", headers, rows: dataRows }
     ]),
     filename: `MTS_LAB_Import_Errors_${dateStr}.xlsx`,
     contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   };
 }
-function buildImportResultReportFile(report, format) {
+async function buildImportResultReportFile(report, format) {
   const dateStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
   const summaryHeaders = ["Metric", "Value"];
   const summaryRows = [
@@ -14709,7 +15815,7 @@ function buildImportResultReportFile(report, format) {
     };
   }
   return {
-    buffer: buildExcelBufferFromArrays([
+    buffer: await buildExcelBufferFromArrays([
       { name: "Import_Summary", headers: summaryHeaders, rows: summaryRows, colWidths: [24, 56] },
       { name: "Rejected_Rows", headers: errorHeaders, rows: errorRows }
     ]),
@@ -14763,6 +15869,29 @@ function parseCommaOrArrayParam(raw) {
     return raw.flatMap((v) => String(v).split(",")).map((s) => s.trim()).filter(Boolean);
   }
   return String(raw).split(",").map((s) => s.trim()).filter(Boolean);
+}
+function sendSpreadsheetBuffer(res, file, format) {
+  const buf = Buffer.isBuffer(file.buffer) ? file.buffer : Buffer.from(file.buffer);
+  if (!buf || buf.length === 0) {
+    return res.status(500).json({ error: "Generated export file is empty." });
+  }
+  if (format === "xlsx" && (buf.length < 4 || buf[0] !== 80 || buf[1] !== 75)) {
+    return res.status(500).json({ error: "Generated Excel workbook failed signature verification." });
+  }
+  if (format === "csv" && (buf.length < 3 || buf[0] !== 239 || buf[1] !== 187 || buf[2] !== 191)) {
+    return res.status(500).json({ error: "Generated CSV file failed UTF-8 BOM verification." });
+  }
+  const safeName = file.filename.replace(/["\\\r\n]/g, "_");
+  res.setHeader("Content-Type", file.contentType);
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`
+  );
+  res.setHeader("Content-Length", String(buf.length));
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  return res.status(200).end(buf);
 }
 router11.get("/export", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
   try {
@@ -14871,7 +16000,7 @@ router11.get("/export", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPT
       if (modelCmp !== 0) return modelCmp;
       return String(a.serviceName || a.problem || "").localeCompare(String(b.serviceName || b.problem || ""));
     });
-    const exported = buildExportFile(records, format);
+    const exported = await buildExportFile(records, format);
     await logAuditFromRequest(req, {
       action: "EXPORT",
       resource: "RepairPrice",
@@ -14884,26 +16013,20 @@ router11.get("/export", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPT
         filename: exported.filename
       }
     });
-    res.setHeader("Content-Type", exported.contentType);
-    res.setHeader("Content-Disposition", `attachment; filename="${exported.filename}"`);
-    res.setHeader("Cache-Control", "no-store");
-    return res.send(exported.buffer);
+    return sendSpreadsheetBuffer(res, exported, format);
   } catch (err) {
     console.error("[REPAIR PRICES EXPORT ERROR]", err);
     return res.status(500).json({ error: err.message || "Failed to export repair prices." });
   }
 });
-router11.get("/import/template", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), (req, res) => {
+router11.get("/import/template", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
   try {
     const rawType = String(req.query.type || "complete").toLowerCase();
     const type = rawType === "price-update" ? "price-update" : rawType === "new-models" ? "new-models" : "complete";
     const rawFormat = String(req.query.format || "xlsx").toLowerCase();
     const format = rawFormat === "csv" ? "csv" : "xlsx";
-    const template = buildTemplateFile(type, format);
-    res.setHeader("Content-Type", template.contentType);
-    res.setHeader("Content-Disposition", `attachment; filename="${template.filename}"`);
-    res.setHeader("Cache-Control", "no-store");
-    return res.send(template.buffer);
+    const template = await buildTemplateFile(type, format);
+    return sendSpreadsheetBuffer(res, template, format);
   } catch (err) {
     console.error("[REPAIR PRICES TEMPLATE ERROR]", err);
     return res.status(500).json({ error: "Failed to generate import template." });
@@ -15002,7 +16125,7 @@ router11.post("/import/confirm", authenticate, authorize(["SUPER_ADMIN", "ADMIN"
     return res.status(status).json({ error: err.message || "Failed to apply repair price import." });
   }
 });
-router11.post("/import/error-report", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), (req, res) => {
+router11.post("/import/error-report", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
   try {
     const rawFormat = String(req.body?.format || "xlsx").toLowerCase();
     const format = rawFormat === "csv" ? "csv" : "xlsx";
@@ -15011,16 +16134,13 @@ router11.post("/import/error-report", authenticate, authorize(["SUPER_ADMIN", "A
     if (rows.length === 0) {
       return res.status(400).json({ error: "No invalid rows provided to generate error report." });
     }
-    const file = buildErrorReportFile(rows, format, sourceFileName);
-    res.setHeader("Content-Type", file.contentType);
-    res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
-    res.setHeader("Cache-Control", "no-store");
-    return res.send(file.buffer);
+    const file = await buildErrorReportFile(rows, format, sourceFileName);
+    return sendSpreadsheetBuffer(res, file, format);
   } catch (err) {
     return res.status(500).json({ error: "Failed to generate error report." });
   }
 });
-router11.post("/import/report", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), (req, res) => {
+router11.post("/import/report", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
   try {
     const rawFormat = String(req.body?.format || "xlsx").toLowerCase();
     const format = rawFormat === "csv" ? "csv" : "xlsx";
@@ -15028,11 +16148,8 @@ router11.post("/import/report", authenticate, authorize(["SUPER_ADMIN", "ADMIN",
     if (!report || typeof report !== "object") {
       return res.status(400).json({ error: "Import summary report payload is required." });
     }
-    const file = buildImportResultReportFile(report, format);
-    res.setHeader("Content-Type", file.contentType);
-    res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
-    res.setHeader("Cache-Control", "no-store");
-    return res.send(file.buffer);
+    const file = await buildImportResultReportFile(report, format);
+    return sendSpreadsheetBuffer(res, file, format);
   } catch (err) {
     return res.status(500).json({ error: "Failed to generate import summary report." });
   }

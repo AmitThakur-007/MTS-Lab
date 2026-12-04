@@ -340,15 +340,24 @@ function emitBadgeRefresh(endpoint: string) {
 
 function autoInvalidateForMutation(endpoint: string) {
   const lower = endpoint.toLowerCase();
-  if (lower.includes('/repair-transfers') || lower.includes('/technician-manager')) {
+  if (lower.includes('/couriers') || lower.includes('/courier')) {
+    invalidateMatchingCache('/couriers');
+    invalidateMatchingCache('/courier');
+    invalidateMatchingCache('/repairs');
+    invalidateMatchingCache('/repair');
+    invalidateMatchingCache('/customers');
+    invalidateMatchingCache('/dashboard');
+  } else if (lower.includes('/repair-transfers') || lower.includes('/technician-manager')) {
     invalidateMatchingCache('/repair-transfers');
     invalidateMatchingCache('/technician-manager');
     invalidateMatchingCache('/repairs');
     invalidateMatchingCache('/repair');
+    invalidateMatchingCache('/couriers');
     invalidateMatchingCache('/dashboard');
   } else if (lower.includes('/repairs') || lower.includes('/repair')) {
     invalidateMatchingCache('/repairs');
     invalidateMatchingCache('/repair');
+    invalidateMatchingCache('/couriers');
     invalidateMatchingCache('/technician-manager');
     invalidateMatchingCache('/repair-transfers');
     invalidateMatchingCache('/dashboard');
