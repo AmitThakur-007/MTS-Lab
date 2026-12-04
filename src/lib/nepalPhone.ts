@@ -152,13 +152,17 @@ export function buildCustomerContactLinks(params: {
   customerName?: string | null;
   deviceName?: string | null;
   repairNumber?: string | null;
+  status?: string | null;
 }): CustomerContactLinks {
   const dial = normalizeNepalDialPhone(params.phone);
   const name = (params.customerName || 'Valued Customer').trim();
   const device = (params.deviceName || 'device').trim();
   const ref = (params.repairNumber || '').trim();
   const refPart = ref ? ` (${ref.startsWith('#') ? ref : `#${ref}`})` : '';
-  const message = `Namaste ${name}, regarding your ${device} repair${refPart}, this is MTS LAB. Please contact us for further information.`;
+  const statusText = String(params.status || '').trim();
+  const message = statusText
+    ? `Namaste ${name}, regarding your ${device} repair${refPart}, your current repair status is ${statusText}. Thank you for choosing MTS LAB.`
+    : `Namaste ${name}, regarding your ${device} repair${refPart}, this is MTS LAB. Please contact us for further information.`;
 
   return {
     isCallable: dial.isCallable,

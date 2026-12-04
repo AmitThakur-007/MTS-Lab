@@ -510,14 +510,14 @@ export function RepairsDashboardSkeleton({ rows = 6 }: { rows?: number }) {
   return (
     <div role="status" aria-label="Loading repair management dashboard" className="space-y-4 sm:space-y-5">
       {/* 5 KPI Summary Cards Skeleton */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={i}
             className={cn(
-              'rounded-2xl border p-4 sm:p-5 space-y-2.5',
+              'rounded-2xl border p-4 space-y-2.5',
               i === 0
-                ? 'bg-slate-900 border-slate-800 dark:bg-slate-900 col-span-2 sm:col-span-1'
+                ? 'bg-slate-900 border-slate-800 dark:bg-slate-900 min-[380px]:col-span-2 sm:col-span-1'
                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
             )}
           >

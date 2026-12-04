@@ -486,7 +486,7 @@ export default function RepairRecordDetail({
   return (
     <div
       ref={containerRef}
-      className="space-y-6 sm:space-y-8 pb-32 max-w-7xl mx-auto px-0 sm:px-1 w-full min-w-0 overflow-x-hidden text-slate-900 dark:text-slate-100 transition-all duration-200 @container"
+      className="space-y-6 sm:space-y-8 pb-32 max-w-7xl mx-auto px-0 sm:px-1 w-full min-w-0 overflow-x-clip text-slate-900 dark:text-slate-100 transition-all duration-200 @container"
     >
       {/* ========================================================================= */}
       {/* TOP HEADER TOOLBAR                                                        */}

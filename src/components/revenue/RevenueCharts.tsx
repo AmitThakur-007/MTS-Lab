@@ -102,16 +102,16 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       {/* 1. Main Financial Performance Chart & Category Mix */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 lg:grid-cols-12 min-w-0">
         {/* Left Column: Interactive Trend Graph */}
-        <Card className="lg:col-span-8 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between overflow-hidden">
+        <Card className="lg:col-span-8 min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between overflow-hidden">
           <CardHeader className="p-5 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+              <div className="min-w-0">
                 <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-slate-900 dark:text-sky-400" />
+                  <BarChart3 className="w-4 h-4 text-slate-900 dark:text-sky-400 shrink-0" />
                   Financial Inflow & Profitability Trend
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -144,9 +144,9 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
               </div>
             </div>
           </CardHeader>
-          <CardContent className="p-5 flex-1 min-h-[340px]">
+          <CardContent className="p-5 flex-1 min-h-[340px] min-w-0">
             {trend && trend.length > 0 ? (
-              <div className="h-[320px] w-full">
+              <div className="h-[320px] min-h-[280px] w-full min-w-0 overflow-hidden">
                 <ResponsiveContainer width="100%" height="100%">
                   {activeChartTab === 'area' ? (
                     <AreaChart data={trend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -196,10 +196,10 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
         </Card>
 
         {/* Right Column: Service & Repair Categories */}
-        <Card className="lg:col-span-4 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between overflow-hidden">
+        <Card className="lg:col-span-4 min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between overflow-hidden">
           <CardHeader className="p-5 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
             <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
               Service Category Breakdown
             </CardTitle>
             <CardDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -245,12 +245,12 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
       </div>
 
       {/* 2. Device Brand Mix & Technician Performance Leaderboard */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 lg:grid-cols-12 min-w-0">
         {/* Brand Distribution */}
-        <Card className="lg:col-span-5 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
+        <Card className="lg:col-span-5 min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
           <CardHeader className="p-5 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
             <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               Device Brand Share
             </CardTitle>
             <CardDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -286,10 +286,10 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
         </Card>
 
         {/* Technician Financial Performance */}
-        <Card className="lg:col-span-7 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
+        <Card className="lg:col-span-7 min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
           <CardHeader className="p-5 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
             <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <Award className="w-4 h-4 text-amber-500" />
+              <Award className="w-4 h-4 text-amber-500 shrink-0" />
               Technician Financial Contribution
             </CardTitle>
             <CardDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium">

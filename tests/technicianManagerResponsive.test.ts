@@ -44,10 +44,10 @@ describe('Technician Manager Responsive Layout & Label Fitting Tests', () => {
       );
     });
 
-    test('Has overflow-x-hidden container wrapper to prevent page-level horizontal blowouts', () => {
+    test('Has overflow-x-clip container wrapper to prevent page-level horizontal blowouts without breaking sticky elements', () => {
       assert.ok(
-        tmCode.includes('overflow-x-hidden') && tmCode.includes('max-w-full') && tmCode.includes('min-w-0'),
-        'TechnicianManager must wrap layout in max-w-full min-w-0 overflow-x-hidden'
+        tmCode.includes('overflow-x-clip') && tmCode.includes('max-w-full') && tmCode.includes('min-w-0'),
+        'TechnicianManager must wrap layout in max-w-full min-w-0 overflow-x-clip'
       );
     });
   });

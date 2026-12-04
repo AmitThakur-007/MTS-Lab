@@ -418,7 +418,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   }, [normalizedRole, isTechnicianRole, isManagerRole, pendingTransferCount]);
 
   return (
-    <div className="flex h-screen bg-[#f8f9fa] dark:bg-slate-950 overflow-hidden font-sans transition-colors">
+    <div className="flex h-dvh min-h-screen w-full max-w-full bg-[#f8f9fa] dark:bg-slate-950 overflow-x-clip overflow-y-hidden font-sans transition-colors">
       {/* Mobile Sidebar Overlay */}
       {isSidebarOpen && (
         <div 
@@ -467,7 +467,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </div>
               </NavLink>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
                 {/* Desktop Collapse Toggle */}
                 <Button 
                   variant="ghost" 
@@ -477,7 +477,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   aria-label="Collapse sidebar navigation"
                   title="Collapse sidebar (Ctrl+[)"
                 >
-                  <PanelLeftClose className="h-4 w-4" />
+                  <PanelLeftClose className="h-4 w-4 shrink-0" />
                 </Button>
 
                 {/* Mobile Close Button */}
@@ -488,7 +488,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   onClick={() => setIsSidebarOpen(false)}
                   aria-label="Close sidebar"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-5 w-5 shrink-0" />
                 </Button>
               </div>
             </div>
@@ -684,11 +684,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       <Button 
                         variant="ghost" 
                         size="icon"
-                        className="h-9 w-9 rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                        className="h-9 w-9 rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 cursor-pointer"
                         onClick={handleLogout}
                         aria-label="Log Out"
                       >
-                        <LogOut className="h-4 w-4" />
+                        <LogOut className="h-4 w-4 shrink-0" />
                       </Button>
                     }
                   />
@@ -735,7 +735,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Layout Area — flex-1 smoothly adapts when sidebar collapses/expands */}
-      <main className="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-950 md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:shadow-md md:border border-slate-200/70 dark:border-slate-800/80 overflow-hidden relative transition-colors">
+      <main className="flex-1 flex flex-col min-w-0 max-w-full bg-white dark:bg-slate-950 md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:shadow-md md:border border-slate-200/70 dark:border-slate-800/80 overflow-x-clip overflow-y-hidden relative transition-colors">
         
         {/* Clean, Responsive Shared Dashboard Header */}
         <header className="pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
@@ -794,13 +794,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             {/* Quick Command Palette Trigger (Cmd+K) */}
             <button
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="hidden sm:flex items-center gap-2 h-9 lg:h-10 px-3 lg:px-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 border border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer shadow-2xs shrink-0"
+              className="hidden sm:flex items-center gap-2 h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 border border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer shadow-2xs shrink-0"
               title="Search or press Cmd+K / Ctrl+K"
               aria-label="Open Command Palette"
             >
               <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span className="hidden md:inline">Quick Search...</span>
-              <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-slate-600 dark:text-slate-300">
+              <span className="hidden lg:inline">Quick Search...</span>
+              <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-slate-600 dark:text-slate-300">
                 ⌘K
               </kbd>
             </button>
@@ -812,7 +812,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               title="Open Command Palette (Cmd+K)"
               aria-label="Search"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-4 h-4 shrink-0" />
             </button>
 
             {/* Help & Keyboard Shortcuts Trigger Button */}
@@ -822,7 +822,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               title="Workspace Help & Shortcuts (Cmd + /)"
               aria-label="Workspace Help and Shortcuts"
             >
-              <HelpCircle className="w-4 h-4" />
+              <HelpCircle className="w-4 h-4 shrink-0" />
             </button>
             
             {/* Global Festival Mode Indicator (Active) */}
@@ -1111,7 +1111,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </div>
                 
                 {/* Name and Role on Desktop */}
-                <div className="hidden sm:flex flex-col items-start text-left min-w-0 max-w-[120px] md:max-w-[150px]">
+                <div className="hidden sm:flex flex-col items-start text-left min-w-0 max-w-[105px] lg:max-w-[140px] xl:max-w-[160px]">
                   <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate w-full leading-tight">
                     {user?.name || 'Staff User'}
                   </span>
@@ -1192,10 +1192,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
         {/* Viewport Content Area */}
         <div className={cn(
-          "flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 min-w-0 w-full transition-all",
-          isCollapsed ? "lg:p-6 xl:p-7" : "lg:p-5 xl:p-6"
+          "flex-1 overflow-y-auto overflow-x-clip p-3 sm:p-5 min-w-0 w-full max-w-full transition-all",
+          isCollapsed ? "lg:p-7 xl:p-8" : "lg:p-5 xl:p-6"
         )}>
-          <div className="max-w-7xl 2xl:max-w-[1640px] min-[2400px]:max-w-[1840px] mx-auto w-full min-w-0">
+          <div className="max-w-7xl 2xl:max-w-[1600px] min-[2400px]:max-w-[1840px] mx-auto w-full min-w-0">
             <FestivalDecorations />
             {children}
           </div>

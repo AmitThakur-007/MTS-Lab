@@ -1285,7 +1285,7 @@ export default function Settings() {
                 Chronological sign-in attempts and device verification records.
               </CardDescription>
             </CardHeader>
-            <div className="overflow-x-auto">
+            <div className="mts-table-scroll">
               {activities.length === 0 ? (
                 <div className="px-6 pb-8">
                   <div className="py-10 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">

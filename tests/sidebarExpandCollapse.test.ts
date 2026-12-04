@@ -92,6 +92,6 @@ test('Dashboard Sidebar — Desktop Expand/Collapse, Collapsed Icon Tooltips & R
     assert.match(layoutContent, /className="md:hidden"/, 'Separates mobile rendering');
     assert.match(layoutContent, /setIsSidebarOpen\(false\)/, 'Closes drawer after navigation click on mobile');
     assert.match(layoutContent, /Menu className="h-5 w-5"/, 'Provides mobile open drawer button');
-    assert.match(layoutContent, /X className="h-5 w-5"/, 'Provides mobile close drawer button');
+    assert.match(layoutContent, /X className="h-5 w-5(?:\s+shrink-0)?"/, 'Provides mobile close drawer button');
   });
 });

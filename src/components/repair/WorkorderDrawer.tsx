@@ -235,6 +235,12 @@ export function WorkorderDrawer({
     [repair?.deviceBrand, repair?.deviceModel]
   );
 
+  const currentStatus = String(repair?.status || 'PENDING').toUpperCase().trim();
+  const statusMeta = STATUS_BADGE_MAP[currentStatus] || {
+    label: currentStatus.replace(/_/g, ' '),
+    badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+  };
+
   const contact = useMemo(
     () =>
       buildCustomerContactLinks({
@@ -242,17 +248,12 @@ export function WorkorderDrawer({
         customerName: repair?.customerName,
         deviceName: deviceInfo.fullName,
         repairNumber: repair?.repairNumber,
+        status: statusMeta.label,
       }),
-    [repair?.customerPhone, repair?.customerName, deviceInfo.fullName, repair?.repairNumber]
+    [repair?.customerPhone, repair?.customerName, deviceInfo.fullName, repair?.repairNumber, statusMeta.label]
   );
 
   if (!repair) return null;
-
-  const currentStatus = String(repair.status || 'PENDING').toUpperCase().trim();
-  const statusMeta = STATUS_BADGE_MAP[currentStatus] || {
-    label: currentStatus.replace(/_/g, ' '),
-    badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-  };
 
   const estCost = Number(repair.estimatedCost ?? repair.totalCost ?? 0) || 0;
   const advPaid = Number(repair.advancePaid ?? 0) || 0;

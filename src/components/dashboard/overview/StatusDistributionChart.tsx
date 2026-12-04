@@ -106,7 +106,7 @@ export const StatusDistributionChart: React.FC<StatusDistributionChartProps> = (
           </p>
         </div>
       ) : (
-        <div className="h-56 sm:h-64 w-full pt-1">
+        <div className="h-56 sm:h-64 min-h-[224px] w-full min-w-0 overflow-hidden pt-1">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={chartData}

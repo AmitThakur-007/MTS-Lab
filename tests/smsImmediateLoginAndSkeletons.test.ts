@@ -51,8 +51,20 @@ test('SMS Center & Reports Immediate Login & Interactive KPI Suite', async (t) =
 
     const thisMonth = getNptIsoBoundsForPreset('THIS_MONTH');
     assert.ok(thisMonth, 'This month bounds must exist');
-    assert.ok(thisMonth.startIso <= thisWeek.startIso, 'This month start must be on or before this week start');
+    assert.ok(thisMonth.startIso <= today.startIso, 'This month start must be on or before today start');
     assert.ok(thisMonth.endIso >= today.endIso, 'This month end must be on or after end of today');
+
+    // Deterministic mid-month check: Dec 16, 2026 (Wed) -> week starts Mon Dec 14, month starts Dec 1
+    const midMonthRef = new Date('2026-12-16T07:00:00.000Z');
+    const midWeek = getNptIsoBoundsForPreset('THIS_WEEK', undefined, undefined, midMonthRef);
+    const midMonth = getNptIsoBoundsForPreset('THIS_MONTH', undefined, undefined, midMonthRef);
+    assert.ok(midMonth.startIso! <= midWeek.startIso!, 'Mid-month start must be on or before week start');
+
+    // Deterministic rollover check: Dec 4, 2026 (Fri) -> week starts Mon Nov 30, month starts Dec 1
+    const rolloverRef = new Date('2026-12-04T07:00:00.000Z');
+    const rolloverWeek = getNptIsoBoundsForPreset('THIS_WEEK', undefined, undefined, rolloverRef);
+    const rolloverMonth = getNptIsoBoundsForPreset('THIS_MONTH', undefined, undefined, rolloverRef);
+    assert.ok(rolloverWeek.startIso! < rolloverMonth.startIso!, 'Month-boundary week legitimately starts in previous month');
   });
 
   await t.test('3. Metric filter in getAllSmsNotifications maps 1-to-1 to each KPI card', async () => {

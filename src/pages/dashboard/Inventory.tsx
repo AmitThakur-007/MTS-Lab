@@ -1329,27 +1329,27 @@ export default function Inventory() {
   }
 
   return (
-    <div className="space-y-6 pb-32">
+    <div className="min-w-0 w-full space-y-6 pb-32">
       {/* Top Header */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-black text-white flex items-center justify-center shadow-lg shadow-black/10">
-              <Package className="h-5 w-5" />
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 min-w-0">
+        <div className="flex flex-col gap-1 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-11 w-11 rounded-2xl bg-black dark:bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-black/10 shrink-0">
+              <Package className="h-5 w-5 shrink-0" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900">Internal Inventory Hub</h1>
-                <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 font-bold text-[10px] uppercase">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-white">Internal Inventory Hub</h1>
+                <Badge className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 font-bold text-[10px] uppercase shrink-0">
                   Production
                 </Badge>
               </div>
-              <p className="text-slate-500 font-medium text-xs md:text-sm">Hierarchical smartphone parts catalog, physical stock tracking & repair consumption</p>
+              <p className="text-slate-500 dark:text-slate-400 font-medium text-xs md:text-sm">Hierarchical smartphone parts catalog, physical stock tracking &amp; repair consumption</p>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <DashboardRefreshButton
             onRefresh={fetchData}
             showLiveBadge={false}
@@ -1363,17 +1363,17 @@ export default function Inventory() {
               <Button
                 variant="outline"
                 onClick={() => handleOpenNewFolder()}
-                className="rounded-2xl h-11 border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs md:text-sm shadow-xs"
+                className="rounded-2xl h-11 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs md:text-sm shadow-xs"
               >
-                <FolderPlus className="mr-2 h-4 w-4 text-amber-500" />
+                <FolderPlus className="mr-2 h-4 w-4 text-amber-500 shrink-0" />
                 + New Folder
               </Button>
 
               <Button 
                 onClick={handleOpenAddItem}
-                className="rounded-2xl h-11 bg-black text-white hover:bg-slate-800 font-bold text-xs md:text-sm shadow-xl shadow-black/10 flex items-center gap-2"
+                className="rounded-2xl h-11 bg-black dark:bg-indigo-600 text-white hover:bg-slate-800 dark:hover:bg-indigo-500 font-bold text-xs md:text-sm shadow-xl shadow-black/10 flex items-center gap-2"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-4 w-4 shrink-0" />
                 + Add Part / Item
               </Button>
             </>
@@ -1452,19 +1452,19 @@ export default function Inventory() {
               )}
             </div>
             <div className="mt-2 flex flex-col">
-              <span className="text-xl md:text-2xl font-black text-slate-900 truncate">
+              <span className="text-xl md:text-2xl font-black text-slate-900 dark:text-white truncate">
                 {stats.totalValuation > 0 ? formatNPR(stats.totalValuation) : 'N/A'}
               </span>
-              <div className="flex items-center justify-between text-[10px] text-slate-500 font-medium mt-1">
+              <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-1">
                 <span>Cost Basis</span>
                 {stats.totalSellingValuation && stats.totalSellingValuation > 0 && (
-                  <span className="text-indigo-600 font-bold">
+                  <span className="text-indigo-600 dark:text-indigo-400 font-bold">
                     Retail: {formatNPR(stats.totalSellingValuation)}
                   </span>
                 )}
               </div>
               {stats.archivedProductsCount !== undefined && stats.archivedProductsCount > 0 && (
-                <div className="mt-1 pt-1 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
+                <div className="mt-1 pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
                   <span>Archived ({stats.archivedProductsCount})</span>
                   <span>{formatNPR(stats.archivedValuation || 0)}</span>
                 </div>
@@ -1652,19 +1652,19 @@ export default function Inventory() {
           {/* Universal Search Bar & Quick Stock Status Filters */}
           {folderTab === 'PARTS' && (
             <div className="space-y-3">
-              <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center min-w-0">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 shrink-0" />
                   <Input
                     placeholder="Universal Search across part name, brand, model, SKU, compatibility, supplier, location..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 h-11 rounded-2xl border-slate-200 bg-slate-50/50 text-sm focus:bg-white"
+                    className="pl-10 h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:bg-white dark:focus:bg-slate-900"
                   />
                   {searchTerm && (
                     <button 
                       onClick={() => setSearchTerm('')} 
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-bold"
                     >
                       Clear
                     </button>
@@ -1684,10 +1684,10 @@ export default function Inventory() {
                       key={tab.id}
                       onClick={() => setStockFilter(tab.id as any)}
                       className={cn(
-                        "px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border",
+                        "px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border shrink-0",
                         stockFilter === tab.id 
-                          ? "bg-black text-white border-black shadow-xs" 
-                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                          ? "bg-black dark:bg-indigo-600 text-white border-black dark:border-indigo-600 shadow-xs" 
+                          : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
                       )}
                     >
                       {tab.label}
@@ -1697,9 +1697,9 @@ export default function Inventory() {
               </div>
 
               {/* Device Type Quick Filter Bar */}
-              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 mr-1 flex items-center gap-1">
-                  <Filter className="h-3 w-3" />
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1 flex items-center gap-1">
+                  <Filter className="h-3 w-3 shrink-0" />
                   Device:
                 </span>
                 {[
@@ -1720,16 +1720,16 @@ export default function Inventory() {
                       className={cn(
                         "px-3 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border",
                         isSelected
-                          ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                          : "bg-white text-slate-600 border-slate-200/80 hover:bg-slate-50 hover:border-slate-300"
+                          ? "bg-slate-900 dark:bg-indigo-600 text-white border-slate-900 dark:border-indigo-600 shadow-xs"
+                          : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300"
                       )}
                     >
-                      <Icon className={cn("h-3.5 w-3.5", isSelected ? "text-white" : "text-slate-400")} />
+                      <Icon className={cn("h-3.5 w-3.5 shrink-0", isSelected ? "text-white" : "text-slate-400 dark:text-slate-400")} />
                       <span>{dev.label}</span>
                       {dev.count !== undefined && (
                         <span className={cn(
                           "ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold",
-                          isSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                          isSelected ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300"
                         )}>
                           {dev.count}
                         </span>
@@ -2200,17 +2200,18 @@ export default function Inventory() {
                 </Card>
               ) : viewMode === 'table' ? (
                 /* Table View */
-                <Card className="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+                <Card className="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden min-w-0">
+                  <div className="mts-table-scroll">
                     <Table className="min-w-[820px]">
-                      <TableHeader className="bg-slate-50/80">
-                        <TableRow className="border-slate-100">
+                      <TableHeader className="bg-slate-50/80 dark:bg-slate-800/70">
+                        <TableRow className="border-slate-100 dark:border-slate-800">
                           <TableHead className="w-12 text-center py-4"></TableHead>
-                          <TableHead className="font-extrabold text-slate-700 text-xs py-4">Part / Product Name</TableHead>
-                          <TableHead className="font-extrabold text-slate-700 text-xs py-4">SKU & Specs</TableHead>
-                          <TableHead className="font-extrabold text-slate-700 text-xs py-4 text-center">Current Stock</TableHead>
-                          <TableHead className="font-extrabold text-slate-700 text-xs py-4 text-right">Purchase Cost</TableHead>
-                          <TableHead className="font-extrabold text-slate-700 text-xs py-4 text-right">Selling Price</TableHead>
-                          <TableHead className="font-extrabold text-slate-700 text-xs py-4 text-center">Actions</TableHead>
+                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4">Part / Product Name</TableHead>
+                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4">SKU &amp; Specs</TableHead>
+                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4 text-center">Current Stock</TableHead>
+                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4 text-right">Purchase Cost</TableHead>
+                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4 text-right">Selling Price</TableHead>
+                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4 text-center">Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -2220,59 +2221,59 @@ export default function Inventory() {
                           const isSelected = selectedIds.includes(item.id);
 
                           return (
-                            <TableRow key={item.id} className={cn("border-slate-100 transition-colors", isSelected ? "bg-indigo-50/30" : "hover:bg-slate-50/50")}>
+                            <TableRow key={item.id} className={cn("border-slate-100 dark:border-slate-800 transition-colors", isSelected ? "bg-indigo-50/30 dark:bg-indigo-950/20" : "hover:bg-slate-50/50 dark:hover:bg-slate-800/40")}>
                               <TableCell className="py-4 text-center">
-                                <button onClick={() => handleToggleSelectId(item.id)} className="text-slate-400 hover:text-black">
-                                  {isSelected ? <CheckSquare className="h-4 w-4 text-indigo-600" /> : <Square className="h-4 w-4" />}
+                                <button onClick={() => handleToggleSelectId(item.id)} className="text-slate-400 hover:text-black dark:hover:text-white">
+                                  {isSelected ? <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" /> : <Square className="h-4 w-4 shrink-0" />}
                                 </button>
                               </TableCell>
 
                               <TableCell className="py-4" onClick={() => handleOpenDetails(item)}>
                                 <div className="cursor-pointer">
-                                  <span className="font-bold text-slate-900 text-sm block hover:underline">{item.name}</span>
-                                  <div className="flex items-center gap-2 mt-0.5">
+                                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm block hover:underline">{item.name}</span>
+                                  <div className="flex flex-wrap items-center gap-2 mt-0.5">
                                     {item.storageLocation && (
-                                      <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono">
-                                        <MapPin className="inline-block h-2.5 w-2.5 mr-0.5" />
+                                      <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded font-mono">
+                                        <MapPin className="inline-block h-2.5 w-2.5 mr-0.5 shrink-0" />
                                         {item.storageLocation}
                                       </span>
                                     )}
                                     {item.supplier && (
-                                      <span className="text-[10px] text-slate-400">Vendor: {item.supplier}</span>
+                                      <span className="text-[10px] text-slate-400 dark:text-slate-500">Vendor: {item.supplier}</span>
                                     )}
                                   </div>
                                 </div>
                               </TableCell>
 
                               <TableCell className="py-4">
-                                {item.sku && <span className="text-[11px] font-mono font-bold text-slate-700 block">{item.sku}</span>}
-                                {item.compatibility && <span className="text-[10px] text-slate-400 block">{item.compatibility}</span>}
+                                {item.sku && <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300 block">{item.sku}</span>}
+                                {item.compatibility && <span className="text-[10px] text-slate-400 dark:text-slate-500 block">{item.compatibility}</span>}
                               </TableCell>
 
                               <TableCell className="py-4 text-center">
                                 <div className="flex flex-col items-center">
                                   <span className={cn(
                                     "font-black text-base",
-                                    isOut ? "text-rose-600" : isLow ? "text-amber-600" : "text-slate-900"
+                                    isOut ? "text-rose-600 dark:text-rose-400" : isLow ? "text-amber-600 dark:text-amber-400" : "text-slate-900 dark:text-white"
                                   )}>
                                     {item.currentStock} {item.unit || 'pc'}
                                   </span>
                                   {isOut ? (
-                                    <Badge className="bg-rose-100 text-rose-800 border-none font-extrabold text-[10px] mt-0.5">OUT OF STOCK</Badge>
+                                    <Badge className="bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-none font-extrabold text-[10px] mt-0.5">OUT OF STOCK</Badge>
                                   ) : isLow ? (
-                                    <Badge className="bg-amber-100 text-amber-800 border-none font-extrabold text-[10px] mt-0.5">LOW ({item.minStockLevel})</Badge>
+                                    <Badge className="bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-none font-extrabold text-[10px] mt-0.5">LOW ({item.minStockLevel})</Badge>
                                   ) : (
-                                    <span className="text-[10px] text-slate-400">Min: {item.minStockLevel}</span>
+                                    <span className="text-[10px] text-slate-400 dark:text-slate-500">Min: {item.minStockLevel}</span>
                                   )}
                                 </div>
                               </TableCell>
 
-                              <TableCell className="py-4 text-right font-semibold text-xs text-slate-700">
-                                {item.purchasePrice !== null && item.purchasePrice !== undefined ? formatNPR(item.purchasePrice) : <span className="text-slate-300 font-normal">N/A</span>}
+                              <TableCell className="py-4 text-right font-semibold text-xs text-slate-700 dark:text-slate-300">
+                                {item.purchasePrice !== null && item.purchasePrice !== undefined ? formatNPR(item.purchasePrice) : <span className="text-slate-300 dark:text-slate-600 font-normal">N/A</span>}
                               </TableCell>
 
-                              <TableCell className="py-4 text-right font-semibold text-xs text-slate-700">
-                                {item.sellingPrice !== null && item.sellingPrice !== undefined ? formatNPR(item.sellingPrice) : <span className="text-slate-300 font-normal">N/A</span>}
+                              <TableCell className="py-4 text-right font-semibold text-xs text-slate-700 dark:text-slate-300">
+                                {item.sellingPrice !== null && item.sellingPrice !== undefined ? formatNPR(item.sellingPrice) : <span className="text-slate-300 dark:text-slate-600 font-normal">N/A</span>}
                               </TableCell>
 
                               <TableCell className="py-4 text-center">
@@ -2281,50 +2282,50 @@ export default function Inventory() {
                                     <Button
                                       size="xs"
                                       onClick={() => handleRestoreItem(item)}
-                                      className="rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-bold flex items-center gap-1"
+                                      className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 font-bold flex items-center gap-1"
                                       title="Restore Part to Active Stock"
                                     >
-                                      <RotateCcw className="h-3.5 w-3.5 mr-1" /> Restore Part
+                                      <RotateCcw className="h-3.5 w-3.5 mr-1 shrink-0" /> Restore Part
                                     </Button>
                                   ) : (
                                     <>
                                       <Button
                                         size="xs"
                                         onClick={() => handleOpenStockIn(item)}
-                                        className="rounded-xl bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 font-bold"
+                                        className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 font-bold"
                                         title="Stock In (+)"
                                       >
-                                        <ArrowDownLeft className="h-3.5 w-3.5 mr-1" /> + Stock
+                                        <ArrowDownLeft className="h-3.5 w-3.5 mr-1 shrink-0" /> + Stock
                                       </Button>
 
                                       <Button
                                         size="xs"
                                         onClick={() => handleOpenStockOut(item)}
                                         disabled={item.currentStock <= 0}
-                                        className="rounded-xl bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 font-bold disabled:opacity-40"
+                                        className="rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900 font-bold disabled:opacity-40"
                                         title="Stock Out (-)"
                                       >
-                                        <ArrowUpRight className="h-3.5 w-3.5 mr-1" /> - Use
+                                        <ArrowUpRight className="h-3.5 w-3.5 mr-1 shrink-0" /> - Use
                                       </Button>
 
                                       <Button
                                         size="icon-xs"
                                         variant="ghost"
                                         onClick={() => handleOpenAdjustStock(item)}
-                                        className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-100"
+                                        className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
                                         title="Physical Stock Adjustment"
                                       >
-                                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                                        <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
                                       </Button>
 
                                       <Button
                                         size="icon-xs"
                                         variant="ghost"
                                         onClick={() => handleOpenHistory(item)}
-                                        className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-100"
+                                        className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
                                         title="Stock Movement Logs"
                                       >
-                                        <History className="h-3.5 w-3.5" />
+                                        <History className="h-3.5 w-3.5 shrink-0" />
                                       </Button>
 
                                       {canManage && (
@@ -2332,10 +2333,10 @@ export default function Inventory() {
                                           size="icon-xs"
                                           variant="ghost"
                                           onClick={() => handleOpenEditItem(item)}
-                                          className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-100"
+                                          className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
                                           title="Edit Specs"
                                         >
-                                          <Edit3 className="h-3.5 w-3.5" />
+                                          <Edit3 className="h-3.5 w-3.5 shrink-0" />
                                         </Button>
                                       )}
 
@@ -2344,10 +2345,10 @@ export default function Inventory() {
                                           size="icon-xs"
                                           variant="ghost"
                                           onClick={() => handleArchiveSingleItem(item)}
-                                          className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                          className="rounded-xl text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
                                           title="Archive Part"
                                         >
-                                          <Trash2 className="h-3.5 w-3.5" />
+                                          <Trash2 className="h-3.5 w-3.5 shrink-0" />
                                         </Button>
                                       )}
                                     </>
@@ -2359,6 +2360,7 @@ export default function Inventory() {
                         })}
                       </TableBody>
                     </Table>
+                  </div>
                 </Card>
               ) : (
                 /* Grid View */
@@ -2394,12 +2396,12 @@ export default function Inventory() {
       {/* FLOATING BATCH SELECTION BAR */}
       {/* ========================================================= */}
       {selectedIds.length > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 backdrop-blur-md text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700/80 flex items-center gap-4 animate-in fade-in slide-in-from-bottom-4">
-          <span className="text-xs font-black tracking-wider uppercase text-slate-300">
+        <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw-1rem)] bg-slate-900/95 backdrop-blur-md text-white px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl shadow-2xl border border-slate-700/80 flex flex-wrap items-center justify-center gap-2 sm:gap-4 animate-in fade-in slide-in-from-bottom-4">
+          <span className="text-xs font-black tracking-wider uppercase text-slate-300 whitespace-nowrap">
             {selectedIds.length} item{selectedIds.length === 1 ? '' : 's'} selected
           </span>
 
-          <div className="h-4 w-px bg-slate-700" />
+          <div className="hidden sm:block h-4 w-px bg-slate-700" />
 
           <div className="flex items-center gap-2">
             {stockFilter === 'ARCHIVED' && canManage ? (
@@ -3627,83 +3629,83 @@ function ItemCard({
 
   return (
     <Card className={cn(
-      "rounded-3xl border-slate-200/80 bg-white shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden relative",
-      isSelected && "ring-2 ring-indigo-500 border-indigo-500 bg-indigo-50/10"
+      "rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden relative min-w-0",
+      isSelected && "ring-2 ring-indigo-500 border-indigo-500 bg-indigo-50/10 dark:bg-indigo-950/20"
     )}>
-      <CardContent className="p-5 space-y-3">
+      <CardContent className="p-5 space-y-3 min-w-0">
         {/* Top Badges & Select Checkbox */}
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <button onClick={onToggleSelect} className="text-slate-400 hover:text-black">
-              {isSelected ? <CheckSquare className="h-4 w-4 text-indigo-600" /> : <Square className="h-4 w-4" />}
+          <div className="flex items-center gap-2 min-w-0">
+            <button onClick={onToggleSelect} className="text-slate-400 hover:text-black dark:hover:text-white shrink-0">
+              {isSelected ? <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" /> : <Square className="h-4 w-4 shrink-0" />}
             </button>
-            <Badge className="bg-slate-100 text-slate-700 border-none font-semibold text-[10px]">
+            <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-none font-semibold text-[10px] truncate">
               {item.category}
             </Badge>
           </div>
 
           {isArchived ? (
-            <Badge className="bg-slate-200 text-slate-700 border-none font-bold text-[10px]">ARCHIVED</Badge>
+            <Badge className="bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-none font-bold text-[10px] shrink-0">ARCHIVED</Badge>
           ) : isOut ? (
-            <Badge className="bg-rose-100 text-rose-800 border-none font-bold text-[10px]">OUT OF STOCK</Badge>
+            <Badge className="bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-none font-bold text-[10px] shrink-0">OUT OF STOCK</Badge>
           ) : isLow ? (
-            <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px]">LOW STOCK ({item.minStockLevel})</Badge>
+            <Badge className="bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-none font-bold text-[10px] shrink-0">LOW STOCK ({item.minStockLevel})</Badge>
           ) : (
-            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 font-bold text-[10px]">IN STOCK</Badge>
+            <Badge className="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-bold text-[10px] shrink-0">IN STOCK</Badge>
           )}
         </div>
 
         {/* Item Title & Specs */}
-        <div onClick={onOpenDetails} className="cursor-pointer">
-          <h4 className="font-bold text-slate-900 text-sm line-clamp-2 hover:underline">{item.name}</h4>
-          <p className="text-xs text-slate-400 mt-0.5">{item.brand} {item.model ? `(${item.model})` : ''}</p>
-          {item.sku && <span className="text-[10px] text-slate-500 font-mono block mt-1">SKU: {item.sku}</span>}
+        <div onClick={onOpenDetails} className="cursor-pointer min-w-0">
+          <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm line-clamp-2 hover:underline break-words">{item.name}</h4>
+          <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5 truncate">{item.brand} {item.model ? `(${item.model})` : ''}</p>
+          {item.sku && <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono block mt-1 truncate">SKU: {item.sku}</span>}
         </div>
 
         {/* Breadcrumb Path Preview for Global Search */}
         {onJumpLocation && (
           <div 
             onClick={onJumpLocation}
-            className="flex items-center gap-1 text-[11px] text-indigo-600 bg-indigo-50/60 hover:bg-indigo-100/80 px-2.5 py-1 rounded-xl cursor-pointer transition-colors font-semibold"
+            className="flex items-center gap-1 text-[11px] text-indigo-600 dark:text-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40 hover:bg-indigo-100/80 dark:hover:bg-indigo-950/70 px-2.5 py-1 rounded-xl cursor-pointer transition-colors font-semibold min-w-0"
           >
-            <span>{item.brand || 'Other'}</span>
+            <span className="truncate">{item.brand || 'Other'}</span>
             <span>&rsaquo;</span>
-            <span>{item.model || 'Universal'}</span>
+            <span className="truncate">{item.model || 'Universal'}</span>
             <span>&rsaquo;</span>
-            <span>{item.category}</span>
-            <ExternalLink className="h-3 w-3 ml-auto opacity-70" />
+            <span className="truncate">{item.category}</span>
+            <ExternalLink className="h-3 w-3 ml-auto opacity-70 shrink-0" />
           </div>
         )}
 
         {/* Stock & Cost Row */}
-        <div className="bg-slate-50 p-3 rounded-2xl flex items-center justify-between">
+        <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-2xl flex items-center justify-between gap-2">
           <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Quantity</span>
+            <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Quantity</span>
             <span className={cn(
               "text-xl font-black",
-              isOut ? "text-rose-600" : isLow ? "text-amber-600" : "text-slate-900"
+              isOut ? "text-rose-600 dark:text-rose-400" : isLow ? "text-amber-600 dark:text-amber-400" : "text-slate-900 dark:text-white"
             )}>
-              {item.currentStock} <span className="text-xs font-normal text-slate-500">{item.unit || 'pcs'}</span>
+              {item.currentStock} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{item.unit || 'pcs'}</span>
             </span>
           </div>
           <div className="text-right">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Purchase Cost</span>
-            <span className="text-xs font-bold text-slate-700">
+            <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Purchase Cost</span>
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
               {item.purchasePrice !== null && item.purchasePrice !== undefined ? formatNPR(item.purchasePrice) : 'N/A'}
             </span>
           </div>
         </div>
 
         {item.storageLocation && (
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-            <MapPin className="h-3 w-3 text-slate-400" />
-            <span>{item.storageLocation}</span>
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
+            <span className="truncate">{item.storageLocation}</span>
           </div>
         )}
       </CardContent>
 
       {/* Action Footer */}
-      <div className="p-3 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between gap-1.5">
+      <div className="p-3 bg-slate-50/50 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 flex-wrap">
         {!isArchived ? (
           <>
             <Button
@@ -3711,7 +3713,7 @@ function ItemCard({
               onClick={onOpenStockIn}
               className="flex-1 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700"
             >
-              <ArrowDownLeft className="h-3 w-3 mr-1" /> + Add
+              <ArrowDownLeft className="h-3 w-3 mr-1 shrink-0" /> + Add
             </Button>
             <Button
               size="xs"
@@ -3719,35 +3721,35 @@ function ItemCard({
               disabled={item.currentStock <= 0}
               className="flex-1 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 disabled:opacity-40"
             >
-              <ArrowUpRight className="h-3 w-3 mr-1" /> - Use
+              <ArrowUpRight className="h-3 w-3 mr-1 shrink-0" /> - Use
             </Button>
             <Button
               size="icon-xs"
               variant="ghost"
               onClick={onOpenAdjust}
-              className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
+              className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
               title="Adjust Physical Count"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
             </Button>
             <Button
               size="icon-xs"
               variant="ghost"
               onClick={onOpenHistory}
-              className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
+              className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
               title="View History"
             >
-              <History className="h-3.5 w-3.5" />
+              <History className="h-3.5 w-3.5 shrink-0" />
             </Button>
             {canManage && (
               <Button
                 size="icon-xs"
                 variant="ghost"
                 onClick={onOpenEdit}
-                className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
+                className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
                 title="Edit Specs"
               >
-                <Edit3 className="h-3.5 w-3.5" />
+                <Edit3 className="h-3.5 w-3.5 shrink-0" />
               </Button>
             )}
             {canDelete && (
@@ -3755,10 +3757,10 @@ function ItemCard({
                 size="icon-xs"
                 variant="ghost"
                 onClick={onArchive}
-                className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                className="rounded-xl text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
                 title="Archive Part"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5 shrink-0" />
               </Button>
             )}
           </>
@@ -3766,9 +3768,9 @@ function ItemCard({
           <Button
             size="xs"
             onClick={onRestore}
-            className="w-full rounded-xl bg-slate-800 text-white font-bold text-xs hover:bg-slate-700"
+            className="w-full rounded-xl bg-slate-800 dark:bg-slate-700 text-white font-bold text-xs hover:bg-slate-700 dark:hover:bg-slate-600"
           >
-            <RotateCcw className="h-3 w-3 mr-1" /> Restore to Active Stock
+            <RotateCcw className="h-3 w-3 mr-1 shrink-0" /> Restore to Active Stock
           </Button>
         )}
       </div>

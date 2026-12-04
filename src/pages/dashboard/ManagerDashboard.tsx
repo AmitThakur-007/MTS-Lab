@@ -624,24 +624,24 @@ export default function ManagerDashboard() {
   };
 
   return (
-    <div className="space-y-8 pb-32 max-w-7xl mx-auto px-2 sm:px-4">
+    <div className="min-w-0 w-full space-y-8 pb-32 max-w-7xl mx-auto px-2 sm:px-4">
       {/* 1. Header Banner */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-5 sm:p-7 md:p-8 rounded-[28px] sm:rounded-[32px] border border-slate-200 shadow-sm relative overflow-hidden">
-        <div className="space-y-1.5 z-10 max-w-2xl">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white dark:bg-slate-900 p-5 sm:p-7 md:p-8 rounded-[28px] sm:rounded-[32px] border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden min-w-0">
+        <div className="space-y-1.5 z-10 max-w-2xl min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="bg-blue-50 text-blue-800 border-blue-200 font-bold px-3 py-1 rounded-xl text-xs flex items-center gap-1.5">
-              <Briefcase className="h-3.5 w-3.5 text-blue-600" />
+            <Badge variant="outline" className="bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800 font-bold px-3 py-1 rounded-xl text-xs flex items-center gap-1.5">
+              <Briefcase className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
               Repair Operations Hub
             </Badge>
-            <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-200 font-bold px-2.5 py-1 rounded-xl text-xs flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-bold px-2.5 py-1 rounded-xl text-xs flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
               Operations Active
             </Badge>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
             Manager Control Center
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 font-medium leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
             Coordinate technicians, reassign workloads, track real-time diagnosis milestones, and enforce quality control across the repair floor.
           </p>
         </div>
@@ -651,17 +651,17 @@ export default function ManagerDashboard() {
             variant="outline"
             onClick={handleExportExcel}
             disabled={exportingExcel}
-            className="flex-1 sm:flex-initial h-10 sm:h-11 px-3.5 sm:px-4 rounded-2xl border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
+            className="flex-1 sm:flex-initial h-10 sm:h-11 px-3.5 sm:px-4 rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
           >
-            {exportingExcel ? <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" /> : <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />}
+            {exportingExcel ? <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600 shrink-0" /> : <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
             <span>Export Excel</span>
           </Button>
 
           <Button
             onClick={() => navigate('/dashboard/repairs/new')}
-            className="flex-1 sm:flex-initial h-10 sm:h-11 px-4 sm:px-5 rounded-2xl bg-slate-900 hover:bg-black text-white font-bold text-xs shadow-md shadow-slate-900/10 flex items-center justify-center gap-1.5"
+            className="flex-1 sm:flex-initial h-10 sm:h-11 px-4 sm:px-5 rounded-2xl bg-slate-900 hover:bg-black dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs shadow-md shadow-slate-900/10 flex items-center justify-center gap-1.5"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0" />
             <span>New Ticket</span>
           </Button>
 
@@ -672,7 +672,7 @@ export default function ManagerDashboard() {
             size="sm"
             label="Refresh"
             variant="outline"
-            className="h-10 sm:h-11 rounded-2xl border-slate-200 font-bold text-xs shrink-0"
+            className="h-10 sm:h-11 rounded-2xl border-slate-200 dark:border-slate-700 font-bold text-xs shrink-0"
           />
         </div>
       </div>
@@ -907,64 +907,64 @@ export default function ManagerDashboard() {
                     key={item.technician.id}
                     onClick={() => setTechFilter(isSelected ? 'ALL' : item.technician.id)}
                     className={cn(
-                      "p-5 rounded-3xl border transition-all cursor-pointer relative overflow-hidden",
+                      "p-5 rounded-3xl border transition-all cursor-pointer relative overflow-hidden min-w-0",
                       isSelected
-                        ? "border-indigo-600 bg-indigo-50/30 shadow-md ring-2 ring-indigo-600/20"
-                        : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"
+                        ? "border-indigo-600 bg-indigo-50/30 dark:bg-indigo-950/30 shadow-md ring-2 ring-indigo-600/20"
+                        : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm"
                     )}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-slate-900 text-white font-black flex items-center justify-center text-sm shadow-sm">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-2xl bg-slate-900 dark:bg-indigo-600 text-white font-black flex items-center justify-center text-sm shadow-sm shrink-0">
                           {item.technician.name.charAt(0)}
                         </div>
-                        <div>
-                          <h4 className="font-extrabold text-sm text-slate-900">{item.technician.name}</h4>
-                          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        <div className="min-w-0">
+                          <h4 className="font-extrabold text-sm text-slate-900 dark:text-white truncate">{item.technician.name}</h4>
+                          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate">
                             {item.technician.role.replace(/_/g, ' ')}
                           </p>
                         </div>
                       </div>
 
                       {isOverloaded ? (
-                        <Badge className="bg-rose-100 text-rose-800 border-rose-200 text-[10px] font-black">
+                        <Badge className="bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 text-[10px] font-black shrink-0">
                           High Load
                         </Badge>
                       ) : isAvailable ? (
-                        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] font-black">
+                        <Badge className="bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-[10px] font-black shrink-0">
                           Available
                         </Badge>
                       ) : (
-                        <Badge className="bg-blue-100 text-blue-800 border-blue-200 text-[10px] font-black">
+                        <Badge className="bg-blue-100 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800 text-[10px] font-black shrink-0">
                           Balanced
                         </Badge>
                       )}
                     </div>
 
                     {/* Progress indicator */}
-                    <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-4 gap-2 text-center">
-                      <div className="bg-slate-50 p-2 rounded-xl">
-                        <span className="text-[10px] font-bold text-slate-400 block">Pending</span>
-                        <span className="text-sm font-black text-amber-600">{item.pendingCount}</span>
+                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-4 gap-2 text-center">
+                      <div className="bg-slate-50 dark:bg-slate-800/70 p-2 rounded-xl">
+                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 block">Pending</span>
+                        <span className="text-sm font-black text-amber-600 dark:text-amber-400">{item.pendingCount}</span>
                       </div>
-                      <div className="bg-slate-50 p-2 rounded-xl">
-                        <span className="text-[10px] font-bold text-slate-400 block">Process</span>
-                        <span className="text-sm font-black text-indigo-600">{item.inProgressCount}</span>
+                      <div className="bg-slate-50 dark:bg-slate-800/70 p-2 rounded-xl">
+                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 block">Process</span>
+                        <span className="text-sm font-black text-indigo-600 dark:text-indigo-400">{item.inProgressCount}</span>
                       </div>
-                      <div className="bg-slate-50 p-2 rounded-xl">
-                        <span className="text-[10px] font-bold text-slate-400 block">Repaired</span>
-                        <span className="text-sm font-black text-teal-600">{item.repairedCount + item.readyCount}</span>
+                      <div className="bg-slate-50 dark:bg-slate-800/70 p-2 rounded-xl">
+                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 block">Repaired</span>
+                        <span className="text-sm font-black text-teal-600 dark:text-teal-400">{item.repairedCount + item.readyCount}</span>
                       </div>
-                      <div className="bg-slate-50 p-2 rounded-xl">
-                        <span className="text-[10px] font-bold text-slate-400 block">Active</span>
-                        <span className="text-sm font-black text-slate-900">{item.totalActive}</span>
+                      <div className="bg-slate-50 dark:bg-slate-800/70 p-2 rounded-xl">
+                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 block">Active</span>
+                        <span className="text-sm font-black text-slate-900 dark:text-white">{item.totalActive}</span>
                       </div>
                     </div>
 
                     {item.urgentCount > 0 && (
-                      <div className="mt-3 flex items-center justify-between bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-100 text-[11px] font-bold text-rose-700">
+                      <div className="mt-3 flex items-center justify-between bg-rose-50 dark:bg-rose-950/30 px-3 py-1.5 rounded-xl border border-rose-100 dark:border-rose-900/50 text-[11px] font-bold text-rose-700 dark:text-rose-300">
                         <span className="flex items-center gap-1">
-                          <Flame className="h-3.5 w-3.5 text-rose-600 animate-pulse" />
+                          <Flame className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 animate-pulse shrink-0" />
                           Urgent Priority Queue
                         </span>
                         <span>{item.urgentCount}</span>
@@ -994,22 +994,22 @@ export default function ManagerDashboard() {
       />
 
       {/* 5. Filter Toolbar & Search */}
-      <div className="bg-white border border-slate-200 rounded-[24px] sm:rounded-[32px] p-4 sm:p-6 shadow-sm space-y-3.5 sm:space-y-4">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] sm:rounded-[32px] p-4 sm:p-6 shadow-sm space-y-3.5 sm:space-y-4 min-w-0">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4 min-w-0">
           {/* Search Input */}
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 shrink-0" />
             <Input
               type="text"
               placeholder="Search by Repair #, Customer, Phone, IMEI, Device Model..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 sm:pl-11 h-11 sm:h-12 rounded-xl sm:rounded-2xl border-slate-200 font-bold text-xs sm:text-sm bg-slate-50/50 focus:bg-white transition-all"
+              className="pl-10 sm:pl-11 h-11 sm:h-12 rounded-xl sm:rounded-2xl border-slate-200 dark:border-slate-700 font-bold text-xs sm:text-sm bg-slate-50/50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 transition-all"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3.5 sm:right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                className="absolute right-3.5 sm:right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-bold"
               >
                 Clear
               </button>
@@ -1020,7 +1020,7 @@ export default function ManagerDashboard() {
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
             {/* Specialist Filter */}
             <Select value={techFilter} onValueChange={setTechFilter}>
-              <SelectTrigger className="h-10 sm:h-12 flex-1 sm:w-44 rounded-xl sm:rounded-2xl border-slate-200 font-bold text-xs bg-white">
+              <SelectTrigger className="h-10 sm:h-12 flex-1 sm:w-44 rounded-xl sm:rounded-2xl border-slate-200 dark:border-slate-700 font-bold text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
                 <SelectValue placeholder="All Specialists" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl max-h-60">
@@ -1036,7 +1036,7 @@ export default function ManagerDashboard() {
 
             {/* Priority Filter */}
             <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-              <SelectTrigger className="h-10 sm:h-12 flex-1 sm:w-36 rounded-xl sm:rounded-2xl border-slate-200 font-bold text-xs bg-white">
+              <SelectTrigger className="h-10 sm:h-12 flex-1 sm:w-36 rounded-xl sm:rounded-2xl border-slate-200 dark:border-slate-700 font-bold text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
                 <SelectValue placeholder="All Priorities" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl">
@@ -1049,7 +1049,7 @@ export default function ManagerDashboard() {
 
             {/* Date Filter */}
             <Select value={dateFilter} onValueChange={(v: DateFilterOption) => setDateFilter(v)}>
-              <SelectTrigger className="h-10 sm:h-12 flex-1 sm:w-36 rounded-xl sm:rounded-2xl border-slate-200 font-bold text-xs bg-white">
+              <SelectTrigger className="h-10 sm:h-12 flex-1 sm:w-36 rounded-xl sm:rounded-2xl border-slate-200 dark:border-slate-700 font-bold text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
                 <SelectValue placeholder="Date Range" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl">
@@ -1064,15 +1064,15 @@ export default function ManagerDashboard() {
 
             {/* Sort Filter */}
             <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-              <SelectTrigger className="h-10 sm:h-12 flex-1 sm:w-44 rounded-xl sm:rounded-2xl border-slate-200 font-bold text-xs bg-white">
+              <SelectTrigger className="h-10 sm:h-12 flex-1 sm:w-44 rounded-xl sm:rounded-2xl border-slate-200 dark:border-slate-700 font-bold text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
                 <SelectValue placeholder="Sort" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl">
                 <SelectItem value="newest" className="font-bold text-xs">Newest First</SelectItem>
                 <SelectItem value="oldest" className="font-bold text-xs">Oldest First</SelectItem>
-                <SelectItem value="longestWaiting" className="font-bold text-xs text-indigo-700">Longest Waiting (Floor Time)</SelectItem>
-                <SelectItem value="longestUnassigned" className="font-bold text-xs text-amber-700">Unassigned (Longest Delay First)</SelectItem>
-                <SelectItem value="recentlyAssigned" className="font-bold text-xs text-teal-700">Recently Assigned</SelectItem>
+                <SelectItem value="longestWaiting" className="font-bold text-xs text-indigo-700 dark:text-indigo-400">Longest Waiting (Floor Time)</SelectItem>
+                <SelectItem value="longestUnassigned" className="font-bold text-xs text-amber-700 dark:text-amber-400">Unassigned (Longest Delay First)</SelectItem>
+                <SelectItem value="recentlyAssigned" className="font-bold text-xs text-teal-700 dark:text-teal-400">Recently Assigned</SelectItem>
                 <SelectItem value="priority" className="font-bold text-xs">Priority (Highest)</SelectItem>
                 <SelectItem value="repairNumber" className="font-bold text-xs">Repair #</SelectItem>
                 <SelectItem value="customer" className="font-bold text-xs">Customer Name</SelectItem>
@@ -1083,23 +1083,23 @@ export default function ManagerDashboard() {
 
         {/* Custom Date Pickers */}
         {dateFilter === 'CUSTOM' && (
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-3 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-500">From:</span>
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">From:</span>
               <Input
                 type="date"
                 value={customStartDate}
                 onChange={e => setCustomStartDate(e.target.value)}
-                className="h-10 rounded-xl font-bold text-xs w-36 sm:w-40"
+                className="h-10 rounded-xl font-bold text-xs w-36 sm:w-40 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
               />
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-500">To:</span>
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">To:</span>
               <Input
                 type="date"
                 value={customEndDate}
                 onChange={e => setCustomEndDate(e.target.value)}
-                className="h-10 rounded-xl font-bold text-xs w-36 sm:w-40"
+                className="h-10 rounded-xl font-bold text-xs w-36 sm:w-40 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
               />
             </div>
             {(customStartDate || customEndDate) && (
@@ -1107,7 +1107,7 @@ export default function ManagerDashboard() {
                 variant="ghost"
                 size="sm"
                 onClick={() => { setCustomStartDate(''); setCustomEndDate(''); }}
-                className="text-xs font-bold text-slate-400 hover:text-slate-600 h-8"
+                className="text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 h-8"
               >
                 Reset Dates
               </Button>
@@ -1136,10 +1136,10 @@ export default function ManagerDashboard() {
                 className={cn(
                   "whitespace-nowrap shrink-0 px-3 sm:px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer",
                   isActive
-                    ? "bg-slate-900 text-white shadow-xs"
+                    ? "bg-slate-900 dark:bg-indigo-600 text-white shadow-xs"
                     : tab.alert
-                      ? "bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
-                      : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                      ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-950/60"
+                      : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
                 )}
               >
                 <span>{tab.label}</span>
@@ -1150,10 +1150,10 @@ export default function ManagerDashboard() {
       </div>
 
       {/* 5. Repairs List & Table */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between px-2">
+      <div className="space-y-4 min-w-0">
+        <div className="flex flex-wrap items-center justify-between px-2 gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-extrabold text-slate-900">
+            <span className="text-sm font-extrabold text-slate-900 dark:text-white">
               Showing {filteredRepairs.length} of {repairs.length} Repairs
             </span>
             {(searchQuery || statusFilter !== 'ALL' || techFilter !== 'ALL' || priorityFilter !== 'ALL' || dateFilter !== 'ALL') && (
@@ -1167,7 +1167,7 @@ export default function ManagerDashboard() {
                   setPriorityFilter('ALL');
                   setDateFilter('ALL');
                 }}
-                className="text-xs font-bold text-indigo-600 hover:text-indigo-700 h-7 px-2"
+                className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 h-7 px-2"
               >
                 Reset All Filters
               </Button>
@@ -1176,14 +1176,14 @@ export default function ManagerDashboard() {
         </div>
 
         {loading && !hasCachedRepairs ? (
-          <div className="bg-white rounded-[32px] border border-slate-200 p-6 shadow-sm">
+          <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
             <TableSkeleton rows={8} columns={8} />
           </div>
         ) : filteredRepairs.length === 0 ? (
-          <Card className="rounded-[36px] border-slate-200 p-12 text-center bg-white">
-            <Smartphone className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-slate-800">No matching repairs found</h3>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
+          <Card className="rounded-[36px] border-slate-200 dark:border-slate-800 p-12 text-center bg-white dark:bg-slate-900">
+            <Smartphone className="h-12 w-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">No matching repairs found</h3>
+            <p className="text-xs text-slate-400 dark:text-slate-500 max-w-sm mx-auto mt-1">
               Try adjusting your search query, status filters, specialist selection, or date range.
             </p>
           </Card>
@@ -1219,12 +1219,12 @@ export default function ManagerDashboard() {
                       const isHigh = repair.priority === 'HIGH';
 
                       return (
-                        <tr key={repair.id} className="hover:bg-slate-50/70 transition-colors">
+                        <tr key={repair.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
                           {/* Job # */}
                           <td className="py-4 px-4 font-mono font-bold whitespace-nowrap">
                             <button
                               onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                              className="text-indigo-600 hover:underline flex items-center gap-1.5"
+                              className="text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1.5"
                             >
                               <span>#{repair.repairNumber}</span>
                             </button>
@@ -1237,21 +1237,21 @@ export default function ManagerDashboard() {
 
                           {/* Customer */}
                           <td className="py-4 px-4">
-                            <div className="font-bold text-slate-900 truncate max-w-[140px]">
+                            <div className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[140px]">
                               {repair.customerName || repair.customer?.name}
                             </div>
-                            <div className="text-xs text-slate-500 font-mono flex items-center gap-1">
-                              <Phone className="h-3 w-3 text-slate-400 inline" />
+                            <div className="text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-1">
+                              <Phone className="h-3 w-3 text-slate-400 inline shrink-0" />
                               <span>{repair.customerPhone || repair.customer?.phone}</span>
                             </div>
                           </td>
 
                           {/* Device & Problem */}
                           <td className="py-4 px-4 max-w-[200px]">
-                            <div className="font-bold text-slate-900 truncate">
+                            <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
                               {repair.deviceBrand} {repair.deviceModel}
                             </div>
-                            <div className="text-xs text-slate-500 truncate" title={repair.problemDescription}>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate" title={repair.problemDescription}>
                               {repair.problemDescription}
                             </div>
                           </td>
@@ -1269,7 +1269,7 @@ export default function ManagerDashboard() {
                                     HIGH
                                   </Badge>
                                 ) : (
-                                  <Badge variant="outline" className="text-slate-600 border-slate-200 text-[10px] font-semibold cursor-pointer">
+                                  <Badge variant="outline" className="text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[10px] font-semibold cursor-pointer">
                                     NORMAL
                                   </Badge>
                                 )}
@@ -1277,19 +1277,19 @@ export default function ManagerDashboard() {
                               <DropdownMenuContent align="start" className="rounded-2xl p-1.5 w-36">
                                 <DropdownMenuItem
                                   onClick={() => handleTogglePriority(repair, 'URGENT')}
-                                  className="font-bold text-xs text-rose-600 rounded-xl"
+                                  className="font-bold text-xs text-rose-600 dark:text-rose-400 rounded-xl"
                                 >
                                   Urgent Priority
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   onClick={() => handleTogglePriority(repair, 'HIGH')}
-                                  className="font-bold text-xs text-amber-600 rounded-xl"
+                                  className="font-bold text-xs text-amber-600 dark:text-amber-400 rounded-xl"
                                 >
                                   High Priority
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   onClick={() => handleTogglePriority(repair, 'NORMAL')}
-                                  className="font-bold text-xs text-slate-700 rounded-xl"
+                                  className="font-bold text-xs text-slate-700 dark:text-slate-200 rounded-xl"
                                 >
                                   Normal Priority
                                 </DropdownMenuItem>
@@ -1301,18 +1301,18 @@ export default function ManagerDashboard() {
                           <td className="py-4 px-4 whitespace-nowrap">
                             {repair.technician ? (
                               <div className="flex items-center gap-2">
-                                <div className="w-7 h-7 rounded-xl bg-slate-900 text-white font-black flex items-center justify-center text-[10px]">
+                                <div className="w-7 h-7 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white font-black flex items-center justify-center text-[10px] shrink-0">
                                   {repair.technician.name.charAt(0)}
                                 </div>
                                 <div>
-                                  <p className="font-bold text-xs text-slate-900 truncate max-w-[110px]">
+                                  <p className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate max-w-[110px]">
                                     {repair.technician.name}
                                   </p>
                                   <button
                                     onClick={() => handleOpenTransferModal(repair)}
-                                    className="text-[10px] font-bold text-indigo-600 hover:underline flex items-center gap-0.5"
+                                    className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5"
                                   >
-                                    <ArrowRightLeft className="h-2.5 w-2.5" /> Transfer
+                                    <ArrowRightLeft className="h-2.5 w-2.5 shrink-0" /> Transfer
                                   </button>
                                 </div>
                               </div>
@@ -1322,7 +1322,7 @@ export default function ManagerDashboard() {
                                 onClick={() => handleOpenAssignModal(repair)}
                                 className="h-8 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-xs"
                               >
-                                <UserCheck className="h-3 w-3 mr-1" /> Assign Tech
+                                <UserCheck className="h-3 w-3 mr-1 shrink-0" /> Assign Tech
                               </Button>
                             )}
                           </td>
@@ -1347,19 +1347,19 @@ export default function ManagerDashboard() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleOpenNoteModal(repair)}
-                                className="h-8 px-2.5 rounded-xl text-slate-600 hover:text-slate-900 font-bold text-xs"
+                                className="h-8 px-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-bold text-xs"
                                 title="Add Manager Instruction / Note"
                               >
-                                <Send className="h-3.5 w-3.5 mr-1 text-blue-600" /> Note
+                                <Send className="h-3.5 w-3.5 mr-1 text-blue-600 dark:text-blue-400 shrink-0" /> Note
                               </Button>
 
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                                className="h-8 px-2.5 rounded-xl border-slate-200 text-slate-700 font-bold text-xs"
+                                className="h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs"
                               >
-                                <Eye className="h-3.5 w-3.5 mr-1" /> Details
+                                <Eye className="h-3.5 w-3.5 mr-1 shrink-0" /> Details
                               </Button>
                             </div>
                           </td>
@@ -1372,7 +1372,7 @@ export default function ManagerDashboard() {
             </div>
 
             {/* Mobile / Tablet Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:hidden gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:hidden gap-3.5 min-w-0">
               {paginatedRepairs.map((repair) => {
                 const statusInfo = statusConfig[repair.status] || {
 
@@ -1383,11 +1383,11 @@ export default function ManagerDashboard() {
                 };
 
                 return (
-                  <Card key={repair.id} className="p-5 rounded-3xl border-slate-200 shadow-sm bg-white space-y-4">
+                  <Card key={repair.id} className="p-5 rounded-3xl border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 space-y-4 min-w-0">
                     <div className="flex items-start justify-between gap-3">
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-black text-sm text-indigo-600">
+                          <span className="font-mono font-black text-sm text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
                             #{repair.repairNumber}
                           </span>
                           <DropdownMenu>
@@ -1401,7 +1401,7 @@ export default function ManagerDashboard() {
                                   HIGH
                                 </Badge>
                               ) : (
-                                <Badge variant="outline" className="text-slate-600 border-slate-200 text-[9px] font-bold cursor-pointer">
+                                <Badge variant="outline" className="text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[9px] font-bold cursor-pointer">
                                   NORMAL
                                 </Badge>
                               )}
@@ -1409,52 +1409,52 @@ export default function ManagerDashboard() {
                             <DropdownMenuContent align="start" className="rounded-2xl p-1.5 w-36">
                               <DropdownMenuItem
                                 onClick={() => handleTogglePriority(repair, 'URGENT')}
-                                className="font-bold text-xs text-rose-600 rounded-xl cursor-pointer"
+                                className="font-bold text-xs text-rose-600 dark:text-rose-400 rounded-xl cursor-pointer"
                               >
                                 Urgent Priority
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 onClick={() => handleTogglePriority(repair, 'HIGH')}
-                                className="font-bold text-xs text-amber-600 rounded-xl cursor-pointer"
+                                className="font-bold text-xs text-amber-600 dark:text-amber-400 rounded-xl cursor-pointer"
                               >
                                 High Priority
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 onClick={() => handleTogglePriority(repair, 'NORMAL')}
-                                className="font-bold text-xs text-slate-700 rounded-xl cursor-pointer"
+                                className="font-bold text-xs text-slate-700 dark:text-slate-200 rounded-xl cursor-pointer"
                               >
                                 Normal Priority
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>
-                        <h4 className="font-extrabold text-base text-slate-900 mt-1">
+                        <h4 className="font-extrabold text-base text-slate-900 dark:text-white mt-1 truncate">
                           {repair.deviceBrand} {repair.deviceModel}
                         </h4>
-                        <p className="text-xs text-slate-500 font-medium">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium break-words">
                           Customer: <b>{repair.customerName}</b> ({repair.customerPhone})
                         </p>
                       </div>
 
-                      <Badge className={cn("font-bold text-[10px] px-2 py-0.5 border shadow-none", statusInfo.badge)}>
+                      <Badge className={cn("font-bold text-[10px] px-2 py-0.5 border shadow-none shrink-0", statusInfo.badge)}>
                         {statusInfo.label}
                       </Badge>
                     </div>
 
-                    <div className="bg-slate-50 p-3 rounded-2xl text-xs text-slate-600 italic">
+                    <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl text-xs text-slate-600 dark:text-slate-300 italic">
                       "{repair.problemDescription}"
                     </div>
 
                     {/* Dedicated Repair Timeline & Time Tracking Section */}
                     <RepairTimelineCardSection repair={repair} now={currentTime} />
 
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                       <div className="text-xs">
-                        <span className="text-slate-400 block text-[10px] font-bold uppercase">Technician</span>
+                        <span className="text-slate-400 dark:text-slate-500 block text-[10px] font-bold uppercase">Technician</span>
                         {repair.technician ? (
-                          <span className="font-bold text-slate-800">{repair.technician.name}</span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200">{repair.technician.name}</span>
                         ) : (
-                          <span className="font-bold text-amber-600">Unassigned</span>
+                          <span className="font-bold text-amber-600 dark:text-amber-400">Unassigned</span>
                         )}
                       </div>
 
@@ -1464,9 +1464,9 @@ export default function ManagerDashboard() {
                             size="sm"
                             variant="outline"
                             onClick={() => handleOpenTransferModal(repair)}
-                            className="h-8 px-2.5 rounded-xl border-slate-200 text-xs font-bold text-slate-700"
+                            className="h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
                           >
-                            <ArrowRightLeft className="h-3 w-3 mr-1" /> Transfer
+                            <ArrowRightLeft className="h-3 w-3 mr-1 shrink-0" /> Transfer
                           </Button>
                         ) : (
                           <Button
@@ -1474,7 +1474,7 @@ export default function ManagerDashboard() {
                             onClick={() => handleOpenAssignModal(repair)}
                             className="h-8 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs"
                           >
-                            <UserCheck className="h-3 w-3 mr-1" /> Assign
+                            <UserCheck className="h-3 w-3 mr-1 shrink-0" /> Assign
                           </Button>
                         )}
 
@@ -1482,15 +1482,15 @@ export default function ManagerDashboard() {
                           size="sm"
                           variant="ghost"
                           onClick={() => handleOpenNoteModal(repair)}
-                          className="h-8 px-2 rounded-xl text-blue-600 font-bold text-xs"
+                          className="h-8 px-2 rounded-xl text-blue-600 dark:text-blue-400 font-bold text-xs"
                         >
-                          <Send className="h-3.5 w-3.5" />
+                          <Send className="h-3.5 w-3.5 shrink-0" />
                         </Button>
 
                         <Button
                           size="sm"
                           onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                          className="h-8 px-3 rounded-xl bg-slate-900 text-white font-bold text-xs"
+                          className="h-8 px-3 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white font-bold text-xs"
                         >
                           Details
                         </Button>
@@ -1520,22 +1520,22 @@ export default function ManagerDashboard() {
       {/* 1. ASSIGN TECHNICIAN MODAL                                                */}
       {/* ========================================================================= */}
       <Dialog open={isAssignModalOpen} onOpenChange={setIsAssignModalOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6 border border-slate-200 shadow-2xl bg-white space-y-4">
-          <DialogHeader>
-            <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-1 border border-indigo-100">
-              <UserCheck className="h-5 w-5" />
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 space-y-4 max-h-[90dvh] overflow-y-auto">
+          <DialogHeader className="pr-8">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-1 border border-indigo-100 dark:border-indigo-800">
+              <UserCheck className="h-5 w-5 shrink-0" />
             </div>
-            <DialogTitle className="text-xl font-bold text-slate-900">Assign Specialist</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white">Assign Specialist</DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
               Assign diagnostic job <b>#{selectedRepair?.repairNumber}</b> to an active lab specialist.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">Select Technician *</Label>
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Select Technician *</Label>
               <Select value={assignTechId} onValueChange={setAssignTechId}>
-                <SelectTrigger className="rounded-xl h-11 border-slate-200 text-xs font-bold">
+                <SelectTrigger className="rounded-xl h-11 border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 text-xs font-bold">
                   <SelectValue placeholder="Select technician..." />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl max-h-56">
@@ -1549,9 +1549,9 @@ export default function ManagerDashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">Priority Level</Label>
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Priority Level</Label>
               <Select value={assignPriority} onValueChange={setAssignPriority}>
-                <SelectTrigger className="rounded-xl h-11 border-slate-200 text-xs font-bold">
+                <SelectTrigger className="rounded-xl h-11 border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 text-xs font-bold">
                   <SelectValue placeholder="Select priority" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -1568,7 +1568,7 @@ export default function ManagerDashboard() {
               type="button"
               variant="ghost"
               onClick={() => setIsAssignModalOpen(false)}
-              className="rounded-xl text-xs font-bold text-slate-500"
+              className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400"
             >
               Cancel
             </Button>
@@ -1578,7 +1578,7 @@ export default function ManagerDashboard() {
               onClick={handleConfirmAssign}
               className="rounded-xl h-10 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-600/20"
             >
-              {assigning ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <UserCheck className="h-4 w-4 mr-1.5" />}
+              {assigning ? <Loader2 className="h-4 w-4 animate-spin mr-1.5 shrink-0" /> : <UserCheck className="h-4 w-4 mr-1.5 shrink-0" />}
               Confirm Assignment
             </Button>
           </DialogFooter>
@@ -1589,22 +1589,22 @@ export default function ManagerDashboard() {
       {/* 2. REPAIR TRANSFER MODAL                                                  */}
       {/* ========================================================================= */}
       <Dialog open={isTransferModalOpen} onOpenChange={setIsTransferModalOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6 border border-slate-200 shadow-2xl bg-white space-y-4">
-          <DialogHeader>
-            <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mb-1 border border-amber-100">
-              <ArrowRightLeft className="h-5 w-5" />
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 space-y-4 max-h-[90dvh] overflow-y-auto">
+          <DialogHeader className="pr-8">
+            <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1 border border-amber-100 dark:border-amber-800">
+              <ArrowRightLeft className="h-5 w-5 shrink-0" />
             </div>
-            <DialogTitle className="text-xl font-bold text-slate-900">Transfer Repair Case</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white">Transfer Repair Case</DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
               Transfer Job <b>#{selectedRepair?.repairNumber}</b> from {selectedRepair?.technician?.name || 'Unassigned'} to another specialist.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">Target Specialist *</Label>
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Target Specialist *</Label>
               <Select value={transferTechId} onValueChange={setTransferTechId}>
-                <SelectTrigger className="rounded-xl h-11 border-slate-200 text-xs font-bold">
+                <SelectTrigger className="rounded-xl h-11 border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 text-xs font-bold">
                   <SelectValue placeholder="Select target technician..." />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl max-h-56">
@@ -1618,9 +1618,9 @@ export default function ManagerDashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">Priority Level</Label>
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Priority Level</Label>
               <Select value={transferPriority} onValueChange={setTransferPriority}>
-                <SelectTrigger className="rounded-xl h-11 border-slate-200 text-xs font-bold">
+                <SelectTrigger className="rounded-xl h-11 border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 text-xs font-bold">
                   <SelectValue placeholder="Select priority" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -1632,12 +1632,12 @@ export default function ManagerDashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">Transfer Reason / Special Instructions *</Label>
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Transfer Reason / Special Instructions *</Label>
               <Textarea
                 placeholder="e.g. Workload rebalance, specialized micro-soldering required..."
                 value={transferReason}
                 onChange={e => setTransferReason(e.target.value)}
-                className="rounded-xl border-slate-200 min-h-[90px] text-xs font-medium"
+                className="rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 min-h-[90px] text-xs font-medium"
               />
             </div>
           </div>
@@ -1647,7 +1647,7 @@ export default function ManagerDashboard() {
               type="button"
               variant="ghost"
               onClick={() => setIsTransferModalOpen(false)}
-              className="rounded-xl text-xs font-bold text-slate-500"
+              className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400"
             >
               Cancel
             </Button>
@@ -1657,7 +1657,7 @@ export default function ManagerDashboard() {
               onClick={handleConfirmTransfer}
               className="rounded-xl h-10 px-5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-600/20"
             >
-              {transferring ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <ArrowRightLeft className="h-4 w-4 mr-1.5" />}
+              {transferring ? <Loader2 className="h-4 w-4 animate-spin mr-1.5 shrink-0" /> : <ArrowRightLeft className="h-4 w-4 mr-1.5 shrink-0" />}
               Transfer Case
             </Button>
           </DialogFooter>
@@ -1668,13 +1668,13 @@ export default function ManagerDashboard() {
       {/* 3. ADD INTERNAL MANAGERIAL NOTE MODAL                                     */}
       {/* ========================================================================= */}
       <Dialog open={isNoteModalOpen} onOpenChange={setIsNoteModalOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6 border border-slate-200 shadow-2xl bg-white space-y-4">
-          <DialogHeader>
-            <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-1 border border-blue-100">
-              <Send className="h-5 w-5" />
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 space-y-4 max-h-[90dvh] overflow-y-auto">
+          <DialogHeader className="pr-8">
+            <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-1 border border-blue-100 dark:border-blue-800">
+              <Send className="h-5 w-5 shrink-0" />
             </div>
-            <DialogTitle className="text-xl font-bold text-slate-900">Add Manager Note / Instruction</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white">Add Manager Note / Instruction</DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
               Attach managerial instruction to Job <b>#{selectedRepair?.repairNumber}</b>. Assigned specialist will be notified.
             </DialogDescription>
           </DialogHeader>
@@ -1684,7 +1684,7 @@ export default function ManagerDashboard() {
               placeholder="e.g. Priority customer requested expedite, please verify thermal paste and stress test for 30 minutes..."
               value={noteContent}
               onChange={e => setNoteContent(e.target.value)}
-              className="rounded-xl border-slate-200 min-h-[110px] text-xs font-medium"
+              className="rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 min-h-[110px] text-xs font-medium"
             />
           </div>
 
@@ -1693,7 +1693,7 @@ export default function ManagerDashboard() {
               type="button"
               variant="ghost"
               onClick={() => setIsNoteModalOpen(false)}
-              className="rounded-xl text-xs font-bold text-slate-500"
+              className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400"
             >
               Cancel
             </Button>
@@ -1703,7 +1703,7 @@ export default function ManagerDashboard() {
               onClick={handleConfirmNote}
               className="rounded-xl h-10 px-5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20"
             >
-              {submittingNote ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Send className="h-4 w-4 mr-1.5" />}
+              {submittingNote ? <Loader2 className="h-4 w-4 animate-spin mr-1.5 shrink-0" /> : <Send className="h-4 w-4 mr-1.5 shrink-0" />}
               Send Instruction
             </Button>
           </DialogFooter>
@@ -1714,22 +1714,22 @@ export default function ManagerDashboard() {
       {/* 4. UPDATE REPAIR STATUS MODAL                                             */}
       {/* ========================================================================= */}
       <Dialog open={isStatusModalOpen} onOpenChange={setIsStatusModalOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6 border border-slate-200 shadow-2xl bg-white space-y-4">
-          <DialogHeader>
-            <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mb-1 border border-teal-100">
-              <Activity className="h-5 w-5" />
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 space-y-4 max-h-[90dvh] overflow-y-auto">
+          <DialogHeader className="pr-8">
+            <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-1 border border-teal-100 dark:border-teal-800">
+              <Activity className="h-5 w-5 shrink-0" />
             </div>
-            <DialogTitle className="text-xl font-bold text-slate-900">Update Operation Status</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white">Update Operation Status</DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
               Update status for Job <b>#{selectedRepair?.repairNumber}</b>.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">Target Status *</Label>
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Target Status *</Label>
               <Select value={newStatus} onValueChange={setNewStatus}>
-                <SelectTrigger className="rounded-xl h-11 border-slate-200 text-xs font-bold">
+                <SelectTrigger className="rounded-xl h-11 border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 text-xs font-bold">
                   <SelectValue placeholder="Select status..." />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl max-h-56">
@@ -1743,12 +1743,12 @@ export default function ManagerDashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">Status Update Note (Optional)</Label>
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Status Update Note (Optional)</Label>
               <Textarea
                 placeholder="e.g. Quality inspection passed, packaged and transferred to front counter..."
                 value={statusNote}
                 onChange={e => setStatusNote(e.target.value)}
-                className="rounded-xl border-slate-200 min-h-[80px] text-xs font-medium"
+                className="rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 min-h-[80px] text-xs font-medium"
               />
             </div>
           </div>
@@ -1758,7 +1758,7 @@ export default function ManagerDashboard() {
               type="button"
               variant="ghost"
               onClick={() => setIsStatusModalOpen(false)}
-              className="rounded-xl text-xs font-bold text-slate-500"
+              className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400"
             >
               Cancel
             </Button>
@@ -1768,7 +1768,7 @@ export default function ManagerDashboard() {
               onClick={handleConfirmStatusUpdate}
               className="rounded-xl h-10 px-5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md shadow-teal-600/20"
             >
-              {updatingStatus ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Check className="h-4 w-4 mr-1.5" />}
+              {updatingStatus ? <Loader2 className="h-4 w-4 animate-spin mr-1.5 shrink-0" /> : <Check className="h-4 w-4 mr-1.5 shrink-0" />}
               Save Status
             </Button>
           </DialogFooter>

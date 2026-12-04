@@ -58,7 +58,7 @@ export const RepairTrendsChart: React.FC<RepairTrendsChartProps> = ({ data, tota
           </p>
         </div>
       ) : (
-        <div className="h-56 sm:h-64 w-full pt-2">
+        <div className="h-56 sm:h-64 min-h-[224px] w-full min-w-0 overflow-hidden pt-2">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={safeData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
               <defs>

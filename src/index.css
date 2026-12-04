@@ -325,19 +325,24 @@
 
 
 @layer base {
-  * {
+  *, *::before, *::after {
+    box-sizing: border-box;
     @apply border-border outline-ring/50;
-    }
+  }
   body {
     @apply bg-background text-foreground;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    }
+    max-width: 100%;
+    overflow-x: clip;
+  }
   html {
     @apply font-sans;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    }
+    max-width: 100%;
+    overflow-x: clip;
+  }
 }
 
 /* ==========================================================================
