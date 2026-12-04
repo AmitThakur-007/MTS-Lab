@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   FileWarning, 
   Plus, 
@@ -15,6 +15,8 @@ import { useRealtimeSync } from '@/services/realtime';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
+import Pagination from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE } from '@/lib/pagination';
 
 import { DamageRecord, DamageOverviewStats } from '@/components/repair-damage/types';
 import { DamageOverviewCards } from '@/components/repair-damage/DamageOverviewCards';
@@ -45,6 +47,8 @@ export default function RepairRelatedDamage() {
   const [records, setRecords] = useState<DamageRecord[]>([]);
   const [loadingRecords, setLoadingRecords] = useState(true);
   const [totalRecordsCount, setTotalRecordsCount] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const recordsSeqRef = useRef(0);
 
   // Staff members & inventory items
   const [staffList, setStaffList] = useState<any[]>([]);
@@ -92,8 +96,9 @@ export default function RepairRelatedDamage() {
     }
   }, [isElevated, selectedStaffFilter]);
 
-  // Fetch Records with applied filters
+  // Fetch Records with applied filters and server-side pagination (35/page)
   const fetchRecords = useCallback(async (isBackground = false) => {
+    const seq = ++recordsSeqRef.current;
     if (!isBackground) setLoadingRecords(true);
     try {
       const params = new URLSearchParams();
@@ -125,12 +130,19 @@ export default function RepairRelatedDamage() {
         }
       }
 
-      params.append('limit', '100');
+      params.append('paginated', 'true');
+      params.append('page', String(currentPage));
+      params.append('limit', String(DEFAULT_DASHBOARD_PAGE_SIZE));
 
       const res = await api.get(`/repair-damage?${params.toString()}`);
+      if (seq !== recordsSeqRef.current) return;
+
       if (res && Array.isArray(res.records)) {
         setRecords(res.records);
-        setTotalRecordsCount(res.pagination?.total || res.records.length);
+        setTotalRecordsCount(res.pagination?.total ?? res.records.length);
+        if (res.pagination?.page && res.pagination.page !== currentPage) {
+          setCurrentPage(res.pagination.page);
+        }
       } else if (Array.isArray(res)) {
         setRecords(res);
         setTotalRecordsCount(res.length);
@@ -139,12 +151,13 @@ export default function RepairRelatedDamage() {
         setTotalRecordsCount(0);
       }
     } catch (err: any) {
+      if (seq !== recordsSeqRef.current) return;
       console.error('[FETCH DAMAGE RECORDS ERROR]', err);
       toast.error(err?.message || 'Failed to load repair-related damage records.');
     } finally {
-      if (!isBackground) setLoadingRecords(false);
+      if (!isBackground && seq === recordsSeqRef.current) setLoadingRecords(false);
     }
-  }, [searchQuery, isElevated, selectedStaffFilter, selectedComponentFilter, selectedTypeFilter, periodTab, customDate, customMonth, customYear, startDate, endDate]);
+  }, [searchQuery, isElevated, selectedStaffFilter, selectedComponentFilter, selectedTypeFilter, periodTab, customDate, customMonth, customYear, startDate, endDate, currentPage]);
 
   // Fetch Staff List & Inventory items for form selectors
   const fetchSupportingData = async () => {
@@ -348,25 +361,25 @@ export default function RepairRelatedDamage() {
       {/* ========================================================================= */}
       <DamageFilters 
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        setSearchQuery={(v) => { setSearchQuery(v); setCurrentPage(1); }}
         selectedStaffFilter={selectedStaffFilter}
-        setSelectedStaffFilter={setSelectedStaffFilter}
+        setSelectedStaffFilter={(v) => { setSelectedStaffFilter(v); setCurrentPage(1); }}
         selectedComponentFilter={selectedComponentFilter}
-        setSelectedComponentFilter={setSelectedComponentFilter}
+        setSelectedComponentFilter={(v) => { setSelectedComponentFilter(v); setCurrentPage(1); }}
         selectedTypeFilter={selectedTypeFilter}
-        setSelectedTypeFilter={setSelectedTypeFilter}
+        setSelectedTypeFilter={(v) => { setSelectedTypeFilter(v); setCurrentPage(1); }}
         periodTab={periodTab}
-        setPeriodTab={setPeriodTab}
+        setPeriodTab={(v) => { setPeriodTab(v); setCurrentPage(1); }}
         customDate={customDate}
-        setCustomDate={setCustomDate}
+        setCustomDate={(v) => { setCustomDate(v); setCurrentPage(1); }}
         customMonth={customMonth}
-        setCustomMonth={setCustomMonth}
+        setCustomMonth={(v) => { setCustomMonth(v); setCurrentPage(1); }}
         customYear={customYear}
-        setCustomYear={setCustomYear}
+        setCustomYear={(v) => { setCustomYear(v); setCurrentPage(1); }}
         startDate={startDate}
-        setStartDate={setStartDate}
+        setStartDate={(v) => { setStartDate(v); setCurrentPage(1); }}
         endDate={endDate}
-        setEndDate={setEndDate}
+        setEndDate={(v) => { setEndDate(v); setCurrentPage(1); }}
         staffList={staffList}
         isElevated={isElevated}
         totalRecordsCount={totalRecordsCount}
@@ -429,6 +442,18 @@ export default function RepairRelatedDamage() {
             />
           ))}
         </div>
+      )}
+
+      {!loadingRecords && totalRecordsCount > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={totalRecordsCount}
+          pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+          onPageChange={setCurrentPage}
+          itemLabel="record"
+          itemsLabel="records"
+          hideNavigationOnSinglePage
+        />
       )}
 
       {/* ========================================================================= */}

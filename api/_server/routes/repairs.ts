@@ -530,9 +530,11 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
     let count: number | null = null;
     const CHUNK = 1000;
 
+    let effectivePageNum = pageNum;
     if (limitNum <= CHUNK) {
       const { data, count: c, error } = await buildBaseQuery()
         .order('createdAt', { ascending: false })
+        .order('id', { ascending: false })
         .range(offset, offset + limitNum - 1);
 
       if (error) {
@@ -541,12 +543,28 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       }
       repairs = data || [];
       count = c;
+
+      const cTotal = typeof count === 'number' ? count : repairs.length;
+      if (isPaginatedRequest && cTotal > 0 && offset >= cTotal) {
+        effectivePageNum = Math.max(1, Math.ceil(cTotal / limitNum));
+        const safeOffset = (effectivePageNum - 1) * limitNum;
+        const clampedRes = await buildBaseQuery()
+          .order('createdAt', { ascending: false })
+          .order('id', { ascending: false })
+          .range(safeOffset, safeOffset + limitNum - 1);
+        if (clampedRes.error) {
+          console.error('[REPAIRS GET CLAMPED ERROR]', clampedRes.error);
+          return res.status(500).json({ error: 'Failed to retrieve repairs list.' });
+        }
+        repairs = clampedRes.data || [];
+      }
     } else {
       let currentOffset = offset;
       while (repairs.length < limitNum) {
         const take = Math.min(CHUNK, limitNum - repairs.length);
         const { data: batch, count: c, error } = await buildBaseQuery()
           .order('createdAt', { ascending: false })
+          .order('id', { ascending: false })
           .range(currentOffset, currentOffset + take - 1);
 
         if (error) {
@@ -565,7 +583,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
     const totalPages = Math.max(1, Math.ceil(totalCount / limitNum));
 
     res.setHeader('X-Total-Count', String(totalCount));
-    res.setHeader('X-Page', String(pageNum));
+    res.setHeader('X-Page', String(effectivePageNum));
     res.setHeader('X-Limit', String(limitNum));
     res.setHeader('X-Total-Pages', String(totalPages));
 
@@ -594,7 +612,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
         data: repairsWithSms,
         repairs: repairsWithSms,
         total: totalCount,
-        page: pageNum,
+        page: effectivePageNum,
         limit: limitNum,
         totalPages,
       });
@@ -688,7 +706,8 @@ router.get('/technician/completed-work', authenticate, authorize(['SUPER_ADMIN',
           .select('repairId, status, createdAt')
           .in('repairId', repairIds)
           .in('status', ['REPAIRED', 'READY_FOR_PICKUP', 'REPROBLEM_FIXED'])
-          .order('createdAt', { ascending: false });
+          .order('createdAt', { ascending: false })
+          .order('id', { ascending: false });
 
         if (Array.isArray(logs)) {
           for (const l of logs) {
@@ -717,16 +736,17 @@ router.get('/technician/completed-work', authenticate, authorize(['SUPER_ADMIN',
       return true;
     });
 
-    // Sort by completion timestamp descending
+    // Sort by completion timestamp descending with deterministic id tie-breaker
     filtered.sort((a, b) => {
       const aTime = new Date(completionDatesMap[a.id] || a.updatedAt || a.createdAt).getTime();
       const bTime = new Date(completionDatesMap[b.id] || b.updatedAt || b.createdAt).getTime();
-      return bTime - aTime;
+      return (bTime - aTime) || String(b.id).localeCompare(String(a.id));
     });
 
     const total = filtered.length;
     const totalPages = Math.max(1, Math.ceil(total / limitNum));
-    const offset = (pageNum - 1) * limitNum;
+    const safePage = Math.min(pageNum, totalPages);
+    const offset = (safePage - 1) * limitNum;
     const paged = filtered.slice(offset, offset + limitNum).map(r => ({
       ...r,
       completedAt: completionDatesMap[r.id] || r.updatedAt || r.createdAt
@@ -736,7 +756,7 @@ router.get('/technician/completed-work', authenticate, authorize(['SUPER_ADMIN',
       success: true,
       items: paged,
       total,
-      page: pageNum,
+      page: safePage,
       limit: limitNum,
       totalPages,
       preset: validPreset

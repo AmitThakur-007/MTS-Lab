@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -20,6 +20,8 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { format, addMonths, subMonths } from 'date-fns';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export interface MonthlyStaffReport {
   user: {
@@ -63,6 +65,7 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
   onOpenStaffDetail,
 }) => {
   const [selectedTagFilter, setSelectedTagFilter] = useState('ALL');
+  const [matrixPage, setMatrixPage] = useState(1);
 
   const safeReport = Array.isArray(report) ? report : [];
 
@@ -95,6 +98,19 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
     if (selectedTagFilter === 'ALL') return safeReport;
     return safeReport.filter((r) => r.statusTag === selectedTagFilter);
   }, [safeReport, selectedTagFilter]);
+
+  useEffect(() => {
+    setMatrixPage(1);
+  }, [selectedMonth, selectedTagFilter]);
+
+  useEffect(() => {
+    setMatrixPage((prev) => clampPage(prev, filteredReport.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredReport.length]);
+
+  const paginatedReport = useMemo(
+    () => paginateArray(filteredReport, matrixPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredReport, matrixPage]
+  );
 
   // Executive Stats Calculation
   const averageRate = useMemo(() => {
@@ -303,7 +319,7 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredReport.map((staffReport) => {
+                paginatedReport.data.map((staffReport) => {
                   const staffAny = staffReport as any;
                   const user = staffReport?.user || {
                     id: staffAny?.id || `staff-${Math.random()}`,
@@ -446,6 +462,20 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
           </table>
         </div>
       </div>
+
+      {!isLoading && filteredReport.length > 0 && (
+        <Pagination
+          currentPage={paginatedReport.meta.page}
+          totalItems={paginatedReport.meta.total}
+          pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+          onPageChange={(p) =>
+            setMatrixPage(clampPage(p, filteredReport.length, DEFAULT_DASHBOARD_PAGE_SIZE))
+          }
+          itemLabel="staff member"
+          itemsLabel="staff members"
+          hideNavigationOnSinglePage
+        />
+      )}
     </div>
   );
 };

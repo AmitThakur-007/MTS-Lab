@@ -128,7 +128,8 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
     const { data: allRepairs, error: repairErr } = await supabaseAdmin
       .from('Repair')
       .select('id, repairNumber, status, priority, technicianId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, createdAt, updatedAt, assignedAt, assignedByName')
-      .order('updatedAt', { ascending: false });
+      .order('updatedAt', { ascending: false })
+      .order('id', { ascending: false });
 
     if (repairErr) {
       console.error('[TECH MANAGER OVERVIEW] Failed to query repairs:', repairErr);
@@ -228,22 +229,20 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
               };
             }
 
-            if (techData.activeRepairs.length < 15) {
-              techData.activeRepairs.push({
-                id: r.id,
-                repairNumber: r.repairNumber,
-                customerName: r.customerName,
-                customerPhone: r.customerPhone,
-                deviceBrand: r.deviceBrand,
-                deviceModel: r.deviceModel,
-                category: cat,
-                problemDescription: r.problemDescription,
-                status: r.status,
-                priority: r.priority,
-                assignedAt: r.assignedAt,
-                updatedAt: r.updatedAt,
-              });
-            }
+            techData.activeRepairs.push({
+              id: r.id,
+              repairNumber: r.repairNumber,
+              customerName: r.customerName,
+              customerPhone: r.customerPhone,
+              deviceBrand: r.deviceBrand,
+              deviceModel: r.deviceModel,
+              category: cat,
+              problemDescription: r.problemDescription,
+              status: r.status,
+              priority: r.priority,
+              assignedAt: r.assignedAt,
+              updatedAt: r.updatedAt,
+            });
           }
         }
       }
@@ -376,6 +375,12 @@ router.get('/transfers', async (req: AuthRequest, res: Response) => {
         t.deviceBrand.toLowerCase().includes(q)
       );
     }
+
+    filtered.sort((a, b) => {
+      const diff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      if (diff !== 0) return diff;
+      return String(a.id || '').localeCompare(String(b.id || ''));
+    });
 
     return res.json({
       transfers: filtered,
@@ -768,10 +773,14 @@ router.get('/repairs', async (req: AuthRequest, res: Response) => {
       endDate,
       limit = '50',
       offset = '0',
+      page,
     } = req.query;
 
-    const parsedLimit = Math.min(200, Math.max(1, parseInt(String(limit), 10) || 50));
-    const parsedOffset = Math.max(0, parseInt(String(offset), 10) || 0);
+    const parsedLimit = Math.min(2000, Math.max(1, parseInt(String(limit), 10) || 50));
+    const parsedPage = page !== undefined ? Math.max(1, parseInt(String(page), 10) || 1) : null;
+    const parsedOffset = parsedPage !== null
+      ? (parsedPage - 1) * parsedLimit
+      : Math.max(0, parseInt(String(offset), 10) || 0);
 
     let query = supabaseAdmin
       .from('Repair')
@@ -828,6 +837,7 @@ router.get('/repairs', async (req: AuthRequest, res: Response) => {
 
     query = query
       .order('updatedAt', { ascending: false })
+      .order('id', { ascending: false })
       .range(parsedOffset, parsedOffset + parsedLimit - 1);
 
     const { data: repairs, error, count } = await query;

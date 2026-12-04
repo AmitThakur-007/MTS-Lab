@@ -124,8 +124,9 @@ export default function CustomerHub() {
   // Multi-Selection State for Bulk Actions
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Search debounce ref
+  // Search debounce & request sequence refs
   const searchDebounceRef = useRef<NodeJS.Timeout | null>(null);
+  const fetchSeqRef = useRef(0);
 
   // Dialog States
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -192,6 +193,7 @@ export default function CustomerHub() {
       isBackground = false,
       notifFilter = notificationFilter
     ) => {
+      const seq = ++fetchSeqRef.current;
       if (!isBackground) setLoading(true);
       try {
         const params = new URLSearchParams();
@@ -206,15 +208,28 @@ export default function CustomerHub() {
         params.set('limit', String(pageLimit));
 
         const res: any = await api.get(`/customers?${params.toString()}`);
+        if (seq !== fetchSeqRef.current) return;
+
         const list = Array.isArray(res) ? res : (Array.isArray(res?.customers) ? res.customers : []);
         const total = res?.total ?? list.length;
-        const totalP = res?.totalPages ?? Math.max(1, Math.ceil(total / pageLimit));
+        const totalP = Math.max(1, res?.totalPages ?? Math.ceil(total / pageLimit));
+        const resolvedPage = Math.min(Math.max(1, res?.page ?? requestedPage), totalP);
+
+        if (list.length === 0 && total > 0 && requestedPage > totalP) {
+          setPage(totalP);
+          fetchCustomers(query, dist, stat, filter, sort, order, totalP, pageLimit, isBackground, notifFilter);
+          return;
+        }
+
+        if (resolvedPage !== page) {
+          setPage(resolvedPage);
+        }
         setCustomers(list);
         setTotalCount(total);
         setTotalPages(totalP);
 
         // Cache initial or un-filtered view
-        if (!query && dist === 'ALL' && stat === 'ACTIVE' && filter === 'ALL' && notifFilter === 'ALL' && requestedPage === 1) {
+        if (!query && dist === 'ALL' && stat === 'ACTIVE' && filter === 'ALL' && notifFilter === 'ALL' && resolvedPage === 1) {
           useDashboardCache.getState().setCustomers({
             list,
             total,
@@ -222,9 +237,10 @@ export default function CustomerHub() {
           }, user?.id);
         }
       } catch (err: any) {
+        if (seq !== fetchSeqRef.current) return;
         toast.error(err.message || 'Failed to load customers');
       } finally {
-        if (!isBackground) setLoading(false);
+        if (!isBackground && seq === fetchSeqRef.current) setLoading(false);
       }
     },
     [searchQuery, districtFilter, statusFilter, timeFilter, notificationFilter, sortBy, sortOrder, page, limit, user?.id]
@@ -1369,7 +1385,7 @@ export default function CustomerHub() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={page <= 1}
+                disabled={loading || page <= 1}
                 onClick={() => {
                   const nextP = Math.max(1, page - 1);
                   setPage(nextP);
@@ -1381,13 +1397,13 @@ export default function CustomerHub() {
               </Button>
 
               <div className="px-2 text-xs font-bold text-slate-700 dark:text-slate-300">
-                {page} / {totalPages}
+                Page {page} of {totalPages}
               </div>
 
               <Button
                 variant="outline"
                 size="sm"
-                disabled={page >= totalPages}
+                disabled={loading || page >= totalPages}
                 onClick={() => {
                   const nextP = Math.min(totalPages, page + 1);
                   setPage(nextP);

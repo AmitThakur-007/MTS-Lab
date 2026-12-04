@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Users,
   UserCheck,
@@ -37,6 +37,8 @@ import {
 import { TechnicianSummary, TechnicianPerformance } from './types';
 import { STATUS_STYLES, getPriorityMeta } from '@/pages/technician/types';
 import { formatTimeAgo } from '@/lib/timeUtils';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 interface TechnicianOverviewTabProps {
   summary: TechnicianSummary | null;
@@ -65,6 +67,8 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'NORMAL' | 'HEAVY' | 'OVERLOADED'>('ALL');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [selectedTechForModal, setSelectedTechForModal] = useState<TechnicianPerformance | null>(null);
+  const [techPage, setTechPage] = useState(1);
+  const [modalPage, setModalPage] = useState(1);
 
   // Filtered Technicians
   const filteredTechnicians = useMemo(() => {
@@ -91,6 +95,34 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
       return true;
     });
   }, [technicians, searchTerm, statusFilter, roleFilter]);
+
+  useEffect(() => {
+    setTechPage(1);
+  }, [searchTerm, statusFilter, roleFilter]);
+
+  useEffect(() => {
+    setTechPage((prev) => clampPage(prev, filteredTechnicians.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredTechnicians.length]);
+
+  const { data: paginatedTechnicians } = useMemo(
+    () => paginateArray(filteredTechnicians, techPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredTechnicians, techPage]
+  );
+
+  const modalRepairs = selectedTechForModal?.activeRepairs || [];
+
+  useEffect(() => {
+    setModalPage(1);
+  }, [selectedTechForModal?.id]);
+
+  useEffect(() => {
+    setModalPage((prev) => clampPage(prev, modalRepairs.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [modalRepairs.length]);
+
+  const { data: paginatedModalRepairs } = useMemo(
+    () => paginateArray(modalRepairs, modalPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [modalRepairs, modalPage]
+  );
 
   const getRoleBadge = (role: string) => {
     switch (role) {
@@ -398,7 +430,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               <p className="text-sm font-semibold">No technicians found matching filter criteria.</p>
             </div>
           ) : (
-            filteredTechnicians.map((tech) => {
+            paginatedTechnicians.map((tech) => {
               const roleBadge = getRoleBadge(tech.role);
               return (
                 <Card key={tech.id} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 p-4 space-y-3">
@@ -506,7 +538,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredTechnicians.map((tech) => {
+                paginatedTechnicians.map((tech) => {
                   const roleBadge = getRoleBadge(tech.role);
                   return (
                     <tr
@@ -624,6 +656,17 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          currentPage={techPage}
+          totalItems={filteredTechnicians.length}
+          pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+          onPageChange={setTechPage}
+          itemLabel="technician"
+          itemsLabel="technicians"
+          hideNavigationOnSinglePage
+          className="rounded-none border-x-0 border-b-0"
+        />
       </div>
 
       {/* ====================================================================
@@ -677,7 +720,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                 <p className="text-xs text-slate-400 mt-1">This technician currently has no active repair tickets assigned.</p>
               </div>
             ) : (
-              selectedTechForModal?.activeRepairs.map((repair) => {
+              paginatedModalRepairs.map((repair) => {
                 const priorityMeta = getPriorityMeta(repair);
                 const statusMeta = STATUS_STYLES[repair.status] || { label: repair.status, badge: 'bg-slate-100 text-slate-700' };
 
@@ -751,6 +794,20 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               })
             )}
           </div>
+          {modalRepairs.length > 0 && (
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+              <Pagination
+                compact
+                hideNavigationOnSinglePage
+                currentPage={modalPage}
+                totalItems={modalRepairs.length}
+                pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                onPageChange={setModalPage}
+                itemLabel="repair"
+                itemsLabel="repairs"
+              />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

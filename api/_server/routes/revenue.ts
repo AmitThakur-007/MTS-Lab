@@ -307,7 +307,8 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
     const damageResult = await queryDamageRecords({
       includeArchived: false,
       startDate,
-      endDate
+      endDate,
+      limit: 2000,
     });
     const damageRecords = Array.isArray(damageResult) ? damageResult : (damageResult?.records || []);
 
@@ -688,7 +689,7 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
 
     // Fetch Damage Records for repair-level damage deduction
     await initializeDamageStorage();
-    const damageResult = await queryDamageRecords({ includeArchived: false });
+    const damageResult = await queryDamageRecords({ includeArchived: false, limit: 2000 });
     const damageRecords = Array.isArray(damageResult) ? damageResult : (damageResult?.records || []);
     const damageByRepair = new Map<string, number>();
     damageRecords.forEach((d: any) => {
@@ -778,20 +779,28 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
       return true;
     });
 
-    // Sort
+    // Sort deterministically with id tie-breaker
     enrichedList.sort((a: any, b: any) => {
       let valA = a[sortBy];
       let valB = b[sortBy];
-      if (typeof valA === 'string') {
-        return sortOrder === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+      let diff = 0;
+      if (typeof valA === 'string' || typeof valB === 'string') {
+        diff = sortOrder === 'asc'
+          ? String(valA || '').localeCompare(String(valB || ''))
+          : String(valB || '').localeCompare(String(valA || ''));
+      } else {
+        valA = Number(valA || 0);
+        valB = Number(valB || 0);
+        diff = sortOrder === 'asc' ? valA - valB : valB - valA;
       }
-      valA = Number(valA || 0);
-      valB = Number(valB || 0);
-      return sortOrder === 'asc' ? valA - valB : valB - valA;
+      if (diff !== 0) return diff;
+      return String(a.id || '').localeCompare(String(b.id || ''));
     });
 
     const totalCount = enrichedList.length;
-    const startIndex = (page - 1) * limit;
+    const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+    const safePage = totalCount === 0 ? 1 : Math.min(page, totalPages);
+    const startIndex = (safePage - 1) * limit;
     const paginatedList = enrichedList.slice(startIndex, startIndex + limit);
 
     // Summary of this filtered slice
@@ -803,10 +812,10 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
       success: true,
       repairs: paginatedList,
       pagination: {
-        page,
+        page: safePage,
         limit,
         totalCount,
-        totalPages: Math.ceil(totalCount / limit) || 1,
+        totalPages,
       },
       sliceSummary: {
         totalFilteredRevenue,
@@ -955,13 +964,15 @@ router.get('/transactions', authenticate, async (req: AuthRequest, res: Response
       .from('Payment')
       .select('*')
       .order('createdAt', { ascending: false })
-      .limit(200);
+      .order('id', { ascending: false })
+      .limit(2000);
 
     const { data: repairs } = await supabaseAdmin
       .from('Repair')
       .select('id, repairNumber, customerName, customerPhone, deviceBrand, deviceModel, totalPaid, advancePaid, estimatedCost, paymentStatus, createdAt, createdById')
       .order('createdAt', { ascending: false })
-      .limit(200);
+      .order('id', { ascending: false })
+      .limit(2000);
 
     const repairMap = new Map<string, any>();
     (repairs || []).forEach(r => repairMap.set(r.id, r));
@@ -1008,7 +1019,35 @@ router.get('/transactions', authenticate, async (req: AuthRequest, res: Response
       }
     });
 
-    ledger.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    ledger.sort((a, b) => {
+      const diff = new Date(b.date).getTime() - new Date(a.date).getTime();
+      if (diff !== 0) return diff;
+      return String(a.id || '').localeCompare(String(b.id || ''));
+    });
+
+    const pageParam = req.query.page;
+    const limitParam = req.query.limit;
+    const isPaginated = pageParam !== undefined || limitParam !== undefined;
+
+    if (isPaginated) {
+      const limitNum = Math.min(200, Math.max(1, parseInt(String(limitParam || '35'), 10) || 35));
+      const requestedPage = Math.max(1, parseInt(String(pageParam || '1'), 10) || 1);
+      const total = ledger.length;
+      const totalPages = Math.max(1, Math.ceil(total / limitNum));
+      const safePage = total === 0 ? 1 : Math.min(requestedPage, totalPages);
+      const offset = (safePage - 1) * limitNum;
+      return res.json({
+        success: true,
+        transactions: ledger.slice(offset, offset + limitNum),
+        count: total,
+        pagination: {
+          page: safePage,
+          limit: limitNum,
+          total,
+          totalPages,
+        },
+      });
+    }
 
     return res.json({
       success: true,

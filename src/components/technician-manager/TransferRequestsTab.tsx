@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   ArrowRightLeft,
   CheckCircle2,
@@ -46,6 +46,8 @@ import { formatTimeAgo } from '@/lib/timeUtils';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { api } from '@/services/api';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 interface TransferRequestsTabProps {
   transfers: EnrichedTransferRequest[];
@@ -67,6 +69,8 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<TransferStatus>('ALL');
   const [datePreset, setDatePreset] = useState<'ALL' | 'TODAY' | 'YESTERDAY' | 'THIS_WEEK' | 'THIS_MONTH'>('ALL');
+  const [transferPage, setTransferPage] = useState(1);
+  const repairSearchSeqRef = useRef(0);
 
   // Approval modal state
   const [approvingTransfer, setApprovingTransfer] = useState<EnrichedTransferRequest | null>(null);
@@ -115,6 +119,19 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
       return true;
     });
   }, [transfers, statusFilter, searchTerm]);
+
+  useEffect(() => {
+    setTransferPage(1);
+  }, [searchTerm, statusFilter, datePreset]);
+
+  useEffect(() => {
+    setTransferPage((prev) => clampPage(prev, filteredTransfers.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredTransfers.length]);
+
+  const { data: paginatedTransfers } = useMemo(
+    () => paginateArray(filteredTransfers, transferPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredTransfers, transferPage]
+  );
 
   // Statistics
   const pendingCount = useMemo(() => transfers.filter(t => t.status === 'PENDING').length, [transfers]);
@@ -171,19 +188,25 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
   // Search repairs for direct management transfer
   const searchRepairsForDirect = async (query: string) => {
     setDirectRepairSearch(query);
+    const reqSeq = ++repairSearchSeqRef.current;
     if (!query || query.trim().length < 2) {
       setDirectRepairSearchResults([]);
+      setIsSearchingRepairs(false);
       return;
     }
 
     setIsSearchingRepairs(true);
     try {
       const res: any = await api.get(`/technician-manager/repairs?search=${encodeURIComponent(query.trim())}&limit=8`);
+      if (reqSeq !== repairSearchSeqRef.current) return;
       setDirectRepairSearchResults(res?.repairs || []);
     } catch {
+      if (reqSeq !== repairSearchSeqRef.current) return;
       setDirectRepairSearchResults([]);
     } finally {
-      setIsSearchingRepairs(false);
+      if (reqSeq === repairSearchSeqRef.current) {
+        setIsSearchingRepairs(false);
+      }
     }
   };
 
@@ -346,7 +369,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
         <div className="w-full min-w-0 space-y-3">
           {/* Mobile & Tablet Card Layout */}
           <div className="block lg:hidden space-y-3">
-            {filteredTransfers.map((t) => {
+            {paginatedTransfers.map((t) => {
               const statusMeta = getStatusBadge(t.status);
               const StatusIcon = statusMeta.icon;
 
@@ -452,7 +475,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredTransfers.map((t) => {
+                  {paginatedTransfers.map((t) => {
                     const statusMeta = getStatusBadge(t.status);
                     const StatusIcon = statusMeta.icon;
 
@@ -562,6 +585,16 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
               </table>
             </div>
           </div>
+
+          <Pagination
+            currentPage={transferPage}
+            totalItems={filteredTransfers.length}
+            pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+            onPageChange={setTransferPage}
+            itemLabel="transfer request"
+            itemsLabel="transfer requests"
+            hideNavigationOnSinglePage
+          />
         </div>
       )}
 

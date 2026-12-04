@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Laptop, 
   Smartphone, 
@@ -45,6 +45,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { formatDistanceToNow, format } from 'date-fns';
 import { toast } from 'sonner';
 import { api } from '@/services/api';
+import Pagination from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 
 interface DeviceItem {
   id: string;
@@ -89,6 +91,7 @@ export default function DeviceControlRegistry({
 }: DeviceControlRegistryProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'APPROVED' | 'REVOKED'>('ALL');
+  const [devicesPage, setDevicesPage] = useState(1);
   const [inspectDevice, setInspectDevice] = useState<DeviceItem | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [confirmBlockDevice, setConfirmBlockDevice] = useState<DeviceItem | null>(null);
@@ -124,6 +127,16 @@ export default function DeviceControlRegistry({
 
     return matchesStatus && matchesSearch;
   });
+
+  useEffect(() => {
+    setDevicesPage(1);
+  }, [searchTerm, statusFilter, selectedUserIdFilter]);
+
+  useEffect(() => {
+    setDevicesPage((prev) => clampPage(prev, filteredDevices.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredDevices.length]);
+
+  const paginatedDevices = paginateArray(filteredDevices, devicesPage, DEFAULT_DASHBOARD_PAGE_SIZE).data;
 
   const handleRevokeDevice = async (device: DeviceItem) => {
     setActionLoadingId(device.id);
@@ -270,7 +283,7 @@ export default function DeviceControlRegistry({
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredDevices.map((device) => {
+                paginatedDevices.map((device) => {
                   const isBlocked = device.status === 'REVOKED' || device.status === 'BLOCKED';
                   return (
                     <TableRow key={device.id} id={`device-row-${device.id}`} className={isBlocked ? 'bg-rose-50/30 hover:bg-rose-50/50' : 'hover:bg-slate-50/60'}>
@@ -417,6 +430,19 @@ export default function DeviceControlRegistry({
               )}
             </TableBody>
           </Table>
+
+        {!loading && filteredDevices.length > 0 && (
+          <Pagination
+            currentPage={devicesPage}
+            totalItems={filteredDevices.length}
+            pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+            onPageChange={(p) => setDevicesPage(clampPage(p, filteredDevices.length, DEFAULT_DASHBOARD_PAGE_SIZE))}
+            itemLabel="device"
+            itemsLabel="devices"
+            hideNavigationOnSinglePage
+            className="rounded-none border-x-0 border-b-0 border-t border-slate-100"
+          />
+        )}
       </CardContent>
 
       {/* Inspect Device Dialog */}

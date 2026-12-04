@@ -948,6 +948,13 @@ router.get('/history', authenticate, async (req: AuthRequest, res: Response) => 
       );
     }
 
+    finalRecords.sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        new Date(b.markedAt).getTime() - new Date(a.markedAt).getTime() ||
+        b.id.localeCompare(a.id)
+    );
+
     return res.json({
       success: true,
       count: finalRecords.length,
@@ -1151,7 +1158,7 @@ router.get('/export', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), asyn
 // ==========================================
 router.get('/audit-logs', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req: AuthRequest, res: Response) => {
   try {
-    const logs = await getAttendanceAuditLogs({ limit: 100 });
+    const logs = await getAttendanceAuditLogs({ limit: 500 });
     return res.json({ success: true, auditLogs: logs, logs });
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to fetch audit logs.' });

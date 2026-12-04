@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   Trash2, 
   ShieldAlert, 
@@ -64,6 +64,8 @@ import SlideshowManagement from './SlideshowManagement';
 import { Layers } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useDashboardCache } from '@/store/dashboardCache';
+import Pagination from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 
 export default function SuperAdmin() {
   const cachedSuperAdmin = useDashboardCache.getState().superAdmin;
@@ -79,6 +81,7 @@ export default function SuperAdmin() {
   const [confirmText, setConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [history, setHistory] = useState<any[]>(() => cachedSuperAdmin.history || []);
+  const [historyPage, setHistoryPage] = useState(1);
   const navigate = useNavigate();
 
   // Applet Sharing states
@@ -90,6 +93,7 @@ export default function SuperAdmin() {
     allowFork: true
   });
   const [sharingHistory, setSharingHistory] = useState<any[]>(() => cachedSuperAdmin.sharingHistory || []);
+  const [sharingPage, setSharingPage] = useState(1);
   const [shareLoading, setShareLoading] = useState(false);
 
   const { user } = useAuthStore();
@@ -202,6 +206,7 @@ export default function SuperAdmin() {
   const [auditLimit] = useState(15);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
+  const auditSeqRef = useRef(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAction, setFilterAction] = useState('ALL');
   const [filterRole, setFilterRole] = useState('ALL');
@@ -265,6 +270,7 @@ export default function SuperAdmin() {
     targetStartDate = filterStartDate,
     targetEndDate = filterEndDate
   ) => {
+    const seq = ++auditSeqRef.current;
     setAuditLoading(true);
     setAuditError(null);
     try {
@@ -281,10 +287,14 @@ export default function SuperAdmin() {
       });
 
       const res: any = await api.get(`/admin/audit-logs?${params.toString()}`);
+      if (seq !== auditSeqRef.current) return;
       if (res && (res.success || Array.isArray(res.logs))) {
         setAuditLogs(res.logs || []);
         setAuditTotal(res.total ?? (res.logs?.length || 0));
         setAuditTotalPages(res.totalPages || Math.ceil((res.total || 0) / auditLimit) || 1);
+        if (res.page && res.page !== targetPage) {
+          setAuditPage(res.page);
+        }
         setAuditError(null);
         if (targetPage === 1 && !targetSearch && targetAction === 'ALL') {
           useDashboardCache.getState().setSuperAdmin({
@@ -297,13 +307,36 @@ export default function SuperAdmin() {
         throw new Error(res?.error || 'Invalid response from audit logs server');
       }
     } catch (err: any) {
+      if (seq !== auditSeqRef.current) return;
       console.error("[AUDIT LOGS LOAD ERROR]", err);
       const errMsg = err?.message || 'Failed to load audit logs. Please check your connection or permissions.';
       setAuditError(errMsg);
     } finally {
-      setAuditLoading(false);
+      if (seq === auditSeqRef.current) {
+        setAuditLoading(false);
+      }
     }
   };
+
+  const { data: paginatedHistory, meta: historyMeta } = useMemo(
+    () => paginateArray(history, historyPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [history, historyPage]
+  );
+
+  const { data: paginatedSharing, meta: sharingMeta } = useMemo(
+    () => paginateArray(sharingHistory, sharingPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [sharingHistory, sharingPage]
+  );
+
+  useEffect(() => {
+    const clampedHistory = clampPage(historyPage, history.length, DEFAULT_DASHBOARD_PAGE_SIZE);
+    if (clampedHistory !== historyPage) setHistoryPage(clampedHistory);
+  }, [history.length, historyPage]);
+
+  useEffect(() => {
+    const clampedSharing = clampPage(sharingPage, sharingHistory.length, DEFAULT_DASHBOARD_PAGE_SIZE);
+    if (clampedSharing !== sharingPage) setSharingPage(clampedSharing);
+  }, [sharingHistory.length, sharingPage]);
 
   useEffect(() => {
     fetchHistory();
@@ -874,7 +907,9 @@ export default function SuperAdmin() {
                 {/* Pagination footer */}
                 <div className="bg-slate-50 p-4 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-3">
                   <div className="text-xs text-slate-500 font-semibold">
-                    Page <b>{auditPage}</b> of <b>{auditTotalPages}</b> &bull; Total <b>{auditTotal}</b> logs
+                    Page <b>{auditPage}</b> of <b>{auditTotalPages}</b> &bull; Showing{' '}
+                    <b>{auditTotal === 0 ? 0 : (auditPage - 1) * auditLimit + 1}</b>–<b>{Math.min(auditPage * auditLimit, auditTotal)}</b> of{' '}
+                    <b>{auditTotal}</b> logs
                   </div>
                   <div className="flex items-center gap-2">
                     <Button
@@ -1026,17 +1061,29 @@ export default function SuperAdmin() {
                 </CardHeader>
                 <CardContent className="p-8 space-y-4">
                   {history.length > 0 ? (
-                    history.slice(0, 10).map((event, i) => (
-                      <div key={i} className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                        <div className="flex items-center gap-2 text-rose-600 font-black text-xs">
-                          <Trash2 className="h-4 w-4" /> System Purge
+                    <>
+                      {paginatedHistory.map((event, i) => (
+                        <div key={event.id || i} className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+                          <div className="flex items-center gap-2 text-rose-600 font-black text-xs">
+                            <Trash2 className="h-4 w-4" /> System Purge
+                          </div>
+                          <p className="text-[11px] font-medium text-slate-600 leading-relaxed">{event.details}</p>
+                          <span className="inline-block text-[9px] font-black text-slate-400">
+                            {format(new Date(event.createdAt), 'dd MMM yyyy • HH:mm')}
+                          </span>
                         </div>
-                        <p className="text-[11px] font-medium text-slate-600 leading-relaxed">{event.details}</p>
-                        <span className="inline-block text-[9px] font-black text-slate-400">
-                          {format(new Date(event.createdAt), 'dd MMM yyyy • HH:mm')}
-                        </span>
-                      </div>
-                    ))
+                      ))}
+                      <Pagination
+                        currentPage={historyMeta.page}
+                        totalItems={historyMeta.total}
+                        pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                        onPageChange={setHistoryPage}
+                        itemLabel="purge event"
+                        itemsLabel="purge events"
+                        compact
+                        hideNavigationOnSinglePage
+                      />
+                    </>
                   ) : (
                     <div className="text-center py-12 text-slate-400 italic text-xs">No purge events recorded</div>
                   )}
@@ -1107,19 +1154,31 @@ export default function SuperAdmin() {
               <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-4">
                 <h3 className="text-lg font-black text-slate-900 dark:text-white uppercase">Published Applet Shares</h3>
                 {sharingHistory.length > 0 ? (
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    {sharingHistory.map((item, index) => (
-                      <div key={item.id || index} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
-                        <div className="flex justify-between items-start">
-                          <span className="font-extrabold text-slate-900 dark:text-white text-sm">{item.appletName}</span>
-                          <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded-full">
-                            {item.visibility}
-                          </span>
+                  <>
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      {paginatedSharing.map((item, index) => (
+                        <div key={item.id || index} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                          <div className="flex justify-between items-start">
+                            <span className="font-extrabold text-slate-900 dark:text-white text-sm">{item.appletName}</span>
+                            <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded-full">
+                              {item.visibility}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{item.description}</p>
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{item.description}</p>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                    <Pagination
+                      currentPage={sharingMeta.page}
+                      totalItems={sharingMeta.total}
+                      pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                      onPageChange={setSharingPage}
+                      itemLabel="share"
+                      itemsLabel="shares"
+                      compact
+                      hideNavigationOnSinglePage
+                    />
+                  </>
                 ) : (
                   <p className="text-xs text-slate-400 italic">No published applet shares recorded.</p>
                 )}

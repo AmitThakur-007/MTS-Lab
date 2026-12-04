@@ -69,6 +69,8 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { SmsKpiCardsSkeleton, TableSkeleton } from '@/components/common/SkeletonLoaders';
+import Pagination from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 
 export interface SmsStatsState {
   totalSmsSent: number;
@@ -107,6 +109,8 @@ export default function SmsCenter() {
   // Sequence refs to prevent race conditions during rapid preset toggling
   const repairedSeqRef = useRef<number>(0);
   const receivedSeqRef = useRef<number>(0);
+  const historySeqRef = useRef<number>(0);
+  const metricSeqRef = useRef<number>(0);
 
   // Active Category Tab: 'REPAIRED' | 'RECEIVED' | 'CONFIRMATION' | 'HISTORY'
   const [activeTab, setActiveTab] = useState<'REPAIRED' | 'RECEIVED' | 'CONFIRMATION' | 'HISTORY'>('REPAIRED');
@@ -122,6 +126,7 @@ export default function SmsCenter() {
   // Pending Confirmations State
   const [pendingConfirmationsList, setPendingConfirmationsList] = useState<any[]>([]);
   const [pendingConfirmationsLoading, setPendingConfirmationsLoading] = useState<boolean>(false);
+  const [confirmPage, setConfirmPage] = useState<number>(1);
 
   // Stats - prehydrated from cache if present; null indicates initial loading to prevent false 0s
   const [stats, setStats] = useState<SmsStatsState | null>(() => cachedSmsCenter.stats || null);
@@ -166,6 +171,7 @@ export default function SmsCenter() {
   // Notification History Table State
   const [historyList, setHistoryList] = useState<any[]>([]);
   const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyPage, setHistoryPage] = useState<number>(1);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
   const [historyStatusFilter, setHistoryStatusFilter] = useState('ALL');
@@ -228,6 +234,7 @@ export default function SmsCenter() {
     search = metricSearch,
     page = metricRecordsPage
   ) => {
+    const seq = ++metricSeqRef.current;
     try {
       setMetricRecordsLoading(true);
       const params: any = {
@@ -245,16 +252,27 @@ export default function SmsCenter() {
       }
       const queryStr = new URLSearchParams(params).toString();
       const res = await api.get(`/sms/notifications?${queryStr}`);
+      if (seq !== metricSeqRef.current) return;
       if (res && res.success) {
+        const totalCount = res.total || 0;
+        const maxPage = Math.max(1, Math.ceil(totalCount / 15));
+        if (page > maxPage && totalCount > 0) {
+          setMetricRecordsPage(maxPage);
+          fetchMetricRecords(metric, preset, search, maxPage);
+          return;
+        }
         setMetricRecords(res.items || []);
-        setMetricRecordsTotal(res.total || 0);
+        setMetricRecordsTotal(totalCount);
         setMetricRecordsPage(page);
       }
     } catch (err: any) {
+      if (seq !== metricSeqRef.current) return;
       console.warn('[FETCH METRIC RECORDS WARN]', err);
       toast.error('Failed to load metric records.');
     } finally {
-      setMetricRecordsLoading(false);
+      if (seq === metricSeqRef.current) {
+        setMetricRecordsLoading(false);
+      }
     }
   }, [globalPreset, globalCustomStart, globalCustomEnd, metricSearch, metricRecordsPage]);
 
@@ -296,6 +314,9 @@ export default function SmsCenter() {
         setRepairedList(res.items || []);
         setRepairedTotal(res.total || 0);
         setRepairedTotalPages(res.totalPages || 1);
+        if (res.page && res.page !== repairedPage) {
+          setRepairedPage(res.page);
+        }
         useDashboardCache.getState().setSmsCenter({
           repairedList: res.items || [],
           repairedTotal: res.total || 0,
@@ -341,6 +362,9 @@ export default function SmsCenter() {
         setReceivedList(res.items || []);
         setReceivedTotal(res.total || 0);
         setReceivedTotalPages(res.totalPages || 1);
+        if (res.page && res.page !== receivedPage) {
+          setReceivedPage(res.page);
+        }
         useDashboardCache.getState().setSmsCenter({
           receivedList: res.items || [],
           receivedTotal: res.total || 0,
@@ -359,12 +383,15 @@ export default function SmsCenter() {
     }
   }, [receivedPreset, receivedCustomStart, receivedCustomEnd, receivedSearch, receivedPage]);
 
-  // Load Notification History
+  // Load Notification History with server-side pagination (35/page)
   const fetchHistory = useCallback(async () => {
+    const seq = ++historySeqRef.current;
     try {
       setHistoryLoading(true);
       const params: any = {
-        limit: 50,
+        centerMode: 'true',
+        page: historyPage,
+        limit: DEFAULT_DASHBOARD_PAGE_SIZE,
       };
       if (historySearch.trim()) params.search = historySearch.trim();
       if (historyStatusFilter !== 'ALL') params.status = historyStatusFilter;
@@ -372,16 +399,23 @@ export default function SmsCenter() {
 
       const queryStr = new URLSearchParams(params).toString();
       const res = await api.get(`/sms/notifications?${queryStr}`);
+      if (seq !== historySeqRef.current) return;
       if (res) {
         setHistoryList(res.items || []);
         setHistoryTotal(res.total || 0);
+        if (res.page && res.page !== historyPage) {
+          setHistoryPage(res.page);
+        }
       }
     } catch (err) {
+      if (seq !== historySeqRef.current) return;
       console.warn('[FETCH SMS NOTIFICATIONS WARN]', err);
     } finally {
-      setHistoryLoading(false);
+      if (seq === historySeqRef.current) {
+        setHistoryLoading(false);
+      }
     }
-  }, [historySearch, historyStatusFilter, historyChannelFilter]);
+  }, [historyPage, historySearch, historyStatusFilter, historyChannelFilter]);
 
   // Fetch pending messages awaiting staff verification
   const fetchPendingConfirmations = useCallback(async () => {
@@ -451,6 +485,17 @@ export default function SmsCenter() {
     if (activeTab === 'RECEIVED') fetchReceivedDevices();
     if (activeTab === 'HISTORY') fetchHistory();
   });
+
+  // Independent 35/page client-side pagination for Awaiting Confirmation queue
+  const { data: paginatedConfirmations, meta: confirmMeta } = useMemo(
+    () => paginateArray(pendingConfirmationsList, confirmPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [pendingConfirmationsList, confirmPage]
+  );
+
+  useEffect(() => {
+    const clamped = clampPage(confirmPage, pendingConfirmationsList.length, DEFAULT_DASHBOARD_PAGE_SIZE);
+    if (clamped !== confirmPage) setConfirmPage(clamped);
+  }, [pendingConfirmationsList.length, confirmPage]);
 
   // Open modal with specific repair and notification type
   const handleOpenNotificationModal = (repair: any, type: 'REPAIR_COMPLETED' | 'DEVICE_RECEIVED') => {
@@ -560,6 +605,8 @@ export default function SmsCenter() {
                     setGlobalPreset(p.value);
                     setRepairedPreset(p.value);
                     setReceivedPreset(p.value);
+                    setRepairedPage(1);
+                    setReceivedPage(1);
                     fetchStats(p.value);
                   }}
                 >
@@ -1188,7 +1235,7 @@ export default function SmsCenter() {
               {repairedTotalPages > 1 && (
                 <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
                   <span className="text-slate-500">
-                    Showing {repairedList.length} of {repairedTotal} records
+                    Showing {repairedTotal === 0 ? 0 : (repairedPage - 1) * 20 + 1}–{Math.min(repairedPage * 20, repairedTotal)} of {repairedTotal} records
                   </span>
                   <div className="flex items-center gap-1.5">
                     <Button
@@ -1525,7 +1572,7 @@ export default function SmsCenter() {
               {receivedTotalPages > 1 && (
                 <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
                   <span className="text-slate-500">
-                    Showing {receivedList.length} of {receivedTotal} records
+                    Showing {receivedTotal === 0 ? 0 : (receivedPage - 1) * 20 + 1}–{Math.min(receivedPage * 20, receivedTotal)} of {receivedTotal} records
                   </span>
                   <div className="flex items-center gap-1.5">
                     <Button
@@ -1612,7 +1659,7 @@ export default function SmsCenter() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {pendingConfirmationsList.map((item) => {
+                      {paginatedConfirmations.map((item) => {
                         const isWa = item.channel === 'WHATSAPP';
                         return (
                           <tr key={item.id} className="hover:bg-amber-50/30 dark:hover:bg-amber-950/10">
@@ -1697,6 +1744,19 @@ export default function SmsCenter() {
                   </table>
                 </div>
               )}
+
+              {!pendingConfirmationsLoading && pendingConfirmationsList.length > 0 && (
+                <Pagination
+                  currentPage={confirmMeta.page}
+                  totalItems={confirmMeta.total}
+                  pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                  onPageChange={setConfirmPage}
+                  itemLabel="notification"
+                  itemsLabel="notifications"
+                  hideNavigationOnSinglePage
+                  className="mt-4"
+                />
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -1723,7 +1783,10 @@ export default function SmsCenter() {
                   <Input
                     placeholder="Search logs..."
                     value={historySearch}
-                    onChange={(e) => setHistorySearch(e.target.value)}
+                    onChange={(e) => {
+                      setHistorySearch(e.target.value);
+                      setHistoryPage(1);
+                    }}
                     onKeyDown={(e) => e.key === 'Enter' && fetchHistory()}
                     className="h-8 text-xs pl-8 w-36 sm:w-48 bg-slate-50 dark:bg-slate-950"
                   />
@@ -1733,6 +1796,7 @@ export default function SmsCenter() {
                   value={historyStatusFilter}
                   onChange={(e) => {
                     setHistoryStatusFilter(e.target.value);
+                    setHistoryPage(1);
                   }}
                   aria-label="Filter notification logs by status"
                   className="h-8 text-xs rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 text-slate-700 dark:text-slate-300"
@@ -1747,6 +1811,7 @@ export default function SmsCenter() {
                   value={historyChannelFilter}
                   onChange={(e) => {
                     setHistoryChannelFilter(e.target.value);
+                    setHistoryPage(1);
                   }}
                   aria-label="Filter notification logs by channel"
                   className="h-8 text-xs rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 text-slate-700 dark:text-slate-300"
@@ -1760,7 +1825,10 @@ export default function SmsCenter() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={fetchHistory}
+                  onClick={() => {
+                    setHistoryPage(1);
+                    fetchHistory();
+                  }}
                   className="h-8 text-xs"
                 >
                   <Filter className="w-3 h-3 mr-1" />
@@ -1846,6 +1914,20 @@ export default function SmsCenter() {
                     </tbody>
                   </table>
                 </div>
+              )}
+
+              {!historyLoading && historyTotal > 0 && (
+                <Pagination
+                  currentPage={historyPage}
+                  totalItems={historyTotal}
+                  pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                  onPageChange={setHistoryPage}
+                  disabled={historyLoading}
+                  itemLabel="log"
+                  itemsLabel="logs"
+                  hideNavigationOnSinglePage
+                  className="mt-4"
+                />
               )}
             </CardContent>
           </Card>
@@ -2062,7 +2144,7 @@ export default function SmsCenter() {
           {/* Modal Footer with Pagination */}
           <div className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-center justify-between gap-3 text-xs">
             <span className="text-slate-500">
-              Showing {metricRecords.length} of {metricRecordsTotal} total entries
+              Showing {metricRecordsTotal === 0 ? 0 : (metricRecordsPage - 1) * 15 + 1}–{Math.min(metricRecordsPage * 15, metricRecordsTotal)} of {metricRecordsTotal} total entries
             </span>
             <div className="flex items-center gap-2">
               <Button

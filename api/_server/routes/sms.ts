@@ -173,6 +173,7 @@ router.get('/notifications', authenticate, authorize(SMS_VIEW_ROLES), async (req
       page,
       pageSize,
       sortOrder,
+      centerMode,
     } = req.query as {
       search?: string;
       status?: string;
@@ -187,6 +188,7 @@ router.get('/notifications', authenticate, authorize(SMS_VIEW_ROLES), async (req
       page?: string;
       pageSize?: string;
       sortOrder?: string;
+      centerMode?: string;
     };
 
     const { startDate: computedStartDate, endDate: computedEndDate } = resolveSmsDateBounds(
@@ -195,6 +197,7 @@ router.get('/notifications', authenticate, authorize(SMS_VIEW_ROLES), async (req
       endDate
     );
 
+    const maxNotificationPageSize = centerMode === 'true' ? 35 : 20;
     const hasPageParams = page !== undefined || pageSize !== undefined;
     const result = getAllSmsNotifications({
       search,
@@ -205,8 +208,8 @@ router.get('/notifications', authenticate, authorize(SMS_VIEW_ROLES), async (req
       startDate: computedStartDate,
       endDate: computedEndDate,
       page: hasPageParams ? parsePositiveInt(page, 1) : undefined,
-      pageSize: hasPageParams ? Math.min(20, parsePositiveInt(pageSize, 20)) : undefined,
-      maxPageSize: 20,
+      pageSize: hasPageParams ? Math.min(maxNotificationPageSize, parsePositiveInt(pageSize, maxNotificationPageSize)) : undefined,
+      maxPageSize: maxNotificationPageSize,
       limit: !hasPageParams && limit ? parsePositiveInt(limit, 50) : undefined,
       offset: !hasPageParams && offset ? Math.max(0, parseInt(offset, 10) || 0) : undefined,
       sortOrder: sortOrder === 'asc' ? 'asc' : 'desc',
@@ -280,10 +283,31 @@ router.get('/notifications/export', authenticate, authorize(SMS_REPORT_ROLES), a
  * 2.5 GET /api/sms/pending-confirmations — List of all messages opened/prepared awaiting staff verification
  * Roles: SUPER_ADMIN, ADMIN, MANAGER, RECEPTIONIST
  */
-router.get('/pending-confirmations', authenticate, authorize(SMS_VIEW_ROLES), async (_req: AuthRequest, res: Response) => {
+router.get('/pending-confirmations', authenticate, authorize(SMS_VIEW_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     await ensureSmsStorageSynced();
     const pending = getPendingConfirmations();
+    const { page, limit } = req.query as { page?: string; limit?: string };
+    const hasPagination = page !== undefined || limit !== undefined;
+
+    if (hasPagination) {
+      const pageSize = Math.min(100, parsePositiveInt(limit, 35));
+      const total = pending.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const requestedPage = parsePositiveInt(page, 1);
+      const safePage = total === 0 ? 1 : Math.min(requestedPage, totalPages);
+      const startIndex = (safePage - 1) * pageSize;
+      const items = pending.slice(startIndex, startIndex + pageSize);
+      return res.json({
+        success: true,
+        items,
+        total,
+        page: safePage,
+        limit: pageSize,
+        totalPages,
+      });
+    }
+
     return res.json({
       success: true,
       items: pending,
@@ -481,16 +505,18 @@ router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (
       return true;
     });
 
-    // 4. Sort by completion date descending
+    // 4. Sort by completion date descending with deterministic id tie-breaker
     filtered.sort((a, b) => {
       const aComp = new Date(completionDatesMap[a.id] || a.updatedAt || a.createdAt).getTime();
       const bComp = new Date(completionDatesMap[b.id] || b.updatedAt || b.createdAt).getTime();
-      return bComp - aComp;
+      if (bComp !== aComp) return bComp - aComp;
+      return String(a.id || '').localeCompare(String(b.id || ''));
     });
 
     const total = filtered.length;
-    const totalPages = Math.ceil(total / limitNum) || 1;
-    const offset = (pageNum - 1) * limitNum;
+    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+    const safePage = total === 0 ? 1 : Math.min(pageNum, totalPages);
+    const offset = (safePage - 1) * limitNum;
     const pagedItems = filtered.slice(offset, offset + limitNum);
 
     // Diagnostic logging without customer PII
@@ -529,7 +555,7 @@ router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (
       success: true,
       items,
       total,
-      page: pageNum,
+      page: safePage,
       limit: limitNum,
       totalPages,
       filter: {
@@ -673,12 +699,14 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
     filtered.sort((a, b) => {
       const aDate = new Date(a.isCourierIn && a.courierReceivedDate ? a.courierReceivedDate : a.createdAt).getTime();
       const bDate = new Date(b.isCourierIn && b.courierReceivedDate ? b.courierReceivedDate : b.createdAt).getTime();
-      return bDate - aDate;
+      if (bDate !== aDate) return bDate - aDate;
+      return String(a.id || '').localeCompare(String(b.id || ''));
     });
 
     const total = filtered.length;
-    const totalPages = Math.ceil(total / limitNum) || 1;
-    const offset = (pageNum - 1) * limitNum;
+    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+    const safePage = total === 0 ? 1 : Math.min(pageNum, totalPages);
+    const offset = (safePage - 1) * limitNum;
     const pagedItems = filtered.slice(offset, offset + limitNum);
 
     const items = pagedItems.map((repair) => {
@@ -712,7 +740,7 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
       success: true,
       items,
       total,
-      page: pageNum,
+      page: safePage,
       limit: limitNum,
       totalPages,
       filter: {

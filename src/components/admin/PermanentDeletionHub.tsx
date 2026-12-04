@@ -43,6 +43,8 @@ import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import { cn } from '@/lib/utils';
 import { motion } from 'motion/react';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export default function PermanentDeletionHub() {
   const { user } = useAuthStore();
@@ -59,6 +61,7 @@ export default function PermanentDeletionHub() {
   const [repairSearch, setRepairSearch] = useState('');
   const [repairStatusFilter, setRepairStatusFilter] = useState('ALL');
   const [selectedRepairIds, setSelectedRepairIds] = useState<string[]>([]);
+  const [repairsPage, setRepairsPage] = useState(1);
   
   // Repair Delete Dialog State
   const [isRepairDeleteDialogOpen, setIsRepairDeleteDialogOpen] = useState(false);
@@ -73,6 +76,7 @@ export default function PermanentDeletionHub() {
   const [warrantySearch, setWarrantySearch] = useState('');
   const [warrantyStatusFilter, setWarrantyStatusFilter] = useState('ALL');
   const [selectedWarrantyIds, setSelectedWarrantyIds] = useState<string[]>([]);
+  const [warrantiesPage, setWarrantiesPage] = useState(1);
 
   // Warranty 2FA Delete Dialog State
   const [isWarrantyDeleteDialogOpen, setIsWarrantyDeleteDialogOpen] = useState(false);
@@ -161,11 +165,37 @@ export default function PermanentDeletionHub() {
     });
   }, [warranties, warrantyStatusFilter, warrantySearch]);
 
+  const paginatedRepairs = useMemo(
+    () => paginateArray(filteredRepairs, repairsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredRepairs, repairsPage]
+  );
+
+  const paginatedWarranties = useMemo(
+    () => paginateArray(filteredWarranties, warrantiesPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredWarranties, warrantiesPage]
+  );
+
+  useEffect(() => {
+    setRepairsPage(1);
+  }, [repairSearch, repairStatusFilter]);
+
+  useEffect(() => {
+    setWarrantiesPage(1);
+  }, [warrantySearch, warrantyStatusFilter]);
+
+  useEffect(() => {
+    setRepairsPage(p => clampPage(p, filteredRepairs.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredRepairs.length]);
+
+  useEffect(() => {
+    setWarrantiesPage(p => clampPage(p, filteredWarranties.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredWarranties.length]);
+
   // ----------------------------------------------------
   // REPAIR SELECTION & DELETION HANDLERS (NO 2FA)
   // ----------------------------------------------------
   const handleToggleSelectAllRepairs = () => {
-    const visibleIds = filteredRepairs.map(r => r.id);
+    const visibleIds = paginatedRepairs.data.map(r => r.id);
     const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedRepairIds.includes(id));
     if (allSelected) {
       setSelectedRepairIds(prev => prev.filter(id => !visibleIds.includes(id)));
@@ -222,7 +252,7 @@ export default function PermanentDeletionHub() {
   // WARRANTY SELECTION & 2FA DELETION HANDLERS (2FA REQUIRED)
   // ----------------------------------------------------
   const handleToggleSelectAllWarranties = () => {
-    const visibleIds = filteredWarranties.map(w => w.id);
+    const visibleIds = paginatedWarranties.data.map(w => w.id);
     const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedWarrantyIds.includes(id));
     if (allSelected) {
       setSelectedWarrantyIds(prev => prev.filter(id => !visibleIds.includes(id)));
@@ -519,7 +549,7 @@ export default function PermanentDeletionHub() {
                             onClick={handleToggleSelectAllRepairs}
                             className="text-slate-400 hover:text-slate-700 cursor-pointer flex items-center"
                           >
-                            {filteredRepairs.length > 0 && filteredRepairs.every(r => selectedRepairIds.includes(r.id)) ? (
+                            {paginatedRepairs.data.length > 0 && paginatedRepairs.data.every(r => selectedRepairIds.includes(r.id)) ? (
                               <CheckSquare className="w-4 h-4 text-rose-600" />
                             ) : (
                               <Square className="w-4 h-4" />
@@ -536,7 +566,7 @@ export default function PermanentDeletionHub() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-                      {filteredRepairs.map((r) => {
+                      {paginatedRepairs.data.map((r) => {
                         const isSelected = selectedRepairIds.includes(r.id);
                         return (
                           <tr key={r.id} className={cn("transition-colors", isSelected ? "bg-rose-50/60" : "hover:bg-slate-50/60")}>
@@ -605,6 +635,19 @@ export default function PermanentDeletionHub() {
                       })}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {filteredRepairs.length > 0 && (
+                <div className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800">
+                  <Pagination
+                    currentPage={paginatedRepairs.meta.page}
+                    totalItems={filteredRepairs.length}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={setRepairsPage}
+                    itemLabel="repair"
+                    itemsLabel="repairs"
+                    hideNavigationOnSinglePage
+                  />
                 </div>
               )}
             </CardContent>
@@ -746,7 +789,7 @@ export default function PermanentDeletionHub() {
                             onClick={handleToggleSelectAllWarranties}
                             className="text-slate-400 hover:text-slate-700 cursor-pointer flex items-center"
                           >
-                            {filteredWarranties.length > 0 && filteredWarranties.every(w => selectedWarrantyIds.includes(w.id)) ? (
+                            {paginatedWarranties.data.length > 0 && paginatedWarranties.data.every(w => selectedWarrantyIds.includes(w.id)) ? (
                               <CheckSquare className="w-4 h-4 text-rose-600" />
                             ) : (
                               <Square className="w-4 h-4" />
@@ -763,7 +806,7 @@ export default function PermanentDeletionHub() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-                      {filteredWarranties.map((w) => {
+                      {paginatedWarranties.data.map((w) => {
                         const isSelected = selectedWarrantyIds.includes(w.id);
                         return (
                           <tr key={w.id} className={cn("transition-colors", isSelected ? "bg-rose-50/60" : "hover:bg-slate-50/60")}>
@@ -838,6 +881,19 @@ export default function PermanentDeletionHub() {
                       })}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {filteredWarranties.length > 0 && (
+                <div className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800">
+                  <Pagination
+                    currentPage={paginatedWarranties.meta.page}
+                    totalItems={filteredWarranties.length}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={setWarrantiesPage}
+                    itemLabel="warranty"
+                    itemsLabel="warranties"
+                    hideNavigationOnSinglePage
+                  />
                 </div>
               )}
             </CardContent>

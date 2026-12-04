@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   Filter,
@@ -32,6 +32,8 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { StaffRosterItem } from './TodayRosterView';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export interface AttendanceHistoryRecord {
   id: string;
@@ -98,6 +100,8 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [showAuditLogs, setShowAuditLogs] = useState(false);
+  const [recordsPage, setRecordsPage] = useState(1);
+  const [auditPage, setAuditPage] = useState(1);
 
   // Filter records
   const filteredRecords = useMemo(() => {
@@ -121,6 +125,28 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
       return matchesSearch && matchesUser && matchesStatus && matchesStart && matchesEnd;
     });
   }, [records, searchQuery, selectedUser, selectedStatus, startDate, endDate]);
+
+  useEffect(() => {
+    setRecordsPage(1);
+  }, [searchQuery, selectedUser, selectedStatus, startDate, endDate]);
+
+  useEffect(() => {
+    setRecordsPage((prev) => clampPage(prev, filteredRecords.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredRecords.length]);
+
+  useEffect(() => {
+    setAuditPage((prev) => clampPage(prev, auditLogs.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [auditLogs.length]);
+
+  const paginatedRecords = useMemo(
+    () => paginateArray(filteredRecords, recordsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredRecords, recordsPage]
+  );
+
+  const paginatedAuditLogs = useMemo(
+    () => paginateArray(auditLogs, auditPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [auditLogs, auditPage]
+  );
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -313,7 +339,7 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                      {filteredRecords.map((rec) => {
+                      {paginatedRecords.data.map((rec) => {
                         const staffUser = rec.user;
                         return (
                           <tr
@@ -415,7 +441,7 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
 
                 {/* Mobile Cards */}
                 <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredRecords.map((rec) => {
+                  {paginatedRecords.data.map((rec) => {
                     const staffUser = rec.user;
                     return (
                       <div key={rec.id} className="p-4 space-y-2.5 bg-white dark:bg-slate-900">
@@ -486,6 +512,20 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
               </>
             )}
           </div>
+
+          {!isLoading && filteredRecords.length > 0 && (
+            <Pagination
+              currentPage={paginatedRecords.meta.page}
+              totalItems={paginatedRecords.meta.total}
+              pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+              onPageChange={(p) =>
+                setRecordsPage(clampPage(p, filteredRecords.length, DEFAULT_DASHBOARD_PAGE_SIZE))
+              }
+              itemLabel="attendance record"
+              itemsLabel="attendance records"
+              hideNavigationOnSinglePage
+            />
+          )}
         </>
       ) : (
         /* Audit Trail Table */
@@ -506,7 +546,7 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                  {auditLogs.map((log) => (
+                  {paginatedAuditLogs.data.map((log) => (
                     <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="py-3.5 pl-5 pr-3 align-top font-mono font-medium text-slate-600 dark:text-slate-300">
                         <div>{log.timeNPT || log.timestamp}</div>
@@ -536,6 +576,20 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
             </div>
           )}
         </div>
+      )}
+
+      {showAuditLogs && auditLogs.length > 0 && (
+        <Pagination
+          currentPage={paginatedAuditLogs.meta.page}
+          totalItems={paginatedAuditLogs.meta.total}
+          pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+          onPageChange={(p) =>
+            setAuditPage(clampPage(p, auditLogs.length, DEFAULT_DASHBOARD_PAGE_SIZE))
+          }
+          itemLabel="audit entry"
+          itemsLabel="audit entries"
+          hideNavigationOnSinglePage
+        />
       )}
     </div>
   );

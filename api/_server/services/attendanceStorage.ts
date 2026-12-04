@@ -130,7 +130,8 @@ export async function getAuthorizedStaffList(): Promise<any[]> {
       .select('id, name, email, role, department, phoneNumber, profileImage, deletedAt')
       .is('deletedAt', null)
       .in('role', AUTHORIZED_ROLES)
-      .order('name', { ascending: true });
+      .order('name', { ascending: true })
+      .order('id', { ascending: true });
 
     if (error) {
       console.error('[SUPABASE USER FETCH ERROR]', error);
@@ -240,7 +241,10 @@ export async function getAllAttendanceRecords(filters?: {
     query = query.eq('status', filters.status);
   }
 
-  query = query.order('date', { ascending: false }).order('markedAt', { ascending: false });
+  query = query
+    .order('date', { ascending: false })
+    .order('markedAt', { ascending: false })
+    .order('id', { ascending: false });
 
   const { data, error } = await query;
   if (error) {
@@ -548,7 +552,8 @@ export async function getAttendanceAuditLogs(filters?: {
   let query = supabaseAdmin
     .from('AttendanceAuditLog')
     .select('*')
-    .order('createdAt', { ascending: false });
+    .order('createdAt', { ascending: false })
+    .order('id', { ascending: false });
 
   if (filters?.attendanceId) {
     query = query.eq('attendanceId', filters.attendanceId);

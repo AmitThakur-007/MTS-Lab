@@ -90,7 +90,7 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import UserOverviewCards from '@/components/dashboard/UserOverviewCards';
 import { formatNPR } from '@/lib/format';
 import { Pagination } from '@/components/common/Pagination';
-import { REPAIRS_PER_PAGE } from '@/lib/pagination';
+import { REPAIRS_PER_PAGE, clampPage } from '@/lib/pagination';
 import {
   RepairTimelineTableCell,
   RepairTimelineCardSection,
@@ -231,9 +231,11 @@ export default function ManagerDashboard() {
 
   // Repair-Related Damage team overview
   const [damageOverview, setDamageOverview] = useState<any>(null);
+  const fetchSeqRef = useRef(0);
 
   // Fetch all core manager data with optional silent background execution
   const fetchData = useCallback(async (silent = false) => {
+    const seq = ++fetchSeqRef.current;
     try {
       if (!silent) setLoading(true);
       const [repairsRes, statsRes, workloadRes, staffRes, damageRes] = await Promise.all([
@@ -243,6 +245,7 @@ export default function ManagerDashboard() {
         api.get('/staff').catch(() => []),
         api.get('/repair-damage/overview').catch(() => null)
       ]);
+      if (seq !== fetchSeqRef.current) return;
 
       if (damageRes) setDamageOverview(damageRes);
 
@@ -286,13 +289,14 @@ export default function ManagerDashboard() {
       setTechnicians(activeTechs);
 
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       if (err?.isSessionExpired || err?.status === 401 || !useAuthStore.getState().token) {
         return;
       }
       console.error("[MANAGER DASHBOARD ERROR]", err);
       if (!silent) toast.error(err.message || "Failed to load manager dashboard.");
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && seq === fetchSeqRef.current) setLoading(false);
     }
   }, [user?.id]);
 
@@ -442,6 +446,10 @@ export default function ManagerDashboard() {
   const totalFilteredCount = filteredRepairs.length;
   const totalPages = Math.max(1, Math.ceil(totalFilteredCount / REPAIRS_PER_PAGE));
   const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  useEffect(() => {
+    setCurrentPage((prev) => clampPage(prev, totalFilteredCount, REPAIRS_PER_PAGE));
+  }, [totalFilteredCount]);
 
   const paginatedRepairs = useMemo(() => {
     const start = (safeCurrentPage - 1) * REPAIRS_PER_PAGE;

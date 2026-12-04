@@ -29,11 +29,13 @@ export const Pagination: React.FC<PaginationProps> = ({
   disabled = false,
   hideNavigationOnSinglePage = false,
 }) => {
-  const safePageSize = Math.max(1, pageSize);
-  const totalPages = Math.max(1, Math.ceil(totalItems / safePageSize));
-  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+  const safePageSize = Math.max(1, Math.floor(Number.isFinite(pageSize) && pageSize > 0 ? pageSize : REPAIRS_PER_PAGE));
+  const safeTotalItems = Math.max(0, Math.floor(Number.isFinite(totalItems) ? totalItems : 0));
+  const totalPages = Math.max(1, Math.ceil(safeTotalItems / safePageSize));
+  const numericPage = Number.isFinite(currentPage) ? Math.floor(currentPage) : 1;
+  const safeCurrentPage = Math.min(Math.max(1, numericPage || 1), totalPages);
 
-  if (totalItems <= 0) return null;
+  if (safeTotalItems <= 0) return null;
 
   const startItem = (safeCurrentPage - 1) * safePageSize + 1;
   const endItem = Math.min(safeCurrentPage * safePageSize, totalItems);

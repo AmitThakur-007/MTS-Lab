@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { 
   Package, 
   Plus, 
@@ -42,6 +42,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { ImageUpload } from '@/components/ImageUpload';
+import Pagination from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 
 import { toast } from 'sonner';
 import { formatNPR } from '@/lib/format';
@@ -55,6 +57,7 @@ export default function Products() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
@@ -145,6 +148,23 @@ export default function Products() {
     }
   };
 
+  const filteredProducts = useMemo(() => products.filter(p =>
+    String(p.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    String(p.category || '').toLowerCase().includes(searchTerm.toLowerCase())
+  ), [products, searchTerm]);
+
+  const { data: paginatedProducts, meta: productsMeta } = useMemo(
+    () => paginateArray(filteredProducts, currentPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredProducts, currentPage]
+  );
+
+  useEffect(() => {
+    const clamped = clampPage(currentPage, filteredProducts.length, DEFAULT_DASHBOARD_PAGE_SIZE);
+    if (clamped !== currentPage) {
+      setCurrentPage(clamped);
+    }
+  }, [filteredProducts.length, currentPage]);
+
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -152,11 +172,6 @@ export default function Products() {
       </div>
     );
   }
-
-  const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.category.toLowerCase().includes(searchTerm.toLowerCase())
-  );
 
   return (
     <div className="space-y-6 sm:space-y-10 pb-24 sm:pb-32 min-w-0 w-full">
@@ -376,7 +391,10 @@ export default function Products() {
               placeholder="Search components..." 
               className="pl-12 h-12 sm:h-14 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-slate-100 transition-all font-medium"
               value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
+              onChange={e => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </div>
 
@@ -393,7 +411,13 @@ export default function Products() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredProducts.map((p) => (
+                {paginatedProducts.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-12 text-slate-400 font-medium">
+                      No products found matching your search.
+                    </TableCell>
+                  </TableRow>
+                ) : paginatedProducts.map((p) => (
                   <TableRow key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors border-slate-50 dark:border-slate-800/80">
                     <TableCell className="px-4 lg:px-6 py-4">
                       <div className="flex items-center space-x-3.5 min-w-0">
@@ -420,7 +444,7 @@ export default function Products() {
                         p.stockQuantity < 5 
                           ? "bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400" 
                           : p.stockQuantity < 20 
-                            ? "bg-amber-100 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400"
+                            ? "bg-amber-100 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400" 
                             : "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400"
                       )}>
                         {p.stockQuantity} UNITS
@@ -455,6 +479,17 @@ export default function Products() {
               </TableBody>
             </Table>
           </div>
+
+          <Pagination
+            currentPage={productsMeta.page}
+            totalItems={productsMeta.total}
+            pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+            onPageChange={setCurrentPage}
+            itemLabel="product"
+            itemsLabel="products"
+            hideNavigationOnSinglePage
+            className="mt-6"
+          />
         </CardContent>
       </Card>
     </div>

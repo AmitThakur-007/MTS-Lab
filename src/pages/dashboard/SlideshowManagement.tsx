@@ -55,6 +55,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import { cn } from '@/lib/utils';
+import Pagination from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 
 export interface HomeSlideItem {
   id: string;
@@ -129,6 +131,7 @@ export default function SlideshowManagement() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE' | 'SCHEDULED'>('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Modal dialog states
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -479,9 +482,14 @@ export default function SlideshowManagement() {
     }
   };
 
+  const sortedSlides = useMemo(
+    () => [...slides].sort((a, b) => a.displayOrder - b.displayOrder),
+    [slides]
+  );
+
   // Filtered Slides
   const filteredSlides = useMemo(() => {
-    return slides.filter(slide => {
+    return sortedSlides.filter(slide => {
       const matchesSearch =
         slide.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (slide.description && slide.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
@@ -494,8 +502,18 @@ export default function SlideshowManagement() {
       if (statusFilter === 'INACTIVE') return slide.status === 'INACTIVE' || slide.status === 'DRAFT';
       if (statusFilter === 'SCHEDULED') return slide.status === 'SCHEDULED';
       return true;
-    }).sort((a, b) => a.displayOrder - b.displayOrder);
-  }, [slides, searchQuery, statusFilter]);
+    });
+  }, [sortedSlides, searchQuery, statusFilter]);
+
+  const { data: paginatedSlides, meta: slidesMeta } = useMemo(
+    () => paginateArray(filteredSlides, currentPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredSlides, currentPage]
+  );
+
+  useEffect(() => {
+    const clamped = clampPage(currentPage, filteredSlides.length, DEFAULT_DASHBOARD_PAGE_SIZE);
+    if (clamped !== currentPage) setCurrentPage(clamped);
+  }, [filteredSlides.length, currentPage]);
 
   // Statistics
   const totalCount = slides.length;
@@ -580,7 +598,7 @@ export default function SlideshowManagement() {
           <Input
             placeholder="Search by title, category, description, or tags..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
             className="pl-10 h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 text-sm"
           />
         </div>
@@ -590,7 +608,7 @@ export default function SlideshowManagement() {
           {(['ALL', 'ACTIVE', 'INACTIVE', 'SCHEDULED'] as const).map((status) => (
             <button
               key={status}
-              onClick={() => setStatusFilter(status)}
+              onClick={() => { setStatusFilter(status); setCurrentPage(1); }}
               className={cn(
                 "px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer",
                 statusFilter === status
@@ -638,9 +656,10 @@ export default function SlideshowManagement() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-            {filteredSlides.map((slide, index) => {
+            {paginatedSlides.map((slide) => {
               const desktopImg = slide.desktopImage || slide.imageUrl;
               const hasMobile = Boolean(slide.mobileImage);
+              const fullIndex = sortedSlides.findIndex(s => s.id === slide.id);
 
               return (
                 <motion.div
@@ -693,7 +712,7 @@ export default function SlideshowManagement() {
                       <div className="absolute top-3 right-3 flex items-center gap-1 bg-black/70 backdrop-blur-md rounded-xl p-1 border border-white/15">
                         <button
                           onClick={() => handleMoveOrder(slide, 'up')}
-                          disabled={index === 0}
+                          disabled={fullIndex <= 0}
                           title="Move Earlier in Carousel"
                           className="p-1 text-white hover:text-amber-400 disabled:opacity-25 transition-colors cursor-pointer"
                         >
@@ -701,7 +720,7 @@ export default function SlideshowManagement() {
                         </button>
                         <button
                           onClick={() => handleMoveOrder(slide, 'down')}
-                          disabled={index === filteredSlides.length - 1}
+                          disabled={fullIndex === -1 || fullIndex >= sortedSlides.length - 1}
                           title="Move Later in Carousel"
                           className="p-1 text-white hover:text-amber-400 disabled:opacity-25 transition-colors cursor-pointer"
                         >
@@ -827,6 +846,16 @@ export default function SlideshowManagement() {
             })}
           </div>
         )}
+
+        <Pagination
+          currentPage={slidesMeta.page}
+          totalItems={slidesMeta.total}
+          pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+          onPageChange={setCurrentPage}
+          itemLabel="slide"
+          itemsLabel="slides"
+          hideNavigationOnSinglePage
+        />
       </div>
 
       {/* ========================================================================= */}

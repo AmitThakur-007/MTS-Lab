@@ -103,7 +103,8 @@ router.get('/active-staff', async (req: AuthRequest, res: Response) => {
       `)
       .is('deletedAt', null)
       .neq('role', 'CUSTOMER')
-      .order('lastActiveAt', { ascending: false, nullsFirst: false });
+      .order('lastActiveAt', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: true });
 
     if (staffErr) throw staffErr;
 
@@ -111,7 +112,8 @@ router.get('/active-staff', async (req: AuthRequest, res: Response) => {
     const { data: devices } = await supabaseAdmin
       .from('ApprovedDevice')
       .select('*')
-      .order('lastUsedAt', { ascending: false });
+      .order('lastUsedAt', { ascending: false })
+      .order('id', { ascending: false });
 
     // Group devices by userId
     const deviceMap = new Map<string, any[]>();
@@ -171,7 +173,8 @@ router.get('/devices', async (req: AuthRequest, res: Response) => {
         *,
         user:User (id, name, email, role, profileImage, department, branchId)
       `)
-      .order('lastUsedAt', { ascending: false, nullsFirst: false });
+      .order('lastUsedAt', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: true });
 
     if (status && status !== 'ALL') {
       query = query.eq('status', status as string);
@@ -384,85 +387,98 @@ router.delete('/devices/:id', async (req: AuthRequest, res: Response) => {
 // 7. GET /api/security/activity-timeline
 router.get('/activity-timeline', async (req: AuthRequest, res: Response) => {
   try {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = Math.min(parseInt(req.query.limit as string) || 25, 100);
+    let page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
+    const limit = Math.min(Math.max(1, parseInt(req.query.limit as string, 10) || 25), 100);
     const offset = (page - 1) * limit;
 
     const { userId, action, category, resource, status, search, startDate, endDate } = req.query;
 
-    let query = supabaseAdmin
-      .from('AuditLog')
-      .select('*, user:User(id, name, email, role)', { count: 'exact' })
-      .order('createdAt', { ascending: false });
+    const buildTimelineQuery = () => {
+      let query = supabaseAdmin
+        .from('AuditLog')
+        .select('*, user:User(id, name, email, role)', { count: 'exact' })
+        .order('createdAt', { ascending: false })
+        .order('id', { ascending: false });
 
-    if (userId && userId !== 'ALL') {
-      query = query.eq('userId', userId as string);
-    }
-
-    if (status && status !== 'ALL') {
-      query = query.eq('status', (status as string).toUpperCase());
-    }
-
-    if (resource && resource !== 'ALL') {
-      const resVal = String(resource).toUpperCase().trim();
-      if (resVal === 'USER') {
-        query = query.or('resource.eq.USER,resource.eq.User,resource.ilike.%User%');
-      } else if (resVal === 'REPAIR') {
-        query = query.or('resource.eq.REPAIR,resource.eq.Repair,resource.ilike.%Repair%');
-      } else if (resVal === 'CUSTOMER') {
-        query = query.or('resource.eq.CUSTOMER,resource.eq.Customer,resource.ilike.%Customer%');
-      } else if (resVal === 'INVENTORY') {
-        query = query.or('resource.ilike.%Inventory%,resource.ilike.%INVENTORY%');
-      } else if (resVal === 'AUTH') {
-        query = query.or('resource.eq.AUTH,resource.eq.Auth,resource.ilike.%Auth%');
-      } else {
-        query = query.ilike('resource', `%${resVal}%`);
+      if (userId && userId !== 'ALL') {
+        query = query.eq('userId', userId as string);
       }
-    }
 
-    if (action && action !== 'ALL') {
-      query = query.eq('action', action as string);
-    } else if (category && category !== 'ALL') {
-      if (category === 'AUTH') {
-        query = query.in('action', [
-          'LOGIN', 'LOGIN_SUCCESS', 'LOGOUT', '2FA_VERIFY', '2FA_VERIFIED',
-          'OTP_VERIFICATION_SUCCESS', 'OTP_VERIFICATION_FAILED', 'OTP_REQUESTED',
-          'LOGIN_2FA', 'PASSWORD_RESET', 'FAILED_LOGIN', 'LOGIN_FAILED'
-        ]);
-      } else if (category === 'SECURITY') {
-        query = query.in('action', [
-          'FAILED_LOGIN', 'LOGIN_FAILED', 'LOGIN_BLOCKED_DEVICE', 'LOGIN_DISABLED_ACCOUNT',
-          'DEVICE_BLOCKED', 'DEVICE_REVOKED', 'DEVICE_UNBLOCKED', 'DEVICE_DELETED',
-          'ACCESS_REQUEST_REJECTED', 'ACCESS_REQUEST_APPROVED', 'ACCOUNT_DISABLED',
-          'USER_ROLE_CHANGED', 'DATA_PURGED', 'UNAUTHORIZED_ACCESS_ATTEMPT', 'UNAUTHORIZED_USER_MUTATION'
-        ]);
-      } else if (category === 'DATA_MUTATION') {
-        query = query.or('action.ilike.%CREATE%,action.ilike.%UPDATE%,action.ilike.%DELETE%');
+      if (status && status !== 'ALL') {
+        query = query.eq('status', (status as string).toUpperCase());
       }
-    }
 
-    if (startDate) {
-      query = query.gte('createdAt', new Date(startDate as string).toISOString());
-    }
-
-    if (endDate) {
-      // Include the entire end day
-      const end = new Date(endDate as string);
-      end.setHours(23, 59, 59, 999);
-      query = query.lte('createdAt', end.toISOString());
-    }
-
-    if (search && String(search).trim()) {
-      const s = String(search).trim().replace(/[%,]/g, '');
-      if (s) {
-        query = query.or(`userName.ilike.%${s}%,userEmail.ilike.%${s}%,action.ilike.%${s}%,resource.ilike.%${s}%,ipAddress.ilike.%${s}%,details.ilike.%${s}%`);
+      if (resource && resource !== 'ALL') {
+        const resVal = String(resource).toUpperCase().trim();
+        if (resVal === 'USER') {
+          query = query.or('resource.eq.USER,resource.eq.User,resource.ilike.%User%');
+        } else if (resVal === 'REPAIR') {
+          query = query.or('resource.eq.REPAIR,resource.eq.Repair,resource.ilike.%Repair%');
+        } else if (resVal === 'CUSTOMER') {
+          query = query.or('resource.eq.CUSTOMER,resource.eq.Customer,resource.ilike.%Customer%');
+        } else if (resVal === 'INVENTORY') {
+          query = query.or('resource.ilike.%Inventory%,resource.ilike.%INVENTORY%');
+        } else if (resVal === 'AUTH') {
+          query = query.or('resource.eq.AUTH,resource.eq.Auth,resource.ilike.%Auth%');
+        } else {
+          query = query.ilike('resource', `%${resVal}%`);
+        }
       }
-    }
 
-    query = query.range(offset, offset + limit - 1);
+      if (action && action !== 'ALL') {
+        query = query.eq('action', action as string);
+      } else if (category && category !== 'ALL') {
+        if (category === 'AUTH') {
+          query = query.in('action', [
+            'LOGIN', 'LOGIN_SUCCESS', 'LOGOUT', '2FA_VERIFY', '2FA_VERIFIED',
+            'OTP_VERIFICATION_SUCCESS', 'OTP_VERIFICATION_FAILED', 'OTP_REQUESTED',
+            'LOGIN_2FA', 'PASSWORD_RESET', 'FAILED_LOGIN', 'LOGIN_FAILED'
+          ]);
+        } else if (category === 'SECURITY') {
+          query = query.in('action', [
+            'FAILED_LOGIN', 'LOGIN_FAILED', 'LOGIN_BLOCKED_DEVICE', 'LOGIN_DISABLED_ACCOUNT',
+            'DEVICE_BLOCKED', 'DEVICE_REVOKED', 'DEVICE_UNBLOCKED', 'DEVICE_DELETED',
+            'ACCESS_REQUEST_REJECTED', 'ACCESS_REQUEST_APPROVED', 'ACCOUNT_DISABLED',
+            'USER_ROLE_CHANGED', 'DATA_PURGED', 'UNAUTHORIZED_ACCESS_ATTEMPT', 'UNAUTHORIZED_USER_MUTATION'
+          ]);
+        } else if (category === 'DATA_MUTATION') {
+          query = query.or('action.ilike.%CREATE%,action.ilike.%UPDATE%,action.ilike.%DELETE%');
+        }
+      }
 
-    const { data: logs, count, error } = await query;
+      if (startDate) {
+        query = query.gte('createdAt', new Date(startDate as string).toISOString());
+      }
+
+      if (endDate) {
+        // Include the entire end day
+        const end = new Date(endDate as string);
+        end.setHours(23, 59, 59, 999);
+        query = query.lte('createdAt', end.toISOString());
+      }
+
+      if (search && String(search).trim()) {
+        const s = String(search).trim().replace(/[%,]/g, '');
+        if (s) {
+          query = query.or(`userName.ilike.%${s}%,userEmail.ilike.%${s}%,action.ilike.%${s}%,resource.ilike.%${s}%,ipAddress.ilike.%${s}%,details.ilike.%${s}%`);
+        }
+      }
+
+      return query;
+    };
+
+    let { data: logs, count, error } = await buildTimelineQuery().range(offset, offset + limit - 1);
     if (error) throw error;
+
+    const total = count || 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    if (total > 0 && offset >= total) {
+      page = totalPages;
+      const safeOffset = (page - 1) * limit;
+      const clampedRes = await buildTimelineQuery().range(safeOffset, safeOffset + limit - 1);
+      if (clampedRes.error) throw clampedRes.error;
+      logs = clampedRes.data || [];
+    }
 
     const enrichedLogs = (logs || []).map((l: any) => ({
       ...l,
@@ -474,10 +490,10 @@ router.get('/activity-timeline', async (req: AuthRequest, res: Response) => {
     return res.json({
       success: true,
       logs: enrichedLogs,
-      total: count || 0,
+      total,
       page,
       limit,
-      totalPages: Math.ceil((count || 0) / limit) || 1,
+      totalPages,
     });
   } catch (err: any) {
     console.error('[ACTIVITY TIMELINE ERROR]', err);
@@ -593,7 +609,8 @@ const handleGetAccessRequests = async (req: AuthRequest, res: Response) => {
         *,
         user:User (id, name, email, role, profileImage, accountStatus, isActive)
       `)
-      .order('createdAt', { ascending: false });
+      .order('createdAt', { ascending: false })
+      .order('id', { ascending: false });
 
     if (status && status !== 'ALL') {
       query = query.eq('status', status as string);

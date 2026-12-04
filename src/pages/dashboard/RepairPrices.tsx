@@ -72,6 +72,8 @@ import { syncEntityToSupabase as syncEntityToRtdb, deleteEntityFromSupabase as d
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import RepairPricesImportModal from '@/components/repair-prices/RepairPricesImportModal';
 import RepairPricesExportModal from '@/components/repair-prices/RepairPricesExportModal';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export interface RepairPriceRecord {
   id: string;
@@ -201,6 +203,10 @@ export default function RepairPrices() {
   const [globalSearch, setGlobalSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [sortBy, setSortBy] = useState<'name' | 'priceAsc' | 'priceDesc' | 'updatedAt'>('name');
+
+  // Independent Pagination State (35 per page)
+  const [foldersPage, setFoldersPage] = useState(1);
+  const [servicesPage, setServicesPage] = useState(1);
 
   // Multi-Selection State
   const [selectedServiceIds, setSelectedServiceIds] = useState<Set<string>>(new Set());
@@ -529,6 +535,33 @@ export default function RepairPrices() {
     return list;
   }, [records, globalSearch, currentPath, currentLevelDepth, currentBrand, currentModel, currentCategory, currentLevelFolders.length, statusFilter, sortBy]);
 
+  const paginatedFolders = useMemo(
+    () => paginateArray<any>(currentLevelFolders, foldersPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [currentLevelFolders, foldersPage]
+  );
+
+  const paginatedServices = useMemo(
+    () => paginateArray(currentLevelServices, servicesPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [currentLevelServices, servicesPage]
+  );
+
+  useEffect(() => {
+    setFoldersPage(1);
+    setServicesPage(1);
+  }, [currentPath, globalSearch]);
+
+  useEffect(() => {
+    setServicesPage(1);
+  }, [statusFilter, sortBy]);
+
+  useEffect(() => {
+    setFoldersPage(p => clampPage(p, currentLevelFolders.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [currentLevelFolders.length]);
+
+  useEffect(() => {
+    setServicesPage(p => clampPage(p, currentLevelServices.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [currentLevelServices.length]);
+
   // Overall Catalog Metrics
   const metrics = useMemo(() => {
     const total = records.length;
@@ -579,10 +612,18 @@ export default function RepairPrices() {
   };
 
   const handleSelectAll = () => {
-    const allServIds = new Set(currentLevelServices.map(s => s.id));
-    const allFoldNames = new Set(currentLevelFolders.map(f => f.name));
-    setSelectedServiceIds(allServIds);
-    setSelectedFolderNames(allFoldNames);
+    const visibleServIds = paginatedServices.data.map(s => s.id);
+    const visibleFoldNames = paginatedFolders.data.map(f => f.name);
+    setSelectedServiceIds(prev => {
+      const next = new Set(prev);
+      visibleServIds.forEach(id => next.add(id));
+      return next;
+    });
+    setSelectedFolderNames(prev => {
+      const next = new Set(prev);
+      visibleFoldNames.forEach(name => next.add(name));
+      return next;
+    });
   };
 
   const handleClearSelection = () => {
@@ -1430,7 +1471,7 @@ export default function RepairPrices() {
               </div>
 
               <div className={viewMode === 'grid' ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4" : "space-y-2"}>
-                {currentLevelFolders.map((folder) => {
+                {paginatedFolders.data.map((folder) => {
                   const isSelected = selectedFolderNames.has(folder.name);
                   const visuals = getCategoryVisuals(folder.name);
                   const IconComponent = visuals.icon;
@@ -1570,6 +1611,15 @@ export default function RepairPrices() {
                   );
                 })}
               </div>
+              <Pagination
+                currentPage={paginatedFolders.meta.page}
+                totalItems={currentLevelFolders.length}
+                pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                onPageChange={setFoldersPage}
+                itemLabel="folder"
+                itemsLabel="folders"
+                hideNavigationOnSinglePage
+              />
             </div>
           )}
 
@@ -1608,12 +1658,21 @@ export default function RepairPrices() {
                           <th className="px-4 py-3.5 w-10 text-center">
                             <input
                               type="checkbox"
-                              checked={currentLevelServices.length > 0 && currentLevelServices.every(s => selectedServiceIds.has(s.id))}
+                              checked={paginatedServices.data.length > 0 && paginatedServices.data.every(s => selectedServiceIds.has(s.id))}
                               onChange={() => {
-                                if (currentLevelServices.every(s => selectedServiceIds.has(s.id))) {
-                                  setSelectedServiceIds(new Set());
+                                const visibleIds = paginatedServices.data.map(s => s.id);
+                                if (visibleIds.every(id => selectedServiceIds.has(id))) {
+                                  setSelectedServiceIds(prev => {
+                                    const next = new Set(prev);
+                                    visibleIds.forEach(id => next.delete(id));
+                                    return next;
+                                  });
                                 } else {
-                                  setSelectedServiceIds(new Set(currentLevelServices.map(s => s.id)));
+                                  setSelectedServiceIds(prev => {
+                                    const next = new Set(prev);
+                                    visibleIds.forEach(id => next.add(id));
+                                    return next;
+                                  });
                                 }
                               }}
                               className="w-4 h-4 rounded text-slate-950 cursor-pointer"
@@ -1628,7 +1687,7 @@ export default function RepairPrices() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                        {currentLevelServices.map((item) => {
+                        {paginatedServices.data.map((item) => {
                           const isSelected = selectedServiceIds.has(item.id);
                           return (
                             <tr 
@@ -1763,6 +1822,20 @@ export default function RepairPrices() {
                       </tbody>
                     </table>
                   </div>
+
+                  {currentLevelServices.length > 0 && (
+                    <div className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800">
+                      <Pagination
+                        currentPage={paginatedServices.meta.page}
+                        totalItems={currentLevelServices.length}
+                        pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                        onPageChange={setServicesPage}
+                        itemLabel="service"
+                        itemsLabel="services"
+                        hideNavigationOnSinglePage
+                      />
+                    </div>
+                  )}
 
                 </div>
               )}

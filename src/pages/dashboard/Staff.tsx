@@ -86,6 +86,8 @@ import { format } from 'date-fns';
 import { useAuthStore } from '@/store/authStore';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { StatCardSkeleton, TableSkeleton, FilterBarSkeleton } from '@/components/common/SkeletonLoaders';
+import Pagination from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 
 // Safe date formatter that will never throw RangeError on invalid or missing date
 const formatSafeDate = (dateVal: any, formatStr: string = 'MMM dd, yyyy', fallback: string = 'N/A'): string => {
@@ -206,6 +208,7 @@ export function StaffManagementContent() {
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DISABLED'>('ALL');
   const [viewMode, setViewMode] = useState<'auto' | 'grid' | 'table'>('auto');
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Dialog states
   const [isOperationsModalOpen, setIsOperationsModalOpen] = useState(false);
@@ -305,6 +308,16 @@ export function StaffManagementContent() {
       return matchesSearch && matchesRole && matchesStatus;
     });
   }, [users, searchTerm, roleFilter, statusFilter]);
+
+  const { data: paginatedUsers, meta: usersMeta } = useMemo(
+    () => paginateArray(filteredUsers, currentPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredUsers, currentPage]
+  );
+
+  useEffect(() => {
+    const clamped = clampPage(currentPage, filteredUsers.length, DEFAULT_DASHBOARD_PAGE_SIZE);
+    if (clamped !== currentPage) setCurrentPage(clamped);
+  }, [filteredUsers.length, currentPage]);
 
   // Role Protection Guard
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
@@ -802,12 +815,12 @@ export function StaffManagementContent() {
               placeholder="Search by name, email, username, phone, or department..." 
               className="h-11 pl-10 pr-9 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm font-medium focus:bg-white dark:focus:bg-slate-900 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
             />
             {searchTerm && (
               <button 
                 type="button"
-                onClick={() => setSearchTerm('')}
+                onClick={() => { setSearchTerm(''); setCurrentPage(1); }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 cursor-pointer"
                 aria-label="Clear search"
               >
@@ -821,7 +834,7 @@ export function StaffManagementContent() {
             <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-bold shrink-0">
               <button
                 type="button"
-                onClick={() => setStatusFilter('ALL')}
+                onClick={() => { setStatusFilter('ALL'); setCurrentPage(1); }}
                 className={cn(
                   "px-3 py-1.5 rounded-lg transition-all cursor-pointer",
                   statusFilter === 'ALL' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -831,7 +844,7 @@ export function StaffManagementContent() {
               </button>
               <button
                 type="button"
-                onClick={() => setStatusFilter('ACTIVE')}
+                onClick={() => { setStatusFilter('ACTIVE'); setCurrentPage(1); }}
                 className={cn(
                   "px-3 py-1.5 rounded-lg transition-all cursor-pointer",
                   statusFilter === 'ACTIVE' ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-400 shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -841,7 +854,7 @@ export function StaffManagementContent() {
               </button>
               <button
                 type="button"
-                onClick={() => setStatusFilter('DISABLED')}
+                onClick={() => { setStatusFilter('DISABLED'); setCurrentPage(1); }}
                 className={cn(
                   "px-3 py-1.5 rounded-lg transition-all cursor-pointer",
                   statusFilter === 'DISABLED' ? "bg-white dark:bg-slate-700 text-rose-700 dark:text-rose-400 shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -853,7 +866,7 @@ export function StaffManagementContent() {
 
             {/* Role Filter */}
             <div className="w-full sm:w-48 shrink-0">
-              <Select value={roleFilter} onValueChange={setRoleFilter}>
+              <Select value={roleFilter} onValueChange={(v) => { setRoleFilter(v); setCurrentPage(1); }}>
                 <SelectTrigger className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-slate-100">
                   <SelectValue placeholder="All Roles" />
                 </SelectTrigger>
@@ -917,6 +930,7 @@ export function StaffManagementContent() {
                   setSearchTerm('');
                   setRoleFilter('ALL');
                   setStatusFilter('ALL');
+                  setCurrentPage(1);
                 }}
                 className="mt-2 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
@@ -932,7 +946,7 @@ export function StaffManagementContent() {
             "grid gap-3.5 sm:gap-4",
             viewMode === 'grid' ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3" : "grid-cols-1 md:hidden"
           )}>
-            {filteredUsers.map((u) => {
+            {paginatedUsers.map((u) => {
               const roleConfig = getRoleConfig(u?.role);
               const isUserActive = Boolean(u?.isActive && (u?.accountStatus || 'ACTIVE') === 'ACTIVE');
               const avatarSrc = u?.profileImage || u?.profilePhoto || null;
@@ -1104,7 +1118,7 @@ export function StaffManagementContent() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredUsers.map((u) => {
+                  {paginatedUsers.map((u) => {
                     const roleConfig = getRoleConfig(u?.role);
                     const isUserActive = Boolean(u?.isActive && (u?.accountStatus || 'ACTIVE') === 'ACTIVE');
                     const avatarSrc = u?.profileImage || u?.profilePhoto || null;
@@ -1264,6 +1278,16 @@ export function StaffManagementContent() {
                 </TableBody>
               </Table>
           </div>
+
+          <Pagination
+            currentPage={usersMeta.page}
+            totalItems={usersMeta.total}
+            pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+            onPageChange={setCurrentPage}
+            itemLabel="staff member"
+            itemsLabel="staff members"
+            hideNavigationOnSinglePage
+          />
         </>
       )}
 

@@ -128,11 +128,22 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       startDate,
       endDate,
       search,
-      limit = '100',
+      limit,
       offset = '0',
+      page,
+      paginated,
     } = req.query;
 
-    const result = await queryDamageRecords({
+    const isPaginated = String(paginated || '').toLowerCase() === 'true' || page !== undefined;
+    const parsedLimit = isPaginated
+      ? Math.min(100, Math.max(1, parseInt(String(limit || '35'), 10) || 35))
+      : Math.min(2000, Math.max(1, parseInt(String(limit || '100'), 10) || 100));
+    const requestedPage = Math.max(1, parseInt(String(page || '1'), 10) || 1);
+    const parsedOffset = isPaginated
+      ? (requestedPage - 1) * parsedLimit
+      : Math.max(0, parseInt(String(offset), 10) || 0);
+
+    const queryFilters = {
       staffId: targetStaffId,
       role: role && role !== 'ALL' ? String(role) : undefined,
       component: component && component !== 'ALL' ? String(component) : undefined,
@@ -143,9 +154,41 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       startDate: startDate ? String(startDate) : undefined,
       endDate: endDate ? String(endDate) : undefined,
       search: search ? String(search) : undefined,
-      limit: parseInt(limit as string, 10) || 100,
-      offset: parseInt(offset as string, 10) || 0,
+    };
+
+    let result = await queryDamageRecords({
+      ...queryFilters,
+      limit: parsedLimit,
+      offset: parsedOffset,
     });
+
+    if (isPaginated) {
+      const totalPages = Math.max(1, Math.ceil(result.total / parsedLimit));
+      const safePage = result.total === 0 ? 1 : Math.min(requestedPage, totalPages);
+      if (safePage !== requestedPage && result.total > 0) {
+        result = await queryDamageRecords({
+          ...queryFilters,
+          limit: parsedLimit,
+          offset: (safePage - 1) * parsedLimit,
+        });
+      }
+
+      res.setHeader('X-Total-Count', result.total.toString());
+      res.setHeader('X-Page', safePage.toString());
+      res.setHeader('X-Total-Pages', totalPages.toString());
+      return res.json({
+        success: true,
+        records: result.records,
+        data: result.records,
+        pagination: {
+          page: safePage,
+          limit: parsedLimit,
+          total: result.total,
+          totalRecords: result.total,
+          totalPages,
+        },
+      });
+    }
 
     // Provide backward compatible response (array) with pagination headers
     res.setHeader('X-Total-Count', result.total.toString());

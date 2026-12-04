@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Wrench,
@@ -61,7 +61,7 @@ import { format } from 'date-fns';
 import { TechnicianRepairsSkeleton } from './TechnicianSkeletons';
 import { cn } from '@/lib/utils';
 import { Pagination } from '@/components/common/Pagination';
-import { REPAIRS_PER_PAGE } from '@/lib/pagination';
+import { REPAIRS_PER_PAGE, clampPage } from '@/lib/pagination';
 import TechnicianHeader from './TechnicianHeader';
 import {
   DeviceCategory,
@@ -157,9 +157,12 @@ export default function TechnicianRepairs() {
     setCurrentPage(1);
   }, [activeTab, deviceCategory, datePreset, customStartDate, customEndDate, debouncedSearch, priorityFilter, onlyOverdueFilter, sortBy]);
 
+  const fetchSeqRef = useRef(0);
+
   // Fetch Repairs Data
   const fetchRepairsData = useCallback(async (isBackground = false) => {
     if (!user?.id) return;
+    const reqSeq = ++fetchSeqRef.current;
     try {
       if (!isBackground) setLoading(true);
 
@@ -180,6 +183,8 @@ export default function TechnicianRepairs() {
         api.get('/users/staff'),
       ]);
 
+      if (reqSeq !== fetchSeqRef.current) return;
+
       if (repairsRes.status === 'fulfilled') {
         const raw = repairsRes.value;
         const list = Array.isArray(raw) ? raw : (raw?.repairs || raw?.data || []);
@@ -196,9 +201,10 @@ export default function TechnicianRepairs() {
         setTechnicians(staff.filter((s: any) => ['TECHNICIAN', 'LEAD_TECHNICIAN'].includes(s.role) && s.id !== user.id));
       }
     } catch (err: any) {
+      if (reqSeq !== fetchSeqRef.current) return;
       console.error('[TECHNICIAN REPAIRS FETCH ERROR]', err);
     } finally {
-      if (!isBackground) setLoading(false);
+      if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
     }
   }, [user?.id, datePreset, customStartDate, customEndDate]);
 
@@ -303,7 +309,11 @@ export default function TechnicianRepairs() {
   // Pagination slice
   const totalFilteredCount = filteredRepairs.length;
   const totalPages = Math.max(1, Math.ceil(totalFilteredCount / REPAIRS_PER_PAGE));
-  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+  const safeCurrentPage = clampPage(currentPage, totalFilteredCount, REPAIRS_PER_PAGE);
+
+  useEffect(() => {
+    setCurrentPage((prev) => clampPage(prev, totalFilteredCount, REPAIRS_PER_PAGE));
+  }, [totalFilteredCount]);
 
   const paginatedRepairs = useMemo(() => {
     const start = (safeCurrentPage - 1) * REPAIRS_PER_PAGE;

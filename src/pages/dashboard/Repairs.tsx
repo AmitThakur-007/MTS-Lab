@@ -117,7 +117,7 @@ import SendSmsModal from '@/components/repair/SendSmsModal';
 import WorkorderDrawer from '@/components/repair/WorkorderDrawer';
 import RepairPrintReportModal from '@/components/repair/RepairPrintReportModal';
 import { Pagination } from '@/components/common/Pagination';
-import { REPAIRS_PER_PAGE } from '@/lib/pagination';
+import { REPAIRS_PER_PAGE, clampPage } from '@/lib/pagination';
 import { RepairsDashboardSkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
@@ -654,6 +654,10 @@ export default function Repairs() {
   const totalFilteredCount = finalFilteredRepairs.length;
   const totalPages = Math.max(1, Math.ceil(totalFilteredCount / REPAIRS_PER_PAGE));
   const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  useEffect(() => {
+    setCurrentPage((prev) => clampPage(prev, totalFilteredCount, REPAIRS_PER_PAGE));
+  }, [totalFilteredCount]);
 
   const paginatedRepairs = useMemo(() => {
     const start = (safeCurrentPage - 1) * REPAIRS_PER_PAGE;

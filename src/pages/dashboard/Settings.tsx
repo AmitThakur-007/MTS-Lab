@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   Shield,
   Lock,
@@ -48,6 +48,8 @@ import { ImageUpload } from '@/components/ImageUpload';
 import { Label } from '@/components/ui/label';
 import { useRealtimeSync } from '@/services/realtime';
 import { cn } from '@/lib/utils';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 
 const THEME_OPTIONS: {
   id: ThemePreference;
@@ -112,6 +114,9 @@ export default function Settings() {
 
   const [activities, setActivities] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
+  const [sessionsPage, setSessionsPage] = useState(1);
+  const [activitiesPage, setActivitiesPage] = useState(1);
+  const fetchSeqRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -169,23 +174,46 @@ export default function Settings() {
   const [emailChangeLoading, setEmailChangeLoading] = useState(false);
 
   const fetchData = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       const [actData, sessData] = await Promise.all([
         api.get('/auth/activity').catch(() => []),
         api.get('/auth/sessions').catch(() => []),
       ]);
+      if (seq !== fetchSeqRef.current) return;
       setActivities(Array.isArray(actData) ? actData : []);
       setSessions(Array.isArray(sessData) ? sessData : []);
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       console.error(err);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    setSessionsPage((prev) => clampPage(prev, sessions.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [sessions.length]);
+
+  useEffect(() => {
+    setActivitiesPage((prev) => clampPage(prev, activities.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [activities.length]);
+
+  const paginatedSessions = useMemo(
+    () => paginateArray(sessions, sessionsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [sessions, sessionsPage]
+  );
+
+  const paginatedActivities = useMemo(
+    () => paginateArray(activities, activitiesPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [activities, activitiesPage]
+  );
 
   // Multi-device real-time sync for sessions and security activity
   useRealtimeSync(['session', 'user'], () => {
@@ -1211,7 +1239,8 @@ export default function Settings() {
                   </p>
                 </div>
               ) : (
-                sessions.map((sess) => (
+                <>
+                  {paginatedSessions.data.map((sess) => (
                   <div
                     key={sess.id}
                     className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 gap-3"
@@ -1268,7 +1297,18 @@ export default function Settings() {
                       </Button>
                     )}
                   </div>
-                ))
+                  ))}
+                  <Pagination
+                    currentPage={sessionsPage}
+                    totalItems={sessions.length}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={setSessionsPage}
+                    itemLabel="session"
+                    itemsLabel="sessions"
+                    hideNavigationOnSinglePage
+                    className="pt-2"
+                  />
+                </>
               )}
             </CardContent>
           </Card>
@@ -1314,7 +1354,7 @@ export default function Settings() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {activities.map((act) => (
+                    {paginatedActivities.data.map((act) => (
                       <tr
                         key={act.id}
                         className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
@@ -1362,6 +1402,19 @@ export default function Settings() {
                 </table>
               )}
             </div>
+            {activities.length > 0 && (
+              <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800">
+                <Pagination
+                  currentPage={activitiesPage}
+                  totalItems={activities.length}
+                  pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                  onPageChange={setActivitiesPage}
+                  itemLabel="log entry"
+                  itemsLabel="log entries"
+                  hideNavigationOnSinglePage
+                />
+              </div>
+            )}
           </Card>
         </TabsContent>
       </Tabs>

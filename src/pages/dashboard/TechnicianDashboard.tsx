@@ -81,7 +81,7 @@ import { cn } from '@/lib/utils';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import UserOverviewCards from '@/components/dashboard/UserOverviewCards';
 import { Pagination } from '@/components/common/Pagination';
-import { REPAIRS_PER_PAGE } from '@/lib/pagination';
+import { REPAIRS_PER_PAGE, DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { detectDeviceCategory } from '@/pages/technician/types';
 import {
   TechnicianOverviewSkeleton,
@@ -284,6 +284,11 @@ export default function TechnicianDashboard() {
   const [completedSearch, setCompletedSearch] = useState<string>('');
   const [completedPage, setCompletedPage] = useState<number>(1);
   const [completedTotalPages, setCompletedTotalPages] = useState<number>(1);
+  const [incomingTransfersPage, setIncomingTransfersPage] = useState(1);
+  const [outgoingTransfersPage, setOutgoingTransfersPage] = useState(1);
+  const [notificationsPage, setNotificationsPage] = useState(1);
+  const fetchSeqRef = useRef(0);
+  const completedSeqRef = useRef(0);
 
   // Time Ticker for relative timestamps
   const [tickerTime, setTickerTime] = useState(Date.now());
@@ -337,6 +342,7 @@ export default function TechnicianDashboard() {
   // ============================================================================
 
   const fetchDashboardData = useCallback(async (isBackground = false) => {
+    const reqSeq = ++fetchSeqRef.current;
     if (!isBackground) setLoading(true);
     try {
       const params: Record<string, string> = {
@@ -371,6 +377,8 @@ export default function TechnicianDashboard() {
           }
         })
       ]);
+
+      if (reqSeq !== fetchSeqRef.current) return;
 
       let isolatedRepairs: any[] = [];
       if (repairsData.status === 'fulfilled') {
@@ -421,9 +429,10 @@ export default function TechnicianDashboard() {
         }, user?.id);
       }
     } catch (err: any) {
+      if (reqSeq !== fetchSeqRef.current) return;
       console.error("[TECHNICIAN DASHBOARD FETCH ERROR]", err);
     } finally {
-      if (!isBackground) setLoading(false);
+      if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
     }
   }, [datePreset, customStartDate, customEndDate, activeTab, user?.id]);
 
@@ -460,6 +469,7 @@ export default function TechnicianDashboard() {
 
   // Fetch Authoritative Completed Work
   const fetchCompletedWork = useCallback(async () => {
+    const reqSeq = ++completedSeqRef.current;
     try {
       setCompletedWorkLoading(true);
       const params: any = {
@@ -478,15 +488,19 @@ export default function TechnicianDashboard() {
       }
 
       const res: any = await api.get('/repairs/technician/completed-work', { params });
+      if (reqSeq !== completedSeqRef.current) return;
       if (res && res.success) {
         setCompletedWorkList(res.items || []);
         setCompletedWorkTotal(res.total || 0);
         setCompletedTotalPages(res.totalPages || 1);
       }
     } catch (err) {
+      if (reqSeq !== completedSeqRef.current) return;
       console.warn('[FETCH COMPLETED WORK WARN]', err);
     } finally {
-      setCompletedWorkLoading(false);
+      if (reqSeq === completedSeqRef.current) {
+        setCompletedWorkLoading(false);
+      }
     }
   }, [completedPreset, completedCustomStart, completedCustomEnd, completedSearch, completedPage]);
 
@@ -734,7 +748,42 @@ export default function TechnicianDashboard() {
   // Global 40-record page bounds calculation
   const totalFilteredCount = filteredRepairs.length;
   const totalPages = Math.max(1, Math.ceil(totalFilteredCount / REPAIRS_PER_PAGE));
-  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+  const safeCurrentPage = clampPage(currentPage, totalFilteredCount, REPAIRS_PER_PAGE);
+
+  useEffect(() => {
+    setCurrentPage((prev) => clampPage(prev, totalFilteredCount, REPAIRS_PER_PAGE));
+  }, [totalFilteredCount]);
+
+  useEffect(() => {
+    setCompletedPage((prev) => clampPage(prev, completedWorkTotal, 15));
+  }, [completedWorkTotal]);
+
+  useEffect(() => {
+    setIncomingTransfersPage((prev) => clampPage(prev, transferRequests.incoming.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [transferRequests.incoming.length]);
+
+  useEffect(() => {
+    setOutgoingTransfersPage((prev) => clampPage(prev, transferRequests.outgoing.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [transferRequests.outgoing.length]);
+
+  useEffect(() => {
+    setNotificationsPage((prev) => clampPage(prev, notifications.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [notifications.length]);
+
+  const { data: paginatedIncomingTransfers } = useMemo(
+    () => paginateArray(transferRequests.incoming, incomingTransfersPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [transferRequests.incoming, incomingTransfersPage]
+  );
+
+  const { data: paginatedOutgoingTransfers } = useMemo(
+    () => paginateArray(transferRequests.outgoing, outgoingTransfersPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [transferRequests.outgoing, outgoingTransfersPage]
+  );
+
+  const { data: paginatedNotifications } = useMemo(
+    () => paginateArray(notifications, notificationsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [notifications, notificationsPage]
+  );
 
   const paginatedRepairs = useMemo(() => {
     const start = (safeCurrentPage - 1) * REPAIRS_PER_PAGE;
@@ -2458,8 +2507,9 @@ export default function TechnicianDashboard() {
                     No incoming transfer requests.
                   </div>
                 ) : (
+                  <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {transferRequests.incoming.map((transfer) => {
+                    {paginatedIncomingTransfers.map((transfer) => {
                       const isPending = transfer.status === 'PENDING';
                       return (
                         <div
@@ -2520,6 +2570,16 @@ export default function TechnicianDashboard() {
                       );
                     })}
                   </div>
+                  <Pagination
+                    currentPage={incomingTransfersPage}
+                    totalItems={transferRequests.incoming.length}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={setIncomingTransfersPage}
+                    itemLabel="incoming transfer"
+                    itemsLabel="incoming transfers"
+                    hideNavigationOnSinglePage
+                  />
+                  </div>
                 )}
               </div>
 
@@ -2537,8 +2597,9 @@ export default function TechnicianDashboard() {
                     No outgoing transfer requests logged.
                   </div>
                 ) : (
+                  <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {transferRequests.outgoing.map((transfer) => (
+                    {paginatedOutgoingTransfers.map((transfer) => (
                       <div
                         key={transfer.id}
                         className="bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm space-y-2"
@@ -2560,6 +2621,16 @@ export default function TechnicianDashboard() {
                         </p>
                       </div>
                     ))}
+                  </div>
+                  <Pagination
+                    currentPage={outgoingTransfersPage}
+                    totalItems={transferRequests.outgoing.length}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={setOutgoingTransfersPage}
+                    itemLabel="outgoing transfer"
+                    itemsLabel="outgoing transfers"
+                    hideNavigationOnSinglePage
+                  />
                   </div>
                 )}
               </div>
@@ -2796,7 +2867,7 @@ export default function TechnicianDashboard() {
                 No notifications recorded.
               </div>
             ) : (
-              notifications.map((notif: any) => {
+              paginatedNotifications.map((notif: any) => {
                 const isUrgent = notif.type === 'REPAIR_URGENT' || String(notif.title || '').includes('Urgent');
                 return (
                   <div
@@ -2833,6 +2904,19 @@ export default function TechnicianDashboard() {
               })
             )}
           </div>
+
+          {notifications.length > 0 && (
+            <Pagination
+              compact
+              hideNavigationOnSinglePage
+              currentPage={notificationsPage}
+              totalItems={notifications.length}
+              pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+              onPageChange={setNotificationsPage}
+              itemLabel="alert"
+              itemsLabel="alerts"
+            />
+          )}
 
           <DialogFooter className="pt-2 border-t border-slate-100 dark:border-slate-800">
             <Button

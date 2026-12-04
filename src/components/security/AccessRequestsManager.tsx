@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Users, 
   ShieldCheck, 
@@ -58,6 +58,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format, formatDistanceToNow } from 'date-fns';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
+import Pagination from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 
 const ASSIGNABLE_ROLES = [
   { value: 'RECEPTIONIST', label: 'Receptionist (Front Desk)' },
@@ -82,6 +84,7 @@ export default function AccessRequestsManager({
 }: AccessRequestsManagerProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
+  const [requestsPage, setRequestsPage] = useState(1);
   const [selectedRequest, setSelectedRequest] = useState<any | null>(null);
   const [assignedRole, setAssignedRole] = useState<string>('RECEPTIONIST');
   const [isApproveDialogOpen, setIsApproveDialogOpen] = useState(false);
@@ -100,6 +103,16 @@ export default function AccessRequestsManager({
 
     return matchesStatus && matchesSearch;
   });
+
+  useEffect(() => {
+    setRequestsPage(1);
+  }, [searchTerm, statusFilter]);
+
+  useEffect(() => {
+    setRequestsPage((prev) => clampPage(prev, filteredRequests.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredRequests.length]);
+
+  const paginatedRequests = paginateArray(filteredRequests, requestsPage, DEFAULT_DASHBOARD_PAGE_SIZE).data;
 
   const handleOpenApproveDialog = (req: any) => {
     setSelectedRequest(req);
@@ -268,7 +281,7 @@ export default function AccessRequestsManager({
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredRequests.map((req) => {
+                paginatedRequests.map((req) => {
                   const isBlocked = (req.totalRequests || req.requestNumber || 1) >= 3;
                   return (
                     <TableRow key={req.id} id={`request-row-${req.id}`} className="hover:bg-slate-50/60">
@@ -395,6 +408,19 @@ export default function AccessRequestsManager({
               )}
             </TableBody>
           </Table>
+
+        {!loading && filteredRequests.length > 0 && (
+          <Pagination
+            currentPage={requestsPage}
+            totalItems={filteredRequests.length}
+            pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+            onPageChange={(p) => setRequestsPage(clampPage(p, filteredRequests.length, DEFAULT_DASHBOARD_PAGE_SIZE))}
+            itemLabel="request"
+            itemsLabel="requests"
+            hideNavigationOnSinglePage
+            className="rounded-none border-x-0 border-b-0 border-t border-slate-100"
+          />
+        )}
       </CardContent>
 
       {/* Role Approval Modal */}

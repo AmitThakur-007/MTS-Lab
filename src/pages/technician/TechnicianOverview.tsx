@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Wrench,
@@ -66,6 +66,8 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { TechnicianOverviewSkeleton } from './TechnicianSkeletons';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export default function TechnicianOverview() {
   const { user } = useAuthStore();
@@ -96,6 +98,8 @@ export default function TechnicianOverview() {
   });
 
   const [respondingTransferId, setRespondingTransferId] = useState<string | null>(null);
+  const [pendingTransferPage, setPendingTransferPage] = useState(1);
+  const fetchSeqRef = useRef(0);
 
   // Quick Action Modal states for urgent alerts
   const [selectedRepair, setSelectedRepair] = useState<any | null>(null);
@@ -112,6 +116,7 @@ export default function TechnicianOverview() {
   // Fetch Dashboard Data
   const fetchOverviewData = useCallback(async (isBackground = false) => {
     if (!user?.id) return;
+    const reqSeq = ++fetchSeqRef.current;
     try {
       if (!isBackground) setLoading(true);
 
@@ -120,6 +125,8 @@ export default function TechnicianOverview() {
         api.get('/repairs/stats'),
         api.get('/repair-transfers/my-requests'),
       ]);
+
+      if (reqSeq !== fetchSeqRef.current) return;
 
       if (repairsRes.status === 'fulfilled') {
         const raw = repairsRes.value;
@@ -144,12 +151,13 @@ export default function TechnicianOverview() {
         });
       }
     } catch (err: any) {
+      if (reqSeq !== fetchSeqRef.current) return;
       if (err?.isSessionExpired || err?.status === 401 || !useAuthStore.getState().token) {
         return;
       }
       console.error('[TECHNICIAN OVERVIEW FETCH ERROR]', err);
     } finally {
-      if (!isBackground) setLoading(false);
+      if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
     }
   }, [user?.id]);
 
@@ -271,6 +279,20 @@ export default function TechnicianOverview() {
       pendingTransfers: transferRequests.pendingIncomingCount,
     };
   }, [repairs, serverStats, transferRequests]);
+
+  const pendingIncomingTransfers = useMemo(
+    () => transferRequests.incoming.filter((t) => t.status === 'PENDING'),
+    [transferRequests.incoming]
+  );
+
+  useEffect(() => {
+    setPendingTransferPage((prev) => clampPage(prev, pendingIncomingTransfers.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [pendingIncomingTransfers.length]);
+
+  const { data: paginatedPendingIncomingTransfers } = useMemo(
+    () => paginateArray(pendingIncomingTransfers, pendingTransferPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [pendingIncomingTransfers, pendingTransferPage]
+  );
 
   // Handle Transfer Responses
   const handleRespondTransfer = async (transferId: string, action: 'ACCEPT' | 'REJECT') => {
@@ -516,13 +538,13 @@ export default function TechnicianOverview() {
 
           <CardContent className="p-5 sm:p-6 space-y-4">
             {/* Incoming Transfers Banner */}
-            {transferRequests.incoming.filter(t => t.status === 'PENDING').length > 0 && (
+            {pendingIncomingTransfers.length > 0 && (
               <div className="space-y-2">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-rose-900 dark:text-rose-300">
                   Transfer Handoffs Awaiting Decision:
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {transferRequests.incoming.filter(t => t.status === 'PENDING').map(t => (
+                  {paginatedPendingIncomingTransfers.map(t => (
                     <div
                       key={t.id}
                       className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 shadow-sm flex flex-col justify-between gap-2.5"
@@ -562,6 +584,16 @@ export default function TechnicianOverview() {
                     </div>
                   ))}
                 </div>
+                <Pagination
+                  compact
+                  hideNavigationOnSinglePage
+                  currentPage={pendingTransferPage}
+                  totalItems={pendingIncomingTransfers.length}
+                  pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                  onPageChange={setPendingTransferPage}
+                  itemLabel="handoff"
+                  itemsLabel="handoffs"
+                />
               </div>
             )}
 

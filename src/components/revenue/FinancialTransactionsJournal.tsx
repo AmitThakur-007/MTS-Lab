@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
   Download,
@@ -26,24 +26,33 @@ import { api } from '@/services/api';
 import { formatNPR } from '@/lib/format';
 import { exportToCSV } from '@/services/reportService';
 import { toast } from 'sonner';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export const FinancialTransactionsJournal: React.FC = () => {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [methodFilter, setMethodFilter] = useState('ALL');
+  const [txPage, setTxPage] = useState(1);
+  const fetchSeqRef = useRef(0);
 
   const fetchTransactions = async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       const res: any = await api.get('/revenue/transactions');
+      if (seq !== fetchSeqRef.current) return;
       if (res?.success) {
         setTransactions(res.transactions || []);
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       console.error('[FETCH TRANSACTIONS ERROR]', err);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -51,22 +60,39 @@ export const FinancialTransactionsJournal: React.FC = () => {
     fetchTransactions();
   }, []);
 
-  const filteredTransactions = transactions.filter((t) => {
-    if (methodFilter !== 'ALL' && !t.method?.toLowerCase().includes(methodFilter.toLowerCase())) {
-      return false;
-    }
-    if (search) {
-      const q = search.toLowerCase();
-      const match =
-        (t.repairNumber || '').toLowerCase().includes(q) ||
-        (t.customerName || '').toLowerCase().includes(q) ||
-        (t.customerPhone || '').toLowerCase().includes(q) ||
-        (t.reference || '').toLowerCase().includes(q) ||
-        (t.description || '').toLowerCase().includes(q);
-      if (!match) return false;
-    }
-    return true;
-  });
+  const filteredTransactions = useMemo(
+    () =>
+      transactions.filter((t) => {
+        if (methodFilter !== 'ALL' && !t.method?.toLowerCase().includes(methodFilter.toLowerCase())) {
+          return false;
+        }
+        if (search) {
+          const q = search.toLowerCase();
+          const match =
+            (t.repairNumber || '').toLowerCase().includes(q) ||
+            (t.customerName || '').toLowerCase().includes(q) ||
+            (t.customerPhone || '').toLowerCase().includes(q) ||
+            (t.reference || '').toLowerCase().includes(q) ||
+            (t.description || '').toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      }),
+    [transactions, methodFilter, search]
+  );
+
+  useEffect(() => {
+    setTxPage(1);
+  }, [search, methodFilter]);
+
+  useEffect(() => {
+    setTxPage((prev) => clampPage(prev, filteredTransactions.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredTransactions.length]);
+
+  const paginatedTransactions = useMemo(
+    () => paginateArray(filteredTransactions, txPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredTransactions, txPage]
+  );
 
   const handleExportCSV = () => {
     if (filteredTransactions.length === 0) {
@@ -199,8 +225,8 @@ export const FinancialTransactionsJournal: React.FC = () => {
                     Loading transaction journal...
                   </td>
                 </tr>
-              ) : filteredTransactions.length > 0 ? (
-                filteredTransactions.map((tx, idx) => (
+              ) : paginatedTransactions.data.length > 0 ? (
+                paginatedTransactions.data.map((tx, idx) => (
                   <tr key={tx.id || idx} className="hover:bg-slate-50/70 transition-colors">
                     <td className="px-5 py-3.5">
                       <div className="font-mono font-bold text-slate-900">{tx.nepalDate || tx.date?.slice(0, 10)}</div>
@@ -239,6 +265,21 @@ export const FinancialTransactionsJournal: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {!loading && filteredTransactions.length > 0 && (
+          <Pagination
+            currentPage={paginatedTransactions.meta.page}
+            totalItems={paginatedTransactions.meta.total}
+            pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+            onPageChange={(p) =>
+              setTxPage(clampPage(p, filteredTransactions.length, DEFAULT_DASHBOARD_PAGE_SIZE))
+            }
+            itemLabel="transaction"
+            itemsLabel="transactions"
+            hideNavigationOnSinglePage
+            className="rounded-none border-x-0 border-b-0 border-t border-slate-100 shadow-none"
+          />
+        )}
       </CardContent>
     </Card>
   );

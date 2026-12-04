@@ -61,51 +61,77 @@ export default function SecuritySurveillance() {
 
   const [refreshing, setRefreshing] = useState(false);
 
+  // Sequence guards to prevent out-of-order async responses overwriting newer state
+  const statsSeqRef = useRef(0);
+  const staffSeqRef = useRef(0);
+  const devicesSeqRef = useRef(0);
+  const requestsSeqRef = useRef(0);
+
   const fetchStats = async () => {
+    const seq = ++statsSeqRef.current;
     try {
       const res = await api.get('/security/stats');
+      if (seq !== statsSeqRef.current) return;
       if (res && res.success && res.stats) {
         setStats(res.stats);
       }
     } catch (err) {
-      console.warn('[SECURITY STATS ERROR]', err);
+      if (seq === statsSeqRef.current) {
+        console.warn('[SECURITY STATS ERROR]', err);
+      }
     } finally {
-      setStatsLoading(false);
+      if (seq === statsSeqRef.current) {
+        setStatsLoading(false);
+      }
     }
   };
 
   const fetchStaff = async (silent = false) => {
+    const seq = ++staffSeqRef.current;
     if (!silent) setStaffLoading(true);
     try {
       const res = await api.get('/security/active-staff');
+      if (seq !== staffSeqRef.current) return;
       if (res && res.success) {
         setStaff(res.staff || []);
       }
     } catch (err: any) {
-      if (!silent) toast.error('Failed to load active staff surveillance data.');
+      if (seq === staffSeqRef.current && !silent) {
+        toast.error('Failed to load active staff surveillance data.');
+      }
     } finally {
-      if (!silent) setStaffLoading(false);
+      if (seq === staffSeqRef.current && !silent) {
+        setStaffLoading(false);
+      }
     }
   };
 
   const fetchDevices = async (silent = false) => {
+    const seq = ++devicesSeqRef.current;
     if (!silent) setDevicesLoading(true);
     try {
       const res = await api.get('/security/devices');
+      if (seq !== devicesSeqRef.current) return;
       if (res && res.success) {
         setDevices(res.devices || []);
       }
     } catch (err: any) {
-      if (!silent) toast.error('Failed to load device control registry.');
+      if (seq === devicesSeqRef.current && !silent) {
+        toast.error('Failed to load device control registry.');
+      }
     } finally {
-      if (!silent) setDevicesLoading(false);
+      if (seq === devicesSeqRef.current && !silent) {
+        setDevicesLoading(false);
+      }
     }
   };
 
   const fetchRequests = async (silent = false) => {
+    const seq = ++requestsSeqRef.current;
     if (!silent) setRequestsLoading(true);
     try {
       const res = await api.get('/security/access-requests');
+      if (seq !== requestsSeqRef.current) return;
       if (res && res.success) {
         const reqs = res.requests || [];
         const pendingCount = reqs.filter((r: any) => r.status === 'PENDING').length;
@@ -116,9 +142,13 @@ export default function SecuritySurveillance() {
         setRequests(reqs);
       }
     } catch (err: any) {
-      if (!silent) toast.error('Failed to load access requests.');
+      if (seq === requestsSeqRef.current && !silent) {
+        toast.error('Failed to load access requests.');
+      }
     } finally {
-      if (!silent) setRequestsLoading(false);
+      if (seq === requestsSeqRef.current && !silent) {
+        setRequestsLoading(false);
+      }
     }
   };
 

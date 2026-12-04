@@ -303,6 +303,7 @@ export async function queryDamageRecords(options: {
     const { data, count, error } = await query
       .order('damageDate', { ascending: false })
       .order('createdAt', { ascending: false })
+      .order('id', { ascending: false })
       .range(offset, offset + limit - 1);
 
     if (!error && data) {
@@ -364,8 +365,14 @@ export async function queryDamageRecords(options: {
     );
   }
 
-  // Sort descending by date
-  allRecords.sort((a, b) => (b.damageDate + (b.damageTime || '')).localeCompare(a.damageDate + (a.damageTime || '')));
+  // Sort descending by date with deterministic createdAt & id tie-breakers
+  allRecords.sort((a, b) => {
+    const dateDiff = (b.damageDate + (b.damageTime || '')).localeCompare(a.damageDate + (a.damageTime || ''));
+    if (dateDiff !== 0) return dateDiff;
+    const createdDiff = String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    if (createdDiff !== 0) return createdDiff;
+    return String(b.id || '').localeCompare(String(a.id || ''));
+  });
 
   const total = allRecords.length;
   const limit = options.limit || 100;
@@ -427,10 +434,14 @@ export async function getDamageOverviewMetrics(staffIdScope?: string): Promise<{
     componentBreakdown[comp] = (componentBreakdown[comp] || 0) + 1;
   });
 
-  // Sort for latest
-  const sorted = [...records].sort((a, b) => 
-    (b.damageDate + (b.damageTime || '')).localeCompare(a.damageDate + (a.damageTime || ''))
-  );
+  // Sort for latest with deterministic tie-breakers
+  const sorted = [...records].sort((a, b) => {
+    const dateDiff = (b.damageDate + (b.damageTime || '')).localeCompare(a.damageDate + (a.damageTime || ''));
+    if (dateDiff !== 0) return dateDiff;
+    const createdDiff = String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    if (createdDiff !== 0) return createdDiff;
+    return String(b.id || '').localeCompare(String(a.id || ''));
+  });
 
   return {
     totalRecords,

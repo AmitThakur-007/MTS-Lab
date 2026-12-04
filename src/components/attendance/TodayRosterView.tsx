@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   Filter,
@@ -32,6 +32,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export interface StaffRosterItem {
   userId: string;
@@ -101,6 +103,7 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [rosterPage, setRosterPage] = useState(1);
 
   // Can the user mark attendance right now?
   const canMark = isAdminOrSuperAdmin || (isManager && isWithinWindow);
@@ -124,6 +127,19 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
       return queryMatch && matchesRole && matchesStatus;
     });
   }, [roster, searchQuery, roleFilter, statusFilter]);
+
+  useEffect(() => {
+    setRosterPage(1);
+  }, [searchQuery, roleFilter, statusFilter, selectedDate]);
+
+  useEffect(() => {
+    setRosterPage((prev) => clampPage(prev, filteredRoster.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredRoster.length]);
+
+  const paginatedRoster = useMemo(
+    () => paginateArray(filteredRoster, rosterPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredRoster, rosterPage]
+  );
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -281,7 +297,7 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                  {filteredRoster.map((staff) => {
+                  {paginatedRoster.data.map((staff) => {
                     const initials = (staff.name || 'Staff')
                       .split(' ')
                       .map((n) => n[0])
@@ -506,7 +522,7 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
 
             {/* Mobile Card Layout (Screen < 768px) */}
             <div className="md:hidden divide-y divide-slate-100">
-              {filteredRoster.map((staff) => {
+              {paginatedRoster.data.map((staff) => {
                 const initials = (staff.name || 'Staff')
                   .split(' ')
                   .map((n) => n[0])
@@ -692,6 +708,20 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
           </>
         )}
       </div>
+
+      {!isLoading && filteredRoster.length > 0 && (
+        <Pagination
+          currentPage={paginatedRoster.meta.page}
+          totalItems={paginatedRoster.meta.total}
+          pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+          onPageChange={(p) =>
+            setRosterPage(clampPage(p, filteredRoster.length, DEFAULT_DASHBOARD_PAGE_SIZE))
+          }
+          itemLabel="staff member"
+          itemsLabel="staff members"
+          hideNavigationOnSinglePage
+        />
+      )}
     </div>
   );
 };

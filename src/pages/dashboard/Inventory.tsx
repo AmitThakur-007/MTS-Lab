@@ -86,6 +86,8 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { format } from 'date-fns';
 import { InventoryFilesManager } from '@/components/inventory/InventoryFilesManager';
 import { StatCardSkeleton, TableSkeleton, FilterBarSkeleton } from '@/components/common/SkeletonLoaders';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 const REPAIR_CATEGORIES = [
   'Displays',
@@ -259,6 +261,14 @@ export default function Inventory() {
   const [sortBy, setSortBy] = useState<'updatedAt' | 'name' | 'stock' | 'price' | 'sku'>('updatedAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [folderTab, setFolderTab] = useState<'PARTS' | 'FILES'>('PARTS');
+
+  // Independent pagination state (35 per page) across hierarchy levels, search, and audit log modal
+  const [searchResultsPage, setSearchResultsPage] = useState(1);
+  const [brandsPage, setBrandsPage] = useState(1);
+  const [modelsPage, setModelsPage] = useState(1);
+  const [categoriesPage, setCategoriesPage] = useState(1);
+  const [itemsPage, setItemsPage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
 
   // Modals state
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
@@ -643,6 +653,79 @@ export default function Inventory() {
     }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [activeItems, searchTerm]);
 
+  // Paginated slices (35 items per page per container)
+  const paginatedSearchResults = useMemo(
+    () => paginateArray(searchResults, searchResultsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [searchResults, searchResultsPage]
+  );
+  const paginatedBrands = useMemo(
+    () => paginateArray(brandList, brandsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [brandList, brandsPage]
+  );
+  const paginatedModels = useMemo(
+    () => paginateArray(modelList, modelsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [modelList, modelsPage]
+  );
+  const paginatedCategories = useMemo(
+    () => paginateArray(categoryList, categoriesPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [categoryList, categoriesPage]
+  );
+  const paginatedFolderItems = useMemo(
+    () => paginateArray(currentFolderItems, itemsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [currentFolderItems, itemsPage]
+  );
+  const paginatedItemHistory = useMemo(
+    () => paginateArray(itemHistory, historyPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [itemHistory, historyPage]
+  );
+
+  // Reset pagination on search, filter, sort, or hierarchy path changes
+  useEffect(() => {
+    setSearchResultsPage(1);
+  }, [searchTerm, stockFilter, deviceFilter]);
+
+  useEffect(() => {
+    setBrandsPage(1);
+    setModelsPage(1);
+    setCategoriesPage(1);
+    setItemsPage(1);
+  }, [stockFilter, deviceFilter]);
+
+  useEffect(() => {
+    setModelsPage(1);
+    setCategoriesPage(1);
+    setItemsPage(1);
+  }, [navPath.brand, navPath.model, navPath.category]);
+
+  useEffect(() => {
+    setItemsPage(1);
+  }, [sortBy, sortOrder]);
+
+  // Auto-clamp current pages when deletions, archives, or background refreshes shrink lists
+  useEffect(() => {
+    setSearchResultsPage(p => clampPage(p, searchResults.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [searchResults.length]);
+
+  useEffect(() => {
+    setBrandsPage(p => clampPage(p, brandList.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [brandList.length]);
+
+  useEffect(() => {
+    setModelsPage(p => clampPage(p, modelList.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [modelList.length]);
+
+  useEffect(() => {
+    setCategoriesPage(p => clampPage(p, categoryList.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [categoryList.length]);
+
+  useEffect(() => {
+    setItemsPage(p => clampPage(p, currentFolderItems.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [currentFolderItems.length]);
+
+  useEffect(() => {
+    setHistoryPage(p => clampPage(p, itemHistory.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [itemHistory.length]);
+
   // ==========================================
   // NAVIGATION HANDLERS
   // ==========================================
@@ -694,11 +777,11 @@ export default function Inventory() {
 
   const handleSelectAllCurrent = () => {
     if (navPath.category) {
-      const allIds = currentFolderItems.map(i => i.id);
-      setSelectedIds(allIds);
+      const visibleIds = paginatedFolderItems.data.map(i => i.id);
+      setSelectedIds(prev => Array.from(new Set([...prev, ...visibleIds])));
     } else if (searchTerm.trim()) {
-      const allIds = searchResults.map(i => i.id);
-      setSelectedIds(allIds);
+      const visibleIds = paginatedSearchResults.data.map(i => i.id);
+      setSelectedIds(prev => Array.from(new Set([...prev, ...visibleIds])));
     }
   };
 
@@ -822,6 +905,7 @@ export default function Inventory() {
 
   const handleOpenHistory = async (item: InventoryItemData) => {
     setSelectedItem(item);
+    setHistoryPage(1);
     setIsHistoryOpen(true);
     try {
       const details = await api.get(`/inventory/${item.id}`);
@@ -1816,26 +1900,37 @@ export default function Inventory() {
               </div>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {searchResults.map(item => (
-                <ItemCard
-                  key={item.id}
-                  item={item}
-                  isSelected={selectedIds.includes(item.id)}
-                  onToggleSelect={() => handleToggleSelectId(item.id)}
-                  onOpenStockIn={() => handleOpenStockIn(item)}
-                  onOpenStockOut={() => handleOpenStockOut(item)}
-                  onOpenAdjust={() => handleOpenAdjustStock(item)}
-                  onOpenEdit={() => handleOpenEditItem(item)}
-                  onOpenHistory={() => handleOpenHistory(item)}
-                  onOpenDetails={() => handleOpenDetails(item)}
-                  onArchive={() => handleArchiveSingleItem(item)}
-                  onRestore={() => handleRestoreItem(item)}
-                  onJumpLocation={() => handleJumpToItemLocation(item)}
-                  canManage={canManage}
-                  canDelete={canDelete}
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {paginatedSearchResults.data.map(item => (
+                  <ItemCard
+                    key={item.id}
+                    item={item}
+                    isSelected={selectedIds.includes(item.id)}
+                    onToggleSelect={() => handleToggleSelectId(item.id)}
+                    onOpenStockIn={() => handleOpenStockIn(item)}
+                    onOpenStockOut={() => handleOpenStockOut(item)}
+                    onOpenAdjust={() => handleOpenAdjustStock(item)}
+                    onOpenEdit={() => handleOpenEditItem(item)}
+                    onOpenHistory={() => handleOpenHistory(item)}
+                    onOpenDetails={() => handleOpenDetails(item)}
+                    onArchive={() => handleArchiveSingleItem(item)}
+                    onRestore={() => handleRestoreItem(item)}
+                    onJumpLocation={() => handleJumpToItemLocation(item)}
+                    canManage={canManage}
+                    canDelete={canDelete}
+                  />
+                ))}
+              </div>
+              <Pagination
+                currentPage={paginatedSearchResults.meta.page}
+                totalItems={searchResults.length}
+                pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                onPageChange={setSearchResultsPage}
+                itemLabel="part"
+                itemsLabel="parts"
+                hideNavigationOnSinglePage
+              />
             </div>
           )}
         </div>
@@ -1864,80 +1959,91 @@ export default function Inventory() {
                   </Button>
                 </Card>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-                  {brandList.map(b => (
-                    <Card
-                      key={b.brand}
-                      onClick={() => handleSelectBrand(b.brand)}
-                      className="rounded-3xl border-slate-200/80 bg-white shadow-xs hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
-                    >
-                      <CardContent className="p-5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="h-12 w-12 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 group-hover:scale-110 transition-transform">
-                            <Folder className="h-6 w-6 fill-amber-400 text-amber-500" />
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                    {paginatedBrands.data.map(b => (
+                      <Card
+                        key={b.brand}
+                        onClick={() => handleSelectBrand(b.brand)}
+                        className="rounded-3xl border-slate-200/80 bg-white shadow-xs hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
+                      >
+                        <CardContent className="p-5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="h-12 w-12 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 group-hover:scale-110 transition-transform">
+                              <Folder className="h-6 w-6 fill-amber-400 text-amber-500" />
+                            </div>
+                            {b.hasLowStock && (
+                              <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px] flex items-center gap-1">
+                                <AlertTriangle className="h-3 w-3" /> Low Stock
+                              </Badge>
+                            )}
                           </div>
-                          {b.hasLowStock && (
-                            <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px] flex items-center gap-1">
-                              <AlertTriangle className="h-3 w-3" /> Low Stock
-                            </Badge>
-                          )}
-                        </div>
 
-                        <div className="mt-4">
-                          <h4 className="font-extrabold text-slate-900 text-base group-hover:text-black transition-colors">{b.brand}</h4>
-                          <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
-                            <span>{b.modelCount} Model{b.modelCount === 1 ? '' : 's'}</span>
-                            <span>•</span>
-                            <span>{b.itemCount} Part{b.itemCount === 1 ? '' : 's'}</span>
+                          <div className="mt-4">
+                            <h4 className="font-extrabold text-slate-900 text-base group-hover:text-black transition-colors">{b.brand}</h4>
+                            <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
+                              <span>{b.modelCount} Model{b.modelCount === 1 ? '' : 's'}</span>
+                              <span>•</span>
+                              <span>{b.itemCount} Part{b.itemCount === 1 ? '' : 's'}</span>
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                          <span className="text-slate-400 font-semibold">Physical Units</span>
-                          <span className="font-black text-slate-900">{b.totalUnits} pcs</span>
-                        </div>
-                      </CardContent>
+                          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                            <span className="text-slate-400 font-semibold">Physical Units</span>
+                            <span className="font-black text-slate-900">{b.totalUnits} pcs</span>
+                          </div>
+                        </CardContent>
 
-                      {canManage && (
-                        <div className="px-5 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-                          {stockFilter === 'ARCHIVED' ? (
-                            <Button
-                              size="xs"
-                              variant="outline"
-                              onClick={() => handleOpenRestoreFolder('brand', b.brand, b.brand, null, null, b.itemCount)}
-                              className="rounded-xl border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs flex items-center gap-1.5"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              Restore Folder
-                            </Button>
-                          ) : (
-                            <>
+                        {canManage && (
+                          <div className="px-5 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
+                            {stockFilter === 'ARCHIVED' ? (
                               <Button
-                                size="icon-xs"
-                                variant="ghost"
-                                onClick={() => handleOpenRenameFolder('brand', b.brand)}
-                                className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
-                                title="Rename Brand"
+                                size="xs"
+                                variant="outline"
+                                onClick={() => handleOpenRestoreFolder('brand', b.brand, b.brand, null, null, b.itemCount)}
+                                className="rounded-xl border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs flex items-center gap-1.5"
                               >
-                                <Edit3 className="h-3.5 w-3.5" />
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Restore Folder
                               </Button>
-                              {canDelete && (
+                            ) : (
+                              <>
                                 <Button
                                   size="icon-xs"
                                   variant="ghost"
-                                  onClick={() => handleOpenDeleteFolder('brand', b.brand)}
-                                  className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
-                                  title="Delete Brand Folder"
+                                  onClick={() => handleOpenRenameFolder('brand', b.brand)}
+                                  className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
+                                  title="Rename Brand"
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Edit3 className="h-3.5 w-3.5" />
                                 </Button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </Card>
-                  ))}
+                                {canDelete && (
+                                  <Button
+                                    size="icon-xs"
+                                    variant="ghost"
+                                    onClick={() => handleOpenDeleteFolder('brand', b.brand)}
+                                    className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                    title="Delete Brand Folder"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </Card>
+                    ))}
+                  </div>
+                  <Pagination
+                    currentPage={paginatedBrands.meta.page}
+                    totalItems={brandList.length}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={setBrandsPage}
+                    itemLabel="brand"
+                    itemsLabel="brands"
+                    hideNavigationOnSinglePage
+                  />
                 </div>
               )}
             </div>
@@ -1974,80 +2080,91 @@ export default function Inventory() {
                   </Button>
                 </Card>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-                  {modelList.map(m => (
-                    <Card
-                      key={m.model}
-                      onClick={() => handleSelectModel(m.model)}
-                      className="rounded-3xl border-slate-200/80 bg-white shadow-xs hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
-                    >
-                      <CardContent className="p-5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="h-12 w-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 group-hover:scale-110 transition-transform">
-                            <Smartphone className="h-6 w-6" />
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                    {paginatedModels.data.map(m => (
+                      <Card
+                        key={m.model}
+                        onClick={() => handleSelectModel(m.model)}
+                        className="rounded-3xl border-slate-200/80 bg-white shadow-xs hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
+                      >
+                        <CardContent className="p-5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="h-12 w-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 group-hover:scale-110 transition-transform">
+                              <Smartphone className="h-6 w-6" />
+                            </div>
+                            {m.hasLowStock && (
+                              <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px] flex items-center gap-1">
+                                <AlertTriangle className="h-3 w-3" /> Low Stock
+                              </Badge>
+                            )}
                           </div>
-                          {m.hasLowStock && (
-                            <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px] flex items-center gap-1">
-                              <AlertTriangle className="h-3 w-3" /> Low Stock
-                            </Badge>
-                          )}
-                        </div>
 
-                        <div className="mt-4">
-                          <h4 className="font-extrabold text-slate-900 text-base group-hover:text-black transition-colors">{m.model}</h4>
-                          <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
-                            <span>{m.categoryCount} Categories</span>
-                            <span>•</span>
-                            <span>{m.itemCount} Parts</span>
+                          <div className="mt-4">
+                            <h4 className="font-extrabold text-slate-900 text-base group-hover:text-black transition-colors">{m.model}</h4>
+                            <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
+                              <span>{m.categoryCount} Categories</span>
+                              <span>•</span>
+                              <span>{m.itemCount} Parts</span>
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                          <span className="text-slate-400 font-semibold">Available Units</span>
-                          <span className="font-black text-slate-900">{m.totalUnits} pcs</span>
-                        </div>
-                      </CardContent>
+                          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                            <span className="text-slate-400 font-semibold">Available Units</span>
+                            <span className="font-black text-slate-900">{m.totalUnits} pcs</span>
+                          </div>
+                        </CardContent>
 
-                      {canManage && (
-                        <div className="px-5 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-                          {stockFilter === 'ARCHIVED' ? (
-                            <Button
-                              size="xs"
-                              variant="outline"
-                              onClick={() => handleOpenRestoreFolder('model', m.model, navPath.brand || '', m.model, null, m.itemCount)}
-                              className="rounded-xl border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs flex items-center gap-1.5"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              Restore Folder
-                            </Button>
-                          ) : (
-                            <>
+                        {canManage && (
+                          <div className="px-5 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
+                            {stockFilter === 'ARCHIVED' ? (
                               <Button
-                                size="icon-xs"
-                                variant="ghost"
-                                onClick={() => handleOpenRenameFolder('model', m.model)}
-                                className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
-                                title="Rename Model"
+                                size="xs"
+                                variant="outline"
+                                onClick={() => handleOpenRestoreFolder('model', m.model, navPath.brand || '', m.model, null, m.itemCount)}
+                                className="rounded-xl border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs flex items-center gap-1.5"
                               >
-                                <Edit3 className="h-3.5 w-3.5" />
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Restore Folder
                               </Button>
-                              {canDelete && (
+                            ) : (
+                              <>
                                 <Button
                                   size="icon-xs"
                                   variant="ghost"
-                                  onClick={() => handleOpenDeleteFolder('model', m.model)}
-                                  className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
-                                  title="Delete Model Folder"
+                                  onClick={() => handleOpenRenameFolder('model', m.model)}
+                                  className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
+                                  title="Rename Model"
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Edit3 className="h-3.5 w-3.5" />
                                 </Button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </Card>
-                  ))}
+                                {canDelete && (
+                                  <Button
+                                    size="icon-xs"
+                                    variant="ghost"
+                                    onClick={() => handleOpenDeleteFolder('model', m.model)}
+                                    className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                    title="Delete Model Folder"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </Card>
+                    ))}
+                  </div>
+                  <Pagination
+                    currentPage={paginatedModels.meta.page}
+                    totalItems={modelList.length}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={setModelsPage}
+                    itemLabel="model"
+                    itemsLabel="models"
+                    hideNavigationOnSinglePage
+                  />
                 </div>
               )}
             </div>
@@ -2089,78 +2206,89 @@ export default function Inventory() {
                   </div>
                 </Card>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-                  {categoryList.map(c => (
-                    <Card
-                      key={c.category}
-                      onClick={() => handleSelectCategory(c.category)}
-                      className="rounded-3xl border-slate-200/80 bg-white shadow-xs hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
-                    >
-                      <CardContent className="p-5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="h-12 w-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 group-hover:scale-110 transition-transform">
-                            <Layers className="h-6 w-6" />
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                    {paginatedCategories.data.map(c => (
+                      <Card
+                        key={c.category}
+                        onClick={() => handleSelectCategory(c.category)}
+                        className="rounded-3xl border-slate-200/80 bg-white shadow-xs hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
+                      >
+                        <CardContent className="p-5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="h-12 w-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 group-hover:scale-110 transition-transform">
+                              <Layers className="h-6 w-6" />
+                            </div>
+                            {c.hasLowStock && (
+                              <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px] flex items-center gap-1">
+                                <AlertTriangle className="h-3 w-3" /> Low Stock
+                              </Badge>
+                            )}
                           </div>
-                          {c.hasLowStock && (
-                            <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px] flex items-center gap-1">
-                              <AlertTriangle className="h-3 w-3" /> Low Stock
-                            </Badge>
-                          )}
-                        </div>
 
-                        <div className="mt-4">
-                          <h4 className="font-extrabold text-slate-900 text-base group-hover:text-black transition-colors">{c.category}</h4>
-                          <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
-                            <span>{c.itemCount} Item{c.itemCount === 1 ? '' : 's'}</span>
+                          <div className="mt-4">
+                            <h4 className="font-extrabold text-slate-900 text-base group-hover:text-black transition-colors">{c.category}</h4>
+                            <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
+                              <span>{c.itemCount} Item{c.itemCount === 1 ? '' : 's'}</span>
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                          <span className="text-slate-400 font-semibold">Current Stock</span>
-                          <span className="font-black text-slate-900">{c.totalUnits} pcs</span>
-                        </div>
-                      </CardContent>
+                          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                            <span className="text-slate-400 font-semibold">Current Stock</span>
+                            <span className="font-black text-slate-900">{c.totalUnits} pcs</span>
+                          </div>
+                        </CardContent>
 
-                      {canManage && (
-                        <div className="px-5 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-                          {stockFilter === 'ARCHIVED' ? (
-                            <Button
-                              size="xs"
-                              variant="outline"
-                              onClick={() => handleOpenRestoreFolder('category', c.category, navPath.brand || '', navPath.model, c.category, c.itemCount)}
-                              className="rounded-xl border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs flex items-center gap-1.5"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              Restore Folder
-                            </Button>
-                          ) : (
-                            <>
+                        {canManage && (
+                          <div className="px-5 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
+                            {stockFilter === 'ARCHIVED' ? (
                               <Button
-                                size="icon-xs"
-                                variant="ghost"
-                                onClick={() => handleOpenRenameFolder('category', c.category)}
-                                className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
-                                title="Rename Category"
+                                size="xs"
+                                variant="outline"
+                                onClick={() => handleOpenRestoreFolder('category', c.category, navPath.brand || '', navPath.model, c.category, c.itemCount)}
+                                className="rounded-xl border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs flex items-center gap-1.5"
                               >
-                                <Edit3 className="h-3.5 w-3.5" />
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Restore Folder
                               </Button>
-                              {canDelete && (
+                            ) : (
+                              <>
                                 <Button
                                   size="icon-xs"
                                   variant="ghost"
-                                  onClick={() => handleOpenDeleteFolder('category', c.category)}
-                                  className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
-                                  title="Delete Category Folder"
+                                  onClick={() => handleOpenRenameFolder('category', c.category)}
+                                  className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
+                                  title="Rename Category"
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Edit3 className="h-3.5 w-3.5" />
                                 </Button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </Card>
-                  ))}
+                                {canDelete && (
+                                  <Button
+                                    size="icon-xs"
+                                    variant="ghost"
+                                    onClick={() => handleOpenDeleteFolder('category', c.category)}
+                                    className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                    title="Delete Category Folder"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </Card>
+                    ))}
+                  </div>
+                  <Pagination
+                    currentPage={paginatedCategories.meta.page}
+                    totalItems={categoryList.length}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={setCategoriesPage}
+                    itemLabel="category"
+                    itemsLabel="categories"
+                    hideNavigationOnSinglePage
+                  />
                 </div>
               )}
             </div>
@@ -2215,7 +2343,7 @@ export default function Inventory() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {currentFolderItems.map(item => {
+                        {paginatedFolderItems.data.map(item => {
                           const isLow = item.currentStock > 0 && item.currentStock <= item.minStockLevel;
                           const isOut = item.currentStock <= 0;
                           const isSelected = selectedIds.includes(item.id);
@@ -2365,7 +2493,7 @@ export default function Inventory() {
               ) : (
                 /* Grid View */
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  {currentFolderItems.map(item => (
+                  {paginatedFolderItems.data.map(item => (
                     <ItemCard
                       key={item.id}
                       item={item}
@@ -2384,6 +2512,18 @@ export default function Inventory() {
                     />
                   ))}
                 </div>
+              )}
+
+              {currentFolderItems.length > 0 && (
+                <Pagination
+                  currentPage={paginatedFolderItems.meta.page}
+                  totalItems={currentFolderItems.length}
+                  pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                  onPageChange={setItemsPage}
+                  itemLabel="part"
+                  itemsLabel="parts"
+                  hideNavigationOnSinglePage
+                />
               )}
             </div>
           )}
@@ -3266,46 +3406,58 @@ export default function Inventory() {
             {itemHistory.length === 0 ? (
               <div className="text-center py-8 text-slate-400 text-xs">No stock movement logs recorded yet.</div>
             ) : (
-              <div className="space-y-2">
-                {itemHistory.map((tx, idx) => (
-                  <div key={tx.id || idx} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-3">
-                      <div className={cn(
-                        "h-9 w-9 rounded-xl flex items-center justify-center font-bold text-sm shrink-0",
-                        tx.type === 'STOCK_IN' ? "bg-emerald-100 text-emerald-700" :
-                        tx.type === 'STOCK_OUT' ? "bg-indigo-100 text-indigo-700" :
-                        "bg-amber-100 text-amber-700"
-                      )}>
-                        {tx.type === 'STOCK_IN' ? '+' : '-'}
-                      </div>
-                      <div>
-                        <span className="font-bold text-slate-900 block">{tx.reason || tx.type}</span>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                          <span>By: {tx.performedByName || 'Staff'}</span>
-                          {tx.repairNumber && (
-                            <span className="bg-indigo-50 text-indigo-700 font-mono px-1.5 py-0.5 rounded font-bold">
-                              Repair #{tx.repairNumber}
-                            </span>
-                          )}
-                          <span>• {format(new Date(tx.createdAt), 'MMM dd, yyyy HH:mm')}</span>
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  {paginatedItemHistory.data.map((tx, idx) => (
+                    <div key={tx.id || idx} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-3">
+                        <div className={cn(
+                          "h-9 w-9 rounded-xl flex items-center justify-center font-bold text-sm shrink-0",
+                          tx.type === 'STOCK_IN' ? "bg-emerald-100 text-emerald-700" :
+                          tx.type === 'STOCK_OUT' ? "bg-indigo-100 text-indigo-700" :
+                          "bg-amber-100 text-amber-700"
+                        )}>
+                          {tx.type === 'STOCK_IN' ? '+' : '-'}
+                        </div>
+                        <div>
+                          <span className="font-bold text-slate-900 block">{tx.reason || tx.type}</span>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                            <span>By: {tx.performedByName || 'Staff'}</span>
+                            {tx.repairNumber && (
+                              <span className="bg-indigo-50 text-indigo-700 font-mono px-1.5 py-0.5 rounded font-bold">
+                                Repair #{tx.repairNumber}
+                              </span>
+                            )}
+                            <span>• {format(new Date(tx.createdAt), 'MMM dd, yyyy HH:mm')}</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="text-right">
-                      <span className={cn(
-                        "font-black text-sm block",
-                        tx.type === 'STOCK_IN' ? "text-emerald-600" :
-                        tx.type === 'STOCK_OUT' ? "text-indigo-600" : "text-amber-600"
-                      )}>
-                        {tx.type === 'STOCK_IN' ? '+' : '-'}{tx.quantity} {selectedItem?.unit || 'pcs'}
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {tx.previousStock} &rarr; {tx.newStock}
-                      </span>
+                      <div className="text-right">
+                        <span className={cn(
+                          "font-black text-sm block",
+                          tx.type === 'STOCK_IN' ? "text-emerald-600" :
+                          tx.type === 'STOCK_OUT' ? "text-indigo-600" : "text-amber-600"
+                        )}>
+                          {tx.type === 'STOCK_IN' ? '+' : '-'}{tx.quantity} {selectedItem?.unit || 'pcs'}
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {tx.previousStock} &rarr; {tx.newStock}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+                <Pagination
+                  compact
+                  currentPage={paginatedItemHistory.meta.page}
+                  totalItems={itemHistory.length}
+                  pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                  onPageChange={setHistoryPage}
+                  itemLabel="log"
+                  itemsLabel="logs"
+                  hideNavigationOnSinglePage
+                />
               </div>
             )}
           </div>

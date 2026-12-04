@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   UserCog,
@@ -126,9 +126,12 @@ export default function TechnicianManager() {
   const [selectedRepairForAssign, setSelectedRepairForAssign] = useState<RepairItem | null>(null);
   const [selectedRepairForPriority, setSelectedRepairForPriority] = useState<RepairItem | null>(null);
 
+  const fetchSeqRef = useRef(0);
+
   // Fetch Data Function
   const fetchData = useCallback(async (silent = false) => {
     if (!isAuthorized) return;
+    const reqSeq = ++fetchSeqRef.current;
     try {
       if (!silent) {
         setLoading(true);
@@ -146,11 +149,13 @@ export default function TechnicianManager() {
           console.error('Failed to load transfers:', err);
           return { transfers: [] };
         }),
-        api.get('/technician-manager/repairs').catch((err) => {
+        api.get('/technician-manager/repairs?limit=1000').catch((err) => {
           console.error('Failed to load repairs:', err);
           return { repairs: [] };
         })
       ]);
+
+      if (reqSeq !== fetchSeqRef.current) return;
 
       if (overviewRes) {
         setSummary(overviewRes.summary || null);
@@ -160,11 +165,14 @@ export default function TechnicianManager() {
       setTransfers(transfersRes?.transfers || []);
       setRepairs(repairsRes?.repairs || []);
     } catch (err: any) {
+      if (reqSeq !== fetchSeqRef.current) return;
       console.error('TechnicianManager fetchData error:', err);
       setError(err?.message || 'Failed to load technician management data.');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (reqSeq === fetchSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [isAuthorized]);
 

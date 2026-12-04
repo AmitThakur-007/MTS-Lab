@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Activity,
   UserCheck,
@@ -27,6 +27,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { TechnicianPerformance } from './types';
 import { STATUS_STYLES, getPriorityMeta, DEVICE_CATEGORIES, DeviceCategory } from '@/pages/technician/types';
 import { formatTimeAgo } from '@/lib/timeUtils';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 interface TechnicianWorkloadTabProps {
   technicians: TechnicianPerformance[];
@@ -48,12 +50,31 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
   const [selectedTechId, setSelectedTechId] = useState<string>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<DeviceCategory>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
+  const [techPage, setTechPage] = useState(1);
+  const [benchPages, setBenchPages] = useState<Record<string, number>>({});
 
   // Filter technicians
   const displayedTechnicians = useMemo(() => {
     if (selectedTechId === 'ALL') return technicians;
     return technicians.filter(t => t.id === selectedTechId);
   }, [technicians, selectedTechId]);
+
+  useEffect(() => {
+    setTechPage(1);
+  }, [selectedTechId, selectedCategory, selectedStatus]);
+
+  useEffect(() => {
+    setTechPage((prev) => clampPage(prev, displayedTechnicians.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [displayedTechnicians.length]);
+
+  useEffect(() => {
+    setBenchPages({});
+  }, [selectedCategory]);
+
+  const { data: paginatedTechnicians } = useMemo(
+    () => paginateArray(displayedTechnicians, techPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [displayedTechnicians, techPage]
+  );
 
   // Overall capacity aggregates
   const capacityStats = useMemo(() => {
@@ -231,7 +252,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
           3. COMPARATIVE TECHNICIAN CARDS & QUEUES
          ==================================================================== */}
       <div className={`grid grid-cols-1 ${containerWidth >= 1200 ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2'} gap-4 sm:gap-5 min-w-0`}>
-        {displayedTechnicians.map((tech) => {
+        {paginatedTechnicians.map((tech) => {
           // Filter repair queue by category if selected
           const filteredActiveRepairs = tech.activeRepairs.filter(r => {
             if (selectedCategory !== 'ALL' && r.category !== selectedCategory) {
@@ -239,6 +260,12 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
             }
             return true;
           });
+          const currentBenchPage = clampPage(benchPages[tech.id] || 1, filteredActiveRepairs.length, DEFAULT_DASHBOARD_PAGE_SIZE);
+          const { data: paginatedBenchRepairs } = paginateArray(
+            filteredActiveRepairs,
+            currentBenchPage,
+            DEFAULT_DASHBOARD_PAGE_SIZE
+          );
 
           return (
             <div
@@ -336,7 +363,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                     <p className="text-xs font-semibold">No active jobs in this view</p>
                   </div>
                 ) : (
-                  filteredActiveRepairs.map((repair) => {
+                  paginatedBenchRepairs.map((repair) => {
                     const priorityMeta = getPriorityMeta(repair);
                     const statusMeta = STATUS_STYLES[repair.status] || { label: repair.status, badge: 'bg-slate-100 text-slate-700' };
 
@@ -398,10 +425,32 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                   })
                 )}
               </div>
+
+              <Pagination
+                compact
+                hideNavigationOnSinglePage
+                currentPage={currentBenchPage}
+                totalItems={filteredActiveRepairs.length}
+                pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                onPageChange={(nextPage) => setBenchPages((prev) => ({ ...prev, [tech.id]: nextPage }))}
+                itemLabel="job"
+                itemsLabel="jobs"
+                className="rounded-none border-x-0 border-b-0 bg-slate-50/70 dark:bg-slate-900/80"
+              />
             </div>
           );
         })}
       </div>
+
+      <Pagination
+        currentPage={techPage}
+        totalItems={displayedTechnicians.length}
+        pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+        onPageChange={setTechPage}
+        itemLabel="technician bench"
+        itemsLabel="technician benches"
+        hideNavigationOnSinglePage
+      />
     </div>
   );
 };

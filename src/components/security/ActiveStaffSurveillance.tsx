@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Users, 
   Radio, 
@@ -28,6 +28,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDistanceToNow, format } from 'date-fns';
+import Pagination from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 
 interface StaffUser {
   id: string;
@@ -65,6 +67,7 @@ export default function ActiveStaffSurveillance({
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ONLINE' | 'IDLE' | 'OFFLINE'>('ALL');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
+  const [staffPage, setStaffPage] = useState(1);
 
   const filteredStaff = staff.filter((u) => {
     const matchesSearch = 
@@ -78,6 +81,16 @@ export default function ActiveStaffSurveillance({
 
     return matchesSearch && matchesStatus && matchesRole;
   });
+
+  useEffect(() => {
+    setStaffPage(1);
+  }, [searchTerm, statusFilter, roleFilter]);
+
+  useEffect(() => {
+    setStaffPage((prev) => clampPage(prev, filteredStaff.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredStaff.length]);
+
+  const paginatedStaff = paginateArray(filteredStaff, staffPage, DEFAULT_DASHBOARD_PAGE_SIZE).data;
 
   const getRoleBadge = (role: string) => {
     switch (role) {
@@ -242,7 +255,7 @@ export default function ActiveStaffSurveillance({
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredStaff.map((user) => {
+                paginatedStaff.map((user) => {
                   return (
                     <TableRow key={user.id} id={`staff-row-${user.id}`} className="hover:bg-slate-50/60">
                       <TableCell>
@@ -367,6 +380,19 @@ export default function ActiveStaffSurveillance({
               )}
             </TableBody>
           </Table>
+
+        {!loading && filteredStaff.length > 0 && (
+          <Pagination
+            currentPage={staffPage}
+            totalItems={filteredStaff.length}
+            pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+            onPageChange={(p) => setStaffPage(clampPage(p, filteredStaff.length, DEFAULT_DASHBOARD_PAGE_SIZE))}
+            itemLabel="staff member"
+            itemsLabel="staff members"
+            hideNavigationOnSinglePage
+            className="rounded-none border-x-0 border-b-0 border-t border-slate-100"
+          />
+        )}
       </CardContent>
     </Card>
   );

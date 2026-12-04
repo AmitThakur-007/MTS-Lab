@@ -130,63 +130,84 @@ router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'REC
       notificationFilter = 'ALL',
     } = req.query;
 
-    const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
+    let pageNum = Math.max(1, parseInt(page as string, 10) || 1);
     const limitNum = Math.min(Math.max(1, parseInt(limit as string, 10) || 25), 200);
     const offset = (pageNum - 1) * limitNum;
 
-    let query = supabaseAdmin.from('Customer').select('*, repairs:Repair(count)', { count: 'exact' });
+    const buildCustomerQuery = () => {
+      let query = supabaseAdmin.from('Customer').select('*, repairs:Repair(count)', { count: 'exact' });
 
-    // Status filter
-    if (status === 'ACTIVE') {
-      query = query.eq('archived', false);
-    } else if (status === 'ARCHIVED') {
-      query = query.eq('archived', true);
-    } // 'ALL' leaves archived unconstrained
+      // Status filter
+      if (status === 'ACTIVE') {
+        query = query.eq('archived', false);
+      } else if (status === 'ARCHIVED') {
+        query = query.eq('archived', true);
+      } // 'ALL' leaves archived unconstrained
 
-    // District filter
-    if (district && district !== 'ALL') {
-      query = query.eq('district', String(district));
-    }
-
-    // Time-based filters
-    const now = new Date();
-    if (filter === 'TODAY') {
-      const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)).toISOString();
-      query = query.gte('createdAt', startOfToday);
-    } else if (filter === 'THIS_WEEK') {
-      const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      query = query.gte('createdAt', oneWeekAgo);
-    } else if (filter === 'THIS_MONTH') {
-      const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0)).toISOString();
-      query = query.gte('createdAt', startOfMonth);
-    }
-
-    // Search query: supports Name, Phone (normalized or raw), Customer ID, Email
-    if (search) {
-      const s = String(search).trim();
-      const cleanedPhone = cleanNepalPhone(s);
-      
-      if (cleanedPhone && cleanedPhone.length >= 3 && cleanedPhone !== s) {
-        query = query.or(
-          `name.ilike.%${s}%,phone.ilike.%${s}%,phone.ilike.%${cleanedPhone}%,customerId.ilike.%${s}%,email.ilike.%${s}%`
-        );
-      } else {
-        query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,customerId.ilike.%${s}%,email.ilike.%${s}%`);
+      // District filter
+      if (district && district !== 'ALL') {
+        query = query.eq('district', String(district));
       }
-    }
 
-    // Determine ordering
-    const validSortFields = ['createdAt', 'updatedAt', 'name', 'phone', 'customerId'];
-    const chosenSort = validSortFields.includes(String(sortBy)) ? String(sortBy) : 'createdAt';
-    const isAscending = String(sortOrder).toLowerCase() === 'asc';
+      // Time-based filters
+      const now = new Date();
+      if (filter === 'TODAY') {
+        const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)).toISOString();
+        query = query.gte('createdAt', startOfToday);
+      } else if (filter === 'THIS_WEEK') {
+        const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+        query = query.gte('createdAt', oneWeekAgo);
+      } else if (filter === 'THIS_MONTH') {
+        const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0)).toISOString();
+        query = query.gte('createdAt', startOfMonth);
+      }
 
-    query = query.order(chosenSort, { ascending: isAscending }).range(offset, offset + limitNum - 1);
+      // Search query: supports Name, Phone (normalized or raw), Customer ID, Email
+      if (search) {
+        const s = String(search).trim();
+        const cleanedPhone = cleanNepalPhone(s);
 
-    const { data: customers, count, error } = await query;
+        if (cleanedPhone && cleanedPhone.length >= 3 && cleanedPhone !== s) {
+          query = query.or(
+            `name.ilike.%${s}%,phone.ilike.%${s}%,phone.ilike.%${cleanedPhone}%,customerId.ilike.%${s}%,email.ilike.%${s}%`
+          );
+        } else {
+          query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,customerId.ilike.%${s}%,email.ilike.%${s}%`);
+        }
+      }
+
+      // Determine ordering
+      const validSortFields = ['createdAt', 'updatedAt', 'name', 'phone', 'customerId'];
+      const chosenSort = validSortFields.includes(String(sortBy)) ? String(sortBy) : 'createdAt';
+      const isAscending = String(sortOrder).toLowerCase() === 'asc';
+
+      return {
+        query: query
+          .order(chosenSort, { ascending: isAscending })
+          .order('id', { ascending: isAscending }),
+        isAscending,
+      };
+    };
+
+    const initial = buildCustomerQuery();
+    const isAscending = initial.isAscending;
+    let { data: customers, count, error } = await initial.query.range(offset, offset + limitNum - 1);
 
     if (error) {
       console.error('[CUSTOMERS GET ERROR]', error);
       return res.status(500).json({ error: 'Failed to fetch customers.' });
+    }
+
+    const totalCount = typeof count === 'number' ? count : 0;
+    if (totalCount > 0 && offset >= totalCount) {
+      pageNum = Math.max(1, Math.ceil(totalCount / limitNum));
+      const safeOffset = (pageNum - 1) * limitNum;
+      const clampedRes = await buildCustomerQuery().query.range(safeOffset, safeOffset + limitNum - 1);
+      if (clampedRes.error) {
+        console.error('[CUSTOMERS GET CLAMPED ERROR]', clampedRes.error);
+        return res.status(500).json({ error: 'Failed to fetch customers.' });
+      }
+      customers = clampedRes.data || [];
     }
 
     // Load customer notification summaries from authoritative SMS storage
@@ -262,7 +283,8 @@ router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'REC
     // In-memory sort if requested by totalRepairs
     if (sortBy === 'totalRepairs') {
       formatted.sort((a: any, b: any) => {
-        return isAscending ? (a.totalRepairs - b.totalRepairs) : (b.totalRepairs - a.totalRepairs);
+        const diff = isAscending ? (a.totalRepairs - b.totalRepairs) : (b.totalRepairs - a.totalRepairs);
+        return diff !== 0 ? diff : String(a.id).localeCompare(String(b.id));
       });
     }
 
@@ -382,28 +404,32 @@ router.get('/:id/repairs', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MAN
     const { id } = req.params;
     const { page, limit, status, dateFrom, dateTo } = req.query;
 
-    const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
+    let pageNum = Math.max(1, parseInt(page as string, 10) || 1);
     const limitNum = Math.min(Math.max(1, parseInt((limit as string) || '40', 10)), 500);
     const offset = (pageNum - 1) * limitNum;
 
-    let query = supabaseAdmin
-      .from('Repair')
-      .select('*, technician:User!Repair_technicianId_fkey(id, name, role)', { count: 'exact' })
-      .eq('customerId', id);
+    const buildCustomerRepairsQuery = () => {
+      let query = supabaseAdmin
+        .from('Repair')
+        .select('*, technician:User!Repair_technicianId_fkey(id, name, role)', { count: 'exact' })
+        .eq('customerId', id);
 
-    if (status && status !== 'ALL') {
-      query = query.eq('status', String(status));
-    }
-    if (dateFrom) {
-      query = query.gte('createdAt', `${dateFrom}T00:00:00.000Z`);
-    }
-    if (dateTo) {
-      query = query.lte('createdAt', `${dateTo}T23:59:59.999Z`);
-    }
+      if (status && status !== 'ALL') {
+        query = query.eq('status', String(status));
+      }
+      if (dateFrom) {
+        query = query.gte('createdAt', `${dateFrom}T00:00:00.000Z`);
+      }
+      if (dateTo) {
+        query = query.lte('createdAt', `${dateTo}T23:59:59.999Z`);
+      }
 
-    query = query.order('createdAt', { ascending: false }).range(offset, offset + limitNum - 1);
+      return query
+        .order('createdAt', { ascending: false })
+        .order('id', { ascending: false });
+    };
 
-    const { data: repairs, count, error } = await query;
+    let { data: repairs, count, error } = await buildCustomerRepairsQuery().range(offset, offset + limitNum - 1);
 
     if (error) {
       console.error('[CUSTOMER REPAIRS ERROR]', error);
@@ -412,6 +438,16 @@ router.get('/:id/repairs', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MAN
 
     const totalCount = typeof count === 'number' ? count : (Array.isArray(repairs) ? (repairs as any[]).length : 0);
     const totalPages = Math.max(1, Math.ceil(totalCount / limitNum));
+    if (totalCount > 0 && offset >= totalCount) {
+      pageNum = totalPages;
+      const safeOffset = (pageNum - 1) * limitNum;
+      const clampedRes = await buildCustomerRepairsQuery().range(safeOffset, safeOffset + limitNum - 1);
+      if (clampedRes.error) {
+        console.error('[CUSTOMER REPAIRS CLAMPED ERROR]', clampedRes.error);
+        return res.status(500).json({ error: 'Failed to fetch customer repair records.' });
+      }
+      repairs = clampedRes.data || [];
+    }
 
     return res.json({
       repairs: repairs || [],

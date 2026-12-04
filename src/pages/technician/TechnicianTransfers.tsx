@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRightLeft,
@@ -49,6 +49,8 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import TechnicianHeader from './TechnicianHeader';
 import { TechnicianTransfersSkeleton } from './TechnicianSkeletons';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export type TransferTab = 'INCOMING' | 'OUTGOING' | 'HISTORY';
 
@@ -59,6 +61,12 @@ export default function TechnicianTransfers() {
   const [activeTab, setActiveTab] = useState<TransferTab>('INCOMING');
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [tabPages, setTabPages] = useState<Record<TransferTab, number>>({
+    INCOMING: 1,
+    OUTGOING: 1,
+    HISTORY: 1,
+  });
+  const fetchSeqRef = useRef(0);
 
   // Transfer data
   const [incomingTransfers, setIncomingTransfers] = useState<any[]>([]);
@@ -85,6 +93,7 @@ export default function TechnicianTransfers() {
   // Fetch Transfers
   const fetchTransferData = useCallback(async (isBackground = false) => {
     if (!user?.id) return;
+    const reqSeq = ++fetchSeqRef.current;
     try {
       if (!isBackground) setLoading(true);
 
@@ -93,6 +102,8 @@ export default function TechnicianTransfers() {
         api.get('/repairs', { params: { assignedToMe: 'true' } }),
         api.get('/users/staff'),
       ]);
+
+      if (reqSeq !== fetchSeqRef.current) return;
 
       if (myRequestsRes.status === 'fulfilled' && myRequestsRes.value) {
         const data = myRequestsRes.value;
@@ -131,9 +142,10 @@ export default function TechnicianTransfers() {
         );
       }
     } catch (err: any) {
+      if (reqSeq !== fetchSeqRef.current) return;
       console.error('[FETCH TRANSFERS ERROR]', err);
     } finally {
-      if (!isBackground) setLoading(false);
+      if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
     }
   }, [user?.id]);
 
@@ -215,6 +227,23 @@ export default function TechnicianTransfers() {
       return num.includes(q) || reason.includes(q) || sender.includes(q) || receiver.includes(q) || status.includes(q);
     });
   }, [activeTab, incomingTransfers, outgoingTransfers, historyTransfers, searchQuery]);
+
+  useEffect(() => {
+    setTabPages({ INCOMING: 1, OUTGOING: 1, HISTORY: 1 });
+  }, [searchQuery]);
+
+  useEffect(() => {
+    setTabPages((prev) => ({
+      ...prev,
+      [activeTab]: clampPage(prev[activeTab] || 1, filteredItems.length, DEFAULT_DASHBOARD_PAGE_SIZE),
+    }));
+  }, [activeTab, filteredItems.length]);
+
+  const currentTabPage = clampPage(tabPages[activeTab] || 1, filteredItems.length, DEFAULT_DASHBOARD_PAGE_SIZE);
+  const { data: paginatedItems } = useMemo(
+    () => paginateArray(filteredItems, currentTabPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredItems, currentTabPage]
+  );
 
   if (loading && incomingTransfers.length === 0 && outgoingTransfers.length === 0 && historyTransfers.length === 0) {
     return <TechnicianTransfersSkeleton />;
@@ -443,8 +472,9 @@ export default function TechnicianTransfers() {
           )}
         </div>
       ) : (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredItems.map((transfer) => {
+          {paginatedItems.map((transfer) => {
             const isPending = transfer.status === 'PENDING';
             const isIncoming = activeTab === 'INCOMING' || (activeTab === 'HISTORY' && transfer.targetTechnicianId === user?.id);
 
@@ -557,6 +587,17 @@ export default function TechnicianTransfers() {
               </Card>
             );
           })}
+        </div>
+
+        <Pagination
+          currentPage={currentTabPage}
+          totalItems={filteredItems.length}
+          pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+          onPageChange={(nextPage) => setTabPages((prev) => ({ ...prev, [activeTab]: nextPage }))}
+          itemLabel="transfer"
+          itemsLabel="transfers"
+          hideNavigationOnSinglePage
+        />
         </div>
       )}
 

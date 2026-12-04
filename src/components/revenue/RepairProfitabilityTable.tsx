@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -7,8 +7,6 @@ import {
   Download,
   CreditCard,
   ExternalLink,
-  ChevronLeft,
-  ChevronRight,
   RefreshCw,
   Clock,
   CheckCircle,
@@ -33,6 +31,8 @@ import { formatNPR } from '@/lib/format';
 import { exportToCSV, generateRepairProfitabilityReport } from '@/services/reportService';
 import { RecordPaymentModal } from './RecordPaymentModal';
 import { toast } from 'sonner';
+import { Pagination } from '@/components/common/Pagination';
+import { clampPage } from '@/lib/pagination';
 
 interface RepairProfitabilityTableProps {
   timeframe: string;
@@ -59,19 +59,20 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [sliceSummary, setSliceSummary] = useState<any>({
     totalFilteredRevenue: 0,
     totalFilteredProfit: 0,
     totalFilteredReceivables: 0,
   });
+  const fetchSeqRef = useRef(0);
 
   // Modal State for Recording Payment
   const [selectedRepairForPayment, setSelectedRepairForPayment] = useState<any | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   const fetchRepairs = async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       const params: any = {
@@ -89,16 +90,24 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
       };
 
       const res: any = await api.get('/revenue/repairs', { params });
+      if (seq !== fetchSeqRef.current) return;
       if (res?.success) {
+        const nextTotal = res.pagination?.totalCount || 0;
+        const nextServerPage = res.pagination?.page;
         setRepairs(res.repairs || []);
-        setTotalPages(res.pagination?.totalPages || 1);
-        setTotalCount(res.pagination?.totalCount || 0);
+        setTotalCount(nextTotal);
         setSliceSummary(res.sliceSummary || {});
+        if (typeof nextServerPage === 'number' && nextServerPage >= 1 && nextServerPage !== page) {
+          setPage(nextServerPage);
+        }
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       console.error('[FETCH REPAIR PROFITABILITY ERROR]', err);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -464,45 +473,29 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
         </div>
 
         {/* Pagination & Filter Statistics Footer */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500 font-medium">
-          <div className="flex items-center gap-4">
-            <span>
-              Showing <strong className="text-slate-900 font-bold">{repairs.length}</strong> of{' '}
-              <strong className="text-slate-900 font-bold">{totalCount}</strong> tickets
+        {sliceSummary && totalCount > 0 && (
+          <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/40 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-medium">
+            <span className="font-semibold text-slate-600">Filtered Slice Summary:</span>
+            <span className="inline-flex flex-wrap items-center gap-3">
+              <span>Revenue: <strong className="text-slate-900 font-mono">{formatNPR(sliceSummary.totalFilteredRevenue || 0)}</strong></span>
+              <span>Profit: <strong className="text-emerald-700 font-mono">{formatNPR(sliceSummary.totalFilteredProfit || 0)}</strong></span>
+              <span>Due: <strong className="text-amber-600 font-mono">{formatNPR(sliceSummary.totalFilteredReceivables || 0)}</strong></span>
             </span>
-            {sliceSummary && (
-              <span className="hidden md:inline-flex items-center gap-3 pl-3 border-l border-slate-200">
-                <span>Revenue: <strong className="text-slate-900 font-mono">{formatNPR(sliceSummary.totalFilteredRevenue || 0)}</strong></span>
-                <span>Profit: <strong className="text-emerald-700 font-mono">{formatNPR(sliceSummary.totalFilteredProfit || 0)}</strong></span>
-                <span>Due: <strong className="text-amber-600 font-mono">{formatNPR(sliceSummary.totalFilteredReceivables || 0)}</strong></span>
-              </span>
-            )}
           </div>
-
-          <div className="flex items-center gap-2 self-end sm:self-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-8 w-8 p-0 rounded-lg border-slate-200 cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </Button>
-            <span className="text-xs font-bold text-slate-700 px-2">
-              Page {page} of {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="h-8 w-8 p-0 rounded-lg border-slate-200 cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
+        )}
+        {totalCount > 0 && (
+          <Pagination
+            currentPage={page}
+            totalItems={totalCount}
+            pageSize={15}
+            onPageChange={(p) => setPage(clampPage(p, totalCount, 15))}
+            itemLabel="ticket"
+            itemsLabel="tickets"
+            disabled={loading}
+            hideNavigationOnSinglePage
+            className="rounded-none border-x-0 border-b-0 border-t border-slate-100 shadow-none"
+          />
+        )}
       </CardContent>
 
       {/* Record Payment Modal */}

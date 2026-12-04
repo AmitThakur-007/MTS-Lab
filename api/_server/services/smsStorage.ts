@@ -1799,9 +1799,11 @@ export function getPendingConfirmations(): SmsNotificationRecord[] {
 
   const pending = list.filter((r) => isStatusPending(r.status));
 
-  return pending.sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+  return pending.sort((a, b) => {
+    const diff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    if (diff !== 0) return diff;
+    return String(a.id || '').localeCompare(String(b.id || ''));
+  });
 }
 
 /**

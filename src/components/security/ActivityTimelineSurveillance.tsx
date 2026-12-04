@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Activity, 
   Search, 
@@ -89,6 +89,7 @@ export default function ActivityTimelineSurveillance({
   const [limit] = useState(25);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fetchSeqRef = useRef(0);
 
   // Super Admin Log Deletion & Selection States
   const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
@@ -175,7 +176,11 @@ export default function ActivityTimelineSurveillance({
         setIsClearLogsOpen(false);
         setClearConfirmPhrase('');
         setSelectedLogIds([]);
-        await fetchTimeline();
+        if (page !== 1) {
+          setPage(1);
+        } else {
+          await fetchTimeline(1);
+        }
       } else {
         throw new Error(res?.error || res?.message || 'Failed to clear activity timeline.');
       }
@@ -219,15 +224,18 @@ export default function ActivityTimelineSurveillance({
   useEffect(() => {
     if (initialUserId) {
       setSelectedStaffId(initialUserId);
+      setPage(1);
     }
   }, [initialUserId]);
 
-  const fetchTimeline = async () => {
+  const fetchTimeline = async (targetPage: number = page) => {
+    const seq = ++fetchSeqRef.current;
+    const safeTargetPage = Math.max(1, Math.floor(Number.isFinite(targetPage) ? targetPage : 1));
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams({
-        page: String(page),
+        page: String(safeTargetPage),
         limit: String(limit),
         ...(selectedStaffId !== 'ALL' ? { userId: selectedStaffId } : {}),
         ...(categoryFilter !== 'ALL' ? { category: categoryFilter } : {}),
@@ -239,32 +247,46 @@ export default function ActivityTimelineSurveillance({
       });
 
       const res = await api.get(`/security/activity-timeline?${params.toString()}`);
+      if (seq !== fetchSeqRef.current) return;
       if (res && (res.success || Array.isArray(res.logs))) {
+        const nextTotal = res.total || 0;
+        const nextTotalPages = res.totalPages || Math.ceil(nextTotal / limit) || 1;
         setLogs(res.logs || []);
-        setTotal(res.total || 0);
-        setTotalPages(res.totalPages || Math.ceil((res.total || 0) / limit) || 1);
+        setTotal(nextTotal);
+        setTotalPages(nextTotalPages);
+        if (typeof res.page === 'number' && res.page >= 1 && res.page !== page) {
+          setPage(res.page);
+        } else if (safeTargetPage > nextTotalPages) {
+          setPage(nextTotalPages);
+        }
         setError(null);
       } else {
         throw new Error(res?.error || 'Failed to retrieve activity timeline.');
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       console.error('[ACTIVITY TIMELINE LOAD ERROR]', err);
       const errMsg = err?.message || 'Failed to load system activity logs.';
       setError(errMsg);
       toast.error(errMsg);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchTimeline();
+    fetchTimeline(page);
   }, [page, selectedStaffId, categoryFilter, resourceFilter, statusFilter, startDate, endDate]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setPage(1);
-    fetchTimeline();
+    if (page !== 1) {
+      setPage(1);
+    } else {
+      fetchTimeline(1);
+    }
   };
 
   const handleExportCSV = () => {
@@ -699,13 +721,21 @@ export default function ActivityTimelineSurveillance({
           </Table>
 
         {/* Pagination bar */}
-        <div className="p-4 border-t border-slate-100 flex items-center justify-between">
-          <p className="text-xs text-slate-500">
-            Showing <span className="font-semibold text-slate-800">{logs.length}</span> of{' '}
-            <span className="font-semibold text-slate-800">{total}</span> total events
+        <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs text-slate-500 tabular-nums">
+            Showing{' '}
+            <span className="font-semibold text-slate-800">
+              {total === 0 ? 0 : (page - 1) * limit + 1}
+              {total > 0 && logs.length > 0 ? `–${Math.min((page - 1) * limit + logs.length, total)}` : ''}
+            </span>{' '}
+            of <span className="font-semibold text-slate-800">{total}</span> total events
+            <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+            <span className="font-medium text-slate-600">
+              Page {page} of {totalPages}
+            </span>
           </p>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <Button
               id="timeline-prev-page-btn"
               variant="outline"
@@ -716,9 +746,33 @@ export default function ActivityTimelineSurveillance({
             >
               <ChevronLeft className="w-3.5 h-3.5 mr-1" /> Prev
             </Button>
-            <span className="text-xs text-slate-600 px-2 font-medium">
-              Page {page} of {totalPages}
-            </span>
+
+            {totalPages > 1 && (() => {
+              const startPage = Math.max(1, Math.min(page - 2, totalPages - 4));
+              const endPage = Math.min(totalPages, startPage + 4);
+              const pageNumbers: number[] = [];
+              for (let i = startPage; i <= endPage; i++) {
+                pageNumbers.push(i);
+              }
+              return pageNumbers.map((pNum) => (
+                <Button
+                  key={pNum}
+                  type="button"
+                  variant={pNum === page ? 'default' : 'outline'}
+                  size="sm"
+                  disabled={loading}
+                  onClick={() => setPage(pNum)}
+                  className={`h-8 min-w-[32px] px-2 text-xs tabular-nums ${
+                    pNum === page
+                      ? 'bg-slate-900 text-white hover:bg-slate-800'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  {pNum}
+                </Button>
+              ));
+            })()}
+
             <Button
               id="timeline-next-page-btn"
               variant="outline"

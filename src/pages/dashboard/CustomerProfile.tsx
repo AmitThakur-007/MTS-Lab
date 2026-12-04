@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   User,
@@ -51,7 +51,8 @@ import {
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
-import { REPAIRS_PER_PAGE } from '@/lib/pagination';
+import Pagination from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, REPAIRS_PER_PAGE, clampPage, paginateArray } from '@/lib/pagination';
 
 import { toast } from 'sonner';
 import { format, formatDistanceToNow, parseISO } from 'date-fns';
@@ -112,6 +113,8 @@ export default function CustomerProfile() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
+  const [notifPage, setNotifPage] = useState(1);
+  const repairsSeqRef = useRef(0);
 
   // Edit Customer Dialog
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -172,6 +175,7 @@ export default function CustomerProfile() {
 
   const fetchRepairs = useCallback(async (page = 1, status = statusFilter, dateRange = dateFilter) => {
     if (!id) return;
+    const seq = ++repairsSeqRef.current;
     setRepairsLoading(true);
     try {
       const params = new URLSearchParams();
@@ -201,13 +205,22 @@ export default function CustomerProfile() {
       }
 
       const data = await api.get(`/customers/${id}/repairs?${params.toString()}`);
-      setRepairs(data.repairs || (Array.isArray(data) ? data : []));
-      setPagination(data.pagination || { page: 1, limit: REPAIRS_PER_PAGE, totalPages: 1, total: (data.repairs || data || []).length });
+      if (seq !== repairsSeqRef.current) return;
+      const loadedRepairs = data.repairs || (Array.isArray(data) ? data : []);
+      const pag = data.pagination || { page: 1, limit: REPAIRS_PER_PAGE, totalPages: 1, total: loadedRepairs.length };
+      setRepairs(loadedRepairs);
+      setPagination(pag);
+      if (pag.page && pag.page !== page) {
+        setCurrentPage(pag.page);
+      }
 
     } catch (err: any) {
+      if (seq !== repairsSeqRef.current) return;
       toast.error(err.message || 'Failed to load repair history');
     } finally {
-      setRepairsLoading(false);
+      if (seq === repairsSeqRef.current) {
+        setRepairsLoading(false);
+      }
     }
   }, [id, statusFilter, dateFilter]);
 
@@ -235,10 +248,22 @@ export default function CustomerProfile() {
 
   useEffect(() => {
     if (pagination.totalPages && currentPage > pagination.totalPages) {
-      setCurrentPage(1);
-      fetchRepairs(1, statusFilter, dateFilter);
+      const clamped = Math.max(1, pagination.totalPages);
+      setCurrentPage(clamped);
+      fetchRepairs(clamped, statusFilter, dateFilter);
     }
   }, [pagination.totalPages, currentPage, statusFilter, dateFilter, fetchRepairs]);
+
+  const notificationHistory = customer?.notificationHistory || [];
+  const { data: paginatedNotifHistory, meta: notifMeta } = useMemo(
+    () => paginateArray(notificationHistory, notifPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [notificationHistory, notifPage]
+  );
+
+  useEffect(() => {
+    const clamped = clampPage(notifPage, notificationHistory.length, DEFAULT_DASHBOARD_PAGE_SIZE);
+    if (clamped !== notifPage) setNotifPage(clamped);
+  }, [notificationHistory.length, notifPage]);
 
   const handleStatusFilterChange = (val: string) => {
     setStatusFilter(val);
@@ -650,40 +675,53 @@ export default function CustomerProfile() {
               {/* Notification History List */}
               <div className="space-y-2">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-                  Communication History ({customer.notificationHistory?.length || 0})
+                  Communication History ({notificationHistory.length})
                 </span>
 
-                {(!customer.notificationHistory || customer.notificationHistory.length === 0) ? (
+                {notificationHistory.length === 0 ? (
                   <p className="text-xs text-slate-400 italic text-center py-2">
                     No SMS or WhatsApp messages dispatched to this customer yet.
                   </p>
                 ) : (
-                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {customer.notificationHistory.map((item: any) => (
-                      <div
-                        key={item.id}
-                        className="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs space-y-1"
-                      >
-                        <div className="flex items-center justify-between gap-1 flex-wrap">
-                          <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100 flex items-center gap-1">
-                            {item.channel === 'WHATSAPP' ? 'WhatsApp' : 'SMS'}
-                            <span className="text-slate-400 font-normal">#{item.repairNumber || 'N/A'}</span>
-                          </span>
-                          <span className="text-[9px] font-mono text-slate-400">
-                            {item.createdAt ? format(parseISO(item.createdAt), 'dd MMM, h:mm a') : ''}
-                          </span>
+                  <div className="space-y-2">
+                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                      {paginatedNotifHistory.map((item: any) => (
+                        <div
+                          key={item.id}
+                          className="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-1 flex-wrap">
+                            <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100 flex items-center gap-1">
+                              {item.channel === 'WHATSAPP' ? 'WhatsApp' : 'SMS'}
+                              <span className="text-slate-400 font-normal">#{item.repairNumber || 'N/A'}</span>
+                            </span>
+                            <span className="text-[9px] font-mono text-slate-400">
+                              {item.createdAt ? format(parseISO(item.createdAt), 'dd MMM, h:mm a') : ''}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 italic">
+                            "{item.messageContent}"
+                          </p>
+                          <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
+                            <span>By: {item.senderStaffName || 'Staff'}</span>
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">
+                              {item.status?.replace(/_/g, ' ')}
+                            </span>
+                          </div>
                         </div>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 italic">
-                          "{item.messageContent}"
-                        </p>
-                        <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
-                          <span>By: {item.senderStaffName || 'Staff'}</span>
-                          <span className="font-semibold text-slate-700 dark:text-slate-300">
-                            {item.status?.replace(/_/g, ' ')}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                    <Pagination
+                      currentPage={notifMeta.page}
+                      totalItems={notifMeta.total}
+                      pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                      onPageChange={setNotifPage}
+                      itemLabel="message"
+                      itemsLabel="messages"
+                      compact
+                      hideNavigationOnSinglePage
+                      className="px-2 py-2"
+                    />
                   </div>
                 )}
               </div>
@@ -902,34 +940,17 @@ export default function CustomerProfile() {
             </AnimatePresence>
           )}
 
-          {/* Pagination */}
-          {pagination.totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!pagination.hasPrev}
-                onClick={() => handlePageChange(currentPage - 1)}
-                className="h-9 rounded-xl text-xs font-bold border-slate-200 cursor-pointer"
-              >
-                 <ChevronLeft className="w-3.5 h-3.5 mr-1" />
-                 Previous
-              </Button>
-              <span className="text-xs font-bold text-slate-500">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!pagination.hasNext}
-                onClick={() => handlePageChange(currentPage + 1)}
-                className="h-9 rounded-xl text-xs font-bold border-slate-200 cursor-pointer"
-              >
-                Next
-                <ChevronRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
-            </div>
-          )}
+          {/* Pagination (preserves 40/page) */}
+          <Pagination
+            currentPage={currentPage}
+            totalItems={pagination.total || 0}
+            pageSize={REPAIRS_PER_PAGE}
+            onPageChange={handlePageChange}
+            disabled={repairsLoading}
+            itemLabel="repair"
+            itemsLabel="repairs"
+            hideNavigationOnSinglePage
+          />
         </div>
       </div>
 

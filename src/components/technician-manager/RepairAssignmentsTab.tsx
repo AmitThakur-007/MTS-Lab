@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Wrench,
   Search,
@@ -46,6 +46,8 @@ import {
 import { RepairItem, TechnicianPerformance, DeviceCategory, PriorityLevel } from './types';
 import { STATUS_STYLES, getPriorityMeta } from '@/pages/technician/types';
 import { formatTimeAgo } from '@/lib/timeUtils';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 interface RepairAssignmentsTabProps {
   repairs: RepairItem[];
@@ -89,6 +91,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
   const [priorityFilter, setPriorityFilter] = useState<string>('ALL');
   const [technicianFilter, setTechnicianFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [repairsPage, setRepairsPage] = useState(1);
 
   // Assignment Modal State
   const [assignModalOpen, setAssignModalOpen] = useState(false);
@@ -207,6 +210,19 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
       return true;
     });
   }, [repairs, activeSubTab, searchQuery, categoryFilter, priorityFilter, statusFilter, technicianFilter]);
+
+  useEffect(() => {
+    setRepairsPage(1);
+  }, [activeSubTab, searchQuery, categoryFilter, priorityFilter, statusFilter, technicianFilter]);
+
+  useEffect(() => {
+    setRepairsPage((prev) => clampPage(prev, filteredRepairs.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredRepairs.length]);
+
+  const { data: paginatedRepairs } = useMemo(
+    () => paginateArray(filteredRepairs, repairsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
+    [filteredRepairs, repairsPage]
+  );
 
   // Selected Target Technician Details
   const selectedTargetTech = useMemo(() => {
@@ -416,7 +432,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
         <div className="w-full min-w-0 space-y-3">
           {/* 1. Mobile & Small Tablet Card Layout (Guarantees zero horizontal cutoff on narrow screens) */}
           <div className="block lg:hidden space-y-3">
-            {filteredRepairs.map((repair) => {
+            {paginatedRepairs.map((repair) => {
               const pMeta = getPriorityMeta(repair.priority);
               const sStyle = STATUS_STYLES[repair.status as keyof typeof STATUS_STYLES] || {
                 badge: 'bg-muted text-muted-foreground',
@@ -523,7 +539,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filteredRepairs.map((repair) => {
+                  {paginatedRepairs.map((repair) => {
                     const pMeta = getPriorityMeta(repair.priority);
                     const sStyle = STATUS_STYLES[repair.status as keyof typeof STATUS_STYLES] || {
                       badge: 'bg-muted text-muted-foreground',
@@ -624,6 +640,16 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
               </table>
             </div>
           </div>
+
+          <Pagination
+            currentPage={repairsPage}
+            totalItems={filteredRepairs.length}
+            pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+            onPageChange={setRepairsPage}
+            itemLabel="repair"
+            itemsLabel="repairs"
+            hideNavigationOnSinglePage
+          />
         </div>
       )}
 

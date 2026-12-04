@@ -3158,6 +3158,7 @@ function getNptIsoBoundsForPreset(preset, customStart, customEnd, refDate = /* @
   }
   return { startIso: null, endIso: null };
 }
+var RESTRICTED_BASIC_TECH_ROLES = /* @__PURE__ */ new Set(["TECHNICIAN", "TECHNICAL_ASSISTANT"]);
 async function computeRepairDashboardStats(params) {
   const {
     preset = "ALL",
@@ -3170,28 +3171,48 @@ async function computeRepairDashboardStats(params) {
   } = params;
   const calInfo = getNepalCalendarInfo();
   const { startIso, endIso } = getNptIsoBoundsForPreset(preset, startDate, endDate);
-  let query = supabaseAdmin.from("Repair").select("id, status, priority, estimatedCost, advancePaid, totalPaid, createdAt, updatedAt, technicianId, branchId, expectedCompletionDate");
-  if (branchId && branchId !== "ALL") {
-    query = query.eq("branchId", String(branchId));
+  const normalizedUserRole = normalizeRole(userRole);
+  const isBasicTech = RESTRICTED_BASIC_TECH_ROLES.has(normalizedUserRole);
+  const allRecords = [];
+  const BATCH_SIZE = 1e3;
+  let offset = 0;
+  while (true) {
+    let query = supabaseAdmin.from("Repair").select("id, status, priority, estimatedCost, advancePaid, totalPaid, createdAt, updatedAt, technicianId, branchId, expectedCompletionDate").order("createdAt", { ascending: false }).range(offset, offset + BATCH_SIZE - 1);
+    if (branchId && branchId !== "ALL") {
+      query = query.eq("branchId", String(branchId));
+    }
+    if (isBasicTech && userId) {
+      query = query.eq("technicianId", String(userId));
+      query = query.not("status", "in", '("CANCELLED","CANNOT_REPAIR")');
+    } else if (technicianId && technicianId !== "ALL") {
+      if (String(technicianId).toLowerCase() === "unassigned" || technicianId === "null") {
+        query = query.is("technicianId", null);
+      } else {
+        query = query.eq("technicianId", String(technicianId));
+      }
+    }
+    if (startIso) {
+      query = query.gte("createdAt", startIso);
+    }
+    if (endIso) {
+      query = query.lt("createdAt", endIso);
+    }
+    const { data: batch, error } = await query;
+    if (error) {
+      throw error;
+    }
+    if (!batch || batch.length === 0) break;
+    allRecords.push(...batch);
+    if (batch.length < BATCH_SIZE) break;
+    offset += BATCH_SIZE;
   }
-  if (startIso) {
-    query = query.gte("createdAt", startIso);
-  }
-  if (endIso) {
-    query = query.lt("createdAt", endIso);
-  }
-  const { data: records, error } = await query;
-  if (error) {
-    throw error;
-  }
-  const allRecords = Array.isArray(records) ? records : [];
   const PENDING_LIST = ["PENDING"];
   const RECEIVED_LIST = ["RECEIVED"];
   const IN_PROGRESS_LIST = ["IN_PROCESS", "IN_PROGRESS", "DIAGNOSING", "WAITING_FOR_PARTS", "TESTING", "REPAIRING"];
-  const REPAIRED_LIST = ["REPAIRED", "REPROBLEM_FIXED"];
+  const REPAIRED_LIST = ["REPAIRED", "REPROBLEM_FIXED", "WARRANTY_FIXED"];
   const READY_LIST = ["READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY"];
-  const REPAIRED_OR_READY_LIST = ["REPAIRED", "READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY", "REPROBLEM_FIXED"];
-  const DELIVERED_LIST = ["DELIVERED", "COMPLETED"];
+  const REPAIRED_OR_READY_LIST = [...REPAIRED_LIST, ...READY_LIST];
+  const DELIVERED_LIST = ["DELIVERED", "COMPLETED", "DISPATCHED_VIA_COURIER", "COURIER_DISPATCHED"];
   const RE_PROBLEM_LIST = ["RE_PROBLEM", "REPROBLEM"];
   const CANNOT_REPAIR_LIST = ["CANNOT_REPAIR"];
   const CANCELLED_LIST = ["CANCELLED"];
@@ -3205,7 +3226,7 @@ async function computeRepairDashboardStats(params) {
   let delivered = 0;
   let reProblem = 0;
   let cannotRepair = 0;
-  let cancelled = 0;
+  let cancelledOnly = 0;
   let unassigned = 0;
   let assigned = 0;
   let urgentPriorityCount = 0;
@@ -3232,9 +3253,10 @@ async function computeRepairDashboardStats(params) {
     const s = (r.status || "").toUpperCase().trim();
     const p = (r.priority || "NORMAL").toUpperCase().trim();
     const isDelivered = DELIVERED_LIST.includes(s);
-    const isCancelled = CANCELLED_LIST.includes(s);
+    const isCancelledOnly = CANCELLED_LIST.includes(s);
     const isCannotRepair = CANNOT_REPAIR_LIST.includes(s);
-    const isActive = !isDelivered && !isCancelled && !isCannotRepair;
+    const isCancelledAny = isCancelledOnly || isCannotRepair;
+    const isActive = !isDelivered && !isCancelledAny;
     if (isActive) {
       activeRepairs++;
       if (!r.technicianId) {
@@ -3261,15 +3283,23 @@ async function computeRepairDashboardStats(params) {
       reProblem++;
     } else if (isCannotRepair) {
       cannotRepair++;
-    } else if (isCancelled) {
-      cancelled++;
+    } else if (isCancelledOnly) {
+      cancelledOnly++;
     }
-    const paid = Number(r.totalPaid) || Number(r.advancePaid) || 0;
-    const est = Number(r.estimatedCost) || 0;
-    totalPaidSum += isNaN(paid) ? 0 : paid;
-    estimatedTotalSum += isNaN(est) ? 0 : est;
-    if (isActive && paid < est) {
-      pendingReceivables += est - paid;
+    if (!isBasicTech) {
+      const paidRaw = r.totalPaid ?? r.advancePaid ?? 0;
+      const estRaw = r.estimatedCost ?? 0;
+      const paid = Number(paidRaw);
+      const est = Number(estRaw);
+      const safePaid = isNaN(paid) ? 0 : paid;
+      const safeEst = isNaN(est) ? 0 : est;
+      if (!isCancelledAny) {
+        estimatedTotalSum += safeEst;
+        if (safePaid < safeEst) {
+          pendingReceivables += safeEst - safePaid;
+        }
+      }
+      totalPaidSum += safePaid;
     }
     if (targetUserId && String(r.technicianId) === String(targetUserId)) {
       myAssignedTotal++;
@@ -3333,6 +3363,7 @@ async function computeRepairDashboardStats(params) {
       }
     }
   }
+  const totalCancelled = cancelledOnly + cannotRepair;
   const systemMetrics = {
     total: totalRecords,
     totalRecords,
@@ -3356,8 +3387,9 @@ async function computeRepairDashboardStats(params) {
     reproblem: reProblem,
     cannotRepair,
     cannotRepairCount: cannotRepair,
-    cancelled,
-    cancelledCount: cancelled,
+    cancelledOnly,
+    cancelled: totalCancelled,
+    cancelledCount: totalCancelled,
     unassigned,
     unassignedRepairs: unassigned,
     assigned,
@@ -4702,9 +4734,11 @@ function getPendingConfirmations() {
   initializeSmsStorage();
   const list = Array.from(smsCache.values());
   const pending = list.filter((r) => isStatusPending(r.status));
-  return pending.sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+  return pending.sort((a, b) => {
+    const diff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    if (diff !== 0) return diff;
+    return String(a.id || "").localeCompare(String(b.id || ""));
+  });
 }
 function hasRecentSmsNotification(repairId) {
   const history = getSmsNotificationsForRepair(repairId);
@@ -4736,7 +4770,28 @@ var OPS_REPAIR_VIEW_ROLES = [
   "TECHNICIAN",
   "TECHNICAL_ASSISTANT"
 ];
-var RESTRICTED_BASIC_TECH_ROLES = /* @__PURE__ */ new Set(["TECHNICIAN", "TECHNICAL_ASSISTANT"]);
+var RESTRICTED_BASIC_TECH_ROLES2 = /* @__PURE__ */ new Set(["TECHNICIAN", "TECHNICAL_ASSISTANT"]);
+var STATUS_CATEGORY_EXPANSION = {
+  PENDING: ["PENDING"],
+  RECEIVED: ["RECEIVED"],
+  IN_PROGRESS: ["IN_PROCESS", "IN_PROGRESS", "DIAGNOSING", "WAITING_FOR_PARTS", "TESTING", "REPAIRING"],
+  REPAIRED: ["REPAIRED", "READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY", "REPROBLEM_FIXED", "WARRANTY_FIXED"],
+  DELIVERED: ["DELIVERED", "COMPLETED", "DISPATCHED_VIA_COURIER", "COURIER_DISPATCHED"],
+  RE_PROBLEM: ["RE_PROBLEM", "REPROBLEM"],
+  CANCELLED: ["CANCELLED", "CANNOT_REPAIR"]
+};
+function expandStatusFilterValues(rawStatus) {
+  const tokens = (Array.isArray(rawStatus) ? rawStatus : String(rawStatus).split(",")).map((s) => String(s).toUpperCase().trim()).filter(Boolean);
+  const expanded = /* @__PURE__ */ new Set();
+  for (const token of tokens) {
+    if (STATUS_CATEGORY_EXPANSION[token]) {
+      STATUS_CATEGORY_EXPANSION[token].forEach((s) => expanded.add(s));
+    } else {
+      expanded.add(token);
+    }
+  }
+  return Array.from(expanded);
+}
 function scrubRepairFinancialFields(record) {
   if (!record || typeof record !== "object") return record;
   return {
@@ -5016,7 +5071,69 @@ router3.get("/", authenticate, async (req, res) => {
       5e3
     );
     const offset = (pageNum - 1) * limitNum;
-    let query = supabaseAdmin.from("Repair").select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, role, email)", { count: "exact" });
+    const buildBaseQuery = () => {
+      let q = supabaseAdmin.from("Repair").select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, role, email)", { count: "exact" });
+      if (isBasicTech || isAssignedToMeOnly || isTechRole && scopeStr === "active" && !technicianId) {
+        q = q.eq("technicianId", req.user.id);
+        q = q.not("status", "in", '("CANCELLED","CANNOT_REPAIR")');
+        if (scopeStr === "active" || !status && !isIncludeCompleted) {
+          q = q.not("status", "in", '("REPAIRED","READY_FOR_PICKUP","READY","READY_FOR_DELIVERY","DELIVERED","COMPLETED","CANNOT_REPAIR","CANCELLED")');
+        }
+      } else if (technicianId && technicianId !== "ALL") {
+        if (String(technicianId).toLowerCase() === "unassigned" || technicianId === "null") {
+          q = q.is("technicianId", null);
+        } else {
+          q = q.eq("technicianId", String(technicianId));
+        }
+      }
+      if (status && status !== "ALL") {
+        const statusList = expandStatusFilterValues(status);
+        if (statusList.length === 1) {
+          q = q.eq("status", statusList[0]);
+        } else if (statusList.length > 1) {
+          q = q.in("status", statusList);
+        }
+      }
+      if (priority && priority !== "ALL") {
+        q = q.eq("priority", String(priority));
+      }
+      if (branchId && branchId !== "ALL") {
+        q = q.eq("branchId", String(branchId));
+      }
+      if (receivingMethod && receivingMethod !== "ALL") {
+        q = q.eq("receivingMethod", String(receivingMethod));
+      }
+      if (isCourierIn !== void 0) {
+        q = q.eq("isCourierIn", isCourierIn === "true");
+      }
+      if (isCourierOut !== void 0) {
+        q = q.eq("isCourierOut", isCourierOut === "true");
+      }
+      let effectiveStart = startDate ? String(startDate) : void 0;
+      let effectiveEnd = endDate ? String(endDate) : void 0;
+      if (preset && preset !== "ALL") {
+        const bounds = getNptIsoBoundsForPreset(preset, effectiveStart, effectiveEnd);
+        if (bounds.startIso) effectiveStart = bounds.startIso;
+        if (bounds.endIso) effectiveEnd = bounds.endIso;
+      } else if (effectiveStart || effectiveEnd) {
+        const bounds = getNptIsoBoundsForPreset("CUSTOM", effectiveStart, effectiveEnd);
+        if (bounds.startIso) effectiveStart = bounds.startIso;
+        if (bounds.endIso) effectiveEnd = bounds.endIso;
+      }
+      if (effectiveStart) {
+        q = q.gte("createdAt", effectiveStart);
+      }
+      if (effectiveEnd) {
+        q = q.lt("createdAt", effectiveEnd);
+      }
+      if (search) {
+        const s = String(search).trim().replace(/[,()]/g, " ");
+        if (s) {
+          q = q.or(`repairNumber.ilike.%${s}%,customerName.ilike.%${s}%,customerPhone.ilike.%${s}%,deviceModel.ilike.%${s}%,imeiNumber.ilike.%${s}%`);
+        }
+      }
+      return q;
+    };
     const role = normalizeRole(req.user.role);
     if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
       return res.status(403).json({ error: "Access denied: Repair records are restricted to authorized operations personnel." });
@@ -5025,74 +5142,50 @@ router3.get("/", authenticate, async (req, res) => {
     const isAssignedToMeOnly = String(assignedToMeOnly || "").toLowerCase() === "true";
     const isIncludeCompleted = String(includeCompleted || "").toLowerCase() === "true";
     const isTechRole = ["TECHNICIAN", "LEAD_TECHNICIAN", "HEAD_TECHNICIAN", "TECHNICAL_ASSISTANT", "TECH"].includes(role);
-    const isBasicTech = RESTRICTED_BASIC_TECH_ROLES.has(role);
-    if (isBasicTech || isAssignedToMeOnly || isTechRole && scopeStr === "active" && !technicianId) {
-      query = query.eq("technicianId", req.user.id);
-      query = query.not("status", "in", '("CANCELLED","CANNOT_REPAIR")');
-      if (scopeStr === "active" || !status && !isIncludeCompleted) {
-        query = query.not("status", "in", '("REPAIRED","READY_FOR_PICKUP","READY","READY_FOR_DELIVERY","DELIVERED","COMPLETED","CANNOT_REPAIR","CANCELLED")');
+    const isBasicTech = RESTRICTED_BASIC_TECH_ROLES2.has(role);
+    let repairs = [];
+    let count = null;
+    const CHUNK = 1e3;
+    let effectivePageNum = pageNum;
+    if (limitNum <= CHUNK) {
+      const { data, count: c, error } = await buildBaseQuery().order("createdAt", { ascending: false }).order("id", { ascending: false }).range(offset, offset + limitNum - 1);
+      if (error) {
+        console.error("[REPAIRS GET ERROR]", error);
+        return res.status(500).json({ error: "Failed to retrieve repairs list." });
       }
-    } else if (technicianId && technicianId !== "ALL") {
-      if (String(technicianId).toLowerCase() === "unassigned" || technicianId === "null") {
-        query = query.is("technicianId", null);
-      } else {
-        query = query.eq("technicianId", String(technicianId));
+      repairs = data || [];
+      count = c;
+      const cTotal = typeof count === "number" ? count : repairs.length;
+      if (isPaginatedRequest && cTotal > 0 && offset >= cTotal) {
+        effectivePageNum = Math.max(1, Math.ceil(cTotal / limitNum));
+        const safeOffset = (effectivePageNum - 1) * limitNum;
+        const clampedRes = await buildBaseQuery().order("createdAt", { ascending: false }).order("id", { ascending: false }).range(safeOffset, safeOffset + limitNum - 1);
+        if (clampedRes.error) {
+          console.error("[REPAIRS GET CLAMPED ERROR]", clampedRes.error);
+          return res.status(500).json({ error: "Failed to retrieve repairs list." });
+        }
+        repairs = clampedRes.data || [];
+      }
+    } else {
+      let currentOffset = offset;
+      while (repairs.length < limitNum) {
+        const take = Math.min(CHUNK, limitNum - repairs.length);
+        const { data: batch, count: c, error } = await buildBaseQuery().order("createdAt", { ascending: false }).order("id", { ascending: false }).range(currentOffset, currentOffset + take - 1);
+        if (error) {
+          console.error("[REPAIRS GET ERROR]", error);
+          return res.status(500).json({ error: "Failed to retrieve repairs list." });
+        }
+        if (count === null && typeof c === "number") count = c;
+        if (!batch || batch.length === 0) break;
+        repairs.push(...batch);
+        if (batch.length < take) break;
+        currentOffset += batch.length;
       }
     }
-    if (status && status !== "ALL") {
-      const statusList = Array.isArray(status) ? status.map(String) : String(status).includes(",") ? String(status).split(",").map((s) => s.trim()) : [String(status)];
-      if (statusList.length === 1) {
-        query = query.eq("status", statusList[0]);
-      } else if (statusList.length > 1) {
-        query = query.in("status", statusList);
-      }
-    }
-    if (priority && priority !== "ALL") {
-      query = query.eq("priority", String(priority));
-    }
-    if (branchId && branchId !== "ALL") {
-      query = query.eq("branchId", String(branchId));
-    }
-    if (receivingMethod && receivingMethod !== "ALL") {
-      query = query.eq("receivingMethod", String(receivingMethod));
-    }
-    if (isCourierIn !== void 0) {
-      query = query.eq("isCourierIn", isCourierIn === "true");
-    }
-    if (isCourierOut !== void 0) {
-      query = query.eq("isCourierOut", isCourierOut === "true");
-    }
-    let effectiveStart = startDate ? String(startDate) : void 0;
-    let effectiveEnd = endDate ? String(endDate) : void 0;
-    if (preset && preset !== "ALL") {
-      const bounds = getNptIsoBoundsForPreset(preset, effectiveStart, effectiveEnd);
-      if (bounds.startIso) effectiveStart = bounds.startIso;
-      if (bounds.endIso) effectiveEnd = bounds.endIso;
-    } else if (effectiveStart || effectiveEnd) {
-      const bounds = getNptIsoBoundsForPreset("CUSTOM", effectiveStart, effectiveEnd);
-      if (bounds.startIso) effectiveStart = bounds.startIso;
-      if (bounds.endIso) effectiveEnd = bounds.endIso;
-    }
-    if (effectiveStart) {
-      query = query.gte("createdAt", effectiveStart);
-    }
-    if (effectiveEnd) {
-      query = query.lt("createdAt", effectiveEnd);
-    }
-    if (search) {
-      const s = String(search).trim();
-      query = query.or(`repairNumber.ilike.%${s}%,customerName.ilike.%${s}%,customerPhone.ilike.%${s}%,deviceModel.ilike.%${s}%,imeiNumber.ilike.%${s}%`);
-    }
-    query = query.order("createdAt", { ascending: false }).range(offset, offset + limitNum - 1);
-    const { data: repairs, count, error } = await query;
-    if (error) {
-      console.error("[REPAIRS GET ERROR]", error);
-      return res.status(500).json({ error: "Failed to retrieve repairs list." });
-    }
-    const totalCount = typeof count === "number" ? count : Array.isArray(repairs) ? repairs.length : 0;
+    const totalCount = typeof count === "number" ? count : repairs.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / limitNum));
     res.setHeader("X-Total-Count", String(totalCount));
-    res.setHeader("X-Page", String(pageNum));
+    res.setHeader("X-Page", String(effectivePageNum));
     res.setHeader("X-Limit", String(limitNum));
     res.setHeader("X-Total-Pages", String(totalPages));
     const smsSummaries = getAllRepairSmsSummaries();
@@ -5119,7 +5212,7 @@ router3.get("/", authenticate, async (req, res) => {
         data: repairsWithSms,
         repairs: repairsWithSms,
         total: totalCount,
-        page: pageNum,
+        page: effectivePageNum,
         limit: limitNum,
         totalPages
       });
@@ -5159,7 +5252,7 @@ router3.get("/technician/completed-work", authenticate, authorize(["SUPER_ADMIN"
       page = "1",
       limit = "20"
     } = req.query;
-    const targetTechId = RESTRICTED_BASIC_TECH_ROLES.has(role) || !technicianId ? req.user.id : String(technicianId);
+    const targetTechId = RESTRICTED_BASIC_TECH_ROLES2.has(role) || !technicianId ? req.user.id : String(technicianId);
     const validPreset = ["ALL", "TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"].includes(String(preset).toUpperCase()) ? String(preset).toUpperCase() : "ALL";
     const { startIso, endIso } = getNptIsoBoundsForPreset(validPreset, startDate, endDate);
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -5180,7 +5273,7 @@ router3.get("/technician/completed-work", authenticate, authorize(["SUPER_ADMIN"
     const completionDatesMap = {};
     if (repairIds.length > 0) {
       try {
-        const { data: logs } = await supabaseAdmin.from("RepairLog").select("repairId, status, createdAt").in("repairId", repairIds).in("status", ["REPAIRED", "READY_FOR_PICKUP", "REPROBLEM_FIXED"]).order("createdAt", { ascending: false });
+        const { data: logs } = await supabaseAdmin.from("RepairLog").select("repairId, status, createdAt").in("repairId", repairIds).in("status", ["REPAIRED", "READY_FOR_PICKUP", "REPROBLEM_FIXED"]).order("createdAt", { ascending: false }).order("id", { ascending: false });
         if (Array.isArray(logs)) {
           for (const l of logs) {
             if (!completionDatesMap[l.repairId]) {
@@ -5207,11 +5300,12 @@ router3.get("/technician/completed-work", authenticate, authorize(["SUPER_ADMIN"
     filtered.sort((a, b) => {
       const aTime = new Date(completionDatesMap[a.id] || a.updatedAt || a.createdAt).getTime();
       const bTime = new Date(completionDatesMap[b.id] || b.updatedAt || b.createdAt).getTime();
-      return bTime - aTime;
+      return bTime - aTime || String(b.id).localeCompare(String(a.id));
     });
     const total = filtered.length;
     const totalPages = Math.max(1, Math.ceil(total / limitNum));
-    const offset = (pageNum - 1) * limitNum;
+    const safePage = Math.min(pageNum, totalPages);
+    const offset = (safePage - 1) * limitNum;
     const paged = filtered.slice(offset, offset + limitNum).map((r) => ({
       ...r,
       completedAt: completionDatesMap[r.id] || r.updatedAt || r.createdAt
@@ -5220,7 +5314,7 @@ router3.get("/technician/completed-work", authenticate, authorize(["SUPER_ADMIN"
       success: true,
       items: paged,
       total,
-      page: pageNum,
+      page: safePage,
       limit: limitNum,
       totalPages,
       preset: validPreset
@@ -5232,17 +5326,73 @@ router3.get("/technician/completed-work", authenticate, authorize(["SUPER_ADMIN"
 });
 router3.get("/export", authenticate, authorize(REPAIR_EXPORT_ROLES), async (req, res) => {
   try {
-    const { status, search, startDate, endDate } = req.query;
-    let query = supabaseAdmin.from("Repair").select("*, technician:User!Repair_technicianId_fkey(name)");
-    if (status && status !== "ALL") query = query.eq("status", String(status));
-    if (startDate) query = query.gte("createdAt", String(startDate));
-    if (endDate) query = query.lte("createdAt", String(endDate));
-    if (search) {
-      const s = String(search).trim();
-      query = query.or(`repairNumber.ilike.%${s}%,customerName.ilike.%${s}%,customerPhone.ilike.%${s}%`);
+    const { status, search, startDate, endDate, preset, technicianId } = req.query;
+    let effectiveStart = startDate ? String(startDate) : void 0;
+    let effectiveEnd = endDate ? String(endDate) : void 0;
+    if (preset && preset !== "ALL") {
+      const bounds = getNptIsoBoundsForPreset(preset, effectiveStart, effectiveEnd);
+      if (bounds.startIso) effectiveStart = bounds.startIso;
+      if (bounds.endIso) effectiveEnd = bounds.endIso;
+    } else if (effectiveStart || effectiveEnd) {
+      const bounds = getNptIsoBoundsForPreset("CUSTOM", effectiveStart, effectiveEnd);
+      if (bounds.startIso) effectiveStart = bounds.startIso;
+      if (bounds.endIso) effectiveEnd = bounds.endIso;
     }
-    const { data: repairs } = await query.order("createdAt", { ascending: false });
-    const rows = (repairs || []).map((r) => ({
+    const allRepairs = [];
+    const CHUNK = 1e3;
+    let offset = 0;
+    while (true) {
+      let query = supabaseAdmin.from("Repair").select("*, technician:User!Repair_technicianId_fkey(name)").order("createdAt", { ascending: false }).range(offset, offset + CHUNK - 1);
+      if (status && status !== "ALL") {
+        const statusList = expandStatusFilterValues(status);
+        if (statusList.length === 1) {
+          query = query.eq("status", statusList[0]);
+        } else if (statusList.length > 1) {
+          query = query.in("status", statusList);
+        }
+      }
+      if (technicianId && technicianId !== "ALL") {
+        if (String(technicianId).toLowerCase() === "unassigned" || technicianId === "null") {
+          query = query.is("technicianId", null);
+        } else {
+          query = query.eq("technicianId", String(technicianId));
+        }
+      }
+      if (effectiveStart) query = query.gte("createdAt", effectiveStart);
+      if (effectiveEnd) query = query.lt("createdAt", effectiveEnd);
+      if (search) {
+        const s = String(search).trim().replace(/[,()]/g, " ");
+        if (s) {
+          query = query.or(`repairNumber.ilike.%${s}%,customerName.ilike.%${s}%,customerPhone.ilike.%${s}%,deviceModel.ilike.%${s}%,imeiNumber.ilike.%${s}%`);
+        }
+      }
+      const { data: batch, error } = await query;
+      if (error) {
+        console.error("[REPAIRS EXPORT ERROR]", error);
+        return res.status(500).json({ error: "Failed to export repairs." });
+      }
+      if (!batch || batch.length === 0) break;
+      allRepairs.push(...batch);
+      if (batch.length < CHUNK) break;
+      offset += batch.length;
+    }
+    const formatNptDateTime = (iso) => {
+      if (!iso) return "";
+      try {
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kathmandu",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }).format(new Date(iso)).replace(",", "");
+      } catch {
+        return "";
+      }
+    };
+    const rows = allRepairs.map((r) => ({
       "Repair Number": r.repairNumber,
       "Customer Name": r.customerName,
       "Phone": r.customerPhone,
@@ -5252,15 +5402,17 @@ router3.get("/export", authenticate, authorize(REPAIR_EXPORT_ROLES), async (req,
       "Problem": r.problemDescription,
       "Status": r.status,
       "Priority": r.priority || "NORMAL",
-      "Estimated Cost": r.estimatedCost,
-      "Advance Paid": r.advancePaid,
-      "Total Paid": r.totalPaid,
+      "Estimated Cost (NPR)": Number(r.estimatedCost || 0),
+      "Advance Paid (NPR)": Number(r.advancePaid || 0),
+      "Total Paid (NPR)": Number(r.totalPaid ?? r.advancePaid ?? 0),
+      "Payment Status": r.paymentStatus || "UNPAID",
       "Technician": r.technician?.name || "Unassigned",
-      "Date": r.createdAt ? new Date(r.createdAt).toISOString().split("T")[0] : ""
+      "Created (NPT)": formatNptDateTime(r.createdAt)
     }));
     const buffer = createExcelBuffer("Repairs", rows);
+    const dateStamp = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kathmandu" }).format(/* @__PURE__ */ new Date());
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="MTS_Repairs_${(/* @__PURE__ */ new Date()).toISOString().split("T")[0]}.xlsx"`);
+    res.setHeader("Content-Disposition", `attachment; filename="MTS_Repairs_${dateStamp}.xlsx"`);
     return res.send(buffer);
   } catch (err) {
     return res.status(500).json({ error: "Failed to export repairs." });
@@ -5287,32 +5439,112 @@ router3.get("/import/template", authenticate, authorize(FRONT_DESK_OPS_ROLES), (
   res.setHeader("Content-Disposition", 'attachment; filename="MTS_Lab_Repair_Import_Template.xlsx"');
   return res.send(buffer);
 });
-router3.post("/import/preview", authenticate, authorize(FRONT_DESK_OPS_ROLES), upload.single("file"), (req, res) => {
+router3.post("/import/preview", authenticate, authorize(FRONT_DESK_OPS_ROLES), upload.single("file"), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: "No Excel file provided for import preview." });
     }
     const rows = parseExcelBuffer(req.file.buffer);
-    const parsed = rows.map((r, idx) => ({
-      rowIndex: idx + 1,
-      customerName: r["Customer Name"] || r["customerName"] || "",
-      customerPhone: r["Customer Phone"] || r["customerPhone"] || r["Phone"] || "",
-      customerEmail: r["Customer Email"] || r["customerEmail"] || "",
-      customerAddress: r["Customer Address"] || r["customerAddress"] || "",
-      deviceBrand: r["Device Brand"] || r["deviceBrand"] || "Apple",
-      deviceModel: r["Device Model"] || r["deviceModel"] || "",
-      imeiNumber: r["IMEI / Serial"] || r["IMEI"] || r["imeiNumber"] || "",
-      problemDescription: r["Problem Description"] || r["problemDescription"] || "",
-      estimatedCost: parseFloat(r["Estimated Cost"] || r["estimatedCost"] || "0") || 0,
-      advancePaid: parseFloat(r["Advance Paid"] || r["advancePaid"] || "0") || 0,
-      remarks: r["Remarks"] || r["remarks"] || "",
-      isValid: Boolean((r["Customer Name"] || r["customerName"]) && (r["Customer Phone"] || r["customerPhone"]) && (r["Device Model"] || r["deviceModel"]))
-    }));
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: "The uploaded spreadsheet has no data rows." });
+    }
+    const { data: existingRepairs } = await supabaseAdmin.from("Repair").select("repairNumber, customerPhone, deviceModel, imeiNumber, status").order("createdAt", { ascending: false }).limit(2e3);
+    const existingImeis = /* @__PURE__ */ new Set();
+    const existingActiveSignatures = /* @__PURE__ */ new Set();
+    (existingRepairs || []).forEach((er) => {
+      if (er.imeiNumber && String(er.imeiNumber).trim().length >= 6) {
+        existingImeis.add(String(er.imeiNumber).trim().toLowerCase());
+      }
+      const normPhone = String(er.customerPhone || "").replace(/\D/g, "").slice(-10);
+      const normModel = String(er.deviceModel || "").trim().toLowerCase();
+      const sUpper = String(er.status || "").toUpperCase().trim();
+      if (normPhone && normModel && !["DELIVERED", "COMPLETED", "CANCELLED", "CANNOT_REPAIR"].includes(sUpper)) {
+        existingActiveSignatures.add(`${normPhone}::${normModel}`);
+      }
+    });
+    const seenInFileImeis = /* @__PURE__ */ new Set();
+    const seenInFileSignatures = /* @__PURE__ */ new Set();
+    const items = rows.map((r, idx) => {
+      const rowNumber = idx + 2;
+      const customerName = String(r["Customer Name"] || r["customerName"] || r["Name"] || "").trim();
+      const customerPhoneRaw = String(r["Customer Phone"] || r["customerPhone"] || r["Phone"] || "").trim();
+      const customerEmail = String(r["Customer Email"] || r["customerEmail"] || r["Email"] || "").trim();
+      const customerAddress = String(r["Customer Address"] || r["customerAddress"] || r["Address"] || "").trim();
+      const deviceBrand = String(r["Device Brand"] || r["deviceBrand"] || r["Brand"] || "Other").trim();
+      const deviceModel = String(r["Device Model"] || r["deviceModel"] || r["Model"] || "").trim();
+      const imeiNumber = String(r["IMEI / Serial"] || r["IMEI"] || r["imeiNumber"] || "").trim();
+      const problemDescription = String(r["Problem Description"] || r["problemDescription"] || r["Problem"] || "").trim();
+      const estNum = Number(r["Estimated Cost"] ?? r["estimatedCost"] ?? 0);
+      const advNum = Number(r["Advance Paid"] ?? r["advancePaid"] ?? 0);
+      const remarks = String(r["Remarks"] || r["remarks"] || "").trim();
+      const requestedStatus = String(r["Status"] || r["status"] || "RECEIVED").toUpperCase().trim();
+      const errors = [];
+      const warnings = [];
+      if (!customerName) errors.push("Customer Name is required.");
+      if (!customerPhoneRaw) {
+        errors.push("Customer Phone is required.");
+      } else {
+        const phoneCheck = validateAndNormalizeNepalPhone(customerPhoneRaw);
+        if (!phoneCheck.isValid) {
+          const digits = customerPhoneRaw.replace(/\D/g, "");
+          if (digits.length < 7 || digits.length > 15) {
+            errors.push("Phone number must be a valid Nepal phone number (e.g. 9841234567).");
+          } else {
+            warnings.push("Phone number is non-mobile or international format; saved as provided.");
+          }
+        }
+      }
+      if (!deviceModel) errors.push("Device Model is required.");
+      if (!problemDescription) warnings.push('Problem Description missing \u2014 will default to "General diagnostic & repair".');
+      if (isNaN(estNum) || estNum < 0) errors.push("Estimated Cost must be a valid non-negative number.");
+      if (isNaN(advNum) || advNum < 0) errors.push("Advance Paid must be a valid non-negative number.");
+      let isDuplicate = false;
+      const imeiKey = imeiNumber.length >= 6 ? imeiNumber.toLowerCase() : "";
+      const normPhone = customerPhoneRaw.replace(/\D/g, "").slice(-10);
+      const sigKey = normPhone && deviceModel ? `${normPhone}::${deviceModel.toLowerCase()}` : "";
+      if (errors.length === 0) {
+        if (imeiKey && (existingImeis.has(imeiKey) || seenInFileImeis.has(imeiKey))) {
+          isDuplicate = true;
+          warnings.push(`Duplicate IMEI/Serial detected (${imeiNumber}). Skipped to prevent duplicate entry.`);
+        } else if (sigKey && (existingActiveSignatures.has(sigKey) || seenInFileSignatures.has(sigKey))) {
+          isDuplicate = true;
+          warnings.push(`Active duplicate workorder already exists for ${customerPhoneRaw} (${deviceModel}).`);
+        }
+        if (imeiKey) seenInFileImeis.add(imeiKey);
+        if (sigKey) seenInFileSignatures.add(sigKey);
+      }
+      const status = errors.length > 0 ? "INVALID" : isDuplicate ? "DUPLICATE" : "VALID";
+      return {
+        rowNumber,
+        status,
+        data: {
+          customerName,
+          customerPhone: customerPhoneRaw,
+          customerEmail,
+          customerAddress,
+          deviceBrand: deviceBrand || "Other",
+          deviceModel,
+          imeiNumber,
+          problemDescription: problemDescription || "General diagnostic & repair",
+          estimatedCost: isNaN(estNum) || estNum < 0 ? 0 : estNum,
+          advancePaid: isNaN(advNum) || advNum < 0 ? 0 : advNum,
+          remarks,
+          status: requestedStatus || "RECEIVED"
+        },
+        errors,
+        warnings
+      };
+    });
+    const validRows = items.filter((i) => i.status === "VALID").length;
+    const duplicateRows = items.filter((i) => i.status === "DUPLICATE").length;
+    const invalidRows = items.filter((i) => i.status === "INVALID").length;
     return res.json({
-      totalRows: parsed.length,
-      validRows: parsed.filter((p) => p.isValid).length,
-      invalidRows: parsed.filter((p) => !p.isValid).length,
-      preview: parsed
+      success: true,
+      totalRows: items.length,
+      validRows,
+      duplicateRows,
+      invalidRows,
+      items
     });
   } catch (err) {
     return res.status(400).json({ error: "Failed to parse Excel file. Ensure valid .xlsx format." });
@@ -5324,38 +5556,104 @@ router3.post("/import/confirm", authenticate, authorize(FRONT_DESK_OPS_ROLES), a
     if (!items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: "No repair items to import." });
     }
+    const ALLOWED_IMPORT_STATUSES = /* @__PURE__ */ new Set(["PENDING", "RECEIVED", "DIAGNOSING", "IN_PROCESS", "REPAIRED", "READY_FOR_PICKUP"]);
     const importedRepairs = [];
     for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      if (!item.customerName || !item.customerPhone || !item.deviceModel) continue;
-      const repairNumber = await generateRepairNumber(i);
+      const rawItem = items[i];
+      const item = rawItem?.data && typeof rawItem.data === "object" ? rawItem.data : rawItem;
+      if (!item?.customerName || !item?.customerPhone || !item?.deviceModel) continue;
+      const cleanPhone = String(item.customerPhone).trim();
+      const cleanName = String(item.customerName).trim();
+      const cleanEmail = item.customerEmail ? String(item.customerEmail).trim() : null;
+      const cleanAddress = item.customerAddress ? String(item.customerAddress).trim() : null;
+      let customerId = null;
+      try {
+        const phoneCheck = validateAndNormalizeNepalPhone(cleanPhone);
+        const searchPhone = phoneCheck.isValid ? phoneCheck.normalized : cleanPhone;
+        const { data: existingCust } = await supabaseAdmin.from("Customer").select("id").or(`phone.eq.${searchPhone},phone.eq.${cleanPhone}`).limit(1).maybeSingle();
+        if (existingCust?.id) {
+          customerId = existingCust.id;
+        } else {
+          const newCustId = uuidv47();
+          const { data: createdCust } = await supabaseAdmin.from("Customer").insert([{
+            id: newCustId,
+            name: cleanName,
+            phone: searchPhone,
+            email: cleanEmail,
+            address: cleanAddress,
+            createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+            updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+          }]).select("id").single();
+          if (createdCust?.id) customerId = createdCust.id;
+        }
+      } catch (custErr) {
+        console.warn("[IMPORT CUSTOMER LINK WARN]", custErr);
+      }
+      const repairNumber = await generateRepairNumber(importedRepairs.length);
       const repairId = uuidv47();
+      const est = Math.max(0, Number(item.estimatedCost || 0) || 0);
+      const adv = Math.max(0, Number(item.advancePaid || 0) || 0);
+      const requestedStatus = String(item.status || "RECEIVED").toUpperCase().trim();
+      const safeStatus = ALLOWED_IMPORT_STATUSES.has(requestedStatus) ? requestedStatus : "RECEIVED";
+      const nowIso = (/* @__PURE__ */ new Date()).toISOString();
       const newRepair = {
         id: repairId,
         repairNumber,
-        customerName: item.customerName.trim(),
-        customerPhone: item.customerPhone.trim(),
-        customerEmail: item.customerEmail ? item.customerEmail.trim() : null,
-        customerAddress: item.customerAddress ? item.customerAddress.trim() : null,
-        deviceBrand: item.deviceBrand || "Apple",
-        deviceModel: item.deviceModel.trim(),
+        customerId,
+        customerName: cleanName,
+        customerPhone: cleanPhone,
+        customerEmail: cleanEmail,
+        customerAddress: cleanAddress,
+        deviceBrand: (item.deviceBrand || "Other").trim(),
+        deviceModel: String(item.deviceModel).trim(),
         imeiNumber: item.imeiNumber ? String(item.imeiNumber).trim() : null,
-        problemDescription: item.problemDescription || "General diagnostic & repair",
-        estimatedCost: Number(item.estimatedCost || 0),
-        advancePaid: Number(item.advancePaid || 0),
-        totalPaid: Number(item.advancePaid || 0),
-        paymentStatus: Number(item.advancePaid || 0) > 0 ? Number(item.advancePaid) >= Number(item.estimatedCost) ? "PAID" : "PARTIAL" : "UNPAID",
-        status: "RECEIVED",
+        problemDescription: item.problemDescription ? String(item.problemDescription).trim() : "General diagnostic & repair",
+        estimatedCost: est,
+        advancePaid: adv,
+        totalPaid: adv,
+        paymentStatus: adv > 0 ? est > 0 && adv >= est ? "PAID" : "PARTIAL" : "UNPAID",
+        status: safeStatus,
         priority: "NORMAL",
-        remarks: item.remarks || null,
+        remarks: item.remarks ? String(item.remarks).trim() : null,
         createdById: req.user.id,
-        createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        createdAt: nowIso,
+        updatedAt: nowIso
       };
-      const { data: created } = await supabaseAdmin.from("Repair").insert([newRepair]).select("*").single();
-      if (created) importedRepairs.push(created);
+      const { data: created, error: insertErr } = await supabaseAdmin.from("Repair").insert([newRepair]).select("*").single();
+      if (!insertErr && created) {
+        importedRepairs.push(created);
+        try {
+          await supabaseAdmin.from("RepairLog").insert([{
+            id: uuidv47(),
+            repairId: created.id,
+            status: safeStatus,
+            message: `Repair imported via Excel batch by ${req.user.name || "Staff"}`,
+            createdAt: nowIso
+          }]);
+        } catch (_) {
+        }
+      }
     }
-    return res.json({ success: true, count: importedRepairs.length, message: `Successfully imported ${importedRepairs.length} repairs.` });
+    if (importedRepairs.length > 0) {
+      await logAuditFromRequest(req, {
+        action: "IMPORT_REPAIRS_EXCEL",
+        resource: "Repair",
+        status: "SUCCESS",
+        details: {
+          importedCount: importedRepairs.length,
+          repairNumbers: importedRepairs.map((r) => r.repairNumber)
+        }
+      }).catch(() => {
+      });
+      await broadcastServerChange("Repair", "CREATE", importedRepairs[0].id);
+    }
+    return res.json({
+      success: true,
+      importedCount: importedRepairs.length,
+      count: importedRepairs.length,
+      repairs: importedRepairs,
+      message: `Successfully imported ${importedRepairs.length} repair record(s).`
+    });
   } catch (err) {
     return res.status(500).json({ error: "Failed to process batch repair import." });
   }
@@ -5407,7 +5705,7 @@ router3.get("/:id", authenticate, async (req, res) => {
     if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
       return res.status(403).json({ error: "Access denied: Repair ticket access requires authorized operations clearance." });
     }
-    const isBasicTech = RESTRICTED_BASIC_TECH_ROLES.has(role);
+    const isBasicTech = RESTRICTED_BASIC_TECH_ROLES2.has(role);
     const { data: repair, error } = await supabaseAdmin.from("Repair").select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, email, role)").eq("id", id).single();
     let resolvedRepair = !error && repair ? repair : null;
     if (!resolvedRepair) {
@@ -5442,7 +5740,7 @@ router3.get("/:id/notes", authenticate, async (req, res) => {
     if (!OPS_REPAIR_VIEW_ROLES.includes(role)) {
       return res.status(403).json({ error: "Access denied: Repair notes are restricted to operations personnel." });
     }
-    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
+    if (RESTRICTED_BASIC_TECH_ROLES2.has(role)) {
       const { data: repairRec } = await supabaseAdmin.from("Repair").select("id, technicianId").eq("id", id).maybeSingle();
       if (!repairRec) {
         return res.status(404).json({ error: "Repair ticket not found." });
@@ -5973,7 +6271,7 @@ var handleRepairUpdate = async (req, res) => {
         }
       }
     }
-    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
+    if (RESTRICTED_BASIC_TECH_ROLES2.has(role)) {
       if (existingRepair.technicianId !== req.user.id) {
         logAuditFromRequest(req, {
           action: "UNAUTHORIZED_REPAIR_UPDATE",
@@ -6029,7 +6327,7 @@ var handleRepairUpdate = async (req, res) => {
         updateData[key] = rawBody[key];
       }
     }
-    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
+    if (RESTRICTED_BASIC_TECH_ROLES2.has(role)) {
       delete updateData.estimatedCost;
       delete updateData.advancePaid;
       delete updateData.totalPaid;
@@ -6039,9 +6337,20 @@ var handleRepairUpdate = async (req, res) => {
       delete updateData.assignedById;
       delete updateData.assignedByName;
     }
-    if (updateData.estimatedCost !== void 0) updateData.estimatedCost = parseFloat(updateData.estimatedCost) || 0;
-    if (updateData.advancePaid !== void 0) updateData.advancePaid = parseFloat(updateData.advancePaid) || 0;
-    if (updateData.totalPaid !== void 0) updateData.totalPaid = parseFloat(updateData.totalPaid) || 0;
+    if (updateData.estimatedCost !== void 0) updateData.estimatedCost = Math.max(0, parseFloat(updateData.estimatedCost) || 0);
+    if (updateData.advancePaid !== void 0) updateData.advancePaid = Math.max(0, parseFloat(updateData.advancePaid) || 0);
+    if (updateData.totalPaid !== void 0) updateData.totalPaid = Math.max(0, parseFloat(updateData.totalPaid) || 0);
+    if (updateData.paymentStatus === void 0 && (updateData.estimatedCost !== void 0 || updateData.totalPaid !== void 0 || updateData.advancePaid !== void 0)) {
+      const nextEst = updateData.estimatedCost ?? Number(existingRepair.estimatedCost || 0);
+      const nextPaid = updateData.totalPaid ?? updateData.advancePaid ?? Number(existingRepair.totalPaid ?? existingRepair.advancePaid ?? 0);
+      if (nextPaid <= 0) {
+        updateData.paymentStatus = "UNPAID";
+      } else if (nextEst > 0 && nextPaid >= nextEst) {
+        updateData.paymentStatus = "PAID";
+      } else {
+        updateData.paymentStatus = "PARTIAL";
+      }
+    }
     if (rawBody.hasBatteryWarranty !== void 0) {
       const isWarranty = rawBody.hasBatteryWarranty === true || rawBody.hasBatteryWarranty === "true";
       updateData.hasBatteryWarranty = isWarranty;
@@ -6206,7 +6515,7 @@ var handleRepairUpdate = async (req, res) => {
       });
     }
     await broadcastServerChange("Repair", "UPDATE", id, updated);
-    return res.json(RESTRICTED_BASIC_TECH_ROLES.has(role) ? scrubRepairFinancialFields(updated) : updated);
+    return res.json(RESTRICTED_BASIC_TECH_ROLES2.has(role) ? scrubRepairFinancialFields(updated) : updated);
   } catch (err) {
     console.error("[REPAIR UPDATE EXCEPTION]", err);
     return res.status(500).json({ error: "Failed to update repair." });
@@ -6236,7 +6545,7 @@ router3.patch("/:id/technician-update", authenticate, authorize(["SUPER_ADMIN", 
       return res.status(400).json({ error: "This repair is cancelled and cannot be updated." });
     }
     const role = normalizeRole(req.user.role);
-    if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
+    if (RESTRICTED_BASIC_TECH_ROLES2.has(role)) {
       if (existingRepair.technicianId !== req.user.id) {
         logAuditFromRequest(req, {
           action: "UNAUTHORIZED_REPAIR_UPDATE",
@@ -6363,7 +6672,7 @@ router3.patch("/:id/technician-update", authenticate, authorize(["SUPER_ADMIN", 
       }
     });
     await broadcastServerChange("Repair", "UPDATE", id, updatedRepair);
-    const safeUpdated = RESTRICTED_BASIC_TECH_ROLES.has(role) ? scrubRepairFinancialFields(updatedRepair) : updatedRepair;
+    const safeUpdated = RESTRICTED_BASIC_TECH_ROLES2.has(role) ? scrubRepairFinancialFields(updatedRepair) : updatedRepair;
     return res.json({
       success: true,
       message: "Repair progress updated successfully.",
@@ -6690,7 +6999,7 @@ router3.post("/:id/notes", authenticate, async (req, res) => {
     if (!repairRec) {
       return res.status(404).json({ error: "Repair ticket not found." });
     }
-    if (RESTRICTED_BASIC_TECH_ROLES.has(role) && repairRec.technicianId !== req.user.id) {
+    if (RESTRICTED_BASIC_TECH_ROLES2.has(role) && repairRec.technicianId !== req.user.id) {
       return res.status(403).json({ error: "Access denied: You can only add notes to repairs assigned to you." });
     }
     const noteId = uuidv47();
@@ -6901,7 +7210,7 @@ router3.post("/:id/transfer", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "
 function isRepairedStatusEligible(status) {
   if (!status) return false;
   const s = status.toUpperCase().trim();
-  return ["REPAIRED", "READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY"].includes(s);
+  return ["REPAIRED", "READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY", "REPROBLEM_FIXED", "WARRANTY_FIXED"].includes(s);
 }
 router3.get("/:id/sms-status", authenticate, authorize(ALLOWED_SMS_ROLES), async (req, res) => {
   try {
@@ -7369,48 +7678,66 @@ router5.get("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RE
       limit = "25",
       notificationFilter = "ALL"
     } = req.query;
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    let pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(Math.max(1, parseInt(limit, 10) || 25), 200);
     const offset = (pageNum - 1) * limitNum;
-    let query = supabaseAdmin.from("Customer").select("*, repairs:Repair(count)", { count: "exact" });
-    if (status === "ACTIVE") {
-      query = query.eq("archived", false);
-    } else if (status === "ARCHIVED") {
-      query = query.eq("archived", true);
-    }
-    if (district && district !== "ALL") {
-      query = query.eq("district", String(district));
-    }
-    const now = /* @__PURE__ */ new Date();
-    if (filter === "TODAY") {
-      const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)).toISOString();
-      query = query.gte("createdAt", startOfToday);
-    } else if (filter === "THIS_WEEK") {
-      const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1e3).toISOString();
-      query = query.gte("createdAt", oneWeekAgo);
-    } else if (filter === "THIS_MONTH") {
-      const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0)).toISOString();
-      query = query.gte("createdAt", startOfMonth);
-    }
-    if (search) {
-      const s = String(search).trim();
-      const cleanedPhone = cleanNepalPhone(s);
-      if (cleanedPhone && cleanedPhone.length >= 3 && cleanedPhone !== s) {
-        query = query.or(
-          `name.ilike.%${s}%,phone.ilike.%${s}%,phone.ilike.%${cleanedPhone}%,customerId.ilike.%${s}%,email.ilike.%${s}%`
-        );
-      } else {
-        query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,customerId.ilike.%${s}%,email.ilike.%${s}%`);
+    const buildCustomerQuery = () => {
+      let query = supabaseAdmin.from("Customer").select("*, repairs:Repair(count)", { count: "exact" });
+      if (status === "ACTIVE") {
+        query = query.eq("archived", false);
+      } else if (status === "ARCHIVED") {
+        query = query.eq("archived", true);
       }
-    }
-    const validSortFields = ["createdAt", "updatedAt", "name", "phone", "customerId"];
-    const chosenSort = validSortFields.includes(String(sortBy)) ? String(sortBy) : "createdAt";
-    const isAscending = String(sortOrder).toLowerCase() === "asc";
-    query = query.order(chosenSort, { ascending: isAscending }).range(offset, offset + limitNum - 1);
-    const { data: customers, count, error } = await query;
+      if (district && district !== "ALL") {
+        query = query.eq("district", String(district));
+      }
+      const now = /* @__PURE__ */ new Date();
+      if (filter === "TODAY") {
+        const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)).toISOString();
+        query = query.gte("createdAt", startOfToday);
+      } else if (filter === "THIS_WEEK") {
+        const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1e3).toISOString();
+        query = query.gte("createdAt", oneWeekAgo);
+      } else if (filter === "THIS_MONTH") {
+        const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0)).toISOString();
+        query = query.gte("createdAt", startOfMonth);
+      }
+      if (search) {
+        const s = String(search).trim();
+        const cleanedPhone = cleanNepalPhone(s);
+        if (cleanedPhone && cleanedPhone.length >= 3 && cleanedPhone !== s) {
+          query = query.or(
+            `name.ilike.%${s}%,phone.ilike.%${s}%,phone.ilike.%${cleanedPhone}%,customerId.ilike.%${s}%,email.ilike.%${s}%`
+          );
+        } else {
+          query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,customerId.ilike.%${s}%,email.ilike.%${s}%`);
+        }
+      }
+      const validSortFields = ["createdAt", "updatedAt", "name", "phone", "customerId"];
+      const chosenSort = validSortFields.includes(String(sortBy)) ? String(sortBy) : "createdAt";
+      const isAscending2 = String(sortOrder).toLowerCase() === "asc";
+      return {
+        query: query.order(chosenSort, { ascending: isAscending2 }).order("id", { ascending: isAscending2 }),
+        isAscending: isAscending2
+      };
+    };
+    const initial = buildCustomerQuery();
+    const isAscending = initial.isAscending;
+    let { data: customers, count, error } = await initial.query.range(offset, offset + limitNum - 1);
     if (error) {
       console.error("[CUSTOMERS GET ERROR]", error);
       return res.status(500).json({ error: "Failed to fetch customers." });
+    }
+    const totalCount = typeof count === "number" ? count : 0;
+    if (totalCount > 0 && offset >= totalCount) {
+      pageNum = Math.max(1, Math.ceil(totalCount / limitNum));
+      const safeOffset = (pageNum - 1) * limitNum;
+      const clampedRes = await buildCustomerQuery().query.range(safeOffset, safeOffset + limitNum - 1);
+      if (clampedRes.error) {
+        console.error("[CUSTOMERS GET CLAMPED ERROR]", clampedRes.error);
+        return res.status(500).json({ error: "Failed to fetch customers." });
+      }
+      customers = clampedRes.data || [];
     }
     const allNotificationSummaries = getAllCustomerNotificationSummaries();
     let formatted = (customers || []).map((c) => {
@@ -7470,7 +7797,8 @@ router5.get("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RE
     }
     if (sortBy === "totalRepairs") {
       formatted.sort((a, b) => {
-        return isAscending ? a.totalRepairs - b.totalRepairs : b.totalRepairs - a.totalRepairs;
+        const diff = isAscending ? a.totalRepairs - b.totalRepairs : b.totalRepairs - a.totalRepairs;
+        return diff !== 0 ? diff : String(a.id).localeCompare(String(b.id));
       });
     }
     return res.json({
@@ -7556,27 +7884,39 @@ router5.get("/:id/repairs", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MA
   try {
     const { id } = req.params;
     const { page, limit, status, dateFrom, dateTo } = req.query;
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    let pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(Math.max(1, parseInt(limit || "40", 10)), 500);
     const offset = (pageNum - 1) * limitNum;
-    let query = supabaseAdmin.from("Repair").select("*, technician:User!Repair_technicianId_fkey(id, name, role)", { count: "exact" }).eq("customerId", id);
-    if (status && status !== "ALL") {
-      query = query.eq("status", String(status));
-    }
-    if (dateFrom) {
-      query = query.gte("createdAt", `${dateFrom}T00:00:00.000Z`);
-    }
-    if (dateTo) {
-      query = query.lte("createdAt", `${dateTo}T23:59:59.999Z`);
-    }
-    query = query.order("createdAt", { ascending: false }).range(offset, offset + limitNum - 1);
-    const { data: repairs, count, error } = await query;
+    const buildCustomerRepairsQuery = () => {
+      let query = supabaseAdmin.from("Repair").select("*, technician:User!Repair_technicianId_fkey(id, name, role)", { count: "exact" }).eq("customerId", id);
+      if (status && status !== "ALL") {
+        query = query.eq("status", String(status));
+      }
+      if (dateFrom) {
+        query = query.gte("createdAt", `${dateFrom}T00:00:00.000Z`);
+      }
+      if (dateTo) {
+        query = query.lte("createdAt", `${dateTo}T23:59:59.999Z`);
+      }
+      return query.order("createdAt", { ascending: false }).order("id", { ascending: false });
+    };
+    let { data: repairs, count, error } = await buildCustomerRepairsQuery().range(offset, offset + limitNum - 1);
     if (error) {
       console.error("[CUSTOMER REPAIRS ERROR]", error);
       return res.status(500).json({ error: "Failed to fetch customer repair records." });
     }
     const totalCount = typeof count === "number" ? count : Array.isArray(repairs) ? repairs.length : 0;
     const totalPages = Math.max(1, Math.ceil(totalCount / limitNum));
+    if (totalCount > 0 && offset >= totalCount) {
+      pageNum = totalPages;
+      const safeOffset = (pageNum - 1) * limitNum;
+      const clampedRes = await buildCustomerRepairsQuery().range(safeOffset, safeOffset + limitNum - 1);
+      if (clampedRes.error) {
+        console.error("[CUSTOMER REPAIRS CLAMPED ERROR]", clampedRes.error);
+        return res.status(500).json({ error: "Failed to fetch customer repair records." });
+      }
+      repairs = clampedRes.data || [];
+    }
     return res.json({
       repairs: repairs || [],
       pagination: {
@@ -11930,7 +12270,7 @@ async function getAuthorizedStaffList() {
     "STAFF"
   ];
   try {
-    const { data: users, error } = await supabaseAdmin.from("User").select("id, name, email, role, department, phoneNumber, profileImage, deletedAt").is("deletedAt", null).in("role", AUTHORIZED_ROLES).order("name", { ascending: true });
+    const { data: users, error } = await supabaseAdmin.from("User").select("id, name, email, role, department, phoneNumber, profileImage, deletedAt").is("deletedAt", null).in("role", AUTHORIZED_ROLES).order("name", { ascending: true }).order("id", { ascending: true });
     if (error) {
       console.error("[SUPABASE USER FETCH ERROR]", error);
       const { data: fallbackUsers } = await supabaseAdmin.from("User").select("id, name, email, role");
@@ -12008,7 +12348,7 @@ async function getAllAttendanceRecords(filters) {
   if (filters?.status && filters.status !== "ALL") {
     query = query.eq("status", filters.status);
   }
-  query = query.order("date", { ascending: false }).order("markedAt", { ascending: false });
+  query = query.order("date", { ascending: false }).order("markedAt", { ascending: false }).order("id", { ascending: false });
   const { data, error } = await query;
   if (error) {
     console.error("[SUPABASE ATTENDANCE FETCH ERROR]", error);
@@ -12186,7 +12526,7 @@ async function purgeUserAttendance(userId, actor) {
   return count;
 }
 async function getAttendanceAuditLogs(filters) {
-  let query = supabaseAdmin.from("AttendanceAuditLog").select("*").order("createdAt", { ascending: false });
+  let query = supabaseAdmin.from("AttendanceAuditLog").select("*").order("createdAt", { ascending: false }).order("id", { ascending: false });
   if (filters?.attendanceId) {
     query = query.eq("attendanceId", filters.attendanceId);
   }
@@ -12958,6 +13298,9 @@ router9.get("/history", authenticate, async (req, res) => {
         (r) => r.user?.name?.toLowerCase().includes(s) || r.user?.email?.toLowerCase().includes(s) || r.user?.role?.toLowerCase().includes(s) || r.notes?.toLowerCase().includes(s) || r.date?.includes(s)
       );
     }
+    finalRecords.sort(
+      (a, b) => b.date.localeCompare(a.date) || new Date(b.markedAt).getTime() - new Date(a.markedAt).getTime() || b.id.localeCompare(a.id)
+    );
     return res.json({
       success: true,
       count: finalRecords.length,
@@ -13126,7 +13469,7 @@ router9.get("/export", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), asy
 });
 router9.get("/audit-logs", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req, res) => {
   try {
-    const logs = await getAttendanceAuditLogs({ limit: 100 });
+    const logs = await getAttendanceAuditLogs({ limit: 500 });
     return res.json({ success: true, auditLogs: logs, logs });
   } catch (err) {
     return res.status(500).json({ error: "Failed to fetch audit logs." });
@@ -13328,7 +13671,7 @@ async function queryDamageRecords(options) {
     }
     const limit2 = options.limit || 100;
     const offset2 = options.offset || 0;
-    const { data, count, error } = await query.order("damageDate", { ascending: false }).order("createdAt", { ascending: false }).range(offset2, offset2 + limit2 - 1);
+    const { data, count, error } = await query.order("damageDate", { ascending: false }).order("createdAt", { ascending: false }).order("id", { ascending: false }).range(offset2, offset2 + limit2 - 1);
     if (!error && data) {
       data.forEach((d) => {
         damageCache.set(d.id, d);
@@ -13371,7 +13714,13 @@ async function queryDamageRecords(options) {
       (r) => r.recordNumber && r.recordNumber.toLowerCase().includes(s) || r.staffName && r.staffName.toLowerCase().includes(s) || r.repairNumber && r.repairNumber.toLowerCase().includes(s) || r.deviceBrand && r.deviceBrand.toLowerCase().includes(s) || r.deviceModel && r.deviceModel.toLowerCase().includes(s) || r.damagedComponent && r.damagedComponent.toLowerCase().includes(s) || r.damageDescription && r.damageDescription.toLowerCase().includes(s)
     );
   }
-  allRecords.sort((a, b) => (b.damageDate + (b.damageTime || "")).localeCompare(a.damageDate + (a.damageTime || "")));
+  allRecords.sort((a, b) => {
+    const dateDiff = (b.damageDate + (b.damageTime || "")).localeCompare(a.damageDate + (a.damageTime || ""));
+    if (dateDiff !== 0) return dateDiff;
+    const createdDiff = String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+    if (createdDiff !== 0) return createdDiff;
+    return String(b.id || "").localeCompare(String(a.id || ""));
+  });
   const total = allRecords.length;
   const limit = options.limit || 100;
   const offset = options.offset || 0;
@@ -13406,9 +13755,13 @@ async function getDamageOverviewMetrics(staffIdScope) {
     const comp = r.damagedComponent || "Other";
     componentBreakdown[comp] = (componentBreakdown[comp] || 0) + 1;
   });
-  const sorted = [...records].sort(
-    (a, b) => (b.damageDate + (b.damageTime || "")).localeCompare(a.damageDate + (a.damageTime || ""))
-  );
+  const sorted = [...records].sort((a, b) => {
+    const dateDiff = (b.damageDate + (b.damageTime || "")).localeCompare(a.damageDate + (a.damageTime || ""));
+    if (dateDiff !== 0) return dateDiff;
+    const createdDiff = String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+    if (createdDiff !== 0) return createdDiff;
+    return String(b.id || "").localeCompare(String(a.id || ""));
+  });
   return {
     totalRecords,
     thisMonthRecords,
@@ -13717,10 +14070,16 @@ router10.get("/", authenticate, async (req, res) => {
       startDate,
       endDate,
       search,
-      limit = "100",
-      offset = "0"
+      limit,
+      offset = "0",
+      page,
+      paginated
     } = req.query;
-    const result = await queryDamageRecords({
+    const isPaginated = String(paginated || "").toLowerCase() === "true" || page !== void 0;
+    const parsedLimit = isPaginated ? Math.min(100, Math.max(1, parseInt(String(limit || "35"), 10) || 35)) : Math.min(2e3, Math.max(1, parseInt(String(limit || "100"), 10) || 100));
+    const requestedPage = Math.max(1, parseInt(String(page || "1"), 10) || 1);
+    const parsedOffset = isPaginated ? (requestedPage - 1) * parsedLimit : Math.max(0, parseInt(String(offset), 10) || 0);
+    const queryFilters = {
       staffId: targetStaffId,
       role: role && role !== "ALL" ? String(role) : void 0,
       component: component && component !== "ALL" ? String(component) : void 0,
@@ -13730,10 +14089,39 @@ router10.get("/", authenticate, async (req, res) => {
       year: year ? String(year) : void 0,
       startDate: startDate ? String(startDate) : void 0,
       endDate: endDate ? String(endDate) : void 0,
-      search: search ? String(search) : void 0,
-      limit: parseInt(limit, 10) || 100,
-      offset: parseInt(offset, 10) || 0
+      search: search ? String(search) : void 0
+    };
+    let result = await queryDamageRecords({
+      ...queryFilters,
+      limit: parsedLimit,
+      offset: parsedOffset
     });
+    if (isPaginated) {
+      const totalPages = Math.max(1, Math.ceil(result.total / parsedLimit));
+      const safePage = result.total === 0 ? 1 : Math.min(requestedPage, totalPages);
+      if (safePage !== requestedPage && result.total > 0) {
+        result = await queryDamageRecords({
+          ...queryFilters,
+          limit: parsedLimit,
+          offset: (safePage - 1) * parsedLimit
+        });
+      }
+      res.setHeader("X-Total-Count", result.total.toString());
+      res.setHeader("X-Page", safePage.toString());
+      res.setHeader("X-Total-Pages", totalPages.toString());
+      return res.json({
+        success: true,
+        records: result.records,
+        data: result.records,
+        pagination: {
+          page: safePage,
+          limit: parsedLimit,
+          total: result.total,
+          totalRecords: result.total,
+          totalPages
+        }
+      });
+    }
     res.setHeader("X-Total-Count", result.total.toString());
     return res.json(result.records);
   } catch (err) {
@@ -18929,7 +19317,8 @@ router16.get("/overview", authenticate, async (req, res) => {
     const damageResult = await queryDamageRecords({
       includeArchived: false,
       startDate,
-      endDate
+      endDate,
+      limit: 2e3
     });
     const damageRecords = Array.isArray(damageResult) ? damageResult : damageResult?.records || [];
     const { data: usersData } = await supabaseAdmin.from("User").select("id, name, email, role, department").eq("isActive", true);
@@ -19227,7 +19616,7 @@ router16.get("/repairs", authenticate, async (req, res) => {
     const staffMap = /* @__PURE__ */ new Map();
     (usersData || []).forEach((u) => staffMap.set(u.id, u));
     await initializeDamageStorage();
-    const damageResult = await queryDamageRecords({ includeArchived: false });
+    const damageResult = await queryDamageRecords({ includeArchived: false, limit: 2e3 });
     const damageRecords = Array.isArray(damageResult) ? damageResult : damageResult?.records || [];
     const damageByRepair = /* @__PURE__ */ new Map();
     damageRecords.forEach((d) => {
@@ -19307,15 +19696,21 @@ router16.get("/repairs", authenticate, async (req, res) => {
     enrichedList.sort((a, b) => {
       let valA = a[sortBy];
       let valB = b[sortBy];
-      if (typeof valA === "string") {
-        return sortOrder === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
+      let diff = 0;
+      if (typeof valA === "string" || typeof valB === "string") {
+        diff = sortOrder === "asc" ? String(valA || "").localeCompare(String(valB || "")) : String(valB || "").localeCompare(String(valA || ""));
+      } else {
+        valA = Number(valA || 0);
+        valB = Number(valB || 0);
+        diff = sortOrder === "asc" ? valA - valB : valB - valA;
       }
-      valA = Number(valA || 0);
-      valB = Number(valB || 0);
-      return sortOrder === "asc" ? valA - valB : valB - valA;
+      if (diff !== 0) return diff;
+      return String(a.id || "").localeCompare(String(b.id || ""));
     });
     const totalCount = enrichedList.length;
-    const startIndex = (page - 1) * limit;
+    const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+    const safePage = totalCount === 0 ? 1 : Math.min(page, totalPages);
+    const startIndex = (safePage - 1) * limit;
     const paginatedList = enrichedList.slice(startIndex, startIndex + limit);
     const totalFilteredRevenue = enrichedList.reduce((sum, item) => sum + item.totalPaid, 0);
     const totalFilteredProfit = enrichedList.reduce((sum, item) => sum + item.grossProfit, 0);
@@ -19324,10 +19719,10 @@ router16.get("/repairs", authenticate, async (req, res) => {
       success: true,
       repairs: paginatedList,
       pagination: {
-        page,
+        page: safePage,
         limit,
         totalCount,
-        totalPages: Math.ceil(totalCount / limit) || 1
+        totalPages
       },
       sliceSummary: {
         totalFilteredRevenue,
@@ -19432,8 +19827,8 @@ router16.get("/transactions", authenticate, async (req, res) => {
     if (!REVENUE_VIEW_ROLES.includes(userRole)) {
       return res.status(403).json({ error: "Forbidden" });
     }
-    const { data: payments } = await supabaseAdmin.from("Payment").select("*").order("createdAt", { ascending: false }).limit(200);
-    const { data: repairs } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerName, customerPhone, deviceBrand, deviceModel, totalPaid, advancePaid, estimatedCost, paymentStatus, createdAt, createdById").order("createdAt", { ascending: false }).limit(200);
+    const { data: payments } = await supabaseAdmin.from("Payment").select("*").order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(2e3);
+    const { data: repairs } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerName, customerPhone, deviceBrand, deviceModel, totalPaid, advancePaid, estimatedCost, paymentStatus, createdAt, createdById").order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(2e3);
     const repairMap = /* @__PURE__ */ new Map();
     (repairs || []).forEach((r) => repairMap.set(r.id, r));
     const ledger = [];
@@ -19472,7 +19867,33 @@ router16.get("/transactions", authenticate, async (req, res) => {
         });
       }
     });
-    ledger.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    ledger.sort((a, b) => {
+      const diff = new Date(b.date).getTime() - new Date(a.date).getTime();
+      if (diff !== 0) return diff;
+      return String(a.id || "").localeCompare(String(b.id || ""));
+    });
+    const pageParam = req.query.page;
+    const limitParam = req.query.limit;
+    const isPaginated = pageParam !== void 0 || limitParam !== void 0;
+    if (isPaginated) {
+      const limitNum = Math.min(200, Math.max(1, parseInt(String(limitParam || "35"), 10) || 35));
+      const requestedPage = Math.max(1, parseInt(String(pageParam || "1"), 10) || 1);
+      const total = ledger.length;
+      const totalPages = Math.max(1, Math.ceil(total / limitNum));
+      const safePage = total === 0 ? 1 : Math.min(requestedPage, totalPages);
+      const offset = (safePage - 1) * limitNum;
+      return res.json({
+        success: true,
+        transactions: ledger.slice(offset, offset + limitNum),
+        count: total,
+        pagination: {
+          page: safePage,
+          limit: limitNum,
+          total,
+          totalPages
+        }
+      });
+    }
     return res.json({
       success: true,
       transactions: ledger,
@@ -20054,103 +20475,118 @@ var upload4 = multer5({ storage: multer5.memoryStorage(), limits: { fileSize: 15
 router17.get("/audit-logs", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
     const { action, resource, userId, role, status, search, page = "1", limit = "15", startDate, endDate } = req.query;
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    let pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(Math.max(1, parseInt(limit, 10) || 15), 100);
     const offset = (pageNum - 1) * limitNum;
-    let query = supabaseAdmin.from("AuditLog").select("*, user:User(id, name, email, role)", { count: "exact" });
-    if (userId && userId !== "ALL") {
-      query = query.eq("userId", String(userId));
-    }
-    if (status && status !== "ALL") {
-      const stat = String(status).toUpperCase().trim();
-      if (stat === "FAILED") {
-        query = query.in("status", ["FAILED", "DENIED", "BLOCKED", "ERROR"]);
-      } else {
-        query = query.eq("status", stat);
+    const buildAuditLogQuery = () => {
+      let query = supabaseAdmin.from("AuditLog").select("*, user:User(id, name, email, role)", { count: "exact" });
+      if (userId && userId !== "ALL") {
+        query = query.eq("userId", String(userId));
       }
-    }
-    if (role && role !== "ALL") {
-      const normalizedRole = String(role).toUpperCase().trim();
-      if (normalizedRole === "SUPER_ADMIN") {
-        query = query.in("userRole", ["SUPER_ADMIN", "SUPERADMIN"]);
-      } else if (normalizedRole === "LEAD_TECHNICIAN") {
-        query = query.in("userRole", ["LEAD_TECHNICIAN", "HEAD_TECHNICIAN", "LEADTECHNICIAN"]);
-      } else {
-        query = query.eq("userRole", normalizedRole);
+      if (status && status !== "ALL") {
+        const stat = String(status).toUpperCase().trim();
+        if (stat === "FAILED") {
+          query = query.in("status", ["FAILED", "DENIED", "BLOCKED", "ERROR"]);
+        } else {
+          query = query.eq("status", stat);
+        }
       }
-    }
-    if (action && action !== "ALL") {
-      const act = String(action).toUpperCase().trim();
-      if (act === "LOGIN_SUCCESS") {
-        query = query.in("action", ["LOGIN_SUCCESS", "LOGIN", "2FA_VERIFIED", "OTP_VERIFICATION_SUCCESS"]);
-      } else if (act === "LOGIN_FAILED") {
-        query = query.in("action", ["LOGIN_FAILED", "FAILED_LOGIN", "LOGIN_BLOCKED_DEVICE", "LOGIN_DISABLED_ACCOUNT"]);
-      } else if (act === "OTP_REQUESTED") {
-        query = query.in("action", ["OTP_REQUESTED", "2FA_CHALLENGE"]);
-      } else if (act === "OTP_VERIFICATION_SUCCESS") {
-        query = query.in("action", ["OTP_VERIFICATION_SUCCESS", "2FA_VERIFIED", "2FA_ENABLED", "LOGIN_2FA_SUCCESS"]);
-      } else if (act === "OTP_VERIFICATION_FAILED") {
-        query = query.in("action", ["OTP_VERIFICATION_FAILED", "2FA_FAILED"]);
-      } else if (act === "PASSWORD_CHANGED") {
-        query = query.in("action", ["PASSWORD_CHANGED", "PASSWORD_UPDATED"]);
-      } else if (act === "PASSWORD_RESET") {
-        query = query.in("action", ["PASSWORD_RESET", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PASSWORD_RESET_OTP_VERIFIED"]);
-      } else if (act === "EMAIL_CHANGED") {
-        query = query.in("action", ["EMAIL_CHANGED", "STAFF_EMAIL_VERIFIED", "EMAIL_VERIFIED_BY_SUPER_ADMIN"]);
-      } else if (act === "USER_CREATED") {
-        query = query.in("action", ["USER_CREATED", "STAFF_CREATED", "CREATE"]);
-      } else if (act === "USER_UPDATED") {
-        query = query.in("action", ["USER_UPDATED", "STAFF_UPDATED", "UPDATE", "STAFF_ROLE_CHANGED", "USER_ENABLED", "USER_DISABLED"]);
-      } else if (act === "USER_DELETED") {
-        query = query.in("action", ["USER_DELETED", "STAFF_DELETED", "DELETE", "DELETE_REPAIR", "REPAIRS_DELETED"]);
-      } else if (act === "ROLE_CHANGED") {
-        query = query.in("action", ["ROLE_CHANGED", "STAFF_ROLE_CHANGED"]);
-      } else if (act === "REPAIR_CREATED") {
-        query = query.in("action", ["REPAIR_CREATED", "BATCH_REGISTER_REPAIRS"]);
-      } else if (act === "REPAIR_STATUS_CHANGED") {
-        query = query.in("action", ["REPAIR_STATUS_CHANGED", "UPDATE_STATUS", "ASSIGN_TECHNICIAN", "REPAIR_PRIORITY_UPDATED", "REPAIR_TRANSFERRED"]);
-      } else if (act === "LOGOUT") {
-        query = query.in("action", ["LOGOUT", "LOGOUT_ALL_DEVICES"]);
-      } else {
-        query = query.eq("action", act);
+      if (role && role !== "ALL") {
+        const normalizedRole = String(role).toUpperCase().trim();
+        if (normalizedRole === "SUPER_ADMIN") {
+          query = query.in("userRole", ["SUPER_ADMIN", "SUPERADMIN"]);
+        } else if (normalizedRole === "LEAD_TECHNICIAN") {
+          query = query.in("userRole", ["LEAD_TECHNICIAN", "HEAD_TECHNICIAN", "LEADTECHNICIAN"]);
+        } else {
+          query = query.eq("userRole", normalizedRole);
+        }
       }
-    }
-    if (resource && resource !== "ALL") {
-      const resVal = String(resource).toUpperCase().trim();
-      if (resVal === "USER") {
-        query = query.or("resource.eq.USER,resource.eq.User,resource.ilike.%User%");
-      } else if (resVal === "REPAIR") {
-        query = query.or("resource.eq.REPAIR,resource.eq.Repair,resource.ilike.%Repair%");
-      } else if (resVal === "CUSTOMER") {
-        query = query.or("resource.eq.CUSTOMER,resource.eq.Customer,resource.ilike.%Customer%");
-      } else if (resVal === "INVENTORY") {
-        query = query.or("resource.ilike.%Inventory%,resource.ilike.%INVENTORY%");
-      } else if (resVal === "AUTH") {
-        query = query.or("resource.eq.AUTH,resource.eq.Auth,resource.ilike.%Auth%");
-      } else if (resVal === "PAYMENT") {
-        query = query.or("resource.ilike.%Payment%,resource.ilike.%PAYMENT%");
-      } else {
-        query = query.ilike("resource", `%${resVal}%`);
+      if (action && action !== "ALL") {
+        const act = String(action).toUpperCase().trim();
+        if (act === "LOGIN_SUCCESS") {
+          query = query.in("action", ["LOGIN_SUCCESS", "LOGIN", "2FA_VERIFIED", "OTP_VERIFICATION_SUCCESS"]);
+        } else if (act === "LOGIN_FAILED") {
+          query = query.in("action", ["LOGIN_FAILED", "FAILED_LOGIN", "LOGIN_BLOCKED_DEVICE", "LOGIN_DISABLED_ACCOUNT"]);
+        } else if (act === "OTP_REQUESTED") {
+          query = query.in("action", ["OTP_REQUESTED", "2FA_CHALLENGE"]);
+        } else if (act === "OTP_VERIFICATION_SUCCESS") {
+          query = query.in("action", ["OTP_VERIFICATION_SUCCESS", "2FA_VERIFIED", "2FA_ENABLED", "LOGIN_2FA_SUCCESS"]);
+        } else if (act === "OTP_VERIFICATION_FAILED") {
+          query = query.in("action", ["OTP_VERIFICATION_FAILED", "2FA_FAILED"]);
+        } else if (act === "PASSWORD_CHANGED") {
+          query = query.in("action", ["PASSWORD_CHANGED", "PASSWORD_UPDATED"]);
+        } else if (act === "PASSWORD_RESET") {
+          query = query.in("action", ["PASSWORD_RESET", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PASSWORD_RESET_OTP_VERIFIED"]);
+        } else if (act === "EMAIL_CHANGED") {
+          query = query.in("action", ["EMAIL_CHANGED", "STAFF_EMAIL_VERIFIED", "EMAIL_VERIFIED_BY_SUPER_ADMIN"]);
+        } else if (act === "USER_CREATED") {
+          query = query.in("action", ["USER_CREATED", "STAFF_CREATED", "CREATE"]);
+        } else if (act === "USER_UPDATED") {
+          query = query.in("action", ["USER_UPDATED", "STAFF_UPDATED", "UPDATE", "STAFF_ROLE_CHANGED", "USER_ENABLED", "USER_DISABLED"]);
+        } else if (act === "USER_DELETED") {
+          query = query.in("action", ["USER_DELETED", "STAFF_DELETED", "DELETE", "DELETE_REPAIR", "REPAIRS_DELETED"]);
+        } else if (act === "ROLE_CHANGED") {
+          query = query.in("action", ["ROLE_CHANGED", "STAFF_ROLE_CHANGED"]);
+        } else if (act === "REPAIR_CREATED") {
+          query = query.in("action", ["REPAIR_CREATED", "BATCH_REGISTER_REPAIRS"]);
+        } else if (act === "REPAIR_STATUS_CHANGED") {
+          query = query.in("action", ["REPAIR_STATUS_CHANGED", "UPDATE_STATUS", "ASSIGN_TECHNICIAN", "REPAIR_PRIORITY_UPDATED", "REPAIR_TRANSFERRED"]);
+        } else if (act === "LOGOUT") {
+          query = query.in("action", ["LOGOUT", "LOGOUT_ALL_DEVICES"]);
+        } else {
+          query = query.eq("action", act);
+        }
       }
-    }
-    if (search && String(search).trim()) {
-      const s = String(search).trim().replace(/[%,]/g, "");
-      if (s) {
-        query = query.or(`userName.ilike.%${s}%,userEmail.ilike.%${s}%,action.ilike.%${s}%,resource.ilike.%${s}%,ipAddress.ilike.%${s}%,details.ilike.%${s}%`);
+      if (resource && resource !== "ALL") {
+        const resVal = String(resource).toUpperCase().trim();
+        if (resVal === "USER") {
+          query = query.or("resource.eq.USER,resource.eq.User,resource.ilike.%User%");
+        } else if (resVal === "REPAIR") {
+          query = query.or("resource.eq.REPAIR,resource.eq.Repair,resource.ilike.%Repair%");
+        } else if (resVal === "CUSTOMER") {
+          query = query.or("resource.eq.CUSTOMER,resource.eq.Customer,resource.ilike.%Customer%");
+        } else if (resVal === "INVENTORY") {
+          query = query.or("resource.ilike.%Inventory%,resource.ilike.%INVENTORY%");
+        } else if (resVal === "AUTH") {
+          query = query.or("resource.eq.AUTH,resource.eq.Auth,resource.ilike.%Auth%");
+        } else if (resVal === "PAYMENT") {
+          query = query.or("resource.ilike.%Payment%,resource.ilike.%PAYMENT%");
+        } else {
+          query = query.ilike("resource", `%${resVal}%`);
+        }
       }
-    }
-    if (startDate) {
-      const startIso = String(startDate).includes("T") ? String(startDate) : `${String(startDate)}T00:00:00.000Z`;
-      query = query.gte("createdAt", startIso);
-    }
-    if (endDate) {
-      const endIso = String(endDate).includes("T") ? String(endDate) : `${String(endDate)}T23:59:59.999Z`;
-      query = query.lte("createdAt", endIso);
-    }
-    const { data: logs, count, error } = await query.order("createdAt", { ascending: false }).range(offset, offset + limitNum - 1);
+      if (search && String(search).trim()) {
+        const s = String(search).trim().replace(/[%,]/g, "");
+        if (s) {
+          query = query.or(`userName.ilike.%${s}%,userEmail.ilike.%${s}%,action.ilike.%${s}%,resource.ilike.%${s}%,ipAddress.ilike.%${s}%,details.ilike.%${s}%`);
+        }
+      }
+      if (startDate) {
+        const startIso = String(startDate).includes("T") ? String(startDate) : `${String(startDate)}T00:00:00.000Z`;
+        query = query.gte("createdAt", startIso);
+      }
+      if (endDate) {
+        const endIso = String(endDate).includes("T") ? String(endDate) : `${String(endDate)}T23:59:59.999Z`;
+        query = query.lte("createdAt", endIso);
+      }
+      return query.order("createdAt", { ascending: false }).order("id", { ascending: false });
+    };
+    let { data: logs, count, error } = await buildAuditLogQuery().range(offset, offset + limitNum - 1);
     if (error) {
       console.error("[AUDIT LOGS ERROR]", error);
       return res.status(500).json({ success: false, error: "Failed to fetch audit logs from database." });
+    }
+    const totalCount = count || 0;
+    const totalPages = Math.max(1, Math.ceil(totalCount / limitNum));
+    if (totalCount > 0 && offset >= totalCount) {
+      pageNum = totalPages;
+      const safeOffset = (pageNum - 1) * limitNum;
+      const clampedRes = await buildAuditLogQuery().range(safeOffset, safeOffset + limitNum - 1);
+      if (clampedRes.error) {
+        console.error("[AUDIT LOGS CLAMPED ERROR]", clampedRes.error);
+        return res.status(500).json({ success: false, error: "Failed to fetch audit logs from database." });
+      }
+      logs = clampedRes.data || [];
     }
     const enrichedLogs = (logs || []).map((l) => ({
       ...l,
@@ -20161,10 +20597,10 @@ router17.get("/audit-logs", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), a
     return res.json({
       success: true,
       logs: enrichedLogs,
-      total: count || 0,
+      total: totalCount,
       page: pageNum,
       limit: limitNum,
-      totalPages: Math.ceil((count || 0) / limitNum) || 1
+      totalPages
     });
   } catch (err) {
     console.error("[AUDIT LOGS UNEXPECTED ERROR]", err);
@@ -20173,8 +20609,8 @@ router17.get("/audit-logs", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), a
 });
 router17.get("/deletion-history", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
-    const { data: logs, error } = await supabaseAdmin.from("AuditLog").select("*").ilike("action", "%DELETE%").order("createdAt", { ascending: false }).limit(100);
-    const protectedEvidence = await getProtectedAuditEvidence(50);
+    const { data: logs, error } = await supabaseAdmin.from("AuditLog").select("*").ilike("action", "%DELETE%").order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(500);
+    const protectedEvidence = await getProtectedAuditEvidence(200);
     const mappedEvidence = protectedEvidence.map((p) => ({
       id: p.id,
       action: p.action,
@@ -20191,9 +20627,9 @@ router17.get("/deletion-history", authenticate, authorize(["SUPER_ADMIN", "ADMIN
       isProtectedEvidence: true
     }));
     const combined = [...mappedEvidence, ...logs || []].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() || String(b.id || "").localeCompare(String(a.id || ""))
     );
-    return res.json(combined.slice(0, 100));
+    return res.json(combined.slice(0, 500));
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve deletion records." });
   }
@@ -20333,7 +20769,7 @@ router17.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADM
       listMap.set(item.shareToken || item.id, item);
     }
     try {
-      const { data: auditLogs } = await supabaseAdmin.from("AuditLog").select("*").eq("action", "APPLET_SHARE").order("createdAt", { ascending: false }).limit(50);
+      const { data: auditLogs } = await supabaseAdmin.from("AuditLog").select("*").eq("action", "APPLET_SHARE").order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(200);
       if (Array.isArray(auditLogs)) {
         for (const log of auditLogs) {
           const d = log.details || {};
@@ -20357,7 +20793,7 @@ router17.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADM
       console.warn("[SHARE HISTORY AUDIT FETCH WARN]", auditErr);
     }
     try {
-      const { data: shares } = await supabaseAdmin.from("AppletShare").select("*").order("createdAt", { ascending: false }).limit(50);
+      const { data: shares } = await supabaseAdmin.from("AppletShare").select("*").order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(200);
       if (Array.isArray(shares)) {
         for (const s of shares) {
           const payload = s.payload || {};
@@ -20381,7 +20817,7 @@ router17.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADM
       console.warn("[SHARE HISTORY DB FETCH WARN]", shareTableErr);
     }
     const combined = Array.from(listMap.values()).sort(
-      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime() || String(b.id || "").localeCompare(String(a.id || ""))
     );
     return res.json({ success: true, data: combined, items: combined });
   } catch (err) {
@@ -21014,9 +21450,9 @@ router18.get("/active-staff", async (req, res) => {
     const { data: staffList, error: staffErr } = await supabaseAdmin.from("User").select(`
         id, name, email, username, role, department, phoneNumber, branchId,
         profileImage, accountStatus, isActive, twoFactorEnabled, lastLoginAt, lastActiveAt, createdAt
-      `).is("deletedAt", null).neq("role", "CUSTOMER").order("lastActiveAt", { ascending: false, nullsFirst: false });
+      `).is("deletedAt", null).neq("role", "CUSTOMER").order("lastActiveAt", { ascending: false, nullsFirst: false }).order("id", { ascending: true });
     if (staffErr) throw staffErr;
-    const { data: devices } = await supabaseAdmin.from("ApprovedDevice").select("*").order("lastUsedAt", { ascending: false });
+    const { data: devices } = await supabaseAdmin.from("ApprovedDevice").select("*").order("lastUsedAt", { ascending: false }).order("id", { ascending: false });
     const deviceMap = /* @__PURE__ */ new Map();
     (devices || []).forEach((d) => {
       if (!deviceMap.has(d.userId)) {
@@ -21064,7 +21500,7 @@ router18.get("/devices", async (req, res) => {
     let query = supabaseAdmin.from("ApprovedDevice").select(`
         *,
         user:User (id, name, email, role, profileImage, department, branchId)
-      `).order("lastUsedAt", { ascending: false, nullsFirst: false });
+      `).order("lastUsedAt", { ascending: false, nullsFirst: false }).order("id", { ascending: true });
     if (status && status !== "ALL") {
       query = query.eq("status", status);
     }
@@ -21215,90 +21651,101 @@ router18.delete("/devices/:id", async (req, res) => {
 });
 router18.get("/activity-timeline", async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = Math.min(parseInt(req.query.limit) || 25, 100);
+    let page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(Math.max(1, parseInt(req.query.limit, 10) || 25), 100);
     const offset = (page - 1) * limit;
     const { userId, action, category, resource, status, search, startDate, endDate } = req.query;
-    let query = supabaseAdmin.from("AuditLog").select("*, user:User(id, name, email, role)", { count: "exact" }).order("createdAt", { ascending: false });
-    if (userId && userId !== "ALL") {
-      query = query.eq("userId", userId);
-    }
-    if (status && status !== "ALL") {
-      query = query.eq("status", status.toUpperCase());
-    }
-    if (resource && resource !== "ALL") {
-      const resVal = String(resource).toUpperCase().trim();
-      if (resVal === "USER") {
-        query = query.or("resource.eq.USER,resource.eq.User,resource.ilike.%User%");
-      } else if (resVal === "REPAIR") {
-        query = query.or("resource.eq.REPAIR,resource.eq.Repair,resource.ilike.%Repair%");
-      } else if (resVal === "CUSTOMER") {
-        query = query.or("resource.eq.CUSTOMER,resource.eq.Customer,resource.ilike.%Customer%");
-      } else if (resVal === "INVENTORY") {
-        query = query.or("resource.ilike.%Inventory%,resource.ilike.%INVENTORY%");
-      } else if (resVal === "AUTH") {
-        query = query.or("resource.eq.AUTH,resource.eq.Auth,resource.ilike.%Auth%");
-      } else {
-        query = query.ilike("resource", `%${resVal}%`);
+    const buildTimelineQuery = () => {
+      let query = supabaseAdmin.from("AuditLog").select("*, user:User(id, name, email, role)", { count: "exact" }).order("createdAt", { ascending: false }).order("id", { ascending: false });
+      if (userId && userId !== "ALL") {
+        query = query.eq("userId", userId);
       }
-    }
-    if (action && action !== "ALL") {
-      query = query.eq("action", action);
-    } else if (category && category !== "ALL") {
-      if (category === "AUTH") {
-        query = query.in("action", [
-          "LOGIN",
-          "LOGIN_SUCCESS",
-          "LOGOUT",
-          "2FA_VERIFY",
-          "2FA_VERIFIED",
-          "OTP_VERIFICATION_SUCCESS",
-          "OTP_VERIFICATION_FAILED",
-          "OTP_REQUESTED",
-          "LOGIN_2FA",
-          "PASSWORD_RESET",
-          "FAILED_LOGIN",
-          "LOGIN_FAILED"
-        ]);
-      } else if (category === "SECURITY") {
-        query = query.in("action", [
-          "FAILED_LOGIN",
-          "LOGIN_FAILED",
-          "LOGIN_BLOCKED_DEVICE",
-          "LOGIN_DISABLED_ACCOUNT",
-          "DEVICE_BLOCKED",
-          "DEVICE_REVOKED",
-          "DEVICE_UNBLOCKED",
-          "DEVICE_DELETED",
-          "ACCESS_REQUEST_REJECTED",
-          "ACCESS_REQUEST_APPROVED",
-          "ACCOUNT_DISABLED",
-          "USER_ROLE_CHANGED",
-          "DATA_PURGED",
-          "UNAUTHORIZED_ACCESS_ATTEMPT",
-          "UNAUTHORIZED_USER_MUTATION"
-        ]);
-      } else if (category === "DATA_MUTATION") {
-        query = query.or("action.ilike.%CREATE%,action.ilike.%UPDATE%,action.ilike.%DELETE%");
+      if (status && status !== "ALL") {
+        query = query.eq("status", status.toUpperCase());
       }
-    }
-    if (startDate) {
-      query = query.gte("createdAt", new Date(startDate).toISOString());
-    }
-    if (endDate) {
-      const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
-      query = query.lte("createdAt", end.toISOString());
-    }
-    if (search && String(search).trim()) {
-      const s = String(search).trim().replace(/[%,]/g, "");
-      if (s) {
-        query = query.or(`userName.ilike.%${s}%,userEmail.ilike.%${s}%,action.ilike.%${s}%,resource.ilike.%${s}%,ipAddress.ilike.%${s}%,details.ilike.%${s}%`);
+      if (resource && resource !== "ALL") {
+        const resVal = String(resource).toUpperCase().trim();
+        if (resVal === "USER") {
+          query = query.or("resource.eq.USER,resource.eq.User,resource.ilike.%User%");
+        } else if (resVal === "REPAIR") {
+          query = query.or("resource.eq.REPAIR,resource.eq.Repair,resource.ilike.%Repair%");
+        } else if (resVal === "CUSTOMER") {
+          query = query.or("resource.eq.CUSTOMER,resource.eq.Customer,resource.ilike.%Customer%");
+        } else if (resVal === "INVENTORY") {
+          query = query.or("resource.ilike.%Inventory%,resource.ilike.%INVENTORY%");
+        } else if (resVal === "AUTH") {
+          query = query.or("resource.eq.AUTH,resource.eq.Auth,resource.ilike.%Auth%");
+        } else {
+          query = query.ilike("resource", `%${resVal}%`);
+        }
       }
-    }
-    query = query.range(offset, offset + limit - 1);
-    const { data: logs, count, error } = await query;
+      if (action && action !== "ALL") {
+        query = query.eq("action", action);
+      } else if (category && category !== "ALL") {
+        if (category === "AUTH") {
+          query = query.in("action", [
+            "LOGIN",
+            "LOGIN_SUCCESS",
+            "LOGOUT",
+            "2FA_VERIFY",
+            "2FA_VERIFIED",
+            "OTP_VERIFICATION_SUCCESS",
+            "OTP_VERIFICATION_FAILED",
+            "OTP_REQUESTED",
+            "LOGIN_2FA",
+            "PASSWORD_RESET",
+            "FAILED_LOGIN",
+            "LOGIN_FAILED"
+          ]);
+        } else if (category === "SECURITY") {
+          query = query.in("action", [
+            "FAILED_LOGIN",
+            "LOGIN_FAILED",
+            "LOGIN_BLOCKED_DEVICE",
+            "LOGIN_DISABLED_ACCOUNT",
+            "DEVICE_BLOCKED",
+            "DEVICE_REVOKED",
+            "DEVICE_UNBLOCKED",
+            "DEVICE_DELETED",
+            "ACCESS_REQUEST_REJECTED",
+            "ACCESS_REQUEST_APPROVED",
+            "ACCOUNT_DISABLED",
+            "USER_ROLE_CHANGED",
+            "DATA_PURGED",
+            "UNAUTHORIZED_ACCESS_ATTEMPT",
+            "UNAUTHORIZED_USER_MUTATION"
+          ]);
+        } else if (category === "DATA_MUTATION") {
+          query = query.or("action.ilike.%CREATE%,action.ilike.%UPDATE%,action.ilike.%DELETE%");
+        }
+      }
+      if (startDate) {
+        query = query.gte("createdAt", new Date(startDate).toISOString());
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        query = query.lte("createdAt", end.toISOString());
+      }
+      if (search && String(search).trim()) {
+        const s = String(search).trim().replace(/[%,]/g, "");
+        if (s) {
+          query = query.or(`userName.ilike.%${s}%,userEmail.ilike.%${s}%,action.ilike.%${s}%,resource.ilike.%${s}%,ipAddress.ilike.%${s}%,details.ilike.%${s}%`);
+        }
+      }
+      return query;
+    };
+    let { data: logs, count, error } = await buildTimelineQuery().range(offset, offset + limit - 1);
     if (error) throw error;
+    const total = count || 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    if (total > 0 && offset >= total) {
+      page = totalPages;
+      const safeOffset = (page - 1) * limit;
+      const clampedRes = await buildTimelineQuery().range(safeOffset, safeOffset + limit - 1);
+      if (clampedRes.error) throw clampedRes.error;
+      logs = clampedRes.data || [];
+    }
     const enrichedLogs = (logs || []).map((l) => ({
       ...l,
       userName: l.userName || l.user?.name || (l.userId ? "Staff Member" : "System"),
@@ -21308,10 +21755,10 @@ router18.get("/activity-timeline", async (req, res) => {
     return res.json({
       success: true,
       logs: enrichedLogs,
-      total: count || 0,
+      total,
       page,
       limit,
-      totalPages: Math.ceil((count || 0) / limit) || 1
+      totalPages
     });
   } catch (err) {
     console.error("[ACTIVITY TIMELINE ERROR]", err);
@@ -21406,7 +21853,7 @@ var handleGetAccessRequests = async (req, res) => {
     let query = supabaseAdmin.from("AccessRequest").select(`
         *,
         user:User (id, name, email, role, profileImage, accountStatus, isActive)
-      `).order("createdAt", { ascending: false });
+      `).order("createdAt", { ascending: false }).order("id", { ascending: false });
     if (status && status !== "ALL") {
       query = query.eq("status", status);
     }
@@ -24556,13 +25003,15 @@ router23.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (r
       offset,
       page,
       pageSize,
-      sortOrder
+      sortOrder,
+      centerMode
     } = req.query;
     const { startDate: computedStartDate, endDate: computedEndDate } = resolveSmsDateBounds(
       filterPreset,
       startDate,
       endDate
     );
+    const maxNotificationPageSize = centerMode === "true" ? 35 : 20;
     const hasPageParams = page !== void 0 || pageSize !== void 0;
     const result = getAllSmsNotifications({
       search,
@@ -24573,8 +25022,8 @@ router23.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (r
       startDate: computedStartDate,
       endDate: computedEndDate,
       page: hasPageParams ? parsePositiveInt(page, 1) : void 0,
-      pageSize: hasPageParams ? Math.min(20, parsePositiveInt(pageSize, 20)) : void 0,
-      maxPageSize: 20,
+      pageSize: hasPageParams ? Math.min(maxNotificationPageSize, parsePositiveInt(pageSize, maxNotificationPageSize)) : void 0,
+      maxPageSize: maxNotificationPageSize,
       limit: !hasPageParams && limit ? parsePositiveInt(limit, 50) : void 0,
       offset: !hasPageParams && offset ? Math.max(0, parseInt(offset, 10) || 0) : void 0,
       sortOrder: sortOrder === "asc" ? "asc" : "desc"
@@ -24624,10 +25073,29 @@ router23.get("/notifications/export", authenticate, authorize(SMS_REPORT_ROLES),
     return res.status(500).json({ error: "Failed to export SMS notifications." });
   }
 });
-router23.get("/pending-confirmations", authenticate, authorize(SMS_VIEW_ROLES), async (_req, res) => {
+router23.get("/pending-confirmations", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
     const pending = getPendingConfirmations();
+    const { page, limit } = req.query;
+    const hasPagination = page !== void 0 || limit !== void 0;
+    if (hasPagination) {
+      const pageSize = Math.min(100, parsePositiveInt(limit, 35));
+      const total = pending.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const requestedPage = parsePositiveInt(page, 1);
+      const safePage = total === 0 ? 1 : Math.min(requestedPage, totalPages);
+      const startIndex = (safePage - 1) * pageSize;
+      const items = pending.slice(startIndex, startIndex + pageSize);
+      return res.json({
+        success: true,
+        items,
+        total,
+        page: safePage,
+        limit: pageSize,
+        totalPages
+      });
+    }
     return res.json({
       success: true,
       items: pending,
@@ -24759,11 +25227,13 @@ router23.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async
     filtered.sort((a, b) => {
       const aComp = new Date(completionDatesMap[a.id] || a.updatedAt || a.createdAt).getTime();
       const bComp = new Date(completionDatesMap[b.id] || b.updatedAt || b.createdAt).getTime();
-      return bComp - aComp;
+      if (bComp !== aComp) return bComp - aComp;
+      return String(a.id || "").localeCompare(String(b.id || ""));
     });
     const total = filtered.length;
-    const totalPages = Math.ceil(total / limitNum) || 1;
-    const offset = (pageNum - 1) * limitNum;
+    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+    const safePage = total === 0 ? 1 : Math.min(pageNum, totalPages);
+    const offset = (safePage - 1) * limitNum;
     const pagedItems = filtered.slice(offset, offset + limitNum);
     console.log(`[SMS CENTER REPAIRED DEVICES] Preset: ${validPreset}, Start: ${startIso || "NONE"}, End: ${endIso || "NONE"}, Status: REPAIRED, ResultCount: ${pagedItems.length}, Total: ${total}`);
     const items = pagedItems.map((repair) => {
@@ -24797,7 +25267,7 @@ router23.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async
       success: true,
       items,
       total,
-      page: pageNum,
+      page: safePage,
       limit: limitNum,
       totalPages,
       filter: {
@@ -24890,11 +25360,13 @@ router23.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async
     filtered.sort((a, b) => {
       const aDate = new Date(a.isCourierIn && a.courierReceivedDate ? a.courierReceivedDate : a.createdAt).getTime();
       const bDate = new Date(b.isCourierIn && b.courierReceivedDate ? b.courierReceivedDate : b.createdAt).getTime();
-      return bDate - aDate;
+      if (bDate !== aDate) return bDate - aDate;
+      return String(a.id || "").localeCompare(String(b.id || ""));
     });
     const total = filtered.length;
-    const totalPages = Math.ceil(total / limitNum) || 1;
-    const offset = (pageNum - 1) * limitNum;
+    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+    const safePage = total === 0 ? 1 : Math.min(pageNum, totalPages);
+    const offset = (safePage - 1) * limitNum;
     const pagedItems = filtered.slice(offset, offset + limitNum);
     const items = pagedItems.map((repair) => {
       const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
@@ -24925,7 +25397,7 @@ router23.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async
       success: true,
       items,
       total,
-      page: pageNum,
+      page: safePage,
       limit: limitNum,
       totalPages,
       filter: {
@@ -25368,7 +25840,7 @@ router24.get("/overview", async (req, res) => {
       return res.status(500).json({ error: "Failed to retrieve technician directory." });
     }
     const techniciansList = (techUsers || []).filter((u) => u.isActive !== false);
-    const { data: allRepairs, error: repairErr } = await supabaseAdmin.from("Repair").select("id, repairNumber, status, priority, technicianId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, createdAt, updatedAt, assignedAt, assignedByName").order("updatedAt", { ascending: false });
+    const { data: allRepairs, error: repairErr } = await supabaseAdmin.from("Repair").select("id, repairNumber, status, priority, technicianId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, createdAt, updatedAt, assignedAt, assignedByName").order("updatedAt", { ascending: false }).order("id", { ascending: false });
     if (repairErr) {
       console.error("[TECH MANAGER OVERVIEW] Failed to query repairs:", repairErr);
       return res.status(500).json({ error: "Failed to retrieve repair data." });
@@ -25452,22 +25924,20 @@ router24.get("/overview", async (req, res) => {
                 updatedAt: r.updatedAt
               };
             }
-            if (techData.activeRepairs.length < 15) {
-              techData.activeRepairs.push({
-                id: r.id,
-                repairNumber: r.repairNumber,
-                customerName: r.customerName,
-                customerPhone: r.customerPhone,
-                deviceBrand: r.deviceBrand,
-                deviceModel: r.deviceModel,
-                category: cat,
-                problemDescription: r.problemDescription,
-                status: r.status,
-                priority: r.priority,
-                assignedAt: r.assignedAt,
-                updatedAt: r.updatedAt
-              });
-            }
+            techData.activeRepairs.push({
+              id: r.id,
+              repairNumber: r.repairNumber,
+              customerName: r.customerName,
+              customerPhone: r.customerPhone,
+              deviceBrand: r.deviceBrand,
+              deviceModel: r.deviceModel,
+              category: cat,
+              problemDescription: r.problemDescription,
+              status: r.status,
+              priority: r.priority,
+              assignedAt: r.assignedAt,
+              updatedAt: r.updatedAt
+            });
           }
         }
       }
@@ -25565,6 +26035,11 @@ router24.get("/transfers", async (req, res) => {
         (t) => t.repairNumber.toLowerCase().includes(q) || t.senderTechnicianName.toLowerCase().includes(q) || t.targetTechnicianName.toLowerCase().includes(q) || t.reason.toLowerCase().includes(q) || t.customerName.toLowerCase().includes(q) || t.customerPhone.toLowerCase().includes(q) || t.deviceModel.toLowerCase().includes(q) || t.deviceBrand.toLowerCase().includes(q)
       );
     }
+    filtered.sort((a, b) => {
+      const diff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      if (diff !== 0) return diff;
+      return String(a.id || "").localeCompare(String(b.id || ""));
+    });
     return res.json({
       transfers: filtered,
       totalCount: filtered.length,
@@ -25854,10 +26329,12 @@ router24.get("/repairs", async (req, res) => {
       startDate,
       endDate,
       limit = "50",
-      offset = "0"
+      offset = "0",
+      page
     } = req.query;
-    const parsedLimit = Math.min(200, Math.max(1, parseInt(String(limit), 10) || 50));
-    const parsedOffset = Math.max(0, parseInt(String(offset), 10) || 0);
+    const parsedLimit = Math.min(2e3, Math.max(1, parseInt(String(limit), 10) || 50));
+    const parsedPage = page !== void 0 ? Math.max(1, parseInt(String(page), 10) || 1) : null;
+    const parsedOffset = parsedPage !== null ? (parsedPage - 1) * parsedLimit : Math.max(0, parseInt(String(offset), 10) || 0);
     let query = supabaseAdmin.from("Repair").select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, role, email)", { count: "exact" });
     if (assignmentFilter === "UNASSIGNED") {
       query = query.is("technicianId", null);
@@ -25896,7 +26373,7 @@ router24.get("/repairs", async (req, res) => {
         `repairNumber.ilike.%${q}%,customerName.ilike.%${q}%,customerPhone.ilike.%${q}%,deviceBrand.ilike.%${q}%,deviceModel.ilike.%${q}%,imeiNumber.ilike.%${q}%`
       );
     }
-    query = query.order("updatedAt", { ascending: false }).range(parsedOffset, parsedOffset + parsedLimit - 1);
+    query = query.order("updatedAt", { ascending: false }).order("id", { ascending: false }).range(parsedOffset, parsedOffset + parsedLimit - 1);
     const { data: repairs, error, count } = await query;
     if (error) {
       console.error("[TECH MANAGER REPAIRS ERROR]", error);

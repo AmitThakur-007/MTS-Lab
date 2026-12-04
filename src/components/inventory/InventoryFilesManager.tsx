@@ -44,6 +44,8 @@ import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Pagination } from '@/components/common/Pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 
 export interface InventoryFileItem {
   id: string;
@@ -90,6 +92,7 @@ export function InventoryFilesManager({
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'PDF' | 'IMAGE' | 'OTHER'>('ALL');
+  const [filesPage, setFilesPage] = useState(1);
 
   // Modals state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -180,6 +183,16 @@ export function InventoryFilesManager({
     }
     return true;
   });
+
+  const paginatedFiles = paginateArray(filteredFiles, filesPage, DEFAULT_DASHBOARD_PAGE_SIZE);
+
+  useEffect(() => {
+    setFilesPage(1);
+  }, [searchQuery, typeFilter, brand, model, category, itemId]);
+
+  useEffect(() => {
+    setFilesPage(p => clampPage(p, filteredFiles.length, DEFAULT_DASHBOARD_PAGE_SIZE));
+  }, [filteredFiles.length]);
 
   // Format File Size
   const formatFileSize = (bytes?: number) => {
@@ -456,111 +469,123 @@ export function InventoryFilesManager({
           )}
         </Card>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filteredFiles.map(file => {
-            const isImage = file.fileType?.includes('image') || /\.(png|jpe?g|webp|gif|svg)$/i.test(file.url || '');
-            const isPdf = file.fileType?.includes('pdf') || file.url?.toLowerCase().endsWith('.pdf');
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {paginatedFiles.data.map(file => {
+              const isImage = file.fileType?.includes('image') || /\.(png|jpe?g|webp|gif|svg)$/i.test(file.url || '');
+              const isPdf = file.fileType?.includes('pdf') || file.url?.toLowerCase().endsWith('.pdf');
 
-            return (
-              <Card 
-                key={file.id} 
-                className="rounded-2xl border-slate-200/80 bg-white hover:border-slate-300 hover:shadow-xs transition-all overflow-hidden flex flex-col justify-between"
-              >
-                <CardContent className="p-4 space-y-3">
-                  <div className="flex items-start gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
-                      {getFileIcon(file)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h5 className="font-bold text-xs text-slate-900 truncate" title={file.name}>
-                        {file.name}
-                      </h5>
-                      <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
-                        <span>{formatFileSize(file.fileSize)}</span>
-                        <span>•</span>
-                        <span>{format(new Date(file.createdAt), 'MMM dd, yyyy')}</span>
+              return (
+                <Card 
+                  key={file.id} 
+                  className="rounded-2xl border-slate-200/80 bg-white hover:border-slate-300 hover:shadow-xs transition-all overflow-hidden flex flex-col justify-between"
+                >
+                  <CardContent className="p-4 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="h-10 w-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
+                        {getFileIcon(file)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h5 className="font-bold text-xs text-slate-900 truncate" title={file.name}>
+                          {file.name}
+                        </h5>
+                        <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
+                          <span>{formatFileSize(file.fileSize)}</span>
+                          <span>•</span>
+                          <span>{format(new Date(file.createdAt), 'MMM dd, yyyy')}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {file.description && (
-                    <p className="text-[11px] text-slate-600 line-clamp-2 bg-slate-50 p-2 rounded-xl">
-                      {file.description}
-                    </p>
-                  )}
+                    {file.description && (
+                      <p className="text-[11px] text-slate-600 line-clamp-2 bg-slate-50 p-2 rounded-xl">
+                        {file.description}
+                      </p>
+                    )}
 
-                  {/* Folder Breadcrumb Tag */}
-                  {(file.brand || file.model || file.category) && (
-                    <div className="flex items-center gap-1 text-[10px] text-slate-500 font-medium truncate">
-                      <Folder className="h-3 w-3 text-amber-500 shrink-0" />
-                      <span>{file.brand || 'Root'}</span>
-                      {file.model && <><span>&rsaquo;</span><span>{file.model}</span></>}
-                      {file.category && <><span>&rsaquo;</span><span>{file.category}</span></>}
-                    </div>
-                  )}
-                </CardContent>
+                    {/* Folder Breadcrumb Tag */}
+                    {(file.brand || file.model || file.category) && (
+                      <div className="flex items-center gap-1 text-[10px] text-slate-500 font-medium truncate">
+                        <Folder className="h-3 w-3 text-amber-500 shrink-0" />
+                        <span>{file.brand || 'Root'}</span>
+                        {file.model && <><span>&rsaquo;</span><span>{file.model}</span></>}
+                        {file.category && <><span>&rsaquo;</span><span>{file.category}</span></>}
+                      </div>
+                    )}
+                  </CardContent>
 
-                {/* File Action Toolbar */}
-                <div className="p-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-1">
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      onClick={() => handleOpenPreview(file)}
-                      className="rounded-lg text-slate-600 hover:text-black hover:bg-slate-200"
-                      title="Preview / View File"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                    </Button>
-                    <a
-                      href={file.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      download={file.name}
-                      className="p-1.5 rounded-lg text-slate-600 hover:text-black hover:bg-slate-200 transition-colors inline-flex items-center justify-center"
-                      title="Direct Download"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                    </a>
-                  </div>
-
-                  {canManage && (
+                  {/* File Action Toolbar */}
+                  <div className="p-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-1">
                     <div className="flex items-center gap-1">
                       <Button
                         size="icon-xs"
                         variant="ghost"
-                        onClick={() => handleOpenEdit(file)}
-                        className="rounded-lg text-slate-500 hover:text-black hover:bg-slate-200"
-                        title="Rename / Edit"
+                        onClick={() => handleOpenPreview(file)}
+                        className="rounded-lg text-slate-600 hover:text-black hover:bg-slate-200"
+                        title="Preview / View File"
                       >
-                        <Edit3 className="h-3.5 w-3.5" />
+                        <Eye className="h-3.5 w-3.5" />
                       </Button>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        onClick={() => handleOpenMove(file)}
-                        className="rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
-                        title="Move to another folder"
+                      <a
+                        href={file.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        download={file.name}
+                        className="p-1.5 rounded-lg text-slate-600 hover:text-black hover:bg-slate-200 transition-colors inline-flex items-center justify-center"
+                        title="Direct Download"
                       >
-                        <MoveRight className="h-3.5 w-3.5" />
-                      </Button>
-                      {canDelete && (
+                        <Download className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+
+                    {canManage && (
+                      <div className="flex items-center gap-1">
                         <Button
                           size="icon-xs"
                           variant="ghost"
-                          onClick={() => handleOpenDelete(file)}
-                          className="rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50"
-                          title="Delete File"
+                          onClick={() => handleOpenEdit(file)}
+                          className="rounded-lg text-slate-500 hover:text-black hover:bg-slate-200"
+                          title="Rename / Edit"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Edit3 className="h-3.5 w-3.5" />
                         </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </Card>
-            );
-          })}
+                        <Button
+                          size="icon-xs"
+                          variant="ghost"
+                          onClick={() => handleOpenMove(file)}
+                          className="rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
+                          title="Move to another folder"
+                        >
+                          <MoveRight className="h-3.5 w-3.5" />
+                        </Button>
+                        {canDelete && (
+                          <Button
+                            size="icon-xs"
+                            variant="ghost"
+                            onClick={() => handleOpenDelete(file)}
+                            className="rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                            title="Delete File"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+          <Pagination
+            compact={compact}
+            currentPage={paginatedFiles.meta.page}
+            totalItems={filteredFiles.length}
+            pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+            onPageChange={setFilesPage}
+            itemLabel="file"
+            itemsLabel="files"
+            hideNavigationOnSinglePage
+          />
         </div>
       )}
 
