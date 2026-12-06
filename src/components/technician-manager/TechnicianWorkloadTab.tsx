@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { TechnicianPerformance } from './types';
+import { getWorkloadMeta } from './workloadUtils';
 import { STATUS_STYLES, getPriorityMeta, DEVICE_CATEGORIES, DeviceCategory } from '@/pages/technician/types';
 import { formatTimeAgo } from '@/lib/timeUtils';
 import { Pagination } from '@/components/common/Pagination';
@@ -180,8 +181,8 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
               <span className="text-xs font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
                 Overloaded Benches
               </span>
-              <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 flex items-center justify-center">
-                <AlertTriangle className="w-4 h-4 text-rose-600 animate-pulse" />
+              <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
               </div>
             </div>
             <div className="flex items-baseline gap-2">
@@ -213,22 +214,26 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
           >
             All Technicians ({technicians.length})
           </button>
-          {technicians.map(t => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setSelectedTechId(t.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-                selectedTechId === t.id
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                  : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
-              }`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${t.workloadDotColor}`} />
-              <span>{t.name}</span>
-              <span className="text-[10px] opacity-75">({t.activeRepairsCount})</span>
-            </button>
-          ))}
+          {technicians.map(t => {
+            const wMeta = getWorkloadMeta(t.workloadStatus);
+            const WIcon = wMeta.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setSelectedTechId(t.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                  selectedTechId === t.id
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                    : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <WIcon className={`w-3.5 h-3.5 shrink-0 ${selectedTechId === t.id ? '' : wMeta.iconColorClass}`} />
+                <span>{t.name}</span>
+                <span className="text-[10px] opacity-75 tabular-nums">({t.activeRepairsCount})</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Device Category Filter */}
@@ -273,9 +278,9 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
               className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden flex flex-col"
             >
               {/* Header Box */}
-              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                <div className="flex items-start justify-between gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <Avatar className="w-10 h-10 rounded-2xl border border-slate-200 dark:border-slate-700 shrink-0">
                       {tech.profileImage ? (
                         <AvatarImage src={tech.profileImage} alt={tech.name} />
@@ -294,10 +299,16 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                     </div>
                   </div>
 
-                  <Badge variant="outline" className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-lg border ${tech.workloadBadgeClass}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${tech.workloadDotColor}`} />
-                    <span>{tech.workloadLabel}</span>
-                  </Badge>
+                  {(() => {
+                    const wMeta = getWorkloadMeta(tech.workloadStatus);
+                    const WIcon = wMeta.icon;
+                    return (
+                      <Badge variant="outline" className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-lg border inline-flex items-center gap-1 shrink-0 ${wMeta.badgeClass}`}>
+                        <WIcon className="w-3 h-3 shrink-0" />
+                        <span>{wMeta.shortLabel}</span>
+                      </Badge>
+                    );
+                  })()}
                 </div>
 
                 {/* Capacity Progress Bar */}
@@ -370,7 +381,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                     return (
                       <div
                         key={repair.id}
-                        className="p-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors space-y-1.5"
+                        className="p-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono font-black text-xs text-indigo-600 dark:text-indigo-400">

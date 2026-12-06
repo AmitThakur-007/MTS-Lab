@@ -20,7 +20,8 @@ import {
   RefreshCw,
   ExternalLink,
   MessageSquare,
-  Info
+  Info,
+  Gauge
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -44,6 +45,7 @@ import {
   DialogFooter
 } from '@/components/ui/dialog';
 import { RepairItem, TechnicianPerformance, DeviceCategory, PriorityLevel } from './types';
+import { getWorkloadMeta } from './workloadUtils';
 import { STATUS_STYLES, getPriorityMeta } from '@/pages/technician/types';
 import { formatTimeAgo } from '@/lib/timeUtils';
 import { Pagination } from '@/components/common/Pagination';
@@ -285,7 +287,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
           <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
           <span>Unassigned Queue</span>
           {unassignedCount > 0 && (
-            <Badge variant="destructive" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0 animate-pulse">
+            <Badge variant="destructive" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0">
               {unassignedCount} Urgent
             </Badge>
           )}
@@ -341,10 +343,18 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All Priorities</SelectItem>
-                <SelectItem value="URGENT">🔴 Urgent</SelectItem>
-                <SelectItem value="HIGH">🟠 High</SelectItem>
-                <SelectItem value="NORMAL">🔵 Normal</SelectItem>
-                <SelectItem value="LOW">⚪ Low</SelectItem>
+                <SelectItem value="URGENT">
+                  <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />Urgent</span>
+                </SelectItem>
+                <SelectItem value="HIGH">
+                  <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />High</span>
+                </SelectItem>
+                <SelectItem value="NORMAL">
+                  <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-blue-500 shrink-0" />Normal</span>
+                </SelectItem>
+                <SelectItem value="LOW">
+                  <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />Low</span>
+                </SelectItem>
               </SelectContent>
             </Select>
 
@@ -713,17 +723,21 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                     <SelectValue placeholder="Select technician..." />
                   </SelectTrigger>
                   <SelectContent className="max-h-64">
-                    {technicians.map((tech) => (
-                      <SelectItem key={tech.id} value={tech.id}>
-                        <div className="flex items-center gap-2 py-0.5">
-                          <span className={`w-2 h-2 rounded-full ${tech.workloadDotColor}`} />
-                          <span className="font-medium">{tech.name}</span>
-                          <span className="text-xs text-muted-foreground">
-                            ({tech.workloadLabel} - {tech.activeRepairsCount} active)
-                          </span>
-                        </div>
-                      </SelectItem>
-                    ))}
+                    {technicians.map((tech) => {
+                      const wMeta = getWorkloadMeta(tech.workloadStatus);
+                      const WIcon = wMeta.icon;
+                      return (
+                        <SelectItem key={tech.id} value={tech.id}>
+                          <div className="flex items-center gap-2 py-0.5">
+                            <WIcon className={`w-3.5 h-3.5 shrink-0 ${wMeta.iconColorClass}`} />
+                            <span className="font-medium">{tech.name}</span>
+                            <span className="text-xs text-muted-foreground">
+                              ({wMeta.shortLabel} - {tech.activeRepairsCount} active)
+                            </span>
+                          </div>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
                 {selectedTargetTech && selectedTargetTech.workloadStatus === 'OVERLOADED' && (
@@ -744,10 +758,18 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                     <SelectValue placeholder="Select priority" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="LOW">⚪ Low - Standard queue</SelectItem>
-                    <SelectItem value="NORMAL">🔵 Normal - Standard turnaround</SelectItem>
-                    <SelectItem value="HIGH">🟠 High - Expedited turnaround</SelectItem>
-                    <SelectItem value="URGENT">🔴 Urgent - Immediate attention required</SelectItem>
+                    <SelectItem value="LOW">
+                      <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />Low - Standard queue</span>
+                    </SelectItem>
+                    <SelectItem value="NORMAL">
+                      <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-blue-500 shrink-0" />Normal - Standard turnaround</span>
+                    </SelectItem>
+                    <SelectItem value="HIGH">
+                      <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />High - Expedited turnaround</span>
+                    </SelectItem>
+                    <SelectItem value="URGENT">
+                      <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />Urgent - Immediate attention required</span>
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>

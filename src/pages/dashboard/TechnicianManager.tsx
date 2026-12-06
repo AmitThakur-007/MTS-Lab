@@ -3,20 +3,24 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   UserCog,
   Users,
-  ArrowRightLeft,
+  ArrowLeftRight,
   Gauge,
-  UserCheck,
+  Wrench,
   Flame,
   RefreshCw,
   ShieldAlert,
-  AlertTriangle,
-  Layers,
-  ChevronRight,
-  ExternalLink
+  AlertTriangle
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
@@ -333,14 +337,62 @@ export default function TechnicianManager() {
     );
   }
 
+  const managerTabs: Array<{
+    key: ManagerTabKey;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    iconClass: string;
+    count?: number;
+    badgeTone?: 'destructive' | 'amber';
+  }> = [
+    {
+      key: 'overview',
+      label: 'Technician Overview',
+      icon: Users,
+      iconClass: 'text-indigo-600 dark:text-indigo-400',
+    },
+    {
+      key: 'transfers',
+      label: 'Transfer Requests',
+      icon: ArrowLeftRight,
+      iconClass: 'text-blue-600 dark:text-blue-400',
+      count: pendingTransfersCount,
+      badgeTone: 'destructive',
+    },
+    {
+      key: 'workload',
+      label: 'Technician Workload',
+      icon: Gauge,
+      iconClass: 'text-emerald-600 dark:text-emerald-400',
+    },
+    {
+      key: 'assignments',
+      label: 'Repair Assignments',
+      icon: Wrench,
+      iconClass: 'text-violet-600 dark:text-violet-400',
+      count: unassignedRepairsCount,
+      badgeTone: 'amber',
+    },
+    {
+      key: 'priority',
+      label: 'Priority Management',
+      icon: Flame,
+      iconClass: 'text-red-600 dark:text-red-400',
+      count: urgentRepairsCount,
+      badgeTone: 'destructive',
+    },
+  ];
+
+  const activeTabMeta = managerTabs.find((tab) => tab.key === currentTab) || managerTabs[0];
+
   return (
-    <div ref={containerRef} className="@container w-full max-w-full min-w-0 space-y-6 pb-12 overflow-x-clip">
+    <div ref={containerRef} className="@container w-full max-w-full min-[1800px]:max-w-[1800px] mx-auto min-w-0 space-y-6 pb-12 overflow-x-clip">
       {/* Top Main Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-border/80 pb-4 min-w-0">
         <div className="min-w-0 w-full sm:flex-1">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20 shrink-0 mt-0.5 sm:mt-0">
-              <UserCog className="w-5 h-5 sm:w-6 sm:h-6" />
+              <UserCog className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -365,9 +417,9 @@ export default function TechnicianManager() {
             size="sm"
             onClick={() => fetchData(false)}
             disabled={loading || refreshing}
-            className="gap-2 shrink-0 w-full sm:w-auto h-9"
+            className="gap-2 shrink-0 w-full sm:w-auto h-10 sm:h-9 cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${refreshing || loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 shrink-0 ${refreshing || loading ? 'animate-spin' : ''}`} />
             <span>Refresh Data</span>
           </Button>
         </div>
@@ -386,95 +438,95 @@ export default function TechnicianManager() {
         </div>
       )}
 
-      {/* 5 Primary Navigation Tabs with Horizontal Scroll & Touch Friendly Layout */}
-      <div className="overflow-x-auto no-scrollbar scroll-smooth w-full min-w-0 pb-1 -mx-1 px-1">
-        <div className="flex items-center gap-1.5 p-1 bg-muted/60 rounded-xl border border-border w-max min-w-full sm:min-w-0">
-          {/* Tab 1: Overview */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('overview')}
-            className={`flex items-center gap-2 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all shrink-0 cursor-pointer min-h-[38px] ${
-              currentTab === 'overview'
-                ? 'bg-card text-foreground shadow-sm font-semibold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
+      {/* Mobile Navigation Selector (< 640px) — Zero Clipping & Full-Width Touch Target */}
+      <div className="sm:hidden w-full min-w-0">
+        <Select value={currentTab} onValueChange={(val) => setActiveTab(val as ManagerTabKey)}>
+          <SelectTrigger
+            aria-label="Select Technician Manager section"
+            className="w-full h-11 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 px-3.5 text-sm font-semibold text-slate-900 dark:text-white shadow-xs"
           >
-            <Users className="w-4 h-4 text-primary shrink-0" />
-            <span className="whitespace-nowrap">Technician Overview</span>
-          </button>
-
-          {/* Tab 2: Transfer Requests */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('transfers')}
-            className={`flex items-center gap-2 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all shrink-0 cursor-pointer min-h-[38px] ${
-              currentTab === 'transfers'
-                ? 'bg-card text-foreground shadow-sm font-semibold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          >
-            <ArrowRightLeft className="w-4 h-4 text-blue-500 shrink-0" />
-            <span className="whitespace-nowrap">Transfer Requests</span>
-            {pendingTransfersCount > 0 && (
-              <Badge variant="destructive" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0 animate-pulse">
-                {pendingTransfersCount}
-              </Badge>
-            )}
-          </button>
-
-          {/* Tab 3: Technician Workload */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('workload')}
-            className={`flex items-center gap-2 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all shrink-0 cursor-pointer min-h-[38px] ${
-              currentTab === 'workload'
-                ? 'bg-card text-foreground shadow-sm font-semibold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          >
-            <Gauge className="w-4 h-4 text-emerald-500 shrink-0" />
-            <span className="whitespace-nowrap">Technician Workload</span>
-          </button>
-
-          {/* Tab 4: Repair Assignments */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('assignments')}
-            className={`flex items-center gap-2 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all shrink-0 cursor-pointer min-h-[38px] ${
-              currentTab === 'assignments'
-                ? 'bg-card text-foreground shadow-sm font-semibold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          >
-            <UserCheck className="w-4 h-4 text-violet-500 shrink-0" />
-            <span className="whitespace-nowrap">Repair Assignments</span>
-            {unassignedRepairsCount > 0 && (
-              <Badge variant="outline" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0 border-amber-500/40 text-amber-500 bg-amber-500/10">
-                {unassignedRepairsCount}
-              </Badge>
-            )}
-          </button>
-
-          {/* Tab 5: Priority Management */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('priority')}
-            className={`flex items-center gap-2 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all shrink-0 cursor-pointer min-h-[38px] ${
-              currentTab === 'priority'
-                ? 'bg-card text-foreground shadow-sm font-semibold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          >
-            <Flame className="w-4 h-4 text-red-500 shrink-0" />
-            <span className="whitespace-nowrap">Priority Management</span>
-            {urgentRepairsCount > 0 && (
-              <Badge variant="destructive" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0">
-                {urgentRepairsCount}
-              </Badge>
-            )}
-          </button>
-        </div>
+            <span className="flex items-center gap-2 min-w-0 flex-1 text-left">
+              <activeTabMeta.icon className={`w-4 h-4 shrink-0 ${activeTabMeta.iconClass}`} />
+              <span className="truncate">{activeTabMeta.label}</span>
+              {typeof activeTabMeta.count === 'number' && activeTabMeta.count > 0 && (
+                <Badge
+                  variant={activeTabMeta.badgeTone === 'amber' ? 'outline' : 'destructive'}
+                  className={`ml-1 text-[11px] px-1.5 py-0 shrink-0 tabular-nums ${
+                    activeTabMeta.badgeTone === 'amber'
+                      ? 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10'
+                      : ''
+                  }`}
+                >
+                  {activeTabMeta.count}
+                </Badge>
+              )}
+            </span>
+          </SelectTrigger>
+          <SelectContent className="rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+            {managerTabs.map((tab) => {
+              const TabIcon = tab.icon;
+              return (
+                <SelectItem key={tab.key} value={tab.key} className="py-2.5 text-sm font-medium">
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <span className="flex items-center gap-2">
+                      <TabIcon className={`w-4 h-4 shrink-0 ${tab.iconClass}`} />
+                      <span>{tab.label}</span>
+                    </span>
+                    {typeof tab.count === 'number' && tab.count > 0 && (
+                      <Badge
+                        variant={tab.badgeTone === 'amber' ? 'outline' : 'destructive'}
+                        className={`text-[11px] px-1.5 py-0 shrink-0 ${
+                          tab.badgeTone === 'amber'
+                            ? 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10'
+                            : ''
+                        }`}
+                      >
+                        {tab.count}
+                      </Badge>
+                    )}
+                  </div>
+                </SelectItem>
+              );
+            })}
+          </SelectContent>
+        </Select>
       </div>
+
+      {/* Tablet & Desktop Navigation Tabs (>= 640px) — Natural Multi-Line Wrap, Zero Clipping */}
+      <nav aria-label="Technician Manager sections" className="hidden sm:flex flex-wrap items-center gap-2 p-1.5 bg-slate-100/80 dark:bg-slate-800/70 rounded-2xl border border-slate-200/80 dark:border-slate-800 w-full min-w-0">
+        {managerTabs.map((tab) => {
+          const TabIcon = tab.icon;
+          const isActive = currentTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm rounded-xl transition-all cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                isActive
+                  ? 'bg-white dark:bg-slate-900 text-slate-950 dark:text-white shadow-sm font-semibold border border-slate-200/80 dark:border-slate-700'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/90 font-medium border border-transparent'
+              }`}
+            >
+              <TabIcon className={`w-4 h-4 shrink-0 ${tab.iconClass}`} />
+              <span className="whitespace-nowrap">{tab.label}</span>
+              {typeof tab.count === 'number' && tab.count > 0 && (
+                <Badge
+                  variant={tab.badgeTone === 'amber' ? 'outline' : 'destructive'}
+                  className={`ml-0.5 text-[11px] px-1.5 py-0.5 leading-none shrink-0 tabular-nums ${
+                    tab.badgeTone === 'amber'
+                      ? 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-bold'
+                      : 'font-bold'
+                  }`}
+                >
+                  {tab.count}
+                </Badge>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Tab Panels */}
       <div className="w-full min-w-0">

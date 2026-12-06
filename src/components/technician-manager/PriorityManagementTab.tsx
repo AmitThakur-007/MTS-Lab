@@ -17,7 +17,8 @@ import {
   ShieldAlert,
   Info,
   ArrowUpRight,
-  UserCheck
+  UserCheck,
+  Gauge
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -414,10 +415,18 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All Priority Levels</SelectItem>
-                <SelectItem value="URGENT">🔴 Urgent</SelectItem>
-                <SelectItem value="HIGH">🟠 High</SelectItem>
-                <SelectItem value="NORMAL">🔵 Normal</SelectItem>
-                <SelectItem value="LOW">⚪ Low</SelectItem>
+                <SelectItem value="URGENT">
+                  <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />Urgent</span>
+                </SelectItem>
+                <SelectItem value="HIGH">
+                  <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />High</span>
+                </SelectItem>
+                <SelectItem value="NORMAL">
+                  <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-blue-500 shrink-0" />Normal</span>
+                </SelectItem>
+                <SelectItem value="LOW">
+                  <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />Low</span>
+                </SelectItem>
               </SelectContent>
             </Select>
 

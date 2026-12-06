@@ -19,7 +19,9 @@ import {
   ChevronRight,
   ShieldCheck,
   Check,
-  X
+  X,
+  Flame,
+  Gauge
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -42,6 +44,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { EnrichedTransferRequest, TechnicianPerformance, TransferStatus } from './types';
+import { getWorkloadMeta } from './workloadUtils';
 import { formatTimeAgo } from '@/lib/timeUtils';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -256,7 +259,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
       case 'PENDING':
         return {
           label: 'Pending Approval',
-          class: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 animate-pulse font-extrabold',
+          class: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 font-extrabold',
           icon: Clock
         };
       case 'ACCEPTED':
@@ -604,7 +607,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           4. APPROVE CONFIRMATION MODAL
          ==================================================================== */}
       <Dialog open={!!approvingTransfer} onOpenChange={(open) => !open && setApprovingTransfer(null)}>
-        <DialogContent className="max-w-md rounded-3xl p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="w-5 h-5" />
@@ -672,7 +675,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           5. REJECT MODAL (MANDATORY REASON)
          ==================================================================== */}
       <Dialog open={!!rejectingTransfer} onOpenChange={(open) => !open && setRejectingTransfer(null)}>
-        <DialogContent className="max-w-md rounded-3xl p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-rose-600 dark:text-rose-400 flex items-center gap-2">
               <XCircle className="w-5 h-5" />
@@ -732,7 +735,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           6. DIRECT MANAGEMENT TRANSFER MODAL
          ==================================================================== */}
       <Dialog open={isDirectTransferOpen} onOpenChange={setIsDirectTransferOpen}>
-        <DialogContent className="max-w-lg rounded-3xl p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
               <ArrowRightLeft className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
@@ -823,16 +826,21 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                   <SelectValue placeholder="Choose eligible destination technician..." />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-                  {technicians.map((tech) => (
-                    <SelectItem key={tech.id} value={tech.id} className="text-xs font-semibold py-2">
-                      <div className="flex items-center justify-between w-full gap-4">
-                        <span>{tech.name} ({tech.role.replace(/_/g, ' ')})</span>
-                        <Badge variant="outline" className={`text-[9.5px] px-1.5 py-0 ${tech.workloadBadgeClass}`}>
-                          {tech.workloadLabel} ({tech.activeRepairsCount})
-                        </Badge>
-                      </div>
-                    </SelectItem>
-                  ))}
+                  {technicians.map((tech) => {
+                    const wMeta = getWorkloadMeta(tech.workloadStatus);
+                    const WIcon = wMeta.icon;
+                    return (
+                      <SelectItem key={tech.id} value={tech.id} className="text-xs font-semibold py-2">
+                        <div className="flex items-center justify-between w-full gap-4">
+                          <span>{tech.name} ({tech.role.replace(/_/g, ' ')})</span>
+                          <Badge variant="outline" className={`text-[9.5px] px-1.5 py-0 inline-flex items-center gap-1 ${wMeta.badgeClass}`}>
+                            <WIcon className="w-3 h-3 shrink-0" />
+                            <span>{wMeta.shortLabel} ({tech.activeRepairsCount})</span>
+                          </Badge>
+                        </div>
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -847,10 +855,18 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                   <SelectValue placeholder="Keep existing priority or select new..." />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-                  <SelectItem value="URGENT" className="text-xs font-bold text-rose-600">🔴 URGENT Priority</SelectItem>
-                  <SelectItem value="HIGH" className="text-xs font-bold text-amber-600">🟠 HIGH Priority</SelectItem>
-                  <SelectItem value="NORMAL" className="text-xs font-semibold">🔵 NORMAL Priority</SelectItem>
-                  <SelectItem value="LOW" className="text-xs">⚪ LOW Priority</SelectItem>
+                  <SelectItem value="URGENT" className="text-xs font-bold text-rose-600">
+                    <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />URGENT Priority</span>
+                  </SelectItem>
+                  <SelectItem value="HIGH" className="text-xs font-bold text-amber-600">
+                    <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />HIGH Priority</span>
+                  </SelectItem>
+                  <SelectItem value="NORMAL" className="text-xs font-semibold">
+                    <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-blue-500 shrink-0" />NORMAL Priority</span>
+                  </SelectItem>
+                  <SelectItem value="LOW" className="text-xs">
+                    <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />LOW Priority</span>
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
