@@ -339,3 +339,51 @@ test('Courier Hub Architecture: preserves RBAC, fixes eligible-repairs relation,
   assert.ok(pageSrc.includes('mts-table-scroll'), 'Desktop table uses horizontal scroll wrapper');
   assert.ok(pageSrc.includes('dark:bg-slate-900') && detailSrc.includes('dark:bg-slate-900') && editSrc.includes('dark:bg-slate-900'), 'Courier views & modals support Dark Mode');
 });
+
+test('Courier Hub Responsive Refactor: enforces 9-col fit at 1280px+, 768-1279px compact rail, and mobile cards', () => {
+  const pageSrc = read('src/pages/dashboard/CourierManagement.tsx');
+  const skeletonSrc = read('src/components/courier/CourierSkeletons.tsx');
+  const sidebarSrc = read('src/context/SidebarContext.tsx');
+  const layoutSrc = read('src/components/DashboardLayout.tsx');
+
+  // 1. Sidebar automatically compacts between 768px and 1279px while persisting >= 1280px
+  assert.ok(sidebarSrc.includes('window.innerWidth >= 768 && window.innerWidth < 1024'));
+  assert.ok(sidebarSrc.includes('window.innerWidth >= 1024 && window.innerWidth < 1280'));
+  assert.ok(sidebarSrc.includes('window.innerWidth >= 1280'));
+
+  // 2. DashboardLayout light canvas (#F8FAFC) + ultrawide 1920px+ max-w-[1800px]
+  assert.ok(layoutSrc.includes('bg-[#F8FAFC] dark:bg-slate-950'));
+  assert.ok(layoutSrc.includes('min-[1920px]:max-w-[1800px]'));
+
+  // 3. KPI grid 2 / 3 / 6 columns (and matched skeleton)
+  assert.ok(pageSrc.includes('grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6'));
+  assert.ok(skeletonSrc.includes('grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6'));
+
+  // 4. Two-row toolbar below 2xl (1536px) merging to single row at 2xl+
+  assert.ok(pageSrc.includes('flex flex-col 2xl:flex-row 2xl:items-center justify-between'));
+
+  // 5. Desktop 9-column table (lg:table-fixed + xl:min-w-0 -> zero horizontal scroll on 1280px+)
+  assert.ok(pageSrc.includes('hidden lg:block'));
+  assert.ok(pageSrc.includes('lg:table-fixed'));
+  assert.ok(pageSrc.includes('xl:min-w-0'));
+  for (const colHeader of [
+    'Leg',
+    'Repair & Device',
+    'Customer & Contact',
+    'District',
+    'Partner & AWB',
+    'Milestone',
+    'Charge',
+    'Actions',
+  ]) {
+    assert.ok(pageSrc.includes(`>${colHeader}<`), `Missing table column header: ${colHeader}`);
+  }
+
+  // 6. Mobile & Tablet 3-section cards (< lg) and matched skeleton
+  assert.ok(pageSrc.includes('lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3'));
+  assert.ok(skeletonSrc.includes('lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3'));
+  assert.ok(pageSrc.includes('Copy Repair ID') && pageSrc.includes('Copy AWB Number'));
+  assert.ok(pageSrc.includes('renderShipmentActionsMenuContent'));
+  assert.doesNotMatch(pageSrc, /\bxs:/, 'Must not rely on undefined xs: Tailwind prefix');
+});
+

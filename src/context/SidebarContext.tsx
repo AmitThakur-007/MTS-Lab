@@ -34,13 +34,16 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
       if (window.innerWidth >= 768 && window.innerWidth < 1024) {
         return true;
       }
+      if (window.innerWidth >= 1024 && window.innerWidth < 1280) {
+        return true;
+      }
       return saved === 'true';
     } catch {
       return false;
     }
   });
 
-  // Restore user-specific preference when user changes and auto-adapt on tablet breakpoint
+  // Restore user-specific preference when user changes and auto-adapt on tablet & small-laptop breakpoints (768px–1279px)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const syncResponsiveSidebar = () => {
@@ -48,6 +51,8 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
         const storageKey = `mtslab-sidebar-collapsed:${user?.id || 'default'}`;
         const saved = localStorage.getItem(storageKey);
         if (window.innerWidth >= 768 && window.innerWidth < 1024) {
+          setIsCollapsed(true);
+        } else if (window.innerWidth >= 1024 && window.innerWidth < 1280) {
           setIsCollapsed(true);
         } else if (saved !== null) {
           setIsCollapsed(saved === 'true');
@@ -65,7 +70,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     setIsCollapsed((prev) => {
       const next = !prev;
       try {
-        if (typeof window === 'undefined' || window.innerWidth >= 1024) {
+        if (typeof window === 'undefined' || window.innerWidth >= 1280) {
           const storageKey = `mtslab-sidebar-collapsed:${user?.id || 'default'}`;
           localStorage.setItem(storageKey, String(next));
         }
@@ -77,7 +82,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
   const setCollapsedWithStorage = useCallback((value: boolean) => {
     setIsCollapsed(value);
     try {
-      if (typeof window === 'undefined' || window.innerWidth >= 1024) {
+      if (typeof window === 'undefined' || window.innerWidth >= 1280) {
         const storageKey = `mtslab-sidebar-collapsed:${user?.id || 'default'}`;
         localStorage.setItem(storageKey, String(value));
       }

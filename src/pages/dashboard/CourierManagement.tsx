@@ -924,10 +924,95 @@ export default function CourierManagement() {
     setEditModalOpen(true);
   };
 
+  const renderShipmentActionsMenuContent = (shipment: any, view: ReturnType<typeof getShipmentViewFields>) => (
+    <DropdownMenuContent
+      align="end"
+      sideOffset={6}
+      className="w-52 z-50 rounded-xl p-1 shadow-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+    >
+      <DropdownMenuItem
+        onClick={() => openStatusModalFor(shipment)}
+        className="text-xs font-bold py-2 cursor-pointer gap-2"
+      >
+        <RotateCw className="w-3.5 h-3.5 text-indigo-600 dark:text-cyan-400" />
+        <span>Update Milestone</span>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem
+        onClick={() => openEditModalFor(shipment)}
+        className="text-xs font-bold py-2 cursor-pointer gap-2"
+      >
+        <Edit3 className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+        <span>Edit Shipment Details</span>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem
+        onClick={() => openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')}
+        className="text-xs font-bold py-2 cursor-pointer gap-2 text-emerald-700 dark:text-emerald-400"
+      >
+        <MessageSquare className="w-3.5 h-3.5" />
+        <span>Send WhatsApp Update</span>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem
+        onClick={() => {
+          setSelectedShipment(shipment);
+          setPrintModalOpen(true);
+        }}
+        className="text-xs font-bold py-2 cursor-pointer gap-2"
+      >
+        <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+        <span>Print Waybill Label</span>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem
+        onClick={() => navigate(`/dashboard/repairs/${shipment.id}`)}
+        className="text-xs font-bold py-2 cursor-pointer gap-2"
+      >
+        <FileText className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+        <span>View Core Repair Job</span>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem
+        onClick={() => window.open(`/track?repairNumber=${shipment.repairNumber}`, '_blank', 'noopener,noreferrer')}
+        className="text-xs font-bold py-2 cursor-pointer gap-2"
+      >
+        <ExternalLink className="w-3.5 h-3.5 text-blue-600 dark:text-cyan-400" />
+        <span>Customer Track Link</span>
+      </DropdownMenuItem>
+
+      {canArchive && (
+        <>
+          <DropdownMenuSeparator />
+          {viewArchived ? (
+            <DropdownMenuItem
+              onClick={() => handleRestoreShipment(shipment)}
+              className="text-xs font-bold py-2 cursor-pointer gap-2 text-emerald-600 dark:text-emerald-400"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Restore Shipment</span>
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              onClick={() => {
+                setSelectedShipment(shipment);
+                setDeleteModalOpen(true);
+              }}
+              className="text-xs font-bold py-2 cursor-pointer gap-2 text-rose-600 dark:text-rose-400"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Archive Record</span>
+            </DropdownMenuItem>
+          )}
+        </>
+      )}
+    </DropdownMenuContent>
+  );
+
   return (
-    <div className="max-w-[1600px] mx-auto space-y-4 pb-12 min-w-0">
+    <div className="w-full max-w-[1800px] mx-auto space-y-4 pb-12 min-w-0">
       {/* 1. Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 lg:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
           <div className="w-10 h-10 bg-slate-950 dark:bg-slate-800 border border-slate-800 dark:border-cyan-500/30 text-white rounded-xl flex items-center justify-center shrink-0">
             <Truck className="w-5 h-5 text-cyan-400" />
@@ -936,7 +1021,7 @@ export default function CourierManagement() {
             <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
               Courier Hub
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5 tabular-nums break-words">
               Inbound & outbound consignments · Today:{' '}
               <span className="font-semibold text-slate-700 dark:text-slate-300">
                 {stats.incomingToday} in / {stats.outgoingToday} out
@@ -954,7 +1039,7 @@ export default function CourierManagement() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
           <Button
             type="button"
             onClick={() => {
@@ -992,9 +1077,9 @@ export default function CourierManagement() {
               setDuplicateAwbWarning(null);
               setIncomingModalOpen(true);
             }}
-            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer gap-1.5 flex-1 sm:flex-none"
+            className="rounded-xl min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
           >
-            <ArrowDownLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+            <ArrowDownLeft className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
             <span>Receive Courier</span>
           </Button>
 
@@ -1018,9 +1103,9 @@ export default function CourierManagement() {
               });
               setOutgoingModalOpen(true);
             }}
-            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-slate-950 dark:bg-cyan-500 hover:bg-slate-900 dark:hover:bg-cyan-400 text-white dark:text-slate-950 shadow-xs cursor-pointer gap-1.5 flex-1 sm:flex-none"
+            className="rounded-xl min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 text-xs font-bold bg-slate-950 dark:bg-cyan-500 hover:bg-slate-900 dark:hover:bg-cyan-400 text-white dark:text-slate-950 shadow-xs cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
           >
-            <ArrowUpRight className="w-3.5 h-3.5 text-cyan-400 dark:text-slate-950 stroke-[2.5]" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-cyan-400 dark:text-slate-950 stroke-[2.5] shrink-0" />
             <span>Send Courier</span>
           </Button>
         </div>
@@ -1030,7 +1115,7 @@ export default function CourierManagement() {
       {statsLoading ? (
         <CourierMetricsSkeleton />
       ) : (
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 min-w-0">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 min-w-0">
           <button
             type="button"
             aria-pressed={!viewArchived && statusFilter === 'ALL'}
@@ -1196,10 +1281,10 @@ export default function CourierManagement() {
       )}
 
       {/* 3. Main Filter & Control Toolbar */}
-      <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs space-y-3">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-3.5 shadow-2xs space-y-3">
+        <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-2.5 min-w-0">
           {/* Direction Tabs (+ Archived switcher when applicable) */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200/70 dark:border-slate-700/80 w-full xl:w-auto">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200/70 dark:border-slate-700/80 w-full sm:w-fit shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -1208,7 +1293,7 @@ export default function CourierManagement() {
                 setCurrentPage(1);
               }}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer tabular-nums flex-1 sm:flex-none',
+                'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer tabular-nums whitespace-nowrap flex-1 sm:flex-none min-h-[36px] sm:min-h-0',
                 !viewArchived && activeTab === 'ALL'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -1224,13 +1309,13 @@ export default function CourierManagement() {
                 setCurrentPage(1);
               }}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 tabular-nums flex-1 sm:flex-none',
+                'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 tabular-nums whitespace-nowrap flex-1 sm:flex-none min-h-[36px] sm:min-h-0',
                 !viewArchived && activeTab === 'INCOMING'
                   ? 'bg-emerald-600 text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               )}
             >
-              <ArrowDownLeft className="w-3 h-3 stroke-[2.5]" />
+              <ArrowDownLeft className="w-3 h-3 stroke-[2.5] shrink-0" />
               <span>Inbound ({stats.incomingTotal})</span>
             </button>
             <button
@@ -1241,13 +1326,13 @@ export default function CourierManagement() {
                 setCurrentPage(1);
               }}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 tabular-nums flex-1 sm:flex-none',
+                'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 tabular-nums whitespace-nowrap flex-1 sm:flex-none min-h-[36px] sm:min-h-0',
                 !viewArchived && activeTab === 'OUTGOING'
                   ? 'bg-slate-950 dark:bg-cyan-500 text-white dark:text-slate-950 shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               )}
             >
-              <ArrowUpRight className="w-3 h-3 stroke-[2.5]" />
+              <ArrowUpRight className="w-3 h-3 stroke-[2.5] shrink-0" />
               <span>Outbound ({stats.outgoingTotal})</span>
             </button>
             {canArchive && stats.archivedCount > 0 && (
@@ -1259,21 +1344,21 @@ export default function CourierManagement() {
                   setCurrentPage(1);
                 }}
                 className={cn(
-                  'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 tabular-nums',
+                  'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 tabular-nums whitespace-nowrap min-h-[36px] sm:min-h-0',
                   viewArchived
                     ? 'bg-rose-600 text-white shadow-2xs'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 )}
               >
-                <Archive className="w-3 h-3" />
+                <Archive className="w-3 h-3 shrink-0" />
                 <span>Archived ({stats.archivedCount})</span>
               </button>
             )}
           </div>
 
           {/* Search & Actions */}
-          <div className="flex flex-wrap items-center gap-2 flex-1 xl:max-w-3xl justify-start xl:justify-end">
-            <div className="relative flex-1 min-w-[200px] sm:min-w-[240px]">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0 justify-start 2xl:justify-end">
+            <div className="relative flex-1 basis-full sm:basis-auto min-w-0 sm:min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
               <Input
                 type="text"
@@ -1281,7 +1366,7 @@ export default function CourierManagement() {
                 placeholder="Search AWB, repair #, customer, phone, IMEI, district..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="h-9 pl-8 pr-8 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                className="h-10 sm:h-9 pl-8 pr-8 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
               />
               {searchInput && (
                 <button
@@ -1306,7 +1391,10 @@ export default function CourierManagement() {
                 setCurrentPage(1);
               }}
             >
-              <SelectTrigger className="h-9 w-full min-[420px]:w-[160px] sm:w-[165px] rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-white">
+              <SelectTrigger
+                aria-label="Filter by shipment status"
+                className="h-10 sm:h-9 w-full min-[420px]:w-[calc(50%-4px)] sm:w-[155px] lg:w-[165px] shrink-0 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-white"
+              >
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -1324,7 +1412,7 @@ export default function CourierManagement() {
               size="sm"
               onClick={() => setShowAdvancedFilters((prev) => !prev)}
               className={cn(
-                'h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer gap-1.5',
+                'h-10 sm:h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer gap-1.5 whitespace-nowrap shrink-0 flex-1 min-[420px]:flex-none',
                 showAdvancedFilters ||
                   courierCompanyFilter !== 'ALL' ||
                   districtFilter !== 'ALL' ||
@@ -1334,12 +1422,12 @@ export default function CourierManagement() {
                   : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
               )}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
               <span>Filters</span>
               {showAdvancedFilters ? (
-                <ChevronUp className="w-3 h-3" />
+                <ChevronUp className="w-3 h-3 shrink-0" />
               ) : (
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 shrink-0" />
               )}
             </Button>
 
@@ -1349,15 +1437,15 @@ export default function CourierManagement() {
               size="sm"
               disabled={exportingCsv}
               onClick={handleExportCSV}
-              className="h-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer gap-1.5"
+              className="h-10 sm:h-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
               title="Export filtered shipments to CSV"
             >
               {exportingCsv ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
               ) : (
-                <Download className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                <Download className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
               )}
-              <span className="hidden sm:inline">Export CSV</span>
+              <span>Export CSV</span>
             </Button>
 
             <Button
@@ -1365,7 +1453,7 @@ export default function CourierManagement() {
               variant="outline"
               size="icon"
               onClick={() => fetchData({ forceFresh: true })}
-              className="h-9 w-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer"
+              className="h-10 w-10 sm:h-9 sm:w-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer"
               title="Refresh courier data"
               aria-label="Refresh courier data"
             >
@@ -1611,11 +1699,11 @@ export default function CourierManagement() {
         </div>
       )}
 
-      {/* 5. Main Shipments Table & Mobile Cards */}
-      <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-4 shadow-2xs overflow-hidden">
-        {loading ? (
-          <CourierRecordsSkeleton rows={8} />
-        ) : shipments.length === 0 ? (
+      {/* 5. Main Shipments Table (lg+) & Mobile/Tablet Cards (< lg) */}
+      {loading ? (
+        <CourierRecordsSkeleton rows={8} />
+      ) : shipments.length === 0 ? (
+        <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
           <div className="p-8 sm:p-12 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-800/30 space-y-3">
             <Truck className="w-9 h-9 mx-auto text-slate-300 dark:text-slate-600" />
             <div className="space-y-1">
@@ -1655,39 +1743,44 @@ export default function CourierManagement() {
               )}
             </div>
           </div>
-        ) : (
-          <>
-            {/* Desktop Data Grid (lg+) */}
-            <div className="hidden lg:block min-w-0 mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <table className={cn(
-                'w-full text-left text-xs border-collapse',
-                isCollapsed ? 'min-w-[820px] lg:min-w-0' : 'min-w-[880px] xl:min-w-0'
-              )}>
+        </Card>
+      ) : (
+        <>
+          {/* Desktop & Small Laptop 9-Column Table (lg+) — Fits all 9 columns with zero horizontal scroll */}
+          <div className="hidden lg:block min-w-0 w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+            <div className="mts-table-scroll">
+              <table
+                className={cn(
+                  'w-full lg:table-fixed text-left text-xs border-collapse',
+                  isCollapsed ? 'lg:min-w-0' : 'lg:min-w-[860px] xl:min-w-0'
+                )}
+              >
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-extrabold uppercase tracking-wider text-[10px]">
-                    <th className="py-2.5 px-3 w-9">
+                    <th className="py-2.5 pl-2 pr-1 w-[32px] text-center">
                       <input
                         type="checkbox"
                         aria-label="Select all shipments on current page"
                         checked={shipments.length > 0 && selectedIds.length === shipments.length}
                         onChange={handleToggleSelectAll}
-                        className="rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                        className="rounded border-slate-300 dark:border-slate-600 cursor-pointer align-middle"
                       />
                     </th>
-                    <th className="py-2.5 px-3">Leg</th>
-                    <th className="py-2.5 px-3">Repair & Device</th>
-                    <th className="py-2.5 px-3">Customer & Contact</th>
-                    <th className="py-2.5 px-3">District</th>
-                    <th className="py-2.5 px-3">Partner & AWB</th>
-                    <th className="py-2.5 px-3">Milestone</th>
-                    <th className="py-2.5 px-3">Charge</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
+                    <th className="py-2.5 px-1 w-[54px] xl:w-[56px]">Leg</th>
+                    <th className="py-2.5 px-2 xl:px-2.5 w-[14%]">Repair & Device</th>
+                    <th className="py-2.5 px-2 xl:px-2.5 w-[16%]">Customer & Contact</th>
+                    <th className="py-2.5 px-2 xl:px-2.5 w-[9%]">District</th>
+                    <th className="py-2.5 px-2 xl:px-2.5 w-[15%]">Partner & AWB</th>
+                    <th className="py-2.5 px-2 xl:px-2.5 w-[11%]">Milestone</th>
+                    <th className="py-2.5 px-1.5 w-[74px] xl:w-[80px]">Charge</th>
+                    <th className="py-2.5 pl-1 pr-2 xl:pr-2.5 w-[120px] xl:w-[136px] text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
                   {shipments.map((shipment) => {
                     const view = getShipmentViewFields(shipment, activeTab);
                     const isSelected = selectedIds.includes(shipment.id);
+                    const deviceLabel = `${(shipment.deviceBrand || '').toUpperCase()} ${shipment.deviceModel || ''}`.trim();
 
                     return (
                       <tr
@@ -1697,44 +1790,45 @@ export default function CourierManagement() {
                           isSelected && 'bg-cyan-50/40 dark:bg-cyan-950/30'
                         )}
                       >
-                        <td className="py-2.5 px-3 align-middle">
+                        <td className="py-2.5 pl-2 pr-1 text-center align-middle">
                           <input
                             type="checkbox"
                             aria-label={`Select shipment ${shipment.repairNumber}`}
                             checked={isSelected}
                             onChange={() => handleToggleSelectOne(shipment.id)}
-                            className="rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                            className="rounded border-slate-300 dark:border-slate-600 cursor-pointer align-middle"
                           />
                         </td>
 
-                        <td className="py-2.5 px-3 whitespace-nowrap align-middle">
+                        <td className="py-2.5 px-1 align-middle">
                           <div className="flex flex-col gap-0.5 items-start">
                             {view.isOutbound ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-900 dark:bg-slate-800 text-white border border-slate-800 dark:border-slate-700">
-                                <ArrowUpRight className="w-2.5 h-2.5 text-cyan-400 stroke-[2.5]" />
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-900 dark:bg-slate-800 text-white border border-slate-800 dark:border-slate-700 whitespace-nowrap">
+                                <ArrowUpRight className="w-2.5 h-2.5 text-cyan-400 stroke-[2.5] shrink-0" />
                                 <span>OUT</span>
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80">
-                                <ArrowDownLeft className="w-2.5 h-2.5 stroke-[2.5]" />
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 whitespace-nowrap">
+                                <ArrowDownLeft className="w-2.5 h-2.5 stroke-[2.5] shrink-0" />
                                 <span>IN</span>
                               </span>
                             )}
                             {view.hasBothLegs && (
-                              <span className="text-[9px] font-semibold text-slate-400 dark:text-slate-500">
+                              <span className="text-[9px] font-semibold text-slate-400 dark:text-slate-500 whitespace-nowrap">
                                 2-Way
                               </span>
                             )}
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 whitespace-nowrap align-middle">
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1">
+                        <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center gap-1 min-w-0">
                               <button
                                 type="button"
                                 onClick={() => openDetailModal(shipment)}
-                                className="font-mono font-extrabold text-slate-900 dark:text-white hover:text-cyan-600 dark:hover:text-cyan-400 text-xs tabular-nums cursor-pointer"
+                                title={`#${shipment.repairNumber}`}
+                                className="font-mono font-extrabold text-slate-900 dark:text-white hover:text-cyan-600 dark:hover:text-cyan-400 text-[11px] xl:text-xs tabular-nums cursor-pointer truncate min-w-0"
                               >
                                 #{shipment.repairNumber}
                               </button>
@@ -1753,16 +1847,16 @@ export default function CourierManagement() {
                               </button>
                             </div>
                             <span
-                              className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate max-w-[160px]"
-                              title={`${(shipment.deviceBrand || '').toUpperCase()} ${shipment.deviceModel || ''}`.trim()}
+                              className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate"
+                              title={deviceLabel}
                             >
-                              {(shipment.deviceBrand || '').toUpperCase()} {shipment.deviceModel}
+                              {deviceLabel || 'Device'}
                             </span>
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 align-middle">
-                          <div className="space-y-1 min-w-0 max-w-[200px]">
+                        <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
+                          <div className="space-y-1 min-w-0">
                             <span
                               className="font-bold text-slate-900 dark:text-white block truncate text-xs"
                               title={view.contactName}
@@ -1770,15 +1864,15 @@ export default function CourierManagement() {
                               {view.contactName}
                             </span>
                             {view.contactPhone && (
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-1 min-w-0">
                                 <button
                                   type="button"
                                   onClick={() => handleDirectCall(view.contactPhone)}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-mono font-semibold text-[10px] cursor-pointer tabular-nums"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-mono font-semibold text-[10px] cursor-pointer tabular-nums min-w-0 truncate"
                                   title={`Call ${view.contactPhone}`}
                                 >
                                   <Phone className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                  <span>{view.contactPhone}</span>
+                                  <span className="truncate">{view.contactPhone}</span>
                                 </button>
                                 <button
                                   type="button"
@@ -1796,18 +1890,20 @@ export default function CourierManagement() {
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 whitespace-nowrap align-middle">
-                          <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs">
+                        <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
+                          <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs min-w-0">
                             <MapPin className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
-                            <span className="truncate max-w-[115px]" title={view.district}>{view.district}</span>
+                            <span className="truncate" title={view.district}>
+                              {view.district}
+                            </span>
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 align-middle">
-                          <div className="space-y-1 min-w-0 max-w-[205px]">
-                            <div className="flex items-center gap-1.5 min-w-0">
+                        <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-1 min-w-0">
                               <strong
-                                className="font-bold text-slate-900 dark:text-white text-xs truncate"
+                                className="font-bold text-slate-900 dark:text-white text-xs truncate min-w-0"
                                 title={view.courierName || 'Pending Partner'}
                               >
                                 {view.courierName || 'Pending Partner'}
@@ -1827,7 +1923,7 @@ export default function CourierManagement() {
                             </div>
                             <div className="flex items-center gap-1 min-w-0">
                               <span
-                                className="font-mono text-[11px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-cyan-800/70 tabular-nums truncate max-w-[155px]"
+                                className="font-mono text-[10.5px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-cyan-800/70 tabular-nums truncate min-w-0"
                                 title={view.trackingNo || 'No AWB'}
                               >
                                 {view.trackingNo || 'No AWB'}
@@ -1851,11 +1947,12 @@ export default function CourierManagement() {
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 whitespace-nowrap align-middle">
+                        <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
                           <Badge
                             variant="outline"
+                            title={formatMilestoneLabel(view.status)}
                             className={cn(
-                              'text-[10px] font-bold px-2 py-0.5 rounded-md border',
+                              'text-[10px] font-bold px-2 py-0.5 rounded-full border max-w-full whitespace-normal text-center leading-tight',
                               getStatusToneClasses(view.status)
                             )}
                           >
@@ -1863,7 +1960,7 @@ export default function CourierManagement() {
                           </Badge>
                         </td>
 
-                        <td className="py-2.5 px-3 whitespace-nowrap align-middle">
+                        <td className="py-2.5 px-1.5 whitespace-nowrap align-middle">
                           <div className="space-y-0.5 text-[11px] tabular-nums">
                             <span className="font-mono font-bold text-slate-900 dark:text-white block">
                               {view.charge !== null && view.charge > 0
@@ -1872,7 +1969,7 @@ export default function CourierManagement() {
                             </span>
                             <span
                               className={cn(
-                                'text-[9px] font-extrabold uppercase block',
+                                'text-[9.5px] font-extrabold uppercase block',
                                 view.paymentStatus === 'PAID'
                                   ? 'text-emerald-600 dark:text-emerald-400'
                                   : 'text-amber-600 dark:text-amber-400'
@@ -1883,14 +1980,14 @@ export default function CourierManagement() {
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap align-middle">
-                          <div className="flex items-center justify-end gap-1">
+                        <td className="py-2.5 pl-1 pr-2 xl:pr-2.5 text-right whitespace-nowrap align-middle">
+                          <div className="flex items-center justify-end gap-0.5 xl:gap-1">
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
                               onClick={() => openDetailModal(shipment)}
-                              className="h-7 px-2 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                              className="h-7 px-1.5 xl:px-2 rounded-lg text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                             >
                               <Eye className="w-3 h-3 mr-1 shrink-0" /> View
                             </Button>
@@ -1900,7 +1997,7 @@ export default function CourierManagement() {
                               variant="ghost"
                               size="icon"
                               onClick={() => openEditModalFor(shipment)}
-                              className="h-7 w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                              className="h-7 w-6 xl:w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                               title="Edit Shipment"
                               aria-label={`Edit shipment ${shipment.repairNumber}`}
                             >
@@ -1911,95 +2008,11 @@ export default function CourierManagement() {
                               <DropdownMenuTrigger
                                 aria-label={`More actions for ${shipment.repairNumber}`}
                                 title="More actions"
-                                className="h-7 w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer outline-none shrink-0"
+                                className="h-7 w-6 xl:w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer outline-none shrink-0"
                               >
                                 <MoreVertical className="w-3.5 h-3.5 shrink-0" />
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent
-                                align="end"
-                                className="w-52 rounded-xl p-1 shadow-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                              >
-                                <DropdownMenuItem
-                                  onClick={() => openStatusModalFor(shipment)}
-                                  className="text-xs font-bold py-1.5 cursor-pointer gap-2"
-                                >
-                                  <RotateCw className="w-3.5 h-3.5 text-indigo-600 dark:text-cyan-400" />
-                                  <span>Update Milestone</span>
-                                </DropdownMenuItem>
-
-                                <DropdownMenuItem
-                                  onClick={() => openEditModalFor(shipment)}
-                                  className="text-xs font-bold py-1.5 cursor-pointer gap-2"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-                                  <span>Edit Shipment Details</span>
-                                </DropdownMenuItem>
-
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')
-                                  }
-                                  className="text-xs font-bold py-1.5 cursor-pointer gap-2 text-emerald-700 dark:text-emerald-400"
-                                >
-                                  <MessageSquare className="w-3.5 h-3.5" />
-                                  <span>Send WhatsApp Update</span>
-                                </DropdownMenuItem>
-
-                                <DropdownMenuItem
-                                  onClick={() => {
-                                    setSelectedShipment(shipment);
-                                    setPrintModalOpen(true);
-                                  }}
-                                  className="text-xs font-bold py-1.5 cursor-pointer gap-2"
-                                >
-                                  <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-                                  <span>Print Waybill Label</span>
-                                </DropdownMenuItem>
-
-                                <DropdownMenuItem
-                                  onClick={() => navigate(`/dashboard/repairs/${shipment.id}`)}
-                                  className="text-xs font-bold py-1.5 cursor-pointer gap-2"
-                                >
-                                  <FileText className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-                                  <span>View Core Repair Job</span>
-                                </DropdownMenuItem>
-
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    window.open(`/track?repairNumber=${shipment.repairNumber}`, '_blank', 'noopener,noreferrer')
-                                  }
-                                  className="text-xs font-bold py-1.5 cursor-pointer gap-2"
-                                >
-                                  <ExternalLink className="w-3.5 h-3.5 text-blue-600 dark:text-cyan-400" />
-                                  <span>Customer Track Link</span>
-                                </DropdownMenuItem>
-
-                                {canArchive && (
-                                  <>
-                                    <DropdownMenuSeparator />
-                                    {viewArchived ? (
-                                      <DropdownMenuItem
-                                        onClick={() => handleRestoreShipment(shipment)}
-                                        className="text-xs font-bold py-1.5 cursor-pointer gap-2 text-emerald-600 dark:text-emerald-400"
-                                      >
-                                        <RotateCcw className="w-3.5 h-3.5" />
-                                        <span>Restore Shipment</span>
-                                      </DropdownMenuItem>
-                                    ) : (
-                                      <DropdownMenuItem
-                                        onClick={() => {
-                                          setSelectedShipment(shipment);
-                                          setDeleteModalOpen(true);
-                                        }}
-                                        className="text-xs font-bold py-1.5 cursor-pointer gap-2 text-rose-600 dark:text-rose-400"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                        <span>Archive Record</span>
-                                      </DropdownMenuItem>
-                                    )}
-                                  </>
-                                )}
-                              </DropdownMenuContent>
+                              {renderShipmentActionsMenuContent(shipment, view)}
                             </DropdownMenu>
                           </div>
                         </td>
@@ -2009,149 +2022,235 @@ export default function CourierManagement() {
                 </tbody>
               </table>
             </div>
+          </div>
 
-            {/* Mobile & Tablet Stacked Card View (< lg) */}
-            <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {shipments.map((shipment) => {
-                const view = getShipmentViewFields(shipment, activeTab);
-                const isSelected = selectedIds.includes(shipment.id);
+          {/* Mobile & Tablet Stacked Card View (< lg: 320px–1023px) */}
+          <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3">
+            {shipments.map((shipment) => {
+              const view = getShipmentViewFields(shipment, activeTab);
+              const isSelected = selectedIds.includes(shipment.id);
+              const deviceLabel = `${(shipment.deviceBrand || '').toUpperCase()} ${shipment.deviceModel || ''}`.trim();
 
-                return (
-                  <div
-                    key={shipment.id}
-                    className={cn(
-                      'p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-2.5 transition-colors min-w-0',
-                      isSelected && 'border-cyan-500 dark:border-cyan-500 bg-cyan-50/30 dark:bg-cyan-950/30'
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select shipment ${shipment.repairNumber}`}
-                          checked={isSelected}
-                          onChange={() => handleToggleSelectOne(shipment.id)}
-                          className="rounded border-slate-300 dark:border-slate-600 cursor-pointer shrink-0"
-                        />
+              return (
+                <div
+                  key={shipment.id}
+                  className={cn(
+                    'p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-3 transition-colors min-w-0',
+                    isSelected && 'border-cyan-500 dark:border-cyan-500 bg-cyan-50/30 dark:bg-cyan-950/30'
+                  )}
+                >
+                  {/* Top Section: Selection, LEG badge, Repair ID + Copy, Device Model, Milestone Pill */}
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="flex items-start gap-2 min-w-0 flex-1">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select shipment ${shipment.repairNumber}`}
+                        checked={isSelected}
+                        onChange={() => handleToggleSelectOne(shipment.id)}
+                        className="mt-1 h-4 w-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer shrink-0"
+                      />
+                      <div className="flex flex-col items-start gap-0.5 shrink-0 pt-0.5">
                         {view.isOutbound ? (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-black bg-slate-900 dark:bg-slate-800 text-white shrink-0">
-                            <ArrowUpRight className="w-2.5 h-2.5 text-cyan-400" /> OUT
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-900 dark:bg-slate-800 text-white border border-slate-800 dark:border-slate-700">
+                            <ArrowUpRight className="w-2.5 h-2.5 text-cyan-400 stroke-[2.5]" />
+                            <span>OUT</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
-                            <ArrowDownLeft className="w-2.5 h-2.5" /> IN
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80">
+                            <ArrowDownLeft className="w-2.5 h-2.5 stroke-[2.5]" />
+                            <span>IN</span>
                           </span>
                         )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => openDetailModal(shipment)}
+                            title={`#${shipment.repairNumber}`}
+                            className="font-mono font-black text-slate-900 dark:text-white hover:text-cyan-600 dark:hover:text-cyan-400 text-xs truncate cursor-pointer tabular-nums"
+                          >
+                            #{shipment.repairNumber}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(shipment.repairNumber, `mob-rep-${shipment.id}`)}
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 -my-1 rounded cursor-pointer shrink-0"
+                            title="Copy Repair ID"
+                            aria-label={`Copy repair number ${shipment.repairNumber}`}
+                          >
+                            {copiedId === `mob-rep-${shipment.id}` ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                        <p
+                          className="text-xs font-medium text-slate-600 dark:text-slate-300 break-words leading-snug mt-0.5"
+                          title={deviceLabel}
+                        >
+                          {deviceLabel || 'Device Model'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[10.5px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 whitespace-nowrap',
+                        getStatusToneClasses(view.status)
+                      )}
+                    >
+                      {formatMilestoneLabel(view.status)}
+                    </Badge>
+                  </div>
+
+                  {/* Middle Section: Customer Name, Clickable Phone Badge, District, Partner & AWB */}
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0">
+                      <span className="font-bold text-slate-900 dark:text-white break-words min-w-0">
+                        {view.contactName}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span>{view.district}</span>
+                      </span>
+                    </div>
+
+                    {view.contactPhone && (
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => openDetailModal(shipment)}
-                          className="font-mono font-black text-slate-900 dark:text-white text-xs truncate cursor-pointer tabular-nums"
+                          onClick={() => handleDirectCall(view.contactPhone)}
+                          className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-mono font-semibold text-xs cursor-pointer tabular-nums"
+                          title={`Call ${view.contactPhone}`}
                         >
-                          #{shipment.repairNumber}
+                          <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span>{view.contactPhone}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')
+                          }
+                          className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 text-xs font-bold cursor-pointer"
+                          title="Send WhatsApp Update"
+                          aria-label={`Send WhatsApp update for ${shipment.repairNumber}`}
+                        >
+                          <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                          <span>WhatsApp</span>
                         </button>
                       </div>
-                      <Badge
-                        variant="outline"
+                    )}
+
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-bold text-slate-800 dark:text-slate-100 text-xs break-words">
+                          {view.courierName || 'Pending Partner'}
+                        </span>
+                        {isNepalCanMove(view.courierName) && (
+                          <a
+                            href={NCM_TRACKING_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center w-7 h-7 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 shrink-0"
+                            title="Open Nepal Can Move Tracking Portal"
+                            aria-label="Open Nepal Can Move Tracking Portal"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span
+                          title={view.trackingNo || 'No AWB'}
+                          className="font-mono text-[11px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 border border-indigo-200 dark:border-cyan-800/70 px-2 py-0.5 rounded-md tabular-nums break-all"
+                        >
+                          AWB: {view.trackingNo || 'N/A'}
+                        </span>
+                        {view.trackingNo && (
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(view.trackingNo, `mob-awb-${shipment.id}`)}
+                            className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 cursor-pointer shrink-0"
+                            title="Copy AWB Number"
+                            aria-label={`Copy AWB ${view.trackingNo}`}
+                          >
+                            {copiedId === `mob-awb-${shipment.id}` ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bottom Section: Charge / Payment Status on Left + Touch-Friendly View, Edit, More on Right */}
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div className="tabular-nums">
+                      <span className="font-mono font-bold text-xs text-slate-900 dark:text-white mr-1.5">
+                        {view.charge !== null && view.charge > 0
+                          ? `Rs. ${view.charge.toLocaleString()}`
+                          : '—'}
+                      </span>
+                      <span
                         className={cn(
-                          'text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0',
-                          getStatusToneClasses(view.status)
+                          'text-[11px] font-extrabold uppercase',
+                          view.paymentStatus === 'PAID'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-amber-600 dark:text-amber-400'
                         )}
                       >
-                        {formatMilestoneLabel(view.status)}
-                      </Badge>
+                        {view.paymentStatus}
+                      </span>
                     </div>
 
-                    <div className="space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 dark:text-white truncate">
-                          {view.contactName}
-                        </span>
-                        <span className="text-slate-500 dark:text-slate-400 font-semibold text-[11px] truncate max-w-[140px]">
-                          {(shipment.deviceBrand || '').toUpperCase()} {shipment.deviceModel}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                        <span className="flex items-center gap-1 truncate">
-                          <MapPin className="w-3 h-3 shrink-0" />
-                          <span className="truncate">{view.district}</span>
-                        </span>
-                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums shrink-0">
-                          {view.charge !== null && view.charge > 0
-                            ? `Rs. ${view.charge.toLocaleString()} · ${view.paymentStatus}`
-                            : view.paymentStatus}
-                        </span>
-                      </div>
-
-                      <div className="font-mono font-bold text-indigo-700 dark:text-cyan-300 text-[11px] bg-indigo-50/80 dark:bg-cyan-950/40 border border-indigo-200/70 dark:border-cyan-800/60 p-2 rounded-lg flex items-center justify-between gap-2">
-                        <span className="truncate">{view.courierName || 'Pending'}</span>
-                        <span className="shrink-0 tabular-nums">AWB: {view.trackingNo || 'N/A'}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                      {view.contactPhone && (
-                        <>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleDirectCall(view.contactPhone)}
-                            className="flex-1 min-w-[78px] h-9 rounded-lg text-xs font-bold text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer gap-1"
-                          >
-                            <Phone className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Call
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() =>
-                              openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')
-                            }
-                            className="flex-1 min-w-[92px] h-9 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer gap-1"
-                          >
-                            <MessageSquare className="w-3 h-3" /> WhatsApp
-                          </Button>
-                        </>
-                      )}
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <Button
                         type="button"
                         size="sm"
                         variant="secondary"
                         onClick={() => openDetailModal(shipment)}
-                        className="h-9 px-3 rounded-lg text-xs font-bold cursor-pointer"
+                        className="h-10 px-3 rounded-xl text-xs font-bold cursor-pointer gap-1.5"
                       >
-                        View
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                        <span>View</span>
                       </Button>
+
                       <Button
                         type="button"
                         size="icon"
                         variant="outline"
                         onClick={() => openEditModalFor(shipment)}
-                        className="h-9 w-9 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer"
+                        className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer"
                         title="Edit Shipment"
                         aria-label={`Edit shipment ${shipment.repairNumber}`}
                       >
-                        <Edit3 className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                        <Edit3 className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
                       </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="outline"
-                        onClick={() => openStatusModalFor(shipment)}
-                        className="h-9 w-9 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer"
-                        title="Update Status"
-                        aria-label={`Update status for ${shipment.repairNumber}`}
-                      >
-                        <RotateCw className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                      </Button>
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          aria-label={`More actions for ${shipment.repairNumber}`}
+                          title="More actions"
+                          className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer outline-none shrink-0"
+                        >
+                          <MoreVertical className="w-4 h-4 shrink-0" />
+                        </DropdownMenuTrigger>
+                        {renderShipmentActionsMenuContent(shipment, view)}
+                      </DropdownMenu>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </Card>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
 
       {/* 6. Server-Backed 30-Records-Per-Page Pagination */}
       {!loading && pagination.total > 0 && (

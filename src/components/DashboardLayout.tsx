@@ -735,7 +735,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Layout Area — flex-1 smoothly adapts when sidebar collapses/expands */}
-      <main className="flex-1 flex flex-col min-w-0 max-w-full bg-white dark:bg-slate-950 md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:shadow-md md:border border-slate-200/70 dark:border-slate-800/80 overflow-x-clip overflow-y-hidden relative transition-colors">
+      <main className="flex-1 flex flex-col min-w-0 max-w-full bg-[#F8FAFC] dark:bg-slate-950 md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:shadow-md md:border border-slate-200/70 dark:border-slate-800/80 overflow-x-clip overflow-y-hidden relative transition-colors">
         
         {/* Clean, Responsive Shared Dashboard Header */}
         <header className="pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
@@ -1195,7 +1195,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           "flex-1 overflow-y-auto overflow-x-clip p-3 sm:p-5 min-w-0 w-full max-w-full transition-all",
           isCollapsed ? "lg:p-7 xl:p-8" : "lg:p-5 xl:p-6"
         )}>
-          <div className="max-w-7xl 2xl:max-w-[1600px] min-[2400px]:max-w-[1840px] mx-auto w-full min-w-0">
+          <div className="max-w-7xl 2xl:max-w-[1600px] min-[1920px]:max-w-[1800px] mx-auto w-full min-w-0">
             <FestivalDecorations />
             {children}
           </div>
