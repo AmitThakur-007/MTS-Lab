@@ -37,7 +37,8 @@ import {
   Upload,
   FileDown,
   FileCheck2,
-  Cloud
+  Cloud,
+  MoreVertical
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,6 +60,13 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/services/api';
@@ -776,17 +784,23 @@ export default function BatteryWarrantyManagement() {
   };
 
   // Compute status presentation
-  const getWarrantyStatusBadge = (warranty: any) => {
+  const getWarrantyStatusBadge = (warranty: any, compactWrap = false) => {
     const exp = new Date(warranty.expiryDate);
     const now = new Date();
     const isExp = exp < now || warranty.status === 'EXPIRED';
     const isSoon = !isExp && exp <= addDays(now, 30);
+    const layoutClasses = compactWrap
+      ? 'font-bold text-[10.5px] px-2 py-0.5 h-auto min-h-5 whitespace-normal text-center leading-tight max-w-full'
+      : 'font-bold text-[11px] px-2.5 py-0.5 whitespace-nowrap';
 
     if (warranty.status === 'REPLACED') {
       return (
         <Badge
           variant="outline"
-          className="bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 font-bold text-[11px] px-2.5 py-0.5 whitespace-nowrap"
+          className={cn(
+            'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+            layoutClasses
+          )}
         >
           <RotateCcw className="w-3 h-3 mr-1 shrink-0" /> Replaced
         </Badge>
@@ -797,7 +811,10 @@ export default function BatteryWarrantyManagement() {
       return (
         <Badge
           variant="outline"
-          className="bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 font-bold text-[11px] px-2.5 py-0.5 whitespace-nowrap"
+          className={cn(
+            'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800',
+            layoutClasses
+          )}
         >
           <History className="w-3 h-3 mr-1 shrink-0" /> Claimed ({warranty.claimCount || warranty.claims?.length || 0})
         </Badge>
@@ -808,7 +825,10 @@ export default function BatteryWarrantyManagement() {
       return (
         <Badge
           variant="outline"
-          className="bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 font-bold text-[11px] px-2.5 py-0.5 whitespace-nowrap"
+          className={cn(
+            'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+            layoutClasses
+          )}
         >
           <AlertTriangle className="w-3 h-3 mr-1 shrink-0" /> Expired
         </Badge>
@@ -819,7 +839,10 @@ export default function BatteryWarrantyManagement() {
       return (
         <Badge
           variant="outline"
-          className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 font-bold text-[11px] px-2.5 py-0.5 whitespace-nowrap"
+          className={cn(
+            'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800',
+            layoutClasses
+          )}
         >
           <Clock className="w-3 h-3 mr-1 shrink-0 text-amber-600 dark:text-amber-400" /> Expiring Soon
         </Badge>
@@ -829,25 +852,66 @@ export default function BatteryWarrantyManagement() {
     return (
       <Badge
         variant="outline"
-        className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold text-[11px] px-2.5 py-0.5 whitespace-nowrap"
+        className={cn(
+          'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800',
+          layoutClasses
+        )}
       >
         <CheckCircle2 className="w-3 h-3 mr-1 shrink-0 text-emerald-600 dark:text-emerald-400" /> Active
       </Badge>
     );
   };
 
+  const renderWarrantySecondaryMenuContent = (item: any) => (
+    <DropdownMenuContent
+      align="end"
+      sideOffset={6}
+      className="w-56 z-50 rounded-xl p-1.5 shadow-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+    >
+      <DropdownMenuItem
+        onClick={() => handleShareWhatsApp(item)}
+        className="text-xs font-bold py-2.5 sm:py-2 px-2.5 cursor-pointer gap-2 text-emerald-700 dark:text-emerald-400 rounded-lg"
+      >
+        <MessageCircle className="w-4 h-4 shrink-0" />
+        <span>Share on WhatsApp</span>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem
+        onClick={() => handleCreateNewRepairFromWarranty(item)}
+        className="text-xs font-bold py-2.5 sm:py-2 px-2.5 cursor-pointer gap-2 text-blue-700 dark:text-cyan-400 rounded-lg"
+      >
+        <Plus className="w-4 h-4 shrink-0" />
+        <span>Create New Repair</span>
+      </DropdownMenuItem>
+
+      {isSuperAdmin && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() => handleOpenDeleteModal(item)}
+            variant="destructive"
+            className="text-xs font-bold py-2.5 sm:py-2 px-2.5 cursor-pointer gap-2 text-rose-600 dark:text-rose-400 rounded-lg"
+          >
+            <Trash2 className="w-4 h-4 shrink-0" />
+            <span>Permanently Delete (2FA)</span>
+          </DropdownMenuItem>
+        </>
+      )}
+    </DropdownMenuContent>
+  );
+
   return (
-    <div className="w-full max-w-[1500px] min-w-0 mx-auto px-3 sm:px-6 lg:px-8 space-y-6 sm:space-y-8 pb-24">
+    <div className="w-full max-w-[1800px] min-w-0 mx-auto space-y-5 sm:space-y-6 pb-16">
 
       {/* Header Banner */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5 pt-2">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5 pt-1">
         <div className="min-w-0">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-cyan-500/30 text-white flex items-center justify-center shadow-md shadow-slate-900/15 shrink-0">
               <BatteryCharging className="w-5 h-5 text-cyan-400" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2 flex-wrap">
+              <h1 className="text-[clamp(1.2rem,2vw,1.5rem)] font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2 flex-wrap">
                 <span>Battery Warranty Hub</span>
                 <Badge
                   variant="secondary"
@@ -856,14 +920,14 @@ export default function BatteryWarrantyManagement() {
                   Internal Lab
                 </Badge>
               </h1>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium mt-0.5">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium mt-0.5 leading-snug">
                 Manage battery replacement certificates, customer expiry dates, and warranty claims
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <DashboardRefreshButton
             onRefresh={handleRefresh}
             isRefreshing={refreshing}
@@ -872,6 +936,7 @@ export default function BatteryWarrantyManagement() {
             label="Sync"
             refreshingLabel="Syncing..."
             size="sm"
+            className="min-h-[44px] sm:min-h-0 sm:h-9 lg:h-10 w-full sm:w-auto justify-center"
           />
 
           {canManageExcel && (
@@ -880,15 +945,15 @@ export default function BatteryWarrantyManagement() {
                 variant="outline"
                 onClick={handleDownloadTemplate}
                 disabled={downloadingTemplate}
-                className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold h-10 px-3.5 shadow-2xs flex items-center gap-1.5 cursor-pointer text-xs"
+                className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold min-h-[44px] sm:min-h-0 sm:h-9 lg:h-10 px-3 shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer text-xs whitespace-nowrap"
                 title="Download Blank Excel Import Template"
               >
                 {downloadingTemplate ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                  <Loader2 className="w-4 h-4 animate-spin text-slate-500 shrink-0" />
                 ) : (
-                  <FileDown className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <FileDown className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
                 )}
-                <span className="hidden sm:inline">Template</span>
+                <span>Template</span>
               </Button>
 
               <Button
@@ -898,9 +963,9 @@ export default function BatteryWarrantyManagement() {
                   setPreviewData(null);
                   setIsImportModalOpen(true);
                 }}
-                className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold h-10 px-3.5 shadow-2xs flex items-center gap-1.5 cursor-pointer text-xs"
+                className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold min-h-[44px] sm:min-h-0 sm:h-9 lg:h-10 px-3 shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer text-xs whitespace-nowrap"
               >
-                <Upload className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <Upload className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>Import Excel</span>
               </Button>
 
@@ -908,12 +973,12 @@ export default function BatteryWarrantyManagement() {
                 variant="outline"
                 onClick={handleExportExcel}
                 disabled={exportingExcel}
-                className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold h-10 px-3.5 shadow-2xs flex items-center gap-1.5 cursor-pointer text-xs"
+                className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold min-h-[44px] sm:min-h-0 sm:h-9 lg:h-10 px-3 shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer text-xs whitespace-nowrap"
               >
                 {exportingExcel ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                  <Loader2 className="w-4 h-4 animate-spin text-slate-500 shrink-0" />
                 ) : (
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
                 )}
                 <span>Export Excel</span>
               </Button>
@@ -925,9 +990,12 @@ export default function BatteryWarrantyManagement() {
               fetchEligibleRepairs();
               setIsCreateModalOpen(true);
             }}
-            className="rounded-xl bg-slate-900 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-bold h-10 px-4 shadow-sm flex items-center gap-1.5 cursor-pointer text-xs"
+            className={cn(
+              "rounded-xl bg-slate-900 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-bold min-h-[44px] sm:min-h-0 sm:h-9 lg:h-10 px-4 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer text-xs whitespace-nowrap",
+              canManageExcel ? "col-span-2 sm:col-span-1" : "col-span-1"
+            )}
           >
-            <Plus className="w-4 h-4 text-cyan-400 dark:text-slate-950" />
+            <Plus className="w-4 h-4 text-cyan-400 dark:text-slate-950 shrink-0" />
             <span>Attach Warranty</span>
           </Button>
         </div>
@@ -937,7 +1005,7 @@ export default function BatteryWarrantyManagement() {
       {loading && warranties.length === 0 ? (
         <BatteryWarrantyMetricSkeleton />
       ) : (
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 min-w-0">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 min-w-0">
           {/* Total Warranties */}
           <button
             type="button"
@@ -948,14 +1016,14 @@ export default function BatteryWarrantyManagement() {
               setCurrentPage(1);
             }}
             className={cn(
-              "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
+              "text-left rounded-2xl border p-3.5 sm:p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
               statusFilter === 'ALL' && periodFilter === 'ALL'
                 ? "bg-white dark:bg-slate-900 border-cyan-500/70 dark:border-cyan-500/60 ring-1 ring-cyan-500/30 shadow-sm"
                 : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs"
             )}
           >
-            <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-cyan-400 flex items-center justify-center shrink-0 border border-slate-200/70 dark:border-slate-700">
-              <ShieldCheck className="w-5 h-5" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-cyan-400 flex items-center justify-center shrink-0 border border-slate-200/70 dark:border-slate-700">
+              <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-tight">
@@ -976,14 +1044,14 @@ export default function BatteryWarrantyManagement() {
               setCurrentPage(1);
             }}
             className={cn(
-              "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
+              "text-left rounded-2xl border p-3.5 sm:p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
               statusFilter === 'ACTIVE'
                 ? "bg-emerald-50/70 dark:bg-emerald-950/35 border-emerald-500 dark:border-emerald-500/70 ring-1 ring-emerald-500/30 shadow-sm"
                 : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800 shadow-xs"
             )}
           >
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/25">
-              <CheckCircle2 className="w-5 h-5" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/25">
+              <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider leading-tight">
@@ -1004,14 +1072,14 @@ export default function BatteryWarrantyManagement() {
               setCurrentPage(1);
             }}
             className={cn(
-              "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
+              "text-left rounded-2xl border p-3.5 sm:p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
               periodFilter === '2_YEARS'
                 ? "bg-cyan-50/70 dark:bg-cyan-950/35 border-cyan-500 dark:border-cyan-500/70 ring-1 ring-cyan-500/30 shadow-sm"
                 : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-cyan-300 dark:hover:border-cyan-800 shadow-xs"
             )}
           >
-            <div className="w-10 h-10 rounded-xl bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0 border border-cyan-500/25">
-              <ShieldCheck className="w-5 h-5" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0 border border-cyan-500/25">
+              <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-bold text-cyan-700 dark:text-cyan-400 uppercase tracking-wider leading-tight">
@@ -1032,14 +1100,14 @@ export default function BatteryWarrantyManagement() {
               setCurrentPage(1);
             }}
             className={cn(
-              "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
+              "text-left rounded-2xl border p-3.5 sm:p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
               statusFilter === 'EXPIRING_SOON'
                 ? "bg-amber-50/80 dark:bg-amber-950/35 border-amber-500 dark:border-amber-500/70 ring-1 ring-amber-500/30 shadow-sm"
                 : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-800 shadow-xs"
             )}
           >
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/25">
-              <Clock className="w-5 h-5" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/25">
+              <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider leading-tight">
@@ -1060,14 +1128,14 @@ export default function BatteryWarrantyManagement() {
               setCurrentPage(1);
             }}
             className={cn(
-              "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
+              "text-left rounded-2xl border p-3.5 sm:p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
               statusFilter === 'EXPIRED'
                 ? "bg-rose-50/80 dark:bg-rose-950/35 border-rose-500 dark:border-rose-500/70 ring-1 ring-rose-500/30 shadow-sm"
                 : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-800 shadow-xs"
             )}
           >
-            <div className="w-10 h-10 rounded-xl bg-rose-500/15 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/25">
-              <AlertTriangle className="w-5 h-5" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-500/15 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/25">
+              <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider leading-tight">
@@ -1088,14 +1156,14 @@ export default function BatteryWarrantyManagement() {
               setCurrentPage(1);
             }}
             className={cn(
-              "text-left rounded-2xl border p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0 col-span-1 min-[380px]:col-span-2 sm:col-span-1",
+              "text-left rounded-2xl border p-3.5 sm:p-4 flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0",
               statusFilter === 'CLAIMED'
                 ? "bg-purple-50/80 dark:bg-purple-950/35 border-purple-500 dark:border-purple-500/70 ring-1 ring-purple-500/30 shadow-sm"
                 : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-800 shadow-xs"
             )}
           >
-            <div className="w-10 h-10 rounded-xl bg-purple-500/15 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 border border-purple-500/25">
-              <History className="w-5 h-5" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-500/15 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 border border-purple-500/25">
+              <History className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider leading-tight">
@@ -1111,9 +1179,9 @@ export default function BatteryWarrantyManagement() {
 
       {/* Filters, Date Range, and Search Bar */}
       <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
-        <CardContent className="p-4 sm:p-5 space-y-4">
+        <CardContent className="p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
           {/* Quick Date Filter Buttons */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400 mr-1 flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
@@ -1130,7 +1198,7 @@ export default function BatteryWarrantyManagement() {
                   setCurrentPage(1);
                 }}
                 className={cn(
-                  "h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                  "min-h-[36px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   dateFilter === 'ALL'
                     ? "bg-slate-900 dark:bg-cyan-500 text-white dark:text-slate-950 shadow-xs"
                     : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white"
@@ -1147,7 +1215,7 @@ export default function BatteryWarrantyManagement() {
                   setCurrentPage(1);
                 }}
                 className={cn(
-                  "h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                  "min-h-[36px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   dateFilter === 'TODAY'
                     ? "bg-emerald-600 text-white shadow-xs"
                     : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white"
@@ -1164,7 +1232,7 @@ export default function BatteryWarrantyManagement() {
                   setCurrentPage(1);
                 }}
                 className={cn(
-                  "h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                  "min-h-[36px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   dateFilter === 'YESTERDAY'
                     ? "bg-emerald-600 text-white shadow-xs"
                     : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white"
@@ -1181,7 +1249,7 @@ export default function BatteryWarrantyManagement() {
                   setCurrentPage(1);
                 }}
                 className={cn(
-                  "h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                  "min-h-[36px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   dateFilter === 'CUSTOM'
                     ? "bg-indigo-600 text-white shadow-xs"
                     : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white"
@@ -1193,9 +1261,9 @@ export default function BatteryWarrantyManagement() {
 
             {/* Custom Date Pickers (Shown when CUSTOM is selected) */}
             {dateFilter === 'CUSTOM' && (
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5">
-                  <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">From:</Label>
+              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+                <div className="flex items-center gap-1.5 flex-1 min-[420px]:flex-none">
+                  <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">From:</Label>
                   <Input
                     type="date"
                     value={startDate}
@@ -1203,11 +1271,11 @@ export default function BatteryWarrantyManagement() {
                       setStartDate(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="h-8 text-xs w-36 rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 dark:text-slate-100"
+                    className="h-9 sm:h-8 text-xs w-full min-[420px]:w-36 rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 dark:text-slate-100"
                   />
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">To:</Label>
+                <div className="flex items-center gap-1.5 flex-1 min-[420px]:flex-none">
+                  <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">To:</Label>
                   <Input
                     type="date"
                     value={endDate}
@@ -1215,7 +1283,7 @@ export default function BatteryWarrantyManagement() {
                       setEndDate(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="h-8 text-xs w-36 rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 dark:text-slate-100"
+                    className="h-9 sm:h-8 text-xs w-full min-[420px]:w-36 rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 dark:text-slate-100"
                   />
                 </div>
                 {(startDate || endDate) && (
@@ -1236,12 +1304,13 @@ export default function BatteryWarrantyManagement() {
             )}
           </div>
 
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             {/* Search Box */}
-            <form onSubmit={handleSearchSubmit} className="flex-1 max-w-xl relative min-w-0">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+            <form onSubmit={handleSearchSubmit} className="flex-1 lg:max-w-xl relative min-w-0">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
               <Input
-                placeholder="Search by phone number, customer name, repair # (e.g. 9869276668 or MTS-2026-0001)..."
+                aria-label="Search battery warranties"
+                placeholder="Search phone, customer, repair # (e.g. MTS-2026-0001)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10 pr-24 h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 focus:bg-white dark:focus:bg-slate-900 text-xs sm:text-sm font-medium text-slate-900 dark:text-white"
@@ -1256,9 +1325,9 @@ export default function BatteryWarrantyManagement() {
             </form>
 
             {/* Filter Dropdowns */}
-            <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:items-center sm:flex-wrap gap-2.5 w-full lg:w-auto shrink-0">
               {/* Period Filter */}
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <Label className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">Duration:</Label>
                 <Select
                   value={periodFilter}
@@ -1267,7 +1336,10 @@ export default function BatteryWarrantyManagement() {
                     setCurrentPage(1);
                   }}
                 >
-                  <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold w-38 text-slate-800 dark:text-slate-100">
+                  <SelectTrigger
+                    aria-label="Filter by warranty duration"
+                    className="min-h-[44px] sm:min-h-0 sm:h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold w-full sm:w-36 text-slate-800 dark:text-slate-100"
+                  >
                     <SelectValue placeholder="All Periods" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -1280,7 +1352,7 @@ export default function BatteryWarrantyManagement() {
               </div>
 
               {/* Status Filter */}
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <Label className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">Status:</Label>
                 <Select
                   value={statusFilter}
@@ -1289,7 +1361,10 @@ export default function BatteryWarrantyManagement() {
                     setCurrentPage(1);
                   }}
                 >
-                  <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold w-36 text-slate-800 dark:text-slate-100">
+                  <SelectTrigger
+                    aria-label="Filter by warranty status"
+                    className="min-h-[44px] sm:min-h-0 sm:h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold w-full sm:w-36 text-slate-800 dark:text-slate-100"
+                  >
                     <SelectValue placeholder="All Status" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -1318,7 +1393,7 @@ export default function BatteryWarrantyManagement() {
                     setEndDate('');
                     setCurrentPage(1);
                   }}
-                  className="h-10 px-3 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-xs font-semibold cursor-pointer"
+                  className="min-h-[40px] sm:min-h-0 sm:h-10 px-3 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-xs font-semibold cursor-pointer min-[420px]:col-span-2 sm:col-span-1"
                 >
                   <X className="w-3.5 h-3.5 mr-1" />
                   Clear
@@ -1419,14 +1494,14 @@ export default function BatteryWarrantyManagement() {
             </div>
           ) : (
             <>
-              {/* Mobile & Small Tablet Card Layout (< md): Full non-truncated details */}
-              <div className="md:hidden p-3 sm:p-4 space-y-3 bg-slate-50/50 dark:bg-slate-950/30">
+              {/* Mobile & Portrait Tablet Card Layout (< lg): 1 col phone, 2 col tablet */}
+              <div className="lg:hidden p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50/50 dark:bg-slate-950/30">
                 {isSuperAdmin && (
-                  <div className="flex items-center justify-between px-1 pb-1">
+                  <div className="md:col-span-2 flex items-center justify-between px-1 pb-1">
                     <button
                       type="button"
                       onClick={handleSelectAllFiltered}
-                      className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                      className="inline-flex items-center gap-2 min-h-[36px] text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                     >
                       {selectedWarrantyIds.length === warranties.length && warranties.length > 0 ? (
                         <CheckSquare className="w-4 h-4 text-rose-600" />
@@ -1451,104 +1526,105 @@ export default function BatteryWarrantyManagement() {
                     <div
                       key={item.id}
                       className={cn(
-                        "rounded-2xl border p-4 space-y-3.5 transition-colors",
+                        "rounded-2xl border p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition-colors min-w-0",
                         isSelected
                           ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800"
                           : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xs"
                       )}
                     >
-                      {/* Top Header: ID, Job #, Status */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          {isSuperAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => handleToggleSelectWarranty(item.id)}
-                              className="mt-0.5 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
-                              aria-label={`Select warranty ${item.warrantyNumber}`}
-                            >
-                              {isSelected ? (
-                                <CheckSquare className="w-4 h-4 text-rose-600" />
-                              ) : (
-                                <Square className="w-4 h-4" />
-                              )}
-                            </button>
-                          )}
-                          <div className="min-w-0">
-                            <span className="font-extrabold text-slate-900 dark:text-white font-mono text-xs flex items-center gap-1.5 flex-wrap break-all">
-                              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              <span>{item.warrantyNumber}</span>
-                            </span>
-                            {item.repairId ? (
+                      <div className="space-y-3 min-w-0">
+                        {/* Top Header: ID, Job #, Status */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            {isSuperAdmin && (
                               <button
                                 type="button"
-                                onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
-                                className="text-[11px] text-blue-600 dark:text-cyan-400 hover:underline font-semibold mt-0.5 inline-flex items-center gap-1 cursor-pointer"
+                                onClick={() => handleToggleSelectWarranty(item.id)}
+                                className="mt-0.5 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0 p-1 -m-1"
+                                aria-label={`Select warranty ${item.warrantyNumber}`}
                               >
-                                Job #{item.repairNumber}
-                                <ExternalLink className="w-2.5 h-2.5" />
+                                {isSelected ? (
+                                  <CheckSquare className="w-4 h-4 text-rose-600" />
+                                ) : (
+                                  <Square className="w-4 h-4" />
+                                )}
                               </button>
-                            ) : (
-                              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
-                                  Job #{item.repairNumber || 'N/A'}
-                                </span>
-                                <Badge
-                                  variant="outline"
-                                  className="text-[9px] px-1.5 py-0 bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                            )}
+                            <div className="min-w-0">
+                              <span className="font-extrabold text-slate-900 dark:text-white font-mono text-xs flex items-center gap-1.5 flex-wrap break-all">
+                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <span>{item.warrantyNumber}</span>
+                              </span>
+                              {item.repairId ? (
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
+                                  className="text-[11px] text-blue-600 dark:text-cyan-400 hover:underline font-semibold mt-0.5 inline-flex items-center gap-1 cursor-pointer"
                                 >
-                                  Retained
-                                </Badge>
-                              </div>
+                                  Job #{item.repairNumber}
+                                  <ExternalLink className="w-2.5 h-2.5" />
+                                </button>
+                              ) : (
+                                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+                                    Job #{item.repairNumber || 'N/A'}
+                                  </span>
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9px] px-1.5 py-0 bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                                  >
+                                    Retained
+                                  </Badge>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="shrink-0">{getWarrantyStatusBadge(item)}</div>
+                        </div>
+
+                        {/* Middle Info Grid: Customer & Device */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs">
+                          <div className="space-y-1 min-w-0">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
+                              Customer
+                            </span>
+                            <p className="font-bold text-slate-900 dark:text-white break-words">{item.customerName}</p>
+                            <a
+                              href={`tel:${item.customerPhone}`}
+                              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-100/80 dark:bg-slate-800/80 text-[11px] text-slate-700 dark:text-slate-200 font-mono hover:text-cyan-600 dark:hover:text-cyan-400 hover:underline break-all min-h-[28px]"
+                            >
+                              <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span>{item.customerPhone}</span>
+                            </a>
+                            {item.customerAddress && (
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words leading-snug">
+                                {item.customerAddress}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="space-y-0.5 min-w-0">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
+                              Device &amp; Battery
+                            </span>
+                            <p className="font-bold text-slate-800 dark:text-slate-100 break-words">
+                              {(item.deviceBrand || '').toUpperCase()} {item.deviceModel}
+                            </p>
+                            {item.batteryType && (
+                              <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium break-words">
+                                {item.batteryType}
+                              </p>
+                            )}
+                            {item.deviceImei && (
+                              <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all">
+                                IMEI: {item.deviceImei}
+                              </p>
                             )}
                           </div>
                         </div>
-                        <div className="shrink-0">{getWarrantyStatusBadge(item)}</div>
-                      </div>
 
-                      {/* Info Grid */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                        {/* Customer */}
-                        <div className="space-y-0.5 min-w-0">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
-                            Customer
-                          </span>
-                          <p className="font-bold text-slate-900 dark:text-white break-words">{item.customerName}</p>
-                          <div className="flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 font-mono">
-                            <Phone className="w-3 h-3 text-slate-400 shrink-0" />
-                            <a href={`tel:${item.customerPhone}`} className="hover:text-cyan-600 dark:hover:text-cyan-400 hover:underline break-all">
-                              {item.customerPhone}
-                            </a>
-                          </div>
-                          {item.customerAddress && (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words leading-snug">
-                              {item.customerAddress}
-                            </p>
-                          )}
-                        </div>
-
-                        {/* Device */}
-                        <div className="space-y-0.5 min-w-0">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
-                            Device &amp; Battery
-                          </span>
-                          <p className="font-bold text-slate-800 dark:text-slate-100 break-words">
-                            {(item.deviceBrand || '').toUpperCase()} {item.deviceModel}
-                          </p>
-                          {item.batteryType && (
-                            <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium break-words">
-                              {item.batteryType}
-                            </p>
-                          )}
-                          {item.deviceImei && (
-                            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all">
-                              IMEI: {item.deviceImei}
-                            </p>
-                          )}
-                        </div>
-
-                        {/* Dates & Duration */}
-                        <div className="space-y-1 min-w-0 sm:col-span-2 bg-slate-50/80 dark:bg-slate-800/50 rounded-xl p-2.5 border border-slate-100 dark:border-slate-800">
+                        {/* Dates & Claims Summary */}
+                        <div className="space-y-2 bg-slate-50/80 dark:bg-slate-800/50 rounded-xl p-2.5 border border-slate-100 dark:border-slate-800">
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <Badge
                               variant="outline"
@@ -1563,20 +1639,16 @@ export default function BatteryWarrantyManagement() {
                             >
                               {getPeriodLabel(item, true)}
                             </Badge>
-                            <span
-                              className={cn(
-                                "text-[11px] font-bold",
-                                isExp
-                                  ? "text-rose-600 dark:text-rose-400"
-                                  : daysRemaining <= 30
-                                  ? "text-amber-600 dark:text-amber-400"
-                                  : "text-slate-500 dark:text-slate-400"
-                              )}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenHistoryModal(item)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-[11px] font-bold transition-colors cursor-pointer"
                             >
-                              {isExp ? 'Expired' : `${daysRemaining} day(s) remaining`}
-                            </span>
+                              <History className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                              <span>{claimTotal} Claim(s)</span>
+                            </button>
                           </div>
-                          <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-600 dark:text-slate-300 pt-1">
+                          <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-600 dark:text-slate-300">
                             <span>
                               Reg: <strong className="text-slate-800 dark:text-slate-100">{item.registrationDate ? format(new Date(item.registrationDate), 'dd MMM yyyy') : '—'}</strong>
                             </span>
@@ -1584,85 +1656,75 @@ export default function BatteryWarrantyManagement() {
                               Exp: <strong className="text-slate-900 dark:text-white">{format(exp, 'dd MMM yyyy')}</strong>
                             </span>
                           </div>
+                          <div
+                            className={cn(
+                              "text-[11px] font-bold",
+                              isExp
+                                ? "text-rose-600 dark:text-rose-400"
+                                : daysRemaining <= 30
+                                ? "text-amber-600 dark:text-amber-400"
+                                : "text-slate-500 dark:text-slate-400"
+                            )}
+                          >
+                            {isExp ? 'Expired' : `${daysRemaining} day(s) remaining`}
+                          </div>
                         </div>
                       </div>
 
-                      {/* Card Footer Actions */}
-                      <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenHistoryModal(item)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+                      {/* Card Footer Touch Actions (44px min height) */}
+                      <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenCertificate(item)}
+                          className="flex-1 h-11 px-3 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
                         >
-                          <History className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                          <span>{claimTotal} Claim(s)</span>
-                        </button>
-
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleOpenCertificate(item)}
-                            className="h-9 px-2.5 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                          <FileText className="w-4 h-4 mr-1.5 text-slate-600 dark:text-slate-300 shrink-0" />
+                          <span>Certificate</span>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenClaimModal(item)}
+                          className="flex-1 h-11 px-3 rounded-xl border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold cursor-pointer"
+                        >
+                          <Wrench className="w-4 h-4 mr-1.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                          <span>Claim</span>
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                className="h-11 w-11 shrink-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                                title="More Warranty Actions"
+                                aria-label={`More actions for warranty ${item.warrantyNumber}`}
+                              />
+                            }
                           >
-                            <FileText className="w-3.5 h-3.5 mr-1 text-slate-600 dark:text-slate-300" />
-                            Certificate
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleOpenClaimModal(item)}
-                            className="h-9 px-2.5 rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold cursor-pointer"
-                          >
-                            <Wrench className="w-3.5 h-3.5 mr-1 text-emerald-700 dark:text-emerald-400" />
-                            Claim
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleShareWhatsApp(item)}
-                            className="h-9 w-9 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 cursor-pointer"
-                            title="Share on WhatsApp"
-                          >
-                            <MessageCircle className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleCreateNewRepairFromWarranty(item)}
-                            className="h-9 w-9 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-600 dark:text-blue-400 cursor-pointer"
-                            title="Create New Repair with this Customer"
-                          >
-                            <Plus className="w-4 h-4" />
-                          </Button>
-                          {isSuperAdmin && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleOpenDeleteModal(item)}
-                              className="h-9 w-9 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 cursor-pointer"
-                              title="Permanently Delete Warranty (2FA Required)"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          )}
-                        </div>
+                            <MoreVertical className="w-4 h-4" />
+                          </DropdownMenuTrigger>
+                          {renderWarrantySecondaryMenuContent(item)}
+                        </DropdownMenu>
                       </div>
                     </div>
                   );
                 })}
               </div>
 
-              {/* Tablet & Desktop Table Layout (>= md) */}
-              <div className="hidden md:block mts-table-scroll">
-                <table className={cn(
-                  "w-full text-left border-collapse",
-                  isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[880px] xl:min-w-0"
-                )}>
+              {/* Laptop & Desktop Fixed 8-Column Table Layout (>= lg) */}
+              <div className="hidden lg:block mts-table-scroll">
+                <table
+                  className={cn(
+                    "w-full lg:table-fixed text-left border-collapse",
+                    isCollapsed ? "lg:min-w-0" : "lg:min-w-[840px] xl:min-w-0"
+                  )}
+                >
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/70 text-[10.5px] xl:text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       {isSuperAdmin && (
-                        <th className="py-3.5 pl-4 pr-2 w-10">
+                        <th className="py-3 pl-2 xl:pl-2.5 pr-1 w-7 xl:w-8">
                           <button
                             type="button"
                             onClick={handleSelectAllFiltered}
@@ -1678,13 +1740,13 @@ export default function BatteryWarrantyManagement() {
                           </button>
                         </th>
                       )}
-                      <th className={cn("py-3.5 px-3 xl:px-4 whitespace-nowrap", !isSuperAdmin && "sm:pl-5")}>Warranty ID &amp; Job #</th>
-                      <th className="py-3.5 px-3 xl:px-4 whitespace-nowrap">Customer</th>
-                      <th className="py-3.5 px-3 xl:px-4 whitespace-nowrap">Device &amp; Battery</th>
-                      <th className="py-3.5 px-3 xl:px-4 whitespace-nowrap">Dates &amp; Duration</th>
-                      <th className="py-3.5 px-3 xl:px-4 whitespace-nowrap">Status</th>
-                      <th className="py-3.5 px-3 xl:px-4 whitespace-nowrap">Claims</th>
-                      <th className="py-3.5 px-3 xl:px-4 sm:pr-5 text-right whitespace-nowrap">Actions</th>
+                      <th className={cn("py-3 px-2 xl:px-2.5 w-[132px] xl:w-[140px] 2xl:w-[152px]", !isSuperAdmin && "lg:pl-3.5 xl:pl-4")}>Warranty ID &amp; Job #</th>
+                      <th className="py-3 px-2 xl:px-2.5">Customer</th>
+                      <th className="py-3 px-2 xl:px-2.5">Device &amp; Battery</th>
+                      <th className="py-3 px-2 xl:px-2.5">Dates &amp; Duration</th>
+                      <th className="py-3 px-1.5 xl:px-2 w-[96px] xl:w-[100px] 2xl:w-[108px]">Status</th>
+                      <th className="py-3 px-1.5 xl:px-2 w-[108px] xl:w-[122px] 2xl:w-[126px] whitespace-nowrap">Claims</th>
+                      <th className="py-3 pl-1.5 pr-2.5 xl:pl-2 xl:pr-3.5 2xl:pr-4 w-[208px] xl:w-[246px] 2xl:w-[324px] text-right whitespace-nowrap">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -1693,6 +1755,7 @@ export default function BatteryWarrantyManagement() {
                       const isExp = exp < new Date() || item.status === 'EXPIRED';
                       const daysRemaining = Math.ceil((exp.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
                       const isSelected = selectedWarrantyIds.includes(item.id);
+                      const deviceTitle = `${(item.deviceBrand || '').toUpperCase()} ${item.deviceModel || ''}`.trim();
 
                       return (
                         <tr
@@ -1705,7 +1768,7 @@ export default function BatteryWarrantyManagement() {
                           )}
                         >
                           {isSuperAdmin && (
-                            <td className="py-4 pl-4 pr-2">
+                            <td className="py-3.5 pl-2 xl:pl-2.5 pr-1">
                               <button
                                 type="button"
                                 onClick={() => handleToggleSelectWarranty(item.id)}
@@ -1721,30 +1784,34 @@ export default function BatteryWarrantyManagement() {
                             </td>
                           )}
 
-                          {/* Warranty Number & Repair Number */}
-                          <td className={cn("py-4 px-3 xl:px-4", !isSuperAdmin && "sm:pl-5")}>
-                            <div className="flex flex-col">
-                              <span className="font-extrabold text-slate-900 dark:text-white font-mono text-xs flex items-center gap-1.5 whitespace-nowrap">
-                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                {item.warrantyNumber}
+                          {/* 1. Warranty Number & Repair Number */}
+                          <td className={cn("py-3.5 px-2 xl:px-2.5 min-w-0", !isSuperAdmin && "lg:pl-3.5 xl:pl-4")}>
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                              <span
+                                className="font-extrabold text-slate-900 dark:text-white font-mono text-[11px] xl:text-xs flex items-start gap-1 min-w-0"
+                                title={item.warrantyNumber}
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                                <span className="break-all leading-tight min-w-0">{item.warrantyNumber}</span>
                               </span>
                               {item.repairId ? (
                                 <button
                                   type="button"
                                   onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
-                                  className="text-[11px] text-blue-600 dark:text-cyan-400 hover:text-blue-800 dark:hover:text-cyan-300 font-semibold text-left mt-0.5 hover:underline cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                                  className="text-[11px] text-blue-600 dark:text-cyan-400 hover:text-blue-800 dark:hover:text-cyan-300 font-semibold text-left hover:underline cursor-pointer inline-flex items-start gap-1 min-w-0 max-w-full"
+                                  title={`Job #${item.repairNumber}`}
                                 >
-                                  Job #{item.repairNumber}
-                                  <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                  <span className="break-words leading-tight min-w-0">Job #{item.repairNumber}</span>
+                                  <ExternalLink className="w-2.5 h-2.5 shrink-0 mt-0.5" />
                                 </button>
                               ) : (
-                                <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-                                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold whitespace-nowrap">
+                                <div className="flex items-center gap-1 flex-wrap min-w-0">
+                                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold break-words leading-tight" title={`Job #${item.repairNumber || 'N/A'}`}>
                                     Job #{item.repairNumber || 'N/A'}
                                   </span>
                                   <Badge
                                     variant="outline"
-                                    className="text-[9px] px-1 py-0 bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                                    className="text-[9px] px-1 py-0 bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800 shrink-0"
                                   >
                                     Retained
                                   </Badge>
@@ -1753,56 +1820,66 @@ export default function BatteryWarrantyManagement() {
                             </div>
                           </td>
 
-                          {/* Customer (Unclipped) */}
-                          <td className="py-4 px-3 xl:px-4 min-w-0 max-w-[220px]">
+                          {/* 2. Customer */}
+                          <td className="py-3.5 px-2 xl:px-2.5 min-w-0">
                             <div className="flex flex-col gap-0.5 min-w-0">
-                              <span className="font-bold text-slate-900 dark:text-white text-xs break-words" title={item.customerName}>
+                              <span className="font-bold text-slate-900 dark:text-white text-xs break-words leading-tight" title={item.customerName}>
                                 {item.customerName}
                               </span>
-                              <div className="flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 font-mono">
+                              <div className="flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 font-mono min-w-0">
                                 <Phone className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                                <a href={`tel:${item.customerPhone}`} className="hover:text-cyan-600 dark:hover:text-cyan-400 hover:underline">
+                                <a
+                                  href={`tel:${item.customerPhone}`}
+                                  className="hover:text-cyan-600 dark:hover:text-cyan-400 hover:underline break-all leading-tight min-w-0"
+                                  title={item.customerPhone}
+                                >
                                   {item.customerPhone}
                                 </a>
                               </div>
                               {item.customerAddress && (
-                                <span className="text-[10px] text-slate-500 dark:text-slate-400 break-words leading-snug" title={item.customerAddress}>
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400 break-words leading-tight" title={item.customerAddress}>
                                   {item.customerAddress}
                                 </span>
                               )}
                             </div>
                           </td>
 
-                          {/* Device (Unclipped) */}
-                          <td className="py-4 px-3 xl:px-4 min-w-0 max-w-[220px]">
+                          {/* 3. Device & Battery */}
+                          <td className="py-3.5 px-2 xl:px-2.5 min-w-0">
                             <div className="flex flex-col gap-0.5 min-w-0">
                               <span
-                                className="font-bold text-slate-800 dark:text-slate-100 text-xs break-words"
-                                title={`${(item.deviceBrand || '').toUpperCase()} ${item.deviceModel || ''}`.trim()}
+                                className="font-bold text-slate-800 dark:text-slate-100 text-xs break-words leading-tight"
+                                title={deviceTitle}
                               >
-                                {(item.deviceBrand || '').toUpperCase()} {item.deviceModel}
+                                {deviceTitle}
                               </span>
                               {item.batteryType && (
-                                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium break-words">
+                                <span
+                                  className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium break-words leading-tight"
+                                  title={item.batteryType}
+                                >
                                   {item.batteryType}
                                 </span>
                               )}
                               {item.deviceImei && (
-                                <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 break-all">
+                                <span
+                                  className="text-[10px] font-mono text-slate-400 dark:text-slate-500 break-all leading-tight"
+                                  title={`IMEI: ${item.deviceImei}`}
+                                >
                                   IMEI: {item.deviceImei}
                                 </span>
                               )}
                             </div>
                           </td>
 
-                          {/* Dates & Duration */}
-                          <td className="py-4 px-4 whitespace-nowrap">
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center gap-1.5 flex-wrap">
+                          {/* 4. Dates & Duration (Natural wrap so column fits 1024px–1440px without overflow) */}
+                          <td className="py-3.5 px-2 xl:px-2.5 min-w-0">
+                            <div className="flex flex-col gap-1 min-w-0">
+                              <div className="flex items-center gap-1 flex-wrap">
                                 <Badge
                                   variant="outline"
                                   className={cn(
-                                    "text-[10px] font-bold px-1.5 py-0",
+                                    "text-[10px] font-bold px-1.5 py-0 shrink-0",
                                     getPeriodLabel(item) === '2 Years'
                                       ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
                                       : getPeriodLabel(item) === '1 Year'
@@ -1812,15 +1889,14 @@ export default function BatteryWarrantyManagement() {
                                 >
                                   {getPeriodLabel(item)}
                                 </Badge>
-                                <span className="text-[11px] text-slate-700 dark:text-slate-200 font-semibold">
+                                <span className="text-[11px] text-slate-700 dark:text-slate-200 font-semibold leading-tight break-words">
                                   Exp: {format(exp, 'dd MMM yyyy')}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2 text-[10px]">
+                              <div className="flex flex-col text-[10px] leading-tight gap-0.5">
                                 <span className="text-slate-500 dark:text-slate-400">
                                   Reg: {item.registrationDate ? format(new Date(item.registrationDate), 'dd MMM yyyy') : '—'}
                                 </span>
-                                <span className="text-slate-300 dark:text-slate-700">•</span>
                                 <span
                                   className={cn(
                                     "font-semibold",
@@ -1837,85 +1913,109 @@ export default function BatteryWarrantyManagement() {
                             </div>
                           </td>
 
-                          {/* Status Badge */}
-                          <td className="py-4 px-4 whitespace-nowrap">{getWarrantyStatusBadge(item)}</td>
+                          {/* 5. Status Badge */}
+                          <td className="py-3.5 px-1.5 xl:px-2">{getWarrantyStatusBadge(item, true)}</td>
 
-                          {/* Claims */}
-                          <td className="py-4 px-4 whitespace-nowrap">
+                          {/* 6. Claims */}
+                          <td className="py-3.5 px-1.5 xl:px-2 whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => handleOpenHistoryModal(item)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+                              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 min-w-[85px] px-2 xl:px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition-colors cursor-pointer"
+                              title="View Warranty Claim History"
                             >
-                              <History className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                              <History className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                               <span>{item.claimCount || (item.claims ? item.claims.length : 0)} Claim(s)</span>
                             </button>
                           </td>
 
-                          {/* Action Buttons */}
-                          <td className="py-4 px-3 xl:px-4 sm:pr-5 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {/* Certificate / View */}
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleOpenCertificate(item)}
-                                className="h-8 px-2.5 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer shrink-0"
-                                title="View & Download PDF Certificate"
-                              >
-                                <FileText className="w-3.5 h-3.5 mr-1 text-slate-600 dark:text-slate-300 shrink-0" />
-                                Certificate
-                              </Button>
+                          {/* 7. Compact Responsive Action Controls */}
+                          <td className="py-3.5 pl-1.5 pr-2.5 xl:pl-2 xl:pr-3.5 2xl:pr-4 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-2">
+                              <div className="flex items-center gap-2 shrink-0">
+                                {/* Certificate / View */}
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleOpenCertificate(item)}
+                                  className="h-8 px-2.5 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                  title="View & Download PDF Certificate"
+                                >
+                                  <FileText className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
+                                  <span className="xl:hidden">Cert</span>
+                                  <span className="hidden xl:inline">Certificate</span>
+                                </Button>
 
-                              {/* Process Claim Button */}
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleOpenClaimModal(item)}
-                                className="h-8 px-2.5 rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold cursor-pointer shrink-0"
-                                title="Process Warranty Claim"
-                              >
-                                <Wrench className="w-3.5 h-3.5 mr-1 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                                Claim
-                              </Button>
+                                {/* Process Claim Button */}
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleOpenClaimModal(item)}
+                                  className="h-8 px-2.5 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 cursor-pointer"
+                                  title="Process Warranty Claim"
+                                >
+                                  <Wrench className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                                  <span>Claim</span>
+                                </Button>
+                              </div>
 
-                              {/* WhatsApp Share Button */}
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleShareWhatsApp(item)}
-                                className="h-8 w-8 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 cursor-pointer shrink-0"
-                                title="Share on WhatsApp"
-                                aria-label={`Share warranty ${item.warrantyNumber} on WhatsApp`}
-                              >
-                                <MessageCircle className="w-4 h-4 shrink-0" />
-                              </Button>
+                              {/* Secondary Actions Dropdown (lg–xl viewports to prevent action bloat) */}
+                              <div className="2xl:hidden flex items-center shrink-0">
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger
+                                    render={
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 inline-flex items-center justify-center shrink-0 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer focus-visible:ring-2 focus-visible:ring-cyan-500"
+                                        title="More Actions (WhatsApp, Repair, Delete)"
+                                        aria-label={`More actions for warranty ${item.warrantyNumber}`}
+                                      />
+                                    }
+                                  >
+                                    <MoreVertical className="w-4 h-4 shrink-0" />
+                                  </DropdownMenuTrigger>
+                                  {renderWarrantySecondaryMenuContent(item)}
+                                </DropdownMenu>
+                              </div>
 
-                              {/* Create New Repair From Warranty */}
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleCreateNewRepairFromWarranty(item)}
-                                className="h-8 w-8 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-600 dark:text-cyan-400 cursor-pointer shrink-0"
-                                title="Create New Repair with this Customer"
-                                aria-label={`Create repair for ${item.customerName}`}
-                              >
-                                <Plus className="w-4 h-4 shrink-0" />
-                              </Button>
-
-                              {/* Super Admin Permanent Delete Button (2FA Protected) */}
-                              {isSuperAdmin && (
+                              {/* Wide-Screen Inline Secondary Actions (2xl / 1536px+) */}
+                              <div className="hidden 2xl:flex items-center gap-1 shrink-0">
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  onClick={() => handleOpenDeleteModal(item)}
-                                  className="h-8 w-8 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 cursor-pointer shrink-0"
-                                  title="Permanently Delete Warranty (2FA Required)"
-                                  aria-label={`Delete warranty ${item.warrantyNumber}`}
+                                  onClick={() => handleShareWhatsApp(item)}
+                                  className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 cursor-pointer shrink-0"
+                                  title="Share on WhatsApp"
+                                  aria-label={`Share warranty ${item.warrantyNumber} on WhatsApp`}
                                 >
-                                  <Trash2 className="w-4 h-4 shrink-0" />
+                                  <MessageCircle className="w-4 h-4 shrink-0" />
                                 </Button>
-                              )}
+
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleCreateNewRepairFromWarranty(item)}
+                                  className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-600 dark:text-cyan-400 cursor-pointer shrink-0"
+                                  title="Create New Repair with this Customer"
+                                  aria-label={`Create repair for ${item.customerName}`}
+                                >
+                                  <Plus className="w-4 h-4 shrink-0" />
+                                </Button>
+
+                                {isSuperAdmin && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleOpenDeleteModal(item)}
+                                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 cursor-pointer shrink-0"
+                                    title="Permanently Delete Warranty (2FA Required)"
+                                    aria-label={`Delete warranty ${item.warrantyNumber}`}
+                                  >
+                                    <Trash2 className="w-4 h-4 shrink-0" />
+                                  </Button>
+                                )}
+                              </div>
                             </div>
                           </td>
                         </tr>
@@ -1948,7 +2048,7 @@ export default function BatteryWarrantyManagement() {
       {/* ==================================================== */}
       <Dialog open={isCertificateModalOpen} onOpenChange={setIsCertificateModalOpen}>
         <DialogContent className="max-w-2xl rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <DialogHeader>
+          <DialogHeader className="pr-8 sm:pr-10">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-cyan-500/30 text-white flex items-center justify-center shadow-md shrink-0">
                 <FileText className="w-5 h-5 text-cyan-400" />
@@ -2106,7 +2206,7 @@ export default function BatteryWarrantyManagement() {
       {/* ==================================================== */}
       <Dialog open={isClaimModalOpen} onOpenChange={setIsClaimModalOpen}>
         <DialogContent className="max-w-xl rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <DialogHeader>
+          <DialogHeader className="pr-8 sm:pr-10">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shrink-0">
                 <Wrench className="w-5 h-5 text-white" />
@@ -2230,7 +2330,7 @@ export default function BatteryWarrantyManagement() {
       {/* ==================================================== */}
       <Dialog open={isHistoryModalOpen} onOpenChange={setIsHistoryModalOpen}>
         <DialogContent className="max-w-xl rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <DialogHeader>
+          <DialogHeader className="pr-8 sm:pr-10">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-md shrink-0">
                 <History className="w-5 h-5 text-white" />
@@ -2311,7 +2411,7 @@ export default function BatteryWarrantyManagement() {
       {/* ==================================================== */}
       <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
         <DialogContent className="max-w-md rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <DialogHeader>
+          <DialogHeader className="pr-8 sm:pr-10">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-cyan-500/30 text-white flex items-center justify-center shadow-md shrink-0">
                 <ShieldCheck className="w-5 h-5 text-cyan-400" />
@@ -2410,7 +2510,7 @@ export default function BatteryWarrantyManagement() {
       {/* ==================================================== */}
       <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
         <DialogContent className="max-w-md rounded-3xl p-5 sm:p-6 border-rose-200 dark:border-rose-900 bg-white dark:bg-slate-900">
-          <DialogHeader>
+          <DialogHeader className="pr-8 sm:pr-10">
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-2xl bg-rose-600 text-white flex items-center justify-center shadow-md shrink-0">
                 <ShieldAlert className="w-6 h-6 text-white" />
@@ -2541,9 +2641,9 @@ export default function BatteryWarrantyManagement() {
           }
         }}
       >
-        <DialogContent className="max-w-4xl w-[95vw] max-h-[90vh] flex flex-col rounded-3xl p-0 overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
-          <DialogHeader className="p-6 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/60">
-            <div className="flex items-center justify-between">
+        <DialogContent className="max-w-4xl w-[95vw] max-h-[90dvh] flex flex-col rounded-3xl p-0 overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
+          <DialogHeader className="p-5 sm:p-6 pr-12 sm:pr-14 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/60">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center font-bold">
                   <FileSpreadsheet className="w-5 h-5" />
