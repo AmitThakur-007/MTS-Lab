@@ -29,10 +29,11 @@ import {
   Palette,
   Sun,
   Moon,
-  Sparkles,
+  Calendar,
   LaptopMinimal,
   SlidersHorizontal,
   Info,
+  RefreshCw,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,23 @@ import { useRealtimeSync } from '@/services/realtime';
 import { cn } from '@/lib/utils';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
+import {
+  SettingsDashboardSkeleton,
+  SettingsAppearanceSkeleton,
+  SettingsSessionsSkeleton,
+  SettingsActivityLogsSkeleton,
+  type SettingsTabSkeletonKey,
+} from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+
+const SETTINGS_TABS: readonly SettingsTabSkeletonKey[] = [
+  'profile',
+  'appearance',
+  'workspace',
+  'security',
+  'sessions',
+  'activity',
+] as const;
 
 const THEME_OPTIONS: {
   id: ThemePreference;
@@ -90,7 +108,7 @@ const THEME_OPTIONS: {
     id: 'night',
     label: 'Midnight Night',
     description: 'Deep slate night theme tuned for extended evening shifts.',
-    icon: Sparkles,
+    icon: Moon,
     swatch: 'from-indigo-950 to-slate-950',
   },
   {
@@ -103,22 +121,53 @@ const THEME_OPTIONS: {
 ];
 
 export default function Settings() {
-  const { user, logout, updateUser } = useAuthStore();
+  const { user, logout, updateUser, hasHydrated } = useAuthStore();
   const {
     userPreference,
     effectiveTheme,
     globalTheme,
     isFestivalEnforced,
     setUserPreference,
+    isThemeLoading,
+    themeError,
+    refreshGlobalTheme,
   } = useAppTheme();
+
+  const [activeTab, setActiveTab] = useState<SettingsTabSkeletonKey>(() => {
+    if (typeof window === 'undefined') return 'profile';
+    try {
+      const requested = new URLSearchParams(window.location.search).get('tab') as SettingsTabSkeletonKey | null;
+      if (requested && SETTINGS_TABS.includes(requested)) {
+        return requested;
+      }
+    } catch {}
+    return 'profile';
+  });
 
   const [activities, setActivities] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
   const [sessionsPage, setSessionsPage] = useState(1);
   const [activitiesPage, setActivitiesPage] = useState(1);
-  const fetchSeqRef = useRef(0);
-  const [loading, setLoading] = useState(true);
+
+  // Independent per-section sequence guards and loading/refreshing/error states
+  const profileSeqRef = useRef(0);
+  const sessionsSeqRef = useRef(0);
+  const activitiesSeqRef = useRef(0);
+
+  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [sessionsRefreshing, setSessionsRefreshing] = useState(false);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+
+  const [activitiesLoading, setActivitiesLoading] = useState(true);
+  const [activitiesRefreshing, setActivitiesRefreshing] = useState(false);
+  const [activitiesError, setActivitiesError] = useState<string | null>(null);
+
+  const [profileRefreshing, setProfileRefreshing] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
   const [isEditing, setIsEditing] = useState(false);
+  const isEditingRef = useRef(isEditing);
+  isEditingRef.current = isEditing;
   const [submitting, setSubmitting] = useState(false);
 
   // Profile Form synced strictly with authStore user (excluding direct email mutation)
@@ -173,29 +222,86 @@ export default function Settings() {
   const [emailChangeNewTicket, setEmailChangeNewTicket] = useState('');
   const [emailChangeLoading, setEmailChangeLoading] = useState(false);
 
-  const fetchData = useCallback(async () => {
-    const seq = ++fetchSeqRef.current;
+  const fetchProfile = useCallback(async ({ background = false }: { background?: boolean } = {}) => {
+    const seq = ++profileSeqRef.current;
+    if (background) {
+      setProfileRefreshing(true);
+    }
     try {
-      const [actData, sessData] = await Promise.all([
-        api.get('/auth/activity').catch(() => []),
-        api.get('/auth/sessions').catch(() => []),
-      ]);
-      if (seq !== fetchSeqRef.current) return;
-      setActivities(Array.isArray(actData) ? actData : []);
-      setSessions(Array.isArray(sessData) ? sessData : []);
-    } catch (err) {
-      if (seq !== fetchSeqRef.current) return;
-      console.error(err);
+      const res: any = await api.get('/auth/me');
+      if (seq !== profileSeqRef.current) return;
+      if (res?.user && typeof res.user === 'object' && !isEditingRef.current) {
+        updateUser(res.user);
+      }
+      setProfileError(null);
+    } catch (err: any) {
+      if (seq !== profileSeqRef.current) return;
+      setProfileError(err?.message || 'Unable to verify your profile details.');
     } finally {
-      if (seq === fetchSeqRef.current) {
-        setLoading(false);
+      if (seq === profileSeqRef.current) {
+        setProfileRefreshing(false);
+      }
+    }
+  }, [updateUser]);
+
+  const fetchSessions = useCallback(async ({ background = false }: { background?: boolean } = {}) => {
+    const seq = ++sessionsSeqRef.current;
+    if (background) {
+      setSessionsRefreshing(true);
+    } else {
+      setSessionsLoading(true);
+    }
+    try {
+      const sessData = await api.get('/auth/sessions');
+      if (seq !== sessionsSeqRef.current) return;
+      setSessions(Array.isArray(sessData) ? sessData : []);
+      setSessionsError(null);
+    } catch (err: any) {
+      if (seq !== sessionsSeqRef.current) return;
+      setSessionsError(err?.message || 'Unable to load active device sessions.');
+    } finally {
+      if (seq === sessionsSeqRef.current) {
+        setSessionsLoading(false);
+        setSessionsRefreshing(false);
       }
     }
   }, []);
 
+  const fetchActivities = useCallback(async ({ background = false }: { background?: boolean } = {}) => {
+    const seq = ++activitiesSeqRef.current;
+    if (background) {
+      setActivitiesRefreshing(true);
+    } else {
+      setActivitiesLoading(true);
+    }
+    try {
+      const actData = await api.get('/auth/activity');
+      if (seq !== activitiesSeqRef.current) return;
+      setActivities(Array.isArray(actData) ? actData : []);
+      setActivitiesError(null);
+    } catch (err: any) {
+      if (seq !== activitiesSeqRef.current) return;
+      setActivitiesError(err?.message || 'Unable to load authentication activity logs.');
+    } finally {
+      if (seq === activitiesSeqRef.current) {
+        setActivitiesLoading(false);
+        setActivitiesRefreshing(false);
+      }
+    }
+  }, []);
+
+  const fetchData = useCallback(async ({ background = false }: { background?: boolean } = {}) => {
+    await Promise.allSettled([
+      fetchProfile({ background: true }),
+      fetchSessions({ background }),
+      fetchActivities({ background }),
+    ]);
+  }, [fetchProfile, fetchSessions, fetchActivities]);
+
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (!hasHydrated || !user) return;
+    fetchData({ background: false });
+  }, [hasHydrated, user?.id, fetchData]);
 
   useEffect(() => {
     setSessionsPage((prev) => clampPage(prev, sessions.length, DEFAULT_DASHBOARD_PAGE_SIZE));
@@ -215,9 +321,9 @@ export default function Settings() {
     [activities, activitiesPage]
   );
 
-  // Multi-device real-time sync for sessions and security activity
+  // Multi-device real-time sync keeps existing rows visible while refreshing quietly
   useRealtimeSync(['session', 'user'], () => {
-    fetchData();
+    fetchData({ background: true });
   });
 
   const handleCancelEdit = () => {
@@ -399,7 +505,7 @@ export default function Settings() {
     try {
       await api.delete('/auth/sessions-revoke-other');
       toast.success('All other sessions terminated successfully');
-      fetchData();
+      fetchSessions({ background: true });
     } catch (err: any) {
       toast.error(err.message || 'Failed to terminate other sessions');
     }
@@ -415,62 +521,79 @@ export default function Settings() {
     }
   };
 
-  if (loading) {
+  if (!hasHydrated) {
+    return <SettingsDashboardSkeleton activeTab={activeTab} isSuperAdmin={false} />;
+  }
+
+  if (!user) {
     return (
-      <div className="h-full flex items-center justify-center p-16">
-        <Loader2 className="h-9 w-9 animate-spin text-indigo-600 dark:text-indigo-400" />
+      <div className="w-full max-w-4xl mx-auto py-8">
+        <ErrorState
+          title="Account profile unavailable"
+          message={profileError || 'We could not load your active session profile. Retry or sign in again.'}
+          onRetry={() => fetchProfile()}
+          isRetrying={profileRefreshing}
+        />
       </div>
     );
   }
 
+  const isSuperAdmin = isSuperAdminRole(user?.role);
+
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-20 min-w-0">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-          Account &amp; Workspace Settings
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
-          Manage your profile identity, display appearance, security credentials, and active terminals.
-        </p>
+    <div className="w-full max-w-6xl 2xl:max-w-[1440px] min-[1920px]:max-w-[1520px] mx-auto space-y-6 pb-20 min-w-0 overflow-x-clip">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div className="flex flex-col gap-1 min-w-0">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            Account &amp; Workspace Settings
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
+            Manage your profile identity, display appearance, security credentials, and active terminals.
+          </p>
+        </div>
       </div>
 
-      <Tabs defaultValue="profile" className="space-y-6">
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as SettingsTabSkeletonKey)}
+        className="space-y-6 min-w-0"
+      >
         <TabsList className="bg-slate-100/90 dark:bg-slate-800/80 p-1.5 rounded-xl h-auto flex flex-wrap gap-1 border border-slate-200/70 dark:border-slate-700/70 w-full sm:w-fit">
           <TabsTrigger
             value="profile"
-            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
-            <UserIcon className="h-4 w-4 mr-1.5" /> Identity
+            <UserIcon className="h-4 w-4 mr-1.5 shrink-0" /> Identity
           </TabsTrigger>
           <TabsTrigger
             value="appearance"
-            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
-            <Palette className="h-4 w-4 mr-1.5" /> Display &amp; Theme
+            <Palette className="h-4 w-4 mr-1.5 shrink-0" /> Display &amp; Theme
           </TabsTrigger>
           <TabsTrigger
             value="workspace"
-            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
-            <SlidersHorizontal className="h-4 w-4 mr-1.5" /> Shop &amp; Locale
+            <SlidersHorizontal className="h-4 w-4 mr-1.5 shrink-0" /> Shop &amp; Locale
           </TabsTrigger>
           <TabsTrigger
             value="security"
-            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
-            <Lock className="h-4 w-4 mr-1.5" /> Security
+            <Lock className="h-4 w-4 mr-1.5 shrink-0" /> Security
           </TabsTrigger>
           <TabsTrigger
             value="sessions"
-            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
-            <Monitor className="h-4 w-4 mr-1.5" /> Sessions
+            <Monitor className="h-4 w-4 mr-1.5 shrink-0" /> Sessions
           </TabsTrigger>
           <TabsTrigger
             value="activity"
-            className="rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
-            <History className="h-4 w-4 mr-1.5" /> Logs
+            <History className="h-4 w-4 mr-1.5 shrink-0" /> Logs
           </TabsTrigger>
         </TabsList>
 
@@ -742,75 +865,86 @@ export default function Settings() {
 
         {/* 2. Display & Theme Preferences */}
         <TabsContent value="appearance" className="space-y-6">
-          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
-            <CardHeader className="p-5 sm:p-6 pb-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-                    Display &amp; Color Theme
-                  </CardTitle>
-                  <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                    Personal preference applies immediately across all dashboard pages and persists across logins.
-                  </CardDescription>
-                </div>
-                <Badge variant="outline" className="text-xs font-semibold">
-                  Active: {effectiveTheme.replace(/-/g, ' ').toUpperCase()}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="p-5 sm:p-6 pt-3 space-y-5">
-              {isFestivalEnforced && (
-                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex items-start gap-3">
-                  <Sparkles className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          {isThemeLoading ? (
+            <SettingsAppearanceSkeleton />
+          ) : themeError ? (
+            <ErrorState
+              compact
+              title="Unable to load theme configuration"
+              message={themeError}
+              onRetry={() => refreshGlobalTheme()}
+            />
+          ) : (
+            <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
+              <CardHeader className="p-5 sm:p-6 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-semibold">
-                      Global Festival Mode Active ({globalTheme.effectiveTheme.replace(/-/g, ' ').toUpperCase()})
-                    </p>
-                    <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                      {globalTheme.festivalGreeting}. Your saved personal theme preference will resume automatically once the scheduled festival theme ends.
-                    </p>
+                    <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                      Display &amp; Color Theme
+                    </CardTitle>
+                    <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                      Personal preference applies immediately across all dashboard pages and persists across logins.
+                    </CardDescription>
                   </div>
+                  <Badge variant="outline" className="text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                    Active: {effectiveTheme.replace(/-/g, ' ').toUpperCase()}
+                  </Badge>
                 </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {THEME_OPTIONS.map((option) => {
-                  const Icon = option.icon;
-                  const isSelected = userPreference === option.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => setUserPreference(option.id)}
-                      className={cn(
-                        'text-left p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-3',
-                        isSelected
-                          ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/30 ring-1 ring-indigo-600 dark:ring-indigo-400'
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400">
-                            <Icon className="h-4 w-4" />
-                          </div>
-                          <span className="font-semibold text-sm text-slate-900 dark:text-white">
-                            {option.label}
-                          </span>
-                        </div>
-                        <span
-                          className={`w-6 h-6 rounded-full bg-gradient-to-br ${option.swatch} border border-slate-300 dark:border-slate-600 shrink-0`}
-                        />
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        {option.description}
+              </CardHeader>
+              <CardContent className="p-5 sm:p-6 pt-3 space-y-5">
+                {isFestivalEnforced && (
+                  <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex items-start gap-3">
+                    <Calendar className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <div>
+                      <p className="font-semibold">
+                        Global Festival Mode Active ({globalTheme.effectiveTheme.replace(/-/g, ' ').toUpperCase()})
                       </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
+                      <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                        {globalTheme.festivalGreeting}. Your saved personal theme preference will resume automatically once the scheduled festival theme ends.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {THEME_OPTIONS.map((option) => {
+                    const Icon = option.icon;
+                    const isSelected = userPreference === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => setUserPreference(option.id)}
+                        className={cn(
+                          'text-left p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-3 min-h-[116px]',
+                          isSelected
+                            ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/30 ring-1 ring-indigo-600 dark:ring-indigo-400'
+                            : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 shrink-0">
+                              <Icon className="h-4 w-4" />
+                            </div>
+                            <span className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                              {option.label}
+                            </span>
+                          </div>
+                          <span
+                            className={`w-6 h-6 rounded-full bg-gradient-to-br ${option.swatch} border border-slate-300 dark:border-slate-600 shrink-0`}
+                          />
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                          {option.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         {/* 3. Shop & Locale Information (Honest Read-Only Lab Context) */}
@@ -1006,7 +1140,7 @@ export default function Settings() {
           </Card>
 
           {/* Super Admin Email Change Section (Exclusive to SUPER_ADMIN) */}
-          {isSuperAdminRole(user?.role) && (
+          {isSuperAdmin && (
             <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
               <CardHeader className="p-5 sm:p-6 pb-3">
                 <div className="flex items-center gap-4">
@@ -1216,19 +1350,43 @@ export default function Settings() {
                   Terminals currently signed in with your MTS Lab account.
                 </CardDescription>
               </div>
-              {sessions.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
-                  onClick={handleRevokeOtherSessions}
-                  className="rounded-xl font-semibold border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer self-start sm:self-auto"
+                  onClick={() => fetchSessions({ background: sessions.length > 0 })}
+                  disabled={sessionsLoading || sessionsRefreshing}
+                  className="min-h-[40px] sm:min-h-[34px] rounded-xl font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  Revoke Other Devices
+                  <RefreshCw className={cn('h-3.5 w-3.5 mr-1.5', sessionsRefreshing && 'animate-spin')} />
+                  Refresh
                 </Button>
-              )}
+                {sessions.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleRevokeOtherSessions}
+                    className="min-h-[40px] sm:min-h-[34px] rounded-xl font-semibold border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                  >
+                    Revoke Other Devices
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="px-5 sm:px-6 pb-6 space-y-3">
-              {sessions.length === 0 ? (
+              {sessionsLoading && sessions.length === 0 ? (
+                <SettingsSessionsSkeleton rows={4} />
+              ) : sessionsError && sessions.length === 0 ? (
+                <ErrorState
+                  compact
+                  title="Unable to load active sessions"
+                  message={sessionsError}
+                  onRetry={() => fetchSessions({ background: false })}
+                  isRetrying={sessionsLoading}
+                />
+              ) : sessions.length === 0 ? (
                 <div className="py-10 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
                   <Monitor className="h-8 w-8 mx-auto text-slate-400 mb-2" />
                   <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
@@ -1240,63 +1398,78 @@ export default function Settings() {
                 </div>
               ) : (
                 <>
-                  {paginatedSessions.data.map((sess) => (
-                  <div
-                    key={sess.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 gap-3"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-11 h-11 bg-white dark:bg-slate-700 rounded-xl flex items-center justify-center border border-slate-200/70 dark:border-slate-600 shrink-0">
-                        {sess.deviceType === 'SMARTPHONE' || sess.userAgent?.includes('Mobile') ? (
-                          <Smartphone className="h-5 w-5 text-indigo-500" />
-                        ) : sess.deviceType === 'TABLET' ? (
-                          <Tablet className="h-5 w-5 text-indigo-500" />
-                        ) : sess.deviceType === 'LAPTOP' ? (
-                          <Laptop className="h-5 w-5 text-indigo-500" />
-                        ) : (
-                          <Monitor className="h-5 w-5 text-slate-500 dark:text-slate-300" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-bold text-slate-900 dark:text-white text-sm sm:text-base truncate">
-                            {sess.deviceName ||
-                              (sess.browser ? `${sess.browser} on ${sess.os}` : 'Work Terminal')}
-                          </p>
-                          {sess.isCurrent && (
-                            <Badge className="bg-emerald-600 text-white border-none font-bold text-[10px] px-2.5 py-0.5 rounded-full">
-                              THIS DEVICE
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2.5 mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          {sess.deviceType && (
-                            <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded uppercase">
-                              {sess.deviceType}
-                            </span>
-                          )}
-                          <span className="flex items-center gap-1">
-                            <MapPin className="h-3 w-3" /> {sess.ipAddress || 'Internal Network'}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />{' '}
-                            {new Date(sess.lastActiveAt || sess.createdAt).toLocaleString()}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {!sess.isCurrent && (
+                  {sessionsError && (
+                    <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-300">
+                      <span>Latest session refresh failed: {sessionsError}</span>
                       <Button
-                        variant="ghost"
+                        type="button"
+                        variant="outline"
                         size="sm"
-                        onClick={() => handleRevokeSession(sess.id)}
-                        className="rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 self-end sm:self-center font-semibold text-xs cursor-pointer shrink-0"
+                        onClick={() => fetchSessions({ background: true })}
+                        className="h-7 rounded-lg text-xs border-amber-300 dark:border-amber-700"
                       >
-                        <Trash2 className="h-4 w-4 mr-1.5" /> End Session
+                        Retry
                       </Button>
-                    )}
-                  </div>
+                    </div>
+                  )}
+
+                  {paginatedSessions.data.map((sess) => (
+                    <div
+                      key={sess.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 gap-3"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-11 h-11 bg-white dark:bg-slate-700 rounded-xl flex items-center justify-center border border-slate-200/70 dark:border-slate-600 shrink-0">
+                          {sess.deviceType === 'SMARTPHONE' || sess.userAgent?.includes('Mobile') ? (
+                            <Smartphone className="h-5 w-5 text-indigo-500" />
+                          ) : sess.deviceType === 'TABLET' ? (
+                            <Tablet className="h-5 w-5 text-indigo-500" />
+                          ) : sess.deviceType === 'LAPTOP' ? (
+                            <Laptop className="h-5 w-5 text-indigo-500" />
+                          ) : (
+                            <Monitor className="h-5 w-5 text-slate-500 dark:text-slate-300" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-slate-900 dark:text-white text-sm sm:text-base truncate">
+                              {sess.deviceName ||
+                                (sess.browser ? `${sess.browser} on ${sess.os}` : 'Work Terminal')}
+                            </p>
+                            {sess.isCurrent && (
+                              <Badge className="bg-emerald-600 text-white border-none font-bold text-[10px] px-2.5 py-0.5 rounded-full">
+                                THIS DEVICE
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2.5 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            {sess.deviceType && (
+                              <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded uppercase">
+                                {sess.deviceType}
+                              </span>
+                            )}
+                            <span className="flex items-center gap-1">
+                              <MapPin className="h-3 w-3" /> {sess.ipAddress || 'Internal Network'}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />{' '}
+                              {new Date(sess.lastActiveAt || sess.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {!sess.isCurrent && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRevokeSession(sess.id)}
+                          className="min-h-[40px] sm:min-h-[34px] rounded-lg text-slate-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 self-end sm:self-center font-semibold text-xs cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="h-4 w-4 mr-1.5" /> End Session
+                        </Button>
+                      )}
+                    </div>
                   ))}
                   <Pagination
                     currentPage={sessionsPage}
@@ -1317,103 +1490,193 @@ export default function Settings() {
         {/* 6. Authentication Logs */}
         <TabsContent value="activity">
           <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900 min-w-0">
-            <CardHeader className="p-5 sm:p-6">
-              <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-                Authentication Activity Logs
-              </CardTitle>
-              <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                Chronological sign-in attempts and device verification records.
-              </CardDescription>
+            <CardHeader className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                  Authentication Activity Logs
+                </CardTitle>
+                <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  Chronological sign-in attempts and device verification records.
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fetchActivities({ background: activities.length > 0 })}
+                disabled={activitiesLoading || activitiesRefreshing}
+                className="min-h-[40px] sm:min-h-[34px] rounded-xl font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
+              >
+                <RefreshCw className={cn('h-3.5 w-3.5 mr-1.5', activitiesRefreshing && 'animate-spin')} />
+                Refresh
+              </Button>
             </CardHeader>
-            <div className="mts-table-scroll">
-              {activities.length === 0 ? (
-                <div className="px-6 pb-8">
-                  <div className="py-10 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-                    <History className="h-8 w-8 mx-auto text-slate-400 mb-2" />
-                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                      No login activity recorded yet
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <table className="w-full min-w-[600px] md:min-w-0 text-left">
-                  <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-800/60 border-y border-slate-200/70 dark:border-slate-800">
-                      <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Timestamp
-                      </th>
-                      <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Status
-                      </th>
-                      <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Device / Terminal
-                      </th>
-                      <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        IP Address
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {paginatedActivities.data.map((act) => (
-                      <tr
-                        key={act.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
-                      >
-                        <td className="px-4 sm:px-6 py-3.5">
-                          <div className="flex flex-col">
-                            <span className="font-semibold text-slate-900 dark:text-white text-xs sm:text-sm">
-                              {new Date(act.createdAt).toLocaleDateString()}
-                            </span>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                              {new Date(act.createdAt).toLocaleTimeString()}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-4 sm:px-6 py-3.5">
-                          {act.status === 'SUCCESS' ? (
-                            <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
-                              <CheckCircle2 className="h-4 w-4" /> Verified
-                            </div>
-                          ) : (
-                            <div className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400 font-semibold text-xs">
-                              <AlertCircle className="h-4 w-4" /> Denied
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 sm:px-6 py-3.5">
-                          <div className="flex flex-col">
-                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                              {act.deviceName ||
-                                (act.browser ? `${act.browser} on ${act.os}` : 'Device')}
-                            </span>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                              {act.deviceType || 'DESKTOP'}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-4 sm:px-6 py-3.5">
-                          <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700">
-                            {act.ipAddress || 'LOCAL'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-            {activities.length > 0 && (
-              <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800">
-                <Pagination
-                  currentPage={activitiesPage}
-                  totalItems={activities.length}
-                  pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
-                  onPageChange={setActivitiesPage}
-                  itemLabel="log entry"
-                  itemsLabel="log entries"
-                  hideNavigationOnSinglePage
+
+            {activitiesLoading && activities.length === 0 ? (
+              <SettingsActivityLogsSkeleton rows={5} />
+            ) : activitiesError && activities.length === 0 ? (
+              <div className="px-5 sm:px-6 pb-6">
+                <ErrorState
+                  compact
+                  title="Unable to load authentication logs"
+                  message={activitiesError}
+                  onRetry={() => fetchActivities({ background: false })}
+                  isRetrying={activitiesLoading}
                 />
               </div>
+            ) : activities.length === 0 ? (
+              <div className="px-5 sm:px-6 pb-8">
+                <div className="py-10 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
+                  <History className="h-8 w-8 mx-auto text-slate-400 mb-2" />
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                    No login activity recorded yet
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
+                {activitiesError && (
+                  <div className="mx-5 sm:mx-6 mb-3 p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-300">
+                    <span>Latest activity sync failed: {activitiesError}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => fetchActivities({ background: true })}
+                      className="h-7 rounded-lg text-xs border-amber-300 dark:border-amber-700"
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                )}
+
+                {/* Mobile Stacked Cards (< md) — eliminates horizontal scroll on 360px-430px screens */}
+                <div className="md:hidden px-4 sm:px-6 pb-5 space-y-2.5">
+                  {paginatedActivities.data.map((act) => (
+                    <div
+                      key={act.id}
+                      className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900 dark:text-white text-xs">
+                            {new Date(act.createdAt).toLocaleDateString()}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                            {new Date(act.createdAt).toLocaleTimeString()}
+                          </p>
+                        </div>
+                        {act.status === 'SUCCESS' ? (
+                          <div className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full font-semibold text-[11px] shrink-0">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Verified
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-full font-semibold text-[11px] shrink-0">
+                            <AlertCircle className="h-3.5 w-3.5" /> Denied
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                            {act.deviceName ||
+                              (act.browser ? `${act.browser} on ${act.os}` : 'Device')}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {act.deviceType || 'DESKTOP'}
+                          </p>
+                        </div>
+                        <span className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 shrink-0">
+                          {act.ipAddress || 'LOCAL'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Tablet & Desktop Table (>= md) */}
+                <div className="hidden md:block">
+                  <div className="mts-table-scroll">
+                    <table className="w-full min-w-[600px] md:min-w-0 text-left">
+                      <thead>
+                        <tr className="bg-slate-50 dark:bg-slate-800/60 border-y border-slate-200/70 dark:border-slate-800">
+                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Timestamp
+                          </th>
+                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Status
+                          </th>
+                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Device / Terminal
+                          </th>
+                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            IP Address
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {paginatedActivities.data.map((act) => (
+                          <tr
+                            key={act.id}
+                            className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                          >
+                            <td className="px-4 sm:px-6 py-3.5">
+                              <div className="flex flex-col">
+                                <span className="font-semibold text-slate-900 dark:text-white text-xs sm:text-sm">
+                                  {new Date(act.createdAt).toLocaleDateString()}
+                                </span>
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                  {new Date(act.createdAt).toLocaleTimeString()}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-4 sm:px-6 py-3.5">
+                              {act.status === 'SUCCESS' ? (
+                                <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
+                                  <CheckCircle2 className="h-4 w-4" /> Verified
+                                </div>
+                              ) : (
+                                <div className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400 font-semibold text-xs">
+                                  <AlertCircle className="h-4 w-4" /> Denied
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-4 sm:px-6 py-3.5">
+                              <div className="flex flex-col">
+                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                  {act.deviceName ||
+                                    (act.browser ? `${act.browser} on ${act.os}` : 'Device')}
+                                </span>
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {act.deviceType || 'DESKTOP'}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-4 sm:px-6 py-3.5">
+                              <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700">
+                                {act.ipAddress || 'LOCAL'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800">
+                  <Pagination
+                    currentPage={activitiesPage}
+                    totalItems={activities.length}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={setActivitiesPage}
+                    itemLabel="log entry"
+                    itemsLabel="log entries"
+                    hideNavigationOnSinglePage
+                  />
+                </div>
+              </>
             )}
           </Card>
         </TabsContent>

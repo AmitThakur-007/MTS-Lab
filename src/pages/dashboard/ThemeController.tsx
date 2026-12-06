@@ -13,7 +13,7 @@ import {
   CheckCircle2, 
   AlertCircle, 
   RefreshCw,
-  Sparkles,
+  Calendar as CalendarIcon,
   Info,
   CalendarCheck2
 } from 'lucide-react';
@@ -27,6 +27,8 @@ import { useAuthStore } from '@/store/authStore';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { ThemeControllerSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
 import { 
   JamaraArtwork, 
   DiyoArtwork, 
@@ -180,7 +182,7 @@ const THEME_CATALOG: ThemeDefinition[] = [
 ];
 
 export default function ThemeController() {
-  const { user } = useAuthStore();
+  const { user, hasHydrated } = useAuthStore();
   const navigate = useNavigate();
 
   const {
@@ -192,6 +194,8 @@ export default function ThemeController() {
     resetToDefault,
     cancelPreview,
     refreshGlobalTheme,
+    isThemeLoading,
+    themeError,
   } = useAppTheme();
 
   // Strict Super Admin Access Guard
@@ -328,8 +332,25 @@ export default function ThemeController() {
   const activeThemeMeta = THEME_CATALOG.find(t => t.id === globalTheme.activeTheme) || THEME_CATALOG[0];
   const selectedThemeMeta = THEME_CATALOG.find(t => t.id === selectedThemeId) || activeThemeMeta;
 
+  if (!hasHydrated || isThemeLoading) {
+    return <ThemeControllerSkeleton />;
+  }
+
+  if (themeError) {
+    return (
+      <div className="max-w-4xl mx-auto py-8">
+        <ErrorState
+          title="Unable to load theme configuration"
+          message={themeError}
+          onRetry={handleRefresh}
+          isRetrying={isRefreshing}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6 sm:space-y-8 select-none max-w-7xl mx-auto pb-12">
+    <div className="space-y-6 sm:space-y-8 select-none max-w-7xl mx-auto pb-12 w-full min-w-0 overflow-x-clip">
       
       {/* Header with Title and Global Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
@@ -725,7 +746,7 @@ export default function ThemeController() {
         <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
           <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
             <CardTitle className="text-sm font-black flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-500" />
+              <CalendarIcon className="w-4 h-4 text-amber-500" />
               Festival Banner Greeting Message
             </CardTitle>
             <CardDescription className="text-xs">

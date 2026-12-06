@@ -63,8 +63,10 @@ export function ImageUpload({ value, onChange, onRemove, className }: ImageUploa
         onDrop={onDrop}
         className={cn(
           "relative min-h-[200px] rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center p-6 cursor-pointer overflow-hidden",
-          value ? "border-slate-200 bg-white" : "border-slate-300 bg-slate-50 hover:bg-slate-100 hover:border-indigo-400",
-          uploading && "opacity-50 cursor-not-allowed"
+          value
+            ? "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+            : "border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500",
+          uploading && "opacity-60 cursor-not-allowed"
         )}
       >
         <input 
@@ -76,9 +78,9 @@ export function ImageUpload({ value, onChange, onRemove, className }: ImageUploa
         />
 
         {uploading ? (
-          <div className="flex flex-col items-center gap-2">
-            <Loader2 className="h-10 w-10 animate-spin text-indigo-500" />
-            <p className="text-sm font-bold text-slate-500">Uploading to Cloud...</p>
+          <div role="status" aria-label="Uploading profile image" className="flex flex-col items-center gap-2">
+            <Loader2 className="h-9 w-9 animate-spin text-indigo-500 dark:text-indigo-400" />
+            <p className="text-sm font-bold text-slate-600 dark:text-slate-300">Uploading to Cloud...</p>
           </div>
         ) : value ? (
           <div className="relative w-full h-full group">
@@ -88,11 +90,12 @@ export function ImageUpload({ value, onChange, onRemove, className }: ImageUploa
               className="w-full max-h-[300px] object-contain rounded-xl"
               referrerPolicy="no-referrer"
             />
-            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
+            <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex flex-wrap items-center justify-center gap-3 p-3">
               <Button 
+                type="button"
                 variant="secondary" 
                 size="sm" 
-                className="font-bold rounded-xl"
+                className="font-bold rounded-xl min-h-[40px]"
                 onClick={(e) => {
                   e.stopPropagation();
                   fileInputRef.current?.click();
@@ -101,9 +104,10 @@ export function ImageUpload({ value, onChange, onRemove, className }: ImageUploa
                 Change Image
               </Button>
               <Button 
+                type="button"
                 variant="destructive" 
                 size="sm" 
-                className="font-bold rounded-xl"
+                className="font-bold rounded-xl min-h-[40px]"
                 onClick={(e) => {
                   e.stopPropagation();
                   onRemove();
@@ -115,12 +119,12 @@ export function ImageUpload({ value, onChange, onRemove, className }: ImageUploa
           </div>
         ) : (
           <div className="flex flex-col items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-white shadow-sm flex items-center justify-center">
-              <Upload className="h-8 w-8 text-indigo-500" />
+            <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 shadow-sm flex items-center justify-center">
+              <Upload className="h-8 w-8 text-indigo-500 dark:text-indigo-400" />
             </div>
             <div className="text-center">
-              <p className="text-lg font-bold text-slate-900">Click or Drag & Drop</p>
-              <p className="text-sm font-medium text-slate-500">JPG, PNG or WEBP (Max 5MB)</p>
+              <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Click or Drag &amp; Drop</p>
+              <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">JPG, PNG or WEBP (Max 5MB)</p>
             </div>
           </div>
         )}

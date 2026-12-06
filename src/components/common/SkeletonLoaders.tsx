@@ -870,3 +870,584 @@ export function SmsNotificationModalSkeleton() {
     </div>
   );
 }
+
+export type SettingsTabSkeletonKey =
+  | 'profile'
+  | 'appearance'
+  | 'workspace'
+  | 'security'
+  | 'sessions'
+  | 'activity';
+
+/**
+ * Settings Dashboard — Header & Tab Navigation Skeleton
+ */
+export function SettingsPageHeaderSkeleton() {
+  const tabWidths = ['w-24', 'w-32', 'w-28', 'w-24', 'w-24', 'w-20'];
+
+  return (
+    <div className="space-y-5">
+      <div className="space-y-2">
+        <Skeleton className="h-7 sm:h-8 w-56 sm:w-72 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+        <Skeleton className="h-3.5 sm:h-4 w-72 sm:w-[440px] max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+      </div>
+
+      <div className="bg-slate-100/90 dark:bg-slate-800/80 p-1.5 rounded-xl border border-slate-200/70 dark:border-slate-700/70 w-full sm:w-fit flex flex-wrap gap-1.5">
+        {tabWidths.map((widthClass, idx) => (
+          <Skeleton
+            key={idx}
+            className={cn(
+              'h-9 rounded-lg motion-reduce:animate-none',
+              widthClass,
+              idx === 0
+                ? 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700'
+                : 'bg-slate-200/80 dark:bg-slate-700/70'
+            )}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Settings Tab 1 (Identity) — Hero Banner, Avatar & 6-Card Grid / Edit Form Skeleton
+ */
+export function SettingsProfileSkeleton({ editing = false }: { editing?: boolean }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading profile identity settings"
+      className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900 min-w-0"
+    >
+      <span className="sr-only">Loading profile identity settings...</span>
+      {/* Banner + overlapping avatar */}
+      <div className="h-32 sm:h-40 bg-gradient-to-r from-slate-100 via-slate-200/70 to-slate-100 dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 relative">
+        <div className="absolute -bottom-10 left-5 sm:left-8">
+          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white dark:bg-slate-800 p-1 shadow-md border border-slate-200 dark:border-slate-700">
+            <Skeleton className="w-full h-full rounded-xl bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+          </div>
+        </div>
+      </div>
+
+      {/* Name, Role Badge, Address & Action Button */}
+      <div className="pt-14 pb-5 px-5 sm:px-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="space-y-2.5 min-w-0 flex-1">
+          <Skeleton className="h-6 sm:h-7 w-44 sm:w-56 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-5 w-24 rounded-full bg-indigo-200/70 dark:bg-indigo-900/60 motion-reduce:animate-none" />
+            <Skeleton className="h-3.5 w-36 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+        </div>
+        <Skeleton className="h-10 w-36 rounded-xl shrink-0 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+      </div>
+
+      {/* Identity Details Grid or Edit Form */}
+      <div className="px-5 sm:px-8 pb-8 pt-2">
+        {editing ? (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div key={idx} className="space-y-2">
+                  <Skeleton className="h-3 w-28 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                  <Skeleton className="h-11 w-full rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 motion-reduce:animate-none" />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              <Skeleton className="h-44 w-full rounded-2xl bg-slate-100 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-700 motion-reduce:animate-none" />
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0"
+              >
+                <Skeleton className="h-10 w-10 rounded-xl shrink-0 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                <div className="space-y-2 flex-1 min-w-0">
+                  <Skeleton className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                  <Skeleton className="h-4 w-3/4 bg-slate-300 dark:bg-slate-600 motion-reduce:animate-none" />
+                </div>
+              </div>
+            ))}
+            {/* Verified Role / Access Clearance Highlight Card */}
+            <div className="p-5 rounded-xl bg-indigo-600/80 dark:bg-indigo-800/70 flex flex-col justify-between min-h-[108px]">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-6 w-6 rounded-md bg-white/25 motion-reduce:animate-none" />
+                <Skeleton className="h-4 w-20 rounded-full bg-white/25 motion-reduce:animate-none" />
+              </div>
+              <div className="space-y-1.5 mt-3">
+                <Skeleton className="h-4 w-32 bg-white/30 motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-44 bg-white/20 motion-reduce:animate-none" />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Settings Tab 2 (Display & Theme) — 6-Option Appearance Picker Skeleton
+ */
+export function SettingsAppearanceSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading display and theme settings"
+      className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 min-w-0"
+    >
+      <span className="sr-only">Loading display and theme settings...</span>
+      <div className="p-5 sm:p-6 pb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-2">
+          <Skeleton className="h-5 sm:h-6 w-48 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+          <Skeleton className="h-3.5 w-72 sm:w-96 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        </div>
+        <Skeleton className="h-6 w-32 rounded-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+      </div>
+
+      <div className="p-5 sm:p-6 pt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Skeleton className="h-8 w-8 rounded-lg bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                  <Skeleton className="h-4 w-32 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                </div>
+                <Skeleton className="h-6 w-6 rounded-full shrink-0 bg-slate-300 dark:bg-slate-600 motion-reduce:animate-none" />
+              </div>
+              <div className="space-y-1.5">
+                <Skeleton className="h-3 w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-4/5 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Settings Tab 3 (Shop & Locale) — 4-Card Regional Configuration Skeleton
+ */
+export function SettingsWorkspaceSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading workshop and regional defaults"
+      className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 min-w-0"
+    >
+      <span className="sr-only">Loading workshop and regional defaults...</span>
+      <div className="p-5 sm:p-6 pb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-2">
+          <Skeleton className="h-5 sm:h-6 w-56 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+          <Skeleton className="h-3.5 w-72 sm:w-96 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        </div>
+        <Skeleton className="h-6 w-36 rounded-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+      </div>
+
+      <div className="p-5 sm:p-6 pt-3 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 space-y-2"
+            >
+              <Skeleton className="h-2.5 w-32 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+              <Skeleton className="h-4 w-56 max-w-full bg-slate-300 dark:bg-slate-600 motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
+
+        <div className="p-4 rounded-xl bg-slate-100/70 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center gap-3">
+          <Skeleton className="h-4 w-4 rounded-full shrink-0 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+          <Skeleton className="h-3.5 flex-1 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Settings Tab 4 (Security) — Role-Aware Credential & Session Danger Skeleton
+ * IMPORTANT: Only renders the Primary Super Admin Email card skeleton when `isSuperAdmin` is true,
+ * matching strict backend/UI authorization boundaries across all user roles.
+ */
+export function SettingsSecuritySkeleton({
+  isSuperAdmin = false,
+}: {
+  isSuperAdmin?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading security and verification settings"
+      className="space-y-6 min-w-0"
+    >
+      <span className="sr-only">Loading security and verification settings...</span>
+
+      {/* Card 1: Password & 2FA Verification */}
+      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
+        <div className="p-5 sm:p-6 pb-3 flex items-center gap-4">
+          <Skeleton className="h-12 w-12 rounded-xl shrink-0 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <div className="space-y-2 flex-1 min-w-0">
+            <Skeleton className="h-5 w-52 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+            <Skeleton className="h-3.5 w-80 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+        </div>
+        <div className="p-5 sm:p-6 pt-3 max-w-md space-y-4">
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <div key={idx} className="space-y-1.5">
+              <Skeleton className="h-3 w-32 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              <Skeleton className="h-11 w-full rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 motion-reduce:animate-none" />
+            </div>
+          ))}
+          <Skeleton className="h-11 w-full sm:w-52 rounded-xl bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+        </div>
+      </div>
+
+      {/* Card 2: Exclusive SUPER_ADMIN Primary Email Change Card */}
+      {isSuperAdmin && (
+        <div
+          data-role-section="super-admin-email-skeleton"
+          className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900"
+        >
+          <div className="p-5 sm:p-6 pb-3 flex items-center gap-4">
+            <Skeleton className="h-12 w-12 rounded-xl shrink-0 bg-amber-100 dark:bg-amber-950/50 motion-reduce:animate-none" />
+            <div className="space-y-2 flex-1 min-w-0">
+              <Skeleton className="h-5 w-52 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+              <Skeleton className="h-3.5 w-64 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            </div>
+          </div>
+          <div className="p-5 sm:p-6 pt-3 max-w-md space-y-4">
+            <Skeleton className="h-3.5 w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-3 w-40 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              <Skeleton className="h-11 w-full rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 motion-reduce:animate-none" />
+            </div>
+            <Skeleton className="h-11 w-full sm:w-64 rounded-xl bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+          </div>
+        </div>
+      )}
+
+      {/* Card 3: Terminate All Active Sessions Danger Zone */}
+      <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 max-w-xl flex-1 min-w-0">
+          <Skeleton className="h-10 w-10 rounded-xl shrink-0 bg-rose-200 dark:bg-rose-900/50 motion-reduce:animate-none" />
+          <div className="space-y-2 flex-1 min-w-0">
+            <Skeleton className="h-5 w-52 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+            <Skeleton className="h-3.5 w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+        </div>
+        <Skeleton className="h-11 w-full md:w-44 rounded-xl shrink-0 bg-rose-200 dark:bg-rose-900/50 motion-reduce:animate-none" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Settings Tab 5 (Sessions) — Active Device Sessions List + Pagination Skeleton
+ */
+export function SettingsSessionsSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading active device sessions"
+      className="space-y-3 min-w-0"
+    >
+      <span className="sr-only">Loading active device sessions...</span>
+      {Array.from({ length: rows }).map((_, idx) => (
+        <div
+          key={idx}
+          className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 gap-3"
+        >
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            <Skeleton className="w-11 h-11 rounded-xl shrink-0 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+            <div className="space-y-2 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Skeleton className="h-4 w-44 sm:w-56 bg-slate-300 dark:bg-slate-600 motion-reduce:animate-none" />
+                {idx === 0 && (
+                  <Skeleton className="h-5 w-20 rounded-full bg-emerald-200/80 dark:bg-emerald-900/50 motion-reduce:animate-none" />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Skeleton className="h-4 w-16 rounded bg-indigo-100 dark:bg-indigo-950/60 motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-28 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-36 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+              </div>
+            </div>
+          </div>
+
+          {idx > 0 && (
+            <Skeleton className="h-9 w-28 rounded-lg self-end sm:self-center shrink-0 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+          )}
+        </div>
+      ))}
+
+      {/* Pagination Bar Skeleton */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+        <Skeleton className="h-3.5 w-40 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        <div className="flex items-center gap-1.5">
+          <Skeleton className="h-8 w-8 rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-8 w-16 rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-8 w-8 rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Settings Tab 6 (Logs) — Authentication Activity Logs Responsive Skeleton
+ * Mobile (< md): stacked log cards; Tablet/Desktop (>= md): 4-column table + pagination.
+ */
+export function SettingsActivityLogsSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading authentication activity logs"
+      className="min-w-0"
+    >
+      <span className="sr-only">Loading authentication activity logs...</span>
+
+      {/* Mobile stacked log card skeletons */}
+      <div className="md:hidden px-4 sm:px-6 pb-5 space-y-2.5">
+        {Array.from({ length: Math.min(rows, 5) }).map((_, idx) => (
+          <div
+            key={idx}
+            className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="space-y-1">
+                <Skeleton className="h-3.5 w-24 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                <Skeleton className="h-2.5 w-16 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              </div>
+              <Skeleton className="h-5 w-20 rounded-full bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+              <div className="space-y-1">
+                <Skeleton className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                <Skeleton className="h-2.5 w-16 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              </div>
+              <Skeleton className="h-6 w-24 rounded-md bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Tablet / Desktop 4-column table skeleton */}
+      <div className="hidden md:block">
+        <div className="bg-slate-50 dark:bg-slate-800/60 border-y border-slate-200/70 dark:border-slate-800 px-4 sm:px-6 py-3.5 grid grid-cols-4 gap-4">
+          <Skeleton className="h-3 w-20 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+          <Skeleton className="h-3 w-14 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+          <Skeleton className="h-3 w-28 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+          <Skeleton className="h-3 w-20 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+        </div>
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          {Array.from({ length: rows }).map((_, rowIdx) => (
+            <div key={rowIdx} className="px-4 sm:px-6 py-3.5 grid grid-cols-4 gap-4 items-center">
+              <div className="space-y-1.5">
+                <Skeleton className="h-3.5 w-24 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                <Skeleton className="h-2.5 w-16 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              </div>
+              <Skeleton className="h-4 w-20 rounded-full bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+              <div className="space-y-1.5">
+                <Skeleton className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                <Skeleton className="h-2.5 w-16 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              </div>
+              <Skeleton className="h-6 w-28 rounded-md bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Footer Pagination Skeleton */}
+      <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <Skeleton className="h-3.5 w-44 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        <div className="flex items-center gap-1.5">
+          <Skeleton className="h-8 w-8 rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-8 w-16 rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-8 w-8 rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Settings Dashboard — Full Hydration Skeleton Shell (used before auth store hydrates)
+ */
+export function SettingsDashboardSkeleton({
+  activeTab = 'profile',
+  isSuperAdmin = false,
+}: {
+  activeTab?: SettingsTabSkeletonKey;
+  isSuperAdmin?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading account and workspace settings"
+      className="w-full max-w-6xl 2xl:max-w-[1440px] min-[1920px]:max-w-[1520px] mx-auto space-y-6 pb-20 min-w-0 overflow-x-clip"
+    >
+      <span className="sr-only">Loading account and workspace settings...</span>
+      <SettingsPageHeaderSkeleton />
+
+      {activeTab === 'profile' && <SettingsProfileSkeleton />}
+      {activeTab === 'appearance' && <SettingsAppearanceSkeleton />}
+      {activeTab === 'workspace' && <SettingsWorkspaceSkeleton />}
+      {activeTab === 'security' && <SettingsSecuritySkeleton isSuperAdmin={isSuperAdmin} />}
+      {activeTab === 'sessions' && (
+        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
+          <div className="p-5 sm:p-6 pb-4 space-y-2">
+            <Skeleton className="h-5 w-44 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+            <Skeleton className="h-3.5 w-72 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+          <div className="px-5 sm:px-6 pb-6">
+            <SettingsSessionsSkeleton rows={4} />
+          </div>
+        </div>
+      )}
+      {activeTab === 'activity' && (
+        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
+          <div className="p-5 sm:p-6 space-y-2">
+            <Skeleton className="h-5 w-52 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+            <Skeleton className="h-3.5 w-80 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+          <SettingsActivityLogsSkeleton rows={5} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Super Admin Exclusive Global Theme Controller — Full-Layout Dual-Theme Skeleton
+ */
+export function ThemeControllerSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading global theme controller"
+      className="space-y-6 sm:space-y-8 max-w-7xl mx-auto pb-12 min-w-0"
+    >
+      <span className="sr-only">Loading global theme controller...</span>
+
+      {/* Top Header & Actions */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
+        <div className="flex items-center gap-3 min-w-0">
+          <Skeleton className="w-12 h-12 rounded-2xl shrink-0 bg-indigo-200 dark:bg-indigo-950/60 motion-reduce:animate-none" />
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Skeleton className="h-6 sm:h-7 w-52 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+              <Skeleton className="h-5 w-32 rounded-full bg-amber-100 dark:bg-amber-950/50 motion-reduce:animate-none" />
+            </div>
+            <Skeleton className="h-3.5 w-72 sm:w-[460px] max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Skeleton className="h-9 w-24 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-9 w-32 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-9 w-36 rounded-xl bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+        </div>
+      </div>
+
+      {/* 3-Column Active Global Status Card */}
+      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 p-4 sm:p-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <div key={idx} className={cn('space-y-2', idx > 0 ? 'pt-3 md:pt-0 md:px-4' : 'md:pr-4')}>
+              <Skeleton className="h-2.5 w-36 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              <Skeleton className="h-5 w-44 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+              <Skeleton className="h-3 w-52 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 8 Theme Catalog Cards */}
+      <div className="space-y-4">
+        <div className="space-y-1.5">
+          <Skeleton className="h-5 w-52 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+          <Skeleton className="h-3.5 w-96 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-24 rounded-md bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                <Skeleton className="h-4 w-12 rounded-md bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              </div>
+              <div className="flex items-start gap-3">
+                <Skeleton className="w-12 h-12 rounded-xl shrink-0 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <Skeleton className="h-4 w-28 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                  <Skeleton className="h-3 w-36 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Skeleton className="h-3 w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-5/6 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              </div>
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  {Array.from({ length: 4 }).map((__, sIdx) => (
+                    <Skeleton
+                      key={sIdx}
+                      className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none"
+                    />
+                  ))}
+                </div>
+                <Skeleton className="h-3 w-14 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Preview Sandbox + Bottom Config Row */}
+      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <Skeleton className="h-5 w-56 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+            <Skeleton className="h-3 w-80 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+          <Skeleton className="h-8 w-32 rounded-xl bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <Skeleton
+              key={idx}
+              className="h-24 w-full rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 motion-reduce:animate-none"
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {Array.from({ length: 2 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-3"
+          >
+            <Skeleton className="h-4 w-48 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+            <Skeleton className="h-3 w-72 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            <Skeleton className="h-10 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70 motion-reduce:animate-none" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import React from 'react';
-import { Users, Radio, Smartphone, ShieldAlert, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { Users, Radio, Smartphone, ShieldAlert, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface SecurityMetricsSummaryProps {
   stats: {
@@ -22,7 +23,7 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
       value: stats.totalStaff,
       description: 'Authorized personnel profiles',
       icon: Users,
-      iconBg: 'bg-blue-50 text-blue-600',
+      iconBg: 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400',
       borderAccent: 'border-l-4 border-l-blue-600',
     },
     {
@@ -31,7 +32,7 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
       value: stats.activeStaffNow,
       description: 'Active in past 15 minutes',
       icon: Radio,
-      iconBg: 'bg-emerald-50 text-emerald-600',
+      iconBg: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400',
       borderAccent: 'border-l-4 border-l-emerald-600',
       liveBeacon: true,
     },
@@ -41,7 +42,7 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
       value: stats.totalDevices,
       description: 'Enrolled workstation & mobile fingerprints',
       icon: Smartphone,
-      iconBg: 'bg-indigo-50 text-indigo-600',
+      iconBg: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400',
       borderAccent: 'border-l-4 border-l-indigo-600',
     },
     {
@@ -50,7 +51,7 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
       value: stats.blockedDevices,
       description: 'Hardware restricted from access',
       icon: ShieldAlert,
-      iconBg: 'bg-rose-50 text-rose-600',
+      iconBg: 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400',
       borderAccent: 'border-l-4 border-l-rose-600',
       highlight: stats.blockedDevices > 0,
     },
@@ -60,7 +61,9 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
       value: stats.securityAlertsCount,
       description: 'Failed logins & policy violations',
       icon: AlertTriangle,
-      iconBg: stats.securityAlertsCount > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-600',
+      iconBg: stats.securityAlertsCount > 0
+        ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400'
+        : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400',
       borderAccent: stats.securityAlertsCount > 0 ? 'border-l-4 border-l-amber-600' : 'border-l-4 border-l-slate-400',
       highlight: stats.securityAlertsCount > 0,
     },
@@ -93,10 +96,14 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
               </div>
 
               <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  {loading ? '—' : card.value}
-                </span>
-                {card.liveBeacon && stats.activeStaffNow > 0 && (
+                {loading ? (
+                  <Skeleton className="h-8 w-14 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                ) : (
+                  <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    {card.value}
+                  </span>
+                )}
+                {!loading && card.liveBeacon && stats.activeStaffNow > 0 && (
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
                     Live
                   </span>

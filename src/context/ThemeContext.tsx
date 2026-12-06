@@ -78,6 +78,8 @@ interface ThemeContextType {
   cancelPreview: () => void;
   setGlobalFestival: (updates: Partial<GlobalThemeConfig>) => Promise<boolean>;
   refreshGlobalTheme: () => Promise<void>;
+  isThemeLoading: boolean;
+  themeError: string | null;
 }
 
 const DEFAULT_GLOBAL_THEME: GlobalThemeConfig = {
@@ -119,6 +121,15 @@ export const FESTIVAL_THEME_IDS: readonly ThemeId[] = [
   'holi',
   'nepali-new-year',
 ] as const;
+
+function hasCachedGlobalTheme(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return Boolean(localStorage.getItem(MTSLAB_GLOBAL_THEME_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
 
 function getCachedGlobalTheme(): GlobalThemeConfig {
   if (typeof window === 'undefined') return DEFAULT_GLOBAL_THEME;
@@ -191,6 +202,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // 2. Authoritative Global Theme Configuration from server, pre-hydrated synchronously from localStorage cache to prevent flash of light mode
   const [globalTheme, setGlobalTheme] = useState<GlobalThemeConfig>(() => getCachedGlobalTheme());
+  const [isThemeLoading, setIsThemeLoading] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return !hasCachedGlobalTheme();
+  });
+  const [themeError, setThemeError] = useState<string | null>(null);
 
   // 3. Super Admin local preview state (does NOT persist or change other sessions until published)
   const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null);
@@ -223,13 +239,19 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
 
         setGlobalTheme(newConfig);
+        setThemeError(null);
         try {
           localStorage.setItem(MTSLAB_GLOBAL_THEME_STORAGE_KEY, JSON.stringify(newConfig));
         } catch (_) {}
       }
-    } catch (err) {
-      // Fallback silently if offline or server restarting; preserve local festival cache without reverting to light mode
+    } catch (err: any) {
+      // Fallback gracefully if offline or server restarting; preserve local festival cache without reverting to light mode
       console.warn('[THEME HYDRATION NOTICE] Server unreachable; maintaining persisted local theme:', err);
+      if (!hasCachedGlobalTheme()) {
+        setThemeError(err?.message || 'Unable to load system theme configuration.');
+      }
+    } finally {
+      setIsThemeLoading(false);
     }
   }, []);
 
@@ -476,6 +498,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         cancelPreview,
         setGlobalFestival,
         refreshGlobalTheme,
+        isThemeLoading,
+        themeError,
       }}
     >
       {children}
