@@ -607,5 +607,266 @@ export function RepairsDashboardSkeleton({ rows = 6 }: { rows?: number }) {
   );
 }
 
+/**
+ * Communication & Technical Notes — Theme-Aware Skeleton
+ * Supports both full card shell (`compact = false`) and inner notes reload (`compact = true`).
+ */
+export function CommunicationNotesSkeleton({
+  compact = false,
+  entries = 3,
+}: {
+  compact?: boolean;
+  entries?: number;
+}) {
+  const entriesList = (
+    <div
+      role={compact ? 'status' : undefined}
+      aria-label={compact ? 'Loading communication and technical notes' : undefined}
+      className="space-y-3"
+    >
+      {compact && <span className="sr-only">Loading communication and technical notes...</span>}
+      {Array.from({ length: entries }).map((_, idx) => (
+        <div
+          key={idx}
+          className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 min-w-0">
+              <Skeleton className="h-7 w-7 rounded-full shrink-0 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+              <Skeleton className="h-3.5 w-28 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+              <Skeleton className="h-4 w-16 rounded-md bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            </div>
+            <Skeleton className="h-3 w-28 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+          <div className="space-y-1.5 pl-0 sm:pl-9">
+            <Skeleton className="h-3 w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            <Skeleton className="h-3 w-5/6 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            {idx === 0 && (
+              <Skeleton className="h-3 w-2/3 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
+  if (compact) {
+    return entriesList;
+  }
 
+  return (
+    <div
+      role="status"
+      aria-label="Loading communication and technical notes"
+      className="rounded-[28px] sm:rounded-[36px] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0"
+    >
+      <span className="sr-only">Loading communication and technical notes...</span>
+      {/* Card Header Skeleton */}
+      <div className="bg-slate-50/70 dark:bg-slate-800/50 p-4 sm:p-6 lg:p-7 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Skeleton className="h-10 w-10 rounded-2xl shrink-0 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <div className="space-y-1.5 min-w-0">
+            <Skeleton className="h-5 w-48 sm:w-60 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+            <Skeleton className="h-3 w-44 sm:w-72 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Skeleton className="h-8 w-24 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-8 w-24 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        </div>
+      </div>
+
+      {/* Entries + Composer Skeleton */}
+      <div className="p-4 sm:p-6 lg:p-7 space-y-5">
+        {entriesList}
+        <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <Skeleton className="h-20 w-full rounded-2xl bg-slate-100 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 motion-reduce:animate-none" />
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-3 w-32 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            <Skeleton className="h-11 sm:h-9 w-28 rounded-xl bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Repair Details Dashboard — Full-Layout Responsive & Dual-Theme Skeleton
+ * Closely matches header toolbar, 6 main detail cards, operations workflow, and notes card.
+ */
+export function RepairDetailsSkeleton() {
+  const cardConfigs = [
+    { rows: 5, hasHero: true },
+    { rows: 4, hasHero: false, hasActions: true },
+    { rows: 5, hasHero: false },
+    { rows: 4, hasHero: false, hasButton: true },
+    { rows: 3, hasHero: true },
+    { rows: 2, hasHero: true },
+  ];
+
+  return (
+    <div
+      role="status"
+      aria-label="Loading repair details"
+      className="space-y-6 sm:space-y-8 pb-24 max-w-7xl 2xl:max-w-[1440px] min-[1920px]:max-w-[1600px] mx-auto px-0 sm:px-1 w-full min-w-0 overflow-x-clip"
+    >
+      <span className="sr-only">Loading repair details...</span>
+
+      {/* Top Header Toolbar Skeleton */}
+      <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm w-full min-w-0 space-y-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <Skeleton className="h-11 w-11 sm:h-10 sm:w-10 rounded-2xl shrink-0 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <div className="space-y-2 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Skeleton className="h-6 w-28 rounded-xl bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+              <Skeleton className="h-6 w-24 rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              <Skeleton className="h-6 w-20 rounded-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            </div>
+            <Skeleton className="h-7 sm:h-8 w-56 sm:w-80 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <Skeleton
+              key={idx}
+              className="h-11 sm:h-10 w-24 sm:w-28 rounded-2xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none"
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* 6 Organized Sections Grid Skeleton */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 w-full min-w-0">
+        {cardConfigs.map((card, cardIdx) => (
+          <div
+            key={cardIdx}
+            className="rounded-[32px] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0"
+          >
+            <div>
+              {/* Section Card Header */}
+              <div className="bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <Skeleton className="h-10 w-10 rounded-2xl shrink-0 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <Skeleton className="h-4 w-36 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                    <Skeleton className="h-3 w-28 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                  </div>
+                </div>
+                <Skeleton className="h-5 w-16 rounded-full shrink-0 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              </div>
+
+              {/* Section Card Body */}
+              <div className="p-4 sm:p-5 lg:p-6 space-y-3.5">
+                {card.hasHero && (
+                  <div className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 space-y-2">
+                    <Skeleton className="h-2.5 w-28 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-4 w-3/4 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                  </div>
+                )}
+
+                <div className="space-y-2.5">
+                  {Array.from({ length: card.rows }).map((_, rowIdx) => (
+                    <div
+                      key={rowIdx}
+                      className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-b-0"
+                    >
+                      <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                      <Skeleton className="h-3.5 w-28 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                    </div>
+                  ))}
+                </div>
+
+                {card.hasActions && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <Skeleton className="h-11 sm:h-9 w-full rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-11 sm:h-9 w-full rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                  </div>
+                )}
+
+                {card.hasButton && (
+                  <Skeleton className="h-11 sm:h-10 w-full rounded-2xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Operations & Workflow Management Skeleton */}
+      <div className="rounded-[32px] sm:rounded-[40px] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0">
+        <div className="bg-slate-50/70 dark:bg-slate-800/50 p-5 sm:p-6 lg:p-8 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3.5">
+          <Skeleton className="h-11 w-11 rounded-2xl shrink-0 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+          <div className="space-y-1.5 min-w-0">
+            <Skeleton className="h-5 w-56 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+            <Skeleton className="h-3 w-64 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+        </div>
+
+        <div className="p-5 sm:p-6 lg:p-8 space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <Skeleton
+                key={idx}
+                className="h-16 w-full rounded-2xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 motion-reduce:animate-none"
+              />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <Skeleton
+                key={idx}
+                className="h-10 w-24 sm:w-28 rounded-2xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none"
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Communication & Technical Notes Skeleton */}
+      <CommunicationNotesSkeleton />
+    </div>
+  );
+}
+
+/**
+ * Customer Notification Dispatch Modal — Theme-Aware Skeleton
+ */
+export function SmsNotificationModalSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading repair notification details"
+      className="space-y-4"
+    >
+      <span className="sr-only">Loading repair notification details...</span>
+      <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <div key={idx} className="space-y-1.5">
+              <Skeleton className="h-2.5 w-16 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              <Skeleton className="h-3.5 w-28 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
+        <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
+          <Skeleton className="h-4 w-36 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-7 w-24 rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-8 w-44 rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        <Skeleton className="h-8 w-44 rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+      </div>
+
+      <Skeleton className="h-24 w-full rounded-xl bg-slate-100 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 motion-reduce:animate-none" />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <Skeleton className="h-11 w-full rounded-xl bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+        <Skeleton className="h-11 w-full rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+      </div>
+    </div>
+  );
+}

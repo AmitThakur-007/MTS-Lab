@@ -34,7 +34,11 @@ import {
   Layers,
   Check,
   Circle,
-  BatteryCharging
+  BatteryCharging,
+  Clock,
+  Gauge,
+  AlertTriangle,
+  Flame
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { syncRepairToSupabase as syncRepairToRtdb, syncRepairToSupabase } from '@/lib/supabase';
@@ -740,19 +744,20 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
               <Label className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider">Queue Priority Level</Label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  { value: 'NORMAL', label: 'Normal', emoji: '⚪', color: 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300' },
-                  { value: 'MEDIUM', label: 'Medium', emoji: '🟡', color: 'border-yellow-300 dark:border-yellow-700 bg-yellow-50 dark:bg-yellow-950/40 text-yellow-900 dark:text-yellow-300' },
-                  { value: 'HIGH', label: 'High', emoji: '🟠', color: 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300' },
-                  { value: 'URGENT', label: 'Urgent', emoji: '🔴', color: 'border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-300' },
+                  { value: 'NORMAL', label: 'Normal', Icon: Clock, color: 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300' },
+                  { value: 'MEDIUM', label: 'Medium', Icon: Gauge, color: 'border-yellow-300 dark:border-yellow-700 bg-yellow-50 dark:bg-yellow-950/40 text-yellow-900 dark:text-yellow-300' },
+                  { value: 'HIGH', label: 'High', Icon: AlertTriangle, color: 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300' },
+                  { value: 'URGENT', label: 'Urgent', Icon: Flame, color: 'border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-300' },
                 ].map((p) => {
                   const isSel = (formData.priority || 'NORMAL') === p.value;
+                  const PriorityIcon = p.Icon;
                   return (
                     <button
                       key={p.value}
                       type="button"
                       onClick={() => setFormData({ ...formData, priority: p.value })}
                       className={cn(
-                        "flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer",
+                        "flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 py-2 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer",
                         p.color,
                         isSel && p.value === 'URGENT' && "bg-rose-600 text-white border-rose-600 shadow-sm ring-2 ring-rose-600/20",
                         isSel && p.value === 'HIGH' && "bg-amber-500 text-slate-950 font-extrabold border-amber-500 shadow-sm ring-2 ring-amber-500/20",
@@ -760,7 +765,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
                         isSel && p.value === 'NORMAL' && "bg-slate-900 dark:bg-indigo-600 text-white border-slate-900 dark:border-indigo-600 shadow-sm ring-2 ring-slate-900/20 dark:ring-indigo-600/20"
                       )}
                     >
-                      <span>{p.emoji}</span>
+                      <PriorityIcon className="w-3.5 h-3.5 shrink-0" />
                       <span>{p.label}</span>
                     </button>
                   );

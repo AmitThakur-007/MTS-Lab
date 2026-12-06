@@ -68,11 +68,18 @@ import { cn } from '@/lib/utils';
 import { useRepairCache } from '@/store/repairCache';
 import { getRepairDeviceDisplay } from '@/lib/device';
 import { getRepairTimelineMetrics } from '@/lib/repairTimeline';
+import { CommunicationNotesSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
 
 export interface RepairRecordDetailProps {
   repair: any;
   technicians?: any[];
   notes?: any[];
+  smsHistory?: any[];
+  notesLoading?: boolean;
+  notesError?: string | null;
+  isRefreshing?: boolean;
+  onRetryNotes?: () => void;
   onRefresh?: () => void;
   onUpdateRepair?: (updated: any) => void;
 }
@@ -81,6 +88,11 @@ export default function RepairRecordDetail({
   repair: initialRepair,
   technicians = [],
   notes = [],
+  smsHistory = [],
+  notesLoading = false,
+  notesError = null,
+  isRefreshing = false,
+  onRetryNotes,
   onRefresh,
   onUpdateRepair,
 }: RepairRecordDetailProps) {
@@ -183,6 +195,7 @@ export default function RepairRecordDetail({
   // Communication Notes with persistent draft autosave
   const [newNote, setNewNote] = useState('');
   const [submittingNote, setSubmittingNote] = useState(false);
+  const [commsFilter, setCommsFilter] = useState<'ALL' | 'NOTES' | 'ALERTS'>('ALL');
 
   // Restore unsaved draft note on mount
   useEffect(() => {
@@ -486,7 +499,7 @@ export default function RepairRecordDetail({
   return (
     <div
       ref={containerRef}
-      className="space-y-6 sm:space-y-8 pb-32 max-w-7xl mx-auto px-0 sm:px-1 w-full min-w-0 overflow-x-clip text-slate-900 dark:text-slate-100 transition-all duration-200 @container"
+      className="space-y-6 sm:space-y-8 pb-24 sm:pb-32 max-w-7xl 2xl:max-w-[1440px] min-[1920px]:max-w-[1600px] mx-auto px-0 sm:px-1 w-full min-w-0 overflow-x-clip text-slate-900 dark:text-slate-100 transition-all duration-200 @container"
     >
       {/* ========================================================================= */}
       {/* TOP HEADER TOOLBAR                                                        */}
@@ -509,8 +522,9 @@ export default function RepairRecordDetail({
                 navigate('/dashboard/repairs');
               }
             }}
-            className="rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 h-10 w-10 p-0 flex items-center justify-center shrink-0 cursor-pointer mt-1 sm:mt-0"
+            className="rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 min-h-[44px] min-w-[44px] h-11 w-11 sm:min-h-0 sm:min-w-0 sm:h-10 sm:w-10 p-0 flex items-center justify-center shrink-0 cursor-pointer mt-0.5 sm:mt-0"
             title="Back to repairs"
+            aria-label="Back to repairs"
           >
             <ChevronLeft className="h-5 w-5 text-slate-700 dark:text-slate-300 shrink-0" />
           </Button>
@@ -590,7 +604,7 @@ export default function RepairRecordDetail({
               variant="outline"
               onClick={() => setIsCourierDispatchDialogOpen(true)}
               className={cn(
-                "rounded-2xl font-bold text-xs h-10 px-3.5 shadow-xs shrink-0 cursor-pointer transition-all flex items-center gap-1.5 min-w-0",
+                "rounded-2xl font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer transition-all flex items-center gap-1.5 min-w-0",
                 isCourierDispatched
                   ? "border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-extrabold"
                   : "border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200"
@@ -605,7 +619,7 @@ export default function RepairRecordDetail({
             <Button
               variant="outline"
               onClick={() => setIsEditModalOpen(true)}
-              className="rounded-2xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 min-w-0"
+              className="rounded-2xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 min-w-0"
             >
               <Edit3 className="h-4 w-4 text-slate-700 dark:text-slate-300 shrink-0" />
               <span>Edit</span>
@@ -617,7 +631,7 @@ export default function RepairRecordDetail({
               variant="outline"
               onClick={() => setIsSmsModalOpen(true)}
               className={cn(
-                "rounded-2xl font-bold text-xs h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0",
+                "rounded-2xl font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0",
                 repair.smsSummary?.status === 'SENT'
                   ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300'
                   : 'border-teal-300 dark:border-teal-700 bg-teal-50/80 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-300'
@@ -633,7 +647,7 @@ export default function RepairRecordDetail({
           <Button
             variant="outline"
             onClick={() => setIsSlipModalOpen(true)}
-            className="rounded-2xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 min-w-0"
+            className="rounded-2xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 min-w-0"
           >
             <Printer className="h-4 w-4 text-slate-700 dark:text-slate-300 shrink-0" />
             <span>Slip</span>
@@ -643,7 +657,7 @@ export default function RepairRecordDetail({
             <Button
               variant="outline"
               onClick={() => setIsPaymentModalOpen(true)}
-              className="rounded-2xl border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 font-bold text-xs h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
+              className="rounded-2xl border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
             >
               <Banknote className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>Record Payment</span>
@@ -654,7 +668,7 @@ export default function RepairRecordDetail({
             <Button
               variant="outline"
               onClick={() => setIsCancelDialogOpen(true)}
-              className="rounded-2xl border-rose-200 dark:border-rose-800 bg-rose-50/60 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-bold text-xs h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
+              className="rounded-2xl border-rose-200 dark:border-rose-800 bg-rose-50/60 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
             >
               <Ban className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
               <span>Cancel Device</span>
@@ -665,7 +679,7 @@ export default function RepairRecordDetail({
             <Button
               variant="outline"
               onClick={() => setIsRestoreDialogOpen(true)}
-              className="rounded-2xl border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
+              className="rounded-2xl border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
             >
               <RotateCcw className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
               <span>Re-Open Repair</span>
@@ -675,10 +689,11 @@ export default function RepairRecordDetail({
           {onRefresh && (
             <DashboardRefreshButton
               onRefresh={onRefresh}
+              isRefreshing={isRefreshing}
               size="sm"
               label="Refresh"
               variant="outline"
-              className="rounded-2xl h-10 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs shrink-0 min-w-0"
+              className="rounded-2xl min-h-[44px] sm:min-h-0 h-11 sm:h-10 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs shrink-0 min-w-0"
             />
           )}
         </div>
@@ -851,7 +866,7 @@ export default function RepairRecordDetail({
                 <div className="grid grid-cols-2 gap-2 pt-1 min-w-0 w-full">
                   <a
                     href={`tel:${repair.customerPhone || repair.customer_phone}`}
-                    className="flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl font-bold text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors min-w-0"
+                    className="flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-2 rounded-xl font-bold text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors min-w-0"
                   >
                     <Phone className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span className="truncate">Call Client</span>
@@ -860,7 +875,7 @@ export default function RepairRecordDetail({
                     href={`https://wa.me/${String(repair.customerPhone || repair.customer_phone).replace(/\D/g, '')}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl font-bold text-xs border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300 transition-colors min-w-0"
+                    className="flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-2 rounded-xl font-bold text-xs border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300 transition-colors min-w-0"
                   >
                     <MessageSquare className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
                     <span className="truncate">WhatsApp</span>
@@ -948,7 +963,7 @@ export default function RepairRecordDetail({
                 </div>
                 <div className="flex justify-between items-center py-1 gap-2 min-w-0">
                   <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Queue Priority</span>
-                  <Badge className={cn('text-[10px] font-bold shrink-0 truncate', repair.priority === 'URGENT' ? 'bg-rose-600 text-white' : repair.priority === 'HIGH' ? 'bg-orange-500 text-white' : repair.priority === 'MEDIUM' ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-white')}>
+                  <Badge className={cn('text-[10px] font-bold shrink-0 truncate', repair.priority === 'URGENT' ? 'bg-rose-600 text-white' : repair.priority === 'HIGH' ? 'bg-orange-500 text-white' : repair.priority === 'MEDIUM' ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 dark:bg-slate-700 text-white dark:text-slate-100')}>
                     {repair.priority || 'NORMAL'}
                   </Badge>
                 </div>
@@ -1031,7 +1046,7 @@ export default function RepairRecordDetail({
               {canManageRepairs && (
                 <Button
                   onClick={() => setIsPaymentModalOpen(true)}
-                  className="w-full h-10 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center justify-center gap-1.5 min-w-0 transition-all"
+                  className="w-full min-h-[44px] sm:min-h-0 h-11 sm:h-10 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center justify-center gap-1.5 min-w-0 transition-all"
                 >
                   <DollarSign className="h-4 w-4 shrink-0" />
                   <span className="truncate">Record Payment / Advance</span>
@@ -1161,7 +1176,7 @@ export default function RepairRecordDetail({
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block truncate">
                   Customer Reported Issue
                 </span>
-                <p className="text-xs sm:text-sm font-medium leading-relaxed bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-slate-800 dark:text-slate-200 break-words whitespace-pre-wrap overflow-hidden">
+                <p className="text-xs sm:text-sm font-medium leading-relaxed bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-slate-800 dark:text-slate-200 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
                   "{repair.problemDescription || repair.problem_description || 'No diagnostic notes provided on intake.'}"
                 </p>
               </div>
@@ -1171,7 +1186,7 @@ export default function RepairRecordDetail({
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block truncate">
                     Technical Remarks
                   </span>
-                  <p className="text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/30 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 break-words whitespace-pre-wrap overflow-hidden">
+                  <p className="text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/30 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
                     {repair.remarks}
                   </p>
                 </div>
@@ -1196,7 +1211,7 @@ export default function RepairRecordDetail({
       {/* OPERATIONS WORKFLOW: PRIORITY & STATUS FLOW                                */}
       {/* ========================================================================= */}
       <Card className="rounded-[32px] sm:rounded-[40px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0">
-        <CardHeader className="bg-slate-50/50 dark:bg-slate-850/60 p-5 sm:p-6 lg:p-8 border-b border-slate-100 dark:border-slate-800">
+        <CardHeader className="bg-slate-50/70 dark:bg-slate-800/50 p-5 sm:p-6 lg:p-8 border-b border-slate-100 dark:border-slate-800">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="w-11 h-11 bg-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-xs shrink-0">
@@ -1333,15 +1348,15 @@ export default function RepairRecordDetail({
                     disabled={updating || isCurrentStatus}
                     variant={isCurrentStatus ? 'default' : 'outline'}
                     className={cn(
-                      'rounded-2xl font-bold h-10 px-3.5 text-xs transition-all cursor-pointer shrink-0 min-w-0',
+                      'rounded-2xl font-bold min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 text-xs transition-all cursor-pointer shrink-0 min-w-0 disabled:cursor-not-allowed',
                       isCurrentStatus
                         ? s === 'RE_PROBLEM'
-                          ? 'bg-rose-600 text-white shadow-sm'
+                          ? 'bg-rose-600 text-white shadow-sm ring-2 ring-rose-500/25'
                           : s === 'CANCELLED'
-                          ? 'bg-slate-800 dark:bg-slate-700 text-white shadow-sm'
+                          ? 'bg-slate-800 dark:bg-slate-700 text-white shadow-sm ring-2 ring-slate-500/25'
                           : s === 'DISPATCHED_VIA_COURIER'
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'bg-indigo-600 text-white shadow-sm'
+                          ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/25'
+                          : 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-500/25'
                         : s === 'RE_PROBLEM'
                         ? 'border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
                         : s === 'CANCELLED'
@@ -1387,7 +1402,7 @@ export default function RepairRecordDetail({
             <Button
               variant="outline"
               onClick={() => setIsCourierDispatchDialogOpen(true)}
-              className="rounded-2xl border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold text-xs h-10 px-4 shadow-xs shrink-0 flex items-center gap-1.5 min-w-0"
+              className="rounded-2xl border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-4 shadow-xs shrink-0 flex items-center gap-1.5 min-w-0"
             >
               <Truck className="h-4 w-4 shrink-0" />
               <span>Update Courier Info</span>
@@ -1491,71 +1506,262 @@ export default function RepairRecordDetail({
       {/* ========================================================================= */}
       {/* COMMUNICATION & TECHNICAL NOTES                                           */}
       {/* ========================================================================= */}
-      <Card className="rounded-[32px] sm:rounded-[40px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full">
-        <CardHeader className="bg-slate-50/50 dark:bg-slate-850/60 p-6 sm:p-8 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center border border-blue-100 dark:border-blue-900/60 shrink-0">
-              <MessageSquare className="h-5 w-5" />
+      <Card className="rounded-[28px] sm:rounded-[36px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0">
+        <CardHeader className="bg-slate-50/70 dark:bg-slate-800/50 p-4 sm:p-6 lg:p-7 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center border border-blue-100 dark:border-blue-900/60 shrink-0">
+                <MessageSquare className="h-5 w-5 shrink-0" />
+              </div>
+              <div className="min-w-0">
+                <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 truncate">
+                  Communication & Technical Notes
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  Staff collaboration notes, diagnostics trail, and customer notification logs
+                </CardDescription>
+              </div>
             </div>
-            <div>
-              <CardTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">Communication & Technical Notes</CardTitle>
-              <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
-                Real-time collaboration across roles and diagnostics history
-              </CardDescription>
+
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <div
+                role="tablist"
+                aria-label="Filter communication and technical notes"
+                className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 p-0.5"
+              >
+                {[
+                  { id: 'ALL' as const, label: 'All', count: notes.length + smsHistory.length },
+                  { id: 'NOTES' as const, label: 'Notes', count: notes.length },
+                  ...(canSendSms
+                    ? [{ id: 'ALERTS' as const, label: 'Client Alerts', count: smsHistory.length }]
+                    : []),
+                ].map((tab) => {
+                  const active = commsFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setCommsFilter(tab.id)}
+                      className={cn(
+                        'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap min-h-[34px]',
+                        active
+                          ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      )}
+                    >
+                      {tab.label} ({tab.count})
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </CardHeader>
 
-        <CardContent className="p-6 sm:p-8 space-y-6">
-          <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
-            {notes.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
-                No communication notes recorded yet.
-              </div>
-            ) : (
-              notes.map((n) => (
-                <div
-                  key={n.id}
-                  className="p-4 rounded-2xl text-xs space-y-1.5 border bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-800 text-slate-900 dark:text-slate-100 break-words"
-                >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="font-extrabold text-[11px] flex items-center gap-1.5">
-                      <span>{n.authorName || n.technician?.name || 'Staff Member'}</span>
-                      <Badge variant="outline" className="text-[9px] px-1.5 py-0 rounded-md font-bold uppercase border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
-                        {n.authorRole || n.technician?.role || 'STAFF'}
-                      </Badge>
-                    </span>
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
-                      {n.createdAt ? format(new Date(n.createdAt), 'dd MMM yyyy, hh:mm a') : ''}
-                    </span>
-                  </div>
-                  <p className="text-xs font-medium leading-relaxed text-slate-800 dark:text-slate-200">{n.note}</p>
-                </div>
-              ))
-            )}
-          </div>
+        <CardContent className="p-4 sm:p-6 lg:p-7 space-y-5 min-w-0">
+          {notesLoading ? (
+            <CommunicationNotesSkeleton compact entries={3} />
+          ) : notesError ? (
+            <ErrorState
+              compact
+              title="Unable to Load Notes"
+              message={notesError}
+              onRetry={onRetryNotes || onRefresh}
+              isRetrying={isRefreshing}
+            />
+          ) : (
+            (() => {
+              const timelineItems = [
+                ...(commsFilter === 'ALL' || commsFilter === 'NOTES'
+                  ? notes.map((n) => ({
+                      kind: 'NOTE' as const,
+                      id: n.id,
+                      createdAt: n.createdAt || '',
+                      authorName: n.authorName || n.technician?.name || 'Staff Member',
+                      authorRole: n.authorRole || n.technician?.role || 'STAFF',
+                      body: n.note || '',
+                    }))
+                  : []),
+                ...(commsFilter === 'ALL' || commsFilter === 'ALERTS'
+                  ? smsHistory.map((s) => ({
+                      kind: 'ALERT' as const,
+                      id: s.id,
+                      createdAt: s.createdAt || s.sentAt || '',
+                      channel: s.channel || 'SMS',
+                      status: s.status || 'INITIATED',
+                      authorName: s.confirmedByName || s.senderStaffName || s.sentByName || 'Front Desk',
+                      body: s.messageContent || s.message || '',
+                      recipient: s.recipientPhone || s.customerPhone || '',
+                    }))
+                  : []),
+              ].sort((a, b) => {
+                const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+                const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+                return tb - ta;
+              });
 
-          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              if (timelineItems.length === 0) {
+                return (
+                  <div className="p-6 sm:p-8 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/40 space-y-2">
+                    <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 flex items-center justify-center mx-auto">
+                      <MessageSquare className="h-4 w-4" />
+                    </div>
+                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      {commsFilter === 'ALERTS'
+                        ? 'No SMS or WhatsApp alerts logged for this ticket yet.'
+                        : 'No communication or technical notes recorded yet.'}
+                    </p>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                      Post internal workshop updates or diagnostic steps below for team visibility.
+                    </p>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="space-y-3 max-h-[360px] sm:max-h-[420px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700 scrollbar-track-transparent">
+                  {timelineItems.map((item) => {
+                    if (item.kind === 'ALERT') {
+                      const isConfirmed =
+                        item.status === 'STAFF_CONFIRMED_SENT' || item.status === 'SENT';
+                      const isFailed = item.status === 'FAILED';
+                      return (
+                        <div
+                          key={`alert-${item.id}`}
+                          className={cn(
+                            'p-3.5 sm:p-4 rounded-2xl border text-xs space-y-2 min-w-0 transition-colors',
+                            isConfirmed
+                              ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200/80 dark:border-emerald-900/60'
+                              : isFailed
+                              ? 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200/80 dark:border-rose-900/60'
+                              : 'bg-teal-50/60 dark:bg-teal-950/25 border-teal-200/80 dark:border-teal-900/60'
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap min-w-0">
+                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] font-bold uppercase px-2 py-0.5 border-teal-300 dark:border-teal-800 bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shrink-0"
+                              >
+                                {item.channel}
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'text-[10px] font-bold uppercase px-2 py-0.5 shrink-0',
+                                  isConfirmed
+                                    ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-100/70 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                                    : isFailed
+                                    ? 'border-rose-300 dark:border-rose-800 bg-rose-100/70 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'
+                                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                                )}
+                              >
+                                {String(item.status).replace(/_/g, ' ')}
+                              </Badge>
+                              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 truncate">
+                                by {item.authorName}
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tabular-nums shrink-0">
+                              {item.createdAt ? format(new Date(item.createdAt), 'dd MMM yyyy, hh:mm a') : ''}
+                            </span>
+                          </div>
+                          <p className="text-xs sm:text-[13px] font-medium leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                            {item.body}
+                          </p>
+                        </div>
+                      );
+                    }
+
+                    const initial = (item.authorName || 'S').trim().charAt(0).toUpperCase();
+                    return (
+                      <div
+                        key={`note-${item.id}`}
+                        className="p-3.5 sm:p-4 rounded-2xl text-xs space-y-2 border bg-slate-50/90 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80 text-slate-900 dark:text-slate-100 min-w-0 transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap min-w-0">
+                          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                            <span
+                              aria-hidden="true"
+                              className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 flex items-center justify-center text-[11px] font-bold shrink-0"
+                            >
+                              {initial}
+                            </span>
+                            <span className="font-extrabold text-xs text-slate-900 dark:text-slate-100 truncate">
+                              {item.authorName}
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] px-1.5 py-0 rounded-md font-bold uppercase border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 shrink-0"
+                            >
+                              {String(item.authorRole).replace(/_/g, ' ')}
+                            </Badge>
+                          </div>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tabular-nums shrink-0">
+                            {item.createdAt ? format(new Date(item.createdAt), 'dd MMM yyyy, hh:mm a') : ''}
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-[13px] font-medium leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words [overflow-wrap:anywhere] sm:pl-9">
+                          {item.body}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()
+          )}
+
+          <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <Label
+                htmlFor="repair-communication-note"
+                className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400"
+              >
+                Add Internal Diagnostic / Handover Note
+              </Label>
+              <span className="hidden sm:inline text-[11px] text-slate-400 dark:text-slate-500">
+                Press Ctrl + Enter to post
+              </span>
+            </div>
             <Textarea
-              placeholder="Post internal instruction or diagnostic note..."
+              id="repair-communication-note"
+              placeholder="Post internal instruction, fault findings, or handover note..."
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
-              className="rounded-2xl border-slate-200 dark:border-slate-800 text-xs font-medium min-h-[70px] bg-slate-50/60 dark:bg-slate-950/60 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-slate-100"
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && newNote.trim() && !submittingNote) {
+                  e.preventDefault();
+                  handleAddNote();
+                }
+              }}
+              className="rounded-2xl border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium min-h-[84px] bg-slate-50/80 dark:bg-slate-950/70 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:focus-visible:ring-indigo-400/40 transition-colors"
             />
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-3 min-w-0">
                 {newNote.trim() && (
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 select-none">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    Draft auto-saved
-                  </span>
+                  <>
+                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 select-none">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Draft saved locally</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setNewNote('')}
+                      className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer underline-offset-2 hover:underline"
+                    >
+                      Clear
+                    </button>
+                  </>
                 )}
               </div>
               <Button
                 size="sm"
                 disabled={submittingNote || !newNote.trim()}
                 onClick={handleAddNote}
-                className="rounded-xl h-9 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5"
+                className="rounded-xl min-h-[44px] sm:min-h-[38px] h-11 sm:h-10 px-5 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ml-auto"
               >
                 {submittingNote ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1575,7 +1781,7 @@ export default function RepairRecordDetail({
 
       {/* Record Payment Modal */}
       <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
           <DialogHeader>
             <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900/60 rounded-2xl flex items-center justify-center mb-1">
               <Banknote className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
@@ -1670,7 +1876,7 @@ export default function RepairRecordDetail({
 
       {/* Reopen Warranty Modal */}
       <Dialog open={isReopenDialogOpen} onOpenChange={setIsReopenDialogOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">Reopen Warranty Claim</DialogTitle>
             <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
@@ -1681,20 +1887,20 @@ export default function RepairRecordDetail({
             placeholder="Specify reason for reopening under warranty..."
             value={reopenRemark}
             onChange={(e) => setReopenRemark(e.target.value)}
-            className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs"
+            className="rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs"
           />
           <DialogFooter className="gap-2">
             <Button
               variant="outline"
               onClick={() => setIsReopenDialogOpen(false)}
-              className="rounded-xl font-bold text-xs border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              className="rounded-xl font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
             >
               Cancel
             </Button>
             <Button
               onClick={handleReopenReProblem}
               disabled={updating}
-              className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs"
+              className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10"
             >
               Confirm Reopen
             </Button>
@@ -1704,7 +1910,7 @@ export default function RepairRecordDetail({
 
       {/* Cancel Repair Confirmation Dialog */}
       <Dialog open={isCancelDialogOpen} onOpenChange={setIsCancelDialogOpen}>
-        <DialogContent className="max-w-lg rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
           <DialogHeader>
             <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 rounded-2xl flex items-center justify-center mb-2">
               <Ban className="h-6 w-6 text-rose-600 dark:text-rose-400" />
@@ -1792,7 +1998,7 @@ export default function RepairRecordDetail({
 
       {/* Restore Cancelled Repair Dialog */}
       <Dialog open={isRestoreDialogOpen} onOpenChange={setIsRestoreDialogOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
           <DialogHeader>
             <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-900/60 rounded-xl flex items-center justify-center mb-1">
               <RotateCcw className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
