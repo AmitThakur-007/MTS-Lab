@@ -1,0 +1,221 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  MANUFACTURER_CATALOG,
+  resolveManufacturerKey,
+  getManufacturerDisplayName,
+  formatIntakeDeviceLabel,
+  buildMergedManufacturerCatalog,
+} from '../src/lib/deviceCatalog.js';
+import { formatDeviceName } from '../src/lib/device.js';
+import { detectDeviceCategory } from '../src/pages/technician/types.js';
+import { hasAnyRole } from '../src/lib/roles.js';
+import { validateDeviceModelName } from '../src/lib/validation.js';
+
+test('1. Manufacturer catalog includes all 20 required brands + preserved extras and maps Apple -> iPhone', () => {
+  const requiredDisplayNames = [
+    'iPhone',
+    'Samsung',
+    'Huawei',
+    'Nokia',
+    'TECNO',
+    'Xiaomi',
+    'Redmi',
+    'POCO',
+    'OnePlus',
+    'OPPO',
+    'Vivo',
+    'Realme',
+    'Google Pixel',
+    'Motorola',
+    'Nothing',
+    'Infinix',
+    'Honor',
+    'Sony Xperia',
+    'ASUS',
+    'Lenovo',
+  ];
+
+  const actualDisplayNames = MANUFACTURER_CATALOG.map((m) => m.displayName);
+  for (const name of requiredDisplayNames) {
+    assert.ok(actualDisplayNames.includes(name), `Missing required manufacturer: ${name}`);
+  }
+  assert.ok(actualDisplayNames.includes('itel'), 'Preserved popular brand itel should be present');
+  assert.ok(actualDisplayNames.includes('Other Manufacturer'), 'Other Manufacturer fallback should be present');
+  assert.ok(!actualDisplayNames.includes('Apple'), 'Customer-facing display label must not be generic Apple');
+  assert.ok(!actualDisplayNames.includes('Apple iPhone'), 'Display label must be iPhone, not Apple iPhone');
+
+  const iphoneDef = MANUFACTURER_CATALOG.find((m) => m.displayName === 'iPhone');
+  assert.equal(iphoneDef?.id, 'apple', 'Canonical stored key must stay "apple" for DB historical compatibility');
+});
+
+test('2. Manufacturer alias resolution and intake device display formatting preserve historical Apple records cleanly', () => {
+  assert.equal(resolveManufacturerKey('apple'), 'apple');
+  assert.equal(resolveManufacturerKey('Apple'), 'apple');
+  assert.equal(resolveManufacturerKey('iPhone'), 'apple');
+  assert.equal(resolveManufacturerKey('Iphone'), 'apple');
+  assert.equal(resolveManufacturerKey('Huwaei'), 'huawei');
+  assert.equal(resolveManufacturerKey('tecno mobile'), 'tecno');
+  assert.equal(resolveManufacturerKey('Google Pixel'), 'google');
+
+  assert.equal(getManufacturerDisplayName('apple'), 'iPhone');
+  assert.equal(getManufacturerDisplayName('Apple'), 'iPhone');
+  assert.equal(getManufacturerDisplayName('tecno'), 'TECNO');
+  assert.equal(getManufacturerDisplayName('google'), 'Google Pixel');
+
+  assert.equal(formatIntakeDeviceLabel('apple', 'iPhone 15 Pro Max'), 'iPhone 15 Pro Max');
+  assert.equal(formatIntakeDeviceLabel('Apple', ''), 'iPhone · Unspecified Model');
+  assert.equal(formatIntakeDeviceLabel('tecno', 'Camon 30 Pro 5G'), 'TECNO Camon 30 Pro 5G');
+  assert.equal(formatIntakeDeviceLabel('samsung', 'Galaxy S24 Ultra'), 'Samsung Galaxy S24 Ultra');
+  assert.equal(formatIntakeDeviceLabel('other', 'Dell XPS 13'), 'Dell XPS 13');
+});
+
+test('3. Dynamic RepairPrice catalog merging deduplicates models and maps Apple/Iphone and Xiaomi sub-brands cleanly', () => {
+  const merged = buildMergedManufacturerCatalog([
+    { brand: 'Iphone', model: '15 pro max' },
+    { brand: 'Apple', model: 'iPhone 15 Pro Max' },
+    { brand: 'Iphone', model: '13 mini' },
+    { brand: 'Xiaomi', model: 'Redmi Note 13 Pro' },
+    { brand: 'Xiaomi', model: 'POCO X6 Pro' },
+    { brand: 'TECNO', model: 'Camon 30 Premier 5G' },
+    { brand: 'TECNO', model: 'Spark 30 Pro' },
+  ]);
+
+  const appleEntry = merged.find((m) => m.id === 'apple');
+  assert.ok(appleEntry, 'iPhone catalog entry should exist');
+  const lowerAppleModels = appleEntry.models.map((m) => m.toLowerCase());
+  assert.equal(
+    lowerAppleModels.filter((m) => m === 'iphone 15 pro max').length,
+    1,
+    'Duplicate iPhone 15 Pro Max entries must be deduplicated'
+  );
+  assert.equal(
+    lowerAppleModels.filter((m) => m === 'iphone 13 mini').length,
+    1,
+    'Normalized RepairPrice "Iphone" / "13 mini" must map cleanly without duplicating "iPhone 13 Mini"'
+  );
+
+  const redmiEntry = merged.find((m) => m.id === 'redmi');
+  assert.ok(redmiEntry?.models.some((m) => m.toLowerCase() === 'redmi note 13 pro'));
+  const xiaomiEntry = merged.find((m) => m.id === 'xiaomi');
+  assert.ok(!xiaomiEntry?.models.some((m) => /^redmi\b/i.test(m)), 'Redmi rows should route to Redmi catalog');
+  assert.ok(!xiaomiEntry?.models.some((m) => /^poco\b/i.test(m)), 'POCO rows should route to POCO catalog');
+});
+
+test('4. validateDeviceModelName accepts manual model names across conventions and rejects empty or excessive input', () => {
+  const validExamples = [
+    'Galaxy S25 Ultra',
+    'iPhone 17 Pro Max',
+    'Huawei Pura 80 Pro',
+    'Nokia X30',
+    'TECNO Camon 40 Pro',
+    'Redmi Note 14 Pro+',
+    'Google Pixel 10 Pro',
+    'Nothing Phone (2a) Plus',
+    'OnePlus Nord CE 4 / 5G',
+    'ROG Phone 9 Pro - Special Edition',
+  ];
+  for (const example of validExamples) {
+    assert.equal(validateDeviceModelName(example).isValid, true, `Should accept valid model: ${example}`);
+  }
+
+  assert.equal(validateDeviceModelName('').isValid, false);
+  assert.equal(validateDeviceModelName('   \t\n ').isValid, false);
+  assert.equal(validateDeviceModelName('---').isValid, false);
+  assert.equal(validateDeviceModelName('X'.repeat(121)).isValid, false);
+  assert.equal(validateDeviceModelName('X'.repeat(120)).isValid, true);
+});
+
+test('5. Device formatting and technician device category detection support iPhone and expanded manufacturers', () => {
+  const formattedTecno = formatDeviceName('tecno', 'camon 30 pro');
+  assert.equal(formattedTecno.brand, 'TECNO');
+  assert.equal(formattedTecno.fullName, 'TECNO Camon 30 Pro');
+
+  const formattedHuawei = formatDeviceName('huwaei', 'pura 70 pro');
+  assert.equal(formattedHuawei.brand, 'Huawei');
+
+  assert.equal(detectDeviceCategory({ deviceBrand: 'apple', deviceModel: 'iPhone 16 Pro' }), 'IPHONE');
+  assert.equal(detectDeviceCategory({ deviceBrand: 'iPhone', deviceModel: 'iPhone 15' }), 'IPHONE');
+  assert.equal(detectDeviceCategory({ deviceBrand: 'samsung', deviceModel: 'Galaxy S24 Ultra' }), 'SMARTPHONE');
+  assert.equal(detectDeviceCategory({ deviceBrand: 'tecno', deviceModel: 'Camon 30' }), 'SMARTPHONE');
+});
+
+test('6. DashboardLayout sidebar navigation places New Repair in 3rd position with strict RBAC and zero duplicates', () => {
+  const layoutContent = fs.readFileSync(path.join(process.cwd(), 'src/components/DashboardLayout.tsx'), 'utf-8');
+  const arrayMatch = layoutContent.match(/return \[\s*(\{ name: isManagerRole[\s\S]*?)\]\.filter\(/);
+  assert.ok(arrayMatch, 'Standard navigation array must exist in DashboardLayout.tsx');
+
+  const itemRegex = /\{\s*name:\s*(isManagerRole \? 'Manager Hub' : 'Overview'|'[^']+')\s*,\s*path:\s*'([^']+)'[\s\S]*?roles:\s*(\[[^\]]+\])/g;
+  const items: Array<{ name: string; path: string; roles: string[] }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = itemRegex.exec(arrayMatch[1])) !== null) {
+    const parsedRoles = JSON.parse(m[3].replace(/'/g, '"'));
+    items.push({ name: m[1], path: m[2], roles: parsedRoles });
+  }
+
+  const newRepairEntries = items.filter((item) => item.path === '/dashboard/repairs/new');
+  assert.equal(newRepairEntries.length, 1, 'New Repair nav item must appear exactly once with zero duplicates');
+
+  for (const role of ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']) {
+    const visible = items.filter((item) => hasAnyRole(role, item.roles));
+    assert.equal(visible[1]?.path, '/dashboard/repairs', `${role}: Repairs must be 2nd nav item`);
+    assert.equal(visible[2]?.path, '/dashboard/repairs/new', `${role}: New Repair must be 3rd nav item`);
+    assert.equal(visible[2]?.name, "'New Repair'", `${role}: 3rd nav item must be labeled New Repair`);
+  }
+
+  for (const role of ['ACCOUNTANT', 'INVENTORY_MANAGER', 'USER']) {
+    const visible = items.filter((item) => hasAnyRole(role, item.roles));
+    assert.ok(!visible.some((item) => item.path === '/dashboard/repairs/new'), `${role} must not see New Repair`);
+  }
+});
+
+test('7. NewRepair.tsx uses manual Model Name input, keeps manufacturer selector independent, and preserves full validation/idempotency/themes', () => {
+  const newRepairSrc = fs.readFileSync(path.join(process.cwd(), 'src/pages/dashboard/NewRepair.tsx'), 'utf-8');
+  const comboboxSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/repair/SearchableCatalogCombobox.tsx'), 'utf-8');
+  const repairsRouteSrc = fs.readFileSync(path.join(process.cwd(), 'api/_server/routes/repairs.ts'), 'utf-8');
+
+  // Manufacturer uses SearchableCatalogCombobox, while Model Name is a direct manual <Input>
+  assert.match(newRepairSrc, /id=\{`device-brand-\$\{idx\}`\}/);
+  const modelFieldMatch = newRepairSrc.match(
+    /htmlFor=\{`device-model-\$\{idx\}`\}[\s\S]*?device_\$\{idx\}_deviceModel/
+  );
+  assert.ok(modelFieldMatch, 'Model Name field block should exist');
+  assert.match(modelFieldMatch[0], /<Input\b/);
+  assert.doesNotMatch(modelFieldMatch[0], /SearchableCatalogCombobox|SelectTrigger/);
+  assert.match(newRepairSrc, /Enter device model \(e\.g\. Galaxy S25 Ultra\)/);
+  assert.match(newRepairSrc, /validateDeviceModelName/);
+  assert.match(newRepairSrc, /handleManufacturerChange/);
+  assert.doesNotMatch(newRepairSrc, /isModelCompatibleWithBrand/);
+  assert.doesNotMatch(newRepairSrc, /getModelOptionsForDevice/);
+  assert.doesNotMatch(newRepairSrc, /repair-prices/);
+
+  // Confirm form resilience, payment method, responsiveness, dark mode, and iframe safety
+  assert.match(newRepairSrc, /submitInFlightRef/);
+  assert.match(newRepairSrc, /clientRequestId/);
+  assert.match(newRepairSrc, /paymentMethod/);
+  assert.match(newRepairSrc, /customer-notes-input/);
+  assert.match(newRepairSrc, /grid-cols-1 md:grid-cols-2/);
+  assert.match(newRepairSrc, /xl:grid-cols-12/);
+  assert.match(newRepairSrc, /min-h-\[44px\]/);
+  assert.match(newRepairSrc, /tabular-nums/);
+  assert.match(newRepairSrc, /dark:bg-slate-900/);
+  assert.doesNotMatch(newRepairSrc, /window\.open\(/);
+  assert.doesNotMatch(newRepairSrc, /window\.alert\(/);
+  assert.doesNotMatch(newRepairSrc, /SelectItem value="apple">Apple iPhone/);
+  assert.doesNotMatch(newRepairSrc, /device\.deviceBrand\.toUpperCase\(\)/);
+
+  assert.match(comboboxSrc, /role="combobox"/);
+  assert.match(comboboxSrc, /role="listbox"/);
+  assert.match(comboboxSrc, /ArrowDown/);
+  assert.match(comboboxSrc, /Escape/);
+  assert.match(comboboxSrc, /min-h-\[44px\]/);
+  assert.match(comboboxSrc, /dark:bg-slate-900/);
+
+  assert.match(repairsRouteSrc, /ALLOWED_INTAKE_PAYMENT_METHODS/);
+  assert.match(repairsRouteSrc, /getIntakeIdempotencyKey/);
+  assert.match(repairsRouteSrc, /Intake Advance Deposit/);
+  assert.match(repairsRouteSrc, /from\('Payment'\)\.insert/);
+  assert.match(repairsRouteSrc, /Device model name must be 120 characters or fewer/);
+});

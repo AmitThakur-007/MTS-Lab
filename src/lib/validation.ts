@@ -164,3 +164,31 @@ export function validateRequired(value: any, fieldName: string): ValidationResul
   }
   return { isValid: true };
 }
+
+/**
+ * Validates manually entered smartphone/device model names:
+ * Allows letters, numbers, spaces, +, -, /, parentheses, and common model conventions
+ * while rejecting whitespace-only, missing alphanumeric content, control characters,
+ * or excessively long values (>120 chars).
+ */
+export function validateDeviceModelName(value: string): ValidationResult {
+  if (typeof value !== 'string' || !value.trim()) {
+    return { isValid: false, error: 'Model Name is required.' };
+  }
+
+  const trimmed = value.trim();
+  if (trimmed.length > 120) {
+    return { isValid: false, error: 'Model Name must be 120 characters or fewer.' };
+  }
+
+  if (/[\x00-\x1F\x7F]/.test(trimmed)) {
+    return { isValid: false, error: 'Model Name contains invalid characters.' };
+  }
+
+  if (!/[\p{L}\p{N}]/u.test(trimmed)) {
+    return { isValid: false, error: 'Enter a valid device model name (must include letters or numbers).' };
+  }
+
+  return { isValid: true };
+}
+

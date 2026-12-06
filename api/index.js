@@ -4771,6 +4771,49 @@ var OPS_REPAIR_VIEW_ROLES = [
   "TECHNICAL_ASSISTANT"
 ];
 var RESTRICTED_BASIC_TECH_ROLES2 = /* @__PURE__ */ new Set(["TECHNICIAN", "TECHNICAL_ASSISTANT"]);
+var ALLOWED_INTAKE_PAYMENT_METHODS = /* @__PURE__ */ new Set([
+  "CASH",
+  "ESEWA",
+  "KHALTI",
+  "BANK_TRANSFER",
+  "CARD",
+  "OTHER"
+]);
+function normalizeIntakePaymentMethod(raw) {
+  const normalized = String(raw || "CASH").trim().toUpperCase().replace(/[\s-]+/g, "_");
+  return ALLOWED_INTAKE_PAYMENT_METHODS.has(normalized) ? normalized : "CASH";
+}
+var intakeInFlightKeys = /* @__PURE__ */ new Set();
+var intakeCompletedCache = /* @__PURE__ */ new Map();
+function getIntakeIdempotencyKey(userId, clientRequestId) {
+  if (typeof clientRequestId !== "string") return null;
+  const trimmed = clientRequestId.trim();
+  if (!trimmed || trimmed.length > 128) return null;
+  return `${userId}:${trimmed}`;
+}
+function getCachedIntakeResponse(key) {
+  if (!key) return null;
+  const now = Date.now();
+  for (const [k, entry] of intakeCompletedCache.entries()) {
+    if (entry.expiresAt <= now) {
+      intakeCompletedCache.delete(k);
+    }
+  }
+  const hit = intakeCompletedCache.get(key);
+  return hit && hit.expiresAt > now ? hit : null;
+}
+function cacheIntakeResponse(key, status, body) {
+  if (!key) return;
+  if (intakeCompletedCache.size > 500) {
+    const oldestKey = intakeCompletedCache.keys().next().value;
+    if (oldestKey) intakeCompletedCache.delete(oldestKey);
+  }
+  intakeCompletedCache.set(key, {
+    expiresAt: Date.now() + 3e4,
+    status,
+    body
+  });
+}
 var STATUS_CATEGORY_EXPANSION = {
   PENDING: ["PENDING"],
   RECEIVED: ["RECEIVED"],
@@ -5759,7 +5802,18 @@ router3.get("/:id/notes", authenticate, async (req, res) => {
   }
 });
 router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res) => {
+  const idemKey = getIntakeIdempotencyKey(req.user.id, req.body?.clientRequestId);
   try {
+    const cached = getCachedIntakeResponse(idemKey);
+    if (cached) {
+      return res.status(cached.status).json(cached.body);
+    }
+    if (idemKey) {
+      if (intakeInFlightKeys.has(idemKey)) {
+        return res.status(409).json({ error: "This repair intake submission is already being processed." });
+      }
+      intakeInFlightKeys.add(idemKey);
+    }
     const {
       customerId,
       customerName,
@@ -5781,6 +5835,7 @@ router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res
       accessoriesReceived,
       estimatedCost,
       advancePaid,
+      paymentMethod,
       technicianId,
       branchId,
       priority = "NORMAL",
@@ -5803,8 +5858,22 @@ router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res
       batteryHealth,
       batterySerial
     } = req.body;
-    if (!customerName || !customerPhone || !deviceModel) {
+    const trimmedCustomerName = typeof customerName === "string" ? customerName.trim() : "";
+    const trimmedCustomerPhone = typeof customerPhone === "string" ? customerPhone.trim() : "";
+    const trimmedDeviceModel = typeof deviceModel === "string" ? deviceModel.trim() : "";
+    if (!trimmedCustomerName || !trimmedCustomerPhone || !trimmedDeviceModel) {
       return res.status(400).json({ error: "Customer name, phone, and device model are required." });
+    }
+    if (trimmedDeviceModel.length > 120) {
+      return res.status(400).json({ error: "Device model name must be 120 characters or fewer." });
+    }
+    const estCostParsed = estimatedCost === null || estimatedCost === void 0 || estimatedCost === "" ? 0 : Number(estimatedCost);
+    const advPaidParsed = advancePaid === null || advancePaid === void 0 || advancePaid === "" ? 0 : Number(advancePaid);
+    if (!Number.isFinite(estCostParsed) || estCostParsed < 0) {
+      return res.status(400).json({ error: "Estimated cost must be a valid non-negative number." });
+    }
+    if (!Number.isFinite(advPaidParsed) || advPaidParsed < 0) {
+      return res.status(400).json({ error: "Advance deposit must be a valid non-negative number." });
     }
     let resolvedCustomerId = customerId;
     if (!resolvedCustomerId) {
@@ -5849,8 +5918,9 @@ router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res
     }
     const repairNumber = await generateRepairNumber();
     const repairId = uuidv47();
-    const estCostNum = parseFloat(estimatedCost || 0) || 0;
-    const advPaidNum = parseFloat(advancePaid || 0) || 0;
+    const estCostNum = estCostParsed;
+    const advPaidNum = advPaidParsed;
+    const normalizedPaymentMethod = normalizeIntakePaymentMethod(paymentMethod);
     const paymentStatus = advPaidNum >= estCostNum && estCostNum > 0 ? "PAID" : advPaidNum > 0 ? "PARTIAL" : "UNPAID";
     const isWarrantyExplicit = hasBatteryWarranty === true || hasBatteryWarranty === "true";
     const newRepair = {
@@ -5861,7 +5931,7 @@ router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res
       customerPhone: customerPhone.trim(),
       customerEmail: customerEmail ? customerEmail.trim() : null,
       customerAddress: customerAddress ? customerAddress.trim() : null,
-      deviceBrand: deviceBrand || "Apple",
+      deviceBrand: typeof deviceBrand === "string" && deviceBrand.trim() ? deviceBrand.trim() : "apple",
       deviceModel: deviceModel.trim(),
       imeiNumber: imeiNumber ? String(imeiNumber).trim() : null,
       deviceColor: deviceColor || null,
@@ -5907,6 +5977,24 @@ router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res
       console.error("[REPAIR CREATE ERROR]", error);
       return res.status(500).json({ error: "Failed to create repair ticket." });
     }
+    if (advPaidNum > 0) {
+      const paymentId = uuidv47();
+      const { error: payErr } = await supabaseAdmin.from("Payment").insert([
+        {
+          id: paymentId,
+          repairId: created.id,
+          amount: advPaidNum,
+          method: normalizedPaymentMethod,
+          reference: "Intake Advance Deposit",
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        }
+      ]);
+      if (payErr) {
+        console.warn("[INTAKE ADVANCE PAYMENT INSERT WARN]", payErr);
+      } else {
+        await broadcastServerChange("Payment", "CREATE", paymentId);
+      }
+    }
     if (isWarrantyExplicit) {
       await syncBatteryWarrantyFromRepair(created, req.user);
     }
@@ -5945,7 +6033,9 @@ router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res
         priority: created.priority,
         technicianId: created.technicianId,
         technicianName: assignedTechName,
-        estimatedCost: created.estimatedCost
+        estimatedCost: created.estimatedCost,
+        advancePaid: created.advancePaid,
+        paymentMethod: advPaidNum > 0 ? normalizedPaymentMethod : void 0
       },
       newValue: {
         repairNumber: created.repairNumber,
@@ -5953,7 +6043,8 @@ router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res
         priority: created.priority,
         technicianId: created.technicianId,
         technicianName: assignedTechName,
-        estimatedCost: created.estimatedCost
+        estimatedCost: created.estimatedCost,
+        advancePaid: created.advancePaid
       }
     });
     if (created.technicianId) {
@@ -5978,15 +6069,32 @@ router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res
       }
     }
     await broadcastServerChange("Repair", "CREATE", created.id, created);
-    return res.status(201).json(enrichRepairTimeline(created));
+    const responsePayload = enrichRepairTimeline(created);
+    cacheIntakeResponse(idemKey, 201, responsePayload);
+    return res.status(201).json(responsePayload);
   } catch (err) {
     console.error("[CREATE REPAIR ERROR]", err);
     return res.status(500).json({ error: "Failed to register repair ticket." });
+  } finally {
+    if (idemKey) {
+      intakeInFlightKeys.delete(idemKey);
+    }
   }
 });
 var handleBatchRepairIntake = async (req, res) => {
   const createdRepairs = [];
+  const idemKey = getIntakeIdempotencyKey(req.user.id, req.body?.clientRequestId);
   try {
+    const cached = getCachedIntakeResponse(idemKey);
+    if (cached) {
+      return res.status(cached.status).json(cached.body);
+    }
+    if (idemKey) {
+      if (intakeInFlightKeys.has(idemKey)) {
+        return res.status(409).json({ error: "This batch repair intake submission is already being processed." });
+      }
+      intakeInFlightKeys.add(idemKey);
+    }
     const rawCustomer = req.body.customer || {};
     const customer = {
       id: rawCustomer.id || req.body.customerId,
@@ -6009,8 +6117,20 @@ var handleBatchRepairIntake = async (req, res) => {
     }
     for (let i = 0; i < devices.length; i++) {
       const dev = devices[i];
-      if (!dev || !dev.deviceModel || !dev.deviceModel.trim()) {
+      const trimmedModel = typeof dev?.deviceModel === "string" ? dev.deviceModel.trim() : "";
+      if (!dev || !trimmedModel) {
         return res.status(400).json({ error: `Device #${i + 1} is missing a valid device model.` });
+      }
+      if (trimmedModel.length > 120) {
+        return res.status(400).json({ error: `Device #${i + 1}: Device model name must be 120 characters or fewer.` });
+      }
+      const estParsed = dev.estimatedCost === null || dev.estimatedCost === void 0 || dev.estimatedCost === "" ? 0 : Number(dev.estimatedCost);
+      const advParsed = dev.advancePaid === null || dev.advancePaid === void 0 || dev.advancePaid === "" ? 0 : Number(dev.advancePaid);
+      if (!Number.isFinite(estParsed) || estParsed < 0) {
+        return res.status(400).json({ error: `Device #${i + 1}: Estimated cost must be non-negative.` });
+      }
+      if (!Number.isFinite(advParsed) || advParsed < 0) {
+        return res.status(400).json({ error: `Device #${i + 1}: Advance deposit must be non-negative.` });
       }
     }
     let resolvedCustomerId = customer.id;
@@ -6087,6 +6207,7 @@ var handleBatchRepairIntake = async (req, res) => {
       const repairId = uuidv47();
       const estCostNum = parseFloat(dev.estimatedCost || 0) || 0;
       const advPaidNum = parseFloat(dev.advancePaid || 0) || 0;
+      const normalizedPaymentMethod = normalizeIntakePaymentMethod(dev.paymentMethod);
       const paymentStatus = advPaidNum >= estCostNum && estCostNum > 0 ? "PAID" : advPaidNum > 0 ? "PARTIAL" : "UNPAID";
       const isWarrantyExplicit = dev.hasBatteryWarranty === true || dev.hasBatteryWarranty === "true";
       const newRepair = {
@@ -6097,7 +6218,7 @@ var handleBatchRepairIntake = async (req, res) => {
         customerPhone: customer.phone.trim(),
         customerEmail: customer.email ? customer.email.trim() : null,
         customerAddress: customer.address ? customer.address.trim() : null,
-        deviceBrand: dev.deviceBrand || "Apple",
+        deviceBrand: typeof dev.deviceBrand === "string" && dev.deviceBrand.trim() ? dev.deviceBrand.trim() : "apple",
         deviceModel: dev.deviceModel.trim(),
         imeiNumber: dev.imeiNumber ? String(dev.imeiNumber).trim() : null,
         deviceColor: dev.deviceColor || null,
@@ -6143,10 +6264,29 @@ var handleBatchRepairIntake = async (req, res) => {
         console.error(`[BATCH REPAIR DEVICE ${i + 1} INSERT ERROR]`, insertErr);
         if (createdRepairs.length > 0) {
           const insertedIds = createdRepairs.map((r) => r.id);
+          await supabaseAdmin.from("Payment").delete().in("repairId", insertedIds);
           await supabaseAdmin.from("RepairLog").delete().in("repairId", insertedIds);
           await supabaseAdmin.from("Repair").delete().in("id", insertedIds);
         }
         return res.status(500).json({ error: `Failed to create repair ticket for device #${i + 1} (${dev.deviceModel}). Batch rolled back.` });
+      }
+      if (advPaidNum > 0) {
+        const paymentId = uuidv47();
+        const { error: payErr } = await supabaseAdmin.from("Payment").insert([
+          {
+            id: paymentId,
+            repairId: created.id,
+            amount: advPaidNum,
+            method: normalizedPaymentMethod,
+            reference: "Intake Advance Deposit",
+            createdAt: (/* @__PURE__ */ new Date()).toISOString()
+          }
+        ]);
+        if (payErr) {
+          console.warn("[BATCH INTAKE ADVANCE PAYMENT INSERT WARN]", payErr);
+        } else {
+          await broadcastServerChange("Payment", "CREATE", paymentId);
+        }
       }
       if (isWarrantyExplicit) {
         await syncBatteryWarrantyFromRepair(created, req.user);
@@ -6203,23 +6343,28 @@ var handleBatchRepairIntake = async (req, res) => {
           customerName: created.customerName,
           deviceModel: created.deviceModel,
           batchIndex: i + 1,
-          totalDevices: devices.length
+          totalDevices: devices.length,
+          advancePaid: created.advancePaid,
+          paymentMethod: advPaidNum > 0 ? normalizedPaymentMethod : void 0
         }
       });
       createdRepairs.push(enrichRepairTimeline(created));
     }
-    return res.status(201).json({
+    const responsePayload = {
       success: true,
       totalRegistered: createdRepairs.length,
       count: createdRepairs.length,
       repairs: createdRepairs,
       customer: resolvedCustomerObj || customer
-    });
+    };
+    cacheIntakeResponse(idemKey, 201, responsePayload);
+    return res.status(201).json(responsePayload);
   } catch (batchErr) {
     console.error("[BATCH REPAIR INTAKE EXCEPTION]", batchErr);
     if (createdRepairs.length > 0) {
       try {
         const insertedIds = createdRepairs.map((r) => r.id);
+        await supabaseAdmin.from("Payment").delete().in("repairId", insertedIds);
         await supabaseAdmin.from("RepairLog").delete().in("repairId", insertedIds);
         await supabaseAdmin.from("Repair").delete().in("id", insertedIds);
       } catch (rollbackErr) {
@@ -6227,6 +6372,10 @@ var handleBatchRepairIntake = async (req, res) => {
       }
     }
     return res.status(500).json({ error: "Failed to process batch repair intake: " + (batchErr?.message || "Server error") });
+  } finally {
+    if (idemKey) {
+      intakeInFlightKeys.delete(idemKey);
+    }
   }
 };
 router3.post("/batch", authenticate, authorize(FRONT_DESK_OPS_ROLES), handleBatchRepairIntake);

@@ -89,7 +89,7 @@ export function detectDeviceCategory(repair: {
   }
 
   // iPhone Check
-  if (brand.includes('apple') || model.includes('iphone')) {
+  if (brand.includes('apple') || brand.includes('iphone') || model.includes('iphone')) {
     return 'IPHONE';
   }
 
