@@ -119,6 +119,7 @@ import RepairPrintReportModal from '@/components/repair/RepairPrintReportModal';
 import { Pagination } from '@/components/common/Pagination';
 import { REPAIRS_PER_PAGE, clampPage } from '@/lib/pagination';
 import { RepairsDashboardSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
 
@@ -261,8 +262,10 @@ export default function Repairs() {
   const [selectedSlipRepair, setSelectedSlipRepair] = useState<any | null>(null);
   const [isSlipModalOpen, setIsSlipModalOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(() => (isCacheValidForUser ? new Date() : null));
   const fetchInFlightRef = useRef(false);
+  const fetchSeqRef = useRef(0);
 
   // Courier Dispatch & Re-Problem Modal States
   const [courierDispatchModalRepair, setCourierDispatchModalRepair] = useState<any | null>(null);
@@ -493,37 +496,49 @@ export default function Repairs() {
     }
   };
 
-  // Fetch all repair records and staff from the real database with SWR & in-flight guard
+  // Fetch all repair records and staff from the real database with SWR, sequence & in-flight guard
   const fetchData = useCallback(async (isBackground = false) => {
     if (fetchInFlightRef.current) return;
     fetchInFlightRef.current = true;
+    const seq = ++fetchSeqRef.current;
     const hasCached = isCacheValidForUser || (cachedRepairs && cachedRepairs.length > 0);
     if (!isBackground && !hasCached) {
       setLoading(true);
+      setLoadError(null);
     } else if (!isBackground) {
       setIsRefreshing(true);
+      setLoadError(null);
     }
     try {
       const [repairRes, staffRes] = await Promise.all([
         api.get('/repairs'),
         api.get('/staff').catch(() => [])
       ]);
+      if (seq !== fetchSeqRef.current) return;
       const repairList = Array.isArray(repairRes) ? repairRes : (Array.isArray(repairRes?.repairs) ? repairRes.repairs : []);
       const staffListData = Array.isArray(staffRes) ? staffRes : [];
       setRepairs(repairList);
       setStaffList(staffListData);
+      setLoadError(null);
       setCachedRepairs(repairList, user?.id || null);
       setCachedStaffList(staffListData);
       setLastSyncedAt(new Date());
     } catch (err: any) {
-      toast.error(err.message || 'Failed to fetch repair records');
+      if (seq !== fetchSeqRef.current) return;
+      const msg = err?.message || 'Failed to fetch repair records';
+      if (!hasCached && repairs.length === 0) {
+        setLoadError(msg);
+      }
+      toast.error(msg);
       console.error(err);
     } finally {
       fetchInFlightRef.current = false;
-      setLoading(false);
-      setIsRefreshing(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+        setIsRefreshing(false);
+      }
     }
-  }, [isCacheValidForUser, cachedRepairs, setCachedRepairs, setCachedStaffList, user?.id]);
+  }, [isCacheValidForUser, cachedRepairs, repairs.length, setCachedRepairs, setCachedStaffList, user?.id]);
 
   useEffect(() => {
     if (!isCacheValidForUser) {
@@ -1059,6 +1074,24 @@ export default function Repairs() {
         </div>
       </div>
 
+      {loading && repairs.length === 0 ? (
+        <RepairsDashboardSkeleton
+          rows={6}
+          canDelete={canDelete}
+          isRestrictedBasicTech={isRestrictedBasicTech}
+          isCollapsed={isCollapsed}
+          canSendSms={canSendSms}
+          showCustomDateRow={dateFilterPreset === 'CUSTOM'}
+        />
+      ) : loadError && repairs.length === 0 ? (
+        <ErrorState
+          title="Unable to load repair records"
+          message={loadError}
+          onRetry={() => fetchData(false)}
+          isRetrying={isRefreshing}
+        />
+      ) : (
+        <>
       {/* 1. Dashboard Summary Cards */}
       <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 min-w-0">
         {/* Total Repairs */}
@@ -1144,7 +1177,7 @@ export default function Repairs() {
         {/* Repaired */}
         <Card
           onClick={() => setActiveStatusTab('REPAIRED')}
-          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md col-span-2 sm:col-span-1 ${activeStatusTab === 'REPAIRED' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md col-span-1 min-[380px]:col-span-2 sm:col-span-1 ${activeStatusTab === 'REPAIRED' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
             }`}
         >
           <div className="flex items-center justify-between">
@@ -1330,9 +1363,7 @@ export default function Repairs() {
       </div>
 
       {/* 3. Professional Repair Table & Responsive Cards */}
-      {loading ? (
-        <RepairsDashboardSkeleton rows={6} />
-      ) : finalFilteredRepairs.length === 0 ? (
+      {finalFilteredRepairs.length === 0 ? (
         <div className="text-center py-24 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
           <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <Smartphone className="h-8 w-8 text-slate-400 dark:text-slate-500" />
@@ -2194,6 +2225,8 @@ export default function Repairs() {
             itemsLabel="repairs"
           />
         </div>
+      )}
+        </>
       )}
 
 

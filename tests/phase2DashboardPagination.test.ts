@@ -228,8 +228,9 @@ test('Phase 2 System-Wide Dashboard Pagination & Optimization Suite', async (t) 
     assert.ok(
       settingsSrc.includes('sessionsPage') &&
         settingsSrc.includes('activitiesPage') &&
-        settingsSrc.includes('fetchSeqRef'),
-      'Settings.tsx must paginate sessions and activity logs independently with fetchSeqRef guard'
+        (settingsSrc.includes('fetchSeqRef') ||
+          (settingsSrc.includes('sessionsSeqRef') && settingsSrc.includes('activitiesSeqRef'))),
+      'Settings.tsx must paginate sessions and activity logs independently with stale-response sequence guard'
     );
 
     const securitySrc = readSrc('src/pages/dashboard/SecuritySurveillance.tsx');

@@ -503,104 +503,404 @@ export function BatteryWarrantyRecordsSkeleton({
 }
 
 /**
- * Repair Management Dashboard — Responsive Dual-Theme Skeleton
- * Matches KPI cards, filter toolbar, 9-group desktop table, and mobile workorder cards.
+ * Repair Management Dashboard — 1:1 Structural Dual-Theme Skeleton
+ * Mirrors exact layout, proportions, role-specific columns, mobile cards, and pagination of Repairs.tsx.
  */
-export function RepairsDashboardSkeleton({ rows = 6 }: { rows?: number }) {
+export interface RepairsDashboardSkeletonProps {
+  rows?: number;
+  canDelete?: boolean;
+  isRestrictedBasicTech?: boolean;
+  isCollapsed?: boolean;
+  canSendSms?: boolean;
+  showCustomDateRow?: boolean;
+}
+
+export function RepairsDashboardSkeleton({
+  rows = 6,
+  canDelete = false,
+  isRestrictedBasicTech = false,
+  isCollapsed = false,
+  canSendSms = false,
+  showCustomDateRow = false,
+}: RepairsDashboardSkeletonProps) {
+  const statusTabWidths = [
+    'w-[96px]',
+    'w-[88px]',
+    'w-[94px]',
+    'w-[106px]',
+    'w-[92px]',
+    'w-[96px]',
+    'w-[110px]',
+    'w-[96px]',
+  ];
+  const datePresetWidths = ['w-9', 'w-14', 'w-[74px]', 'w-[78px]', 'w-[84px]', 'w-16'];
+  const deviceTitleWidths = ['w-32', 'w-28', 'w-36', 'w-32', 'w-28', 'w-36'];
+  const problemWidths = ['w-44', 'w-36', 'w-48', 'w-40', 'w-32', 'w-44'];
+
   return (
-    <div role="status" aria-label="Loading repair management dashboard" className="space-y-4 sm:space-y-5">
-      {/* 5 KPI Summary Cards Skeleton */}
-      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {Array.from({ length: 5 }).map((_, i) => (
+    <div
+      role="status"
+      aria-label="Loading repair management dashboard"
+      className="space-y-6 min-w-0 w-full"
+    >
+      <span className="sr-only">Loading repair records, statistics, and filters...</span>
+
+      {/* 1. 5 KPI Summary Cards — exact grid & card cadence of Repairs.tsx */}
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 min-w-0">
+        {/* Card 1: Total Repairs (Active ALL default dark card) */}
+        <div className="rounded-2xl border border-slate-900 bg-slate-900 dark:border-indigo-500 dark:bg-indigo-600 p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-4 w-24 bg-slate-700 dark:bg-indigo-400/50 motion-reduce:animate-none" />
+            <Skeleton className="h-4 w-4 rounded bg-slate-700 dark:bg-indigo-400/50 shrink-0 motion-reduce:animate-none" />
+          </div>
+          <Skeleton className="mt-2 h-8 w-14 bg-slate-600 dark:bg-indigo-300/50 motion-reduce:animate-none" />
+          {!isRestrictedBasicTech ? (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <Skeleton className="h-[15px] w-20 bg-slate-700 dark:bg-indigo-400/40 motion-reduce:animate-none" />
+              <Skeleton className="h-[15px] w-16 bg-slate-700 dark:bg-indigo-400/40 motion-reduce:animate-none" />
+            </div>
+          ) : (
+            <Skeleton className="mt-1 h-[15px] w-28 bg-slate-700 dark:bg-indigo-400/40 motion-reduce:animate-none" />
+          )}
+        </div>
+
+        {/* Cards 2–5: Pending, Received, In Progress, Repaired / Ready */}
+        {[
+          { labelW: 'w-16', subW: 'w-24', extraClass: '' },
+          { labelW: 'w-20', subW: 'w-28', extraClass: '' },
+          { labelW: 'w-22', subW: 'w-32', extraClass: '' },
+          { labelW: 'w-28', subW: 'w-28', extraClass: 'col-span-1 min-[380px]:col-span-2 sm:col-span-1' },
+        ].map((card, i) => (
           <div
             key={i}
             className={cn(
-              'rounded-2xl border p-4 space-y-2.5',
-              i === 0
-                ? 'bg-slate-900 border-slate-800 dark:bg-slate-900 min-[380px]:col-span-2 sm:col-span-1'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+              'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm',
+              card.extraClass
             )}
           >
-            <div className="flex items-center justify-between">
-              <Skeleton className={cn('h-3 w-20', i === 0 ? 'bg-slate-700' : 'bg-slate-200 dark:bg-slate-800')} />
-              <Skeleton className={cn('h-4 w-4 rounded-full', i === 0 ? 'bg-slate-700' : 'bg-slate-200 dark:bg-slate-800')} />
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className={cn('h-4 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none', card.labelW)} />
+              <Skeleton className="h-4 w-4 rounded bg-slate-200 dark:bg-slate-800 shrink-0 motion-reduce:animate-none" />
             </div>
-            <Skeleton className={cn('h-8 w-16', i === 0 ? 'bg-slate-700' : 'bg-slate-300 dark:bg-slate-700')} />
-            <Skeleton className={cn('h-3 w-28', i === 0 ? 'bg-slate-700' : 'bg-slate-200 dark:bg-slate-800')} />
+            <Skeleton className="mt-2 h-8 w-12 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+            <Skeleton className={cn('mt-1 h-[15px] bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none', card.subW)} />
           </div>
         ))}
       </div>
 
-      {/* Filter Bar Skeleton */}
-      <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
-        <div className="flex flex-wrap gap-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-8 w-24 rounded-full bg-slate-200 dark:bg-slate-800" />
+      {/* 2. Filter Toolbar: 8 Status Tabs, Search + Technician/Sort Dropdowns, 6 Date Presets */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
+        {/* Status Tabs Navigation (8 tabs) */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          {statusTabWidths.map((wClass, i) => (
+            <div
+              key={i}
+              className={cn(
+                'h-8 px-3.5 rounded-xl flex items-center gap-2 shrink-0',
+                i === 0
+                  ? 'bg-slate-900 dark:bg-indigo-600 shadow-sm'
+                  : 'bg-slate-100/80 dark:bg-slate-800',
+                wClass
+              )}
+            >
+              <Skeleton
+                className={cn(
+                  'h-3 flex-1 rounded motion-reduce:animate-none',
+                  i === 0 ? 'bg-slate-600 dark:bg-indigo-300/60' : 'bg-slate-300 dark:bg-slate-700'
+                )}
+              />
+              <Skeleton
+                className={cn(
+                  'h-4 w-5 rounded-md shrink-0 motion-reduce:animate-none',
+                  i === 0 ? 'bg-slate-800 dark:bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'
+                )}
+              />
+            </div>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Skeleton className="h-9 flex-1 min-w-[200px] rounded-xl bg-slate-200 dark:bg-slate-800" />
-          <Skeleton className="h-9 w-56 rounded-xl bg-slate-200 dark:bg-slate-800" />
-          <Skeleton className="h-9 w-36 rounded-xl bg-slate-200 dark:bg-slate-800" />
-        </div>
-      </div>
 
-      {/* Mobile Workorder Cards Skeleton */}
-      <div className="md:hidden space-y-3">
-        {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
-          <div
-            key={i}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-3"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-1.5">
-                <Skeleton className="h-4 w-28 bg-slate-300 dark:bg-slate-700" />
-                <Skeleton className="h-3 w-36 bg-slate-200 dark:bg-slate-800" />
-              </div>
-              <Skeleton className="h-6 w-20 rounded-full bg-slate-200 dark:bg-slate-800" />
+        {/* Date Filter & Search Controls */}
+        <div className="flex flex-col gap-3 min-w-0">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 min-w-0">
+            {/* Search Box */}
+            <div className="relative flex-1 min-w-0 sm:min-w-[220px] h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center px-3.5 gap-2.5">
+              <Skeleton className="h-4 w-4 rounded shrink-0 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+              <Skeleton className="h-3.5 w-52 max-w-full rounded bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
             </div>
-            <Skeleton className="h-4 w-48 bg-slate-200 dark:bg-slate-800" />
-            <Skeleton className="h-3 w-full bg-slate-200 dark:bg-slate-800" />
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-              <Skeleton className="h-9 w-24 rounded-xl bg-slate-200 dark:bg-slate-800" />
-              <div className="flex gap-2">
-                <Skeleton className="h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
-                <Skeleton className="h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-800" />
+
+            {/* Technician & Sort Dropdowns */}
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 min-w-0">
+              <div className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 w-full sm:w-40 min-w-0 px-3 flex items-center justify-between gap-2">
+                <Skeleton className="h-3 w-20 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                <Skeleton className="h-3.5 w-3.5 rounded shrink-0 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+              </div>
+              <div className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 w-full sm:w-36 min-w-0 px-3 flex items-center justify-between gap-2">
+                <Skeleton className="h-3 w-16 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                <Skeleton className="h-3.5 w-3.5 rounded shrink-0 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
               </div>
             </div>
           </div>
-        ))}
+
+          {/* Date Filter Presets (6 presets + NPT badge) */}
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-1 mr-1 shrink-0">
+              <Skeleton className="h-3.5 w-9 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+              <Skeleton className="h-[21px] w-8 rounded bg-slate-100 dark:bg-slate-800 motion-reduce:animate-none" />
+            </div>
+            {datePresetWidths.map((wClass, i) => (
+              <Skeleton
+                key={i}
+                className={cn(
+                  'h-[26px] rounded-lg shrink-0 motion-reduce:animate-none',
+                  i === 0
+                    ? 'bg-indigo-600/80 dark:bg-indigo-600/70'
+                    : 'bg-slate-100 dark:bg-slate-800',
+                  wClass
+                )}
+              />
+            ))}
+          </div>
+        </div>
+
+        {showCustomDateRow && (
+          <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <Skeleton className="h-9 w-48 rounded-xl bg-slate-100 dark:bg-slate-800 motion-reduce:animate-none" />
+            <Skeleton className="h-9 w-44 rounded-xl bg-slate-100 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
+        )}
       </div>
 
-      {/* Desktop Table Skeleton */}
-      <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-        <div className="grid grid-cols-8 gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-3 w-20 bg-slate-200 dark:bg-slate-800" />
-          ))}
+      {/* 3. Repair Table (md+), Mobile Cards (<md), and Pagination Bar */}
+      <div className="space-y-4 min-w-0">
+        {/* Desktop & Tablet Table View — mirrors exact columns & lg:table-fixed */}
+        <div className="hidden md:block min-w-0 w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div className="mts-table-scroll">
+            <table
+              className={cn(
+                'w-full lg:table-fixed text-left text-xs xl:text-sm border-collapse',
+                isCollapsed ? 'min-w-[820px] lg:min-w-0' : 'min-w-[860px] xl:min-w-0'
+              )}
+            >
+              <thead className="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  {canDelete && (
+                    <th className="py-3 pl-2.5 pr-1 lg:px-1.5 w-[36px] text-center">
+                      <Skeleton className="w-4 h-4 rounded mx-auto bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                    </th>
+                  )}
+                  <th className="py-3 px-2 lg:px-2.5 w-[16%]">
+                    <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                  </th>
+                  <th className="py-3 px-2 lg:px-2.5 w-[17%]">
+                    <Skeleton className="h-3 w-16 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                  </th>
+                  <th className="py-3 px-2 lg:px-2.5">
+                    <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                  </th>
+                  <th className="py-3 px-2 lg:px-2.5">
+                    <Skeleton className="h-3 w-16 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                  </th>
+                  <th className="py-3 px-2 lg:px-2.5 w-[11%]">
+                    <Skeleton className="h-3 w-20 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                  </th>
+                  <th className="py-3 px-2 lg:px-2.5 w-[11%]">
+                    <Skeleton className="h-3 w-12 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                  </th>
+                  {!isRestrictedBasicTech && (
+                    <th className="py-3 px-2 lg:px-2.5 w-[9%]">
+                      <Skeleton className="h-3 w-14 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                    </th>
+                  )}
+                  <th className="py-3 px-2 lg:px-2.5 text-right w-[116px] xl:w-[124px] md:max-lg:sticky md:max-lg:right-0 md:max-lg:z-10 md:max-lg:bg-slate-50/95 dark:md:max-lg:bg-slate-800/95">
+                    <Skeleton className="h-3 w-14 ml-auto bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {Array.from({ length: rows }).map((_, i) => {
+                  const showExtraBadge = i % 3 === 0;
+                  const showUnassigned = i % 4 === 2;
+                  const showSmsSubStatus = i % 3 === 1;
+                  return (
+                    <tr key={i}>
+                      {canDelete && (
+                        <td className="py-3 pl-2.5 pr-1 lg:px-1.5 text-center align-middle">
+                          <Skeleton className="w-4 h-4 rounded mx-auto bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                        </td>
+                      )}
+
+                      {/* Stacked Repair # + Date (NPT) */}
+                      <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                        <div className="flex flex-wrap items-center gap-1 min-w-0">
+                          <Skeleton className="h-4 xl:h-[18px] w-24 bg-indigo-200/80 dark:bg-indigo-900/50 motion-reduce:animate-none" />
+                          {showExtraBadge && (
+                            <Skeleton className="h-3.5 w-8 rounded bg-amber-200/70 dark:bg-amber-900/40 shrink-0 motion-reduce:animate-none" />
+                          )}
+                        </div>
+                        <Skeleton className="h-3.5 w-28 max-w-full mt-0.5 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                      </td>
+
+                      {/* Customer + Call & WhatsApp Icons */}
+                      <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                        <Skeleton className="h-4 xl:h-[18px] w-28 max-w-full bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                        <div className="flex items-center gap-1 mt-0.5 min-w-0">
+                          <Skeleton className="h-3.5 w-20 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                          <Skeleton className="w-6 h-6 rounded-md bg-emerald-100 dark:bg-emerald-950/50 shrink-0 motion-reduce:animate-none" />
+                          <Skeleton className="w-6 h-6 rounded-md bg-emerald-100 dark:bg-emerald-950/50 shrink-0 motion-reduce:animate-none" />
+                        </div>
+                      </td>
+
+                      {/* Device / Model */}
+                      <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Skeleton className="w-3.5 h-3.5 rounded shrink-0 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                          <Skeleton
+                            className={cn(
+                              'h-4 xl:h-[18px] max-w-full bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none',
+                              deviceTitleWidths[i % deviceTitleWidths.length]
+                            )}
+                          />
+                        </div>
+                        {i % 3 === 0 && (
+                          <Skeleton className="h-3 w-24 mt-0.5 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                        )}
+                      </td>
+
+                      {/* Problem (1-Line Truncated) */}
+                      <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                        <Skeleton
+                          className={cn(
+                            'h-4 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none',
+                            problemWidths[i % problemWidths.length]
+                          )}
+                        />
+                      </td>
+
+                      {/* Technician */}
+                      <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                        {showUnassigned ? (
+                          <Skeleton className="h-6 w-16 rounded-lg bg-amber-100/80 dark:bg-amber-950/50 motion-reduce:animate-none" />
+                        ) : (
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Skeleton className="w-5 h-5 xl:w-6 xl:h-6 rounded-full bg-slate-300 dark:bg-slate-700 shrink-0 motion-reduce:animate-none" />
+                            <Skeleton className="h-3.5 w-16 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Status (+ SMS sub-status badge when Repaired/Ready) */}
+                      <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
+                        <div className="flex flex-col items-start gap-1 min-w-0">
+                          <Skeleton className="h-5 w-20 max-w-full rounded-lg bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                          {showSmsSubStatus && (
+                            <Skeleton className="h-3.5 w-16 max-w-full rounded bg-slate-100 dark:bg-slate-800/80 motion-reduce:animate-none" />
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Payment (hidden for basic technician roles) */}
+                      {!isRestrictedBasicTech && (
+                        <td className="py-3 px-2 lg:px-2.5 align-middle whitespace-nowrap min-w-0">
+                          <Skeleton className="h-4 w-16 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                          <Skeleton className="mt-1 h-4 w-14 rounded bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                        </td>
+                      )}
+
+                      {/* Actions (sticky on tablet md:max-lg) */}
+                      <td className="py-3 px-1.5 xl:px-2.5 text-right align-middle whitespace-nowrap md:max-lg:sticky md:max-lg:right-0 md:max-lg:z-10 md:max-lg:bg-white dark:md:max-lg:bg-slate-900 md:max-lg:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">
+                        <div className="flex items-center justify-end gap-0.5 xl:gap-1">
+                          <Skeleton className="h-7 xl:h-8 w-14 xl:w-16 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0 motion-reduce:animate-none" />
+                          {canSendSms && showSmsSubStatus && (
+                            <Skeleton className="h-7 w-7 xl:h-8 xl:w-8 rounded-lg bg-teal-100 dark:bg-teal-950/50 shrink-0 motion-reduce:animate-none" />
+                          )}
+                          <Skeleton className="h-7 w-7 xl:h-8 xl:w-8 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0 motion-reduce:animate-none" />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {Array.from({ length: rows }).map((_, i) => (
-            <div key={i} className="grid grid-cols-8 gap-3 items-center px-4 py-3.5">
-              <div className="space-y-1.5">
-                <Skeleton className="h-3.5 w-24 bg-slate-300 dark:bg-slate-700" />
-                <Skeleton className="h-2.5 w-28 bg-slate-200 dark:bg-slate-800" />
+
+        {/* Dedicated Mobile Workorder Cards (<768px / Smartphones) */}
+        <div className="grid grid-cols-1 gap-3 md:hidden min-w-0">
+          {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-sm space-y-3 min-w-0"
+            >
+              {/* Card Top Bar */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0 pt-0.5">
+                  {canDelete && (
+                    <Skeleton className="w-6 h-6 rounded-md bg-slate-200 dark:bg-slate-800 shrink-0 motion-reduce:animate-none" />
+                  )}
+                  <Skeleton className="h-5 w-24 bg-indigo-200/80 dark:bg-indigo-900/50 motion-reduce:animate-none" />
+                  <Skeleton className="h-5 w-20 rounded-md bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                </div>
+                <Skeleton className="h-9 w-9 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0 motion-reduce:animate-none" />
               </div>
-              <div className="space-y-1.5">
-                <Skeleton className="h-3.5 w-28 bg-slate-300 dark:bg-slate-700" />
-                <Skeleton className="h-2.5 w-24 bg-slate-200 dark:bg-slate-800" />
+
+              {/* Device + Problem + NPT Time */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <Skeleton className="h-5 w-40 max-w-full bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                  <Skeleton className="h-3.5 w-24 shrink-0 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                </div>
+                <div className="space-y-1">
+                  <Skeleton className="h-3.5 w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                  <Skeleton className="h-3.5 w-4/5 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                </div>
               </div>
-              <Skeleton className="h-3.5 w-28 bg-slate-200 dark:bg-slate-800" />
-              <Skeleton className="h-3.5 w-32 bg-slate-200 dark:bg-slate-800" />
-              <Skeleton className="h-5 w-24 rounded-full bg-slate-200 dark:bg-slate-800" />
-              <Skeleton className="h-6 w-20 rounded-full bg-slate-200 dark:bg-slate-800" />
-              <Skeleton className="h-5 w-16 bg-slate-200 dark:bg-slate-800" />
-              <div className="flex justify-end gap-1.5">
-                <Skeleton className="h-8 w-16 rounded-lg bg-slate-200 dark:bg-slate-800" />
-                <Skeleton className="h-8 w-8 rounded-lg bg-slate-200 dark:bg-slate-800" />
+
+              {/* Customer + Call & WhatsApp + Tech/Payment */}
+              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="min-w-0 space-y-1">
+                    <Skeleton className="h-2.5 w-14 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-4 w-32 max-w-full bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                    <Skeleton className="h-3.5 w-24 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Skeleton className="h-11 w-[74px] rounded-xl bg-emerald-100 dark:bg-emerald-950/50 motion-reduce:animate-none" />
+                    <Skeleton className="h-11 w-11 rounded-xl bg-emerald-100 dark:bg-emerald-950/50 motion-reduce:animate-none" />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <Skeleton className="h-4 w-28 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                  {!isRestrictedBasicTech && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Skeleton className="h-4 w-16 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+                      <Skeleton className="h-4 w-12 rounded bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Card Footer Actions */}
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <Skeleton className="h-6 w-24 rounded-lg bg-slate-100 dark:bg-slate-800 motion-reduce:animate-none" />
+                <Skeleton className="min-h-[44px] w-36 rounded-xl bg-slate-900/80 dark:bg-slate-200/80 ml-auto motion-reduce:animate-none" />
               </div>
             </div>
           ))}
+        </div>
+
+        {/* Pagination Bar Skeleton */}
+        <div className="mt-6 w-full min-w-0 max-w-full flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 bg-white/95 dark:bg-slate-900/95 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
+          <Skeleton className="h-4 w-52 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            <Skeleton className="hidden sm:block h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            <Skeleton className="h-11 sm:h-9 w-24 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            <Skeleton className="h-11 sm:h-9 w-10 sm:w-9 rounded-xl bg-slate-900/80 dark:bg-cyan-500/50 motion-reduce:animate-none" />
+            <Skeleton className="h-11 sm:h-9 w-10 sm:w-9 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            <Skeleton className="h-11 sm:h-9 w-10 sm:w-9 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            <Skeleton className="h-11 sm:h-9 w-20 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            <Skeleton className="hidden sm:block h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          </div>
         </div>
       </div>
     </div>
