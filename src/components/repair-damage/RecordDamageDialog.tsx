@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { STANDARD_COMPONENTS, DAMAGE_TYPES } from './types';
 import { api } from '@/services/api';
+import { DEVICE_BRANDS, formatDeviceName, normalizeDeviceBrand } from '@/lib/device';
 import { toast } from 'sonner';
 
 interface Props {
@@ -90,7 +91,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
       repairNumber: repair.repairNumber,
       customerId: repair.customerId || '',
       customerName: repair.customerName || '',
-      deviceBrand: repair.deviceBrand || '',
+      deviceBrand: normalizeDeviceBrand(repair.deviceBrand) || '',
       deviceModel: repair.deviceModel || '',
       staffId: prev.staffId || repair.technicianId || '',
     }));
@@ -117,6 +118,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
     try {
       await api.post('/repair-damage', {
         ...formData,
+        deviceBrand: normalizeDeviceBrand(formData.deviceBrand) || undefined,
         quantity: Number(formData.quantity) || 1,
         estimatedCost: formData.estimatedCost ? parseFloat(formData.estimatedCost) : undefined,
       });
@@ -226,7 +228,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
                       className="p-3 hover:bg-slate-50 dark:hover:bg-slate-700/60 cursor-pointer flex items-center justify-between text-xs gap-2"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold text-slate-900 dark:text-white font-mono truncate">#{r.repairNumber} • {r.deviceBrand} {r.deviceModel}</p>
+                        <p className="font-bold text-slate-900 dark:text-white font-mono truncate">#{r.repairNumber} • {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}</p>
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{r.customerName} ({r.customerPhone})</p>
                       </div>
                       <Badge variant="outline" className="text-[10px] font-bold shrink-0 border-slate-200 dark:border-slate-700 dark:text-slate-300">Select</Badge>
@@ -240,12 +242,23 @@ export const RecordDamageDialog: React.FC<Props> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
               <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Device Brand</Label>
-                <Input 
-                  placeholder="e.g. Samsung, Apple, Xiaomi"
+                <Select
                   value={formData.deviceBrand}
-                  onChange={e => setFormData({ ...formData, deviceBrand: e.target.value })}
-                  className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 text-xs font-medium dark:text-white"
-                />
+                  onValueChange={v => setFormData({ ...formData, deviceBrand: v })}
+                >
+                  <SelectTrigger className="h-11 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-medium dark:text-white">
+                    <SelectValue placeholder="Select Brand">
+                      {formData.deviceBrand || 'Select Brand'}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl shadow-xl max-h-64 z-[70]">
+                    {DEVICE_BRANDS.map((brand) => (
+                      <SelectItem key={brand.value} value={brand.value} className="text-xs font-medium">
+                        {brand.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Device Model</Label>

@@ -31,6 +31,13 @@ import {
   getAllRepairSmsSummaries,
   prepareOrGetPendingNotification,
 } from '../services/smsStorage';
+import {
+  DEFAULT_DEVICE_BRAND,
+  getBrandSearchIlikeTerms,
+  normalizeDeviceBrand,
+  normalizeDeviceBrandOrDefault,
+} from '../../../src/lib/deviceBrands';
+import { formatDeviceName } from '../../../src/lib/device';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -183,6 +190,7 @@ export function normalizeRepairRecord<T extends Record<string, any>>(repair: T):
 } {
   if (!repair) return repair as any;
   const rawBrand = repair.deviceBrand || repair.device_brand || repair.brand || null;
+  const normalizedBrand = rawBrand ? normalizeDeviceBrand(String(rawBrand)) || String(rawBrand).trim() : null;
   const rawModel = repair.deviceModel || repair.device_model || repair.model || null;
   const imei = repair.imeiNumber || repair.imei_sn || repair.imei || null;
   const customerName = repair.customerName || repair.customer?.name || repair.customer_name || null;
@@ -199,7 +207,8 @@ export function normalizeRepairRecord<T extends Record<string, any>>(repair: T):
 
   return {
     ...repair,
-    device_brand: rawBrand,
+    deviceBrand: normalizedBrand ?? repair.deviceBrand ?? null,
+    device_brand: normalizedBrand,
     device_model: rawModel,
     imei_sn: imei,
     customer_name: customerName,
@@ -463,6 +472,8 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       technicianId,
       branchId,
       priority,
+      brand,
+      deviceBrand,
       search,
       receivingMethod,
       isCourierIn,
@@ -477,6 +488,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       page = '1',
       paginate,
     } = req.query;
+    const requestedBrand = (brand || deviceBrand) as string | undefined;
 
     const isPaginatedRequest = String(paginate).toLowerCase() === 'true' || req.query.format === 'paginated' || (req.query.page !== undefined && limit === undefined);
     const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
@@ -519,6 +531,15 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
         q = q.eq('priority', String(priority));
       }
 
+      if (requestedBrand && String(requestedBrand).toUpperCase() !== 'ALL') {
+        const brandTerms = getBrandSearchIlikeTerms(String(requestedBrand))
+          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .filter(Boolean);
+        if (brandTerms.length > 0) {
+          q = q.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(','));
+        }
+      }
+
       if (branchId && branchId !== 'ALL') {
         q = q.eq('branchId', String(branchId));
       }
@@ -559,7 +580,18 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       if (search) {
         const s = String(search).trim().replace(/[,()]/g, ' ');
         if (s) {
-          q = q.or(`repairNumber.ilike.%${s}%,customerName.ilike.%${s}%,customerPhone.ilike.%${s}%,deviceModel.ilike.%${s}%,imeiNumber.ilike.%${s}%`);
+          const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s)))
+            .map((t) => t.replace(/[,()]/g, ' ').trim())
+            .filter(Boolean)
+            .map((t) => `deviceBrand.ilike.%${t}%`);
+          q = q.or([
+            `repairNumber.ilike.%${s}%`,
+            `customerName.ilike.%${s}%`,
+            `customerPhone.ilike.%${s}%`,
+            ...brandSearchClauses,
+            `deviceModel.ilike.%${s}%`,
+            `imeiNumber.ilike.%${s}%`,
+          ].join(','));
         }
       }
 
@@ -867,13 +899,34 @@ router.get('/export', authenticate, authorize(REPAIR_EXPORT_ROLES), async (req: 
         }
       }
 
+      const exportBrand = (req.query.brand || req.query.deviceBrand) as string | undefined;
+      if (exportBrand && String(exportBrand).toUpperCase() !== 'ALL') {
+        const brandTerms = getBrandSearchIlikeTerms(String(exportBrand))
+          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .filter(Boolean);
+        if (brandTerms.length > 0) {
+          query = query.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(','));
+        }
+      }
+
       if (effectiveStart) query = query.gte('createdAt', effectiveStart);
       if (effectiveEnd) query = query.lt('createdAt', effectiveEnd);
 
       if (search) {
         const s = String(search).trim().replace(/[,()]/g, ' ');
         if (s) {
-          query = query.or(`repairNumber.ilike.%${s}%,customerName.ilike.%${s}%,customerPhone.ilike.%${s}%,deviceModel.ilike.%${s}%,imeiNumber.ilike.%${s}%`);
+          const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s)))
+            .map((t) => t.replace(/[,()]/g, ' ').trim())
+            .filter(Boolean)
+            .map((t) => `deviceBrand.ilike.%${t}%`);
+          query = query.or([
+            `repairNumber.ilike.%${s}%`,
+            `customerName.ilike.%${s}%`,
+            `customerPhone.ilike.%${s}%`,
+            ...brandSearchClauses,
+            `deviceModel.ilike.%${s}%`,
+            `imeiNumber.ilike.%${s}%`,
+          ].join(','));
         }
       }
 
@@ -909,7 +962,7 @@ router.get('/export', authenticate, authorize(REPAIR_EXPORT_ROLES), async (req: 
       'Repair Number': r.repairNumber,
       'Customer Name': r.customerName,
       'Phone': r.customerPhone,
-      'Device Brand': r.deviceBrand,
+      'Device Brand': normalizeDeviceBrand(r.deviceBrand) || r.deviceBrand,
       'Device Model': r.deviceModel,
       'IMEI': r.imeiNumber || 'N/A',
       'Problem': r.problemDescription,
@@ -943,7 +996,7 @@ router.get('/import/template', authenticate, authorize(FRONT_DESK_OPS_ROLES), (_
       'Customer Phone': '9841234567',
       'Customer Email': 'ram@example.com',
       'Customer Address': 'New Road, Kathmandu',
-      'Device Brand': 'Apple',
+      'Device Brand': DEFAULT_DEVICE_BRAND,
       'Device Model': 'iPhone 13 Pro',
       'IMEI / Serial': '354892019283741',
       'Problem Description': 'Broken OLED screen, touch not working',
@@ -1001,7 +1054,8 @@ router.post('/import/preview', authenticate, authorize(FRONT_DESK_OPS_ROLES), up
       const customerPhoneRaw = String(r['Customer Phone'] || r['customerPhone'] || r['Phone'] || '').trim();
       const customerEmail = String(r['Customer Email'] || r['customerEmail'] || r['Email'] || '').trim();
       const customerAddress = String(r['Customer Address'] || r['customerAddress'] || r['Address'] || '').trim();
-      const deviceBrand = String(r['Device Brand'] || r['deviceBrand'] || r['Brand'] || 'Other').trim();
+      const rawDeviceBrand = String(r['Device Brand'] || r['deviceBrand'] || r['Brand'] || '').trim();
+      const deviceBrand = normalizeDeviceBrandOrDefault(rawDeviceBrand, DEFAULT_DEVICE_BRAND);
       const deviceModel = String(r['Device Model'] || r['deviceModel'] || r['Model'] || '').trim();
       const imeiNumber = String(r['IMEI / Serial'] || r['IMEI'] || r['imeiNumber'] || '').trim();
       const problemDescription = String(r['Problem Description'] || r['problemDescription'] || r['Problem'] || '').trim();
@@ -1062,7 +1116,7 @@ router.post('/import/preview', authenticate, authorize(FRONT_DESK_OPS_ROLES), up
           customerPhone: customerPhoneRaw,
           customerEmail,
           customerAddress,
-          deviceBrand: deviceBrand || 'Other',
+          deviceBrand,
           deviceModel,
           imeiNumber,
           problemDescription: problemDescription || 'General diagnostic & repair',
@@ -1167,7 +1221,7 @@ router.post('/import/confirm', authenticate, authorize(FRONT_DESK_OPS_ROLES), as
         customerPhone: cleanPhone,
         customerEmail: cleanEmail,
         customerAddress: cleanAddress,
-        deviceBrand: (item.deviceBrand || 'Other').trim(),
+        deviceBrand: normalizeDeviceBrandOrDefault(item.deviceBrand, DEFAULT_DEVICE_BRAND),
         deviceModel: String(item.deviceModel).trim(),
         imeiNumber: item.imeiNumber ? String(item.imeiNumber).trim() : null,
         problemDescription: item.problemDescription ? String(item.problemDescription).trim() : 'General diagnostic & repair',
@@ -1537,7 +1591,7 @@ router.post('/', authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req: Auth
       customerPhone: customerPhone.trim(),
       customerEmail: customerEmail ? customerEmail.trim() : null,
       customerAddress: customerAddress ? customerAddress.trim() : null,
-      deviceBrand: typeof deviceBrand === 'string' && deviceBrand.trim() ? deviceBrand.trim() : 'apple',
+      deviceBrand: normalizeDeviceBrandOrDefault(typeof deviceBrand === 'string' ? deviceBrand : '', DEFAULT_DEVICE_BRAND),
       deviceModel: deviceModel.trim(),
       imeiNumber: imeiNumber ? String(imeiNumber).trim() : null,
       deviceColor: deviceColor || null,
@@ -1672,7 +1726,7 @@ router.post('/', authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req: Auth
         await createNotification({
           userId: created.technicianId,
           title: `${priorityEmoji} ${isUrgent ? 'Urgent Repair Assigned' : 'New Repair Assigned'}: #${created.repairNumber}`,
-          message: `${created.deviceBrand || ''} ${created.deviceModel || ''} (${created.customerName || 'Customer'}) assigned by ${req.user!.name}. Problem: ${created.problemDescription || 'Inspection required'}`,
+          message: `${formatDeviceName(created.deviceBrand, created.deviceModel).fullName} (${created.customerName || 'Customer'}) assigned by ${req.user!.name}. Problem: ${created.problemDescription || 'Inspection required'}`,
           type: isUrgent ? 'REPAIR_URGENT' : 'REPAIR_ASSIGNED',
           priority: created.priority || 'NORMAL',
           repairId: created.id,
@@ -1880,7 +1934,7 @@ const handleBatchRepairIntake = async (req: AuthRequest, res: Response) => {
         customerPhone: customer.phone.trim(),
         customerEmail: customer.email ? customer.email.trim() : null,
         customerAddress: customer.address ? customer.address.trim() : null,
-        deviceBrand: typeof dev.deviceBrand === 'string' && dev.deviceBrand.trim() ? dev.deviceBrand.trim() : 'apple',
+        deviceBrand: normalizeDeviceBrandOrDefault(typeof dev.deviceBrand === 'string' ? dev.deviceBrand : '', DEFAULT_DEVICE_BRAND),
         deviceModel: dev.deviceModel.trim(),
         imeiNumber: dev.imeiNumber ? String(dev.imeiNumber).trim() : null,
         deviceColor: dev.deviceColor || null,
@@ -1991,7 +2045,7 @@ const handleBatchRepairIntake = async (req: AuthRequest, res: Response) => {
           await createNotification({
             userId: created.technicianId,
             title: `${priorityEmoji} ${isUrgent ? 'Urgent Repair Assigned' : 'New Repair Assigned'}: #${created.repairNumber}`,
-            message: `${created.deviceBrand || ''} ${created.deviceModel || ''} (${created.customerName || 'Customer'}) assigned by ${req.user!.name}. Problem: ${created.problemDescription || 'Inspection required'}`,
+            message: `${formatDeviceName(created.deviceBrand, created.deviceModel).fullName} (${created.customerName || 'Customer'}) assigned by ${req.user!.name}. Problem: ${created.problemDescription || 'Inspection required'}`,
             type: isUrgent ? 'REPAIR_URGENT' : 'REPAIR_ASSIGNED',
             priority: created.priority || 'NORMAL',
             repairId: created.id,
@@ -2169,6 +2223,18 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
         updateData[key] = rawBody[key];
       }
     }
+    if (updateData.deviceBrand !== undefined) {
+      updateData.deviceBrand = normalizeDeviceBrandOrDefault(
+        typeof updateData.deviceBrand === 'string' ? updateData.deviceBrand : '',
+        DEFAULT_DEVICE_BRAND
+      );
+    }
+    if (updateData.deviceBrand !== undefined) {
+      updateData.deviceBrand = normalizeDeviceBrandOrDefault(
+        typeof updateData.deviceBrand === 'string' ? updateData.deviceBrand : '',
+        DEFAULT_DEVICE_BRAND
+      );
+    }
 
     if (RESTRICTED_BASIC_TECH_ROLES.has(role)) {
       delete updateData.estimatedCost;
@@ -2297,7 +2363,7 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
     if (statusChanged) {
       if (isRepairedStatusEligible(updated.status)) {
         try {
-          const deviceModelFull = `${updated.deviceBrand ? `${updated.deviceBrand} ` : ''}${updated.deviceModel || ''}`.trim();
+          const deviceModelFull = formatDeviceName(updated.deviceBrand, updated.deviceModel).fullName;
           prepareOrGetPendingNotification({
             repairId: updated.id,
             repairNumber: updated.repairNumber,
@@ -2305,7 +2371,7 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
             customerName: updated.customerName,
             customerPhone: updated.customerPhone,
             deviceModel: deviceModelFull,
-            deviceBrand: updated.deviceBrand,
+            deviceBrand: normalizeDeviceBrand(updated.deviceBrand) || updated.deviceBrand,
             staffId: req.user!.id,
             staffName: req.user!.name || 'Staff',
             staffRole: req.user!.role,
@@ -2512,7 +2578,7 @@ router.patch('/:id/technician-update', authenticate, authorize(['SUPER_ADMIN', '
 
       if (isRepairedStatusEligible(status)) {
         try {
-          const devModel = `${updatedRepair.deviceBrand ? `${updatedRepair.deviceBrand} ` : ''}${updatedRepair.deviceModel || ''}`.trim();
+          const devModel = formatDeviceName(updatedRepair.deviceBrand, updatedRepair.deviceModel).fullName;
           prepareOrGetPendingNotification({
             repairId: updatedRepair.id,
             repairNumber: updatedRepair.repairNumber,
@@ -2520,7 +2586,7 @@ router.patch('/:id/technician-update', authenticate, authorize(['SUPER_ADMIN', '
             customerName: updatedRepair.customerName,
             customerPhone: updatedRepair.customerPhone,
             deviceModel: devModel,
-            deviceBrand: updatedRepair.deviceBrand,
+            deviceBrand: normalizeDeviceBrand(updatedRepair.deviceBrand) || updatedRepair.deviceBrand,
             staffId: req.user!.id,
             staffName: req.user!.name || 'Staff',
             staffRole: req.user!.role,
@@ -2781,7 +2847,7 @@ const handleCancelRepair = async (req: AuthRequest, res: Response) => {
         await createNotification({
           userId: existingRepair.technicianId,
           title: `🚫 Job #${existingRepair.repairNumber} Cancelled`,
-          message: `Repair #${existingRepair.repairNumber} (${existingRepair.deviceBrand} ${existingRepair.deviceModel}) was cancelled by ${req.user!.name}. Reason: ${fullCancellationSummary}`,
+          message: `Repair #${existingRepair.repairNumber} (${formatDeviceName(existingRepair.deviceBrand, existingRepair.deviceModel).fullName}) was cancelled by ${req.user!.name}. Reason: ${fullCancellationSummary}`,
           type: 'REPAIR_ALERT',
           priority: 'NORMAL',
           repairId: id,
@@ -2977,7 +3043,7 @@ router.post('/:id/assign', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MAN
         await createNotification({
           userId: normalizedTechId,
           title: `${priorityEmoji} ${isUrgent ? 'Urgent Repair Assigned' : 'Repair Assigned'}: #${updated.repairNumber}`,
-          message: `${updated.deviceBrand || ''} ${updated.deviceModel || ''} (${updated.customerName || 'Customer'}) assigned to you by ${req.user!.name}. Priority: ${updated.priority || 'NORMAL'}.`,
+          message: `${formatDeviceName(updated.deviceBrand, updated.deviceModel).fullName} (${updated.customerName || 'Customer'}) assigned to you by ${req.user!.name}. Priority: ${updated.priority || 'NORMAL'}.`,
           type: isUrgent ? 'REPAIR_URGENT' : 'REPAIR_ASSIGNED',
           priority: updated.priority || 'NORMAL',
           repairId: updated.id,
@@ -3331,7 +3397,7 @@ router.get('/:id/sms-status', authenticate, authorize(ALLOWED_SMS_ROLES), async 
 
     const eligible = isRepairedStatusEligible(repair.status);
     const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
-    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ''}${repair.deviceModel || ''}`.trim();
+    const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
     const defaultMessage = generateRepairCompletedSmsMessage({
       customerName: repair.customerName,
       deviceModel: deviceModelFull,
@@ -3408,7 +3474,7 @@ router.post('/:id/send-sms', authenticate, authorize(ALLOWED_SMS_ROLES), async (
       });
     }
 
-    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ''}${repair.deviceModel || ''}`.trim();
+    const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
 
     // Strict business rule: exactly ONE SMS, maximum 160 characters
     if (customMessage && typeof customMessage === 'string' && customMessage.length > 160) {
@@ -3489,7 +3555,7 @@ router.post('/:id/send-sms', authenticate, authorize(ALLOWED_SMS_ROLES), async (
         customerPhoneNormalized: phoneValidation.normalized,
         customerPhoneInternational: phoneValidation.international,
         deviceModel: deviceModelFull,
-        deviceBrand: repair.deviceBrand || null,
+        deviceBrand: normalizeDeviceBrand(repair.deviceBrand) || repair.deviceBrand || null,
         messageType: 'REPAIR_COMPLETED_SMS',
         messageContent: finalMessage,
         status: isDirectSent ? 'SENT' : 'INITIATED',

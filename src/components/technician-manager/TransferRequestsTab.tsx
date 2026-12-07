@@ -52,6 +52,7 @@ import { api } from '@/services/api';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 
 interface TransferRequestsTabProps {
   transfers: EnrichedTransferRequest[];
@@ -113,10 +114,10 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
         const matchesCustomer = t.customerName?.toLowerCase().includes(q) || false;
         const matchesSender = t.senderTechnicianName?.toLowerCase().includes(q) || false;
         const matchesTarget = t.targetTechnicianName?.toLowerCase().includes(q) || false;
-        const matchesModel = t.deviceModel?.toLowerCase().includes(q) || false;
+        const matchesDevice = matchesDeviceSearchQuery(t.deviceBrand, t.deviceModel, q);
         const matchesReason = t.reason?.toLowerCase().includes(q) || false;
 
-        if (!matchesRepairNumber && !matchesCustomer && !matchesSender && !matchesTarget && !matchesModel && !matchesReason) {
+        if (!matchesRepairNumber && !matchesCustomer && !matchesSender && !matchesTarget && !matchesDevice && !matchesReason) {
           return false;
         }
       }
@@ -395,7 +396,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     {/* Device & Customer */}
                     <div className="space-y-0.5 pt-1 border-t border-slate-100 dark:border-slate-800">
                       <span className="font-extrabold text-xs text-slate-900 dark:text-white block">
-                        {t.deviceBrand} {t.deviceModel}
+                        {formatDeviceName(t.deviceBrand, t.deviceModel).fullName}
                       </span>
                       <span className="text-[11px] text-slate-400 block">
                         {t.customerName} {t.customerPhone ? `(${t.customerPhone})` : ''}
@@ -495,8 +496,8 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                             <span className="font-mono font-black text-xs text-indigo-600 dark:text-indigo-400 block">
                               #{t.repairNumber}
                             </span>
-                            <span className="font-extrabold text-slate-900 dark:text-white truncate block max-w-[180px]" title={`${t.deviceBrand || ''} ${t.deviceModel || ''}`.trim()}>
-                              {t.deviceBrand} {t.deviceModel}
+                            <span className="font-extrabold text-slate-900 dark:text-white truncate block max-w-[180px]" title={formatDeviceName(t.deviceBrand, t.deviceModel).fullName}>
+                              {formatDeviceName(t.deviceBrand, t.deviceModel).fullName}
                             </span>
                             <span className="text-[11px] text-slate-400 truncate block max-w-[180px]" title={`${t.customerName || ''} ${t.customerPhone ? `(${t.customerPhone})` : ''}`.trim()}>
                               {t.customerName} {t.customerPhone ? `(${t.customerPhone})` : ''}
@@ -626,7 +627,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     #{approvingTransfer.repairNumber}
                   </span>
                   <span className="text-slate-500 font-semibold">
-                    {approvingTransfer.deviceBrand} {approvingTransfer.deviceModel}
+                    {formatDeviceName(approvingTransfer.deviceBrand, approvingTransfer.deviceModel).fullName}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-bold pt-1 border-t border-slate-200/80 dark:border-slate-700/80">
@@ -690,7 +691,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
             <div className="space-y-4 py-2 text-xs">
               <div className="p-3.5 rounded-2xl bg-rose-50/50 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/60 space-y-1">
                 <span className="font-mono font-bold text-rose-700 dark:text-rose-300">
-                  #{rejectingTransfer.repairNumber} • {rejectingTransfer.deviceBrand} {rejectingTransfer.deviceModel}
+                  #{rejectingTransfer.repairNumber} • {formatDeviceName(rejectingTransfer.deviceBrand, rejectingTransfer.deviceModel).fullName}
                 </span>
                 <p className="text-slate-600 dark:text-slate-400 text-[11px]">
                   Requested from: <strong>{rejectingTransfer.senderTechnicianName}</strong> to <strong>{rejectingTransfer.targetTechnicianName}</strong>
@@ -760,7 +761,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                       #{selectedDirectRepair.repairNumber}
                     </span>
                     <p className="font-bold text-slate-900 dark:text-white text-xs">
-                      {selectedDirectRepair.deviceBrand} {selectedDirectRepair.deviceModel}
+                      {formatDeviceName(selectedDirectRepair.deviceBrand, selectedDirectRepair.deviceModel).fullName}
                     </p>
                     <p className="text-[10px] text-slate-500">
                       Current Tech: {selectedDirectRepair.assignedByName || 'Unassigned'} • Customer: {selectedDirectRepair.customerName}
@@ -801,7 +802,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                               #{r.repairNumber}
                             </span>
                             <span className="ml-2 font-semibold text-slate-900 dark:text-white">
-                              {r.deviceBrand} {r.deviceModel}
+                              {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}
                             </span>
                             <span className="block text-[10px] text-slate-400">
                               Customer: {r.customerName} • Current: {r.assignedByName || 'Unassigned'}

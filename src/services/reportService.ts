@@ -365,7 +365,7 @@ export const generateRepairProfitabilityReport = (repairs: any[], title: string)
 
   const tableRows = repairs.map((r) => [
     r.repairNumber || 'N/A',
-    `${r.customerName}\n${r.deviceBrand} ${r.deviceModel}`,
+    `${r.customerName}\n${formatDeviceName(r.deviceBrand, r.deviceModel).fullName}`,
     `Rs. ${(r.estimatedCost || 0).toLocaleString()}`,
     `Rs. ${(r.totalPaid || 0).toLocaleString()}`,
     `Rs. ${(r.partsCost || 0).toLocaleString()}`,

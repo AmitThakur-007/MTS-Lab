@@ -53,6 +53,7 @@ import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, REPAIRS_PER_PAGE, clampPage, paginateArray } from '@/lib/pagination';
+import { formatDeviceName } from '@/lib/device';
 
 import { toast } from 'sonner';
 import { format, formatDistanceToNow, parseISO } from 'date-fns';
@@ -872,7 +873,7 @@ export default function CustomerProfile() {
                                 )}
                               </div>
                               <h4 className="font-extrabold text-slate-900 dark:text-white mt-1 break-words">
-                                {repair.deviceBrand} {repair.deviceModel}
+                                {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                               </h4>
                               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 line-clamp-1" title={repair.problemDescription}>
                                 {repair.problemDescription}

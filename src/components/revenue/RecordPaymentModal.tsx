@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { formatNPR } from '@/lib/format';
+import { formatDeviceName } from '@/lib/device';
 import { CreditCard, DollarSign, Receipt, CheckCircle2, Loader2 } from 'lucide-react';
 
 interface RecordPaymentModalProps {
@@ -106,7 +107,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
           </div>
           <div className="flex items-center justify-between">
             <span className="text-slate-500 font-medium">Device:</span>
-            <span className="font-bold text-slate-800">{repair.deviceBrand} {repair.deviceModel}</span>
+            <span className="font-bold text-slate-800">{formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}</span>
           </div>
           <div className="pt-2 border-t border-slate-200/60 grid grid-cols-3 gap-2 text-center">
             <div>

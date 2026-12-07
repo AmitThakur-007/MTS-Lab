@@ -28,6 +28,7 @@ export interface RepairPrintReportModalProps {
   customEndDate?: string;
   selectedTechId: string;
   selectedTechLabel?: string;
+  selectedBrandFilter?: string;
   searchQuery: string;
   hideFinancials: boolean;
 }
@@ -44,6 +45,7 @@ export function RepairPrintReportModal({
   customEndDate,
   selectedTechId,
   selectedTechLabel,
+  selectedBrandFilter = 'ALL',
   searchQuery,
   hideFinancials,
 }: RepairPrintReportModalProps) {
@@ -75,6 +77,7 @@ export function RepairPrintReportModal({
         if (datePreset === 'CUSTOM' && customStartDate) params.set('startDate', customStartDate);
         if (datePreset === 'CUSTOM' && customEndDate) params.set('endDate', customEndDate);
         if (selectedTechId !== 'ALL') params.set('technicianId', selectedTechId);
+        if (selectedBrandFilter && selectedBrandFilter !== 'ALL') params.set('brand', selectedBrandFilter);
         if (searchQuery.trim()) params.set('search', searchQuery.trim());
 
         const res = await api.get(`/repairs?${params.toString()}`);
@@ -99,6 +102,7 @@ export function RepairPrintReportModal({
     customStartDate,
     customEndDate,
     selectedTechId,
+    selectedBrandFilter,
     searchQuery,
     allFilteredRepairsLocal,
     totalFilteredCount,
@@ -117,6 +121,9 @@ export function RepairPrintReportModal({
   ];
   if (selectedTechId !== 'ALL') {
     filterSummaryParts.push(`Technician: ${selectedTechLabel || selectedTechId}`);
+  }
+  if (selectedBrandFilter && selectedBrandFilter !== 'ALL') {
+    filterSummaryParts.push(`Brand: ${selectedBrandFilter}`);
   }
   if (searchQuery.trim()) {
     filterSummaryParts.push(`Search: "${searchQuery.trim()}"`);

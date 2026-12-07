@@ -39,6 +39,7 @@ import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { formatNPR } from '@/lib/format';
+import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import { cn } from '@/lib/utils';
@@ -139,8 +140,7 @@ export default function PermanentDeletionHub() {
           (r.repairNumber && String(r.repairNumber).toLowerCase().includes(q)) ||
           (r.customerName && r.customerName.toLowerCase().includes(q)) ||
           (r.customerPhone && r.customerPhone.includes(q)) ||
-          (r.deviceBrand && r.deviceBrand.toLowerCase().includes(q)) ||
-          (r.deviceModel && r.deviceModel.toLowerCase().includes(q)) ||
+          matchesDeviceSearchQuery(r.deviceBrand, r.deviceModel, repairSearch) ||
           (r.problemDescription && r.problemDescription.toLowerCase().includes(q));
         if (!match) return false;
       }
@@ -159,8 +159,7 @@ export default function PermanentDeletionHub() {
           (w.repairNumber && String(w.repairNumber).toLowerCase().includes(q)) ||
           (w.customerName && w.customerName.toLowerCase().includes(q)) ||
           (w.customerPhone && w.customerPhone.includes(q)) ||
-          (w.deviceBrand && w.deviceBrand.toLowerCase().includes(q)) ||
-          (w.deviceModel && w.deviceModel.toLowerCase().includes(q));
+          matchesDeviceSearchQuery(w.deviceBrand, w.deviceModel, warrantySearch);
         if (!match) return false;
       }
       return true;
@@ -602,7 +601,7 @@ export default function PermanentDeletionHub() {
 
                             <td className="py-4 px-4 min-w-0">
                               <div className="flex flex-col min-w-0">
-                                <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]" title={`${r.deviceBrand?.toUpperCase()} ${r.deviceModel}`}>{r.deviceBrand?.toUpperCase()} {r.deviceModel}</span>
+                                <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]" title={formatDeviceName(r.deviceBrand, r.deviceModel).fullName}>{formatDeviceName(r.deviceBrand, r.deviceModel).fullName}</span>
                                 <span className="text-[10px] text-slate-400 truncate max-w-[160px]" title={r.problemDescription}>{r.problemDescription}</span>
                               </div>
                             </td>
@@ -851,7 +850,7 @@ export default function PermanentDeletionHub() {
 
                             <td className="py-4 px-4 min-w-0">
                               <div className="flex flex-col min-w-0">
-                                <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]" title={`${w.deviceBrand?.toUpperCase()} ${w.deviceModel}`}>{w.deviceBrand?.toUpperCase()} {w.deviceModel}</span>
+                                <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]" title={formatDeviceName(w.deviceBrand, w.deviceModel).fullName}>{formatDeviceName(w.deviceBrand, w.deviceModel).fullName}</span>
                                 <span className="text-[10px] text-slate-400 truncate max-w-[160px]" title={w.batteryType || 'Replacement Battery'}>{w.batteryType || 'Replacement Battery'}</span>
                               </div>
                             </td>
@@ -943,7 +942,7 @@ export default function PermanentDeletionHub() {
                 {targetDeleteRepairs.map((r, idx) => (
                   <div key={r.id || idx} className="text-slate-800 flex justify-between">
                     <span className="font-bold">#{r.repairNumber}</span>
-                    <span className="text-slate-600">{r.customerName} ({r.deviceBrand} {r.deviceModel})</span>
+                    <span className="text-slate-600">{r.customerName} ({formatDeviceName(r.deviceBrand, r.deviceModel).fullName})</span>
                   </div>
                 ))}
               </div>

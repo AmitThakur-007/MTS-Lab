@@ -9,6 +9,14 @@ import { authorize } from '../middleware/rbac';
 import { createExcelBuffer, parseExcelBuffer } from '../services/excelService';
 import { sendEmail } from '../services/emailService';
 import { logAudit } from '../services/auditService';
+import {
+  DEFAULT_DEVICE_BRAND,
+  matchesBrandFilter,
+  matchesDeviceSearchQuery,
+  normalizeDeviceBrand,
+  normalizeDeviceBrandOrDefault,
+} from '../../../src/lib/deviceBrands';
+import { formatDeviceName } from '../../../src/lib/device';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -313,7 +321,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
 
     // Device Brand filter
     if (brand && brand !== 'ALL') {
-      filtered = filtered.filter((w) => (w.deviceBrand || '').toUpperCase() === String(brand).toUpperCase());
+      filtered = filtered.filter((w) => matchesBrandFilter(w.deviceBrand, String(brand)));
     }
 
     // Search query across customer name, phone, address, device, repair number, warranty number, IMEI
@@ -326,8 +334,6 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
         const cPhone = (w.customerPhone || '').toLowerCase();
         const cAddr = (w.customerAddress || '').toLowerCase();
         const cEmail = (w.customerEmail || '').toLowerCase();
-        const dModel = (w.deviceModel || '').toLowerCase();
-        const dBrand = (w.deviceBrand || '').toLowerCase();
         const imei = (w.imeiNumber || '').toLowerCase();
         const bType = (w.batteryType || '').toLowerCase();
 
@@ -338,8 +344,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
           cPhone.includes(q) ||
           cAddr.includes(q) ||
           cEmail.includes(q) ||
-          dModel.includes(q) ||
-          dBrand.includes(q) ||
+          matchesDeviceSearchQuery(w.deviceBrand, w.deviceModel, q) ||
           imei.includes(q) ||
           bType.includes(q)
         );
@@ -488,7 +493,7 @@ router.get('/export', authenticate, async (req: AuthRequest, res: Response) => {
           (w.repairNumber || '').toLowerCase().includes(q) ||
           (w.customerName || '').toLowerCase().includes(q) ||
           (w.customerPhone || '').toLowerCase().includes(q) ||
-          (w.deviceModel || '').toLowerCase().includes(q)
+          matchesDeviceSearchQuery(w.deviceBrand, w.deviceModel, q)
         );
       });
     }
@@ -500,7 +505,7 @@ router.get('/export', authenticate, async (req: AuthRequest, res: Response) => {
       'Customer Phone': w.customerPhone,
       'Customer Address': w.customerAddress || '—',
       'Customer Email': w.customerEmail || '—',
-      'Device Brand': w.deviceBrand,
+      'Device Brand': normalizeDeviceBrand(w.deviceBrand) || w.deviceBrand,
       'Device Model': w.deviceModel,
       'IMEI Number': w.imeiNumber || '—',
       'Battery Type': w.batteryType || 'Original OEM',
@@ -529,7 +534,7 @@ router.get('/import/template', authenticate, (req: Request, res: Response) => {
       'Customer Phone': '9801234567',
       'Customer Email': 'hari@example.com',
       'Customer Address': 'Patan, Lalitpur',
-      'Device Brand': 'Apple',
+      'Device Brand': DEFAULT_DEVICE_BRAND,
       'Device Model': 'iPhone 13 Pro',
       'IMEI Number': '356891029384756',
       'Battery Type': 'Original High Capacity 3095mAh',
@@ -592,7 +597,7 @@ router.post('/import/preview', authenticate, upload.single('file') as any, (req:
         customerPhone,
         customerEmail: (r['Customer Email'] || r['customerEmail'] || '').trim(),
         customerAddress: (r['Customer Address'] || r['customerAddress'] || '').trim(),
-        deviceBrand: (r['Device Brand'] || r['deviceBrand'] || 'Apple').trim(),
+        deviceBrand: normalizeDeviceBrandOrDefault(r['Device Brand'] || r['deviceBrand'], DEFAULT_DEVICE_BRAND),
         deviceModel,
         imeiNumber: (r['IMEI Number'] || r['imeiNumber'] || '').toString().trim(),
         batteryType: (r['Battery Type'] || r['batteryType'] || 'Original Replacement Battery').trim(),
@@ -609,7 +614,7 @@ router.post('/import/preview', authenticate, upload.single('file') as any, (req:
           customerPhone,
           customerEmail: (r['Customer Email'] || r['customerEmail'] || '').trim(),
           customerAddress: (r['Customer Address'] || r['customerAddress'] || '').trim(),
-          deviceBrand: (r['Device Brand'] || r['deviceBrand'] || 'Apple').trim(),
+          deviceBrand: normalizeDeviceBrandOrDefault(r['Device Brand'] || r['deviceBrand'], DEFAULT_DEVICE_BRAND),
           deviceModel,
           imeiNumber: (r['IMEI Number'] || r['imeiNumber'] || '').toString().trim(),
           batteryType: (r['Battery Type'] || r['batteryType'] || 'Original Replacement Battery').trim(),
@@ -661,7 +666,7 @@ router.post('/import/confirm', authenticate, async (req: AuthRequest, res: Respo
         customerPhone: item.customerPhone.trim(),
         customerEmail: item.customerEmail ? item.customerEmail.trim() : null,
         customerAddress: item.customerAddress ? item.customerAddress.trim() : null,
-        deviceBrand: item.deviceBrand || 'Apple',
+        deviceBrand: normalizeDeviceBrandOrDefault(item.deviceBrand, DEFAULT_DEVICE_BRAND),
         deviceModel: item.deviceModel.trim(),
         imeiNumber: item.imeiNumber ? String(item.imeiNumber).trim() : null,
         batteryType: item.batteryType || 'Original Replacement Battery',
@@ -772,7 +777,7 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
       customerPhone: customerPhone.trim(),
       customerEmail: customerEmail ? customerEmail.trim() : null,
       customerAddress: customerAddress ? customerAddress.trim() : null,
-      deviceBrand: deviceBrand || 'Apple',
+      deviceBrand: normalizeDeviceBrandOrDefault(deviceBrand, DEFAULT_DEVICE_BRAND),
       deviceModel: deviceModel.trim(),
       imeiNumber: imeiNumber ? String(imeiNumber).trim() : null,
       batteryType,
@@ -959,7 +964,7 @@ router.post('/:id/send-email', authenticate, async (req: AuthRequest, res: Respo
           <div style="background-color: #f8fafc; padding: 16px; border-radius: 8px; margin: 20px 0; border: 1px solid #cbd5e1;">
             <p style="margin: 4px 0;"><strong>Warranty ID:</strong> ${warranty.warrantyNumber}</p>
             ${warranty.repairNumber ? `<p style="margin: 4px 0;"><strong>Repair Job:</strong> #${warranty.repairNumber}</p>` : ''}
-            <p style="margin: 4px 0;"><strong>Device:</strong> ${warranty.deviceBrand} ${warranty.deviceModel}</p>
+            <p style="margin: 4px 0;"><strong>Device:</strong> ${formatDeviceName(warranty.deviceBrand, warranty.deviceModel).fullName}</p>
             <p style="margin: 4px 0;"><strong>Battery Spec:</strong> ${warranty.batteryType || 'Original Replacement Battery'}</p>
             <p style="margin: 4px 0;"><strong>Warranty Duration:</strong> ${warranty.warrantyPeriod}</p>
             <p style="margin: 4px 0;"><strong>Valid Until:</strong> ${new Date(warranty.expiryDate).toLocaleDateString('en-GB')}</p>

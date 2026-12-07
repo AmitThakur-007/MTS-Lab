@@ -1,5 +1,7 @@
 // api/_server/services/courierHelpers.ts
 import { getNepalCalendarInfo, NPT_OFFSET_MS } from './repairStatsService';
+import { matchesDeviceSearchQuery } from '../../../src/lib/deviceBrands';
+import { formatDeviceName } from '../../../src/lib/device';
 
 export type CourierDirection = 'INCOMING' | 'OUTGOING';
 export type CourierTabFilter = 'ALL' | 'INCOMING' | 'OUTGOING';
@@ -355,7 +357,7 @@ export function matchesCourierFilters(r: any, filters: CourierQueryFilters): boo
       .join(' ')
       .toLowerCase();
 
-    if (!haystack.includes(cleanSearch)) return false;
+    if (!haystack.includes(cleanSearch) && !matchesDeviceSearchQuery(r.deviceBrand, r.deviceModel, cleanSearch)) return false;
   }
 
   return true;
@@ -614,7 +616,7 @@ export function buildCourierCsvExport(records: any[], tab: CourierTabFilter = 'A
       ? new Date(activityDateRaw).toISOString().slice(0, 10)
       : '';
     const notes = isOut ? s.returnCourierNotes || '' : s.courierNotes || '';
-    const device = `${String(s.deviceBrand || '').toUpperCase()} ${s.deviceModel || ''}`.trim();
+    const device = formatDeviceName(s.deviceBrand, s.deviceModel).fullName;
 
     return [
       csvSafeCell(s.repairNumber || ''),

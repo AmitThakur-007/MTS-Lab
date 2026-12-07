@@ -28,6 +28,7 @@ import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import { cn } from '@/lib/utils';
+import { formatDeviceName } from '@/lib/device';
 import { format, parseISO } from 'date-fns';
 
 interface UserOverviewCardsProps {
@@ -486,7 +487,7 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
                           Latest Record: {damageData.latestRecord.damagedComponent || 'Component'}
                         </span>
                         <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                          {[damageData.latestRecord.deviceBrand, damageData.latestRecord.deviceModel].filter(Boolean).join(' ') || 'Device Service'}
+                          {formatDeviceName(damageData.latestRecord.deviceBrand, damageData.latestRecord.deviceModel).fullName || 'Device Service'}
                           <span className="font-normal text-slate-500 dark:text-slate-400 ml-1">
                             &bull; {formatDateDisplay(damageData.latestRecord.damageDate || damageData.latestRecord.createdAt)}
                           </span>

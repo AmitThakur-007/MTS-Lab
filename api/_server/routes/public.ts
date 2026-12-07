@@ -8,6 +8,7 @@ import { createNotification } from '../services/notificationStorage';
 import { sendEmail, sendEmailDetailed } from '../services/emailService';
 import { getSystemThemeConfig, getSystemThemeConfigAsync } from '../services/systemThemeService';
 import { computeRepairDashboardStats } from '../services/repairStatsService';
+import { normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
 import fs from 'fs';
 
 import path from 'path';
@@ -577,8 +578,11 @@ const handlePublicTrack = async (req: Request, res: Response) => {
         ...safe
       } = rep;
 
+      const normalizedBrand = normalizeDeviceBrand(safe.deviceBrand) || safe.deviceBrand;
+
       return {
         ...safe,
+        deviceBrand: normalizedBrand,
         customerName: sanitizedName,
         customerPhone: sanitizedPhone,
         logs: buildLogsForRepair(rep),

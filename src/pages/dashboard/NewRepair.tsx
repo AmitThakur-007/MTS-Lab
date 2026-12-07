@@ -66,8 +66,12 @@ import { format, addMonths, addYears } from 'date-fns';
 import ServiceSlipModal from '@/components/repair/ServiceSlipModal';
 import SearchableCatalogCombobox, { ComboboxOption } from '@/components/repair/SearchableCatalogCombobox';
 import {
+  DEVICE_BRANDS,
+  DEFAULT_DEVICE_BRAND,
+  BRAND_DB_SEARCH_ALIASES,
   MANUFACTURER_CATALOG,
   resolveManufacturerKey,
+  normalizeDeviceBrandOrDefault,
   formatIntakeDeviceLabel,
 } from '@/lib/deviceCatalog';
 
@@ -156,7 +160,7 @@ const createClientRequestId = () =>
 
 const createInitialDevice = (): DeviceFormItem => ({
   id: `dev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-  deviceBrand: 'apple',
+  deviceBrand: DEFAULT_DEVICE_BRAND,
   deviceModel: '',
   imeiNumber: '',
   deviceColor: '',
@@ -233,11 +237,23 @@ export default function NewRepair() {
 
   const manufacturerOptions: ComboboxOption[] = useMemo(
     () =>
-      MANUFACTURER_CATALOG.map((m) => ({
-        value: m.id,
-        label: m.displayName,
-        keywords: [...m.aliases, ...m.keywords],
-      })),
+      DEVICE_BRANDS.map((brand) => {
+        const def = MANUFACTURER_CATALOG.find((m) => m.id === brand.value);
+        const searchAliases = BRAND_DB_SEARCH_ALIASES[brand.value] || [];
+        return {
+          value: brand.value,
+          label: brand.label,
+          keywords: Array.from(
+            new Set([
+              brand.value,
+              brand.label,
+              ...searchAliases,
+              ...(def?.aliases || []),
+              ...(def?.keywords || []),
+            ])
+          ),
+        };
+      }),
     []
   );
 
@@ -291,7 +307,7 @@ export default function NewRepair() {
         setDevices([
           {
             id: `dev-${Date.now()}`,
-            deviceBrand: resolveManufacturerKey(w.deviceBrand || 'apple'),
+            deviceBrand: resolveManufacturerKey(w.deviceBrand || DEFAULT_DEVICE_BRAND),
             deviceModel: w.deviceModel || '',
             imeiNumber: w.imeiNumber || '',
             deviceColor: '',
@@ -779,7 +795,7 @@ export default function NewRepair() {
           customerAddress: customer.address.trim() || undefined,
           customerLandmark: customer.landmark.trim() || undefined,
           customerNotes: customer.notes.trim() || undefined,
-          deviceBrand: resolveManufacturerKey(dev.deviceBrand),
+          deviceBrand: normalizeDeviceBrandOrDefault(dev.deviceBrand),
           deviceModel: dev.deviceModel.trim(),
           imeiNumber: dev.imeiNumber.trim() || undefined,
           deviceColor: dev.deviceColor.trim() || undefined,
@@ -858,7 +874,7 @@ export default function NewRepair() {
           devices: devices.map((dev) => {
             const advanceAmt = dev.advancePaid === '' ? 0 : Number(dev.advancePaid);
             return {
-              deviceBrand: resolveManufacturerKey(dev.deviceBrand),
+              deviceBrand: normalizeDeviceBrandOrDefault(dev.deviceBrand),
               deviceModel: dev.deviceModel.trim(),
               imeiNumber: dev.imeiNumber.trim() || undefined,
               deviceColor: dev.deviceColor.trim() || undefined,

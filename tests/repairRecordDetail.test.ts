@@ -6,17 +6,17 @@ import { formatDeviceName, getRepairDeviceDisplay } from '../src/lib/device.js';
 import { normalizeRepairRecord } from '../api/_server/routes/repairs.js';
 
 test('1. formatDeviceName correctly transforms device brands, models, and abbreviations', () => {
-  // Apple 12 -> Apple iPhone 12
+  // Apple 12 -> iPhone 12
   const apple12 = formatDeviceName('apple', '12');
-  assert.equal(apple12.brand, 'Apple');
+  assert.equal(apple12.brand, 'iPhone');
   assert.equal(apple12.model, 'iPhone 12');
-  assert.equal(apple12.fullName, 'Apple iPhone 12');
+  assert.equal(apple12.fullName, 'iPhone 12');
 
   // ip 15 pron max typo fix
   const ip15 = formatDeviceName('Apple', 'ip 15 pron max');
-  assert.equal(ip15.brand, 'Apple');
+  assert.equal(ip15.brand, 'iPhone');
   assert.equal(ip15.model, 'iPhone 15 Pro Max');
-  assert.equal(ip15.fullName, 'Apple iPhone 15 Pro Max');
+  assert.equal(ip15.fullName, 'iPhone 15 Pro Max');
 
   // Samsung S23 ultra casing
   const samsung = formatDeviceName('samsung', 'S23 ultra');
@@ -54,7 +54,7 @@ test('2. getRepairDeviceDisplay safely extracts both camelCase and snake_case at
     deviceCondition: 'Cracked screen',
     accessoriesReceived: 'Case and cable'
   });
-  assert.equal(camel.brand, 'Apple');
+  assert.equal(camel.brand, 'iPhone');
   assert.equal(camel.model, 'iPhone 13 Pro');
   assert.equal(camel.imei, '358920192831201');
   assert.equal(camel.color, 'Graphite');
@@ -94,7 +94,8 @@ test('3. Backend normalizeRepairRecord provides both camelCase and snake_case fi
     paymentStatus: 'PARTIAL',
   });
 
-  assert.equal(normalized.device_brand, 'Apple');
+  assert.equal(normalized.deviceBrand, 'iPhone');
+  assert.equal(normalized.device_brand, 'iPhone');
   assert.equal(normalized.device_model, '12');
   assert.equal(normalized.imei_sn, '351234567890123');
   assert.equal(normalized.customer_name, 'Aarav Sharma');

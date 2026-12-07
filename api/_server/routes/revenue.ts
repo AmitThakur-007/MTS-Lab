@@ -6,6 +6,8 @@ import { authorize, normalizeRole } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
 import { broadcastServerChange } from '../services/realtimeSync';
 import { getDamageOverviewMetrics, queryDamageRecords, initializeDamageStorage } from '../services/damageStorage';
+import { matchesBrandFilter, matchesDeviceSearchQuery, normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
+import { formatDeviceName } from '../../../src/lib/device';
 
 const router = Router();
 
@@ -337,7 +339,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
       if (startDate && createdNepalDate < startDate) return false;
       if (endDate && createdNepalDate > endDate) return false;
 
-      if (brandFilter && brandFilter !== 'ALL' && (r.deviceBrand || '').toLowerCase() !== brandFilter.toLowerCase()) {
+      if (brandFilter && brandFilter !== 'ALL' && !matchesBrandFilter(r.deviceBrand, brandFilter)) {
         return false;
       }
       if (statusFilter && statusFilter !== 'ALL' && r.status !== statusFilter) {
@@ -428,8 +430,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
       }
 
       // Brand Stats
-      const rawBrand = (r.deviceBrand || 'Other').trim();
-      const brandKey = rawBrand ? rawBrand.charAt(0).toUpperCase() + rawBrand.slice(1).toLowerCase() : 'Other';
+      const brandKey = normalizeDeviceBrand(r.deviceBrand) || 'Other';
       const bStat = brandStatsMap.get(brandKey) || { brand: brandKey, revenue: 0, cost: 0, profit: 0, count: 0 };
       bStat.revenue += paid;
       bStat.cost += partsCost;
@@ -762,7 +763,7 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
       if (paymentStatusFilter && paymentStatusFilter !== 'ALL' && item.paymentStatus !== paymentStatusFilter) {
         return false;
       }
-      if (brandFilter && brandFilter !== 'ALL' && (item.deviceBrand || '').toLowerCase() !== brandFilter.toLowerCase()) {
+      if (brandFilter && brandFilter !== 'ALL' && !matchesBrandFilter(item.deviceBrand, brandFilter)) {
         return false;
       }
       if (search) {
@@ -770,8 +771,7 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
           (item.repairNumber || '').toLowerCase().includes(search) ||
           (item.customerName || '').toLowerCase().includes(search) ||
           (item.customerPhone || '').toLowerCase().includes(search) ||
-          (item.deviceBrand || '').toLowerCase().includes(search) ||
-          (item.deviceModel || '').toLowerCase().includes(search) ||
+          matchesDeviceSearchQuery(item.deviceBrand, item.deviceModel, search) ||
           (item.problemDescription || '').toLowerCase().includes(search) ||
           (item.technicianName || '').toLowerCase().includes(search);
         if (!matchSearch) return false;
@@ -991,7 +991,7 @@ router.get('/transactions', authenticate, async (req: AuthRequest, res: Response
         repairNumber: rep ? rep.repairNumber : 'REPAIR-DIRECT',
         customerName: rep ? rep.customerName : 'Walk-in Customer',
         customerPhone: rep ? rep.customerPhone : '',
-        description: `Customer payment for ${rep ? `${rep.deviceBrand} ${rep.deviceModel}` : 'Repair Service'}`,
+        description: `Customer payment for ${rep ? formatDeviceName(rep.deviceBrand, rep.deviceModel).fullName : 'Repair Service'}`,
         amount: Number(p.amount || 0),
         method: p.method || 'CASH',
         reference: p.reference || 'N/A',
@@ -1010,7 +1010,7 @@ router.get('/transactions', authenticate, async (req: AuthRequest, res: Response
           repairNumber: r.repairNumber,
           customerName: r.customerName,
           customerPhone: r.customerPhone,
-          description: `Repair collection for ${r.deviceBrand} ${r.deviceModel}`,
+          description: `Repair collection for ${formatDeviceName(r.deviceBrand, r.deviceModel).fullName}`,
           amount: Number(r.totalPaid || 0),
           method: 'CASH / DIRECT',
           reference: r.repairNumber,

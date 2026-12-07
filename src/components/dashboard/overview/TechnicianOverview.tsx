@@ -15,6 +15,7 @@ import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { formatDeviceName } from '@/lib/device';
 
 interface TechnicianOverviewProps {
   data: OverviewData;
@@ -187,7 +188,7 @@ export const TechnicianOverview: React.FC<TechnicianOverviewProps> = ({ data }) 
                     {getStatusBadge(repair.status)}
                   </div>
                   <div className="text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100 break-words">
-                    {repair.deviceBrand} {repair.deviceModel}
+                    {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                     <span className="text-gray-400 dark:text-gray-500 font-normal ml-1.5">
                       — {repair.customerName}
                     </span>

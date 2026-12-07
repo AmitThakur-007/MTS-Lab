@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 import { api } from '@/services/api';
+import { formatDeviceName, normalizeDeviceBrand } from '@/lib/device';
 
 export interface BatteryWarrantyData {
   id: string;
@@ -129,13 +130,13 @@ export function buildWarrantyCertificatePdf(warranty: BatteryWarrantyData): jsPD
       { content: 'Customer Name:', styles: { fontStyle: 'bold', textColor: [100, 116, 139] } },
       { content: warranty.customerName, styles: { fontStyle: 'bold', textColor: [15, 23, 42] } },
       { content: 'Device Manufacturer:', styles: { fontStyle: 'bold', textColor: [100, 116, 139] } },
-      { content: warranty.deviceBrand.toUpperCase(), styles: { fontStyle: 'bold', textColor: [15, 23, 42] } }
+      { content: normalizeDeviceBrand(warranty.deviceBrand) || warranty.deviceBrand, styles: { fontStyle: 'bold', textColor: [15, 23, 42] } }
     ],
     [
       { content: 'Mobile Phone:', styles: { fontStyle: 'bold', textColor: [100, 116, 139] } },
       { content: warranty.customerPhone, styles: { textColor: [15, 23, 42] } },
       { content: 'Model Name / Number:', styles: { fontStyle: 'bold', textColor: [100, 116, 139] } },
-      { content: warranty.deviceModel, styles: { fontStyle: 'bold', textColor: [15, 23, 42] } }
+      { content: formatDeviceName(warranty.deviceBrand, warranty.deviceModel).model, styles: { fontStyle: 'bold', textColor: [15, 23, 42] } }
     ],
     [
       { content: 'Customer Email:', styles: { fontStyle: 'bold', textColor: [100, 116, 139] } },
@@ -324,7 +325,7 @@ export function getWarrantyWhatsAppShareUrl(warranty: BatteryWarrantyData): stri
     `Your battery replacement warranty has been successfully registered at *MTS Lab*.%0A%0A` +
     `📋 *Warranty ID:* ${encodeURIComponent(warranty.warrantyNumber)}%0A` +
     `🔧 *Job Number:* #${encodeURIComponent(warranty.repairNumber)}%0A` +
-    `📱 *Device:* ${encodeURIComponent(warranty.deviceBrand.toUpperCase())} ${encodeURIComponent(warranty.deviceModel)}%0A` +
+    `📱 *Device:* ${encodeURIComponent(formatDeviceName(warranty.deviceBrand, warranty.deviceModel).fullName)}%0A` +
     `⏳ *Warranty Plan:* ${encodeURIComponent(period)}%0A` +
     `📅 *Valid Until:* ${encodeURIComponent(expFormatted)}%0A%0A` +
     `✅ *Status:* ACTIVE%0A%0A` +

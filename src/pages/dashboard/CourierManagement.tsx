@@ -75,6 +75,12 @@ import { useAuthStore } from '@/store/authStore';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { toast } from 'sonner';
 import { formatNepalPhone } from '@/lib/format';
+import {
+  DEFAULT_DEVICE_BRAND,
+  DEVICE_BRANDS,
+  formatDeviceName,
+  normalizeDeviceBrandOrDefault,
+} from '@/lib/device';
 import { cn } from '@/lib/utils';
 import { COURIERS_PER_PAGE } from '@/lib/pagination';
 import { hasAnyRole } from '@/lib/roles';
@@ -230,7 +236,7 @@ export default function CourierManagement() {
     customerDistrict: 'Kathmandu',
     customerMunicipality: '',
     customerAddress: '',
-    deviceBrand: 'apple',
+    deviceBrand: DEFAULT_DEVICE_BRAND as string,
     deviceModel: '',
     imeiNumber: '',
     deviceCondition: 'Good (Minor Wear)',
@@ -651,7 +657,7 @@ export default function CourierManagement() {
         payload.customerDistrict = incomingForm.customerDistrict;
         payload.customerMunicipality = incomingForm.customerMunicipality.trim() || null;
         payload.customerAddress = incomingForm.customerAddress.trim() || null;
-        payload.deviceBrand = incomingForm.deviceBrand;
+        payload.deviceBrand = normalizeDeviceBrandOrDefault(incomingForm.deviceBrand, DEFAULT_DEVICE_BRAND);
         payload.deviceModel = incomingForm.deviceModel.trim();
         payload.imeiNumber = incomingForm.imeiNumber.trim() || null;
         payload.deviceCondition = incomingForm.deviceCondition;
@@ -1054,7 +1060,7 @@ export default function CourierManagement() {
                 customerDistrict: 'Kathmandu',
                 customerMunicipality: '',
                 customerAddress: '',
-                deviceBrand: 'apple',
+                deviceBrand: DEFAULT_DEVICE_BRAND,
                 deviceModel: '',
                 imeiNumber: '',
                 deviceCondition: 'Good (Minor Wear)',
@@ -1780,7 +1786,7 @@ export default function CourierManagement() {
                   {shipments.map((shipment) => {
                     const view = getShipmentViewFields(shipment, activeTab);
                     const isSelected = selectedIds.includes(shipment.id);
-                    const deviceLabel = `${(shipment.deviceBrand || '').toUpperCase()} ${shipment.deviceModel || ''}`.trim();
+                    const deviceLabel = formatDeviceName(shipment.deviceBrand, shipment.deviceModel).fullName;
 
                     return (
                       <tr
@@ -2029,7 +2035,7 @@ export default function CourierManagement() {
             {shipments.map((shipment) => {
               const view = getShipmentViewFields(shipment, activeTab);
               const isSelected = selectedIds.includes(shipment.id);
-              const deviceLabel = `${(shipment.deviceBrand || '').toUpperCase()} ${shipment.deviceModel || ''}`.trim();
+              const deviceLabel = formatDeviceName(shipment.deviceBrand, shipment.deviceModel).fullName;
 
               return (
                 <div
@@ -2367,7 +2373,7 @@ export default function CourierManagement() {
                       {eligibleRepairs.map((r) => (
                         <option key={r.id} value={r.id}>
                           #{r.repairNumber} — {r.customerName || r.customer?.name || 'Walk-in'} (
-                          {(r.deviceBrand || '').toUpperCase()} {r.deviceModel}) [{r.status}]
+                          {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}) [{r.status}]
                         </option>
                       ))}
                     </select>
@@ -2444,18 +2450,14 @@ export default function CourierManagement() {
                         onValueChange={(v) => setIncomingForm({ ...incomingForm, deviceBrand: v })}
                       >
                         <SelectTrigger className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
-                          <SelectValue />
+                          <SelectValue placeholder="Select Brand" />
                         </SelectTrigger>
-                        <SelectContent className="rounded-xl">
-                          <SelectItem value="apple">Apple (iPhone / iPad)</SelectItem>
-                          <SelectItem value="samsung">Samsung</SelectItem>
-                          <SelectItem value="xiaomi">Xiaomi / Redmi</SelectItem>
-                          <SelectItem value="oneplus">OnePlus</SelectItem>
-                          <SelectItem value="google">Google Pixel</SelectItem>
-                          <SelectItem value="vivo">Vivo</SelectItem>
-                          <SelectItem value="oppo">Oppo</SelectItem>
-                          <SelectItem value="realme">Realme</SelectItem>
-                          <SelectItem value="other">Other Brand</SelectItem>
+                        <SelectContent className="rounded-xl max-h-72 z-[70]">
+                          {DEVICE_BRANDS.map((brand) => (
+                            <SelectItem key={brand.value} value={brand.value}>
+                              {brand.label}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -2750,7 +2752,7 @@ export default function CourierManagement() {
                       {eligibleRepairs.map((r) => (
                         <option key={r.id} value={r.id}>
                           #{r.repairNumber} — {r.customerName || r.customer?.name || 'Customer'} (
-                          {(r.deviceBrand || '').toUpperCase()} {r.deviceModel}) [{r.status}]
+                          {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}) [{r.status}]
                         </option>
                       ))}
                     </select>

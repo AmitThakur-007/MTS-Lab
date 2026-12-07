@@ -38,6 +38,7 @@ import { STATUS_STYLES, getPriorityMeta } from '@/pages/technician/types';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { formatDeviceName } from '@/lib/device';
 
 interface TechnicianOverviewTabProps {
   summary: TechnicianSummary | null;
@@ -893,7 +894,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                           </span>
                         </div>
                         <p className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
-                          {repair.deviceBrand} {repair.deviceModel}
+                          {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                           Customer: <span className="font-semibold text-slate-700 dark:text-slate-300">{repair.customerName}</span> ({repair.customerPhone})

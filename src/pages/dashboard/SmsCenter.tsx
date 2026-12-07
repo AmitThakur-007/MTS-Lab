@@ -51,6 +51,7 @@ import { toast } from 'sonner';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { validateAndFormatNepalPhone } from '@/lib/nepalPhone';
+import { formatDeviceName } from '@/lib/device';
 import {
   analyzeSmsEncoding,
   generateRepairedDeviceSmsMessage,
@@ -1148,8 +1149,8 @@ export default function SmsCenter() {
                             </td>
 
                             {/* Device Model */}
-                            <td className="py-3 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[140px]" title={`${item.deviceBrand || ''} ${item.deviceModel || ''}`.trim()}>
-                              <span className="font-semibold">{item.deviceBrand}</span> {item.deviceModel}
+                            <td className="py-3 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[140px]" title={formatDeviceName(item.deviceBrand, item.deviceModel).fullName}>
+                              <span className="font-semibold">{formatDeviceName(item.deviceBrand, item.deviceModel).brand}</span> {formatDeviceName(item.deviceBrand, item.deviceModel).model}
                             </td>
 
                             {/* Problem */}
@@ -1486,8 +1487,8 @@ export default function SmsCenter() {
                             </td>
 
                             {/* Device Model */}
-                            <td className="py-3 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[140px]" title={`${item.deviceBrand || ''} ${item.deviceModel || ''}`.trim()}>
-                              <span className="font-semibold">{item.deviceBrand}</span> {item.deviceModel}
+                            <td className="py-3 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[140px]" title={formatDeviceName(item.deviceBrand, item.deviceModel).fullName}>
+                              <span className="font-semibold">{formatDeviceName(item.deviceBrand, item.deviceModel).brand}</span> {formatDeviceName(item.deviceBrand, item.deviceModel).model}
                             </td>
 
                             {/* Problem */}

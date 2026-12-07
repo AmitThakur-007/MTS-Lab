@@ -7,6 +7,7 @@ export interface RepairFiltersState {
   customStartDate: string;
   customEndDate: string;
   selectedTechnicianFilter: string;
+  selectedBrandFilter?: string;
   sortBy: 'newest' | 'oldest' | 'updated' | 'repairNumber' | 'customerName' | 'status';
   currentPage: number;
 }
@@ -36,6 +37,7 @@ const DEFAULT_FILTERS: RepairFiltersState = {
   customStartDate: '',
   customEndDate: '',
   selectedTechnicianFilter: 'ALL',
+  selectedBrandFilter: 'ALL',
   sortBy: 'newest',
   currentPage: 1,
 };

@@ -3,6 +3,7 @@ import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
 import { broadcastServerChange } from './realtimeSync';
+import { getBrandSearchIlikeTerms, matchesDeviceSearchQuery, normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
 
 export interface RepairRelatedDamageRecord {
   id: string;
@@ -293,8 +294,22 @@ export async function queryDamageRecords(options: {
     }
 
     if (options.search) {
-      const s = options.search.trim();
-      query = query.or(`recordNumber.ilike.%${s}%,staffName.ilike.%${s}%,repairNumber.ilike.%${s}%,deviceBrand.ilike.%${s}%,deviceModel.ilike.%${s}%,damagedComponent.ilike.%${s}%,damageDescription.ilike.%${s}%`);
+      const s = options.search.trim().replace(/[,()]/g, ' ');
+      if (s) {
+        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(s)))
+          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .filter(Boolean)
+          .map((t) => `deviceBrand.ilike.%${t}%`);
+        query = query.or([
+          `recordNumber.ilike.%${s}%`,
+          `staffName.ilike.%${s}%`,
+          `repairNumber.ilike.%${s}%`,
+          ...brandClauses,
+          `deviceModel.ilike.%${s}%`,
+          `damagedComponent.ilike.%${s}%`,
+          `damageDescription.ilike.%${s}%`,
+        ].join(','));
+      }
     }
 
     const limit = options.limit || 100;
@@ -358,8 +373,7 @@ export async function queryDamageRecords(options: {
       (r.recordNumber && r.recordNumber.toLowerCase().includes(s)) ||
       (r.staffName && r.staffName.toLowerCase().includes(s)) ||
       (r.repairNumber && r.repairNumber.toLowerCase().includes(s)) ||
-      (r.deviceBrand && r.deviceBrand.toLowerCase().includes(s)) ||
-      (r.deviceModel && r.deviceModel.toLowerCase().includes(s)) ||
+      matchesDeviceSearchQuery(r.deviceBrand, r.deviceModel, s) ||
       (r.damagedComponent && r.damagedComponent.toLowerCase().includes(s)) ||
       (r.damageDescription && r.damageDescription.toLowerCase().includes(s))
     );
@@ -542,7 +556,7 @@ export async function createDamageRecord(
     repairNumber: data.repairNumber || null,
     customerId: data.customerId || null,
     customerName: data.customerName || null,
-    deviceBrand: data.deviceBrand || null,
+    deviceBrand: data.deviceBrand ? (normalizeDeviceBrand(data.deviceBrand) || data.deviceBrand) : null,
     deviceModel: data.deviceModel || null,
     damagedComponent: data.damagedComponent.trim(),
     damageType: data.damageType || 'CRACKED',

@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowRight, Clock, ShieldAlert, Wrench, CheckCircle2 } f
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { RepairItem } from './types';
+import { formatDeviceName } from '@/lib/device';
 
 interface UrgentRepairsWidgetProps {
   urgentRepairs: RepairItem[];
@@ -116,7 +117,7 @@ export const UrgentRepairsWidget: React.FC<UrgentRepairsWidgetProps> = ({
                   {getStatusBadge(repair.status)}
                 </div>
                 <div className="text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
-                  {repair.deviceBrand} {repair.deviceModel}
+                  {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                   <span className="text-gray-400 dark:text-gray-500 font-normal ml-1.5">
                     — {repair.customerName}
                   </span>

@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { normalizeDeviceBrand } from '../src/lib/deviceBrands';
 
 // Vercel Serverless Function & Express compatible types
 interface ApiRequest {
@@ -450,8 +451,11 @@ function sanitizePublicRepairObj(rep: any, cleanPhone: string, allExplicitLogs: 
     ...safe
   } = rep;
 
+  const normalizedBrand = normalizeDeviceBrand(safe.deviceBrand) || safe.deviceBrand;
+
   return {
     ...safe,
+    deviceBrand: normalizedBrand,
     customerName: sanitizedName,
     customerPhone: sanitizedPhone,
     logs: buildLogsForRepair(rep, allExplicitLogs),

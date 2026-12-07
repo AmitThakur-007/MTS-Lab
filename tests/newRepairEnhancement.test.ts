@@ -14,7 +14,7 @@ import { detectDeviceCategory } from '../src/pages/technician/types.js';
 import { hasAnyRole } from '../src/lib/roles.js';
 import { validateDeviceModelName } from '../src/lib/validation.js';
 
-test('1. Manufacturer catalog includes all 20 required brands + preserved extras and maps Apple -> iPhone', () => {
+test('1. Manufacturer catalog includes exact 20 standardized brands with Apple -> iPhone and Google -> Google', () => {
   const requiredDisplayNames = [
     'iPhone',
     'Samsung',
@@ -28,7 +28,7 @@ test('1. Manufacturer catalog includes all 20 required brands + preserved extras
     'OPPO',
     'Vivo',
     'Realme',
-    'Google Pixel',
+    'Google',
     'Motorola',
     'Nothing',
     'Infinix',
@@ -39,31 +39,32 @@ test('1. Manufacturer catalog includes all 20 required brands + preserved extras
   ];
 
   const actualDisplayNames = MANUFACTURER_CATALOG.map((m) => m.displayName);
-  for (const name of requiredDisplayNames) {
-    assert.ok(actualDisplayNames.includes(name), `Missing required manufacturer: ${name}`);
-  }
-  assert.ok(actualDisplayNames.includes('itel'), 'Preserved popular brand itel should be present');
-  assert.ok(actualDisplayNames.includes('Other Manufacturer'), 'Other Manufacturer fallback should be present');
+  assert.deepEqual(actualDisplayNames, requiredDisplayNames);
+  assert.equal(MANUFACTURER_CATALOG.length, 20);
   assert.ok(!actualDisplayNames.includes('Apple'), 'Customer-facing display label must not be generic Apple');
   assert.ok(!actualDisplayNames.includes('Apple iPhone'), 'Display label must be iPhone, not Apple iPhone');
+  assert.ok(!actualDisplayNames.includes('Samsung Galaxy'), 'Display label must be Samsung, not Samsung Galaxy');
+  assert.ok(!actualDisplayNames.includes('Google Pixel'), 'Display label must be Google, not Google Pixel');
+  assert.ok(!actualDisplayNames.includes('Nothing Phone'), 'Display label must be Nothing, not Nothing Phone');
+  assert.ok(!actualDisplayNames.includes('Other Manufacturer'), 'Other Manufacturer must not be in standardized catalog');
 
   const iphoneDef = MANUFACTURER_CATALOG.find((m) => m.displayName === 'iPhone');
-  assert.equal(iphoneDef?.id, 'apple', 'Canonical stored key must stay "apple" for DB historical compatibility');
+  assert.equal(iphoneDef?.id, 'iPhone', 'Canonical standardized key must be "iPhone"');
 });
 
 test('2. Manufacturer alias resolution and intake device display formatting preserve historical Apple records cleanly', () => {
-  assert.equal(resolveManufacturerKey('apple'), 'apple');
-  assert.equal(resolveManufacturerKey('Apple'), 'apple');
-  assert.equal(resolveManufacturerKey('iPhone'), 'apple');
-  assert.equal(resolveManufacturerKey('Iphone'), 'apple');
-  assert.equal(resolveManufacturerKey('Huwaei'), 'huawei');
-  assert.equal(resolveManufacturerKey('tecno mobile'), 'tecno');
-  assert.equal(resolveManufacturerKey('Google Pixel'), 'google');
+  assert.equal(resolveManufacturerKey('apple'), 'iPhone');
+  assert.equal(resolveManufacturerKey('Apple'), 'iPhone');
+  assert.equal(resolveManufacturerKey('iPhone'), 'iPhone');
+  assert.equal(resolveManufacturerKey('Iphone'), 'iPhone');
+  assert.equal(resolveManufacturerKey('Huwaei'), 'Huawei');
+  assert.equal(resolveManufacturerKey('tecno mobile'), 'TECNO');
+  assert.equal(resolveManufacturerKey('Google Pixel'), 'Google');
 
   assert.equal(getManufacturerDisplayName('apple'), 'iPhone');
   assert.equal(getManufacturerDisplayName('Apple'), 'iPhone');
   assert.equal(getManufacturerDisplayName('tecno'), 'TECNO');
-  assert.equal(getManufacturerDisplayName('google'), 'Google Pixel');
+  assert.equal(getManufacturerDisplayName('google'), 'Google');
 
   assert.equal(formatIntakeDeviceLabel('apple', 'iPhone 15 Pro Max'), 'iPhone 15 Pro Max');
   assert.equal(formatIntakeDeviceLabel('Apple', ''), 'iPhone · Unspecified Model');
@@ -83,7 +84,7 @@ test('3. Dynamic RepairPrice catalog merging deduplicates models and maps Apple/
     { brand: 'TECNO', model: 'Spark 30 Pro' },
   ]);
 
-  const appleEntry = merged.find((m) => m.id === 'apple');
+  const appleEntry = merged.find((m) => m.id === 'iPhone');
   assert.ok(appleEntry, 'iPhone catalog entry should exist');
   const lowerAppleModels = appleEntry.models.map((m) => m.toLowerCase());
   assert.equal(
@@ -97,9 +98,9 @@ test('3. Dynamic RepairPrice catalog merging deduplicates models and maps Apple/
     'Normalized RepairPrice "Iphone" / "13 mini" must map cleanly without duplicating "iPhone 13 Mini"'
   );
 
-  const redmiEntry = merged.find((m) => m.id === 'redmi');
+  const redmiEntry = merged.find((m) => m.id === 'Redmi');
   assert.ok(redmiEntry?.models.some((m) => m.toLowerCase() === 'redmi note 13 pro'));
-  const xiaomiEntry = merged.find((m) => m.id === 'xiaomi');
+  const xiaomiEntry = merged.find((m) => m.id === 'Xiaomi');
   assert.ok(!xiaomiEntry?.models.some((m) => /^redmi\b/i.test(m)), 'Redmi rows should route to Redmi catalog');
   assert.ok(!xiaomiEntry?.models.some((m) => /^poco\b/i.test(m)), 'POCO rows should route to POCO catalog');
 });

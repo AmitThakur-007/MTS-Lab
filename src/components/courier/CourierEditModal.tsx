@@ -26,6 +26,11 @@ import {
   POPULAR_COURIERS,
   isRecordOutbound,
 } from '@/lib/courierHelpers';
+import {
+  DEFAULT_DEVICE_BRAND,
+  DEVICE_BRANDS,
+  normalizeDeviceBrandOrDefault,
+} from '@/lib/deviceBrands';
 
 interface CourierEditModalProps {
   open: boolean;
@@ -49,7 +54,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
 }) => {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
-    deviceBrand: 'apple',
+    deviceBrand: DEFAULT_DEVICE_BRAND as string,
     deviceModel: '',
     imeiNumber: '',
     problemDescription: '',
@@ -80,7 +85,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
   useEffect(() => {
     if (!shipment || !open) return;
     setForm({
-      deviceBrand: (shipment.deviceBrand || 'apple').toLowerCase(),
+      deviceBrand: normalizeDeviceBrandOrDefault(shipment.deviceBrand, DEFAULT_DEVICE_BRAND),
       deviceModel: shipment.deviceModel || '',
       imeiNumber: shipment.imeiNumber || '',
       problemDescription: shipment.problemDescription || '',
@@ -132,7 +137,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
     setSaving(true);
     try {
       const payload: Record<string, any> = {
-        deviceBrand: form.deviceBrand,
+        deviceBrand: normalizeDeviceBrandOrDefault(form.deviceBrand, DEFAULT_DEVICE_BRAND),
         deviceModel: form.deviceModel.trim(),
         imeiNumber: form.imeiNumber.trim() || null,
         problemDescription: form.problemDescription.trim() || null,
@@ -207,11 +212,21 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="space-y-1">
                 <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Brand</Label>
-                <Input
+                <Select
                   value={form.deviceBrand}
-                  onChange={(e) => setForm({ ...form, deviceBrand: e.target.value })}
-                  className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
-                />
+                  onValueChange={(v) => setForm({ ...form, deviceBrand: v })}
+                >
+                  <SelectTrigger className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                    <SelectValue placeholder="Select Brand">{form.deviceBrand || 'Select Brand'}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl max-h-72 z-[70]">
+                    {DEVICE_BRANDS.map((brand) => (
+                      <SelectItem key={brand.value} value={brand.value} className="text-xs">
+                        {brand.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1">
                 <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Model *</Label>

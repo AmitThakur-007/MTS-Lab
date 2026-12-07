@@ -30,6 +30,7 @@ import { STATUS_STYLES, getPriorityMeta, DEVICE_CATEGORIES, DeviceCategory } fro
 import { formatTimeAgo } from '@/lib/timeUtils';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { formatDeviceName } from '@/lib/device';
 
 interface TechnicianWorkloadTabProps {
   technicians: TechnicianPerformance[];
@@ -398,7 +399,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                         </div>
 
                         <p className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                          {repair.deviceBrand} {repair.deviceModel}
+                          {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                         </p>
                         <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
                           Customer: {repair.customerName}

@@ -1,4 +1,6 @@
 // src/lib/courierHelpers.ts
+import { formatDeviceName } from './device';
+
 export type CourierDirection = 'INCOMING' | 'OUTGOING';
 export type CourierTabFilter = 'ALL' | 'INCOMING' | 'OUTGOING';
 
@@ -259,7 +261,7 @@ export function buildWhatsAppTemplate(
     shipment?.returnCourierCompany ||
     shipment?.courierCompany ||
     'Courier Logistics';
-  const deviceModel = `${(shipment?.deviceBrand || '').toUpperCase()} ${shipment?.deviceModel || ''}`.trim();
+  const deviceModel = formatDeviceName(shipment?.deviceBrand, shipment?.deviceModel).fullName;
 
   if (type === 'DISPATCH') {
     if (isNepalCanMove(courierPartner)) {

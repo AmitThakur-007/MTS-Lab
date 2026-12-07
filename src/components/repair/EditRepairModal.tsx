@@ -46,6 +46,11 @@ import { toast } from 'sonner';
 import { formatNepalPhone } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import {
+  DEVICE_BRANDS,
+  DEFAULT_DEVICE_BRAND,
+  normalizeDeviceBrandOrDefault,
+} from '@/lib/deviceBrands';
 
 export const CONDITION_OPTIONS = [
   "Good (Minor Wear)",
@@ -91,7 +96,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
     customerPhone: '',
     customerEmail: '',
     customerAddress: '',
-    deviceBrand: 'apple',
+    deviceBrand: DEFAULT_DEVICE_BRAND,
     deviceModel: '',
     imeiNumber: '',
     deviceColor: '',
@@ -248,7 +253,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
       customerPhone: repair.customerPhone || '',
       customerEmail: repair.customerEmail || '',
       customerAddress: repair.customerAddress || '',
-      deviceBrand: (repair.deviceBrand || 'apple').toLowerCase(),
+      deviceBrand: normalizeDeviceBrandOrDefault(repair.deviceBrand, DEFAULT_DEVICE_BRAND),
       deviceModel: repair.deviceModel || '',
       imeiNumber: repair.imeiNumber || '',
       deviceColor: repair.deviceColor || '',
@@ -381,7 +386,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
         customerPhone: formatNepalPhone(formData.customerPhone),
         customerEmail: formData.customerEmail.trim() || null,
         customerAddress: formData.customerAddress.trim() || null,
-        deviceBrand: formData.deviceBrand,
+        deviceBrand: normalizeDeviceBrandOrDefault(formData.deviceBrand, DEFAULT_DEVICE_BRAND),
         deviceModel: formData.deviceModel.trim(),
         imeiNumber: formData.imeiNumber.trim() || null,
         deviceColor: formData.deviceColor.trim() || null,
@@ -509,19 +514,20 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
                   onValueChange={(v) => setFormData({ ...formData, deviceBrand: v })}
                 >
                   <SelectTrigger className="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold">
-                    <SelectValue placeholder="Brand" />
+                    <SelectValue placeholder="Select Brand">
+                      {formData.deviceBrand || 'Select Brand'}
+                    </SelectValue>
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                    <SelectItem value="apple" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Apple iPhone</SelectItem>
-                    <SelectItem value="samsung" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Samsung Galaxy</SelectItem>
-                    <SelectItem value="xiaomi" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Xiaomi / Redmi / Poco</SelectItem>
-                    <SelectItem value="oneplus" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">OnePlus</SelectItem>
-                    <SelectItem value="google" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Google Pixel</SelectItem>
-                    <SelectItem value="nothing" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Nothing Phone</SelectItem>
-                    <SelectItem value="oppo" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Oppo</SelectItem>
-                    <SelectItem value="vivo" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Vivo</SelectItem>
-                    <SelectItem value="realme" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Realme</SelectItem>
-                    <SelectItem value="other" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Other Brand</SelectItem>
+                  <SelectContent className="z-[70] max-h-72 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                    {DEVICE_BRANDS.map((brand) => (
+                      <SelectItem
+                        key={brand.value}
+                        value={brand.value}
+                        className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800"
+                      >
+                        {brand.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

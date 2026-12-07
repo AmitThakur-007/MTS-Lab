@@ -10,6 +10,7 @@ import {
   DialogFooter 
 } from '@/components/ui/dialog';
 import { DamageRecord, getComponentBadgeColor } from './types';
+import { formatDeviceName } from '@/lib/device';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
@@ -33,7 +34,7 @@ export const DamageDetailsDialog: React.FC<Props> = ({
   if (!record && !loading) return null;
 
   const compBadgeClass = record ? getComponentBadgeColor(record.damagedComponent) : '';
-  const deviceName = record ? `${record.deviceBrand || ''} ${record.deviceModel || ''}`.trim() || '—' : '—';
+  const deviceName = record ? formatDeviceName(record.deviceBrand, record.deviceModel).fullName || '—' : '—';
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>

@@ -83,6 +83,7 @@ import UserOverviewCards from '@/components/dashboard/UserOverviewCards';
 import { Pagination } from '@/components/common/Pagination';
 import { REPAIRS_PER_PAGE, DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { detectDeviceCategory } from '@/pages/technician/types';
+import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import {
   TechnicianOverviewSkeleton,
   TechnicianRepairsSkeleton,
@@ -550,7 +551,7 @@ export default function TechnicianDashboard() {
       if (isDirectlyForMe) {
         const eventPriority = String(event?.data?.priority || event?.data?.metadata?.priority || '').toUpperCase();
         const jobNum = event?.data?.repairNumber || event?.data?.metadata?.repairNumber || 'Ticket';
-        const deviceName = `${event?.data?.deviceBrand || ''} ${event?.data?.deviceModel || ''}`.trim() || 'Device';
+        const deviceName = formatDeviceName(event?.data?.deviceBrand, event?.data?.deviceModel).fullName || 'Device';
 
         if (event?.data?.type === 'REPAIR_URGENT' || eventPriority === 'URGENT') {
           toast.error(`🚨 Urgent Priority Assigned: #${jobNum} (${deviceName})`, {
@@ -712,8 +713,7 @@ export default function TechnicianDashboard() {
         (r.repairNumber && r.repairNumber.toLowerCase().includes(q)) ||
         (r.customerName && r.customerName.toLowerCase().includes(q)) ||
         (r.customerPhone && r.customerPhone.toLowerCase().includes(q)) ||
-        (r.deviceBrand && r.deviceBrand.toLowerCase().includes(q)) ||
-        (r.deviceModel && r.deviceModel.toLowerCase().includes(q)) ||
+        matchesDeviceSearchQuery(r.deviceBrand, r.deviceModel, debouncedSearch) ||
         (r.imeiNumber && r.imeiNumber.toLowerCase().includes(q)) ||
         (r.problemDescription && r.problemDescription.toLowerCase().includes(q)) ||
         (r.status && r.status.toLowerCase().includes(q))
@@ -1481,7 +1481,7 @@ export default function TechnicianDashboard() {
                           <div className="flex items-center gap-2">
                             <Smartphone className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
                             <h4 className="font-bold text-sm text-slate-900 dark:text-white truncate">
-                              {repair.deviceBrand} {repair.deviceModel}
+                              {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                             </h4>
                           </div>
 
@@ -1622,7 +1622,7 @@ export default function TechnicianDashboard() {
                             #{item.repairNumber}
                           </td>
                           <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200">
-                            {item.deviceBrand} {item.deviceModel}
+                            {formatDeviceName(item.deviceBrand, item.deviceModel).fullName}
                           </td>
                           <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300">
                             {item.customerName || 'Customer'}
@@ -2041,7 +2041,7 @@ export default function TechnicianDashboard() {
                                   <Smartphone className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                                 </div>
                                 <h3 className="font-black text-slate-900 dark:text-white text-base sm:text-lg leading-tight truncate">
-                                  {repair.deviceBrand} {repair.deviceModel}
+                                  {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                                 </h3>
                               </div>
 
@@ -2201,8 +2201,8 @@ export default function TechnicianDashboard() {
                           <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white">
                             #{repair.repairNumber}
                           </td>
-                          <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200 max-w-[180px] truncate" title={`${repair.deviceBrand} ${repair.deviceModel}`}>
-                            {repair.deviceBrand} {repair.deviceModel}
+                          <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200 max-w-[180px] truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
+                            {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                           </td>
                           <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300 max-w-[160px] truncate" title={repair.customerName || 'Customer'}>
                             {repair.customerName || 'Customer'}
@@ -2413,7 +2413,7 @@ export default function TechnicianDashboard() {
                               #{item.repairNumber}
                             </td>
                             <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200">
-                              {item.deviceBrand} {item.deviceModel}
+                              {formatDeviceName(item.deviceBrand, item.deviceModel).fullName}
                             </td>
                             <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300">
                               {item.customerName || 'Customer'}

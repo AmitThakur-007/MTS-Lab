@@ -88,7 +88,13 @@ import {
 } from "@/components/ui/dialog";
 import { generateRepairReport } from '@/services/reportService';
 import { formatNPR, formatRepairCost } from '@/lib/format';
-import { formatDeviceName, getDeviceCategory } from '@/lib/device';
+import {
+  DEVICE_BRANDS,
+  formatDeviceName,
+  getDeviceCategory,
+  matchesBrandFilter,
+  matchesDeviceSearchQuery,
+} from '@/lib/device';
 import { buildCustomerContactLinks } from '@/lib/nepalPhone';
 import { normalizeRole } from '@/lib/roles';
 import { useRealtimeSync } from '@/services/realtime';
@@ -187,6 +193,9 @@ export default function Repairs() {
   const [selectedTechnicianFilter, setSelectedTechnicianFilter] = useState(() =>
     isCacheValidForUser ? cachedFilters.selectedTechnicianFilter : 'ALL'
   );
+  const [selectedBrandFilter, setSelectedBrandFilter] = useState(() =>
+    isCacheValidForUser ? cachedFilters.selectedBrandFilter || 'ALL' : 'ALL'
+  );
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'updated' | 'repairNumber' | 'customerName' | 'status'>(() =>
     isCacheValidForUser ? (cachedFilters.sortBy as any) : 'newest'
   );
@@ -203,6 +212,7 @@ export default function Repairs() {
       customStartDate,
       customEndDate,
       selectedTechnicianFilter,
+      selectedBrandFilter,
       sortBy,
       currentPage,
     });
@@ -213,6 +223,7 @@ export default function Repairs() {
     customStartDate,
     customEndDate,
     selectedTechnicianFilter,
+    selectedBrandFilter,
     sortBy,
     currentPage,
     setCachedFilters,
@@ -226,7 +237,7 @@ export default function Repairs() {
       return;
     }
     setCurrentPage(1);
-  }, [activeStatusTab, selectedTechnicianFilter, dateFilterPreset, customStartDate, customEndDate, search, sortBy]);
+  }, [activeStatusTab, selectedTechnicianFilter, selectedBrandFilter, dateFilterPreset, customStartDate, customEndDate, search, sortBy]);
 
   // Navigate to repair details while preserving scroll position
   const navigateToRepair = (repairId: string) => {
@@ -390,6 +401,7 @@ export default function Repairs() {
       if (search.trim()) params.append('search', search.trim());
       if (activeStatusTab !== 'ALL') params.append('status', activeStatusTab);
       if (selectedTechnicianFilter !== 'ALL') params.append('technicianId', selectedTechnicianFilter);
+      if (selectedBrandFilter !== 'ALL') params.append('brand', selectedBrandFilter);
       if (dateFilterPreset !== 'ALL') {
         params.append('preset', dateFilterPreset);
         if (dateFilterPreset === 'CUSTOM') {
@@ -618,11 +630,19 @@ export default function Repairs() {
     return statusFilteredRepairs.filter(r => r.technicianId === selectedTechnicianFilter || r.technician?.id === selectedTechnicianFilter);
   }, [statusFilteredRepairs, selectedTechnicianFilter]);
 
+  // Brand filtering logic (supports standardized brand + historical aliases)
+  const brandFilteredRepairs = useMemo(() => {
+    if (selectedBrandFilter === 'ALL') return technicianFilteredRepairs;
+    return technicianFilteredRepairs.filter((r) =>
+      matchesBrandFilter(r.deviceBrand, selectedBrandFilter)
+    );
+  }, [technicianFilteredRepairs, selectedBrandFilter]);
+
   // Search & Sorting filter
   const finalFilteredRepairs = useMemo(() => {
-    let result = [...technicianFilteredRepairs];
+    let result = [...brandFilteredRepairs];
 
-    // Fast search across repair number, customer name, phone, device model, brand, problem, technician
+    // Fast search across repair number, customer name, phone, device model, brand (incl. legacy aliases), problem, technician
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       result = result.filter(r =>
@@ -632,8 +652,7 @@ export default function Repairs() {
         (r.customerName && r.customerName.toLowerCase().includes(q)) ||
         (r.customerPhone && r.customerPhone.includes(q)) ||
         (r.customerEmail && r.customerEmail.toLowerCase().includes(q)) ||
-        (r.deviceBrand && r.deviceBrand.toLowerCase().includes(q)) ||
-        (r.deviceModel && r.deviceModel.toLowerCase().includes(q)) ||
+        matchesDeviceSearchQuery(r.deviceBrand, r.deviceModel, search) ||
         (r.problemDescription && r.problemDescription.toLowerCase().includes(q)) ||
         (r.technician?.name && r.technician.name.toLowerCase().includes(q))
       );
@@ -663,7 +682,7 @@ export default function Repairs() {
     });
 
     return result;
-  }, [technicianFilteredRepairs, search, sortBy]);
+  }, [brandFilteredRepairs, search, sortBy]);
 
   // Global 40-record page bounds calculation
   const totalFilteredCount = finalFilteredRepairs.length;
@@ -1252,8 +1271,20 @@ export default function Repairs() {
               )}
             </div>
 
-            {/* Sort & Technician Filter Dropdowns */}
+            {/* Sort, Brand & Technician Filter Dropdowns */}
             <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 min-w-0">
+              <Select value={selectedBrandFilter} onValueChange={setSelectedBrandFilter}>
+                <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 w-full sm:w-36 min-w-0">
+                  <SelectValue placeholder="All Brands" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl dark:bg-slate-900 dark:border-slate-800 max-h-72">
+                  <SelectItem value="ALL">All Brands</SelectItem>
+                  {DEVICE_BRANDS.map((brand) => (
+                    <SelectItem key={brand.value} value={brand.value}>{brand.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               <Select value={selectedTechnicianFilter} onValueChange={setSelectedTechnicianFilter}>
                 <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 w-full sm:w-40 min-w-0">
                   <SelectValue placeholder="Technician" />
@@ -2259,7 +2290,7 @@ export default function Repairs() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500 dark:text-slate-400 font-medium">Device:</span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100">{deleteRepairData.deviceBrand} {deleteRepairData.deviceModel}</span>
+                <span className="font-semibold text-slate-900 dark:text-slate-100">{formatDeviceName(deleteRepairData.deviceBrand, deleteRepairData.deviceModel).fullName}</span>
               </div>
             </div>
           )}
@@ -2314,7 +2345,7 @@ export default function Repairs() {
               <div className="flex flex-wrap gap-1.5">
                 {selectedRepairsList.map(rep => (
                   <Badge key={rep.id} variant="secondary" className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-xs py-0.5 px-2 font-bold shadow-2xs">
-                    #{rep.repairNumber} — {rep.deviceBrand} {rep.deviceModel}
+                    #{rep.repairNumber} — {formatDeviceName(rep.deviceBrand, rep.deviceModel).fullName}
                   </Badge>
                 ))}
               </div>
@@ -2363,7 +2394,7 @@ export default function Repairs() {
               Update Repair Status
             </DialogTitle>
             <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs">
-              Job #{statusModalRepair?.repairNumber} — {statusModalRepair?.deviceBrand} {statusModalRepair?.deviceModel}
+              Job #{statusModalRepair?.repairNumber} — {formatDeviceName(statusModalRepair?.deviceBrand, statusModalRepair?.deviceModel).fullName}
             </DialogDescription>
           </DialogHeader>
 
@@ -2632,7 +2663,7 @@ export default function Repairs() {
 
                           <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
                             <span className="font-semibold text-slate-800 dark:text-slate-200">
-                              {item.data?.deviceBrand} {item.data?.deviceModel}
+                              {formatDeviceName(item.data?.deviceBrand, item.data?.deviceModel).fullName}
                             </span>
                             <Badge variant="outline" className="text-[10px] font-mono border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
                               {item.data?.status || 'PENDING'}
@@ -2730,7 +2761,7 @@ export default function Repairs() {
                 Dispatch Repaired Device via Courier
               </DialogTitle>
               <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs">
-                Hand over job <strong>#{courierDispatchModalRepair?.repairNumber}</strong> ({courierDispatchModalRepair?.deviceBrand} {courierDispatchModalRepair?.deviceModel}) to courier logistics for return delivery.
+                Hand over job <strong>#{courierDispatchModalRepair?.repairNumber}</strong> ({formatDeviceName(courierDispatchModalRepair?.deviceBrand, courierDispatchModalRepair?.deviceModel).fullName}) to courier logistics for return delivery.
               </DialogDescription>
             </DialogHeader>
 
@@ -2904,7 +2935,7 @@ export default function Repairs() {
                 Log Re-Problem / Warranty Intake
               </DialogTitle>
               <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs">
-                Reopen job <strong>#{reProblemModalRepair?.repairNumber}</strong> ({reProblemModalRepair?.deviceBrand} {reProblemModalRepair?.deviceModel}) for priority warranty re-inspection.
+                Reopen job <strong>#{reProblemModalRepair?.repairNumber}</strong> ({formatDeviceName(reProblemModalRepair?.deviceBrand, reProblemModalRepair?.deviceModel).fullName}) for priority warranty re-inspection.
               </DialogDescription>
             </DialogHeader>
 
@@ -2998,7 +3029,7 @@ export default function Repairs() {
               Cancel Repair Service?
             </DialogTitle>
             <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs mt-1">
-              Job #{cancelModalRepair?.repairNumber} — {cancelModalRepair?.deviceBrand} {cancelModalRepair?.deviceModel} ({cancelModalRepair?.customerName || 'Customer'})
+              Job #{cancelModalRepair?.repairNumber} — {formatDeviceName(cancelModalRepair?.deviceBrand, cancelModalRepair?.deviceModel).fullName} ({cancelModalRepair?.customerName || 'Customer'})
             </DialogDescription>
           </DialogHeader>
 
@@ -3116,6 +3147,7 @@ export default function Repairs() {
             ? 'Unassigned'
             : technicians.find((t: any) => t.id === selectedTechnicianFilter)?.name
         }
+        selectedBrandFilter={selectedBrandFilter}
         searchQuery={search}
         hideFinancials={isRestrictedBasicTech}
       />

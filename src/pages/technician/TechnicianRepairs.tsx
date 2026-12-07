@@ -56,6 +56,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import { formatTimeAgo } from '@/lib/timeUtils';
 import { getNepalCalendarInfo } from '@/lib/nepalDate';
+import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { TechnicianRepairsSkeleton } from './TechnicianSkeletons';
@@ -272,12 +273,10 @@ export default function TechnicianRepairs() {
         const num = String(r.repairNumber || '').toLowerCase();
         const cust = String(r.customerName || '').toLowerCase();
         const phone = String(r.customerPhone || '').toLowerCase();
-        const brand = String(r.deviceBrand || '').toLowerCase();
-        const model = String(r.deviceModel || '').toLowerCase();
         const imei = String(r.imei || '').toLowerCase();
         const serial = String(r.serialNumber || '').toLowerCase();
         const prob = String(r.problemDescription || '').toLowerCase();
-        return num.includes(q) || cust.includes(q) || phone.includes(q) || brand.includes(q) || model.includes(q) || imei.includes(q) || serial.includes(q) || prob.includes(q);
+        return num.includes(q) || cust.includes(q) || phone.includes(q) || matchesDeviceSearchQuery(r.deviceBrand, r.deviceModel, q) || imei.includes(q) || serial.includes(q) || prob.includes(q);
       });
     }
 
@@ -793,8 +792,8 @@ export default function TechnicianRepairs() {
                   <CardContent className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between min-w-0">
                     <div className="space-y-2.5 min-w-0">
                       <div className="min-w-0">
-                        <div className="text-sm font-black text-slate-900 dark:text-white truncate" title={`${repair.deviceBrand} ${repair.deviceModel}`}>
-                          {repair.deviceBrand} {repair.deviceModel}
+                        <div className="text-sm font-black text-slate-900 dark:text-white truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
+                          {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate" title={repair.customerName ? `${repair.customerName} ${repair.customerPhone || ''}` : 'Walk-in'}>
                           Customer: <strong className="text-slate-800 dark:text-slate-200">{repair.customerName || 'Walk-in'}</strong>
@@ -936,8 +935,8 @@ export default function TechnicianRepairs() {
                           {category}
                         </Badge>
                       </td>
-                      <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200 max-w-[180px] truncate" title={`${repair.deviceBrand} ${repair.deviceModel}`}>
-                        {repair.deviceBrand} {repair.deviceModel}
+                      <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200 max-w-[180px] truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
+                        {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                       </td>
                       <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300 max-w-[160px] truncate" title={repair.customerName || 'Walk-in'}>
                         {repair.customerName || 'Walk-in'}

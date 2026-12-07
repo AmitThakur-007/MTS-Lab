@@ -33,6 +33,7 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { api } from '@/services/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/lib/utils';
+import { formatDeviceName } from '@/lib/device';
 import { normalizeRole, isTechnicianRole, hasAnyRole } from '@/lib/roles';
 
 export interface CommandPaletteProps {
@@ -447,7 +448,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           results.push({
             id: `repair-${r.id}`,
             category: 'Repairs',
-            title: `${r.repairNumber || 'Repair'} — ${r.deviceBrand || ''} ${r.deviceModel || ''}`,
+            title: `${r.repairNumber || 'Repair'} — ${formatDeviceName(r.deviceBrand, r.deviceModel).fullName}`,
             subtitle: `Customer: ${r.customerName || r.customer?.name || 'Unknown'} · Status: ${r.status || 'Received'}`,
             icon: Wrench,
             action: () => navigate(`/dashboard/repairs/${r.id}`),

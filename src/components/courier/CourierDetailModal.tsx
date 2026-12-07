@@ -43,6 +43,7 @@ import {
   getStatusToneClasses,
   isNepalCanMove,
 } from '@/lib/courierHelpers';
+import { formatDeviceName } from '@/lib/device';
 
 interface CourierDetailModalProps {
   open: boolean;
@@ -374,7 +375,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
             <div>
               <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Device</span>
               <strong className="text-slate-900 dark:text-white break-words">
-                {(shipment.deviceBrand || '').toUpperCase()} {shipment.deviceModel}
+                {formatDeviceName(shipment.deviceBrand, shipment.deviceModel).fullName}
               </strong>
             </div>
             <div>

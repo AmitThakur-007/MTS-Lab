@@ -3,6 +3,7 @@ import { supabaseAdmin } from '../config/supabase';
 import { broadcastServerChange } from './realtimeSync';
 import { createNotification } from './notificationStorage';
 import { logAudit } from './auditService';
+import { formatDeviceName } from '../../../src/lib/device';
 
 export interface RepairTransferRequestRecord {
   id: string;
@@ -286,7 +287,7 @@ export async function createRepairTransferRequest(params: {
     await createNotification({
       userId: targetTech.id,
       title: `Job Transfer Request: #${repair.repairNumber}`,
-      message: `${senderName} requested to transfer job #${repair.repairNumber} (${repair.deviceBrand || ''} ${repair.deviceModel || ''}) to you. Reason: ${reason.trim()}`,
+      message: `${senderName} requested to transfer job #${repair.repairNumber} (${formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}) to you. Reason: ${reason.trim()}`,
       type: 'TRANSFER_REQUEST',
       repairId: repair.id,
       repairNumber: repair.repairNumber,
@@ -755,7 +756,7 @@ export async function directTransferRepair(params: {
     await createNotification({
       userId: targetTech.id,
       title: `Repair Assigned / Transferred: #${repair.repairNumber}`,
-      message: `${actorName} transferred repair #${repair.repairNumber} (${repair.deviceBrand || ''} ${repair.deviceModel || ''}) to your queue. Instructions: ${reason.trim()}`,
+      message: `${actorName} transferred repair #${repair.repairNumber} (${formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}) to your queue. Instructions: ${reason.trim()}`,
       type: 'REPAIR_ASSIGNED',
       repairId: repair.id,
       repairNumber: repair.repairNumber,

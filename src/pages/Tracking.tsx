@@ -33,6 +33,7 @@ import Footer from '@/components/Footer';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { formatDeviceName } from '@/lib/device';
 import { useRealtimeSync } from '@/services/realtime';
 
 function formatNepalDateOnly(dateStr?: string | null): string {
@@ -726,7 +727,7 @@ export default function Tracking() {
                             : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
                         )}
                       >
-                        Device #{idx + 1}: {dev.deviceBrand} {dev.deviceModel}
+                        Device #{idx + 1}: {formatDeviceName(dev.deviceBrand, dev.deviceModel).fullName}
                       </button>
                     ))}
                   </div>
@@ -842,7 +843,7 @@ export default function Tracking() {
                         </span>
                       </div>
                       <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white mt-1.5">
-                        {activeRepair.deviceBrand?.toUpperCase()} {activeRepair.deviceModel}
+                        {formatDeviceName(activeRepair.deviceBrand, activeRepair.deviceModel).fullName}
                       </h2>
                     </div>
 
@@ -1032,7 +1033,7 @@ export default function Tracking() {
                       <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-100 dark:border-slate-700/80">
                         <span className="text-slate-500 dark:text-slate-400 font-semibold block text-[11px] uppercase tracking-wider">Device Model</span>
                         <span className="font-bold text-slate-900 dark:text-white text-sm mt-1 block">
-                          {activeRepair.deviceBrand} {activeRepair.deviceModel}
+                          {formatDeviceName(activeRepair.deviceBrand, activeRepair.deviceModel).fullName}
                         </span>
                       </div>
                       <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-100 dark:border-slate-700/80">

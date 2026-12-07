@@ -19,6 +19,7 @@ import {
   sanitizeCourierSearchTerm,
   sortCourierRecords,
 } from '../services/courierHelpers';
+import { DEFAULT_DEVICE_BRAND, normalizeDeviceBrandOrDefault } from '../../../src/lib/deviceBrands';
 
 const router = Router();
 router.use(authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']));
@@ -594,7 +595,7 @@ router.post('/incoming', authenticate, async (req: AuthRequest, res: Response) =
       customerId: customerId || null,
       customerName: String(customerName).trim(),
       customerPhone: String(customerPhone).trim(),
-      deviceBrand: (deviceBrand || 'apple').toLowerCase(),
+      deviceBrand: normalizeDeviceBrandOrDefault(typeof deviceBrand === 'string' ? deviceBrand : '', DEFAULT_DEVICE_BRAND),
       deviceModel: String(deviceModel).trim(),
       imeiNumber: imeiNumber ? String(imeiNumber).trim() : null,
       deviceCondition: deviceCondition || 'Good (Minor Wear)',
@@ -1125,7 +1126,9 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     assignTrimmed('courierOutPaymentStatus', body.courierOutPaymentStatus);
     assignTrimmed('returnCourierNotes', body.returnCourierNotes);
 
-    assignTrimmed('deviceBrand', body.deviceBrand, false);
+    if (body.deviceBrand !== undefined && body.deviceBrand !== null && String(body.deviceBrand).trim() !== '') {
+      updatePayload.deviceBrand = normalizeDeviceBrandOrDefault(String(body.deviceBrand), DEFAULT_DEVICE_BRAND);
+    }
     assignTrimmed('deviceModel', body.deviceModel, false);
     assignTrimmed('imeiNumber', body.imeiNumber);
     assignTrimmed('deviceCondition', body.deviceCondition);

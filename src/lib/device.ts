@@ -1,6 +1,31 @@
 /**
  * Device metadata detection & secure persistent identifier management
  */
+import {
+  DEFAULT_DEVICE_BRAND,
+  DEVICE_BRANDS,
+  type DeviceBrandOption,
+  type StandardizedDeviceBrand,
+  normalizeDeviceBrand,
+  normalizeDeviceBrandOrDefault,
+  isStandardDeviceBrand,
+  matchesBrandFilter,
+  getBrandSearchIlikeTerms,
+  matchesDeviceSearchQuery,
+} from './deviceBrands';
+
+export {
+  DEFAULT_DEVICE_BRAND,
+  DEVICE_BRANDS,
+  type DeviceBrandOption,
+  type StandardizedDeviceBrand,
+  normalizeDeviceBrand,
+  normalizeDeviceBrandOrDefault,
+  isStandardDeviceBrand,
+  matchesBrandFilter,
+  getBrandSearchIlikeTerms,
+  matchesDeviceSearchQuery,
+};
 
 export interface DeviceInfo {
   deviceIdentifier: string;
@@ -118,16 +143,19 @@ export function getDeviceDetails(): DeviceInfo {
  * Standard brand casing lookup
  */
 export const BRAND_CASING: Record<string, string> = {
-  apple: 'Apple',
-  iphone: 'Apple',
+  apple: 'iPhone',
+  'apple iphone': 'iPhone',
+  iphone: 'iPhone',
   samsung: 'Samsung',
+  'samsung galaxy': 'Samsung',
   xiaomi: 'Xiaomi',
   redmi: 'Redmi',
   poco: 'POCO',
   oneplus: 'OnePlus',
   google: 'Google',
+  'google pixel': 'Google',
   vivo: 'Vivo',
-  oppo: 'Oppo',
+  oppo: 'OPPO',
   realme: 'Realme',
   honor: 'Honor',
   huawei: 'Huawei',
@@ -136,9 +164,12 @@ export const BRAND_CASING: Record<string, string> = {
   tecno: 'TECNO',
   infinix: 'Infinix',
   itel: 'itel',
-  sony: 'Sony',
+  sony: 'Sony Xperia',
+  'sony xperia': 'Sony Xperia',
+  xperia: 'Sony Xperia',
   motorola: 'Motorola',
   nothing: 'Nothing',
+  'nothing phone': 'Nothing',
   asus: 'ASUS',
   lenovo: 'Lenovo',
   dell: 'Dell',
@@ -153,8 +184,9 @@ export interface FormattedDevice {
 }
 
 /**
- * Format brand and model safely, combining abbreviations like "apple 12" -> "Apple iPhone 12",
- * "samsung S23 ultra" -> "Samsung S23 Ultra", "google pixel 7" -> "Google Pixel 7".
+ * Format brand and model safely, normalizing legacy aliases (e.g. "apple 12" -> "iPhone 12",
+ * "samsung S23 ultra" -> "Samsung S23 Ultra", "google pixel 7" -> "Google Pixel 7",
+ * "Sony Xperia" + "Xperia 1 V" -> "Sony Xperia 1 V").
  */
 export function formatDeviceName(rawBrand?: string | null, rawModel?: string | null): FormattedDevice {
   const cleanBrand = (rawBrand || '').trim().replace(/\s+/g, ' ');
@@ -168,21 +200,20 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
     };
   }
 
-  // Collapse spaced brand tokens like "real me" before matching
-  const collapsedBrandKey = cleanBrand.toLowerCase().replace(/\s+/g, '');
   let brand = cleanBrand
-    ? BRAND_CASING[cleanBrand.toLowerCase()] ||
-      BRAND_CASING[collapsedBrandKey] ||
-      (cleanBrand.charAt(0).toUpperCase() + cleanBrand.slice(1))
+    ? BRAND_CASING[cleanBrand.toLowerCase()] || normalizeDeviceBrand(cleanBrand)
     : '';
 
-  // If brand is 'Other' or empty, check if model starts with a known brand (e.g. "Honor 8x")
-  if (!brand || brand.toLowerCase() === 'other') {
+  // If brand is 'Other' / 'Other Brand' / empty, check if model starts with a known brand
+  if (!brand || /^other(\s+brand|\s+manufacturer)?$/i.test(brand)) {
+    brand = '';
     for (const [key, pretty] of Object.entries(BRAND_CASING)) {
-      const regex = new RegExp('^' + key + '\\b', 'i');
+      const regex = new RegExp('^' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
       if (regex.test(model)) {
         brand = pretty;
-        model = model.replace(regex, '').trim();
+        if (pretty !== 'iPhone' && pretty !== 'Sony Xperia') {
+          model = model.replace(regex, '').trim();
+        }
         break;
       }
     }
@@ -192,19 +223,23 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
   if (brand && model) {
     if (brand.toLowerCase() === 'realme') {
       model = model.replace(/^real\s*me\b\s*/i, '').trim();
-    } else if (brand.toLowerCase() !== 'apple' && brand.toLowerCase() !== 'oneplus') {
+    } else if (brand === 'Sony Xperia') {
+      model = model.replace(/^sony\s+xperia\b\s*/i, 'Xperia ').trim();
+      if (/^sony\s+/i.test(model)) {
+        model = model.replace(/^sony\s+/i, '').trim();
+      }
+    } else if (brand !== 'iPhone' && brand !== 'OnePlus') {
       const dupBrandRegex = new RegExp(`^${brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b\\s*`, 'i');
       model = model.replace(dupBrandRegex, '').trim();
     }
   }
 
-  // Handle Apple / iPhone devices (e.g. '12', '13 pro max', 'ip 11', 'Ip17pm', 'Ip12pm', 'xs max', 'iphone 14')
+  // Handle iPhone / legacy Apple devices (e.g. '12', '13 pro max', 'ip 11', 'Ip17pm', 'Ip12pm', 'xs max', 'iphone 14')
   if (
-    brand.toLowerCase() === 'apple' ||
-    cleanBrand.toLowerCase() === 'iphone' ||
-    /^(iphone|ipad|ipod|macbook|ip\s*\d+)/i.test(model)
+    brand === 'iPhone' ||
+    /^(iphone|ipad|ipod|macbook|apple\s*watch|ip\s*\d+)/i.test(model)
   ) {
-    brand = 'Apple';
+    brand = 'iPhone';
     if (!model) {
       model = 'iPhone';
     } else {
@@ -316,7 +351,7 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
   }
 
   // If brand is still unspecified or 'Other'
-  if (!brand || brand.toLowerCase() === 'other') {
+  if (!brand || /^other(\s+brand|\s+manufacturer)?$/i.test(brand)) {
     brand = model ? 'Device' : 'Smartphone';
   }
 
@@ -326,13 +361,17 @@ export function formatDeviceName(rawBrand?: string | null, rawModel?: string | n
   // Construct full name without duplicating brand
   let fullName = '';
   if (brand && model) {
-    if (model.toLowerCase().startsWith(brand.toLowerCase())) {
+    if (brand === 'iPhone' && /^(iphone|ipad|ipod|macbook|apple\s*watch)\b/i.test(model)) {
+      fullName = model;
+    } else if (brand === 'Sony Xperia' && /^xperia\b/i.test(model)) {
+      fullName = `Sony ${model}`;
+    } else if (model.toLowerCase().startsWith(brand.toLowerCase())) {
       fullName = model;
     } else {
       fullName = `${brand} ${model}`;
     }
   } else if (brand) {
-    fullName = `${brand} Device`;
+    fullName = brand === 'iPhone' ? 'iPhone' : `${brand} Device`;
   } else if (model) {
     fullName = model;
   } else {

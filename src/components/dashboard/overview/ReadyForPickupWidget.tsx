@@ -4,6 +4,7 @@ import { CheckCircle2, Phone, ArrowRight, User, AlertCircle } from 'lucide-react
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { RepairItem } from './types';
+import { formatDeviceName } from '@/lib/device';
 
 interface ReadyForPickupWidgetProps {
   repairs: RepairItem[];
@@ -72,7 +73,7 @@ export const ReadyForPickupWidget: React.FC<ReadyForPickupWidgetProps> = ({ repa
                   <div className="text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
                     {repair.customerName}
                     <span className="text-gray-500 dark:text-gray-400 font-normal ml-1.5">
-                      ({repair.deviceBrand} {repair.deviceModel})
+                      ({formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName})
                     </span>
                   </div>
                   {repair.customerPhone && (

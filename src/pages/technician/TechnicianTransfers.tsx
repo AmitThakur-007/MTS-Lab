@@ -51,6 +51,7 @@ import TechnicianHeader from './TechnicianHeader';
 import { TechnicianTransfersSkeleton } from './TechnicianSkeletons';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 
 export type TransferTab = 'INCOMING' | 'OUTGOING' | 'HISTORY';
 
@@ -224,7 +225,7 @@ export default function TechnicianTransfers() {
       const sender = String(t.senderTechnicianName || '').toLowerCase();
       const receiver = String(t.targetTechnicianName || '').toLowerCase();
       const status = String(t.status || '').toLowerCase();
-      return num.includes(q) || reason.includes(q) || sender.includes(q) || receiver.includes(q) || status.includes(q);
+      return num.includes(q) || reason.includes(q) || sender.includes(q) || receiver.includes(q) || status.includes(q) || matchesDeviceSearchQuery(t.deviceBrand, t.deviceModel, q);
     });
   }, [activeTab, incomingTransfers, outgoingTransfers, historyTransfers, searchQuery]);
 
@@ -628,7 +629,7 @@ export default function TechnicianTransfers() {
                 <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
                   {myRepairs.map(r => (
                     <SelectItem key={r.id} value={r.id} className="text-xs font-bold py-2">
-                      #{r.repairNumber} — {r.deviceBrand} {r.deviceModel} ({r.problemDescription?.substring(0, 30) || 'Active'})
+                      #{r.repairNumber} — {formatDeviceName(r.deviceBrand, r.deviceModel).fullName} ({r.problemDescription?.substring(0, 30) || 'Active'})
                     </SelectItem>
                   ))}
                 </SelectContent>

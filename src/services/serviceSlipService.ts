@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { api } from '@/services/api';
+import { formatDeviceName } from '@/lib/device';
 
 export interface RepairSlipItem {
   id?: string;
@@ -221,7 +222,7 @@ export function generateVectorSlipPdf(
     pdf.setTextColor(0, 0, 0);
     pdf.text(imeis.substring(0, 24), leftX + leftW * 0.55 + 15, bodyY + 10.8);
 
-    const models = data.devices.map(d => `${d.deviceBrand ? `${d.deviceBrand} ` : ''}${d.deviceModel}`).join(' | ');
+    const models = data.devices.map(d => formatDeviceName(d.deviceBrand, d.deviceModel).fullName).join(' | ');
     pdf.setFont('helvetica', 'normal');
     pdf.setTextColor(51, 65, 85);
     pdf.text('Model No:', leftX + 2, bodyY + 17.5);

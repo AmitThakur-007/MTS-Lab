@@ -51,6 +51,7 @@ import { formatTimeAgo } from '@/lib/timeUtils';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 
 interface RepairAssignmentsTabProps {
   repairs: RepairItem[];
@@ -177,8 +178,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
         const q = searchQuery.toLowerCase();
         const matchesNum = repair.repairNumber?.toLowerCase().includes(q);
         const matchesCust = repair.customerName?.toLowerCase().includes(q) || repair.customerPhone?.includes(q);
-        const matchesDevice = (repair.deviceBrand && repair.deviceBrand.toLowerCase().includes(q)) ||
-                              (repair.deviceModel && repair.deviceModel.toLowerCase().includes(q));
+        const matchesDevice = matchesDeviceSearchQuery(repair.deviceBrand, repair.deviceModel, q);
         const matchesTech = repair.technician?.name.toLowerCase().includes(q);
         const matchesImei = repair.imeiNumber?.toLowerCase().includes(q);
 
@@ -478,7 +478,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                         <span className="text-muted-foreground">Device: </span>
                         <span className="font-semibold text-foreground inline-flex items-center gap-1">
                           {getDeviceIcon(repair.deviceCategory)}
-                          {repair.deviceBrand || ''} {repair.deviceModel || 'Unknown Device'}
+                          {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName || 'Unknown Device'}
                         </span>
                         {repair.problemDescription && (
                           <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" title={repair.problemDescription}>
@@ -586,7 +586,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                           <div className="flex items-center gap-1.5 font-medium text-foreground truncate text-xs sm:text-sm">
                             {getDeviceIcon(repair.deviceCategory)}
                             <span className="truncate">
-                              {repair.deviceBrand || ''} {repair.deviceModel || 'Unknown Device'}
+                              {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName || 'Unknown Device'}
                             </span>
                           </div>
                           <p className="text-xs text-muted-foreground truncate mt-0.5" title={repair.problemDescription || ''}>
@@ -696,7 +696,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                   <div>
                     <span className="text-muted-foreground">Device: </span>
                     <span className="font-medium text-foreground">
-                      {selectedRepair.deviceBrand} {selectedRepair.deviceModel}
+                      {formatDeviceName(selectedRepair.deviceBrand, selectedRepair.deviceModel).fullName}
                     </span>
                   </div>
                 </div>

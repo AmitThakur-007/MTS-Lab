@@ -4,10 +4,40 @@
  * Apple -> iPhone display mapping, and dynamic RepairPrice catalog merging.
  */
 
+import {
+  DEVICE_BRANDS,
+  type DeviceBrandOption,
+  type StandardizedDeviceBrand,
+  DEFAULT_DEVICE_BRAND,
+  BRAND_ALIAS_MAP,
+  BRAND_DB_SEARCH_ALIASES,
+  normalizeDeviceBrand,
+  normalizeDeviceBrandOrDefault,
+  isStandardDeviceBrand,
+  matchesBrandFilter,
+  getBrandSearchIlikeTerms,
+  matchesDeviceSearchQuery,
+} from './deviceBrands';
+
+export {
+  DEVICE_BRANDS,
+  type DeviceBrandOption,
+  type StandardizedDeviceBrand,
+  DEFAULT_DEVICE_BRAND,
+  BRAND_ALIAS_MAP,
+  BRAND_DB_SEARCH_ALIASES,
+  normalizeDeviceBrand,
+  normalizeDeviceBrandOrDefault,
+  isStandardDeviceBrand,
+  matchesBrandFilter,
+  getBrandSearchIlikeTerms,
+  matchesDeviceSearchQuery,
+};
+
 export interface ManufacturerDefinition {
-  /** Canonical stored key used in Repair.deviceBrand (preserves historical 'apple' records) */
-  id: string;
-  /** Customer- and staff-facing display label in intake UI */
+  /** Standardized brand value & key used in Repair.deviceBrand */
+  id: StandardizedDeviceBrand | string;
+  /** Standardized display label in intake UI */
   displayName: string;
   /** Compatible raw brand values / aliases found in historical DB rows or price sheets */
   aliases: readonly string[];
@@ -21,9 +51,9 @@ export interface ManufacturerDefinition {
 
 export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
   {
-    id: 'apple',
+    id: 'iPhone',
     displayName: 'iPhone',
-    aliases: ['apple', 'iphone', 'apple iphone', 'ios', 'ipad', 'macbook'],
+    aliases: ['apple', 'iphone', 'apple iphone', 'apple (iphone / ipad)', 'ios', 'ipad', 'macbook'],
     keywords: ['apple', 'iphone', 'ios', 'pro max', 'ip17', 'ip16', 'ip15'],
     modelPlaceholder: 'e.g. iPhone 17 Pro Max, iPhone 15 Pro, iPhone 13',
     models: [
@@ -70,7 +100,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'samsung',
+    id: 'Samsung',
     displayName: 'Samsung',
     aliases: ['samsung', 'samsung galaxy', 'galaxy'],
     keywords: ['samsung', 'galaxy', 's24', 's23', 'a55', 'z fold', 'z flip', 'note'],
@@ -145,7 +175,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'huawei',
+    id: 'Huawei',
     displayName: 'Huawei',
     aliases: ['huawei', 'huwaei'],
     keywords: ['huawei', 'pura', 'p30', 'p40', 'p50', 'p60', 'mate', 'nova'],
@@ -186,9 +216,9 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'nokia',
+    id: 'Nokia',
     displayName: 'Nokia',
-    aliases: ['nokia', 'hmd'],
+    aliases: ['nokia', 'hmd', 'hmd nokia'],
     keywords: ['nokia', 'g42', 'g22', 'c32', 'x30'],
     modelPlaceholder: 'e.g. Nokia G42 5G, Nokia C32, Nokia X30 5G',
     models: [
@@ -218,7 +248,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'tecno',
+    id: 'TECNO',
     displayName: 'TECNO',
     aliases: ['tecno', 'tecno mobile'],
     keywords: ['tecno', 'phantom', 'camon', 'spark', 'pova'],
@@ -258,9 +288,9 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'xiaomi',
+    id: 'Xiaomi',
     displayName: 'Xiaomi',
-    aliases: ['xiaomi', 'mi'],
+    aliases: ['xiaomi', 'mi', 'xiaomi / redmi', 'xiaomi / redmi / poco'],
     keywords: ['xiaomi', 'mi', '14 ultra', '13t', '12 pro'],
     modelPlaceholder: 'e.g. Xiaomi 14 Ultra, Xiaomi 13T Pro, Mi 11X',
     models: [
@@ -287,7 +317,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'redmi',
+    id: 'Redmi',
     displayName: 'Redmi',
     aliases: ['redmi', 'xiaomi redmi'],
     keywords: ['redmi', 'note 14', 'note 13', 'note 12', 'note 11', 'k70'],
@@ -333,7 +363,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'poco',
+    id: 'POCO',
     displayName: 'POCO',
     aliases: ['poco', 'xiaomi poco'],
     keywords: ['poco', 'f6', 'x6', 'm6', 'c65'],
@@ -367,7 +397,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'oneplus',
+    id: 'OnePlus',
     displayName: 'OnePlus',
     aliases: ['oneplus', 'one plus', '1+'],
     keywords: ['oneplus', '13', '12r', '11r', 'nord'],
@@ -401,7 +431,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'oppo',
+    id: 'OPPO',
     displayName: 'OPPO',
     aliases: ['oppo'],
     keywords: ['oppo', 'reno', 'find x', 'f27', 'a3'],
@@ -432,7 +462,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'vivo',
+    id: 'Vivo',
     displayName: 'Vivo',
     aliases: ['vivo', 'iqoo'],
     keywords: ['vivo', 'x200', 'v40', 'v30', 'y200', 't3'],
@@ -464,7 +494,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'realme',
+    id: 'Realme',
     displayName: 'Realme',
     aliases: ['realme', 'real me'],
     keywords: ['realme', 'gt 6', '13 pro', 'narzo', 'c71', 'c63'],
@@ -495,8 +525,8 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'google',
-    displayName: 'Google Pixel',
+    id: 'Google',
+    displayName: 'Google',
     aliases: ['google', 'google pixel', 'pixel'],
     keywords: ['google', 'pixel', '9 pro', '8 pro', '7a'],
     modelPlaceholder: 'e.g. Pixel 9 Pro XL, Pixel 8 Pro, Pixel 7a',
@@ -520,7 +550,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'motorola',
+    id: 'Motorola',
     displayName: 'Motorola',
     aliases: ['motorola', 'moto'],
     keywords: ['motorola', 'moto', 'edge', 'razr', 'g85', 'g54'],
@@ -543,7 +573,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'nothing',
+    id: 'Nothing',
     displayName: 'Nothing',
     aliases: ['nothing', 'nothing phone', 'cmf'],
     keywords: ['nothing', 'phone 2a', 'phone 2', 'cmf phone'],
@@ -559,7 +589,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'infinix',
+    id: 'Infinix',
     displayName: 'Infinix',
     aliases: ['infinix'],
     keywords: ['infinix', 'gt 20', 'zero', 'note 40', 'hot 50'],
@@ -580,7 +610,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'honor',
+    id: 'Honor',
     displayName: 'Honor',
     aliases: ['honor'],
     keywords: ['honor', 'magic', '200 pro', 'x9b'],
@@ -599,7 +629,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'sony',
+    id: 'Sony Xperia',
     displayName: 'Sony Xperia',
     aliases: ['sony', 'sony xperia', 'xperia'],
     keywords: ['sony', 'xperia', '1 vi', '5 v', '10 vi'],
@@ -616,9 +646,9 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'asus',
+    id: 'ASUS',
     displayName: 'ASUS',
-    aliases: ['asus', 'rog'],
+    aliases: ['asus', 'rog', 'asus rog'],
     keywords: ['asus', 'rog phone', 'zenfone'],
     modelPlaceholder: 'e.g. ROG Phone 8 Pro, Zenfone 11 Ultra',
     models: [
@@ -633,7 +663,7 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
     ],
   },
   {
-    id: 'lenovo',
+    id: 'Lenovo',
     displayName: 'Lenovo',
     aliases: ['lenovo'],
     keywords: ['lenovo', 'legion', 'tab', 'thinkpad'],
@@ -647,29 +677,6 @@ export const MANUFACTURER_CATALOG: readonly ManufacturerDefinition[] = [
       'Lenovo K14 Plus',
       'Lenovo K13 Note',
     ],
-  },
-  {
-    id: 'itel',
-    displayName: 'itel',
-    aliases: ['itel'],
-    keywords: ['itel', 's24', 'rs4', 'a70'],
-    modelPlaceholder: 'e.g. itel S24, itel RS4, itel P55 5G',
-    models: [
-      'itel S24',
-      'itel RS4',
-      'itel P55 5G',
-      'itel P55+',
-      'itel A70',
-      'itel A50',
-    ],
-  },
-  {
-    id: 'other',
-    displayName: 'Other Manufacturer',
-    aliases: ['other', 'generic', 'custom'],
-    keywords: ['other', 'tablet', 'laptop', 'smartwatch', 'custom'],
-    modelPlaceholder: 'Enter device brand & model name',
-    models: [],
   },
 ];
 
@@ -688,54 +695,61 @@ for (const m of MANUFACTURER_CATALOG) {
 
 /**
  * Resolves any raw manufacturer label or historical DB value (e.g., "Apple", "apple", "iPhone", "Huwaei")
- * to its canonical ManufacturerDefinition id (e.g., "apple").
+ * to its standardized ManufacturerDefinition id (e.g., "iPhone", "Huawei").
+ * Unknown legacy values are safely preserved trimmed.
  */
 export function resolveManufacturerKey(rawBrand?: string | null): string {
-  const cleaned = String(rawBrand || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!cleaned) return 'apple';
-  const direct = ALIAS_TO_ID.get(cleaned);
+  const cleaned = String(rawBrand || '').trim().replace(/\s+/g, ' ');
+  if (!cleaned) return DEFAULT_DEVICE_BRAND;
+  const normalized = normalizeDeviceBrand(cleaned);
+  const direct = ALIAS_TO_ID.get(normalized.toLowerCase());
   if (direct) return direct;
-  const collapsed = cleaned.replace(/\s+/g, '');
+  const lower = cleaned.toLowerCase();
+  const aliasDirect = ALIAS_TO_ID.get(lower);
+  if (aliasDirect) return aliasDirect;
+  const collapsed = lower.replace(/\s+/g, '');
   for (const [alias, id] of ALIAS_TO_ID.entries()) {
     if (alias.replace(/\s+/g, '') === collapsed) return id;
   }
-  return cleaned;
+  return normalized;
 }
 
 /**
- * Finds the ManufacturerDefinition for any canonical id or alias.
+ * Finds the ManufacturerDefinition for any standardized id or legacy alias.
  */
 export function getManufacturerDefinition(rawBrand?: string | null): ManufacturerDefinition | undefined {
   const key = resolveManufacturerKey(rawBrand);
-  return MANUFACTURER_BY_ID.get(key);
+  return MANUFACTURER_BY_ID.get(key.toLowerCase());
 }
 
 /**
- * Returns the UI display name for a manufacturer (e.g. "apple" -> "iPhone").
+ * Returns the standardized UI display name for a manufacturer (e.g. "apple" -> "iPhone", "google pixel" -> "Google").
  */
 export function getManufacturerDisplayName(rawBrand?: string | null): string {
-  if (!rawBrand || !String(rawBrand).trim()) return 'iPhone';
+  if (!rawBrand || !String(rawBrand).trim()) return DEFAULT_DEVICE_BRAND;
   const def = getManufacturerDefinition(rawBrand);
   if (def) return def.displayName;
-  const clean = String(rawBrand).trim();
-  return clean.charAt(0).toUpperCase() + clean.slice(1);
+  return normalizeDeviceBrand(rawBrand);
 }
 
 /**
  * Formats brand + model for intake card headers & summary without "Apple" branding
- * or duplicated "iPhone iPhone 15".
+ * or duplicated "iPhone iPhone 15" / "Sony Xperia Xperia 1 V".
  */
 export function formatIntakeDeviceLabel(rawBrand?: string | null, rawModel?: string | null): string {
   const brandLabel = getManufacturerDisplayName(rawBrand);
   const model = String(rawModel || '').trim();
   if (!model) return `${brandLabel} · Unspecified Model`;
-  if (brandLabel === 'iPhone' && /^iphone\b/i.test(model)) {
+  if (brandLabel === 'iPhone' && /^(iphone|ipad|ipod|macbook|apple\s*watch)\b/i.test(model)) {
     return model;
+  }
+  if (brandLabel === 'Sony Xperia' && /^xperia\b/i.test(model)) {
+    return `Sony ${model}`;
   }
   if (model.toLowerCase().startsWith(brandLabel.toLowerCase())) {
     return model;
   }
-  if (brandLabel === 'Other Manufacturer') {
+  if (/^other(\s+manufacturer|\s+brand)?$/i.test(brandLabel)) {
     return model;
   }
   return `${brandLabel} ${model}`;
@@ -749,7 +763,7 @@ export interface DynamicPriceCatalogRow {
 
 /**
  * Merges static verified manufacturer models with live catalog entries from /api/repair-prices,
- * ensuring brand aliases map safely (e.g. RepairPrice "Iphone" / "Apple" -> 'apple'),
+ * ensuring brand aliases map safely (e.g. RepairPrice "Iphone" / "Apple" -> 'iPhone'),
  * deduplicating models case-insensitively, and preventing cross-brand pollution.
  */
 export function buildMergedManufacturerCatalog(
@@ -765,13 +779,13 @@ export function buildMergedManufacturerCatalog(
 
     // Detect if RepairPrice puts "Redmi Note..." under "Xiaomi", or keep under resolved brand
     let targetId = resolveManufacturerKey(rawBrand);
-    if (targetId === 'xiaomi' && /^redmi\b/i.test(rawModel)) {
-      targetId = 'redmi';
-    } else if (targetId === 'xiaomi' && /^poco\b/i.test(rawModel)) {
-      targetId = 'poco';
+    if (targetId === 'Xiaomi' && /^redmi\b/i.test(rawModel)) {
+      targetId = 'Redmi';
+    } else if (targetId === 'Xiaomi' && /^poco\b/i.test(rawModel)) {
+      targetId = 'POCO';
     }
 
-    const known = MANUFACTURER_BY_ID.get(targetId);
+    const known = MANUFACTURER_BY_ID.get(targetId.toLowerCase());
     if (known) {
       if (!extrasByBrand.has(known.id)) {
         extrasByBrand.set(known.id, new Map());
@@ -781,12 +795,13 @@ export function buildMergedManufacturerCatalog(
         extrasByBrand.get(known.id)!.set(prettyModel.toLowerCase(), prettyModel);
       }
     } else {
-      if (!customBrands.has(targetId)) {
-        const displayName = rawBrand.charAt(0).toUpperCase() + rawBrand.slice(1);
-        customBrands.set(targetId, { displayName, models: new Map() });
+      const customKey = targetId.toLowerCase();
+      if (!customBrands.has(customKey)) {
+        const displayName = normalizeDeviceBrand(rawBrand);
+        customBrands.set(customKey, { displayName, models: new Map() });
       }
       if (rawModel) {
-        customBrands.get(targetId)!.models.set(rawModel.toLowerCase(), rawModel);
+        customBrands.get(customKey)!.models.set(rawModel.toLowerCase(), rawModel);
       }
     }
   }
@@ -810,10 +825,8 @@ export function buildMergedManufacturerCatalog(
     };
   });
 
-  // Insert any discovered non-catalog brands right before "other"
-  const otherIndex = merged.findIndex((m) => m.id === 'other');
   const customEntries: ManufacturerDefinition[] = Array.from(customBrands.entries()).map(([id, info]) => ({
-    id,
+    id: info.displayName,
     displayName: info.displayName,
     aliases: [id, info.displayName.toLowerCase()],
     keywords: [id, info.displayName.toLowerCase()],
@@ -821,18 +834,14 @@ export function buildMergedManufacturerCatalog(
     modelPlaceholder: `Enter ${info.displayName} model`,
   }));
 
-  if (otherIndex >= 0 && customEntries.length > 0) {
-    merged.splice(otherIndex, 0, ...customEntries);
-  } else {
-    merged.push(...customEntries);
-  }
+  merged.push(...customEntries);
 
   return merged;
 }
 
 function normalizeCatalogModelForBrand(brandId: string, rawModel: string): string {
   const clean = rawModel.trim().replace(/\s+/g, ' ');
-  if (brandId === 'apple') {
+  if (brandId === 'iPhone') {
     if (/^(\d{1,2}|xs|xr|x|se)\b/i.test(clean)) {
       return `iPhone ${clean}`
         .replace(/\bpro\b/gi, 'Pro')
@@ -857,24 +866,24 @@ function normalizeCatalogModelForBrand(brandId: string, rawModel: string): strin
  * while allowing legitimate custom models for any selected manufacturer.
  */
 const BRAND_EXCLUSIVE_PREFIXES: Array<{ brandId: string; pattern: RegExp }> = [
-  { brandId: 'apple', pattern: /^(iphone|ipad|macbook|apple\s*watch)\b/i },
-  { brandId: 'samsung', pattern: /^galaxy\b/i },
-  { brandId: 'redmi', pattern: /^redmi\b/i },
-  { brandId: 'poco', pattern: /^poco\b/i },
-  { brandId: 'oneplus', pattern: /^oneplus\b/i },
-  { brandId: 'google', pattern: /^(google\s+)?pixel\b/i },
-  { brandId: 'tecno', pattern: /^(tecno|camon|spark|pova|phantom)\b/i },
-  { brandId: 'infinix', pattern: /^infinix\b/i },
-  { brandId: 'sony', pattern: /^(sony\s+)?xperia\b/i },
-  { brandId: 'asus', pattern: /^(rog\s+phone|zenfone)\b/i },
-  { brandId: 'nothing', pattern: /^(nothing\s+phone|cmf\s+phone)\b/i },
-  { brandId: 'nokia', pattern: /^nokia\b/i },
-  { brandId: 'honor', pattern: /^honor\b/i },
-  { brandId: 'huawei', pattern: /^(huawei|pura\s+\d+|nova\s+\d+|mate\s+\d+)\b/i },
-  { brandId: 'motorola', pattern: /^(motorola|moto\s+[a-z]\d+|razr\s+\d+)\b/i },
-  { brandId: 'oppo', pattern: /^(oppo|reno\s+\d+)\b/i },
-  { brandId: 'vivo', pattern: /^(vivo|iqoo)\b/i },
-  { brandId: 'realme', pattern: /^realme\b/i },
+  { brandId: 'iPhone', pattern: /^(iphone|ipad|macbook|apple\s*watch)\b/i },
+  { brandId: 'Samsung', pattern: /^galaxy\b/i },
+  { brandId: 'Redmi', pattern: /^redmi\b/i },
+  { brandId: 'POCO', pattern: /^poco\b/i },
+  { brandId: 'OnePlus', pattern: /^oneplus\b/i },
+  { brandId: 'Google', pattern: /^(google\s+)?pixel\b/i },
+  { brandId: 'TECNO', pattern: /^(tecno|camon|spark|pova|phantom)\b/i },
+  { brandId: 'Infinix', pattern: /^infinix\b/i },
+  { brandId: 'Sony Xperia', pattern: /^(sony\s+)?xperia\b/i },
+  { brandId: 'ASUS', pattern: /^(rog\s+phone|zenfone)\b/i },
+  { brandId: 'Nothing', pattern: /^(nothing\s+phone|cmf\s+phone)\b/i },
+  { brandId: 'Nokia', pattern: /^nokia\b/i },
+  { brandId: 'Honor', pattern: /^honor\b/i },
+  { brandId: 'Huawei', pattern: /^(huawei|pura\s+\d+|nova\s+\d+|mate\s+\d+)\b/i },
+  { brandId: 'Motorola', pattern: /^(motorola|moto\s+[a-z]\d+|razr\s+\d+)\b/i },
+  { brandId: 'OPPO', pattern: /^(oppo|reno\s+\d+)\b/i },
+  { brandId: 'Vivo', pattern: /^(vivo|iqoo)\b/i },
+  { brandId: 'Realme', pattern: /^realme\b/i },
 ];
 
 /**
@@ -890,18 +899,17 @@ export function isModelCompatibleWithBrand(
   if (!model) return false;
 
   const brandId = resolveManufacturerKey(brandRaw);
-  const targetDef = catalog.find((m) => m.id === brandId);
+  const targetDef = catalog.find((m) => m.id.toLowerCase() === brandId.toLowerCase());
   if (targetDef && targetDef.models.some((m) => m.toLowerCase() === model.toLowerCase())) {
     return true;
   }
 
-  if (brandId === 'other') return true;
+  if (/^other$/i.test(brandId)) return true;
 
   // Reject if the model matches another manufacturer's exclusive model series
   for (const rule of BRAND_EXCLUSIVE_PREFIXES) {
     if (rule.pattern.test(model)) {
-      if (rule.brandId === brandId) return true;
-      // Allow Xiaomi parent brand to stay compatible if historical Xiaomi Redmi/POCO exists? No: strictly enforce when user picks Xiaomi vs Redmi vs POCO in selector!
+      if (rule.brandId.toLowerCase() === brandId.toLowerCase()) return true;
       return false;
     }
   }
@@ -918,7 +926,7 @@ export function filterManufacturerModels(
   catalog: readonly ManufacturerDefinition[] = MANUFACTURER_CATALOG
 ): string[] {
   const brandId = resolveManufacturerKey(brandRaw);
-  const def = catalog.find((m) => m.id === brandId);
+  const def = catalog.find((m) => m.id.toLowerCase() === brandId.toLowerCase());
   if (!def) return [];
 
   const q = query.trim().toLowerCase();

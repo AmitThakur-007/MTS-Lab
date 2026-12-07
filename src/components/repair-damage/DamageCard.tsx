@@ -3,6 +3,7 @@ import { Clock, Eye, Edit3, Trash2, Smartphone, Hash, DollarSign } from 'lucide-
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DamageRecord, getComponentBadgeColor } from './types';
+import { formatDeviceName } from '@/lib/device';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -21,7 +22,7 @@ export const DamageCard: React.FC<Props> = ({
   onDelete,
 }) => {
   const compBadgeClass = getComponentBadgeColor(record.damagedComponent);
-  const deviceName = `${record.deviceBrand || ''} ${record.deviceModel || ''}`.trim() || 'Unspecified Device';
+  const deviceName = formatDeviceName(record.deviceBrand, record.deviceModel).fullName || 'Unspecified Device';
 
   return (
     <div 

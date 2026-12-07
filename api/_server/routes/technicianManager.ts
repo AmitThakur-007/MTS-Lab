@@ -18,6 +18,8 @@ import {
   DateFilterPreset,
   NEPAL_TIMEZONE
 } from '../services/repairStatsService';
+import { getBrandSearchIlikeTerms, matchesDeviceSearchQuery } from '../../../src/lib/deviceBrands';
+import { formatDeviceName } from '../../../src/lib/device';
 
 const router = Router();
 
@@ -50,13 +52,13 @@ function categorizeDevice(brand?: string | null, model?: string | null): 'IPHONE
   if (m.includes('laptop') || m.includes('macbook') || m.includes('thinkpad') || m.includes('notebook') || m.includes('dell xps')) {
     return 'LAPTOP';
   }
-  if (m.includes('ipad') || (b.includes('apple') && m.includes('pad'))) {
+  if (m.includes('ipad') || ((b.includes('apple') || b.includes('iphone')) && m.includes('pad'))) {
     return 'IPAD';
   }
   if (m.includes('tablet') || m.includes('tab') || m.includes('galaxy tab')) {
     return 'TABLET';
   }
-  if (b.includes('apple') || m.includes('iphone')) {
+  if (b.includes('apple') || b.includes('iphone') || m.includes('iphone')) {
     return 'IPHONE';
   }
   return 'SMARTPHONE';
@@ -371,8 +373,7 @@ router.get('/transfers', async (req: AuthRequest, res: Response) => {
         t.reason.toLowerCase().includes(q) ||
         t.customerName.toLowerCase().includes(q) ||
         t.customerPhone.toLowerCase().includes(q) ||
-        t.deviceModel.toLowerCase().includes(q) ||
-        t.deviceBrand.toLowerCase().includes(q)
+        matchesDeviceSearchQuery(t.deviceBrand, t.deviceModel, q)
       );
     }
 
@@ -600,7 +601,7 @@ router.post('/assign', async (req: AuthRequest, res: Response) => {
         await createNotification({
           userId: targetTech.id,
           title: `${emoji} ${isUrgent ? 'Urgent Repair Assigned' : 'Repair Assigned'}: #${updated.repairNumber}`,
-          message: `${updated.deviceBrand || ''} ${updated.deviceModel || ''} (${updated.customerName || 'Customer'}) was assigned to your bench by ${req.user!.name}.${notes ? ` Instructions: ${notes.trim()}` : ''}`,
+          message: `${formatDeviceName(updated.deviceBrand, updated.deviceModel).fullName} (${updated.customerName || 'Customer'}) was assigned to your bench by ${req.user!.name}.${notes ? ` Instructions: ${notes.trim()}` : ''}`,
           type: isUrgent ? 'REPAIR_URGENT' : 'REPAIR_ASSIGNED',
           priority: (updatePayload.priority || updated.priority || 'NORMAL') as any,
           repairId: updated.id,
@@ -728,7 +729,7 @@ router.post('/priority', async (req: AuthRequest, res: Response) => {
         await createNotification({
           userId: updated.technicianId,
           title: `${emoji} Priority Updated to ${normalizedPriority}: #${updated.repairNumber}`,
-          message: `Manager ${req.user!.name} changed priority of #${updated.repairNumber} (${updated.deviceBrand || ''} ${updated.deviceModel || ''}) to ${normalizedPriority}.${reason ? ` Note: ${reason.trim()}` : ''}`,
+          message: `Manager ${req.user!.name} changed priority of #${updated.repairNumber} (${formatDeviceName(updated.deviceBrand, updated.deviceModel).fullName}) to ${normalizedPriority}.${reason ? ` Note: ${reason.trim()}` : ''}`,
           type: normalizedPriority === 'URGENT' ? 'REPAIR_URGENT' : 'REPAIR_ALERT',
           priority: normalizedPriority as any,
           repairId: updated.id,
@@ -827,12 +828,22 @@ router.get('/repairs', async (req: AuthRequest, res: Response) => {
       }
     }
 
-    // 6. Search Filter
     if (search && String(search).trim() !== '') {
-      const q = String(search).trim();
-      query = query.or(
-        `repairNumber.ilike.%${q}%,customerName.ilike.%${q}%,customerPhone.ilike.%${q}%,deviceBrand.ilike.%${q}%,deviceModel.ilike.%${q}%,imeiNumber.ilike.%${q}%`
-      );
+      const q = String(search).trim().replace(/[,()]/g, ' ');
+      if (q) {
+        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(q)))
+          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .filter(Boolean)
+          .map((t) => `deviceBrand.ilike.%${t}%`);
+        query = query.or([
+          `repairNumber.ilike.%${q}%`,
+          `customerName.ilike.%${q}%`,
+          `customerPhone.ilike.%${q}%`,
+          ...brandClauses,
+          `deviceModel.ilike.%${q}%`,
+          `imeiNumber.ilike.%${q}%`,
+        ].join(','));
+      }
     }
 
     query = query

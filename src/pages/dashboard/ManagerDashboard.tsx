@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { isTechnicianRole } from '@/lib/roles';
+import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Briefcase,
@@ -343,13 +344,12 @@ export default function ManagerDashboard() {
         const repNum = (r.repairNumber || '').toLowerCase();
         const custName = (r.customerName || r.customer?.name || '').toLowerCase();
         const custPhone = (r.customerPhone || r.customer?.phone || '').toLowerCase();
-        const brandModel = `${r.deviceBrand || ''} ${r.deviceModel || ''}`.toLowerCase();
         const imei = (r.imeiNumber || '').toLowerCase();
 
         const matches = repNum.includes(q) ||
           custName.includes(q) ||
           custPhone.includes(q) ||
-          brandModel.includes(q) ||
+          matchesDeviceSearchQuery(r.deviceBrand, r.deviceModel, searchQuery) ||
           imei.includes(q);
 
         if (!matches) return false;
@@ -1266,9 +1266,9 @@ export default function ManagerDashboard() {
                           <td className="py-4 px-4 max-w-[200px]">
                             <div
                               className="font-bold text-slate-900 dark:text-slate-100 truncate"
-                              title={`${repair.deviceBrand || ''} ${repair.deviceModel || ''}`.trim()}
+                              title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                             >
-                              {repair.deviceBrand} {repair.deviceModel}
+                              {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 truncate" title={repair.problemDescription}>
                               {repair.problemDescription}
@@ -1448,7 +1448,7 @@ export default function ManagerDashboard() {
                           </DropdownMenu>
                         </div>
                         <h4 className="font-extrabold text-base text-slate-900 dark:text-white mt-1 truncate">
-                          {repair.deviceBrand} {repair.deviceModel}
+                          {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                         </h4>
                         <p className="text-xs text-slate-500 dark:text-slate-400 font-medium break-words">
                           Customer: <b>{repair.customerName}</b> ({repair.customerPhone})

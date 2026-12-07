@@ -59,11 +59,11 @@ test('1. calculateRepairMetrics enforces exact status partitioning, CANCELLED + 
 test('2. formatDeviceName standardizes shorthand lab inputs cleanly without mutating DB fields', () => {
   const rawRecord = Object.freeze({ deviceBrand: 'apple', deviceModel: 'Ip17pm' });
   const ip17pm = formatDeviceName(rawRecord.deviceBrand, rawRecord.deviceModel);
-  assert.equal(ip17pm.fullName, 'Apple iPhone 17 Pro Max');
+  assert.equal(ip17pm.fullName, 'iPhone 17 Pro Max');
   assert.equal(rawRecord.deviceBrand, 'apple');
   assert.equal(rawRecord.deviceModel, 'Ip17pm');
 
-  assert.equal(formatDeviceName('apple', 'Ip12pm').fullName, 'Apple iPhone 12 Pro Max');
+  assert.equal(formatDeviceName('apple', 'Ip12pm').fullName, 'iPhone 12 Pro Max');
   assert.equal(formatDeviceName('xiaomi', 'Redmi note 11').fullName, 'Xiaomi Redmi Note 11');
   assert.equal(formatDeviceName('xiaomi', 'Redmi 13c').fullName, 'Xiaomi Redmi 13C');
   assert.equal(formatDeviceName('realme', 'Real me c71').fullName, 'Realme C71');

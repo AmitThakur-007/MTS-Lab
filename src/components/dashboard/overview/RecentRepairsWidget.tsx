@@ -4,6 +4,7 @@ import { Wrench, ArrowRight, Clock, ShieldCheck, CheckCircle } from 'lucide-reac
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { RepairItem } from './types';
+import { formatDeviceName } from '@/lib/device';
 
 interface RecentRepairsWidgetProps {
   repairs: RepairItem[];
@@ -97,7 +98,7 @@ export const RecentRepairsWidget: React.FC<RecentRepairsWidgetProps> = ({ repair
                     )}
                   </td>
                   <td className="py-3 px-2 text-gray-700 dark:text-gray-300">
-                    {r.deviceBrand} {r.deviceModel}
+                    {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}
                   </td>
                   <td className="py-3 px-2 text-center whitespace-nowrap">
                     {getStatusBadge(r.status)}

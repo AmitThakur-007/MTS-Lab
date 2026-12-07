@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { DEFAULT_DEVICE_BRAND, normalizeDeviceBrandOrDefault } from './deviceBrands';
 
 const PRODUCTION_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
 const PRODUCTION_SUPABASE_ANON_KEY =
@@ -91,7 +92,7 @@ export function sanitizeRepairForSupabase(repair: any) {
     customerPhone: String(repair.customerPhone || repair.customer?.phone || ''),
     customerEmail: repair.customerEmail || repair.customer?.email || null,
     customerAddress: repair.customerAddress || repair.customer?.address || null,
-    deviceBrand: String(repair.deviceBrand || 'apple'),
+    deviceBrand: normalizeDeviceBrandOrDefault(repair.deviceBrand, DEFAULT_DEVICE_BRAND),
     deviceModel: String(repair.deviceModel || ''),
     imeiNumber: repair.imeiNumber || null,
     deviceCondition: repair.deviceCondition || 'Fair',

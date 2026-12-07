@@ -3,6 +3,7 @@ import { Eye, Edit3, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DamageRecord, getComponentBadgeColor } from './types';
+import { formatDeviceName } from '@/lib/device';
 import { cn } from '@/lib/utils';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
@@ -43,7 +44,7 @@ export const DamageTableView: React.FC<Props> = ({
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium text-slate-700 dark:text-slate-200">
             {records.map((rec) => {
               const compBadgeClass = getComponentBadgeColor(rec.damagedComponent);
-              const deviceName = `${rec.deviceBrand || ''} ${rec.deviceModel || ''}`.trim() || '—';
+              const deviceName = formatDeviceName(rec.deviceBrand, rec.deviceModel).fullName || '—';
 
               return (
                 <tr key={rec.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">

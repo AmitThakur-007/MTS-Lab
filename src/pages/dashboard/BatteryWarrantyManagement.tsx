@@ -89,6 +89,7 @@ import { cn } from '@/lib/utils';
 import { motion } from 'motion/react';
 import { Pagination } from '@/components/common/Pagination';
 import { BATTERY_WARRANTIES_PER_PAGE } from '@/lib/pagination';
+import { formatDeviceName } from '@/lib/device';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
 export default function BatteryWarrantyManagement() {
@@ -1608,7 +1609,7 @@ export default function BatteryWarrantyManagement() {
                               Device &amp; Battery
                             </span>
                             <p className="font-bold text-slate-800 dark:text-slate-100 break-words">
-                              {(item.deviceBrand || '').toUpperCase()} {item.deviceModel}
+                              {formatDeviceName(item.deviceBrand, item.deviceModel).fullName}
                             </p>
                             {item.batteryType && (
                               <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium break-words">
@@ -1755,7 +1756,7 @@ export default function BatteryWarrantyManagement() {
                       const isExp = exp < new Date() || item.status === 'EXPIRED';
                       const daysRemaining = Math.ceil((exp.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
                       const isSelected = selectedWarrantyIds.includes(item.id);
-                      const deviceTitle = `${(item.deviceBrand || '').toUpperCase()} ${item.deviceModel || ''}`.trim();
+                      const deviceTitle = formatDeviceName(item.deviceBrand, item.deviceModel).fullName;
 
                       return (
                         <tr
@@ -2091,7 +2092,7 @@ export default function BatteryWarrantyManagement() {
                   </div>
                   <div className="min-w-0">
                     <span className="text-slate-400 dark:text-slate-500 text-[11px] block">Device / Model</span>
-                    <span className="font-bold text-slate-900 dark:text-white break-words">{(selectedWarranty.deviceBrand || '').toUpperCase()} {selectedWarranty.deviceModel}</span>
+                    <span className="font-bold text-slate-900 dark:text-white break-words">{formatDeviceName(selectedWarranty.deviceBrand, selectedWarranty.deviceModel).fullName}</span>
                   </div>
                   <div className="min-w-0">
                     <span className="text-slate-400 dark:text-slate-500 text-[11px] block">Registration Date</span>
@@ -2229,7 +2230,7 @@ export default function BatteryWarrantyManagement() {
                 <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">Customer &amp; Device</span>
                   <div className="font-bold text-slate-900 dark:text-white mt-0.5 break-words">{selectedWarranty.customerName} ({selectedWarranty.customerPhone})</div>
-                  <div className="text-slate-600 dark:text-slate-300 break-words">{(selectedWarranty.deviceBrand || '').toUpperCase()} {selectedWarranty.deviceModel} • Job #{selectedWarranty.repairNumber || 'N/A'}</div>
+                  <div className="text-slate-600 dark:text-slate-300 break-words">{formatDeviceName(selectedWarranty.deviceBrand, selectedWarranty.deviceModel).fullName} • Job #{selectedWarranty.repairNumber || 'N/A'}</div>
                 </div>
                 <div className="sm:text-right shrink-0">
                   <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">Expiry Status</span>
@@ -2351,7 +2352,7 @@ export default function BatteryWarrantyManagement() {
               <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-xs flex items-center justify-between gap-2 flex-wrap">
                 <div className="min-w-0">
                   <span className="font-bold text-slate-900 dark:text-white break-words">{selectedWarranty.customerName}</span>
-                  <div className="text-slate-500 dark:text-slate-400 text-[11px]">{(selectedWarranty.deviceBrand || '').toUpperCase()} {selectedWarranty.deviceModel}</div>
+                  <div className="text-slate-500 dark:text-slate-400 text-[11px]">{formatDeviceName(selectedWarranty.deviceBrand, selectedWarranty.deviceModel).fullName}</div>
                 </div>
                 <Badge variant="outline" className="bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 font-bold">
                   {selectedWarranty.claims?.length || selectedWarranty.claimCount || 0} Total Claims
@@ -2442,7 +2443,7 @@ export default function BatteryWarrantyManagement() {
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-mono font-black text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px]">#{r.repairNumber}</span>
                           <span className="text-[10px] font-bold px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded">
-                            {(r.deviceBrand || '').toUpperCase()} {r.deviceModel}
+                            {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}
                           </span>
                         </div>
                         <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">
@@ -2474,7 +2475,7 @@ export default function BatteryWarrantyManagement() {
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Battery Specification</Label>
               <Input
-                placeholder="e.g. Original Apple Battery"
+                placeholder="e.g. Original Replacement Battery"
                 value={newBatteryType}
                 onChange={(e) => setNewBatteryType(e.target.value)}
                 className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
@@ -2808,7 +2809,7 @@ export default function BatteryWarrantyManagement() {
                             <p className="font-mono text-slate-500 dark:text-slate-400 text-[11px]">{item.data.customerPhone || '—'}</p>
                           </td>
                           <td className="py-2.5 px-3">
-                            <p className="font-semibold text-slate-800 dark:text-slate-200">{item.data.deviceBrand} {item.data.deviceModel}</p>
+                            <p className="font-semibold text-slate-800 dark:text-slate-200">{formatDeviceName(item.data.deviceBrand, item.data.deviceModel).fullName}</p>
                             {item.data.repairNumber && (
                               <p className="text-slate-400 dark:text-slate-500 text-[11px]">Job #{item.data.repairNumber}</p>
                             )}

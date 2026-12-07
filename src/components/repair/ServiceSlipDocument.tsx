@@ -1,5 +1,6 @@
 import React from 'react';
 import { ServiceSlipData, NEPALI_TERMS_AND_CONDITIONS } from '@/services/serviceSlipService';
+import { formatDeviceName } from '@/lib/device';
 import { format } from 'date-fns';
 
 interface ServiceSlipDocumentProps {
@@ -25,10 +26,10 @@ export const ServiceSlipDocument: React.FC<ServiceSlipDocumentProps> = ({ data, 
   // Repair Numbers
   const repairNumbers = devices.map(d => d.repairNumber).filter(Boolean).join(', ');
 
-  // Models
+  // Models (standardized without duplicate brand prefix or uppercase distortion)
   const modelText = isMultiDevice
-    ? devices.map((d, i) => `${i + 1}) ${d.deviceBrand ? `${d.deviceBrand.toUpperCase()} ` : ''}${d.deviceModel}`).join('  |  ')
-    : `${devices[0]?.deviceBrand ? `${devices[0].deviceBrand.toUpperCase()} ` : ''}${devices[0]?.deviceModel || '-'}`;
+    ? devices.map((d, i) => `${i + 1}) ${formatDeviceName(d.deviceBrand, d.deviceModel).fullName}`).join('  |  ')
+    : (devices[0] ? formatDeviceName(devices[0].deviceBrand, devices[0].deviceModel).fullName : '-');
 
   // IMEIs
   const imeiList = devices.map((d, i) => {
@@ -313,7 +314,7 @@ export const ServiceSlipDocument: React.FC<ServiceSlipDocumentProps> = ({ data, 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   {devices.map((d, idx) => (
                     <div key={idx} style={{ borderBottom: '1px dashed #e2e8f0', paddingBottom: '1.5px' }}>
-                      <strong style={{ color: '#000000', fontWeight: 800 }}>Device {idx + 1} ({d.deviceModel}):</strong>{' '}
+                      <strong style={{ color: '#000000', fontWeight: 800 }}>Device {idx + 1} ({formatDeviceName(d.deviceBrand, d.deviceModel).fullName}):</strong>{' '}
                       <span>{d.problemDescription}</span>
                       {d.deviceCondition && d.deviceCondition !== 'Fair' && (
                         <span style={{ color: '#475569', fontStyle: 'italic', marginLeft: '4px' }}>[{d.deviceCondition}]</span>

@@ -13,6 +13,7 @@ import { OverviewData, RepairItem } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { formatDeviceName } from '@/lib/device';
 
 interface CustomerOverviewProps {
   data: OverviewData;
@@ -117,7 +118,7 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = ({ data }) => {
                     {getStatusBadge(r.status)}
                   </div>
                   <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                    {r.deviceBrand} {r.deviceModel}
+                    {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}
                   </div>
                   {r.problemDescription && (
                     <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 mt-0.5">

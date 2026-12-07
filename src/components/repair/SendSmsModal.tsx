@@ -40,6 +40,7 @@ import {
   generateReceivedDeviceSmsMessage,
 } from '@/lib/smsEncoding';
 import { cn } from '@/lib/utils';
+import { formatDeviceName } from '@/lib/device';
 import { SmsNotificationModalSkeleton } from '@/components/common/SkeletonLoaders';
 
 export interface SendSmsModalProps {
@@ -84,7 +85,7 @@ export default function SendSmsModal({
 
   const customerName = repair?.customerName || repair?.customer?.name || 'Customer';
   const customerPhoneRaw = repair?.customerPhone || repair?.customer?.phone || repair?.customerPhoneRaw || '';
-  const deviceModel = `${repair?.deviceBrand ? `${repair.deviceBrand} ` : ''}${repair?.deviceModel || 'Device'}`.trim();
+  const deviceModel = formatDeviceName(repair?.deviceBrand, repair?.deviceModel).fullName || 'Device';
   const repairNumber = repair?.repairNumber || repair?.id?.substring(0, 8) || 'MTS-Job';
 
   // Authoritative phone validation

@@ -10,6 +10,7 @@ import {
 } from '../services/attendanceStorage';
 import { computeRepairDashboardStats } from '../services/repairStatsService';
 import { getAllTransferRequests, getMyTransferRequests } from '../services/repairTransferService';
+import { normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
 
 const router = Router();
 
@@ -438,7 +439,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
       }
 
       // Brand frequency
-      const b = (repair.deviceBrand || 'Other').trim();
+      const b = normalizeDeviceBrand(repair.deviceBrand) || 'Other';
       if (b) {
         brandMap.set(b, (brandMap.get(b) || 0) + 1);
       }
@@ -610,7 +611,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
     const sanitizedCustomerRepairs = customerRepairs.map((r: any) => ({
       id: r.id,
       repairNumber: r.repairNumber,
-      deviceBrand: r.deviceBrand,
+      deviceBrand: normalizeDeviceBrand(r.deviceBrand) || r.deviceBrand,
       deviceModel: r.deviceModel,
       status: r.status,
       priority: r.priority,

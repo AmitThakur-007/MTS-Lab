@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/select';
 import { api } from '@/services/api';
 import { formatNPR } from '@/lib/format';
+import { DEVICE_BRANDS, formatDeviceName, normalizeDeviceBrand } from '@/lib/device';
 import { exportToCSV, generateRepairProfitabilityReport } from '@/services/reportService';
 import { RecordPaymentModal } from './RecordPaymentModal';
 import { toast } from 'sonner';
@@ -148,7 +149,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
       r.repairNumber,
       r.customerName,
       r.customerPhone,
-      r.deviceBrand,
+      normalizeDeviceBrand(r.deviceBrand) || r.deviceBrand,
       r.deviceModel,
       r.category,
       r.status,
@@ -281,16 +282,13 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
               <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                 <SelectValue placeholder="Brand" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl shadow-xl">
+              <SelectContent className="rounded-xl shadow-xl max-h-72">
                 <SelectItem value="ALL" className="text-xs font-bold">All Brands</SelectItem>
-                <SelectItem value="Apple" className="text-xs font-bold">Apple</SelectItem>
-                <SelectItem value="Samsung" className="text-xs font-bold">Samsung</SelectItem>
-                <SelectItem value="Xiaomi" className="text-xs font-bold">Xiaomi / Redmi</SelectItem>
-                <SelectItem value="Vivo" className="text-xs font-bold">Vivo</SelectItem>
-                <SelectItem value="Oppo" className="text-xs font-bold">Oppo</SelectItem>
-                <SelectItem value="OnePlus" className="text-xs font-bold">OnePlus</SelectItem>
-                <SelectItem value="Realme" className="text-xs font-bold">Realme</SelectItem>
-                <SelectItem value="Other" className="text-xs font-bold">Other Brands</SelectItem>
+                {DEVICE_BRANDS.map((brand) => (
+                  <SelectItem key={brand.value} value={brand.value} className="text-xs font-bold">
+                    {brand.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -373,7 +371,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                     <div className="min-w-0">
                       <div className="font-extrabold text-slate-900 dark:text-white break-words">{r.customerName}</div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
-                        {r.deviceBrand} {r.deviceModel} · {r.category}
+                        {formatDeviceName(r.deviceBrand, r.deviceModel).fullName} · {r.category}
                       </div>
                     </div>
 
@@ -464,9 +462,9 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                           </div>
                           <div
                             className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate"
-                            title={`${r.deviceBrand || ''} ${r.deviceModel || ''}`.trim()}
+                            title={formatDeviceName(r.deviceBrand, r.deviceModel).fullName}
                           >
-                            {r.deviceBrand} {r.deviceModel}
+                            {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}
                           </div>
                           <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate" title={r.category}>{r.category}</div>
                         </td>

@@ -40,6 +40,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import TechnicianHeader from './TechnicianHeader';
+import { formatDeviceName } from '@/lib/device';
 import {
   detectDeviceCategory,
   getPriorityMeta,
@@ -638,8 +639,8 @@ export default function TechnicianOverview() {
                         </div>
                       </div>
 
-                      <div className="font-black text-xs text-slate-900 dark:text-white truncate" title={`${repair.deviceBrand} ${repair.deviceModel}`}>
-                        {repair.deviceBrand} {repair.deviceModel}
+                      <div className="font-black text-xs text-slate-900 dark:text-white truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
+                        {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                       </div>
 
                       <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 break-words" title={repair.problemDescription}>

@@ -27,6 +27,8 @@ import {
   SmsNotificationChannel,
 } from '../services/smsStorage';
 import { getNptIsoBoundsForPreset, DateFilterPreset } from '../services/repairStatsService';
+import { getBrandSearchIlikeTerms, normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
+import { formatDeviceName } from '../../../src/lib/device';
 
 const router = Router();
 
@@ -365,7 +367,7 @@ router.get('/pending-repairs', authenticate, authorize(SMS_VIEW_ROLES), async (_
     const items = (repairs || []).map((repair) => {
       const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
       const summary = getRepairSmsSummary(repair.id);
-      const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ''}${repair.deviceModel || ''}`.trim();
+      const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
 
       const defaultMsg = generateRepairCompletedSmsMessage({
         customerName: repair.customerName,
@@ -621,8 +623,20 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
         .lt('createdAt', endIso);
 
       if (search && search.trim()) {
-        const term = search.trim();
-        standardQuery = standardQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+        const term = search.trim().replace(/[,()]/g, ' ');
+        if (term) {
+          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term)))
+            .map((t) => t.replace(/[,()]/g, ' ').trim())
+            .filter(Boolean)
+            .map((t) => `deviceBrand.ilike.%${t}%`);
+          standardQuery = standardQuery.or([
+            `repairNumber.ilike.%${term}%`,
+            `customerName.ilike.%${term}%`,
+            `customerPhone.ilike.%${term}%`,
+            ...brandClauses,
+            `deviceModel.ilike.%${term}%`,
+          ].join(','));
+        }
       }
 
       const { data: regularRepairs, error: regError } = await standardQuery.order('createdAt', { ascending: false });
@@ -644,8 +658,20 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
         .lt('courierReceivedDate', endIso);
 
       if (search && search.trim()) {
-        const term = search.trim();
-        courierQuery = courierQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+        const term = search.trim().replace(/[,()]/g, ' ');
+        if (term) {
+          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term)))
+            .map((t) => t.replace(/[,()]/g, ' ').trim())
+            .filter(Boolean)
+            .map((t) => `deviceBrand.ilike.%${t}%`);
+          courierQuery = courierQuery.or([
+            `repairNumber.ilike.%${term}%`,
+            `customerName.ilike.%${term}%`,
+            `customerPhone.ilike.%${term}%`,
+            ...brandClauses,
+            `deviceModel.ilike.%${term}%`,
+          ].join(','));
+        }
       }
 
       const { data: courierRepairs, error: courError } = await courierQuery;
@@ -661,8 +687,20 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
         .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt');
 
       if (search && search.trim()) {
-        const term = search.trim();
-        allQuery = allQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+        const term = search.trim().replace(/[,()]/g, ' ');
+        if (term) {
+          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term)))
+            .map((t) => t.replace(/[,()]/g, ' ').trim())
+            .filter(Boolean)
+            .map((t) => `deviceBrand.ilike.%${t}%`);
+          allQuery = allQuery.or([
+            `repairNumber.ilike.%${term}%`,
+            `customerName.ilike.%${term}%`,
+            `customerPhone.ilike.%${term}%`,
+            ...brandClauses,
+            `deviceModel.ilike.%${term}%`,
+          ].join(','));
+        }
       }
 
       const { data: allRepairs, error: allError } = await allQuery.order('createdAt', { ascending: false });
@@ -775,7 +813,7 @@ router.get('/repair/:id', authenticate, authorize(SMS_VIEW_ROLES), async (req: A
 
     const eligible = isRepairedStatusEligible(repair.status);
     const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
-    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ''}${repair.deviceModel || ''}`.trim();
+    const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
     const defaultMessage = generateRepairCompletedSmsMessage({
       customerName: repair.customerName,
       deviceModel: deviceModelFull,
@@ -844,7 +882,7 @@ router.post('/prepare', authenticate, authorize(SMS_SEND_ROLES), async (req: Aut
       });
     }
 
-    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ''}${repair.deviceModel || ''}`.trim();
+    const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
 
     const record = await prepareOrGetPendingNotification({
       repairId: repair.id,
@@ -853,7 +891,7 @@ router.post('/prepare', authenticate, authorize(SMS_SEND_ROLES), async (req: Aut
       customerName: repair.customerName,
       customerPhone: repair.customerPhone,
       deviceModel: deviceModelFull,
-      deviceBrand: repair.deviceBrand || null,
+      deviceBrand: normalizeDeviceBrand(repair.deviceBrand) || repair.deviceBrand || null,
       staffId: req.user!.id,
       staffName: req.user!.name || 'Staff',
       staffRole: req.user!.role,
@@ -955,7 +993,7 @@ router.post('/open', authenticate, authorize(SMS_SEND_ROLES), async (req: AuthRe
           messageContent: finalMessage,
         });
       } else {
-        const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ''}${repair.deviceModel || ''}`.trim();
+        const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
         record = await recordSmsNotification({
           repairId: repair.id,
           repairNumber: repair.repairNumber,
@@ -965,7 +1003,7 @@ router.post('/open', authenticate, authorize(SMS_SEND_ROLES), async (req: AuthRe
           customerPhoneNormalized: phoneValidation.normalized,
           customerPhoneInternational: phoneValidation.international,
           deviceModel: deviceModelFull,
-          deviceBrand: repair.deviceBrand || null,
+          deviceBrand: normalizeDeviceBrand(repair.deviceBrand) || repair.deviceBrand || null,
           messageType: calculatedMessageType,
           messageContent: finalMessage,
           status: 'OPENED',
@@ -1034,7 +1072,7 @@ router.post('/confirm', authenticate, authorize(SMS_SEND_ROLES), async (req: Aut
           .single();
 
         if (repairTicket) {
-          const deviceModelFull = `${repairTicket.deviceBrand ? `${repairTicket.deviceBrand} ` : ''}${repairTicket.deviceModel || ''}`.trim();
+          const deviceModelFull = formatDeviceName(repairTicket.deviceBrand, repairTicket.deviceModel).fullName;
           const prepared = await prepareOrGetPendingNotification({
             repairId: repairTicket.id,
             repairNumber: repairTicket.repairNumber,
@@ -1042,7 +1080,7 @@ router.post('/confirm', authenticate, authorize(SMS_SEND_ROLES), async (req: Aut
             customerName: repairTicket.customerName,
             customerPhone: repairTicket.customerPhone,
             deviceModel: deviceModelFull,
-            deviceBrand: repairTicket.deviceBrand || null,
+            deviceBrand: normalizeDeviceBrand(repairTicket.deviceBrand) || repairTicket.deviceBrand || null,
             staffId: req.user!.id,
             staffName: req.user!.name || 'Staff',
             staffRole: req.user!.role,
@@ -1171,7 +1209,7 @@ router.post('/resend', authenticate, authorize(SMS_SEND_ROLES), async (req: Auth
       return res.status(400).json({ error: phoneValidation.error || 'Invalid phone number.' });
     }
 
-    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ''}${repair.deviceModel || ''}`.trim();
+    const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
     const finalMessage = customMessage && typeof customMessage === 'string' && customMessage.trim()
       ? customMessage.trim()
       : generateRepairCompletedSmsMessage({
@@ -1200,7 +1238,7 @@ router.post('/resend', authenticate, authorize(SMS_SEND_ROLES), async (req: Auth
       customerPhoneNormalized: phoneValidation.normalized,
       customerPhoneInternational: phoneValidation.international,
       deviceModel: deviceModelFull,
-      deviceBrand: repair.deviceBrand || null,
+      deviceBrand: normalizeDeviceBrand(repair.deviceBrand) || repair.deviceBrand || null,
       messageType: channel === 'WHATSAPP' ? 'REPAIR_COMPLETED_WHATSAPP' : 'REPAIR_COMPLETED_SMS',
       messageContent: finalMessage,
       status: 'OPENED',
