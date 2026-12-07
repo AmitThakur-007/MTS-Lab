@@ -1,4 +1,6 @@
 import { Router, Request, Response } from 'express';
+import fs from 'fs';
+import path from 'path';
 import multer from 'multer';
 import { broadcastServerChange } from '../services/realtimeSync';
 import { v4 as uuidv4 } from 'uuid';
@@ -29,22 +31,110 @@ import {
 
 const router = Router();
 
-// In-memory persistent registry for custom repair price folders
-interface CustomRepairFolder {
+// Persistent registry for custom repair price folders
+export interface CustomRepairFolder {
   id?: string;
   name: string;
   level: 'brand' | 'model' | 'category';
   brand: string;
   model: string | null;
   category: string | null;
+  createdAt?: string;
 }
 
 const customRepairFoldersRegistry = new Map<string, CustomRepairFolder>();
 const inMemoryPricesOverlay = new Map<string, any>();
 const deletedPriceIds = new Set<string>();
+let foldersHydrated = false;
+
+function normSeg(value?: string | null): string {
+  return String(value ?? '').trim().toLowerCase();
+}
 
 function getFolderKey(brand: string, model?: string | null, category?: string | null): string {
-  return `${(brand || '').trim().toLowerCase()}|${(model || '').trim().toLowerCase()}|${(category || '').trim().toLowerCase()}`;
+  return `${normSeg(brand)}|${normSeg(model)}|${normSeg(category)}`;
+}
+
+function getFolderStoreCandidatePaths(): string[] {
+  const candidates: string[] = [];
+  try {
+    candidates.push(path.join(process.cwd(), 'data', 'repair_price_folders.json'));
+  } catch (_) {}
+  try {
+    const tmpDir = process.env.TEMP || process.env.TMPDIR || '/tmp';
+    candidates.push(path.join(tmpDir, 'repair_price_folders.json'));
+  } catch (_) {}
+  return candidates;
+}
+
+function ensureFoldersHydrated(): void {
+  if (foldersHydrated) return;
+  foldersHydrated = true;
+  for (const filePath of getFolderStoreCandidatePaths()) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((f: any) => {
+            if (f && typeof f.brand === 'string' && f.brand.trim()) {
+              const entry: CustomRepairFolder = {
+                id: f.id || uuidv4(),
+                name: String(f.name || f.category || f.model || f.brand).trim(),
+                level: f.level === 'category' || f.level === 'model' ? f.level : 'brand',
+                brand: f.brand.trim(),
+                model: f.model && String(f.model).trim() ? String(f.model).trim() : null,
+                category: f.category && String(f.category).trim() ? String(f.category).trim() : null,
+                createdAt: f.createdAt || undefined,
+              };
+              customRepairFoldersRegistry.set(getFolderKey(entry.brand, entry.model, entry.category), entry);
+            }
+          });
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+}
+
+function persistCustomFolders(): void {
+  const list = Array.from(customRepairFoldersRegistry.values());
+  const payload = JSON.stringify(list, null, 2);
+  for (const filePath of getFolderStoreCandidatePaths()) {
+    try {
+      const dir = path.dirname(filePath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.writeFileSync(filePath, payload, 'utf-8');
+    } catch (_) {
+      // Fall back cleanly if read-only filesystem
+    }
+  }
+}
+
+function matchesSegment(actual?: string | null, expected?: string | null): boolean {
+  const exp = normSeg(expected);
+  if (!exp) return true;
+  const act = normSeg(actual);
+  if (exp === 'general') {
+    return act === 'general' || act === '';
+  }
+  return act === exp;
+}
+
+function matchesFolderScope(
+  row: { brand?: string | null; model?: string | null; category?: string | null },
+  scope: { brand: string; model?: string | null; category?: string | null }
+): boolean {
+  if (normSeg(row.brand) !== normSeg(scope.brand)) return false;
+  if (scope.model !== undefined && scope.model !== null && normSeg(scope.model) !== '') {
+    if (!matchesSegment(row.model, scope.model)) return false;
+  }
+  if (scope.category !== undefined && scope.category !== null && normSeg(scope.category) !== '') {
+    if (!matchesSegment(row.category, scope.category)) return false;
+  }
+  return true;
 }
 
 const priceChangeListeners: Array<() => void> = [];
@@ -447,13 +537,35 @@ router.post('/import/report', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', '
 // 1. FOLDERS CATALOG (Placed before /:id)
 // ==========================================
 
+const ALLOWED_PRICE_TYPES = new Set(['FIXED', 'STARTING_FROM', 'ON_INSPECTION', 'CONTACT_FOR_PRICE']);
+const ALLOWED_STATUSES = new Set(['ACTIVE', 'INACTIVE']);
+
 // GET /api/repair-prices/folders
-router.get('/folders', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/folders', authenticate, async (_req: AuthRequest, res: Response) => {
   try {
-    const { data: prices } = await supabaseAdmin
+    ensureFoldersHydrated();
+
+    const { data: prices, error } = await supabaseAdmin
       .from('RepairPrice')
-      .select('brand, model, category')
+      .select('id, brand, model, category')
       .not('brand', 'is', null);
+
+    if (error) {
+      console.error('[REPAIR PRICES GET FOLDERS ERROR]', error);
+      return res.status(500).json({ error: 'Failed to retrieve repair price folders.' });
+    }
+
+    const rowMap = new Map<string, { brand?: string | null; model?: string | null; category?: string | null }>();
+    (prices || []).forEach((item: any) => {
+      if (item?.id && !deletedPriceIds.has(item.id)) {
+        rowMap.set(item.id, item);
+      }
+    });
+    inMemoryPricesOverlay.forEach((val, id) => {
+      if (!deletedPriceIds.has(id)) {
+        rowMap.set(id, { ...(rowMap.get(id) || {}), ...val });
+      }
+    });
 
     const folderMap = new Map<string, CustomRepairFolder>();
 
@@ -462,8 +574,8 @@ router.get('/folders', authenticate, async (req: AuthRequest, res: Response) => 
       folderMap.set(key, folder);
     });
 
-    // 2. Add all unique folder combinations from items in database
-    (prices || []).forEach((item: any) => {
+    // 2. Add all unique folder combinations from live non-deleted items
+    rowMap.forEach((item) => {
       const b = (item.brand || '').trim();
       const m = (item.model || '').trim();
       const c = (item.category || '').trim();
@@ -481,38 +593,94 @@ router.get('/folders', authenticate, async (req: AuthRequest, res: Response) => 
       }
     });
 
-    const foldersArray = Array.from(folderMap.values());
-    return res.json(foldersArray);
+    res.setHeader('Cache-Control', 'private, no-cache');
+    return res.json(Array.from(folderMap.values()));
   } catch (err: any) {
     console.error('[REPAIR PRICES GET FOLDERS ERROR]', err);
-    return res.json(Array.from(customRepairFoldersRegistry.values()));
+    return res.status(500).json({ error: 'Failed to retrieve repair price folders.' });
   }
 });
 
 // POST /api/repair-prices/folders - Create/register new brand, model or category folder
 router.post('/folders', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
-    const { name, level = 'brand', brand, model, category } = req.body;
-    if (!name || !name.trim()) {
+    ensureFoldersHydrated();
+
+    const { name, level = 'brand', brand, model, category } = req.body || {};
+    if (!name || !String(name).trim()) {
       return res.status(400).json({ error: 'Folder name is required.' });
     }
+    if (!['brand', 'model', 'category'].includes(String(level))) {
+      return res.status(400).json({ error: 'Invalid folder level.' });
+    }
 
-    const trimmedName = name.trim();
-    const targetBrand = (level === 'brand' ? trimmedName : brand ? brand.trim() : trimmedName);
-    const targetModel = (level === 'model' ? trimmedName : model && model.trim() ? model.trim() : null);
-    const targetCategory = (level === 'category' ? trimmedName : category && category.trim() ? category.trim() : null);
+    const trimmedName = String(name).trim();
+    const targetBrand = level === 'brand' ? trimmedName : String(brand || '').trim();
+    if (!targetBrand) {
+      return res.status(400).json({ error: 'Parent brand is required.' });
+    }
+    const targetModel = level === 'model' ? trimmedName : (model && String(model).trim() ? String(model).trim() : null);
+    if (level === 'category' && !targetModel) {
+      return res.status(400).json({ error: 'Parent model is required for category folders.' });
+    }
+    const targetCategory = level === 'category' ? trimmedName : (category && String(category).trim() ? String(category).trim() : null);
 
     const key = getFolderKey(targetBrand, targetModel, targetCategory);
+
+    // Prevent duplicates in custom folders or live RepairPrice records
+    if (customRepairFoldersRegistry.has(key)) {
+      return res.status(409).json({ error: `Folder "${trimmedName}" already exists at this location.` });
+    }
+
+    const { data: existingRows, error: checkErr } = await supabaseAdmin
+      .from('RepairPrice')
+      .select('id, brand, model, category');
+    if (checkErr) {
+      console.error('[CREATE REPAIR FOLDER CHECK ERROR]', checkErr);
+      return res.status(500).json({ error: 'Failed to verify existing folders.' });
+    }
+
+    const liveRows = new Map<string, any>();
+    (existingRows || []).forEach((r: any) => {
+      if (r?.id && !deletedPriceIds.has(r.id)) liveRows.set(r.id, r);
+    });
+    inMemoryPricesOverlay.forEach((v, id) => {
+      if (!deletedPriceIds.has(id)) liveRows.set(id, v);
+    });
+
+    const alreadyExistsInRecords = Array.from(liveRows.values()).some((r) => {
+      if (level === 'brand') return normSeg(r.brand) === normSeg(targetBrand);
+      if (level === 'model') return normSeg(r.brand) === normSeg(targetBrand) && normSeg(r.model) === normSeg(targetModel);
+      return normSeg(r.brand) === normSeg(targetBrand) && normSeg(r.model) === normSeg(targetModel) && normSeg(r.category) === normSeg(targetCategory);
+    });
+
+    if (alreadyExistsInRecords) {
+      return res.status(409).json({ error: `Folder "${trimmedName}" already exists at this location.` });
+    }
+
     const entry: CustomRepairFolder = {
       id: uuidv4(),
       name: trimmedName,
-      level: level as any,
+      level: level as 'brand' | 'model' | 'category',
       brand: targetBrand,
       model: targetModel,
       category: targetCategory,
+      createdAt: new Date().toISOString(),
     };
 
     customRepairFoldersRegistry.set(key, entry);
+    persistCustomFolders();
+
+    await logAuditFromRequest(req, {
+      action: 'CREATE_FOLDER',
+      resource: 'RepairPrice',
+      resourceId: entry.id,
+      status: 'SUCCESS',
+      details: { level: entry.level, brand: entry.brand, model: entry.model, category: entry.category },
+    });
+
+    await broadcastServerChange('RepairPrice', 'UPDATE', 'folders', entry);
+    notifyRepairPricesChanged();
 
     return res.status(201).json(entry);
   } catch (err: any) {
@@ -524,142 +692,351 @@ router.post('/folders', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGE
 // POST /api/repair-prices/rename-folder - Rename folder and update child records
 router.post('/rename-folder', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
-    const { level, oldValue, newValue, brand, model } = req.body;
-    if (!oldValue || !newValue || !newValue.trim()) {
+    ensureFoldersHydrated();
+
+    const { level, oldValue, newValue, brand, model } = req.body || {};
+    if (!['brand', 'model', 'category'].includes(String(level))) {
+      return res.status(400).json({ error: 'Valid folder level (brand, model, or category) is required.' });
+    }
+    if (!oldValue || !newValue || !String(newValue).trim()) {
       return res.status(400).json({ error: 'Old value and new value are required.' });
     }
 
-    const oldClean = oldValue.trim();
-    const newClean = newValue.trim();
+    const oldClean = String(oldValue).trim();
+    const newClean = String(newValue).trim();
+    const parentBrand = brand ? String(brand).trim() : undefined;
+    const parentModel = model ? String(model).trim() : undefined;
 
-    // Update in database records
-    if (level === 'brand') {
-      await supabaseAdmin.from('RepairPrice').update({ brand: newClean, updatedAt: new Date().toISOString() }).eq('brand', oldClean);
-    } else if (level === 'model') {
-      let query = supabaseAdmin.from('RepairPrice').update({ model: newClean, updatedAt: new Date().toISOString() }).eq('model', oldClean);
-      if (brand) query = query.eq('brand', brand.trim());
-      await query;
-    } else if (level === 'category') {
-      let query = supabaseAdmin.from('RepairPrice').update({ category: newClean, updatedAt: new Date().toISOString() }).eq('category', oldClean);
-      if (brand) query = query.eq('brand', brand.trim());
-      if (model) query = query.eq('model', model.trim());
-      await query;
+    if (level === 'model' && !parentBrand) {
+      return res.status(400).json({ error: 'Parent brand is required when renaming a model folder.' });
     }
+    if (level === 'category' && (!parentBrand || !parentModel)) {
+      return res.status(400).json({ error: 'Parent brand and model are required when renaming a category folder.' });
+    }
+
+    if (oldClean === newClean) {
+      return res.json({ success: true, updatedCount: 0, message: `Folder name is already "${newClean}".` });
+    }
+
+    // Resolve matching rows safely (case-insensitive, wildcard-safe)
+    const { data: allRows, error: fetchErr } = await supabaseAdmin
+      .from('RepairPrice')
+      .select('id, brand, model, category');
+
+    if (fetchErr) {
+      console.error('[RENAME REPAIR FOLDER QUERY ERROR]', fetchErr);
+      return res.status(500).json({ error: 'Failed to query repair prices for folder rename.' });
+    }
+
+    const matchScope =
+      level === 'brand'
+        ? { brand: oldClean }
+        : level === 'model'
+        ? { brand: parentBrand!, model: oldClean }
+        : { brand: parentBrand!, model: parentModel!, category: oldClean };
+
+    const matchingDbIds = (allRows || [])
+      .filter((r: any) => r?.id && !deletedPriceIds.has(r.id) && matchesFolderScope(r, matchScope))
+      .map((r: any) => r.id);
+
+    const nowIso = new Date().toISOString();
+    const updateFields: Record<string, any> = {
+      updatedAt: nowIso,
+      updatedBy: req.user?.id || null,
+    };
+    if (level === 'brand') updateFields.brand = newClean;
+    if (level === 'model') updateFields.model = newClean;
+    if (level === 'category') updateFields.category = newClean;
+
+    for (let i = 0; i < matchingDbIds.length; i += 200) {
+      const chunk = matchingDbIds.slice(i, i + 200);
+      const { error: updErr } = await supabaseAdmin
+        .from('RepairPrice')
+        .update(updateFields)
+        .in('id', chunk);
+
+      if (updErr) {
+        console.error('[RENAME REPAIR FOLDER UPDATE ERROR]', updErr);
+        return res.status(500).json({ error: updErr.message || 'Failed to rename folder records in database.' });
+      }
+    }
+
+    // Update overlay records consistently
+    inMemoryPricesOverlay.forEach((val, id) => {
+      if (!deletedPriceIds.has(id) && matchesFolderScope(val, matchScope)) {
+        inMemoryPricesOverlay.set(id, { ...val, ...updateFields });
+      }
+    });
 
     // Update custom registry
     const toUpdate: { oldKey: string; entry: CustomRepairFolder }[] = [];
     customRepairFoldersRegistry.forEach((val, k) => {
-      let matched = false;
       const updated = { ...val };
-      if (level === 'brand' && val.brand.toLowerCase() === oldClean.toLowerCase()) {
+      let matched = false;
+      if (level === 'brand' && normSeg(val.brand) === normSeg(oldClean)) {
         updated.brand = newClean;
         if (val.level === 'brand') updated.name = newClean;
         matched = true;
-      } else if (level === 'model' && val.model && val.model.toLowerCase() === oldClean.toLowerCase()) {
-        if (!brand || val.brand.toLowerCase() === brand.toLowerCase()) {
-          updated.model = newClean;
-          if (val.level === 'model') updated.name = newClean;
-          matched = true;
-        }
-      } else if (level === 'category' && val.category && val.category.toLowerCase() === oldClean.toLowerCase()) {
-        if (!brand || val.brand.toLowerCase() === brand.toLowerCase()) {
-          if (!model || (val.model && val.model.toLowerCase() === model.toLowerCase())) {
-            updated.category = newClean;
-            if (val.level === 'category') updated.name = newClean;
-            matched = true;
-          }
-        }
+      } else if (level === 'model' && matchesSegment(val.model, oldClean) && normSeg(val.brand) === normSeg(parentBrand)) {
+        updated.model = newClean;
+        if (val.level === 'model') updated.name = newClean;
+        matched = true;
+      } else if (
+        level === 'category' &&
+        matchesSegment(val.category, oldClean) &&
+        normSeg(val.brand) === normSeg(parentBrand) &&
+        matchesSegment(val.model, parentModel)
+      ) {
+        updated.category = newClean;
+        if (val.level === 'category') updated.name = newClean;
+        matched = true;
       }
       if (matched) {
         toUpdate.push({ oldKey: k, entry: updated });
       }
     });
 
-    toUpdate.forEach(({ oldKey, entry }) => {
-      customRepairFoldersRegistry.delete(oldKey);
+    toUpdate.forEach(({ oldKey }) => customRepairFoldersRegistry.delete(oldKey));
+    toUpdate.forEach(({ entry }) => {
       customRepairFoldersRegistry.set(getFolderKey(entry.brand, entry.model, entry.category), entry);
+    });
+    persistCustomFolders();
+
+    await logAuditFromRequest(req, {
+      action: 'RENAME_FOLDER',
+      resource: 'RepairPrice',
+      status: 'SUCCESS',
+      details: { level, oldValue: oldClean, newValue: newClean, brand: parentBrand || null, model: parentModel || null, updatedCount: matchingDbIds.length },
     });
 
     await broadcastServerChange('RepairPrice', 'UPDATE', 'folders');
     notifyRepairPricesChanged();
 
-    return res.json({ success: true, message: `Folder renamed to "${newClean}".` });
+    return res.json({ success: true, updatedCount: matchingDbIds.length, message: `Folder renamed to "${newClean}".` });
   } catch (err: any) {
     console.error('[RENAME REPAIR FOLDER ERROR]', err);
     return res.status(500).json({ error: 'Failed to rename folder.' });
   }
 });
 
-// POST /api/repair-prices/delete-folder - Delete folder and nested repair prices
+// POST /api/repair-prices/delete-folder - Delete folder and all nested repair prices permanently
 router.post('/delete-folder', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
-    const { brand, model, category } = req.body;
-    if (!brand) {
+    ensureFoldersHydrated();
+
+    const { brand, model, category } = req.body || {};
+    if (!brand || !String(brand).trim()) {
       return res.status(400).json({ error: 'Brand is required to identify folder.' });
     }
 
-    let query = supabaseAdmin.from('RepairPrice').delete().eq('brand', brand.trim());
-    if (model) query = query.eq('model', model.trim());
-    if (category) query = query.eq('category', category.trim());
+    const targetScope = {
+      brand: String(brand).trim(),
+      model: model && String(model).trim() ? String(model).trim() : null,
+      category: category && String(category).trim() ? String(category).trim() : null,
+    };
 
-    const { data: deleted, error } = await query.select('id');
-    const deletedCount = (deleted && deleted.length) || 0;
+    // 1. Resolve matching DB rows safely (case-insensitive & wildcard-safe)
+    const { data: allRows, error: fetchErr } = await supabaseAdmin
+      .from('RepairPrice')
+      .select('id, brand, model, category');
 
-    // Clean up registry
-    const toDelete: string[] = [];
-    customRepairFoldersRegistry.forEach((val, k) => {
-      if (val.brand.toLowerCase() === brand.toLowerCase().trim()) {
-        if (!model || (val.model && val.model.toLowerCase() === model.toLowerCase().trim())) {
-          if (!category || (val.category && val.category.toLowerCase() === category.toLowerCase().trim())) {
-            toDelete.push(k);
-          }
-        }
+    if (fetchErr) {
+      console.error('[DELETE REPAIR FOLDER QUERY ERROR]', fetchErr);
+      return res.status(500).json({ error: 'Failed to query folder contents for deletion.' });
+    }
+
+    const matchingDbIds = (allRows || [])
+      .filter((r: any) => r?.id && !deletedPriceIds.has(r.id) && matchesFolderScope(r, targetScope))
+      .map((r: any) => String(r.id));
+
+    // 2. Delete matching rows from Supabase and check for errors (never fake success)
+    const confirmedDeletedDbIds: string[] = [];
+    for (let i = 0; i < matchingDbIds.length; i += 200) {
+      const chunk = matchingDbIds.slice(i, i + 200);
+      const { data: deletedRows, error: delErr } = await supabaseAdmin
+        .from('RepairPrice')
+        .delete()
+        .in('id', chunk)
+        .select('id');
+
+      if (delErr) {
+        console.error('[DELETE REPAIR FOLDER DB ERROR]', delErr);
+        return res.status(500).json({ error: delErr.message || 'Database failed to delete folder services.' });
+      }
+      (deletedRows || []).forEach((d: any) => {
+        if (d?.id) confirmedDeletedDbIds.push(String(d.id));
+      });
+    }
+
+    // 3. Purge any matching overlay items & mark deleted IDs as tombstones
+    const overlayDeletedIds: string[] = [];
+    inMemoryPricesOverlay.forEach((val, id) => {
+      if (matchesFolderScope(val, targetScope)) {
+        overlayDeletedIds.push(id);
       }
     });
-    toDelete.forEach((k) => customRepairFoldersRegistry.delete(k));
 
-    await broadcastServerChange('RepairPrice', 'DELETE', 'folder');
+    const allRemovedIds = Array.from(new Set([...matchingDbIds, ...confirmedDeletedDbIds, ...overlayDeletedIds]));
+    allRemovedIds.forEach((id) => {
+      inMemoryPricesOverlay.delete(id);
+      deletedPriceIds.add(id);
+    });
+
+    // 4. Clean up custom folder registry entries matching scope & persist
+    const customKeysToDelete: string[] = [];
+    customRepairFoldersRegistry.forEach((val, k) => {
+      if (matchesFolderScope(val, targetScope)) {
+        customKeysToDelete.push(k);
+      }
+    });
+    customKeysToDelete.forEach((k) => customRepairFoldersRegistry.delete(k));
+    persistCustomFolders();
+
+    const deletedCount = allRemovedIds.length;
+
+    await logAuditFromRequest(req, {
+      action: 'DELETE_FOLDER',
+      resource: 'RepairPrice',
+      status: 'SUCCESS',
+      details: {
+        brand: targetScope.brand,
+        model: targetScope.model,
+        category: targetScope.category,
+        deletedCount,
+        removedCustomFolders: customKeysToDelete.length,
+      },
+    });
+
+    await broadcastServerChange('RepairPrice', 'DELETE', 'folder', {
+      brand: targetScope.brand,
+      model: targetScope.model,
+      category: targetScope.category,
+      deletedIds: allRemovedIds,
+    });
     notifyRepairPricesChanged();
 
-    return res.json({ success: true, message: 'Folder deleted.', deletedCount });
+    return res.json({
+      success: true,
+      message: deletedCount > 0 ? `Folder and ${deletedCount} nested services deleted.` : 'Folder deleted.',
+      deletedCount,
+      removedCustomFolders: customKeysToDelete.length,
+    });
   } catch (err: any) {
     console.error('[DELETE REPAIR FOLDER ERROR]', err);
-    return res.status(500).json({ error: 'Failed to delete folder.' });
+    return res.status(500).json({ error: err.message || 'Failed to delete folder.' });
   }
 });
 
 // POST /api/repair-prices/move - Relocate services or folder contents
 router.post('/move', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
-    const { serviceIds, source, destination } = req.body;
-    if (!destination || !destination.brand) {
+    ensureFoldersHydrated();
+
+    const { serviceIds, source, destination } = req.body || {};
+    if (!destination || !destination.brand || !String(destination.brand).trim()) {
       return res.status(400).json({ error: 'Destination brand is required.' });
     }
 
-    const destBrand = destination.brand.trim();
-    const destModel = destination.model ? destination.model.trim() : null;
-    const destCategory = destination.category ? destination.category.trim() : null;
-
-    const updatePayload: any = {
-      brand: destBrand,
-      updatedAt: new Date().toISOString(),
-    };
-    if (destModel !== undefined) updatePayload.model = destModel;
-    if (destCategory !== undefined) updatePayload.category = destCategory;
-
-    if (serviceIds && Array.isArray(serviceIds) && serviceIds.length > 0) {
-      await supabaseAdmin.from('RepairPrice').update(updatePayload).in('id', serviceIds);
-    } else if (source && source.brand) {
-      let query = supabaseAdmin.from('RepairPrice').update(updatePayload).eq('brand', source.brand.trim());
-      if (source.model) query = query.eq('model', source.model.trim());
-      if (source.category) query = query.eq('category', source.category.trim());
-      await query;
+    const hasServiceIds = Array.isArray(serviceIds) && serviceIds.length > 0;
+    const hasSourceBrand = Boolean(source && source.brand && String(source.brand).trim());
+    if (!hasServiceIds && !hasSourceBrand) {
+      return res.status(400).json({ error: 'Specify services or a source folder to move.' });
     }
+
+    const destBrand = String(destination.brand).trim();
+    const destModel = destination.model && String(destination.model).trim() ? String(destination.model).trim() : null;
+    const destCategory = destination.category && String(destination.category).trim() ? String(destination.category).trim() : null;
+
+    const nowIso = new Date().toISOString();
+    // RepairPrice.model and RepairPrice.category are NOT NULL in DB; only overwrite when destination specifies them
+    const updatePayload: Record<string, any> = {
+      brand: destBrand,
+      updatedAt: nowIso,
+      updatedBy: req.user?.id || null,
+    };
+    if (destModel) updatePayload.model = destModel;
+    if (destCategory) updatePayload.category = destCategory;
+
+    let targetIds: string[] = [];
+
+    if (hasServiceIds) {
+      targetIds = serviceIds.map((id: any) => String(id).trim()).filter(Boolean);
+    } else if (hasSourceBrand) {
+      const sourceScope = {
+        brand: String(source.brand).trim(),
+        model: source.model && String(source.model).trim() ? String(source.model).trim() : null,
+        category: source.category && String(source.category).trim() ? String(source.category).trim() : null,
+      };
+      const { data: allRows, error: fetchErr } = await supabaseAdmin
+        .from('RepairPrice')
+        .select('id, brand, model, category');
+      if (fetchErr) {
+        console.error('[MOVE REPAIR SERVICES QUERY ERROR]', fetchErr);
+        return res.status(500).json({ error: 'Failed to load items to relocate.' });
+      }
+      targetIds = (allRows || [])
+        .filter((r: any) => r?.id && !deletedPriceIds.has(r.id) && matchesFolderScope(r, sourceScope))
+        .map((r: any) => String(r.id));
+
+      inMemoryPricesOverlay.forEach((val, id) => {
+        if (!deletedPriceIds.has(id) && matchesFolderScope(val, sourceScope) && !targetIds.includes(id)) {
+          targetIds.push(id);
+        }
+      });
+
+      // Migrate matching empty/custom folders too
+      const foldersToMigrate: { oldKey: string; entry: CustomRepairFolder }[] = [];
+      customRepairFoldersRegistry.forEach((val, k) => {
+        if (matchesFolderScope(val, sourceScope)) {
+          const nextEntry: CustomRepairFolder = {
+            ...val,
+            brand: destBrand,
+            model: destModel ?? val.model,
+            category: destCategory ?? val.category,
+          };
+          foldersToMigrate.push({ oldKey: k, entry: nextEntry });
+        }
+      });
+      foldersToMigrate.forEach(({ oldKey }) => customRepairFoldersRegistry.delete(oldKey));
+      foldersToMigrate.forEach(({ entry }) => {
+        customRepairFoldersRegistry.set(getFolderKey(entry.brand, entry.model, entry.category), entry);
+      });
+      if (foldersToMigrate.length > 0) {
+        persistCustomFolders();
+      }
+    }
+
+    for (let i = 0; i < targetIds.length; i += 200) {
+      const chunk = targetIds.slice(i, i + 200);
+      const { error: moveErr } = await supabaseAdmin
+        .from('RepairPrice')
+        .update(updatePayload)
+        .in('id', chunk);
+
+      if (moveErr) {
+        console.error('[MOVE REPAIR SERVICES DB ERROR]', moveErr);
+        return res.status(500).json({ error: moveErr.message || 'Failed to move services in database.' });
+      }
+    }
+
+    // Keep overlay synced
+    targetIds.forEach((id) => {
+      if (inMemoryPricesOverlay.has(id)) {
+        inMemoryPricesOverlay.set(id, { ...inMemoryPricesOverlay.get(id), ...updatePayload });
+      }
+    });
+
+    await logAuditFromRequest(req, {
+      action: 'MOVE_SERVICES',
+      resource: 'RepairPrice',
+      status: 'SUCCESS',
+      details: { movedCount: targetIds.length, destination: { brand: destBrand, model: destModel, category: destCategory } },
+    });
 
     await broadcastServerChange('RepairPrice', 'UPDATE', 'relocate');
     notifyRepairPricesChanged();
 
-    return res.json({ success: true, message: 'Services relocated successfully.' });
+    return res.json({ success: true, movedCount: targetIds.length, message: 'Services relocated successfully.' });
   } catch (err: any) {
     console.error('[MOVE REPAIR SERVICES ERROR]', err);
     return res.status(500).json({ error: 'Failed to move services.' });
@@ -686,8 +1063,10 @@ const handleGetPrices = async (req: Request, res: Response) => {
     if (category && category !== 'ALL') query = query.eq('category', String(category));
 
     if (search) {
-      const s = String(search).trim();
-      query = query.or(`brand.ilike.%${s}%,model.ilike.%${s}%,serviceName.ilike.%${s}%,category.ilike.%${s}%,problem.ilike.%${s}%`);
+      const safeSearch = String(search).replace(/[,%()]/g, ' ').trim();
+      if (safeSearch) {
+        query = query.or(`brand.ilike.%${safeSearch}%,model.ilike.%${safeSearch}%,serviceName.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,problem.ilike.%${safeSearch}%`);
+      }
     }
 
     const { data: rawPrices, error } = await query.order('brand', { ascending: true }).order('model', { ascending: true });
@@ -697,7 +1076,7 @@ const handleGetPrices = async (req: Request, res: Response) => {
       return res.status(500).json({ error: 'Failed to fetch repair prices.' });
     }
 
-    // Merge in-memory overlay
+    // Merge in-memory overlay excluding permanently deleted IDs
     const existingMap = new Map<string, any>();
     (rawPrices || []).forEach((p: any) => {
       if (!deletedPriceIds.has(p.id)) {
@@ -712,23 +1091,23 @@ const handleGetPrices = async (req: Request, res: Response) => {
     });
 
     let allMerged = Array.from(existingMap.values());
-    if (brand && brand !== 'ALL') allMerged = allMerged.filter((p) => (p.brand || '').toLowerCase() === String(brand).toLowerCase());
-    if (model && model !== 'ALL') allMerged = allMerged.filter((p) => (p.model || '').toLowerCase() === String(model).toLowerCase());
-    if (category && category !== 'ALL') allMerged = allMerged.filter((p) => (p.category || '').toLowerCase() === String(category).toLowerCase());
+    if (brand && brand !== 'ALL') allMerged = allMerged.filter((p) => normSeg(p.brand) === normSeg(String(brand)));
+    if (model && model !== 'ALL') allMerged = allMerged.filter((p) => normSeg(p.model) === normSeg(String(model)));
+    if (category && category !== 'ALL') allMerged = allMerged.filter((p) => normSeg(p.category) === normSeg(String(category)));
     if (status && status !== 'ALL') {
       allMerged = allMerged.filter((p) => p.status === String(status));
     } else if (isPublic) {
       allMerged = allMerged.filter((p) => p.status === 'ACTIVE');
     }
     if (search) {
-      const s = String(search).toLowerCase().trim();
-      allMerged = allMerged.filter((p) =>
-        (p.brand || '').toLowerCase().includes(s) ||
-        (p.model || '').toLowerCase().includes(s) ||
-        (p.serviceName || '').toLowerCase().includes(s) ||
-        (p.category || '').toLowerCase().includes(s) ||
-        (p.problem || '').toLowerCase().includes(s)
-      );
+      const tokens = String(search).toLowerCase().trim().split(/\s+/).filter(Boolean);
+      allMerged = allMerged.filter((p) => {
+        const haystack = [p.brand, p.model, p.variant, p.serviceName, p.category, p.problem, p.description]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return tokens.every((t) => haystack.includes(t));
+      });
     }
 
     let parsedPrices = allMerged.map((item: any) => parseServiceItem(item, isPublic));
@@ -749,7 +1128,7 @@ const handleGetPrices = async (req: Request, res: Response) => {
     }
 
     if (isPublic) {
-      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+      res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=30');
     } else {
       res.setHeader('Cache-Control', 'private, no-cache');
     }
@@ -782,10 +1161,26 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'
       status = 'ACTIVE',
       notes,
       estimatedTime = '1-2 Hours',
-    } = req.body;
+    } = req.body || {};
 
-    if (!brand || !model || !serviceName || price === undefined) {
-      return res.status(400).json({ error: 'Brand, model, service name, and price are required.' });
+    if (!brand || !String(brand).trim() || !model || !String(model).trim() || !serviceName || !String(serviceName).trim()) {
+      return res.status(400).json({ error: 'Brand, model, and service name are required.' });
+    }
+
+    const normalizedPriceType = ALLOWED_PRICE_TYPES.has(String(priceType)) ? String(priceType) : 'FIXED';
+    const normalizedStatus = ALLOWED_STATUSES.has(String(status)) ? String(status) : 'ACTIVE';
+    const numericPrice = price !== undefined && price !== null && String(price).trim() !== '' ? Number(price) : 0;
+    if (Number.isNaN(numericPrice) || numericPrice < 0) {
+      return res.status(400).json({ error: 'Price must be a non-negative number.' });
+    }
+    if ((normalizedPriceType === 'FIXED' || normalizedPriceType === 'STARTING_FROM') && (price === undefined || price === null || String(price).trim() === '')) {
+      return res.status(400).json({ error: 'Price is required for Fixed and Starting From pricing types.' });
+    }
+    if (originalPrice !== undefined && originalPrice !== null && String(originalPrice).trim() !== '' && (Number.isNaN(Number(originalPrice)) || Number(originalPrice) < 0)) {
+      return res.status(400).json({ error: 'Original price must be a non-negative number.' });
+    }
+    if (rating !== undefined && rating !== null && String(rating).trim() !== '' && (Number.isNaN(Number(rating)) || Number(rating) < 1 || Number(rating) > 5)) {
+      return res.status(400).json({ error: 'Rating must be between 1 and 5.' });
     }
 
     const serializedNotes = serializeServiceNotes(notes, {
@@ -796,42 +1191,51 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'
       icon,
     });
 
+    const nowIso = new Date().toISOString();
     const newPrice: any = {
       id: uuidv4(),
-      brand: brand.trim(),
-      model: model.trim(),
-      variant: variant ? variant.trim() : 'Standard',
-      category: category ? category.trim() : 'General',
-      problem: problem ? problem.trim() : serviceName.trim(),
-      serviceName: serviceName.trim(),
-      description: description ? description.trim() : null,
-      price: parseFloat(price) || 0,
-      priceType,
-      status,
+      brand: String(brand).trim(),
+      model: String(model).trim(),
+      variant: variant && String(variant).trim() ? String(variant).trim() : 'Standard',
+      category: category && String(category).trim() ? String(category).trim() : 'General',
+      problem: problem && String(problem).trim() ? String(problem).trim() : String(serviceName).trim(),
+      serviceName: String(serviceName).trim(),
+      description: description && String(description).trim() ? String(description).trim() : null,
+      price: numericPrice,
+      priceType: normalizedPriceType,
+      status: normalizedStatus,
       notes: serializedNotes,
-      estimatedTime: estimatedTime || '1-2 Hours',
+      estimatedTime: estimatedTime && String(estimatedTime).trim() ? String(estimatedTime).trim() : '1-2 Hours',
       createdBy: req.user?.id || null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
 
-    let finalItem = newPrice;
-    try {
-      const { data: created, error } = await supabaseAdmin.from('RepairPrice').insert([newPrice]).select('*').single();
-      if (!error && created) {
-        finalItem = created;
-      }
-    } catch (_) {}
+    const { data: created, error } = await supabaseAdmin.from('RepairPrice').insert([newPrice]).select('*').single();
+    if (error || !created) {
+      console.error('[CREATE REPAIR PRICE DB ERROR]', error);
+      return res.status(500).json({ error: error?.message || 'Failed to save repair price to database.' });
+    }
 
-    inMemoryPricesOverlay.set(finalItem.id, finalItem);
-    deletedPriceIds.delete(finalItem.id);
+    inMemoryPricesOverlay.set(created.id, created);
+    deletedPriceIds.delete(created.id);
 
-    const parsedCreated = parseServiceItem(finalItem, false);
-    await broadcastServerChange('RepairPrice', 'CREATE', finalItem.id, parsedCreated);
+    const parsedCreated = parseServiceItem(created, false);
+
+    await logAuditFromRequest(req, {
+      action: 'CREATE',
+      resource: 'RepairPrice',
+      resourceId: created.id,
+      status: 'SUCCESS',
+      details: { brand: created.brand, model: created.model, category: created.category, serviceName: created.serviceName, price: created.price },
+    });
+
+    await broadcastServerChange('RepairPrice', 'CREATE', created.id, parsedCreated);
     notifyRepairPricesChanged();
 
     return res.status(201).json(parsedCreated);
   } catch (err: any) {
+    console.error('[CREATE REPAIR PRICE ERROR]', err);
     return res.status(500).json({ error: 'Failed to save repair price.' });
   }
 });
@@ -840,82 +1244,132 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'
 const handleUpdatePrice = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const body = { ...req.body };
-    delete body.id;
+    const raw = req.body || {};
 
-    // Check if metadata fields are passed
-    const hasMeta = (
-      body.originalPrice !== undefined ||
-      body.rating !== undefined ||
-      body.ratingCount !== undefined ||
-      body.deviceType !== undefined ||
-      body.icon !== undefined
-    );
+    const updatePayload: Record<string, any> = {};
+    if (raw.brand !== undefined) {
+      const b = String(raw.brand).trim();
+      if (!b) return res.status(400).json({ error: 'Brand cannot be empty.' });
+      updatePayload.brand = b;
+    }
+    if (raw.model !== undefined) {
+      const m = String(raw.model).trim();
+      if (!m) return res.status(400).json({ error: 'Model cannot be empty.' });
+      updatePayload.model = m;
+    }
+    if (raw.variant !== undefined) {
+      updatePayload.variant = raw.variant && String(raw.variant).trim() ? String(raw.variant).trim() : null;
+    }
+    if (raw.category !== undefined) {
+      const c = String(raw.category).trim();
+      if (!c) return res.status(400).json({ error: 'Category cannot be empty.' });
+      updatePayload.category = c;
+    }
+    if (raw.serviceName !== undefined) {
+      const s = String(raw.serviceName).trim();
+      if (!s) return res.status(400).json({ error: 'Service name cannot be empty.' });
+      updatePayload.serviceName = s;
+    }
+    if (raw.problem !== undefined) {
+      const p = String(raw.problem).trim();
+      if (p) updatePayload.problem = p;
+    }
+    if (raw.description !== undefined) {
+      updatePayload.description = raw.description && String(raw.description).trim() ? String(raw.description).trim() : null;
+    }
+    if (raw.estimatedTime !== undefined) {
+      updatePayload.estimatedTime = raw.estimatedTime && String(raw.estimatedTime).trim() ? String(raw.estimatedTime).trim() : null;
+    }
+    if (raw.priceType !== undefined) {
+      if (!ALLOWED_PRICE_TYPES.has(String(raw.priceType))) {
+        return res.status(400).json({ error: 'Invalid price type.' });
+      }
+      updatePayload.priceType = String(raw.priceType);
+    }
+    if (raw.status !== undefined) {
+      if (!ALLOWED_STATUSES.has(String(raw.status))) {
+        return res.status(400).json({ error: 'Invalid service status.' });
+      }
+      updatePayload.status = String(raw.status);
+    }
+    if (raw.price !== undefined) {
+      const num = Number(raw.price);
+      if (Number.isNaN(num) || num < 0) {
+        return res.status(400).json({ error: 'Price must be a non-negative number.' });
+      }
+      updatePayload.price = num;
+    }
+    if (raw.originalPrice !== undefined && raw.originalPrice !== null && String(raw.originalPrice).trim() !== '' && (Number.isNaN(Number(raw.originalPrice)) || Number(raw.originalPrice) < 0)) {
+      return res.status(400).json({ error: 'Original price must be a non-negative number.' });
+    }
+    if (raw.rating !== undefined && raw.rating !== null && String(raw.rating).trim() !== '' && (Number.isNaN(Number(raw.rating)) || Number(raw.rating) < 1 || Number(raw.rating) > 5)) {
+      return res.status(400).json({ error: 'Rating must be between 1 and 5.' });
+    }
 
-    let notesToSave = body.notes;
-    if (hasMeta) {
-      // If notes wasn't sent, fetch current notes
-      if (notesToSave === undefined) {
+    const hasMeta =
+      raw.originalPrice !== undefined ||
+      raw.rating !== undefined ||
+      raw.ratingCount !== undefined ||
+      raw.deviceType !== undefined ||
+      raw.icon !== undefined;
+
+    if (hasMeta || raw.notes !== undefined) {
+      let baseNotes = raw.notes;
+      if (baseNotes === undefined) {
         const existingMem = inMemoryPricesOverlay.get(id);
-        if (existingMem?.notes) {
-          notesToSave = existingMem.notes;
+        if (existingMem?.notes !== undefined) {
+          baseNotes = existingMem.notes;
         } else {
-          try {
-            const { data: current } = await supabaseAdmin.from('RepairPrice').select('notes').eq('id', id).single();
-            notesToSave = current?.notes || '';
-          } catch (_) {}
+          const { data: current } = await supabaseAdmin.from('RepairPrice').select('notes').eq('id', id).maybeSingle();
+          baseNotes = current?.notes || '';
         }
       }
-      notesToSave = serializeServiceNotes(notesToSave, {
-        originalPrice: body.originalPrice,
-        rating: body.rating,
-        ratingCount: body.ratingCount,
-        deviceType: body.deviceType,
-        icon: body.icon,
+      updatePayload.notes = serializeServiceNotes(baseNotes, {
+        originalPrice: raw.originalPrice,
+        rating: raw.rating,
+        ratingCount: raw.ratingCount,
+        deviceType: raw.deviceType,
+        icon: raw.icon,
       });
-      body.notes = notesToSave;
     }
 
-    // Strip unmapped fields before sending to Supabase
-    delete body.originalPrice;
-    delete body.rating;
-    delete body.ratingCount;
-    delete body.deviceType;
-    delete body.icon;
+    updatePayload.updatedAt = new Date().toISOString();
+    updatePayload.updatedBy = req.user?.id || null;
 
-    if (body.price !== undefined) {
-      body.price = parseFloat(body.price) || 0;
+    const { data: updated, error } = await supabaseAdmin
+      .from('RepairPrice')
+      .update(updatePayload)
+      .eq('id', id)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      console.error('[UPDATE REPAIR PRICE DB ERROR]', error);
+      return res.status(500).json({ error: error.message || 'Failed to update price item.' });
+    }
+    if (!updated) {
+      return res.status(404).json({ error: 'Repair price item not found.' });
     }
 
-    body.updatedAt = new Date().toISOString();
-    body.updatedBy = req.user?.id || null;
+    inMemoryPricesOverlay.set(id, updated);
+    deletedPriceIds.delete(id);
 
-    let finalItem: any = null;
-    try {
-      const { data: updated, error } = await supabaseAdmin
-        .from('RepairPrice')
-        .update(body)
-        .eq('id', id)
-        .select('*')
-        .single();
-      if (!error && updated) {
-        finalItem = updated;
-      }
-    } catch (_) {}
+    const parsedUpdated = parseServiceItem(updated, false);
 
-    if (!finalItem) {
-      const existing = inMemoryPricesOverlay.get(id) || {};
-      finalItem = { ...existing, ...body, id };
-    }
+    await logAuditFromRequest(req, {
+      action: 'UPDATE',
+      resource: 'RepairPrice',
+      resourceId: id,
+      status: 'SUCCESS',
+      details: { brand: updated.brand, model: updated.model, serviceName: updated.serviceName, price: updated.price, status: updated.status },
+    });
 
-    inMemoryPricesOverlay.set(id, finalItem);
-
-    const parsedUpdated = parseServiceItem(finalItem, false);
     await broadcastServerChange('RepairPrice', 'UPDATE', id, parsedUpdated);
     notifyRepairPricesChanged();
 
     return res.json(parsedUpdated);
   } catch (err: any) {
+    console.error('[UPDATE REPAIR PRICE ERROR]', err);
     return res.status(500).json({ error: 'Failed to update price item.' });
   }
 };
@@ -927,38 +1381,56 @@ router.patch('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTION
 router.patch('/:id/toggle-status', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    let existingStatus = inMemoryPricesOverlay.get(id)?.status;
-    if (!existingStatus) {
-      const { data: existing } = await supabaseAdmin.from('RepairPrice').select('status').eq('id', id).single();
-      existingStatus = existing?.status;
+    const { data: existing, error: fetchErr } = await supabaseAdmin
+      .from('RepairPrice')
+      .select('id, status')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (fetchErr) {
+      console.error('[TOGGLE REPAIR PRICE FETCH ERROR]', fetchErr);
+      return res.status(500).json({ error: 'Failed to look up service status.' });
     }
-    if (!existingStatus) return res.status(404).json({ error: 'Price item not found.' });
+
+    const existingStatus = existing?.status || inMemoryPricesOverlay.get(id)?.status;
+    if (!existing || !existingStatus || deletedPriceIds.has(id)) {
+      return res.status(404).json({ error: 'Price item not found.' });
+    }
 
     const newStatus = existingStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-    let finalItem: any = null;
-    try {
-      const { data: updated, error } = await supabaseAdmin
-        .from('RepairPrice')
-        .update({ status: newStatus, updatedAt: new Date().toISOString(), updatedBy: req.user?.id || null })
-        .eq('id', id)
-        .select('*')
-        .single();
-      if (!error && updated) finalItem = updated;
-    } catch (_) {}
+    const { data: updated, error: updateErr } = await supabaseAdmin
+      .from('RepairPrice')
+      .update({ status: newStatus, updatedAt: new Date().toISOString(), updatedBy: req.user?.id || null })
+      .eq('id', id)
+      .select('*')
+      .maybeSingle();
 
-    if (!finalItem) {
-      const mem = inMemoryPricesOverlay.get(id) || {};
-      finalItem = { ...mem, status: newStatus, id };
+    if (updateErr) {
+      console.error('[TOGGLE REPAIR PRICE UPDATE ERROR]', updateErr);
+      return res.status(500).json({ error: updateErr.message || 'Failed to toggle status.' });
+    }
+    if (!updated) {
+      return res.status(404).json({ error: 'Price item not found.' });
     }
 
-    inMemoryPricesOverlay.set(id, finalItem);
+    inMemoryPricesOverlay.set(id, updated);
 
-    const parsedUpdated = parseServiceItem(finalItem, false);
+    const parsedUpdated = parseServiceItem(updated, false);
+
+    await logAuditFromRequest(req, {
+      action: 'TOGGLE_STATUS',
+      resource: 'RepairPrice',
+      resourceId: id,
+      status: 'SUCCESS',
+      details: { previousStatus: existingStatus, newStatus },
+    });
+
     await broadcastServerChange('RepairPrice', 'UPDATE', id, parsedUpdated);
     notifyRepairPricesChanged();
 
     return res.json(parsedUpdated);
   } catch (err: any) {
+    console.error('[TOGGLE REPAIR PRICE ERROR]', err);
     return res.status(500).json({ error: 'Failed to toggle status.' });
   }
 });
@@ -967,18 +1439,38 @@ router.patch('/:id/toggle-status', authenticate, authorize(['SUPER_ADMIN', 'ADMI
 router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+    const { data: deleted, error } = await supabaseAdmin
+      .from('RepairPrice')
+      .delete()
+      .eq('id', id)
+      .select('id');
+
+    if (error) {
+      console.error('[DELETE REPAIR PRICE DB ERROR]', error);
+      return res.status(500).json({ error: error.message || 'Failed to delete repair price from database.' });
+    }
+
+    const existedInOverlay = inMemoryPricesOverlay.has(id);
+    if ((!deleted || deleted.length === 0) && !existedInOverlay) {
+      return res.status(404).json({ error: 'Repair price item not found.' });
+    }
+
     inMemoryPricesOverlay.delete(id);
     deletedPriceIds.add(id);
 
-    try {
-      await supabaseAdmin.from('RepairPrice').delete().eq('id', id);
-    } catch (_) {}
+    await logAuditFromRequest(req, {
+      action: 'DELETE',
+      resource: 'RepairPrice',
+      resourceId: id,
+      status: 'SUCCESS',
+    });
 
     await broadcastServerChange('RepairPrice', 'DELETE', id);
     notifyRepairPricesChanged();
 
     return res.json({ success: true, message: 'Repair price deleted.' });
   } catch (err: any) {
+    console.error('[DELETE REPAIR PRICE ERROR]', err);
     return res.status(500).json({ error: 'Failed to delete price record.' });
   }
 });
@@ -986,25 +1478,55 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIO
 // 6. POST /api/repair-prices/bulk-delete
 router.post('/bulk-delete', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
-    const { ids } = req.body;
-    if (!ids || !Array.isArray(ids)) return res.status(400).json({ error: 'No IDs specified.' });
+    const rawIds = req.body?.ids;
+    if (!Array.isArray(rawIds) || rawIds.length === 0) {
+      return res.status(400).json({ error: 'At least one service ID must be specified.' });
+    }
+    const ids = Array.from(new Set(rawIds.map((id: unknown) => String(id).trim()).filter(Boolean)));
+    if (ids.length === 0) {
+      return res.status(400).json({ error: 'No valid service IDs specified.' });
+    }
 
-    ids.forEach((id: string) => {
+    let dbDeletedCount = 0;
+    for (let i = 0; i < ids.length; i += 200) {
+      const chunk = ids.slice(i, i + 200);
+      const { data: deletedRows, error } = await supabaseAdmin
+        .from('RepairPrice')
+        .delete()
+        .in('id', chunk)
+        .select('id');
+
+      if (error) {
+        console.error('[BULK DELETE REPAIR PRICES DB ERROR]', error);
+        return res.status(500).json({ error: error.message || 'Failed to bulk delete repair prices.' });
+      }
+      dbDeletedCount += deletedRows?.length || 0;
+    }
+
+    ids.forEach((id) => {
       inMemoryPricesOverlay.delete(id);
       deletedPriceIds.add(id);
     });
 
-    try {
-      await supabaseAdmin.from('RepairPrice').delete().in('id', ids);
-    } catch (_) {}
+    await logAuditFromRequest(req, {
+      action: 'BULK_DELETE',
+      resource: 'RepairPrice',
+      status: 'SUCCESS',
+      details: { requestedCount: ids.length, deletedCount: dbDeletedCount || ids.length },
+    });
 
     for (const id of ids) {
       await broadcastServerChange('RepairPrice', 'DELETE', id);
     }
     notifyRepairPricesChanged();
 
-    return res.json({ success: true, message: `Deleted ${ids.length} price items.` });
+    return res.json({
+      success: true,
+      deletedCount: dbDeletedCount || ids.length,
+      message: `Deleted ${dbDeletedCount || ids.length} price items.`,
+    });
   } catch (err: any) {
+    console.error('[BULK DELETE REPAIR PRICES ERROR]', err);
     return res.status(500).json({ error: 'Failed to process bulk delete.' });
   }
 });

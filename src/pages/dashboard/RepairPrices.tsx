@@ -68,8 +68,11 @@ import { toast } from 'sonner';
 import { useAuthStore } from '@/store/authStore';
 import { Link } from 'react-router-dom';
 import { useRealtimeSync } from '@/services/realtime';
-import { syncEntityToSupabase as syncEntityToRtdb, deleteEntityFromSupabase as deleteEntityFromRtdb, syncEntityToSupabase, deleteEntityFromSupabase } from '@/lib/supabase';
+import { syncEntityToSupabase as syncEntityToRtdb, deleteEntityFromSupabase as deleteEntityFromRtdb } from '@/lib/supabase';
+import { api } from '@/services/api';
+import { useServiceCache } from '@/store/serviceCache';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
+import { RepairPricesDashboardSkeleton } from '@/components/common/SkeletonLoaders';
 import RepairPricesImportModal from '@/components/repair-prices/RepairPricesImportModal';
 import RepairPricesExportModal from '@/components/repair-prices/RepairPricesExportModal';
 import { Pagination } from '@/components/common/Pagination';
@@ -86,6 +89,11 @@ export interface RepairPriceRecord {
   serviceName: string;
   description?: string | null;
   price: number;
+  originalPrice?: number | null;
+  rating?: number | null;
+  ratingCount?: number | null;
+  deviceType?: string | null;
+  icon?: string | null;
   priceType: 'FIXED' | 'STARTING_FROM' | 'ON_INSPECTION' | 'CONTACT_FOR_PRICE';
   status: 'ACTIVE' | 'INACTIVE';
   notes?: string | null;
@@ -103,12 +111,13 @@ export interface CustomFolderItem {
   brand: string;
   model?: string | null;
   category?: string | null;
-  path: string;
+  path?: string;
   createdAt?: string;
   createdBy?: string | null;
 }
 
-const DEFAULT_POPULAR_BRANDS = [
+// Autocomplete hints only — never injected into live folder listings
+const BRAND_AUTOCOMPLETE_HINTS = [
   'Apple',
   'Samsung',
   'Xiaomi',
@@ -142,49 +151,52 @@ const DEFAULT_POPULAR_CATEGORIES = [
   'Other'
 ];
 
-// Helper to resolve dynamic category icons & theme styles
+const DEVICE_TYPE_OPTIONS = ['Smartphone', 'Tablet', 'iPad', 'Laptop', 'Smart TV'] as const;
+type DeviceTypeOption = (typeof DEVICE_TYPE_OPTIONS)[number];
+
+// Helper to resolve dynamic category icons & theme styles with Dark/Light contrast
 function getCategoryVisuals(categoryName: string) {
   const norm = (categoryName || '').toLowerCase();
   if (norm.includes('display') || norm.includes('screen') || norm.includes('oled') || norm.includes('amoled') || norm.includes('lcd')) {
-    return { icon: Smartphone, bgClass: 'bg-sky-50', textClass: 'text-sky-700', borderClass: 'border-sky-200' };
+    return { icon: Smartphone, bgClass: 'bg-sky-50 dark:bg-sky-950/60', textClass: 'text-sky-700 dark:text-sky-300', borderClass: 'border-sky-200 dark:border-sky-800/70' };
   }
   if (norm.includes('front glass') || norm.includes('glass') || norm.includes('oca')) {
-    return { icon: Smartphone, bgClass: 'bg-teal-50', textClass: 'text-teal-700', borderClass: 'border-teal-200' };
+    return { icon: Smartphone, bgClass: 'bg-teal-50 dark:bg-teal-950/60', textClass: 'text-teal-700 dark:text-teal-300', borderClass: 'border-teal-200 dark:border-teal-800/70' };
   }
   if (norm.includes('battery') || norm.includes('drain') || norm.includes('power')) {
-    return { icon: Battery, bgClass: 'bg-emerald-50', textClass: 'text-emerald-700', borderClass: 'border-emerald-200' };
+    return { icon: Battery, bgClass: 'bg-emerald-50 dark:bg-emerald-950/60', textClass: 'text-emerald-700 dark:text-emerald-300', borderClass: 'border-emerald-200 dark:border-emerald-800/70' };
   }
   if (norm.includes('charging') || norm.includes('port') || norm.includes('pin') || norm.includes('type-c')) {
-    return { icon: Zap, bgClass: 'bg-indigo-50', textClass: 'text-indigo-700', borderClass: 'border-indigo-200' };
+    return { icon: Zap, bgClass: 'bg-indigo-50 dark:bg-indigo-950/60', textClass: 'text-indigo-700 dark:text-indigo-300', borderClass: 'border-indigo-200 dark:border-indigo-800/70' };
   }
   if (norm.includes('camera') || norm.includes('lens')) {
-    return { icon: Camera, bgClass: 'bg-purple-50', textClass: 'text-purple-700', borderClass: 'border-purple-200' };
+    return { icon: Camera, bgClass: 'bg-purple-50 dark:bg-purple-950/60', textClass: 'text-purple-700 dark:text-purple-300', borderClass: 'border-purple-200 dark:border-purple-800/70' };
   }
   if (norm.includes('speaker') || norm.includes('audio') || norm.includes('sound')) {
-    return { icon: Volume2, bgClass: 'bg-rose-50', textClass: 'text-rose-700', borderClass: 'border-rose-200' };
+    return { icon: Volume2, bgClass: 'bg-rose-50 dark:bg-rose-950/60', textClass: 'text-rose-700 dark:text-rose-300', borderClass: 'border-rose-200 dark:border-rose-800/70' };
   }
   if (norm.includes('micro') || norm.includes('mic') || norm.includes('voice')) {
-    return { icon: Mic, bgClass: 'bg-cyan-50', textClass: 'text-cyan-700', borderClass: 'border-cyan-200' };
+    return { icon: Mic, bgClass: 'bg-cyan-50 dark:bg-cyan-950/60', textClass: 'text-cyan-700 dark:text-cyan-300', borderClass: 'border-cyan-200 dark:border-cyan-800/70' };
   }
   if (norm.includes('motherboard') || norm.includes('ic') || norm.includes('cpu') || norm.includes('short')) {
-    return { icon: Cpu, bgClass: 'bg-violet-50', textClass: 'text-violet-700', borderClass: 'border-violet-200' };
+    return { icon: Cpu, bgClass: 'bg-violet-50 dark:bg-violet-950/60', textClass: 'text-violet-700 dark:text-violet-300', borderClass: 'border-violet-200 dark:border-violet-800/70' };
   }
   if (norm.includes('lining') || norm.includes('laser')) {
-    return { icon: ScanLine, bgClass: 'bg-orange-50', textClass: 'text-orange-700', borderClass: 'border-orange-200' };
+    return { icon: ScanLine, bgClass: 'bg-orange-50 dark:bg-orange-950/60', textClass: 'text-orange-700 dark:text-orange-300', borderClass: 'border-orange-200 dark:border-orange-800/70' };
   }
   if (norm.includes('flex')) {
-    return { icon: Cable, bgClass: 'bg-amber-50', textClass: 'text-amber-700', borderClass: 'border-amber-200' };
+    return { icon: Cable, bgClass: 'bg-amber-50 dark:bg-amber-950/60', textClass: 'text-amber-700 dark:text-amber-300', borderClass: 'border-amber-200 dark:border-amber-800/70' };
   }
   if (norm.includes('green') || norm.includes('white screen') || norm.includes('wsod')) {
-    return { icon: Tv, bgClass: 'bg-emerald-50', textClass: 'text-emerald-700', borderClass: 'border-emerald-200' };
+    return { icon: Tv, bgClass: 'bg-emerald-50 dark:bg-emerald-950/60', textClass: 'text-emerald-700 dark:text-emerald-300', borderClass: 'border-emerald-200 dark:border-emerald-800/70' };
   }
   if (norm.includes('water') || norm.includes('liquid')) {
-    return { icon: Droplets, bgClass: 'bg-blue-50', textClass: 'text-blue-700', borderClass: 'border-blue-200' };
+    return { icon: Droplets, bgClass: 'bg-blue-50 dark:bg-blue-950/60', textClass: 'text-blue-700 dark:text-blue-300', borderClass: 'border-blue-200 dark:border-blue-800/70' };
   }
   if (norm.includes('back') || norm.includes('panel') || norm.includes('housing')) {
-    return { icon: Layers, bgClass: 'bg-slate-100', textClass: 'text-slate-700', borderClass: 'border-slate-200' };
+    return { icon: Layers, bgClass: 'bg-slate-100 dark:bg-slate-800', textClass: 'text-slate-700 dark:text-slate-300', borderClass: 'border-slate-200 dark:border-slate-700' };
   }
-  return { icon: Folder, bgClass: 'bg-amber-50', textClass: 'text-amber-700', borderClass: 'border-amber-200' };
+  return { icon: Folder, bgClass: 'bg-amber-50 dark:bg-amber-950/60', textClass: 'text-amber-700 dark:text-amber-300', borderClass: 'border-amber-200 dark:border-amber-800/70' };
 }
 
 export default function RepairPrices() {
@@ -196,6 +208,8 @@ export default function RepairPrices() {
   const [records, setRecords] = useState<RepairPriceRecord[]>([]);
   const [customFolders, setCustomFolders] = useState<CustomFolderItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Hierarchy Navigation: currentPath array e.g. [] (root), ['Samsung'], ['Samsung', 'Galaxy S23 Ultra'], ['Samsung', 'Galaxy S23 Ultra', 'Display']
   const [currentPath, setCurrentPath] = useState<string[]>([]);
@@ -257,7 +271,7 @@ export default function RepairPrices() {
     originalPrice: '',
     rating: '',
     ratingCount: '',
-    deviceType: 'Smartphone' as 'Smartphone' | 'Tablet' | 'iPad',
+    deviceType: 'Smartphone' as DeviceTypeOption,
     icon: '',
     priceType: 'FIXED' as RepairPriceRecord['priceType'],
     status: 'ACTIVE' as RepairPriceRecord['status'],
@@ -269,32 +283,41 @@ export default function RepairPrices() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const serviceInputRef = useRef<HTMLInputElement>(null);
 
+  const invalidateRepairCaches = () => {
+    api.invalidate('/repair-prices');
+    useServiceCache.getState().invalidate();
+  };
+
   // Fetch all repair prices & custom folders
-  const fetchData = async () => {
+  const fetchData = async (options?: { silent?: boolean }) => {
     if (!token) return;
+    const isInitialLoad = Boolean(!options?.silent && records.length === 0 && customFolders.length === 0);
     try {
-      setLoading(true);
-      const [pricesRes, foldersRes] = await Promise.all([
-        fetch('/api/repair-prices', { headers: { 'Authorization': `Bearer ${token}` } }),
-        fetch('/api/repair-prices/folders', { headers: { 'Authorization': `Bearer ${token}` } })
+      if (isInitialLoad) {
+        setLoading(true);
+      } else {
+        setIsRefreshing(true);
+      }
+      setLoadError(null);
+
+      const [pricesData, foldersData] = await Promise.all([
+        api.get<RepairPriceRecord[]>('/repair-prices', { forceFresh: true }),
+        api.get<CustomFolderItem[]>('/repair-prices/folders', { forceFresh: true }),
       ]);
 
-      if (pricesRes.status === 403 || foldersRes.status === 403) {
-        throw new Error('403 Forbidden: Only authorized administrators can manage repair services.');
-      }
-
-      if (pricesRes.ok) {
-        const pricesData = await pricesRes.json();
-        setRecords(Array.isArray(pricesData) ? pricesData : []);
-      }
-      if (foldersRes.ok) {
-        const foldersData = await foldersRes.json();
-        setCustomFolders(Array.isArray(foldersData) ? foldersData : []);
-      }
+      setRecords(Array.isArray(pricesData) ? pricesData : []);
+      setCustomFolders(Array.isArray(foldersData) ? foldersData : []);
     } catch (err: any) {
-      toast.error(err.message || 'Error loading services catalog');
+      const msg = err?.code === 403
+        ? '403 Forbidden: Only authorized administrators can manage repair services.'
+        : (err?.message || 'Error loading services catalog');
+      setLoadError(msg);
+      if (!options?.silent) {
+        toast.error(msg);
+      }
     } finally {
       setLoading(false);
+      setIsRefreshing(false);
     }
   };
 
@@ -304,10 +327,10 @@ export default function RepairPrices() {
     }
   }, [token, isAdmin]);
 
-  // Real-time synchronization
-  useRealtimeSync(['repairPrice', 'sync'], () => {
+  // Real-time synchronization (silent background refresh — never wipes active UI)
+  useRealtimeSync(['repairPrice'], () => {
     if (token && isAdmin) {
-      fetchData();
+      fetchData({ silent: true });
     }
   });
 
@@ -323,16 +346,32 @@ export default function RepairPrices() {
   const currentCategory = currentPath[2] || '';
   const currentLevelDepth = currentPath.length; // 0 = Root (Brands), 1 = Brand (Models), 2 = Model (Categories), 3+ = Category (Services/Subfolders)
 
-  // Compute all available brands across records + custom folders
+  // Compute all live brands across records + custom folders (no phantom defaults)
   const allBrands = useMemo(() => {
     const safeRecords = Array.isArray(records) ? records : [];
     const safeCustomFolders = Array.isArray(customFolders) ? customFolders : [];
-    const brandSet = new Set<string>();
-    safeRecords.forEach(r => { if (r && r.brand) brandSet.add(r.brand); });
-    safeCustomFolders.forEach(f => { if (f && f.brand) brandSet.add(f.brand); });
-    DEFAULT_POPULAR_BRANDS.forEach(b => brandSet.add(b));
-    return Array.from(brandSet).sort();
+    const brandMap = new Map<string, string>();
+    safeRecords.forEach(r => {
+      const b = r?.brand?.trim();
+      if (b && !brandMap.has(b.toLowerCase())) brandMap.set(b.toLowerCase(), b);
+    });
+    safeCustomFolders.forEach(f => {
+      const b = f?.brand?.trim();
+      if (b && !brandMap.has(b.toLowerCase())) brandMap.set(b.toLowerCase(), b);
+    });
+    return Array.from(brandMap.values()).sort((a, b) => a.localeCompare(b));
   }, [records, customFolders]);
+
+  const brandAutocompleteOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    [...allBrands, ...BRAND_AUTOCOMPLETE_HINTS].forEach((b) => {
+      const clean = b.trim();
+      if (clean && !map.has(clean.toLowerCase())) {
+        map.set(clean.toLowerCase(), clean);
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [allBrands]);
 
   // Compute folders at the CURRENT level
   const currentLevelFolders = useMemo(() => {
@@ -650,6 +689,11 @@ export default function RepairPrices() {
       return;
     }
 
+    if (currentLevelFolders.some((f) => f.name.toLowerCase() === trimmed.toLowerCase())) {
+      toast.error(`Folder "${trimmed}" already exists here.`);
+      return;
+    }
+
     try {
       setIsSubmittingFolder(true);
       const level = currentLevelDepth === 0 ? 'brand' : currentLevelDepth === 1 ? 'model' : 'category';
@@ -661,25 +705,13 @@ export default function RepairPrices() {
         category: currentLevelDepth === 2 ? trimmed : (currentCategory || null)
       };
 
-      const res = await fetch('/api/repair-prices/folders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || 'Failed to create folder');
-      }
-
-      const created = await res.json();
+      const created = await api.post<CustomFolderItem>('/repair-prices/folders', payload);
       setCustomFolders(prev => [...prev, created]);
-      toast.success(`✓ Folder "${trimmed}" created successfully.`);
+      invalidateRepairCaches();
+      toast.success(`Folder "${trimmed}" created successfully.`);
       setIsFolderModalOpen(false);
       setNewFolderName('');
+      await fetchData({ silent: true });
     } catch (err: any) {
       toast.error(err.message || 'Error creating folder');
     } finally {
@@ -697,36 +729,39 @@ export default function RepairPrices() {
   // Submit Rename Folder
   const handleRenameFolder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!folderToRename || !renameValue.trim() || renameValue.trim() === folderToRename.oldName) {
+    const trimmedNew = renameValue.trim();
+    if (!folderToRename || !trimmedNew || trimmedNew === folderToRename.oldName) {
       setIsRenameModalOpen(false);
       return;
     }
 
     try {
       setIsRenaming(true);
-      const res = await fetch('/api/repair-prices/rename-folder', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          level: folderToRename.level,
-          oldValue: folderToRename.oldName,
-          newValue: renameValue.trim(),
-          brand: currentBrand || undefined,
-          model: currentModel || undefined
-        })
+      await api.post('/repair-prices/rename-folder', {
+        level: folderToRename.level,
+        oldValue: folderToRename.oldName,
+        newValue: trimmedNew,
+        brand: currentBrand || undefined,
+        model: currentModel || undefined
       });
 
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Failed to rename folder');
-      }
+      // Keep breadcrumb path consistent if active folder was affected
+      setCurrentPath((prev) => {
+        const next = [...prev];
+        if (folderToRename.level === 'brand' && next[0]?.toLowerCase() === folderToRename.oldName.toLowerCase()) {
+          next[0] = trimmedNew;
+        } else if (folderToRename.level === 'model' && next[1]?.toLowerCase() === folderToRename.oldName.toLowerCase()) {
+          next[1] = trimmedNew;
+        } else if (folderToRename.level === 'category' && next[2]?.toLowerCase() === folderToRename.oldName.toLowerCase()) {
+          next[2] = trimmedNew;
+        }
+        return next;
+      });
 
-      toast.success(`✓ Renamed to "${renameValue.trim()}".`);
+      invalidateRepairCaches();
+      toast.success(`Renamed to "${trimmedNew}".`);
       setIsRenameModalOpen(false);
-      fetchData();
+      await fetchData({ silent: true });
     } catch (err: any) {
       toast.error(err.message || 'Rename failed');
     } finally {
@@ -738,10 +773,18 @@ export default function RepairPrices() {
   const openCreateServiceModal = () => {
     setEditingService(null);
     setServiceFormErrors({});
-    const initialBrand = currentBrand || 'Samsung';
+    const initialBrand = currentBrand || allBrands[0] || 'Samsung';
     const initialModel = currentModel || '';
     const initialText = `${initialBrand} ${initialModel}`.toLowerCase();
-    const initialDeviceType = initialText.includes('ipad') ? 'iPad' : initialText.includes('tab') ? 'Tablet' : 'Smartphone';
+    const initialDeviceType: DeviceTypeOption = initialText.includes('macbook') || initialText.includes('laptop')
+      ? 'Laptop'
+      : initialText.includes('smart tv') || initialText.includes('tv')
+      ? 'Smart TV'
+      : initialText.includes('ipad')
+      ? 'iPad'
+      : initialText.includes('tab')
+      ? 'Tablet'
+      : 'Smartphone';
 
     setServiceFormData({
       brand: initialBrand,
@@ -768,6 +811,8 @@ export default function RepairPrices() {
   const openEditServiceModal = (item: RepairPriceRecord) => {
     setEditingService(item);
     setServiceFormErrors({});
+    const rawDev = (item.deviceType || 'Smartphone') as string;
+    const validDev = (DEVICE_TYPE_OPTIONS as readonly string[]).includes(rawDev) ? (rawDev as DeviceTypeOption) : 'Smartphone';
     setServiceFormData({
       brand: item.brand,
       model: item.model,
@@ -776,11 +821,11 @@ export default function RepairPrices() {
       serviceName: item.serviceName || item.problem,
       description: item.description || item.notes || '',
       price: (item.price > 0 || (item.priceType !== 'ON_INSPECTION' && item.priceType !== 'CONTACT_FOR_PRICE')) ? item.price.toString() : '',
-      originalPrice: (item as any).originalPrice ? String((item as any).originalPrice) : '',
-      rating: (item as any).rating ? String((item as any).rating) : '',
-      ratingCount: (item as any).ratingCount ? String((item as any).ratingCount) : '',
-      deviceType: (item as any).deviceType || 'Smartphone',
-      icon: (item as any).icon || '',
+      originalPrice: item.originalPrice ? String(item.originalPrice) : '',
+      rating: item.rating ? String(item.rating) : '',
+      ratingCount: item.ratingCount ? String(item.ratingCount) : '',
+      deviceType: validDev,
+      icon: item.icon || '',
       priceType: item.priceType || 'FIXED',
       status: item.status || 'ACTIVE',
       estimatedTime: item.estimatedTime || '1-2 Hours',
@@ -804,8 +849,27 @@ export default function RepairPrices() {
       } else {
         const num = parseFloat(serviceFormData.price);
         if (isNaN(num) || num < 0) {
-          errors.price = 'Please enter a positive numeric price.';
+          errors.price = 'Please enter a non-negative numeric price.';
         }
+      }
+    }
+
+    if (serviceFormData.originalPrice.trim()) {
+      const orig = parseFloat(serviceFormData.originalPrice);
+      if (isNaN(orig) || orig < 0) {
+        errors.originalPrice = 'Original price cannot be negative.';
+      }
+    }
+    if (serviceFormData.rating.trim()) {
+      const r = parseFloat(serviceFormData.rating);
+      if (isNaN(r) || r < 1 || r > 5) {
+        errors.rating = 'Rating must be between 1 and 5.';
+      }
+    }
+    if (serviceFormData.ratingCount.trim()) {
+      const rc = parseInt(serviceFormData.ratingCount, 10);
+      if (isNaN(rc) || rc < 0) {
+        errors.ratingCount = 'Review count cannot be negative.';
       }
     }
 
@@ -847,34 +911,21 @@ export default function RepairPrices() {
         estimatedTime: serviceFormData.estimatedTime?.trim() || null
       };
 
-      const url = editingService ? `/api/repair-prices/${editingService.id}` : '/api/repair-prices';
-      const method = editingService ? 'PUT' : 'POST';
+      const savedRecord = editingService
+        ? await api.put<RepairPriceRecord>(`/repair-prices/${editingService.id}`, payload)
+        : await api.post<RepairPriceRecord>('/repair-prices', payload);
 
-      const res = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Failed to save service record');
-      }
-
-      const savedRecord: RepairPriceRecord = await res.json();
       if (savedRecord && savedRecord.id) {
-        await syncEntityToRtdb('repairPrices', savedRecord.id, savedRecord);
+        await syncEntityToRtdb('repairPrices', savedRecord.id, savedRecord).catch(() => {});
       }
+      invalidateRepairCaches();
 
       if (editingService) {
-        toast.success('✓ Repair service updated successfully.');
+        toast.success('Repair service updated successfully.');
         setRecords(prev => prev.map(r => r.id === editingService.id ? savedRecord : r));
         setIsServiceModalOpen(false);
       } else {
-        toast.success('✓ Repair service added successfully.');
+        toast.success('Repair service added successfully.');
         setRecords(prev => [savedRecord, ...prev]);
 
         if (addAnother || serviceFormData.keepContext) {
@@ -902,17 +953,13 @@ export default function RepairPrices() {
   // Toggle Single Service Status
   const handleToggleServiceStatus = async (item: RepairPriceRecord) => {
     try {
-      const res = await fetch(`/api/repair-prices/${item.id}/toggle-status`, {
-        method: 'PATCH',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (!res.ok) throw new Error('Failed to toggle status');
-      const updated = await res.json();
+      const updated = await api.patch<RepairPriceRecord>(`/repair-prices/${item.id}/toggle-status`, {});
       if (updated && updated.id) {
-        await syncEntityToRtdb('repairPrices', updated.id, updated);
+        await syncEntityToRtdb('repairPrices', updated.id, updated).catch(() => {});
       }
+      invalidateRepairCaches();
       setRecords(prev => prev.map(r => r.id === item.id ? updated : r));
-      toast.success(updated.status === 'ACTIVE' ? '✓ Service activated.' : '✓ Service set to inactive.');
+      toast.success(updated.status === 'ACTIVE' ? 'Service activated.' : 'Service set to inactive.');
     } catch (err: any) {
       toast.error(err.message || 'Could not update status');
     }
@@ -921,16 +968,20 @@ export default function RepairPrices() {
   // Single Service Delete
   const confirmDeleteService = async () => {
     if (!serviceToDelete) return;
+    const target = serviceToDelete;
     try {
       setIsDeletingService(true);
-      const res = await fetch(`/api/repair-prices/${serviceToDelete.id}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
+      await api.delete(`/repair-prices/${target.id}`);
+      await deleteEntityFromRtdb('repairPrices', target.id).catch(() => {});
+      invalidateRepairCaches();
+      toast.success('Repair service deleted.');
+      setRecords(prev => prev.filter(r => r.id !== target.id));
+      setSelectedServiceIds(prev => {
+        if (!prev.has(target.id)) return prev;
+        const next = new Set(prev);
+        next.delete(target.id);
+        return next;
       });
-      if (!res.ok) throw new Error('Failed to delete service');
-      await deleteEntityFromRtdb('repairPrices', serviceToDelete.id);
-      toast.success('✓ Repair service deleted.');
-      setRecords(prev => prev.filter(r => r.id !== serviceToDelete.id));
       setServiceToDelete(null);
     } catch (err: any) {
       toast.error(err.message || 'Delete failed');
@@ -957,48 +1008,82 @@ export default function RepairPrices() {
       return { serviceCount: matching.length, categoryCount: categories, modelCount: models };
     }
     if (level === 'model') {
-      matching = matching.filter(r => r.brand?.toLowerCase() === brand.toLowerCase() && r.model?.toLowerCase() === name.toLowerCase());
+      matching = matching.filter(r => r.brand?.toLowerCase() === brand.toLowerCase() && (r.model || 'General').toLowerCase() === name.toLowerCase());
       const categories = new Set(matching.map(r => r.category)).size;
       return { serviceCount: matching.length, categoryCount: categories, modelCount: 1 };
     }
     if (level === 'category') {
       matching = matching.filter(r => 
         r.brand?.toLowerCase() === brand.toLowerCase() && 
-        r.model?.toLowerCase() === (model || '').toLowerCase() && 
-        r.category?.toLowerCase() === name.toLowerCase()
+        (r.model || 'General').toLowerCase() === (model || '').toLowerCase() && 
+        (r.category || 'General').toLowerCase() === name.toLowerCase()
       );
       return { serviceCount: matching.length, categoryCount: 1, modelCount: 1 };
     }
     return { serviceCount: 0, categoryCount: 0, modelCount: 0 };
   }, [folderToDelete, records]);
 
-  // Confirm Delete Folder
+  // Confirm Delete Folder (awaits confirmed DB deletion before removing UI state)
   const confirmDeleteFolder = async () => {
     if (!folderToDelete) return;
+    const targetFolder = folderToDelete;
+    const targetBrand = (targetFolder.level === 'brand' ? targetFolder.name : targetFolder.brand).trim();
+    const targetModel = (targetFolder.level === 'model' ? targetFolder.name : targetFolder.model)?.trim() || undefined;
+    const targetCategory = (targetFolder.level === 'category' ? targetFolder.name : targetFolder.category)?.trim() || undefined;
+
     try {
       setIsDeletingFolder(true);
-      const res = await fetch('/api/repair-prices/delete-folder', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          brand: folderToDelete.level === 'brand' ? folderToDelete.name : folderToDelete.brand,
-          model: folderToDelete.level === 'model' ? folderToDelete.name : folderToDelete.model,
-          category: folderToDelete.level === 'category' ? folderToDelete.name : folderToDelete.category
-        })
+      const result = await api.post<{ success: boolean; deletedCount: number }>('/repair-prices/delete-folder', {
+        brand: targetBrand,
+        model: targetModel,
+        category: targetCategory,
       });
 
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Failed to delete folder');
+      const matchesDeletedScope = (item: { brand?: string | null; model?: string | null; category?: string | null }) => {
+        if ((item.brand || '').trim().toLowerCase() !== targetBrand.toLowerCase()) return false;
+        if (targetModel) {
+          const itemModel = (item.model || '').trim().toLowerCase();
+          if (targetModel.toLowerCase() === 'general') {
+            if (itemModel !== 'general' && itemModel !== '') return false;
+          } else if (itemModel !== targetModel.toLowerCase()) {
+            return false;
+          }
+        }
+        if (targetCategory) {
+          const itemCat = (item.category || '').trim().toLowerCase();
+          if (targetCategory.toLowerCase() === 'general') {
+            if (itemCat !== 'general' && itemCat !== '') return false;
+          } else if (itemCat !== targetCategory.toLowerCase()) {
+            return false;
+          }
+        }
+        return true;
+      };
+
+      const removedRecords = records.filter(matchesDeletedScope);
+      for (const r of removedRecords) {
+        await deleteEntityFromRtdb('repairPrices', r.id).catch(() => {});
       }
 
-      const result = await res.json();
-      toast.success(`✓ Folder and ${result.deletedCount || 0} nested services permanently deleted.`);
+      setRecords(prev => prev.filter(r => !matchesDeletedScope(r)));
+      setCustomFolders(prev => prev.filter(f => !matchesDeletedScope(f)));
+      setSelectedFolderNames(prev => {
+        if (!prev.has(targetFolder.name)) return prev;
+        const next = new Set(prev);
+        next.delete(targetFolder.name);
+        return next;
+      });
+      setCurrentPath(prev => {
+        if (targetFolder.level === 'brand' && prev[0]?.toLowerCase() === targetBrand.toLowerCase()) return [];
+        if (targetFolder.level === 'model' && prev[0]?.toLowerCase() === targetBrand.toLowerCase() && prev[1]?.toLowerCase() === (targetModel || '').toLowerCase()) return prev.slice(0, 1);
+        if (targetFolder.level === 'category' && prev[0]?.toLowerCase() === targetBrand.toLowerCase() && prev[1]?.toLowerCase() === (targetModel || '').toLowerCase() && prev[2]?.toLowerCase() === (targetCategory || '').toLowerCase()) return prev.slice(0, 2);
+        return prev;
+      });
+
+      invalidateRepairCaches();
+      toast.success(`Folder "${targetFolder.name}" and ${result?.deletedCount || 0} nested services permanently deleted.`);
       setFolderToDelete(null);
-      fetchData();
+      await fetchData({ silent: true });
     } catch (err: any) {
       toast.error(err.message || 'Folder deletion failed');
     } finally {
@@ -1006,13 +1091,14 @@ export default function RepairPrices() {
     }
   };
 
-  // Open Move Modal for selected services or single folder
+  // Open Move Modal for selected services or selected folders
   const openMoveModalForSelection = () => {
     if (selectedServiceIds.size === 0 && selectedFolderNames.size === 0) return;
+    const folderList = Array.from(selectedFolderNames);
     setItemsToMove({
       serviceIds: Array.from(selectedServiceIds),
       folderLevel: currentLevelDepth === 0 ? 'brand' : currentLevelDepth === 1 ? 'model' : 'category',
-      folderName: Array.from(selectedFolderNames)[0]
+      folderName: folderList[0]
     });
     setMoveTargetInfo({
       brand: currentBrand || allBrands[0] || 'Samsung',
@@ -1025,49 +1111,48 @@ export default function RepairPrices() {
   // Confirm Move Items
   const handleExecuteMove = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!moveTargetInfo.brand) {
+    if (!moveTargetInfo.brand.trim()) {
       toast.error('Target brand is required');
       return;
     }
 
     try {
       setIsMoving(true);
-      const payload: any = {
-        destination: {
-          brand: moveTargetInfo.brand.trim(),
-          model: moveTargetInfo.model?.trim() || null,
-          category: moveTargetInfo.category?.trim() || null
-        }
+      const destination = {
+        brand: moveTargetInfo.brand.trim(),
+        model: moveTargetInfo.model?.trim() || null,
+        category: moveTargetInfo.category?.trim() || null
       };
 
       if (itemsToMove?.serviceIds && itemsToMove.serviceIds.length > 0) {
-        payload.serviceIds = itemsToMove.serviceIds;
-      } else if (itemsToMove?.folderName) {
-        payload.source = {
-          brand: currentLevelDepth === 0 ? itemsToMove.folderName : currentBrand,
-          model: currentLevelDepth === 1 ? itemsToMove.folderName : (currentModel || null),
-          category: currentLevelDepth === 2 ? itemsToMove.folderName : (currentCategory || null)
-        };
+        await api.post('/repair-prices/move', {
+          serviceIds: itemsToMove.serviceIds,
+          destination,
+        });
       }
 
-      const res = await fetch('/api/repair-prices/move', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(payload)
-      });
+      const selectedFoldersToMove = selectedFolderNames.size > 0
+        ? Array.from(selectedFolderNames)
+        : itemsToMove?.folderName
+        ? [itemsToMove.folderName]
+        : [];
 
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Failed to move items');
+      for (const folderName of selectedFoldersToMove) {
+        await api.post('/repair-prices/move', {
+          source: {
+            brand: currentLevelDepth === 0 ? folderName : currentBrand,
+            model: currentLevelDepth === 1 ? folderName : (currentModel || null),
+            category: currentLevelDepth === 2 ? folderName : (currentCategory || null)
+          },
+          destination,
+        });
       }
 
-      toast.success('✓ Items relocated successfully.');
+      invalidateRepairCaches();
+      toast.success('Items relocated successfully.');
       setIsMoveModalOpen(false);
       handleClearSelection();
-      fetchData();
+      await fetchData({ silent: true });
     } catch (err: any) {
       toast.error(err.message || 'Move failed');
     } finally {
@@ -1081,28 +1166,19 @@ export default function RepairPrices() {
     try {
       setIsBulkDeleting(true);
       const ids = Array.from(selectedServiceIds);
-      const res = await fetch('/api/repair-prices/bulk-delete', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ ids })
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Bulk delete failed');
-      }
+      await api.post('/repair-prices/bulk-delete', { ids });
 
       for (const id of ids) {
         await deleteEntityFromRtdb('repairPrices', id).catch(() => {});
       }
 
-      toast.success(`✓ ${ids.length} repair services deleted.`);
+      const deletedSet = new Set(ids);
+      setRecords(prev => prev.filter(r => !deletedSet.has(r.id)));
+      invalidateRepairCaches();
+      toast.success(`${ids.length} repair services deleted.`);
       setIsBulkDeleteModalOpen(false);
       handleClearSelection();
-      fetchData();
+      await fetchData({ silent: true });
     } catch (err: any) {
       toast.error(err.message || 'Failed to complete bulk deletion');
     } finally {
@@ -1135,15 +1211,25 @@ export default function RepairPrices() {
     );
   }
 
+  if (loading && records.length === 0 && customFolders.length === 0) {
+    return <RepairPricesDashboardSkeleton viewMode={viewMode} />;
+  }
+
+  const shouldShowServicesSection =
+    Boolean(globalSearch.trim()) ||
+    currentLevelServices.length > 0 ||
+    currentLevelDepth >= 3 ||
+    (currentLevelDepth === 2 && currentLevelFolders.length === 0);
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-24 px-1 sm:px-2">
+    <div className="space-y-6 max-w-7xl mx-auto pb-24 px-1 sm:px-2 min-w-0 overflow-x-clip">
       
       {/* ========================================================= */}
       {/* 1. TOP HEADER & MAIN CONTROLS                             */}
       {/* ========================================================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 sm:p-7 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 sm:p-7 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
               Services & Repair Prices
             </h1>
@@ -1152,13 +1238,14 @@ export default function RepairPrices() {
             </Badge>
           </div>
           <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm font-medium">
-            Manage smartphone brands, models, repair categories, and prices in a dynamic file-manager structure.
+            Manage device brands, models, repair categories, and prices in a dynamic file-manager structure.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:pt-0">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-1 lg:pt-0">
           <DashboardRefreshButton
-            onRefresh={fetchData}
+            onRefresh={() => fetchData({ silent: true })}
+            isRefreshing={isRefreshing}
             size="default"
             label="Refresh"
           />
@@ -1166,7 +1253,7 @@ export default function RepairPrices() {
           <Link
             to="/services"
             target="_blank"
-            className="inline-flex items-center justify-center rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold h-11 px-3.5 text-xs gap-1.5 shadow-2xs transition-colors"
+            className="inline-flex items-center justify-center rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold h-10 sm:h-11 px-3.5 text-xs gap-1.5 shadow-2xs transition-colors"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>Public Finder</span>
@@ -1175,7 +1262,7 @@ export default function RepairPrices() {
           <Button
             onClick={() => setIsImportModalOpen(true)}
             variant="outline"
-            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-800 dark:text-slate-200 font-bold h-11 px-4 text-xs gap-1.5"
+            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-800 dark:text-slate-200 font-bold h-10 sm:h-11 px-3.5 sm:px-4 text-xs gap-1.5"
           >
             <Upload className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
             <span>Import Data</span>
@@ -1184,7 +1271,7 @@ export default function RepairPrices() {
           <Button
             onClick={() => setIsExportModalOpen(true)}
             variant="outline"
-            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-800 dark:text-slate-200 font-bold h-11 px-4 text-xs gap-1.5"
+            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-800 dark:text-slate-200 font-bold h-10 sm:h-11 px-3.5 sm:px-4 text-xs gap-1.5"
           >
             <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>Export Data</span>
@@ -1193,7 +1280,7 @@ export default function RepairPrices() {
           <Button
             onClick={openCreateFolderModal}
             variant="outline"
-            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold h-11 px-4 text-xs gap-1.5"
+            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold h-10 sm:h-11 px-3.5 sm:px-4 text-xs gap-1.5"
           >
             <FolderPlus className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             <span>
@@ -1203,7 +1290,7 @@ export default function RepairPrices() {
 
           <Button
             onClick={openCreateServiceModal}
-            className="rounded-2xl bg-slate-950 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold h-11 px-4 shadow-sm text-xs gap-1.5 active:scale-[0.98] transition-all"
+            className="rounded-2xl bg-slate-950 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold h-10 sm:h-11 px-4 shadow-sm text-xs gap-1.5 active:scale-[0.98] transition-all"
           >
             <Plus className="w-4 h-4" />
             <span>+ New Service</span>
@@ -1437,6 +1524,22 @@ export default function RepairPrices() {
               </Button>
             )}
 
+            {selectedFolderNames.size === 1 && selectedServiceIds.size === 0 && (() => {
+              const targetName = Array.from(selectedFolderNames)[0];
+              const targetObj = currentLevelFolders.find((f) => f.name === targetName);
+              if (!targetObj) return null;
+              return (
+                <Button
+                  size="sm"
+                  onClick={() => openDeleteFolderModal(targetObj)}
+                  className="h-9 px-3.5 rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-sm gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Folder</span>
+                </Button>
+              );
+            })()}
+
             <Button
               size="sm"
               variant="ghost"
@@ -1452,19 +1555,86 @@ export default function RepairPrices() {
       {/* ========================================================= */}
       {/* 6. FOLDER EXPLORER CONTENT SECTION                        */}
       {/* ========================================================= */}
-      {loading ? (
-        <div className="bg-white dark:bg-slate-900 p-20 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
-          <div className="w-8 h-8 border-2 border-slate-300 dark:border-slate-700 border-t-slate-900 dark:border-t-white rounded-full animate-spin mx-auto" />
-          <p className="text-slate-500 dark:text-slate-400 font-bold text-sm">Loading services and folders...</p>
+      {loadError && records.length === 0 && customFolders.length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 p-10 sm:p-14 rounded-3xl border border-rose-200/80 dark:border-rose-900/60 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1 max-w-md mx-auto">
+            <h3 className="font-black text-slate-950 dark:text-white text-lg">Failed to Load Repair Catalog</h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium">{loadError}</p>
+          </div>
+          <Button
+            onClick={() => fetchData()}
+            className="rounded-2xl bg-slate-950 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold h-10 px-5 text-xs gap-1.5"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Retry Loading</span>
+          </Button>
         </div>
       ) : (
         <div className="space-y-6">
-          
+
+          {loadError && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200 text-xs font-bold">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span className="truncate">Sync warning: {loadError}</span>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => fetchData({ silent: true })}
+                className="h-8 px-3 rounded-xl border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold"
+              >
+                Retry
+              </Button>
+            </div>
+          )}
+
+          {/* EMPTY DIRECTORY STATE (AT ROOT/BRAND/MODEL WHEN NO FOLDERS OR SERVICES EXIST) */}
+          {currentLevelFolders.length === 0 && !shouldShowServicesSection && !globalSearch.trim() && (
+            <div className="bg-white dark:bg-slate-900 p-10 sm:p-14 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+                <FolderOpen className="w-6 h-6" />
+              </div>
+              <div className="space-y-1 max-w-md mx-auto">
+                <h3 className="font-black text-slate-950 dark:text-white text-base sm:text-lg">
+                  {currentLevelDepth === 0
+                    ? 'No brand folders in catalog yet'
+                    : currentLevelDepth === 1
+                    ? `No models found inside "${currentBrand}"`
+                    : 'This folder is empty'}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  Create a new folder or add a repair service to start organizing this directory.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <Button
+                  onClick={openCreateFolderModal}
+                  variant="outline"
+                  className="rounded-2xl border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold h-10 px-4 text-xs gap-1.5"
+                >
+                  <FolderPlus className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <span>{currentLevelDepth === 0 ? '+ New Brand' : currentLevelDepth === 1 ? '+ New Model' : '+ New Category'}</span>
+                </Button>
+                <Button
+                  onClick={openCreateServiceModal}
+                  className="rounded-2xl bg-slate-950 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold h-10 px-4 text-xs gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Repair Service</span>
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* SECTION 6A: SUBFOLDERS GRID/LIST (WHEN AT LEVEL 0, 1, OR 2 AND NOT SEARCHING) */}
-          {currentLevelFolders.length > 0 && !globalSearch && (
+          {currentLevelFolders.length > 0 && !globalSearch.trim() && (
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   {currentLevelDepth === 0 ? 'Phone Brands' : currentLevelDepth === 1 ? 'Device Models' : 'Repair Categories'}
                 </span>
                 <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
@@ -1482,16 +1652,17 @@ export default function RepairPrices() {
                     return (
                       <div
                         key={folder.name}
-                        className={`flex items-center justify-between p-3.5 rounded-2xl border transition-all ${
+                        className={`flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all ${
                           isSelected ? 'bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700 shadow-xs' : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <input
                             type="checkbox"
+                            aria-label={`Select folder ${folder.name}`}
                             checked={isSelected}
                             onChange={() => toggleSelectFolder(folder.name)}
-                            className="w-4 h-4 rounded text-slate-950 cursor-pointer"
+                            className="w-4 h-4 rounded text-slate-950 cursor-pointer shrink-0"
                           />
                           <div 
                             onClick={() => handleOpenFolder(folder.name)}
@@ -1502,7 +1673,7 @@ export default function RepairPrices() {
                             </div>
                             <div className="min-w-0">
                               <h4 className="font-extrabold text-slate-900 dark:text-white text-sm truncate">{folder.name}</h4>
-                              <p className="text-[11px] text-slate-400 font-medium">
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
                                 {folder.level === 'brand' && `${folder.modelCount || 0} Models • ${folder.serviceCount || 0} Services`}
                                 {folder.level === 'model' && `${folder.categoryCount || 0} Categories • ${folder.serviceCount || 0} Services`}
                                 {folder.level === 'category' && `${folder.serviceCount || 0} Repair Services`}
@@ -1515,6 +1686,7 @@ export default function RepairPrices() {
                           <Button
                             variant="ghost"
                             size="sm"
+                            aria-label={`Rename ${folder.name}`}
                             onClick={() => openRenameFolderModal(folder)}
                             className="h-8 px-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs"
                             title="Rename Folder"
@@ -1524,6 +1696,7 @@ export default function RepairPrices() {
                           <Button
                             variant="ghost"
                             size="sm"
+                            aria-label={`Delete ${folder.name}`}
                             onClick={() => openDeleteFolderModal(folder)}
                             className="h-8 px-2 rounded-lg text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs"
                             title="Delete Folder"
@@ -1535,7 +1708,7 @@ export default function RepairPrices() {
                             onClick={() => handleOpenFolder(folder.name)}
                             className="h-8 px-3 rounded-xl bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs gap-1 ml-1"
                           >
-                            <span>Open</span>
+                            <span className="hidden min-[380px]:inline">Open</span>
                             <ChevronRight className="w-3 h-3" />
                           </Button>
                         </div>
@@ -1553,12 +1726,11 @@ export default function RepairPrices() {
                           : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:-translate-y-0.5'
                       }`}
                       onClick={(e) => {
-                        // If not clicking checkbox or actions, open folder
                         if ((e.target as HTMLElement).closest('.stop-folder-nav')) return;
                         handleOpenFolder(folder.name);
                       }}
                     >
-                      {/* Top row: Icon & Checkbox + Menu */}
+                      {/* Top row: Icon & Checkbox */}
                       <div className="flex items-start justify-between gap-2">
                         <div className={`w-11 h-11 rounded-2xl ${visuals.bgClass} ${visuals.textClass} flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform`}>
                           <IconComponent className="w-5 h-5" />
@@ -1567,6 +1739,7 @@ export default function RepairPrices() {
                         <div className="flex items-center gap-1 stop-folder-nav">
                           <input
                             type="checkbox"
+                            aria-label={`Select folder ${folder.name}`}
                             checked={isSelected}
                             onChange={() => toggleSelectFolder(folder.name)}
                             className="w-4 h-4 rounded text-slate-950 cursor-pointer"
@@ -1575,34 +1748,38 @@ export default function RepairPrices() {
                       </div>
 
                       {/* Middle: Folder Title */}
-                      <div className="py-2">
+                      <div className="py-2 min-w-0">
                         <h4 className="font-extrabold text-slate-950 dark:text-white text-base group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-1">
                           {folder.name}
                         </h4>
-                        <p className="text-xs text-slate-400 font-medium pt-0.5">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium pt-0.5 truncate">
                           {folder.level === 'brand' && `${folder.modelCount || 0} Models • ${folder.serviceCount || 0} Services`}
                           {folder.level === 'model' && `${folder.categoryCount || 0} Categories • ${folder.serviceCount || 0} Services`}
                           {folder.level === 'category' && `${folder.serviceCount || 0} Services Listed`}
                         </p>
                       </div>
 
-                      {/* Bottom Row: Actions */}
+                      {/* Bottom Row: Actions (always visible on touch devices, hover/focus-reveal on sm+) */}
                       <div className="pt-2 border-t border-slate-100/80 dark:border-slate-800 flex items-center justify-between text-xs stop-folder-nav">
                         <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                           {folder.activeCount ? `${folder.activeCount} Active` : '0 Active'}
                         </span>
 
-                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                           <button
+                            type="button"
+                            aria-label={`Rename ${folder.name}`}
                             onClick={() => openRenameFolderModal(folder)}
                             className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-                            title="Rename"
+                            title="Rename Folder"
                           >
                             <FileEdit className="w-3.5 h-3.5" />
                           </button>
                           <button
+                            type="button"
+                            aria-label={`Delete ${folder.name}`}
                             onClick={() => openDeleteFolderModal(folder)}
-                            className="p-1.5 text-rose-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            className="p-1.5 text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40"
                             title="Delete Folder"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1625,11 +1802,11 @@ export default function RepairPrices() {
             </div>
           )}
 
-          {/* SECTION 6B: SERVICES SECTION (WHEN IN CATEGORY OR SEARCHING) */}
-          {(currentLevelServices.length > 0 || globalSearch.trim() || currentLevelDepth >= 2) && (
+          {/* SECTION 6B: SERVICES SECTION (WHEN SEARCHING, AT CATEGORY LEVEL, OR EMPTY MODEL WITH NO SUBCATEGORIES) */}
+          {shouldShowServicesSection && (
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   {globalSearch.trim() ? `Search Results (${currentLevelServices.length})` : 'Services & Repair Prices'}
                 </span>
                 <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
@@ -1638,22 +1815,167 @@ export default function RepairPrices() {
               </div>
 
               {currentLevelServices.length === 0 ? (
-                <div className="bg-white dark:bg-slate-900 p-12 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
+                <div className="bg-white dark:bg-slate-900 p-10 sm:p-12 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
                   <Tag className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-800 dark:text-slate-200 text-base">No services found in this location</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Click "+ New Service" below to add a repair price for this device.</p>
+                  <div className="space-y-1 max-w-md mx-auto">
+                    <p className="font-bold text-slate-800 dark:text-slate-200 text-base">
+                      {globalSearch.trim() || statusFilter !== 'ALL'
+                        ? 'No matching repair services found'
+                        : 'No services found in this location'}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {globalSearch.trim() || statusFilter !== 'ALL'
+                        ? 'Try adjusting your search keywords or resetting the active status filter.'
+                        : 'Click "+ New Service" below to add a repair price for this device.'}
+                    </p>
                   </div>
-                  <Button onClick={openCreateServiceModal} className="rounded-2xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold h-10 px-5 text-xs">
-                    <Plus className="w-4 h-4 mr-1" />
-                    Add Service to this Folder
-                  </Button>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    {(globalSearch.trim() || statusFilter !== 'ALL') && (
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setGlobalSearch('');
+                          setStatusFilter('ALL');
+                        }}
+                        className="rounded-2xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold h-10 px-4 text-xs"
+                      >
+                        Clear Search & Filters
+                      </Button>
+                    )}
+                    <Button onClick={openCreateServiceModal} className="rounded-2xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold h-10 px-5 text-xs">
+                      <Plus className="w-4 h-4 mr-1" />
+                      Add Service
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 <div className="min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
-                  
-                  {/* Table View (Desktop & Tablet) */}
-                  <div className="mts-table-scroll">
+
+                  {/* Mobile Card View (< md) — Zero horizontal scroll */}
+                  <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+                    {paginatedServices.data.map((item) => {
+                      const isSelected = selectedServiceIds.has(item.id);
+                      return (
+                        <div
+                          key={item.id}
+                          className={`p-4 space-y-3 transition-colors ${
+                            isSelected ? 'bg-indigo-50/60 dark:bg-indigo-950/40' : ''
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${item.serviceName || item.problem}`}
+                                checked={isSelected}
+                                onChange={() => toggleSelectService(item.id)}
+                                className="w-4 h-4 mt-0.5 rounded text-slate-950 cursor-pointer shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="font-black text-slate-950 dark:text-white text-sm truncate">
+                                  {item.brand} {item.model}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                  <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-bold">
+                                    {item.category}
+                                  </span>
+                                  {item.variant && (
+                                    <span className="bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded text-[11px] font-bold">
+                                      {item.variant}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleToggleServiceStatus(item)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold shrink-0 cursor-pointer transition-all ${
+                                item.status === 'ACTIVE'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+                              }`}
+                            >
+                              {item.status === 'ACTIVE' ? (
+                                <>
+                                  <Eye className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                  <span>Active</span>
+                                </>
+                              ) : (
+                                <>
+                                  <EyeOff className="w-3 h-3 text-slate-400" />
+                                  <span>Inactive</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+
+                          <div className="pl-6 space-y-1">
+                            <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                              {item.serviceName || item.problem}
+                            </div>
+                            {(item.description || item.notes) && (
+                              <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                                {item.description || item.notes}
+                              </p>
+                            )}
+                            {item.estimatedTime && (
+                              <div className="text-[11px] text-slate-400 font-bold">
+                                ⏱ {item.estimatedTime}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pl-6 pt-2 border-t border-slate-100/80 dark:border-slate-800 flex items-center justify-between gap-2">
+                            <div>
+                              <div className="font-black text-slate-950 dark:text-white text-sm">
+                                {item.priceType === 'ON_INSPECTION' ? (
+                                  <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800 px-2 py-0.5 rounded">
+                                    On Inspection
+                                  </span>
+                                ) : item.priceType === 'CONTACT_FOR_PRICE' ? (
+                                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                                    Quote on Request
+                                  </span>
+                                ) : (
+                                  <span>NPR {item.price.toLocaleString()}</span>
+                                )}
+                              </div>
+                              <div className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">
+                                {item.priceType.replace(/_/g, ' ')}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openEditServiceModal(item)}
+                                className="h-8 px-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs"
+                              >
+                                <Edit3 className="w-3.5 h-3.5 mr-1" />
+                                Edit
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Delete ${item.serviceName || item.problem}`}
+                                onClick={() => setServiceToDelete(item)}
+                                className="h-8 w-8 rounded-xl text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                title="Delete Service"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Table View (Desktop & Tablet md+) */}
+                  <div className="hidden md:block mts-table-scroll">
                     <table className={`w-full text-left text-sm text-slate-700 dark:text-slate-300 ${isCollapsed ? 'min-w-[760px] lg:min-w-0' : 'min-w-[820px] xl:min-w-0'}`}>
                       <thead className="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase font-bold text-slate-400 border-b border-slate-200 dark:border-slate-700 tracking-wider">
                         <tr>
@@ -1879,7 +2201,7 @@ export default function RepairPrices() {
                   className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-base md:text-xs font-semibold focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                 />
                 <datalist id="brand-suggestions">
-                  {allBrands.map(b => <option key={b} value={b} />)}
+                  {brandAutocompleteOptions.map(b => <option key={b} value={b} />)}
                 </datalist>
                 {serviceFormErrors.brand && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.brand}</p>}
               </div>
@@ -1990,6 +2312,7 @@ export default function RepairPrices() {
                   placeholder="e.g. 8500 (shows ~~8500~~)"
                   className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
                 />
+                {serviceFormErrors.originalPrice && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.originalPrice}</p>}
               </div>
 
             </div>
@@ -2000,12 +2323,12 @@ export default function RepairPrices() {
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Hardware Device Form</label>
                 <select
                   value={serviceFormData.deviceType}
-                  onChange={(e) => setServiceFormData({ ...serviceFormData, deviceType: e.target.value as any })}
+                  onChange={(e) => setServiceFormData({ ...serviceFormData, deviceType: e.target.value as DeviceTypeOption })}
                   className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none"
                 >
-                  <option value="Smartphone">Smartphone</option>
-                  <option value="Tablet">Tablet</option>
-                  <option value="iPad">iPad</option>
+                  {DEVICE_TYPE_OPTIONS.map((dt) => (
+                    <option key={dt} value={dt}>{dt}</option>
+                  ))}
                 </select>
               </div>
 
@@ -2021,6 +2344,7 @@ export default function RepairPrices() {
                   placeholder="e.g. 4.9"
                   className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
                 />
+                {serviceFormErrors.rating && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.rating}</p>}
               </div>
 
               <div className="space-y-1">
@@ -2033,6 +2357,7 @@ export default function RepairPrices() {
                   placeholder="e.g. 24"
                   className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
                 />
+                {serviceFormErrors.ratingCount && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.ratingCount}</p>}
               </div>
             </div>
 
@@ -2233,7 +2558,7 @@ export default function RepairPrices() {
                 className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-base md:text-xs font-semibold focus:outline-none"
               />
               <datalist id="target-brand-suggestions">
-                {allBrands.map(b => <option key={b} value={b} />)}
+                {brandAutocompleteOptions.map(b => <option key={b} value={b} />)}
               </datalist>
             </div>
 
@@ -2425,7 +2750,10 @@ export default function RepairPrices() {
       <RepairPricesImportModal
         open={isImportModalOpen}
         onOpenChange={setIsImportModalOpen}
-        onImportSuccess={fetchData}
+        onImportSuccess={() => {
+          invalidateRepairCaches();
+          fetchData({ silent: true });
+        }}
       />
 
       <RepairPricesExportModal
