@@ -57,7 +57,7 @@ import {
   generateRepairedDeviceSmsMessage,
   generateReceivedDeviceSmsMessage,
 } from '@/lib/smsEncoding';
-import { toNepalDateString } from '@/lib/nepalDate';
+import { toNepalDateString, formatNepalDateTime, formatNepalTime } from '@/lib/nepalDate';
 import { cn } from '@/lib/utils';
 import SendSmsModal from '@/components/repair/SendSmsModal';
 import { useRealtimeSync } from '@/services/realtime';
@@ -69,7 +69,11 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { SmsKpiCardsSkeleton, TableSkeleton } from '@/components/common/SkeletonLoaders';
+import {
+  SmsKpiCardsSkeleton,
+  SmsCenterTableSkeleton,
+  SmsMetricModalSkeleton,
+} from '@/components/common/SkeletonLoaders';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
@@ -128,7 +132,7 @@ export default function SmsCenter() {
 
   // Pending Confirmations State
   const [pendingConfirmationsList, setPendingConfirmationsList] = useState<any[]>([]);
-  const [pendingConfirmationsLoading, setPendingConfirmationsLoading] = useState<boolean>(false);
+  const [pendingConfirmationsLoading, setPendingConfirmationsLoading] = useState<boolean>(true);
   const [confirmPage, setConfirmPage] = useState<number>(1);
 
   // Stats - prehydrated from cache if present; null indicates initial loading to prevent false 0s
@@ -156,7 +160,7 @@ export default function SmsCenter() {
   const [repairedTotal, setRepairedTotal] = useState<number>(() => cachedSmsCenter.repairedTotal || 0);
   const [repairedTotalPages, setRepairedTotalPages] = useState<number>(1);
   const [repairedList, setRepairedList] = useState<any[]>(() => cachedSmsCenter.repairedList || []);
-  const [repairedLoading, setRepairedLoading] = useState<boolean>(false);
+  const [repairedLoading, setRepairedLoading] = useState<boolean>(() => !(cachedSmsCenter.repairedList && cachedSmsCenter.repairedList.length > 0));
   const [repairedError, setRepairedError] = useState<string | null>(null);
 
   // Received Devices State - prehydrated from cache if present
@@ -168,14 +172,14 @@ export default function SmsCenter() {
   const [receivedTotal, setReceivedTotal] = useState<number>(() => cachedSmsCenter.receivedTotal || 0);
   const [receivedTotalPages, setReceivedTotalPages] = useState<number>(1);
   const [receivedList, setReceivedList] = useState<any[]>(() => cachedSmsCenter.receivedList || []);
-  const [receivedLoading, setReceivedLoading] = useState<boolean>(false);
+  const [receivedLoading, setReceivedLoading] = useState<boolean>(() => !(cachedSmsCenter.receivedList && cachedSmsCenter.receivedList.length > 0));
   const [receivedError, setReceivedError] = useState<string | null>(null);
 
   // Notification History Table State
   const [historyList, setHistoryList] = useState<any[]>([]);
   const [historyTotal, setHistoryTotal] = useState(0);
   const [historyPage, setHistoryPage] = useState<number>(1);
-  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
   const [historySearch, setHistorySearch] = useState('');
   const [historyStatusFilter, setHistoryStatusFilter] = useState('ALL');
   const [historyChannelFilter, setHistoryChannelFilter] = useState('ALL');
@@ -619,12 +623,12 @@ export default function SmsCenter() {
             </div>
 
             {globalPreset === 'CUSTOM' && (
-              <div className="flex items-center gap-2 pt-2 sm:pt-0">
+              <div className="flex flex-wrap items-center gap-2 pt-2 sm:pt-0 w-full sm:w-auto min-w-0">
                 <Input
                   type="date"
                   value={globalCustomStart}
                   onChange={(e) => setGlobalCustomStart(e.target.value)}
-                  className="h-7 text-xs w-32 bg-slate-50 dark:bg-slate-950"
+                  className="h-8 sm:h-7 text-xs w-full min-[360px]:w-32 bg-slate-50 dark:bg-slate-950"
                   aria-label="Custom start date"
                 />
                 <span className="text-xs text-slate-400">to</span>
@@ -632,7 +636,7 @@ export default function SmsCenter() {
                   type="date"
                   value={globalCustomEnd}
                   onChange={(e) => setGlobalCustomEnd(e.target.value)}
-                  className="h-7 text-xs w-32 bg-slate-50 dark:bg-slate-950"
+                  className="h-8 sm:h-7 text-xs w-full min-[360px]:w-32 bg-slate-50 dark:bg-slate-950"
                   aria-label="Custom end date"
                 />
                 <Button
@@ -640,7 +644,7 @@ export default function SmsCenter() {
                   onClick={() => {
                     fetchStats('CUSTOM', globalCustomStart, globalCustomEnd);
                   }}
-                  className="h-7 text-xs bg-cyan-600 hover:bg-cyan-700 text-white cursor-pointer"
+                  className="h-8 sm:h-7 text-xs bg-cyan-600 hover:bg-cyan-700 text-white cursor-pointer shrink-0"
                 >
                   Apply
                 </Button>
@@ -832,25 +836,25 @@ export default function SmsCenter() {
 
 
       {/* Extended Metrics & Customer Reach Strip */}
-      <div className="flex items-center justify-between flex-wrap gap-2 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-        <div className="flex items-center gap-4 flex-wrap text-slate-600 dark:text-slate-400">
+      <div className="flex items-center justify-between flex-wrap gap-2 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800 text-xs min-w-0">
+        <div className="flex items-center gap-x-4 gap-y-1.5 flex-wrap text-slate-600 dark:text-slate-400 min-w-0">
           <span className="flex items-center gap-1.5 font-medium">
             <span className="text-slate-400 font-normal">Total Notifications:</span>
-            <strong className="text-slate-800 dark:text-slate-200 font-bold">{statsLoading ? '...' : (stats?.totalNotifications ?? 0)}</strong>
+            <strong className="text-slate-800 dark:text-slate-200 font-bold">{statsLoading && !stats ? '...' : (stats?.totalNotifications ?? 0)}</strong>
           </span>
-          <span className="text-slate-300 dark:text-slate-700">|</span>
+          <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
           <span className="flex items-center gap-1.5 font-medium">
             <span className="text-slate-400 font-normal">Unique Customers Notified:</span>
-            <strong className="text-indigo-600 dark:text-indigo-400 font-bold">{statsLoading ? '...' : (stats?.uniqueCustomersNotified ?? 0)}</strong>
+            <strong className="text-indigo-600 dark:text-indigo-400 font-bold">{statsLoading && !stats ? '...' : (stats?.uniqueCustomersNotified ?? 0)}</strong>
           </span>
-          <span className="text-slate-300 dark:text-slate-700">|</span>
+          <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
           <span className="flex items-center gap-1.5 font-medium">
             <span className="text-slate-400 font-normal">WhatsApp Pending:</span>
-            <strong className="text-amber-600 dark:text-amber-400 font-bold">{statsLoading ? '...' : (stats?.whatsappPending ?? 0)}</strong>
+            <strong className="text-amber-600 dark:text-amber-400 font-bold">{statsLoading && !stats ? '...' : (stats?.whatsappPending ?? 0)}</strong>
           </span>
           {(stats?.whatsappFailed ?? 0) > 0 && (
             <>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
               <span className="flex items-center gap-1.5 font-medium text-rose-600 dark:text-rose-400">
                 <span>WhatsApp Failed:</span>
                 <strong>{stats?.whatsappFailed}</strong>
@@ -859,7 +863,7 @@ export default function SmsCenter() {
           )}
           {(stats?.notSentSms ?? 0) > 0 && (
             <>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
               <span className="flex items-center gap-1.5 font-medium text-slate-500">
                 <span>SMS Skipped:</span>
                 <strong>{stats?.notSentSms}</strong>
@@ -867,22 +871,22 @@ export default function SmsCenter() {
             </>
           )}
         </div>
-        <span className="text-[11px] text-slate-400 font-medium">Permanent Supabase Store</span>
+        <span className="text-[11px] text-slate-400 font-medium shrink-0">Permanent Supabase Store</span>
       </div>
 
       {/* Primary Category Tabs */}
       <Tabs
         value={activeTab}
         onValueChange={(val: any) => setActiveTab(val)}
-        className="w-full space-y-4"
+        className="w-full min-w-0 space-y-4"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2 flex-wrap gap-2">
-          <TabsList className="bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl h-auto flex flex-wrap gap-1">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2 flex-wrap gap-2 min-w-0">
+          <TabsList className="bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl h-auto flex flex-wrap gap-1 w-full sm:w-auto min-w-0">
             <TabsTrigger
               value="REPAIRED"
-              className="text-xs font-bold py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-xs rounded-lg flex items-center gap-2"
+              className="text-xs font-bold py-2 px-3 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-xs rounded-lg flex items-center gap-2 min-h-[38px]"
             >
-              <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>Repaired Devices</span>
               {repairedTotal > 0 && (
                 <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300">
@@ -893,9 +897,9 @@ export default function SmsCenter() {
 
             <TabsTrigger
               value="RECEIVED"
-              className="text-xs font-bold py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-xs rounded-lg flex items-center gap-2"
+              className="text-xs font-bold py-2 px-3 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-xs rounded-lg flex items-center gap-2 min-h-[38px]"
             >
-              <Tag className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+              <Tag className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
               <span>Received Devices</span>
               {receivedTotal > 0 && (
                 <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 bg-cyan-100 dark:bg-cyan-950/80 text-cyan-800 dark:text-cyan-300">
@@ -906,12 +910,12 @@ export default function SmsCenter() {
 
             <TabsTrigger
               value="CONFIRMATION"
-              className="text-xs font-bold py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-xs rounded-lg flex items-center gap-2"
+              className="text-xs font-bold py-2 px-3 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-xs rounded-lg flex items-center gap-2 min-h-[38px]"
             >
-              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>Awaiting Confirmation</span>
               {pendingConfirmationsList.length > 0 && (
-                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 font-bold animate-pulse">
+                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 font-bold motion-safe:animate-pulse">
                   {pendingConfirmationsList.length}
                 </Badge>
               )}
@@ -919,9 +923,9 @@ export default function SmsCenter() {
 
             <TabsTrigger
               value="HISTORY"
-              className="text-xs font-bold py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-xs rounded-lg flex items-center gap-2"
+              className="text-xs font-bold py-2 px-3 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-xs rounded-lg flex items-center gap-2 min-h-[38px]"
             >
-              <Clock className="w-4 h-4 text-slate-500" />
+              <Clock className="w-4 h-4 text-slate-500 shrink-0" />
               <span>Notification Audit History</span>
               {historyTotal > 0 && (
                 <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
@@ -1031,24 +1035,32 @@ export default function SmsCenter() {
           </Card>
 
           {/* Repaired Devices Results Table */}
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-row items-center justify-between">
-              <div>
+          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden">
+            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <CheckSquare className="w-4 h-4 text-emerald-500" />
-                  <span>Repaired Devices Ready for Customer Collection ({repairedTotal})</span>
+                  <CheckSquare className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span className="break-words">Repaired Devices Ready for Customer Collection ({repairedTotal})</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Filter based on actual repair completion date. Standard notification includes collection alert and tracking URL.
                 </CardDescription>
               </div>
 
-              <div className="text-xs text-slate-400">
-                Page {repairedPage} of {repairedTotalPages}
+              <div className="flex items-center gap-2 shrink-0">
+                {repairedLoading && repairedList.length > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-400">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Updating...
+                  </span>
+                )}
+                <div className="text-xs text-slate-400 whitespace-nowrap">
+                  Page {repairedPage} of {repairedTotalPages}
+                </div>
               </div>
             </CardHeader>
-            <CardContent className="p-0">
-              {repairedError ? (
+            <CardContent className="p-0 min-w-0">
+              {repairedError && repairedList.length === 0 ? (
                 <div className="py-12 text-center text-xs text-rose-500 bg-rose-50/50 dark:bg-rose-950/20 m-4 rounded-xl border border-rose-200 dark:border-rose-900/50 space-y-3 p-4">
                   <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-600 flex items-center justify-center mx-auto">
                     <AlertTriangle className="w-5 h-5" />
@@ -1067,23 +1079,26 @@ export default function SmsCenter() {
                     Retry Loading
                   </Button>
                 </div>
-              ) : repairedLoading ? (
-                <div className="p-4">
-                  <TableSkeleton rows={6} columns={7} />
-                </div>
+              ) : repairedLoading && repairedList.length === 0 ? (
+                <SmsCenterTableSkeleton
+                  variant="REPAIRED"
+                  rows={6}
+                  isCollapsed={isCollapsed}
+                  isReadOnly={isReadOnly}
+                />
               ) : repairedList.length === 0 ? (
-                <div className="py-16 text-center text-xs text-slate-400 bg-slate-50/50 dark:bg-slate-950/20 m-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="py-16 text-center text-xs text-slate-400 bg-slate-50/50 dark:bg-slate-950/20 m-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-2 p-4">
                   <p className="font-semibold text-slate-600 dark:text-slate-300">
                     No completed repairs found for {repairedPreset === 'TODAY' ? 'Today' : repairedPreset === 'YESTERDAY' ? 'Yesterday' : repairedPreset === 'THIS_WEEK' ? 'This Week' : repairedPreset === 'THIS_MONTH' ? 'This Month' : 'the selected period'}.
                   </p>
                   <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
                     Try selecting another date filter like This Month or All Repaired, or adjust your search term.
                   </p>
-                  <div className="pt-1 flex items-center justify-center gap-2">
+                  <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs font-semibold"
+                      className="h-8 text-xs font-semibold"
                       onClick={() => {
                         setRepairedPreset('THIS_MONTH');
                         setRepairedPage(1);
@@ -1094,7 +1109,7 @@ export default function SmsCenter() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs font-semibold"
+                      className="h-8 text-xs font-semibold"
                       onClick={() => {
                         setRepairedPreset('ALL');
                         setRepairedPage(1);
@@ -1105,73 +1120,44 @@ export default function SmsCenter() {
                   </div>
                 </div>
               ) : (
-                <div className="mts-table-scroll">
-                  <table className={cn("w-full text-left text-xs", isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[880px] xl:min-w-0")}>
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-950/60">
-                        <th className="py-3 px-3.5">Repair #</th>
-                        <th className="py-3 px-3">Customer</th>
-                        <th className="py-3 px-3">Phone</th>
-                        <th className="py-3 px-3">Device Model</th>
-                        <th className="py-3 px-3">Repair Problem</th>
-                        <th className="py-3 px-3">Status</th>
-                        <th className="py-3 px-3">Completed (NPT)</th>
-                        <th className="py-3 px-3">SMS Status</th>
-                        <th className="py-3 px-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                      {repairedList.map((item) => {
-                        const hasSent = item.smsSummary?.status === 'SENT';
-                        const isPhoneValid = item.phoneValidation?.isValid;
+                <>
+                  {/* Mobile & Compact Tablet Responsive Cards */}
+                  <div
+                    className={cn(
+                      isCollapsed ? 'lg:hidden' : 'xl:hidden',
+                      'p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0 transition-opacity',
+                      repairedLoading && 'opacity-70'
+                    )}
+                  >
+                    {repairedList.map((item) => {
+                      const hasSent = item.smsSummary?.status === 'SENT';
+                      const isPhoneValid = item.phoneValidation?.isValid;
+                      const device = formatDeviceName(item.deviceBrand, item.deviceModel);
+                      const completedNptDate = item.completedDate ? toNepalDateString(item.completedDate) : '—';
+                      const completedNptFull = item.completedDate ? formatNepalDateTime(item.completedDate) : '—';
 
-                        return (
-                          <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/60 transition-colors">
-                            {/* Repair Number */}
-                            <td className="py-3 px-3.5 font-mono font-bold text-slate-900 dark:text-slate-100">
-                              <span className="text-cyan-600 hover:underline cursor-pointer" onClick={() => navigate(`/dashboard/repairs/${item.id}`)}>
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5 space-y-3 min-w-0"
+                        >
+                          <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-200/70 dark:border-slate-800">
+                            <div className="min-w-0">
+                              <button
+                                type="button"
+                                className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer text-left"
+                                onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                              >
                                 #{item.repairNumber}
-                              </span>
-                            </td>
-
-                            {/* Customer Name */}
-                            <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[130px]" title={item.customerName}>
-                              {item.customerName}
-                            </td>
-
-                            {/* Customer Phone */}
-                            <td className="py-3 px-3 font-mono whitespace-nowrap">
-                              <div className="flex items-center gap-1.5">
-                                <span className={cn("text-xs font-semibold tabular-nums", isPhoneValid ? "text-slate-700 dark:text-slate-300" : "text-rose-600")}>
-                                  {item.phoneValidation?.displayFormatted || item.customerPhoneRaw}
-                                </span>
+                              </button>
+                              <div className="text-[11px] font-mono text-slate-500 mt-0.5" title={completedNptFull}>
+                                Completed: {completedNptDate} (NPT)
                               </div>
-                            </td>
-
-                            {/* Device Model */}
-                            <td className="py-3 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[140px]" title={formatDeviceName(item.deviceBrand, item.deviceModel).fullName}>
-                              <span className="font-semibold">{formatDeviceName(item.deviceBrand, item.deviceModel).brand}</span> {formatDeviceName(item.deviceBrand, item.deviceModel).model}
-                            </td>
-
-                            {/* Problem */}
-                            <td className="py-3 px-3 text-slate-500 truncate max-w-[160px] italic" title={item.problemDescription || 'Inspection'}>
-                              {item.problemDescription || 'Inspection'}
-                            </td>
-
-                            {/* Status */}
-                            <td className="py-3 px-3">
+                            </div>
+                            <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
                               <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400">
                                 {item.status}
                               </Badge>
-                            </td>
-
-                            {/* Completion Date */}
-                            <td className="py-3 px-3 font-mono text-[11px] text-slate-500">
-                              {item.completedDate ? toNepalDateString(item.completedDate) : '—'}
-                            </td>
-
-                            {/* SMS Status */}
-                            <td className="py-3 px-3">
                               {hasSent ? (
                                 <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400">
                                   Notified ({item.smsSummary?.count}x)
@@ -1181,71 +1167,274 @@ export default function SmsCenter() {
                                   Unnotified
                                 </Badge>
                               )}
-                            </td>
+                            </div>
+                          </div>
 
-                            {/* Action Buttons */}
-                            <td className="py-3 px-3 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                {isReadOnly ? (
-                                  <Badge variant="outline" className="text-[10px] text-slate-500 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-                                    Audit Only
-                                  </Badge>
-                                ) : (
-                                  <>
-                                    <Button
-                                      size="sm"
-                                      className="h-7 text-[11px] font-bold px-2.5 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs"
-                                      onClick={() => handleOpenNotificationModal(item, 'REPAIR_COMPLETED')}
-                                      title="Send Repaired SMS Notification"
-                                    >
-                                      <Smartphone className="w-3 h-3 mr-1" />
-                                      <span>Send SMS</span>
-                                    </Button>
+                          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 text-xs">
+                            <div className="min-w-0">
+                              <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Customer</span>
+                              <p className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={item.customerName}>
+                                {item.customerName}
+                              </p>
+                              <p className={cn('font-mono text-[11px] font-semibold tabular-nums', isPhoneValid ? 'text-slate-600 dark:text-slate-400' : 'text-rose-600')}>
+                                {item.phoneValidation?.displayFormatted || item.customerPhoneRaw}
+                              </p>
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Device Model</span>
+                              <p className="text-slate-700 dark:text-slate-300 break-words" title={device.fullName}>
+                                <span className="font-semibold">{device.brand}</span> {device.model}
+                              </p>
+                            </div>
+                          </div>
 
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-7 text-[11px] font-bold px-2 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-                                      onClick={() => handleDirectWhatsApp(item, 'REPAIR_COMPLETED')}
-                                      title="Send WhatsApp Notification"
-                                    >
-                                      <MessageSquare className="w-3 h-3 text-emerald-600" />
-                                      <span className="hidden sm:inline ml-1">WhatsApp</span>
-                                    </Button>
-                                  </>
-                                )}
+                          <div className="min-w-0">
+                            <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Repair Problem</span>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 italic break-words">
+                              {item.problemDescription || 'Inspection'}
+                            </p>
+                          </div>
+
+                          <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2">
+                            {isReadOnly ? (
+                              <Badge variant="outline" className="text-[10px] text-slate-500 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 mr-auto">
+                                Audit Only
+                              </Badge>
+                            ) : (
+                              <>
+                                <Button
+                                  size="sm"
+                                  className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs"
+                                  onClick={() => handleOpenNotificationModal(item, 'REPAIR_COMPLETED')}
+                                  title="Send Repaired SMS Notification"
+                                >
+                                  <Smartphone className="size-3.5 shrink-0" />
+                                  <span>Send SMS</span>
+                                </Button>
 
                                 <Button
                                   size="sm"
-                                  variant="ghost"
-                                  className="h-7 text-xs text-slate-500 px-1.5 shrink-0"
-                                  onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
-                                  title="View Repair Ticket Details"
-                                  aria-label={`View repair #${item.repairNumber}`}
+                                  variant="outline"
+                                  className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                  onClick={() => handleDirectWhatsApp(item, 'REPAIR_COMPLETED')}
+                                  title="Send WhatsApp Notification"
                                 >
-                                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                                  <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                  <span>WhatsApp</span>
                                 </Button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                              </>
+                            )}
+
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-9 min-h-[38px] w-9 p-0 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 shrink-0"
+                              onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                              title="View Repair Ticket Details"
+                              aria-label={`View repair #${item.repairNumber}`}
+                            >
+                              <Eye className="size-4 shrink-0" />
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Fixed 9-Column Table — Fits Viewport Without Horizontal Scrolling */}
+                  <div className={cn(isCollapsed ? 'hidden lg:block' : 'hidden xl:block', 'mts-table-scroll w-full min-w-0')}>
+                    <table
+                      className={cn(
+                        'w-full table-fixed text-left text-xs border-collapse transition-opacity',
+                        isCollapsed ? 'lg:min-w-0' : 'xl:min-w-0',
+                        repairedLoading && 'opacity-70'
+                      )}
+                    >
+                      <colgroup>
+                        <col className="w-[106px] xl:w-[114px] 2xl:w-[130px]" />
+                        <col />
+                        <col className="w-[120px] xl:w-[126px] 2xl:w-[136px]" />
+                        <col />
+                        <col />
+                        <col className="w-[92px] xl:w-[102px] 2xl:w-[124px]" />
+                        <col className="w-[88px] xl:w-[96px] 2xl:w-[116px]" />
+                        <col className="w-[88px] xl:w-[94px] 2xl:w-[104px]" />
+                        <col className={isReadOnly ? 'w-[122px]' : 'w-[224px] xl:w-[228px] 2xl:w-[240px]'} />
+                      </colgroup>
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-950/60">
+                          <th className="py-3 px-1.5 2xl:px-2 whitespace-nowrap overflow-hidden">Repair #</th>
+                          <th className="py-3 px-2 whitespace-nowrap overflow-hidden">Customer</th>
+                          <th className="py-3 px-2 whitespace-nowrap overflow-hidden">Phone</th>
+                          <th className="py-3 px-2 whitespace-nowrap overflow-hidden">Device Model</th>
+                          <th className="py-3 px-2 whitespace-nowrap overflow-hidden">Repair Problem</th>
+                          <th className="py-3 px-1.5 2xl:px-2 whitespace-nowrap overflow-hidden">Status</th>
+                          <th className="py-3 px-1.5 2xl:px-2 leading-tight whitespace-normal break-words overflow-hidden">Completed (NPT)</th>
+                          <th className="py-3 px-1.5 2xl:px-2 whitespace-nowrap overflow-hidden">SMS Status</th>
+                          <th className="py-3 px-1.5 2xl:px-2 text-right whitespace-nowrap overflow-hidden">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        {repairedList.map((item) => {
+                          const hasSent = item.smsSummary?.status === 'SENT';
+                          const isPhoneValid = item.phoneValidation?.isValid;
+                          const device = formatDeviceName(item.deviceBrand, item.deviceModel);
+                          const completedNptDate = item.completedDate ? toNepalDateString(item.completedDate) : '—';
+                          const completedNptFull = item.completedDate ? formatNepalDateTime(item.completedDate) : '—';
+                          const phoneDisplay = item.phoneValidation?.displayFormatted || item.customerPhoneRaw;
+                          const smsStatusLabel = hasSent ? `Notified (${item.smsSummary?.count}x)` : 'Unnotified';
+
+                          return (
+                            <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/60 transition-colors">
+                              {/* Repair Number */}
+                              <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
+                                <button
+                                  type="button"
+                                  className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
+                                  onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                                  title={`Open repair #${item.repairNumber}`}
+                                >
+                                  #{item.repairNumber}
+                                </button>
+                              </td>
+
+                              {/* Customer Name */}
+                              <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="min-w-0 truncate font-semibold text-slate-800 dark:text-slate-200" title={item.customerName}>
+                                  {item.customerName}
+                                </div>
+                              </td>
+
+                              {/* Customer Phone */}
+                              <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
+                                <span
+                                  className={cn(
+                                    'block w-full min-w-0 truncate font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap',
+                                    isPhoneValid ? 'text-slate-700 dark:text-slate-300' : 'text-rose-600'
+                                  )}
+                                  title={phoneDisplay}
+                                >
+                                  {phoneDisplay}
+                                </span>
+                              </td>
+
+                              {/* Device Model */}
+                              <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="min-w-0 truncate text-slate-700 dark:text-slate-300" title={device.fullName}>
+                                  <span className="font-semibold">{device.brand}</span> {device.model}
+                                </div>
+                              </td>
+
+                              {/* Problem */}
+                              <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="min-w-0 truncate italic text-slate-500 dark:text-slate-400" title={item.problemDescription || 'Inspection'}>
+                                  {item.problemDescription || 'Inspection'}
+                                </div>
+                              </td>
+
+                              {/* Status */}
+                              <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
+                                <Badge
+                                  variant="outline"
+                                  className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
+                                  title={item.status}
+                                >
+                                  <span className="truncate">{item.status}</span>
+                                </Badge>
+                              </td>
+
+                              {/* Completion Date */}
+                              <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
+                                <span className="block w-full min-w-0 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap" title={completedNptFull}>
+                                  {completedNptDate}
+                                </span>
+                              </td>
+
+                              {/* SMS Status */}
+                              <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
+                                {hasSent ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
+                                    title={smsStatusLabel}
+                                  >
+                                    <span className="truncate">{smsStatusLabel}</span>
+                                  </Badge>
+                                ) : (
+                                  <Badge
+                                    variant="outline"
+                                    className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-400"
+                                    title={smsStatusLabel}
+                                  >
+                                    <span className="truncate">{smsStatusLabel}</span>
+                                  </Badge>
+                                )}
+                              </td>
+
+                              {/* Action Buttons */}
+                              <td className="py-3 px-1.5 2xl:px-2 text-right overflow-hidden align-middle">
+                                <div className="inline-flex items-center justify-end gap-1 2xl:gap-1.5 max-w-full">
+                                  {isReadOnly ? (
+                                    <Badge variant="outline" className="text-[10px] text-slate-500 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shrink-0">
+                                      Audit Only
+                                    </Badge>
+                                  ) : (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        className="h-7 gap-1 text-[11px] font-bold px-2 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs shrink-0"
+                                        onClick={() => handleOpenNotificationModal(item, 'REPAIR_COMPLETED')}
+                                        title="Send Repaired SMS Notification"
+                                      >
+                                        <Smartphone className="size-3.5 shrink-0" />
+                                        <span>Send SMS</span>
+                                      </Button>
+
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-7 gap-1 text-[11px] font-bold px-2 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 shrink-0"
+                                        onClick={() => handleDirectWhatsApp(item, 'REPAIR_COMPLETED')}
+                                        title="Send WhatsApp Notification"
+                                      >
+                                        <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                        <span>WhatsApp</span>
+                                      </Button>
+                                    </>
+                                  )}
+
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 w-7 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 p-0 shrink-0"
+                                    onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                                    title="View Repair Ticket Details"
+                                    aria-label={`View repair #${item.repairNumber}`}
+                                  >
+                                    <Eye className="size-3.5 shrink-0" />
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
 
               {/* Pagination Controls */}
               {repairedTotalPages > 1 && (
-                <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
                   <span className="text-slate-500">
                     Showing {repairedTotal === 0 ? 0 : (repairedPage - 1) * 20 + 1}–{Math.min(repairedPage * 20, repairedTotal)} of {repairedTotal} records
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs"
+                      className="h-8 sm:h-7 text-xs"
                       disabled={repairedPage <= 1 || repairedLoading}
                       onClick={() => setRepairedPage((p) => Math.max(1, p - 1))}
                     >
@@ -1258,7 +1447,7 @@ export default function SmsCenter() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs"
+                      className="h-8 sm:h-7 text-xs"
                       disabled={repairedPage >= repairedTotalPages || repairedLoading}
                       onClick={() => setRepairedPage((p) => p + 1)}
                     >
@@ -1371,24 +1560,32 @@ export default function SmsCenter() {
           </Card>
 
           {/* Received Devices Results Table */}
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-row items-center justify-between">
-              <div>
+          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden">
+            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-cyan-500" />
-                  <span>Devices Received at MTS Lab ({receivedTotal})</span>
+                  <Tag className="w-4 h-4 text-cyan-500 shrink-0" />
+                  <span className="break-words">Devices Received at MTS Lab ({receivedTotal})</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Intake records filtered by device received date. Confirmation SMS provides tracking link to customer.
                 </CardDescription>
               </div>
 
-              <div className="text-xs text-slate-400">
-                Page {receivedPage} of {receivedTotalPages}
+              <div className="flex items-center gap-2 shrink-0">
+                {receivedLoading && receivedList.length > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-400">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Updating...
+                  </span>
+                )}
+                <div className="text-xs text-slate-400 whitespace-nowrap">
+                  Page {receivedPage} of {receivedTotalPages}
+                </div>
               </div>
             </CardHeader>
-            <CardContent className="p-0">
-              {receivedError ? (
+            <CardContent className="p-0 min-w-0">
+              {receivedError && receivedList.length === 0 ? (
                 <div className="py-12 text-center text-xs text-rose-500 bg-rose-50/50 dark:bg-rose-950/20 m-4 rounded-xl border border-rose-200 dark:border-rose-900/50 space-y-3 p-4">
                   <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-600 flex items-center justify-center mx-auto">
                     <AlertTriangle className="w-5 h-5" />
@@ -1407,23 +1604,26 @@ export default function SmsCenter() {
                     Retry Loading
                   </Button>
                 </div>
-              ) : receivedLoading ? (
-                <div className="p-4">
-                  <TableSkeleton rows={6} columns={7} />
-                </div>
+              ) : receivedLoading && receivedList.length === 0 ? (
+                <SmsCenterTableSkeleton
+                  variant="RECEIVED"
+                  rows={6}
+                  isCollapsed={isCollapsed}
+                  isReadOnly={isReadOnly}
+                />
               ) : receivedList.length === 0 ? (
-                <div className="py-16 text-center text-xs text-slate-400 bg-slate-50/50 dark:bg-slate-950/20 m-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="py-16 text-center text-xs text-slate-400 bg-slate-50/50 dark:bg-slate-950/20 m-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-2 p-4">
                   <p className="font-semibold text-slate-600 dark:text-slate-300">
                     No received devices found for {receivedPreset === 'TODAY' ? 'Today' : receivedPreset === 'YESTERDAY' ? 'Yesterday' : receivedPreset === 'THIS_WEEK' ? 'This Week' : receivedPreset === 'THIS_MONTH' ? 'This Month' : 'the selected period'}.
                   </p>
                   <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
                     Try adjusting your date filters like This Month or All Received, or clear your search input.
                   </p>
-                  <div className="pt-1 flex items-center justify-center gap-2">
+                  <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs font-semibold"
+                      className="h-8 text-xs font-semibold"
                       onClick={() => {
                         setReceivedPreset('THIS_MONTH');
                         setReceivedPage(1);
@@ -1434,7 +1634,7 @@ export default function SmsCenter() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs font-semibold"
+                      className="h-8 text-xs font-semibold"
                       onClick={() => {
                         setReceivedPreset('ALL');
                         setReceivedPage(1);
@@ -1445,71 +1645,44 @@ export default function SmsCenter() {
                   </div>
                 </div>
               ) : (
-                <div className="mts-table-scroll">
-                  <table className={cn("w-full text-left text-xs", isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[880px] xl:min-w-0")}>
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-950/60">
-                        <th className="py-3 px-3.5">Repair #</th>
-                        <th className="py-3 px-3">Customer</th>
-                        <th className="py-3 px-3">Phone</th>
-                        <th className="py-3 px-3">Device Model</th>
-                        <th className="py-3 px-3">Reported Problem</th>
-                        <th className="py-3 px-3">Status</th>
-                        <th className="py-3 px-3">Received (NPT)</th>
-                        <th className="py-3 px-3">SMS Status</th>
-                        <th className="py-3 px-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                      {receivedList.map((item) => {
-                        const hasSent = item.smsSummary?.status === 'SENT';
-                        const isPhoneValid = item.phoneValidation?.isValid;
+                <>
+                  {/* Mobile & Compact Tablet Responsive Cards */}
+                  <div
+                    className={cn(
+                      isCollapsed ? 'lg:hidden' : 'xl:hidden',
+                      'p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0 transition-opacity',
+                      receivedLoading && 'opacity-70'
+                    )}
+                  >
+                    {receivedList.map((item) => {
+                      const hasSent = item.smsSummary?.status === 'SENT';
+                      const isPhoneValid = item.phoneValidation?.isValid;
+                      const device = formatDeviceName(item.deviceBrand, item.deviceModel);
+                      const receivedNptDate = item.receivedDate ? toNepalDateString(item.receivedDate) : '—';
+                      const receivedNptFull = item.receivedDate ? formatNepalDateTime(item.receivedDate) : '—';
 
-                        return (
-                          <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/60 transition-colors">
-                            {/* Repair Number */}
-                            <td className="py-3 px-3.5 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                              <span className="text-cyan-600 hover:underline cursor-pointer" onClick={() => navigate(`/dashboard/repairs/${item.id}`)}>
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5 space-y-3 min-w-0"
+                        >
+                          <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-200/70 dark:border-slate-800">
+                            <div className="min-w-0">
+                              <button
+                                type="button"
+                                className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer text-left"
+                                onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                              >
                                 #{item.repairNumber}
-                              </span>
-                            </td>
-
-                            {/* Customer Name */}
-                            <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[130px]" title={item.customerName}>
-                              {item.customerName}
-                            </td>
-
-                            {/* Customer Phone */}
-                            <td className="py-3 px-3 font-mono whitespace-nowrap">
-                              <span className={cn("text-xs font-semibold tabular-nums", isPhoneValid ? "text-slate-700 dark:text-slate-300" : "text-rose-600")}>
-                                {item.phoneValidation?.displayFormatted || item.customerPhoneRaw}
-                              </span>
-                            </td>
-
-                            {/* Device Model */}
-                            <td className="py-3 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[140px]" title={formatDeviceName(item.deviceBrand, item.deviceModel).fullName}>
-                              <span className="font-semibold">{formatDeviceName(item.deviceBrand, item.deviceModel).brand}</span> {formatDeviceName(item.deviceBrand, item.deviceModel).model}
-                            </td>
-
-                            {/* Problem */}
-                            <td className="py-3 px-3 text-slate-500 truncate max-w-[160px] italic" title={item.problemDescription || 'Inspection'}>
-                              {item.problemDescription || 'Inspection'}
-                            </td>
-
-                            {/* Status */}
-                            <td className="py-3 px-3">
+                              </button>
+                              <div className="text-[11px] font-mono text-slate-500 mt-0.5" title={receivedNptFull}>
+                                Received: {receivedNptDate} (NPT)
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
                               <Badge variant="outline" className="text-[10px]">
                                 {item.status}
                               </Badge>
-                            </td>
-
-                            {/* Received Date */}
-                            <td className="py-3 px-3 font-mono text-[11px] text-slate-500">
-                              {item.receivedDate ? toNepalDateString(item.receivedDate) : '—'}
-                            </td>
-
-                            {/* SMS Status */}
-                            <td className="py-3 px-3">
                               {hasSent ? (
                                 <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400">
                                   Notified ({item.smsSummary?.count}x)
@@ -1519,71 +1692,274 @@ export default function SmsCenter() {
                                   Unnotified
                                 </Badge>
                               )}
-                            </td>
+                            </div>
+                          </div>
 
-                            {/* Action Buttons */}
-                            <td className="py-3 px-3 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                {isReadOnly ? (
-                                  <Badge variant="outline" className="text-[10px] text-slate-500 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-                                    Audit Only
-                                  </Badge>
-                                ) : (
-                                  <>
-                                    <Button
-                                      size="sm"
-                                      className="h-7 text-[11px] font-bold px-2.5 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs"
-                                      onClick={() => handleOpenNotificationModal(item, 'DEVICE_RECEIVED')}
-                                      title="Send Received Confirmation SMS"
-                                    >
-                                      <Smartphone className="w-3 h-3 mr-1" />
-                                      <span>Send SMS</span>
-                                    </Button>
+                          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 text-xs">
+                            <div className="min-w-0">
+                              <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Customer</span>
+                              <p className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={item.customerName}>
+                                {item.customerName}
+                              </p>
+                              <p className={cn('font-mono text-[11px] font-semibold tabular-nums', isPhoneValid ? 'text-slate-600 dark:text-slate-400' : 'text-rose-600')}>
+                                {item.phoneValidation?.displayFormatted || item.customerPhoneRaw}
+                              </p>
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Device Model</span>
+                              <p className="text-slate-700 dark:text-slate-300 break-words" title={device.fullName}>
+                                <span className="font-semibold">{device.brand}</span> {device.model}
+                              </p>
+                            </div>
+                          </div>
 
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-7 text-[11px] font-bold px-2 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-                                      onClick={() => handleDirectWhatsApp(item, 'DEVICE_RECEIVED')}
-                                      title="Send WhatsApp Confirmation"
-                                    >
-                                      <MessageSquare className="w-3 h-3 text-emerald-600" />
-                                      <span className="hidden sm:inline ml-1">WhatsApp</span>
-                                    </Button>
-                                  </>
-                                )}
+                          <div className="min-w-0">
+                            <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Reported Problem</span>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 italic break-words">
+                              {item.problemDescription || 'Inspection'}
+                            </p>
+                          </div>
+
+                          <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2">
+                            {isReadOnly ? (
+                              <Badge variant="outline" className="text-[10px] text-slate-500 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 mr-auto">
+                                Audit Only
+                              </Badge>
+                            ) : (
+                              <>
+                                <Button
+                                  size="sm"
+                                  className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs"
+                                  onClick={() => handleOpenNotificationModal(item, 'DEVICE_RECEIVED')}
+                                  title="Send Received Confirmation SMS"
+                                >
+                                  <Smartphone className="size-3.5 shrink-0" />
+                                  <span>Send SMS</span>
+                                </Button>
 
                                 <Button
                                   size="sm"
-                                  variant="ghost"
-                                  className="h-7 text-xs text-slate-500 px-1.5 shrink-0"
-                                  onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
-                                  title="View Repair Ticket Details"
-                                  aria-label={`View repair #${item.repairNumber}`}
+                                  variant="outline"
+                                  className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                  onClick={() => handleDirectWhatsApp(item, 'DEVICE_RECEIVED')}
+                                  title="Send WhatsApp Confirmation"
                                 >
-                                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                                  <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                  <span>WhatsApp</span>
                                 </Button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                              </>
+                            )}
+
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-9 min-h-[38px] w-9 p-0 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 shrink-0"
+                              onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                              title="View Repair Ticket Details"
+                              aria-label={`View repair #${item.repairNumber}`}
+                            >
+                              <Eye className="size-4 shrink-0" />
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Fixed 9-Column Table — Fits Viewport Without Horizontal Scrolling */}
+                  <div className={cn(isCollapsed ? 'hidden lg:block' : 'hidden xl:block', 'mts-table-scroll w-full min-w-0')}>
+                    <table
+                      className={cn(
+                        'w-full table-fixed text-left text-xs border-collapse transition-opacity',
+                        isCollapsed ? 'lg:min-w-0' : 'xl:min-w-0',
+                        receivedLoading && 'opacity-70'
+                      )}
+                    >
+                      <colgroup>
+                        <col className="w-[106px] xl:w-[114px] 2xl:w-[130px]" />
+                        <col />
+                        <col className="w-[120px] xl:w-[126px] 2xl:w-[136px]" />
+                        <col />
+                        <col />
+                        <col className="w-[92px] xl:w-[102px] 2xl:w-[124px]" />
+                        <col className="w-[88px] xl:w-[96px] 2xl:w-[116px]" />
+                        <col className="w-[88px] xl:w-[94px] 2xl:w-[104px]" />
+                        <col className={isReadOnly ? 'w-[122px]' : 'w-[224px] xl:w-[228px] 2xl:w-[240px]'} />
+                      </colgroup>
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-950/60">
+                          <th className="py-3 px-1.5 2xl:px-2 whitespace-nowrap overflow-hidden">Repair #</th>
+                          <th className="py-3 px-2 whitespace-nowrap overflow-hidden">Customer</th>
+                          <th className="py-3 px-2 whitespace-nowrap overflow-hidden">Phone</th>
+                          <th className="py-3 px-2 whitespace-nowrap overflow-hidden">Device Model</th>
+                          <th className="py-3 px-2 whitespace-nowrap overflow-hidden">Reported Problem</th>
+                          <th className="py-3 px-1.5 2xl:px-2 whitespace-nowrap overflow-hidden">Status</th>
+                          <th className="py-3 px-1.5 2xl:px-2 leading-tight whitespace-normal break-words overflow-hidden">Received (NPT)</th>
+                          <th className="py-3 px-1.5 2xl:px-2 whitespace-nowrap overflow-hidden">SMS Status</th>
+                          <th className="py-3 px-1.5 2xl:px-2 text-right whitespace-nowrap overflow-hidden">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        {receivedList.map((item) => {
+                          const hasSent = item.smsSummary?.status === 'SENT';
+                          const isPhoneValid = item.phoneValidation?.isValid;
+                          const device = formatDeviceName(item.deviceBrand, item.deviceModel);
+                          const receivedNptDate = item.receivedDate ? toNepalDateString(item.receivedDate) : '—';
+                          const receivedNptFull = item.receivedDate ? formatNepalDateTime(item.receivedDate) : '—';
+                          const phoneDisplay = item.phoneValidation?.displayFormatted || item.customerPhoneRaw;
+                          const smsStatusLabel = hasSent ? `Notified (${item.smsSummary?.count}x)` : 'Unnotified';
+
+                          return (
+                            <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/60 transition-colors">
+                              {/* Repair Number */}
+                              <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
+                                <button
+                                  type="button"
+                                  className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
+                                  onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                                  title={`Open repair #${item.repairNumber}`}
+                                >
+                                  #{item.repairNumber}
+                                </button>
+                              </td>
+
+                              {/* Customer Name */}
+                              <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="min-w-0 truncate font-semibold text-slate-800 dark:text-slate-200" title={item.customerName}>
+                                  {item.customerName}
+                                </div>
+                              </td>
+
+                              {/* Customer Phone */}
+                              <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
+                                <span
+                                  className={cn(
+                                    'block w-full min-w-0 truncate font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap',
+                                    isPhoneValid ? 'text-slate-700 dark:text-slate-300' : 'text-rose-600'
+                                  )}
+                                  title={phoneDisplay}
+                                >
+                                  {phoneDisplay}
+                                </span>
+                              </td>
+
+                              {/* Device Model */}
+                              <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="min-w-0 truncate text-slate-700 dark:text-slate-300" title={device.fullName}>
+                                  <span className="font-semibold">{device.brand}</span> {device.model}
+                                </div>
+                              </td>
+
+                              {/* Problem */}
+                              <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="min-w-0 truncate italic text-slate-500 dark:text-slate-400" title={item.problemDescription || 'Inspection'}>
+                                  {item.problemDescription || 'Inspection'}
+                                </div>
+                              </td>
+
+                              {/* Status */}
+                              <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
+                                <Badge
+                                  variant="outline"
+                                  className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0"
+                                  title={item.status}
+                                >
+                                  <span className="truncate">{item.status}</span>
+                                </Badge>
+                              </td>
+
+                              {/* Received Date */}
+                              <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
+                                <span className="block w-full min-w-0 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap" title={receivedNptFull}>
+                                  {receivedNptDate}
+                                </span>
+                              </td>
+
+                              {/* SMS Status */}
+                              <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
+                                {hasSent ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
+                                    title={smsStatusLabel}
+                                  >
+                                    <span className="truncate">{smsStatusLabel}</span>
+                                  </Badge>
+                                ) : (
+                                  <Badge
+                                    variant="outline"
+                                    className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-400"
+                                    title={smsStatusLabel}
+                                  >
+                                    <span className="truncate">{smsStatusLabel}</span>
+                                  </Badge>
+                                )}
+                              </td>
+
+                              {/* Action Buttons */}
+                              <td className="py-3 px-1.5 2xl:px-2 text-right overflow-hidden align-middle">
+                                <div className="inline-flex items-center justify-end gap-1 2xl:gap-1.5 max-w-full">
+                                  {isReadOnly ? (
+                                    <Badge variant="outline" className="text-[10px] text-slate-500 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shrink-0">
+                                      Audit Only
+                                    </Badge>
+                                  ) : (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        className="h-7 gap-1 text-[11px] font-bold px-2 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs shrink-0"
+                                        onClick={() => handleOpenNotificationModal(item, 'DEVICE_RECEIVED')}
+                                        title="Send Received Confirmation SMS"
+                                      >
+                                        <Smartphone className="size-3.5 shrink-0" />
+                                        <span>Send SMS</span>
+                                      </Button>
+
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-7 gap-1 text-[11px] font-bold px-2 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 shrink-0"
+                                        onClick={() => handleDirectWhatsApp(item, 'DEVICE_RECEIVED')}
+                                        title="Send WhatsApp Confirmation"
+                                      >
+                                        <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                        <span>WhatsApp</span>
+                                      </Button>
+                                    </>
+                                  )}
+
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 w-7 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 p-0 shrink-0"
+                                    onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                                    title="View Repair Ticket Details"
+                                    aria-label={`View repair #${item.repairNumber}`}
+                                  >
+                                    <Eye className="size-3.5 shrink-0" />
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
 
               {/* Pagination Controls */}
               {receivedTotalPages > 1 && (
-                <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
                   <span className="text-slate-500">
                     Showing {receivedTotal === 0 ? 0 : (receivedPage - 1) * 20 + 1}–{Math.min(receivedPage * 20, receivedTotal)} of {receivedTotal} records
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs"
+                      className="h-8 sm:h-7 text-xs"
                       disabled={receivedPage <= 1 || receivedLoading}
                       onClick={() => setReceivedPage((p) => Math.max(1, p - 1))}
                     >
@@ -1596,7 +1972,7 @@ export default function SmsCenter() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs"
+                      className="h-8 sm:h-7 text-xs"
                       disabled={receivedPage >= receivedTotalPages || receivedLoading}
                       onClick={() => setReceivedPage((p) => p + 1)}
                     >
@@ -1613,13 +1989,13 @@ export default function SmsCenter() {
         {/* ---------------------------------------------------- */}
         {/* TAB 3: AWAITING CONFIRMATION QUEUE                   */}
         {/* ---------------------------------------------------- */}
-        <TabsContent value="CONFIRMATION" className="space-y-4 pt-1">
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+        <TabsContent value="CONFIRMATION" className="space-y-4 pt-1 min-w-0">
+          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden">
             <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-500" />
-                  <span>Awaiting Staff Delivery Confirmation ({pendingConfirmationsList.length})</span>
+                  <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span className="break-words">Awaiting Staff Delivery Confirmation ({pendingConfirmationsList.length})</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
                   When Windows Phone Link or WhatsApp is opened, the app cannot detect when the OS 'Send' button is pressed. Staff must verify delivery here.
@@ -1631,126 +2007,263 @@ export default function SmsCenter() {
                 size="sm"
                 onClick={fetchPendingConfirmations}
                 disabled={pendingConfirmationsLoading}
-                className="h-8 text-xs border-slate-200 dark:border-slate-800"
+                className="h-8 text-xs border-slate-200 dark:border-slate-800 shrink-0 self-start sm:self-auto"
               >
                 <RefreshCw className={cn("w-3 h-3 mr-1.5", pendingConfirmationsLoading && "animate-spin")} />
                 Refresh Queue
               </Button>
             </CardHeader>
 
-            <CardContent>
-              {pendingConfirmationsLoading ? (
-                <div className="py-2">
-                  <TableSkeleton rows={4} columns={7} />
+            <CardContent className="min-w-0">
+              {pendingConfirmationsLoading && pendingConfirmationsList.length === 0 ? (
+                <div className="py-1">
+                  <SmsCenterTableSkeleton
+                    variant="CONFIRMATION"
+                    rows={4}
+                    isCollapsed={isCollapsed}
+                    isReadOnly={isReadOnly}
+                  />
                 </div>
               ) : pendingConfirmationsList.length === 0 ? (
-                <div className="py-16 text-center text-xs text-slate-400 bg-emerald-50/40 dark:bg-emerald-950/20 rounded-xl border border-dashed border-emerald-200 dark:border-emerald-800/40 space-y-2">
+                <div className="py-16 text-center text-xs text-slate-400 bg-emerald-50/40 dark:bg-emerald-950/20 rounded-xl border border-dashed border-emerald-200 dark:border-emerald-800/40 space-y-2 p-4">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
                   <p className="font-semibold text-slate-700 dark:text-slate-300">All launched notifications have been verified!</p>
                   <p className="text-[11px] text-slate-500">There are no messages currently waiting for staff confirmation.</p>
                 </div>
               ) : (
-                <div className="mts-table-scroll">
-                  <table className={cn("w-full text-left text-xs", isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0")}>
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-                        <th className="py-2.5 px-3">Repair #</th>
-                        <th className="py-2.5 px-3">Customer & Recipient</th>
-                        <th className="py-2.5 px-3">Channel</th>
-                        <th className="py-2.5 px-3">Message Preview</th>
-                        <th className="py-2.5 px-3">Opened By</th>
-                        <th className="py-2.5 px-3">Launched At</th>
-                        <th className="py-2.5 px-3 text-right">Confirm Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {paginatedConfirmations.map((item) => {
-                        const isWa = item.channel === 'WHATSAPP';
-                        return (
-                          <tr key={item.id} className="hover:bg-amber-50/30 dark:hover:bg-amber-950/10">
-                            <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100">
-                              <span
-                                className="text-cyan-600 hover:underline cursor-pointer"
-                                onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
-                              >
-                                #{item.repairNumber}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <div className="font-semibold text-slate-800 dark:text-slate-200">{item.customerName}</div>
-                              <div className="font-mono text-[11px] text-slate-500">{item.customerPhoneNormalized || item.customerPhoneRaw}</div>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  "text-[10px] font-bold",
-                                  isWa
-                                    ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
-                                    : "text-cyan-700 bg-cyan-50 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-400"
-                                )}
-                              >
-                                {isWa ? 'WhatsApp' : 'Phone Link / SMS'}
-                              </Badge>
-                            </td>
-                            <td className="py-2.5 px-3 max-w-[220px]">
-                              <span className="truncate block text-slate-600 dark:text-slate-300 italic" title={item.messageContent}>
-                                "{item.messageContent}"
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
-                              {item.senderStaffName}
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-400 text-[11px] font-mono">
-                              {item.openedAt || item.createdAt
-                                ? new Date(item.openedAt || item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                                : '—'}
-                            </td>
-                            <td className="py-2.5 px-3 text-right">
-                              {isReadOnly ? (
-                                <Badge variant="secondary" className="text-[10px] text-amber-700 bg-amber-50">
-                                  Awaiting Staff Confirmation
-                                </Badge>
-                              ) : (
-                                <div className="flex items-center justify-end gap-1.5">
-                                  <Button
-                                    size="sm"
-                                    className="h-7 text-[11px] font-bold px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
-                                    onClick={() => handleInlineConfirm(item.id, 'STAFF_CONFIRMED_SENT')}
-                                  >
-                                    <Check className="w-3 h-3 mr-1" />
-                                    YES — Sent
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-7 text-[11px] font-semibold px-2 text-rose-600 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                                    onClick={() => handleInlineConfirm(item.id, 'FAILED')}
-                                  >
-                                    <X className="w-3 h-3 mr-1" />
-                                    NO — Not Sent
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-7 text-[11px] text-slate-400 hover:text-slate-600 px-1.5"
-                                    onClick={() => handleInlineConfirm(item.id, 'CANCELLED')}
-                                    title="Cancel notification record"
-                                  >
-                                    Cancel
-                                  </Button>
-                                </div>
+                <>
+                  {/* Mobile & Compact Tablet Cards */}
+                  <div
+                    className={cn(
+                      isCollapsed ? 'lg:hidden' : 'xl:hidden',
+                      'grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0 transition-opacity',
+                      pendingConfirmationsLoading && 'opacity-70'
+                    )}
+                  >
+                    {paginatedConfirmations.map((item) => {
+                      const isWa = item.channel === 'WHATSAPP';
+                      const launchedRaw = item.openedAt || item.createdAt;
+                      const launchedShort = launchedRaw ? formatNepalTime(launchedRaw) || '—' : '—';
+                      const launchedFull = launchedRaw ? formatNepalDateTime(launchedRaw) : '—';
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-amber-200/70 dark:border-amber-900/40 bg-amber-50/30 dark:bg-slate-950/50 p-3.5 space-y-3 min-w-0"
+                        >
+                          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-800">
+                            <button
+                              type="button"
+                              className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                              onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
+                            >
+                              #{item.repairNumber}
+                            </button>
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'text-[10px] font-bold shrink-0',
+                                isWa
+                                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400'
+                                  : 'text-cyan-700 bg-cyan-50 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-400'
                               )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            >
+                              {isWa ? 'WhatsApp' : 'Phone Link / SMS'}
+                            </Badge>
+                          </div>
+
+                          <div className="flex items-start justify-between gap-2 text-xs">
+                            <div className="min-w-0">
+                              <div className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={item.customerName}>
+                                {item.customerName}
+                              </div>
+                              <div className="font-mono text-[11px] text-slate-500 tabular-nums">
+                                {item.customerPhoneNormalized || item.customerPhoneRaw}
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{item.senderStaffName}</div>
+                              <div className="text-[11px] font-mono text-slate-400" title={launchedFull}>
+                                {launchedShort}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-2.5 text-xs text-slate-600 dark:text-slate-300 italic break-words">
+                            "{item.messageContent}"
+                          </div>
+
+                          <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-end gap-1.5">
+                            {isReadOnly ? (
+                              <Badge variant="secondary" className="text-[10px] text-amber-700 bg-amber-50 dark:bg-amber-950/60 dark:text-amber-300 mr-auto">
+                                Awaiting Staff Confirmation
+                              </Badge>
+                            ) : (
+                              <>
+                                <Button
+                                  size="sm"
+                                  className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1 text-xs font-bold px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                                  onClick={() => handleInlineConfirm(item.id, 'STAFF_CONFIRMED_SENT')}
+                                >
+                                  <Check className="size-3.5 shrink-0" />
+                                  <span>YES — Sent</span>
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-9 min-h-[38px] flex-1 min-w-[108px] gap-1 text-xs font-semibold px-2.5 text-rose-600 border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                  onClick={() => handleInlineConfirm(item.id, 'FAILED')}
+                                >
+                                  <X className="size-3.5 shrink-0" />
+                                  <span>NO — Not Sent</span>
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-9 min-h-[38px] text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 px-2.5"
+                                  onClick={() => handleInlineConfirm(item.id, 'CANCELLED')}
+                                  title="Cancel notification record"
+                                >
+                                  Cancel
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Fixed 7-Column Table */}
+                  <div className={cn(isCollapsed ? 'hidden lg:block' : 'hidden xl:block', 'mts-table-scroll w-full min-w-0')}>
+                    <table
+                      className={cn(
+                        'w-full table-fixed text-left text-xs border-collapse transition-opacity',
+                        isCollapsed ? 'lg:min-w-0' : 'xl:min-w-0',
+                        pendingConfirmationsLoading && 'opacity-70'
+                      )}
+                    >
+                      <colgroup>
+                        <col className="w-[108px] xl:w-[118px]" />
+                        <col className="w-[15%]" />
+                        <col className="w-[116px] xl:w-[126px]" />
+                        <col />
+                        <col className="w-[12%]" />
+                        <col className="w-[84px] xl:w-[92px]" />
+                        <col className={isReadOnly ? 'w-[176px]' : 'w-[258px] xl:w-[270px]'} />
+                      </colgroup>
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Repair #</th>
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Customer & Recipient</th>
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Channel</th>
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Message Preview</th>
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Opened By</th>
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Launched At</th>
+                          <th className="py-2.5 px-2 text-right whitespace-nowrap overflow-hidden">Confirm Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {paginatedConfirmations.map((item) => {
+                          const isWa = item.channel === 'WHATSAPP';
+                          const launchedRaw = item.openedAt || item.createdAt;
+                          const launchedShort = launchedRaw ? formatNepalTime(launchedRaw) || '—' : '—';
+                          const launchedFull = launchedRaw ? formatNepalDateTime(launchedRaw) : '—';
+
+                          return (
+                            <tr key={item.id} className="hover:bg-amber-50/30 dark:hover:bg-amber-950/10">
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <button
+                                  type="button"
+                                  className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
+                                  onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
+                                  title={`Open repair #${item.repairNumber}`}
+                                >
+                                  #{item.repairNumber}
+                                </button>
+                              </td>
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="font-semibold text-slate-800 dark:text-slate-200 truncate min-w-0" title={item.customerName}>
+                                  {item.customerName}
+                                </div>
+                                <div className="font-mono text-[11px] text-slate-500 tabular-nums truncate min-w-0">
+                                  {item.customerPhoneNormalized || item.customerPhoneRaw}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    'inline-flex max-w-full overflow-hidden text-[10px] font-bold px-1.5 py-0',
+                                    isWa
+                                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400'
+                                      : 'text-cyan-700 bg-cyan-50 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-400'
+                                  )}
+                                >
+                                  <span className="truncate">{isWa ? 'WhatsApp' : 'Phone Link / SMS'}</span>
+                                </Badge>
+                              </td>
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <span className="truncate block min-w-0 text-slate-600 dark:text-slate-300 italic" title={item.messageContent}>
+                                  "{item.messageContent}"
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="truncate min-w-0 text-slate-600 dark:text-slate-400" title={item.senderStaffName}>
+                                  {item.senderStaffName}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <span className="block w-full min-w-0 truncate text-slate-400 text-[11px] font-mono whitespace-nowrap" title={launchedFull}>
+                                  {launchedShort}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-2 text-right overflow-hidden align-middle">
+                                {isReadOnly ? (
+                                  <Badge variant="secondary" className="text-[10px] text-amber-700 bg-amber-50 dark:bg-amber-950/60 dark:text-amber-300">
+                                    Awaiting Staff Confirmation
+                                  </Badge>
+                                ) : (
+                                  <div className="inline-flex items-center justify-end gap-1 max-w-full">
+                                    <Button
+                                      size="sm"
+                                      className="h-7 gap-1 text-[10.5px] font-bold px-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs shrink-0"
+                                      onClick={() => handleInlineConfirm(item.id, 'STAFF_CONFIRMED_SENT')}
+                                    >
+                                      <Check className="size-3.5 shrink-0" />
+                                      <span>YES — Sent</span>
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 gap-1 text-[10.5px] font-semibold px-2 text-rose-600 border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
+                                      onClick={() => handleInlineConfirm(item.id, 'FAILED')}
+                                    >
+                                      <X className="size-3.5 shrink-0" />
+                                      <span>NO — Not Sent</span>
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 text-[10.5px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-1.5 shrink-0"
+                                      onClick={() => handleInlineConfirm(item.id, 'CANCELLED')}
+                                      title="Cancel notification record"
+                                    >
+                                      Cancel
+                                    </Button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
 
-              {!pendingConfirmationsLoading && pendingConfirmationsList.length > 0 && (
+              {!(pendingConfirmationsLoading && pendingConfirmationsList.length === 0) && pendingConfirmationsList.length > 0 && (
                 <Pagination
                   currentPage={confirmMeta.page}
                   totalItems={confirmMeta.total}
@@ -1769,21 +2282,27 @@ export default function SmsCenter() {
         {/* ---------------------------------------------------- */}
         {/* TAB 4: COMPLETE NOTIFICATION AUDIT HISTORY           */}
         {/* ---------------------------------------------------- */}
-        <TabsContent value="HISTORY" className="space-y-4 pt-1">
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+        <TabsContent value="HISTORY" className="space-y-4 pt-1 min-w-0">
+          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden">
+            <CardHeader className="pb-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-cyan-500" />
-                  <span>Notification Audit History ({historyTotal})</span>
+                  <Clock className="w-4 h-4 text-cyan-500 shrink-0" />
+                  <span className="break-words">Notification Audit History ({historyTotal})</span>
+                  {historyLoading && historyList.length > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-400 ml-1">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Updating...
+                    </span>
+                  )}
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Comprehensive log of all customer notification attempts, staff confirmations, and status transitions.
                 </CardDescription>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="relative">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:items-center gap-2 w-full lg:w-auto min-w-0">
+                <div className="relative min-[420px]:col-span-2 sm:col-span-1">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <Input
                     placeholder="Search logs..."
@@ -1793,7 +2312,7 @@ export default function SmsCenter() {
                       setHistoryPage(1);
                     }}
                     onKeyDown={(e) => e.key === 'Enter' && fetchHistory()}
-                    className="h-8 text-xs pl-8 w-36 sm:w-48 bg-slate-50 dark:bg-slate-950"
+                    className="h-9 sm:h-8 text-xs pl-8 w-full sm:w-48 bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
 
@@ -1804,7 +2323,7 @@ export default function SmsCenter() {
                     setHistoryPage(1);
                   }}
                   aria-label="Filter notification logs by status"
-                  className="h-8 text-xs rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 text-slate-700 dark:text-slate-300"
+                  className="h-9 sm:h-8 text-xs rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 text-slate-700 dark:text-slate-300 w-full sm:w-auto"
                 >
                   <option value="ALL">All Statuses</option>
                   <option value="STAFF_CONFIRMED_SENT">Confirmed Sent</option>
@@ -1819,7 +2338,7 @@ export default function SmsCenter() {
                     setHistoryPage(1);
                   }}
                   aria-label="Filter notification logs by channel"
-                  className="h-8 text-xs rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 text-slate-700 dark:text-slate-300"
+                  className="h-9 sm:h-8 text-xs rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 text-slate-700 dark:text-slate-300 w-full sm:w-auto"
                 >
                   <option value="ALL">All Channels</option>
                   <option value="WINDOWS_PHONE_LINK">Phone Link</option>
@@ -1834,94 +2353,224 @@ export default function SmsCenter() {
                     setHistoryPage(1);
                     fetchHistory();
                   }}
-                  className="h-8 text-xs"
+                  className="h-9 sm:h-8 text-xs min-[420px]:col-span-2 sm:col-span-1 shrink-0"
                 >
                   <Filter className="w-3 h-3 mr-1" />
                   Filter
                 </Button>
               </div>
             </CardHeader>
-            <CardContent>
-              {historyLoading ? (
-                <div className="py-2">
-                  <TableSkeleton rows={6} columns={8} />
+            <CardContent className="min-w-0">
+              {historyLoading && historyList.length === 0 ? (
+                <div className="py-1">
+                  <SmsCenterTableSkeleton
+                    variant="HISTORY"
+                    rows={6}
+                    isCollapsed={isCollapsed}
+                  />
                 </div>
               ) : historyList.length === 0 ? (
-                <div className="py-16 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                <div className="py-16 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-4">
                   No notification logs found matching the filter criteria.
                 </div>
               ) : (
-                <div className="mts-table-scroll">
-                  <table className={cn("w-full text-left text-xs", isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0")}>
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-                        <th className="py-2.5 px-3">Repair #</th>
-                        <th className="py-2.5 px-3">Customer</th>
-                        <th className="py-2.5 px-3">Phone</th>
-                        <th className="py-2.5 px-3">Channel</th>
-                        <th className="py-2.5 px-3">Status</th>
-                        <th className="py-2.5 px-3">Staff Member</th>
-                        <th className="py-2.5 px-3">Message Preview</th>
-                        <th className="py-2.5 px-3 text-right">Timestamp</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {historyList.map((item) => {
-                        const isConfirmed = item.status === 'STAFF_CONFIRMED_SENT' || item.status === 'SENT';
-                        const isFailed = item.status === 'FAILED';
-                        const isWa = item.channel === 'WHATSAPP';
+                <>
+                  {/* Mobile & Compact Tablet Cards */}
+                  <div
+                    className={cn(
+                      isCollapsed ? 'lg:hidden' : 'xl:hidden',
+                      'grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0 transition-opacity',
+                      historyLoading && 'opacity-70'
+                    )}
+                  >
+                    {historyList.map((item) => {
+                      const isConfirmed = item.status === 'STAFF_CONFIRMED_SENT' || item.status === 'SENT';
+                      const isFailed = item.status === 'FAILED';
+                      const isWa = item.channel === 'WHATSAPP';
+                      const timestampFull = item.createdAt ? formatNepalDateTime(item.createdAt) : '—';
 
-                        return (
-                          <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                              <span className="text-cyan-600 hover:underline cursor-pointer" onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}>
-                                #{item.repairNumber}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-200 truncate max-w-[140px]" title={item.customerName}>
-                              {item.customerName}
-                            </td>
-                            <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums">
-                              {item.customerPhoneNormalized || item.customerPhoneRaw}
-                            </td>
-                            <td className="py-2.5 px-3 whitespace-nowrap">
-                              <Badge variant="outline" className={cn(
-                                "text-[10px]",
-                                isWa ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400" : "text-slate-600 dark:text-slate-300"
-                              )}>
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5 space-y-2.5 min-w-0"
+                        >
+                          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-800">
+                            <button
+                              type="button"
+                              className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                              onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
+                            >
+                              #{item.repairNumber}
+                            </button>
+                            <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'text-[10px]',
+                                  isWa ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'
+                                )}
+                              >
                                 {isWa ? 'WhatsApp' : item.channel?.replace(/_/g, ' ') || 'SMS'}
                               </Badge>
-                            </td>
-                            <td className="py-2.5 px-3 whitespace-nowrap">
-                              <Badge variant="outline" className={cn(
-                                "text-[10px] font-bold",
-                                isConfirmed
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400"
-                                  : isFailed
-                                  ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400"
-                                  : "bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300"
-                              )}>
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'text-[10px] font-bold',
+                                  isConfirmed
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                    : isFailed
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                                )}
+                              >
                                 {item.status.replace(/_/g, ' ')}
                               </Badge>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 truncate max-w-[160px]" title={`${item.senderStaffName || ''} (${item.senderStaffRole || ''})`}>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={item.customerName}>
+                              {item.customerName}
+                            </span>
+                            <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0">
+                              {item.customerPhoneNormalized || item.customerPhoneRaw}
+                            </span>
+                          </div>
+
+                          <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-2.5 text-xs text-slate-600 dark:text-slate-300 italic break-words">
+                            "{item.messageContent}"
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500">
+                            <span className="truncate" title={`${item.senderStaffName || ''} (${item.senderStaffRole || ''})`}>
                               {item.senderStaffName} ({item.senderStaffRole})
-                            </td>
-                            <td className="py-2.5 px-3 max-w-[240px] truncate text-slate-500 italic" title={item.messageContent}>
-                              "{item.messageContent}"
-                            </td>
-                            <td className="py-2.5 px-3 text-right text-slate-400 text-[11px] font-mono whitespace-nowrap">
-                              {item.createdAt ? new Date(item.createdAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '—'}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            </span>
+                            <span className="font-mono text-slate-400 shrink-0">{timestampFull}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Fixed 8-Column Table */}
+                  <div className={cn(isCollapsed ? 'hidden lg:block' : 'hidden xl:block', 'mts-table-scroll w-full min-w-0')}>
+                    <table
+                      className={cn(
+                        'w-full table-fixed text-left text-xs border-collapse transition-opacity',
+                        isCollapsed ? 'lg:min-w-0' : 'xl:min-w-0',
+                        historyLoading && 'opacity-70'
+                      )}
+                    >
+                      <colgroup>
+                        <col className="w-[106px] xl:w-[116px]" />
+                        <col className="w-[12%]" />
+                        <col className="w-[118px] xl:w-[126px]" />
+                        <col className="w-[92px] xl:w-[102px]" />
+                        <col className="w-[132px] xl:w-[146px]" />
+                        <col className="w-[13%]" />
+                        <col />
+                        <col className="w-[116px] xl:w-[128px]" />
+                      </colgroup>
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Repair #</th>
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Customer</th>
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Phone</th>
+                          <th className="py-2.5 px-1.5 whitespace-nowrap overflow-hidden">Channel</th>
+                          <th className="py-2.5 px-1.5 whitespace-nowrap overflow-hidden">Status</th>
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Staff Member</th>
+                          <th className="py-2.5 px-2 whitespace-nowrap overflow-hidden">Message Preview</th>
+                          <th className="py-2.5 px-2 text-right whitespace-nowrap overflow-hidden">Timestamp</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {historyList.map((item) => {
+                          const isConfirmed = item.status === 'STAFF_CONFIRMED_SENT' || item.status === 'SENT';
+                          const isFailed = item.status === 'FAILED';
+                          const isWa = item.channel === 'WHATSAPP';
+                          const timestampFull = item.createdAt ? formatNepalDateTime(item.createdAt) : '—';
+                          const timestampCompact = item.createdAt
+                            ? `${toNepalDateString(item.createdAt).slice(5)} ${formatNepalTime(item.createdAt)}`
+                            : '—';
+                          const phoneDisplay = item.customerPhoneNormalized || item.customerPhoneRaw;
+                          const channelLabel = isWa ? 'WhatsApp' : item.channel?.replace(/_/g, ' ') || 'SMS';
+                          const statusLabel = item.status.replace(/_/g, ' ');
+
+                          return (
+                            <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/50">
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <button
+                                  type="button"
+                                  className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
+                                  onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
+                                  title={`Open repair #${item.repairNumber}`}
+                                >
+                                  #{item.repairNumber}
+                                </button>
+                              </td>
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="font-medium text-slate-800 dark:text-slate-200 truncate min-w-0" title={item.customerName}>
+                                  {item.customerName}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <span className="block w-full min-w-0 truncate font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums" title={phoneDisplay}>
+                                  {phoneDisplay}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-1.5 overflow-hidden min-w-0 align-middle">
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    'inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0',
+                                    isWa ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'
+                                  )}
+                                  title={channelLabel}
+                                >
+                                  <span className="truncate">{channelLabel}</span>
+                                </Badge>
+                              </td>
+                              <td className="py-2.5 px-1.5 overflow-hidden min-w-0 align-middle">
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    'inline-flex max-w-full overflow-hidden text-[10px] font-bold px-1.5 py-0',
+                                    isConfirmed
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                      : isFailed
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400'
+                                      : 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                                  )}
+                                  title={statusLabel}
+                                >
+                                  <span className="truncate">{statusLabel}</span>
+                                </Badge>
+                              </td>
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="truncate min-w-0 text-slate-600 dark:text-slate-400" title={`${item.senderStaffName || ''} (${item.senderStaffRole || ''})`}>
+                                  {item.senderStaffName} ({item.senderStaffRole})
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                                <div className="truncate min-w-0 text-slate-500 italic" title={item.messageContent}>
+                                  "{item.messageContent}"
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-2 text-right overflow-hidden min-w-0 align-middle">
+                                <span className="block w-full min-w-0 truncate text-slate-400 text-[11px] font-mono whitespace-nowrap" title={timestampFull}>
+                                  {timestampCompact}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
 
-              {!historyLoading && historyTotal > 0 && (
+              {!(historyLoading && historyList.length === 0) && historyTotal > 0 && (
                 <Pagination
                   currentPage={historyPage}
                   totalItems={historyTotal}
@@ -1982,8 +2631,8 @@ export default function SmsCenter() {
             </div>
 
             {/* Filter Bar inside Modal */}
-            <div className="flex items-center gap-2 pt-3">
-              <div className="relative flex-1">
+            <div className="flex flex-wrap items-center gap-2 pt-3">
+              <div className="relative flex-1 min-w-[180px]">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <Input
                   placeholder="Search by customer, phone, repair #, staff..."
@@ -1998,42 +2647,44 @@ export default function SmsCenter() {
                   className="h-8 text-xs pl-8 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
                 />
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  if (selectedMetric) {
-                    setMetricRecordsPage(1);
-                    fetchMetricRecords(selectedMetric, globalPreset, metricSearch, 1);
-                  }
-                }}
-                className="h-8 text-xs shrink-0"
-              >
-                <Search className="w-3 h-3 mr-1" />
-                Filter
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setMetricSearch('');
-                  if (selectedMetric) {
-                    setMetricRecordsPage(1);
-                    fetchMetricRecords(selectedMetric, globalPreset, '', 1);
-                  }
-                }}
-                className="h-8 text-xs shrink-0 text-slate-500"
-              >
-                Clear
-              </Button>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    if (selectedMetric) {
+                      setMetricRecordsPage(1);
+                      fetchMetricRecords(selectedMetric, globalPreset, metricSearch, 1);
+                    }
+                  }}
+                  className="h-8 text-xs shrink-0"
+                >
+                  <Search className="w-3 h-3 mr-1" />
+                  Filter
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setMetricSearch('');
+                    if (selectedMetric) {
+                      setMetricRecordsPage(1);
+                      fetchMetricRecords(selectedMetric, globalPreset, '', 1);
+                    }
+                  }}
+                  className="h-8 text-xs shrink-0 text-slate-500"
+                >
+                  Clear
+                </Button>
+              </div>
             </div>
           </DialogHeader>
 
           {/* Modal Body / Table */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-            {metricRecordsLoading ? (
-              <div className="py-2">
-                <TableSkeleton rows={6} columns={7} />
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 min-h-0">
+            {metricRecordsLoading && metricRecords.length === 0 ? (
+              <div className="py-1">
+                <SmsMetricModalSkeleton rows={6} />
               </div>
             ) : metricRecords.length === 0 ? (
               <div className="py-12 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-1.5 p-4">
@@ -2044,115 +2695,206 @@ export default function SmsCenter() {
                 </p>
               </div>
             ) : (
-              <div className="mts-table-scroll rounded-lg border border-slate-200 dark:border-slate-800">
-                <table className="w-full min-w-[720px] lg:min-w-0 text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-950 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                    <tr>
-                      <th className="py-2 px-3">Repair #</th>
-                      <th className="py-2 px-3">Customer</th>
-                      <th className="py-2 px-3">Channel</th>
-                      <th className="py-2 px-3">Status</th>
-                      <th className="py-2 px-3">Staff</th>
-                      <th className="py-2 px-3">Message</th>
-                      <th className="py-2 px-3 text-right">Timestamp</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {metricRecords.map((item) => {
-                      const isWa = item.channel === 'WHATSAPP';
-                      const isConfirmed = item.status === 'STAFF_CONFIRMED_SENT' || item.status === 'SENT';
-                      const isDelivered = item.status === 'DELIVERED';
-                      const isFailed = item.status === 'FAILED';
-                      const timestamp = item.confirmedAt || item.sentAt || item.initiatedAt || item.createdAt;
+              <>
+                {/* Mobile Cards (< md) */}
+                <div className={cn('md:hidden space-y-2.5 transition-opacity', metricRecordsLoading && 'opacity-70')}>
+                  {metricRecords.map((item) => {
+                    const isWa = item.channel === 'WHATSAPP';
+                    const isConfirmed = item.status === 'STAFF_CONFIRMED_SENT' || item.status === 'SENT';
+                    const isDelivered = item.status === 'DELIVERED';
+                    const isFailed = item.status === 'FAILED';
+                    const timestamp = item.confirmedAt || item.sentAt || item.initiatedAt || item.createdAt;
+                    const timestampFull = timestamp ? formatNepalDateTime(timestamp) : '—';
 
-                      return (
-                        <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-2.5 px-3 font-mono font-bold whitespace-nowrap">
-                            <span
-                              className="text-cyan-600 hover:underline cursor-pointer"
-                              onClick={() => {
-                                setIsMetricModalOpen(false);
-                                navigate(`/dashboard/repairs/${item.repairId}`);
-                              }}
-                            >
-                              #{item.repairNumber || 'N/A'}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <div className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[140px]" title={item.customerName || 'Customer'}>{item.customerName || 'Customer'}</div>
-                            <div className="font-mono text-[11px] text-slate-500">{item.customerPhoneNormalized || item.customerPhoneRaw || '—'}</div>
-                          </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3 space-y-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            className="font-mono font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                            onClick={() => {
+                              setIsMetricModalOpen(false);
+                              navigate(`/dashboard/repairs/${item.repairId}`);
+                            }}
+                          >
+                            #{item.repairNumber || 'N/A'}
+                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
                             <Badge
                               variant="outline"
                               className={cn(
-                                "text-[10px] font-medium",
+                                'text-[10px] font-medium',
                                 isWa
-                                  ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
-                                  : "text-indigo-700 bg-indigo-50 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-400"
+                                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400'
+                                  : 'text-indigo-700 bg-indigo-50 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-400'
                               )}
                             >
                               {isWa ? 'WhatsApp' : 'SMS'}
                             </Badge>
-                          </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
                             <Badge
                               variant="outline"
                               className={cn(
-                                "text-[10px] font-bold",
+                                'text-[10px] font-bold',
                                 isConfirmed || isDelivered
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400'
                                   : isFailed
-                                  ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400"
-                                  : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400"
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400'
+                                  : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400'
                               )}
                             >
                               {item.status?.replace(/_/g, ' ') || 'UNKNOWN'}
                             </Badge>
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
-                            <div className="truncate max-w-[130px]" title={item.senderStaffName || 'Staff'}>{item.senderStaffName || 'Staff'}</div>
-                            <div className="text-[10px] text-slate-400">{item.senderStaffRole || ''}</div>
-                          </td>
-                          <td className="py-2.5 px-3 max-w-[200px]">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-slate-600 dark:text-slate-300 italic text-[11px]" title={item.messageContent}>
-                                "{item.messageContent || '—'}"
-                              </span>
-                              {item.messageContent && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    navigator.clipboard.writeText(item.messageContent);
-                                    toast.success('Message copied!');
-                                  }}
-                                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 p-1 cursor-pointer"
-                                  title="Copy text"
-                                  aria-label="Copy message content"
-                                >
-                                  <Copy className="w-3 h-3 shrink-0" />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 text-right text-[11px] font-mono text-slate-500 whitespace-nowrap">
-                            {timestamp ? new Date(timestamp).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '—'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{item.customerName || 'Customer'}</span>
+                          <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0">{item.customerPhoneNormalized || item.customerPhoneRaw || '—'}</span>
+                        </div>
+
+                        <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-2 text-[11px] text-slate-600 dark:text-slate-300 italic break-words">
+                          "{item.messageContent || '—'}"
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span className="truncate">{item.senderStaffName || 'Staff'}</span>
+                          <span className="font-mono shrink-0">{timestampFull}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop 7-Column Fixed Table (md+) */}
+                <div className="hidden md:block mts-table-scroll rounded-lg border border-slate-200 dark:border-slate-800">
+                  <table className={cn('w-full table-fixed text-left text-xs border-collapse transition-opacity', metricRecordsLoading && 'opacity-70')}>
+                    <colgroup>
+                      <col className="w-[106px]" />
+                      <col className="w-[17%]" />
+                      <col className="w-[82px]" />
+                      <col className="w-[120px]" />
+                      <col className="w-[14%]" />
+                      <col />
+                      <col className="w-[116px]" />
+                    </colgroup>
+                    <thead className="bg-slate-50 dark:bg-slate-950 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                      <tr>
+                        <th className="py-2 px-2.5 whitespace-nowrap overflow-hidden">Repair #</th>
+                        <th className="py-2 px-2.5 whitespace-nowrap overflow-hidden">Customer</th>
+                        <th className="py-2 px-2 whitespace-nowrap overflow-hidden">Channel</th>
+                        <th className="py-2 px-2 whitespace-nowrap overflow-hidden">Status</th>
+                        <th className="py-2 px-2 whitespace-nowrap overflow-hidden">Staff</th>
+                        <th className="py-2 px-2 whitespace-nowrap overflow-hidden">Message</th>
+                        <th className="py-2 px-2.5 text-right whitespace-nowrap overflow-hidden">Timestamp</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {metricRecords.map((item) => {
+                        const isWa = item.channel === 'WHATSAPP';
+                        const isConfirmed = item.status === 'STAFF_CONFIRMED_SENT' || item.status === 'SENT';
+                        const isDelivered = item.status === 'DELIVERED';
+                        const isFailed = item.status === 'FAILED';
+                        const timestamp = item.confirmedAt || item.sentAt || item.initiatedAt || item.createdAt;
+                        const timestampFull = timestamp ? formatNepalDateTime(timestamp) : '—';
+                        const timestampCompact = timestamp
+                          ? `${toNepalDateString(timestamp).slice(5)} ${formatNepalTime(timestamp)}`
+                          : '—';
+
+                        return (
+                          <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                            <td className="py-2.5 px-2.5 overflow-hidden min-w-0 align-middle">
+                              <button
+                                type="button"
+                                className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
+                                onClick={() => {
+                                  setIsMetricModalOpen(false);
+                                  navigate(`/dashboard/repairs/${item.repairId}`);
+                                }}
+                                title={`Open repair #${item.repairNumber || 'N/A'}`}
+                              >
+                                #{item.repairNumber || 'N/A'}
+                              </button>
+                            </td>
+                            <td className="py-2.5 px-2.5 overflow-hidden min-w-0 align-middle">
+                              <div className="font-semibold text-slate-800 dark:text-slate-200 truncate min-w-0" title={item.customerName || 'Customer'}>{item.customerName || 'Customer'}</div>
+                              <div className="font-mono text-[11px] text-slate-500 tabular-nums truncate min-w-0">{item.customerPhoneNormalized || item.customerPhoneRaw || '—'}</div>
+                            </td>
+                            <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'inline-flex max-w-full overflow-hidden text-[10px] font-medium px-1.5 py-0',
+                                  isWa
+                                    ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400'
+                                    : 'text-indigo-700 bg-indigo-50 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-400'
+                                )}
+                              >
+                                <span className="truncate">{isWa ? 'WhatsApp' : 'SMS'}</span>
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'inline-flex max-w-full overflow-hidden text-[10px] font-bold px-1.5 py-0',
+                                  isConfirmed || isDelivered
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                    : isFailed
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400'
+                                )}
+                                title={item.status?.replace(/_/g, ' ') || 'UNKNOWN'}
+                              >
+                                <span className="truncate">{item.status?.replace(/_/g, ' ') || 'UNKNOWN'}</span>
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-600 dark:text-slate-400 overflow-hidden min-w-0 align-middle">
+                              <div className="truncate min-w-0" title={item.senderStaffName || 'Staff'}>{item.senderStaffName || 'Staff'}</div>
+                              <div className="text-[10px] text-slate-400 truncate min-w-0">{item.senderStaffRole || ''}</div>
+                            </td>
+                            <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
+                              <div className="flex items-center gap-1 min-w-0">
+                                <span className="truncate min-w-0 text-slate-600 dark:text-slate-300 italic text-[11px]" title={item.messageContent}>
+                                  "{item.messageContent || '—'}"
+                                </span>
+                                {item.messageContent && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(item.messageContent);
+                                      toast.success('Message copied!');
+                                    }}
+                                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 p-1 cursor-pointer"
+                                    title="Copy text"
+                                    aria-label="Copy message content"
+                                  >
+                                    <Copy className="w-3 h-3 shrink-0" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-2.5 text-right text-[11px] font-mono text-slate-500 whitespace-nowrap overflow-hidden min-w-0 align-middle" title={timestampFull}>
+                              <span className="block truncate">{timestampCompact}</span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
 
           {/* Modal Footer with Pagination */}
-          <div className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-center justify-between gap-3 text-xs">
+          <div className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
             <span className="text-slate-500">
               Showing {metricRecordsTotal === 0 ? 0 : (metricRecordsPage - 1) * 15 + 1}–{Math.min(metricRecordsPage * 15, metricRecordsTotal)} of {metricRecordsTotal} total entries
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap justify-center">
               <Button
                 size="sm"
                 variant="outline"
@@ -2191,7 +2933,7 @@ export default function SmsCenter() {
               <Button
                 size="sm"
                 onClick={() => setIsMetricModalOpen(false)}
-                className="h-7 text-xs bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 ml-2"
+                className="h-7 text-xs bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 ml-1"
               >
                 Close
               </Button>
