@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { normalizeRole } from '@/lib/roles';
 
 interface AttendanceHeaderProps {
   role: string;
@@ -29,7 +28,6 @@ interface AttendanceHeaderProps {
   onExport: () => void;
   onOpenBulkModal: () => void;
   isLoading: boolean;
-  isRefreshing?: boolean;
   isManagement: boolean;
   isAdminOrSuperAdmin: boolean;
   isManager: boolean;
@@ -48,7 +46,6 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
   onExport,
   onOpenBulkModal,
   isLoading,
-  isRefreshing = false,
   isManagement,
   isAdminOrSuperAdmin,
   isManager,
@@ -59,32 +56,30 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
     return `${m}m ${String(s).padStart(2, '0')}s`;
   };
 
-  const normalizedRole = normalizeRole(role);
   const isToday = selectedDate === serverDate;
-  const isBusy = isLoading || isRefreshing;
 
   return (
-    <div className="space-y-3 sm:space-y-4 w-full min-w-0 max-w-full">
+    <div className="space-y-3 sm:space-y-4 w-full min-w-0">
       {/* Top Banner / Breadcrumb & Title */}
-      <div className="mts-surface-card flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5 sm:gap-4 bg-white dark:bg-slate-900 p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs w-full min-w-0">
+      <div className="mts-surface-card flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs w-full min-w-0">
         <div className="space-y-1.5 min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-            <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
               <UserCheck className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
               MTS Lab Operations
             </span>
-            <span className="text-slate-300 dark:text-slate-700 hidden sm:inline" aria-hidden="true">•</span>
+            <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
             {isAdminOrSuperAdmin ? (
-              <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold gap-1 px-2 sm:px-2.5 py-0.5 max-w-full whitespace-normal break-words text-left">
+              <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold gap-1 px-2.5 py-0.5 whitespace-normal break-words text-left">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>{normalizedRole === 'SUPER_ADMIN' ? 'Super Admin Mode (24/7 Access)' : 'Admin Mode (24/7 Access)'}</span>
+                <span>{role === 'SUPER_ADMIN' ? 'Super Admin Mode (24/7 Access)' : 'Admin Mode (24/7 Access)'}</span>
               </Badge>
             ) : isManager ? (
               <Badge
                 className={cn(
-                  'text-[11px] font-bold gap-1 px-2 sm:px-2.5 py-0.5 border max-w-full whitespace-normal break-words text-left',
+                  'text-[11px] font-bold gap-1 px-2.5 py-0.5 border whitespace-normal break-words text-left',
                   isWithinWindow
-                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 motion-safe:animate-pulse motion-reduce:animate-none'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 animate-pulse'
                     : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800'
                 )}
               >
@@ -101,9 +96,9 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
                 )}
               </Badge>
             ) : (
-              <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[11px] font-bold gap-1 px-2.5 py-0.5 max-w-full whitespace-normal break-words text-left">
-                <UserCheck className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                <span>Staff Personal Attendance</span>
+              <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[11px] font-bold gap-1 px-2.5 py-0.5">
+                <UserCheck className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                Staff Personal Attendance
               </Badge>
             )}
           </div>
@@ -121,15 +116,15 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
         </div>
 
         {/* Live NPT Business Clock & Actions */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:justify-end shrink-0 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto shrink-0">
           {/* NPT Clock Display */}
           <div className="flex items-center gap-2 px-3 py-2 bg-slate-900 dark:bg-slate-800 border border-transparent dark:border-slate-700 text-white rounded-xl shadow-xs shrink-0">
-            <Clock className="w-4 h-4 text-emerald-400 shrink-0 motion-safe:animate-pulse motion-reduce:animate-none" />
+            <Clock className="w-4 h-4 text-emerald-400 shrink-0 animate-pulse" />
             <div className="flex flex-col">
               <span className="text-[9px] font-bold text-slate-300 dark:text-slate-400 uppercase tracking-wider leading-none">
                 MTS Lab Time (NPT)
               </span>
-              <span className="text-xs font-mono tabular-nums font-black text-white tracking-wider">
+              <span className="text-xs font-mono font-black text-white tracking-wider">
                 {serverTime || '--:--:--'}
               </span>
             </div>
@@ -139,7 +134,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
           {isManager && (
             <div
               className={cn(
-                'px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 shrink-0 tabular-nums',
+                'px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 shrink-0',
                 isWithinWindow
                   ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                   : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
@@ -147,7 +142,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
             >
               {isWithinWindow ? (
                 <>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 motion-safe:animate-ping motion-reduce:animate-none shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" />
                   <span>Window Closes: {formatCountdown(secondsRemaining)}</span>
                 </>
               ) : secondsUntilOpen > 0 ? (
@@ -165,18 +160,17 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
           )}
 
           {/* Action Buttons for Management */}
-          {isManagement ? (
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
+          {isManagement && (
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
               {/* Bulk Mark Button */}
               <Button
-                type="button"
                 size="sm"
                 onClick={onOpenBulkModal}
                 disabled={isManager && !isWithinWindow}
                 className={cn(
-                  'h-9 px-3 text-xs font-bold rounded-xl gap-1.5 shadow-2xs transition-all shrink-0 whitespace-nowrap cursor-pointer',
+                  'h-9 px-3 text-xs font-bold rounded-xl gap-1.5 shadow-2xs transition-all shrink-0 cursor-pointer',
                   isManager && !isWithinWindow
-                    ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                    ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed'
                     : 'mts-btn-primary bg-indigo-600 hover:bg-indigo-700 text-white'
                 )}
                 title={
@@ -192,11 +186,10 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
 
               {/* Export CSV */}
               <Button
-                type="button"
                 variant="outline"
                 size="sm"
                 onClick={onExport}
-                className="mts-btn-secondary h-9 px-3 text-xs font-bold rounded-xl gap-1.5 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs shrink-0 whitespace-nowrap cursor-pointer"
+                className="mts-btn-secondary h-9 px-3 text-xs font-bold rounded-xl gap-1.5 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs shrink-0 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                 <span className="hidden sm:inline">Export CSV</span>
@@ -205,30 +198,28 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
 
               {/* Refresh Button */}
               <Button
-                type="button"
                 variant="outline"
                 size="sm"
                 onClick={onRefresh}
-                disabled={isBusy}
-                aria-label="Refresh Attendance Data"
+                disabled={isLoading}
                 className="mts-btn-secondary h-9 w-9 p-0 text-slate-700 dark:text-slate-200 rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
                 title="Refresh Attendance Data"
               >
-                <RefreshCw className={cn('w-4 h-4 shrink-0', isBusy && 'animate-spin text-indigo-600 dark:text-indigo-400')} />
+                <RefreshCw className={cn('w-4 h-4', isLoading && 'animate-spin text-indigo-600')} />
               </Button>
             </div>
-          ) : (
+          )}
+
+          {!isManagement && (
             <Button
-              type="button"
               variant="outline"
               size="sm"
               onClick={onRefresh}
-              disabled={isBusy}
-              aria-label="Refresh Attendance Data"
+              disabled={isLoading}
               className="mts-btn-secondary h-9 w-9 p-0 text-slate-700 dark:text-slate-200 rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
               title="Refresh Attendance Data"
             >
-              <RefreshCw className={cn('w-4 h-4 shrink-0', isBusy && 'animate-spin text-indigo-600 dark:text-indigo-400')} />
+              <RefreshCw className={cn('w-4 h-4', isLoading && 'animate-spin text-indigo-600')} />
             </Button>
           )}
         </div>
@@ -244,18 +235,16 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
             </div>
             <Input
               type="date"
-              aria-label="Target attendance date"
               value={selectedDate}
               onChange={(e) => onDateChange(e.target.value)}
-              className="mts-input-surface h-8 text-xs font-bold bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg w-full min-[360px]:w-36 px-2 shrink-0"
+              className="mts-input-surface h-8 text-xs font-bold bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg w-36 px-2 shrink-0"
             />
             {!isToday && (
               <Button
-                type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => onDateChange(serverDate)}
-                className="h-8 px-2.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg shrink-0 whitespace-nowrap cursor-pointer"
+                className="h-8 px-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg shrink-0 whitespace-nowrap cursor-pointer"
               >
                 Reset to Today
               </Button>
@@ -264,7 +253,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
 
           <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
             Authoritative Date:{' '}
-            <strong className="text-slate-800 dark:text-slate-200 font-mono tabular-nums">{selectedDate}</strong>
+            <strong className="text-slate-800 dark:text-slate-200 font-mono">{selectedDate}</strong>
           </div>
         </div>
       )}

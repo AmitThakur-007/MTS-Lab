@@ -1,14 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
-  Download,
-  CreditCard,
-  CheckCircle2,
-  Filter,
   FileSpreadsheet,
   Receipt,
-  ArrowDownLeft,
-  ArrowUpRight,
   RefreshCw
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -137,7 +131,7 @@ export const FinancialTransactionsJournal: React.FC = () => {
   const totalInflow = filteredTransactions.reduce((acc, t) => acc + (t.amount || 0), 0);
 
   return (
-    <Card className="min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
+    <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
       <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0">
           <div className="min-w-0">
@@ -218,17 +212,17 @@ export const FinancialTransactionsJournal: React.FC = () => {
           </div>
         ) : (
           <>
-            {/* Mobile Stacked Cards (< md) */}
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+            {/* Portrait Tablet & Mobile Stacked Cards (< lg / 1024px) */}
+            <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-3 md:p-4 divide-slate-100 dark:divide-slate-800 min-w-0">
               {paginatedTransactions.data.map((tx, idx) => (
-                <div key={tx.id || idx} className="p-4 space-y-2 text-xs min-w-0">
+                <div key={tx.id || idx} className="p-4 md:rounded-xl md:border md:border-slate-200/80 dark:md:border-slate-800 space-y-2 text-xs min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-mono font-black text-slate-900 dark:text-white">{tx.repairNumber}</div>
                       <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 break-words">{tx.customerName}</div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm tabular-nums">
+                      <div className="font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm tabular-nums whitespace-nowrap">
                         +{formatNPR(tx.amount)}
                       </div>
                       <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
@@ -239,10 +233,10 @@ export const FinancialTransactionsJournal: React.FC = () => {
                   <p className="text-slate-700 dark:text-slate-300 font-medium break-words">{tx.description}</p>
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <div className="flex items-center gap-1.5">
-                      <Badge className="bg-slate-900 dark:bg-slate-800 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
+                      <Badge className="h-auto min-h-5 bg-slate-900 dark:bg-slate-800 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
                         {tx.method}
                       </Badge>
-                      <Badge variant="outline" className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0">
+                      <Badge variant="outline" className="h-auto bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0">
                         {tx.type}
                       </Badge>
                     </div>
@@ -256,45 +250,53 @@ export const FinancialTransactionsJournal: React.FC = () => {
               ))}
             </div>
 
-            {/* Desktop Table (>= md) */}
-            <div className="hidden md:block mts-table-scroll">
-              <table className={`w-full text-left border-collapse ${isCollapsed ? 'min-w-[700px] lg:min-w-0' : 'min-w-[760px] xl:min-w-0'}`}>
+            {/* Desktop & Landscape Tablet Table (>= lg / 1024px) */}
+            <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
+              <table className={`w-full min-w-0 lg:min-w-0 xl:min-w-0 lg:table-fixed text-left border-collapse ${isCollapsed ? 'text-xs' : 'text-[11px] xl:text-xs'}`}>
+                <colgroup>
+                  <col className="w-[13%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[27%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[14%]" />
+                </colgroup>
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <th className="px-4 xl:px-5 py-3.5 whitespace-nowrap">Date &amp; Time</th>
-                    <th className="px-3 xl:px-4 py-3.5">Job / Customer</th>
-                    <th className="px-3 xl:px-4 py-3.5">Description</th>
-                    <th className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">Payment Method</th>
-                    <th className="px-3 xl:px-4 py-3.5">Reference</th>
-                    <th className="px-4 xl:px-5 py-3.5 text-right whitespace-nowrap">Inflow Amount</th>
+                    <th className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 whitespace-nowrap`}>Date &amp; Time</th>
+                    <th className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5`}>Job / Customer</th>
+                    <th className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5`}>Description</th>
+                    <th className={`${isCollapsed ? 'px-2.5 xl:px-4' : 'px-2 xl:px-3'} py-3.5 text-center whitespace-nowrap`}>Payment Method</th>
+                    <th className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5`}>Reference</th>
+                    <th className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 text-right whitespace-nowrap`}>Inflow Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium text-slate-700 dark:text-slate-300">
                   {paginatedTransactions.data.map((tx, idx) => (
                     <tr key={tx.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="px-4 xl:px-5 py-3.5 whitespace-nowrap">
+                      <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 whitespace-nowrap`}>
                         <div className="font-mono font-bold text-slate-900 dark:text-white">{tx.nepalDate || tx.date?.slice(0, 10)}</div>
                         <div className="text-[10px] text-slate-400 dark:text-slate-500">{tx.date ? new Date(tx.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</div>
                       </td>
-                      <td className="px-3 xl:px-4 py-3.5 min-w-0 max-w-[180px]">
-                        <div className="font-mono font-black text-slate-900 dark:text-white">{tx.repairNumber}</div>
+                      <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 min-w-0`}>
+                        <div className="font-mono font-black text-slate-900 dark:text-white truncate" title={tx.repairNumber}>{tx.repairNumber}</div>
                         <div className="text-slate-600 dark:text-slate-300 font-semibold truncate" title={tx.customerName}>{tx.customerName}</div>
                       </td>
-                      <td className="px-3 xl:px-4 py-3.5 min-w-0 max-w-[240px]">
+                      <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 min-w-0`}>
                         <p className="text-slate-800 dark:text-slate-200 font-medium truncate" title={tx.description}>{tx.description}</p>
-                        <Badge variant="outline" className="bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0 mt-0.5">
+                        <Badge variant="outline" className="h-auto bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0 mt-0.5">
                           {tx.type}
                         </Badge>
                       </td>
-                      <td className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">
-                        <Badge className="bg-slate-900 dark:bg-slate-800 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
+                      <td className={`${isCollapsed ? 'px-2.5 xl:px-4' : 'px-2 xl:px-3'} py-3.5 text-center whitespace-nowrap`}>
+                        <Badge className="h-auto min-h-5 bg-slate-900 dark:bg-slate-800 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
                           {tx.method}
                         </Badge>
                       </td>
-                      <td className="px-3 xl:px-4 py-3.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[140px]" title={tx.reference || ''}>
+                      <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate`} title={tx.reference || ''}>
                         {tx.reference || '—'}
                       </td>
-                      <td className="px-4 xl:px-5 py-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm whitespace-nowrap tabular-nums">
+                      <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm whitespace-nowrap tabular-nums`}>
                         +{formatNPR(tx.amount)}
                       </td>
                     </tr>

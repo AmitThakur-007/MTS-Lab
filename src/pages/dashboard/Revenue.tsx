@@ -1,21 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import {
-  DollarSign,
-  TrendingUp,
   Calendar as CalendarIcon,
   Download,
-  Filter,
-  RefreshCw,
   FileText,
   FileSpreadsheet,
   Layers,
   Receipt,
   PieChart,
-  ShieldCheck,
   AlertTriangle,
   Award
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -35,20 +30,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuGroup
 } from '@/components/ui/dropdown-menu';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter
-} from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { api } from '@/services/api';
 import { formatNPR } from '@/lib/format';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
-import { generateFinancialPLReport, generateRepairProfitabilityReport, exportToCSV } from '@/services/reportService';
+import { generateFinancialPLReport, exportToCSV } from '@/services/reportService';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { toast } from 'sonner';
 
@@ -58,6 +45,7 @@ import RevenueCharts from '@/components/revenue/RevenueCharts';
 import RepairProfitabilityTable from '@/components/revenue/RepairProfitabilityTable';
 import FinancialTransactionsJournal from '@/components/revenue/FinancialTransactionsJournal';
 import { useDashboardCache } from '@/store/dashboardCache';
+import { RevenueOverviewSkeleton } from '@/components/common/SkeletonLoaders';
 
 export default function Revenue() {
   const user = useAuthStore((state) => state.user);
@@ -70,25 +58,12 @@ export default function Revenue() {
   const [activeTab, setActiveTab] = useState<'repairs' | 'journal' | 'intelligence'>('repairs');
 
   // Filter States
-  const [technicianFilter, setTechnicianFilter] = useState<string>('ALL');
-  const [brandFilter, setBrandFilter] = useState<string>('ALL');
-  const [staffList, setStaffList] = useState<any[]>([]);
+  const [technicianFilter] = useState<string>('ALL');
+  const [brandFilter] = useState<string>('ALL');
 
   // Overview Data - prehydrated from cache if present
   const [overviewData, setOverviewData] = useState<any>(() => hasCachedRevenue ? cachedRevenue.summary : null);
   const [loading, setLoading] = useState<boolean>(!hasCachedRevenue);
-  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
-
-  // Fetch Staff List for Filters
-  const fetchStaff = async () => {
-    try {
-      const res: any = await api.get('/staff');
-      const list = Array.isArray(res) ? res : (res?.staff || res?.users || []);
-      setStaffList(list);
-    } catch {
-      // ignore
-    }
-  };
 
   // Fetch Authoritative Financial Overview
   const fetchOverview = async () => {
@@ -119,10 +94,6 @@ export default function Revenue() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchStaff();
-  }, []);
 
   useEffect(() => {
     fetchOverview();
@@ -216,15 +187,15 @@ export default function Revenue() {
   };
 
   return (
-    <div className="min-w-0 w-full space-y-6 sm:space-y-8 pb-20 font-sans">
+    <div className="flex-1 min-w-0 w-full max-w-full space-y-6 sm:space-y-8 pb-20 font-sans">
       {/* Top Header & Operational Control Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 min-w-0">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white break-words">
               Revenue &amp; Financial Hub
             </h1>
-            <Badge className="bg-slate-900 dark:bg-indigo-600 text-white text-[10px] font-black uppercase px-2 py-0.5 shadow-xs shrink-0">
+            <Badge className="h-auto min-h-5 bg-slate-900 dark:bg-indigo-600 text-white text-[10px] font-black uppercase px-2 py-0.5 shadow-xs shrink-0 whitespace-nowrap">
               NPT Authoritative
             </Badge>
           </div>
@@ -233,7 +204,7 @@ export default function Revenue() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0 max-w-full">
           <DashboardRefreshButton
             onRefresh={fetchOverview}
             size="default"
@@ -242,7 +213,7 @@ export default function Revenue() {
 
           {/* Timeframe Dropdown */}
           <Select value={timeframe} onValueChange={(val) => setTimeframe(val)}>
-            <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-w-[150px] shadow-xs">
+            <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 w-full min-[420px]:w-auto min-w-[150px] max-w-full shadow-xs">
               <CalendarIcon className="w-3.5 h-3.5 mr-1.5 text-slate-500 dark:text-slate-400 shrink-0" />
               <SelectValue placeholder="Period" />
             </SelectTrigger>
@@ -264,7 +235,7 @@ export default function Revenue() {
               <Download className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" />
               <span>Export Statements</span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="mts-modal-surface rounded-2xl w-64 p-2 shadow-2xl border-slate-200 dark:border-slate-800 dark:bg-slate-900">
+            <DropdownMenuContent align="end" className="mts-modal-surface rounded-2xl w-64 max-w-[calc(100vw-1.5rem)] p-2 shadow-2xl border-slate-200 dark:border-slate-800 dark:bg-slate-900">
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
                   Official Documents
@@ -292,7 +263,7 @@ export default function Revenue() {
 
       {/* Custom Date Pickers when CUSTOM is active */}
       {timeframe === 'CUSTOM' && (
-        <Card className="mts-surface-card rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-4">
+        <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-4">
           <div className="flex flex-wrap items-center gap-4 text-xs font-bold">
             <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
               <CalendarIcon className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" /> Custom Date Range:
@@ -326,49 +297,57 @@ export default function Revenue() {
         </Card>
       )}
 
-      {/* 1. Authoritative Summary KPI Cards */}
-      <RevenueSummaryCards
-        summary={summary}
-        timeframeLabel={getTimeframeLabel(timeframe)}
-      />
+      {/* 1 & 2. Authoritative Summary KPI Cards & Visual Charts */}
+      {loading && !overviewData ? (
+        <RevenueOverviewSkeleton />
+      ) : (
+        <>
+          <RevenueSummaryCards
+            summary={summary}
+            timeframeLabel={getTimeframeLabel(timeframe)}
+          />
 
-      {/* 2. Visual Charts & Category Intelligence */}
-      <RevenueCharts
-        trend={overviewData?.trend || []}
-        categoryBreakdown={overviewData?.categoryBreakdown || []}
-        brandBreakdown={overviewData?.brandBreakdown || []}
-        technicianPerformance={overviewData?.technicianPerformance || []}
-        grossRevenue={summary.grossRevenue}
-      />
+          <RevenueCharts
+            trend={overviewData?.trend || []}
+            categoryBreakdown={overviewData?.categoryBreakdown || []}
+            brandBreakdown={overviewData?.brandBreakdown || []}
+            technicianPerformance={overviewData?.technicianPerformance || []}
+            grossRevenue={summary.grossRevenue}
+          />
+        </>
+      )}
 
       {/* 3. Operational Navigation Tabs (Repairs Ledger / Transactions Journal / Intelligence Insights) */}
       <div className="space-y-4 min-w-0">
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-3 min-w-0">
           <button
+            type="button"
             onClick={() => setActiveTab('repairs')}
-            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
               activeTab === 'repairs'
                 ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Layers className="w-4 h-4 shrink-0" />
-            <span>Repair Profitability Ledger</span>
+            <span className="truncate">Repair Profitability Ledger</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('journal')}
-            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
               activeTab === 'journal'
                 ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Receipt className="w-4 h-4 shrink-0" />
-            <span>Transaction Journal</span>
+            <span className="truncate">Transaction Journal</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('intelligence')}
-            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
               activeTab === 'intelligence'
                 ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
@@ -399,7 +378,7 @@ export default function Revenue() {
         {activeTab === 'intelligence' && (
           <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-w-0">
             {/* Top Profit Service */}
-            <Card className="mts-surface-card rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+            <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Top Service Earner</span>
                 <span className="p-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
@@ -417,7 +396,7 @@ export default function Revenue() {
             </Card>
 
             {/* Damage Loss Deductions */}
-            <Card className="mts-surface-card rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+            <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Workshop Incident Impact</span>
                 <span className="p-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-lg shrink-0">
@@ -435,7 +414,7 @@ export default function Revenue() {
             </Card>
 
             {/* Parts Cost Efficiency Ratio */}
-            <Card className="mts-surface-card rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+            <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">COGS Parts Ratio</span>
                 <span className="p-1.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-lg shrink-0">

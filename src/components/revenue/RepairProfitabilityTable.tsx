@@ -2,18 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
-  Filter,
-  ArrowUpDown,
   Download,
   CreditCard,
   ExternalLink,
   RefreshCw,
-  Clock,
-  CheckCircle,
-  AlertCircle,
-  Smartphone,
   Layers,
-  FileSpreadsheet
+  FileSpreadsheet,
+  X
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -26,16 +21,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { api } from '@/services/api';
 import { formatNPR } from '@/lib/format';
 import { DEVICE_BRANDS, formatDeviceName, normalizeDeviceBrand } from '@/lib/device';
+import { normalizeRole } from '@/lib/roles';
 import { exportToCSV, generateRepairProfitabilityReport } from '@/services/reportService';
 import { RecordPaymentModal } from './RecordPaymentModal';
 import { toast } from 'sonner';
 import { Pagination } from '@/components/common/Pagination';
-import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { RevenueLedgerTableSkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { clampPage } from '@/lib/pagination';
+
+const PAYMENT_RECORD_ROLES = new Set([
+  'SUPER_ADMIN',
+  'ADMIN',
+  'MANAGER',
+  'ACCOUNTANT',
+  'RECEPTIONIST',
+]);
 
 interface RepairProfitabilityTableProps {
   timeframe: string;
@@ -56,6 +66,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
   const { isCollapsed } = useDashboardSidebar();
   const [repairs, setRepairs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState('');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -74,6 +85,8 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
   // Modal State for Recording Payment
   const [selectedRepairForPayment, setSelectedRepairForPayment] = useState<any | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+
+  const canRecordPayment = !userRole || PAYMENT_RECORD_ROLES.has(normalizeRole(userRole));
 
   const fetchRepairs = async () => {
     const seq = ++fetchSeqRef.current;
@@ -105,9 +118,11 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
           setPage(nextServerPage);
         }
       }
+      setHasLoaded(true);
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
       console.error('[FETCH REPAIR PROFITABILITY ERROR]', err);
+      setHasLoaded(true);
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -178,21 +193,34 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
     toast.success('PDF Ledger generated');
   };
 
+  const isInitialLoading = loading && !hasLoaded;
+  const isBackgroundRefreshing = loading && hasLoaded;
+  const edgePad = isCollapsed ? 'px-2 xl:px-3' : 'px-1.5 xl:px-2.5';
+  const numPad = isCollapsed ? 'px-1.5 xl:px-2.5' : 'px-1 xl:px-2';
+  const badgePad = isCollapsed ? 'px-1 xl:px-2' : 'px-0.5 xl:px-1.5';
+
   return (
-    <Card className="min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
+    <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
       <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0">
-          <div className="min-w-0">
-            <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 min-w-0">
+          <div className="min-w-0 flex-1">
+            <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2 min-w-0">
               <Layers className="w-4 h-4 text-slate-900 dark:text-indigo-400 shrink-0" />
-              <span className="truncate">Repair-Level Profitability &amp; Billing Ledger</span>
+              <span className="break-words">Repair-Level Profitability &amp; Billing Ledger</span>
+              {isBackgroundRefreshing && (
+                <RefreshCw
+                  className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 animate-spin motion-reduce:animate-none shrink-0"
+                  aria-label="Refreshing ledger data"
+                />
+              )}
             </CardTitle>
-            <CardDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            <CardDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 break-words">
               Granular breakdown of quoted charges, customer collections, parts cost, damage deduction, and net ticket margins.
             </CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
@@ -202,6 +230,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
               <span>Export CSV</span>
             </Button>
             <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={handleExportPDF}
@@ -213,207 +242,302 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
           </div>
         </div>
 
-        {/* Filter Controls Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2.5 pt-4 min-w-0">
-          <div className="relative lg:col-span-2 min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 shrink-0" />
+        {/* Responsive Filter & Sort Controls Bar */}
+        <div className="flex flex-col xl:flex-row xl:items-center gap-2.5 pt-4 min-w-0">
+          <div className="relative w-full xl:flex-1 xl:min-w-[200px] min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none shrink-0" />
             <Input
+              aria-label="Search repair profitability ledger"
               placeholder="Search job#, customer, phone, device..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="pl-9 h-9 text-xs font-medium rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+              className="pl-9 pr-8 h-9 text-xs font-medium rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 w-full min-w-0"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setPage(1);
+                }}
+                aria-label="Clear ledger search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            )}
           </div>
 
-          <div className="min-w-0">
-            <Select
-              value={paymentStatusFilter}
-              onValueChange={(val) => {
-                setPaymentStatusFilter(val);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
-                <SelectValue placeholder="Payment Status" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl shadow-xl">
-                <SelectItem value="ALL" className="text-xs font-bold">All Payments</SelectItem>
-                <SelectItem value="PAID" className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Fully Paid</SelectItem>
-                <SelectItem value="PARTIAL" className="text-xs font-bold text-amber-700 dark:text-amber-400">Partial Payment</SelectItem>
-                <SelectItem value="UNPAID" className="text-xs font-bold text-rose-700 dark:text-rose-400">Unpaid Due</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-4 xl:flex xl:items-center gap-2 min-w-0">
+            <div className="min-w-0 xl:w-[144px] 2xl:w-[158px]">
+              <Select
+                value={paymentStatusFilter}
+                onValueChange={(val) => {
+                  setPaymentStatusFilter(val);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger aria-label="Filter by payment status" className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+                  <SelectValue placeholder="Payment Status" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  <SelectItem value="ALL" className="text-xs font-bold">All Payments</SelectItem>
+                  <SelectItem value="PAID" className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Fully Paid</SelectItem>
+                  <SelectItem value="PARTIAL" className="text-xs font-bold text-amber-700 dark:text-amber-400">Partial Payment</SelectItem>
+                  <SelectItem value="UNPAID" className="text-xs font-bold text-rose-700 dark:text-rose-400">Unpaid Due</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="min-w-0">
-            <Select
-              value={statusFilter}
-              onValueChange={(val) => {
-                setStatusFilter(val);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
-                <SelectValue placeholder="Repair Status" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl shadow-xl">
-                <SelectItem value="ALL" className="text-xs font-bold">All Statuses</SelectItem>
-                <SelectItem value="DELIVERED" className="text-xs font-bold">Delivered</SelectItem>
-                <SelectItem value="READY_FOR_PICKUP" className="text-xs font-bold">Ready for Pickup</SelectItem>
-                <SelectItem value="IN_PROCESS" className="text-xs font-bold">In Process</SelectItem>
-                <SelectItem value="RECEIVED" className="text-xs font-bold">Received</SelectItem>
-                <SelectItem value="CANNOT_REPAIR" className="text-xs font-bold">Cannot Repair</SelectItem>
-                <SelectItem value="CANCELLED" className="text-xs font-bold">Cancelled</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+            <div className="min-w-0 xl:w-[144px] 2xl:w-[158px]">
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  setStatusFilter(val);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger aria-label="Filter by repair status" className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+                  <SelectValue placeholder="Repair Status" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  <SelectItem value="ALL" className="text-xs font-bold">All Statuses</SelectItem>
+                  <SelectItem value="DELIVERED" className="text-xs font-bold">Delivered</SelectItem>
+                  <SelectItem value="READY_FOR_PICKUP" className="text-xs font-bold">Ready for Pickup</SelectItem>
+                  <SelectItem value="IN_PROCESS" className="text-xs font-bold">In Process</SelectItem>
+                  <SelectItem value="RECEIVED" className="text-xs font-bold">Received</SelectItem>
+                  <SelectItem value="CANNOT_REPAIR" className="text-xs font-bold">Cannot Repair</SelectItem>
+                  <SelectItem value="CANCELLED" className="text-xs font-bold">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="min-w-0">
-            <Select
-              value={brandFilter}
-              onValueChange={(val) => {
-                setBrandFilter(val);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
-                <SelectValue placeholder="Brand" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl shadow-xl max-h-72">
-                <SelectItem value="ALL" className="text-xs font-bold">All Brands</SelectItem>
-                {DEVICE_BRANDS.map((brand) => (
-                  <SelectItem key={brand.value} value={brand.value} className="text-xs font-bold">
-                    {brand.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            <div className="min-w-0 xl:w-[144px] 2xl:w-[158px]">
+              <Select
+                value={brandFilter}
+                onValueChange={(val) => {
+                  setBrandFilter(val);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger aria-label="Filter by device brand" className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+                  <SelectValue placeholder="Brand" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl max-h-72">
+                  <SelectItem value="ALL" className="text-xs font-bold">All Brands</SelectItem>
+                  {DEVICE_BRANDS.map((brand) => (
+                    <SelectItem key={brand.value} value={brand.value} className="text-xs font-bold">
+                      {brand.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="min-w-0">
-            <Select
-              value={sortBy}
-              onValueChange={(val) => {
-                setSortBy(val);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
-                <SelectValue placeholder="Sort By" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl shadow-xl">
-                <SelectItem value="createdAt" className="text-xs font-bold">Sort: Date</SelectItem>
-                <SelectItem value="totalPaid" className="text-xs font-bold">Sort: Revenue Paid</SelectItem>
-                <SelectItem value="estimatedCost" className="text-xs font-bold">Sort: Quoted Amount</SelectItem>
-                <SelectItem value="balanceDue" className="text-xs font-bold">Sort: Balance Due</SelectItem>
-                <SelectItem value="grossProfit" className="text-xs font-bold">Sort: Profit Margin</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="min-w-0 xl:w-[156px] 2xl:w-[172px]">
+              <Select
+                value={sortBy}
+                onValueChange={(val) => {
+                  setSortBy(val);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger aria-label="Sort ledger records" className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+                  <SelectValue placeholder="Sort By" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  <SelectItem value="createdAt" className="text-xs font-bold">Sort: Date</SelectItem>
+                  <SelectItem value="totalPaid" className="text-xs font-bold">Sort: Revenue Paid</SelectItem>
+                  <SelectItem value="estimatedCost" className="text-xs font-bold">Sort: Quoted Amount</SelectItem>
+                  <SelectItem value="balanceDue" className="text-xs font-bold">Sort: Balance Due</SelectItem>
+                  <SelectItem value="grossProfit" className="text-xs font-bold">Sort: Profit Margin</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="p-0 min-w-0">
-        {loading ? (
-          <div className="p-4 sm:p-5">
-            <TableSkeleton rows={6} columns={8} />
-          </div>
+        {isInitialLoading ? (
+          <RevenueLedgerTableSkeleton rows={8} isCollapsed={isCollapsed} />
         ) : repairs.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-xs">
+          <div className="py-12 px-4 text-center text-slate-400 dark:text-slate-500 text-xs">
             No repair tickets match the selected filters.
           </div>
         ) : (
-          <>
-            {/* Mobile Stacked Cards (< md) */}
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          <div
+            aria-busy={isBackgroundRefreshing}
+            className={`min-w-0 transition-opacity duration-150 ${isBackgroundRefreshing ? 'opacity-65' : 'opacity-100'}`}
+          >
+            {/* Portrait Tablet & Mobile Stacked Cards (< lg / 1024px) */}
+            <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
               {repairs.map((r) => {
                 const isFullyPaid = r.paymentStatus === 'PAID';
                 const isPartial = r.paymentStatus === 'PARTIAL';
                 const isProfitable = r.grossProfit >= 0;
+                const deviceFullName = formatDeviceName(r.deviceBrand, r.deviceModel).fullName;
 
                 return (
-                  <div key={r.id} className="p-4 space-y-2.5 text-xs min-w-0">
-                    <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div
+                    key={r.id}
+                    className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-2.5 text-xs min-w-0 flex flex-col justify-between shadow-2xs"
+                  >
+                    <div className="space-y-2.5 min-w-0">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="min-w-0">
+                          <div className="font-mono font-black text-slate-900 dark:text-white break-all">
+                            #{r.repairNumber}
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
+                            {r.nepalDate}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Badge
+                            variant="outline"
+                            className={`h-auto min-h-5 text-[10px] font-black px-2 py-0.5 whitespace-nowrap ${
+                              r.profitMargin >= 50
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                : r.profitMargin > 0
+                                ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                                : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                            }`}
+                          >
+                            {r.profitMargin}%
+                          </Badge>
+                          <Badge
+                            className={`h-auto min-h-5 text-[10px] font-extrabold uppercase px-2 py-0.5 border-none shadow-none whitespace-nowrap ${
+                              isFullyPaid
+                                ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                                : isPartial
+                                ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
+                                : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
+                            }`}
+                          >
+                            {r.paymentStatus}
+                          </Badge>
+                        </div>
+                      </div>
+
                       <div className="min-w-0">
-                        <div className="font-mono font-black text-slate-900 dark:text-white">#{r.repairNumber}</div>
-                        <div className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">{r.nepalDate}</div>
+                        <div className="font-extrabold text-slate-900 dark:text-white break-words">
+                          {r.customerName}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
+                          {deviceFullName} · {r.category}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] font-black px-2 py-0.5 ${
-                            r.profitMargin >= 50
-                              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                              : r.profitMargin > 0
-                              ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                              : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                          }`}
-                        >
-                          {r.profitMargin}%
-                        </Badge>
-                        <Badge
-                          className={`text-[10px] font-extrabold uppercase px-2 py-0.5 border-none shadow-none ${
-                            isFullyPaid
-                              ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
-                              : isPartial
-                              ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
-                              : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
-                          }`}
-                        >
-                          {r.paymentStatus}
-                        </Badge>
+
+                      {/* Complete 6-metric 2-column financial summary */}
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 font-mono text-[11px] min-w-0">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                            Quoted Bill
+                          </span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
+                            {formatNPR(r.estimatedCost)}
+                          </span>
+                        </div>
+                        <div className="text-right min-w-0">
+                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                            Collected
+                          </span>
+                          <span className="font-black text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+                            {formatNPR(r.totalPaid)}
+                          </span>
+                          {r.advancePaid > 0 && r.advancePaid < r.totalPaid && (
+                            <span className="text-[9px] text-slate-400 dark:text-slate-500 font-normal block tabular-nums whitespace-nowrap">
+                              Adv: {formatNPR(r.advancePaid)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                            Balance Due
+                          </span>
+                          <span
+                            className={`tabular-nums whitespace-nowrap ${
+                              r.balanceDue > 0
+                                ? 'text-amber-600 dark:text-amber-400 font-bold'
+                                : 'text-slate-500 dark:text-slate-400 font-medium'
+                            }`}
+                          >
+                            {formatNPR(r.balanceDue)}
+                          </span>
+                        </div>
+                        <div className="text-right min-w-0">
+                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                            Parts Cost
+                          </span>
+                          <span className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                            {formatNPR(r.partsCost)}
+                          </span>
+                          {r.damageCost > 0 && (
+                            <span className="text-[9px] text-rose-500 dark:text-rose-400 font-semibold block tabular-nums whitespace-nowrap">
+                              +Dmg: {formatNPR(r.damageCost)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 min-w-0">
+                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                            Gross Profit
+                          </span>
+                          <span
+                            className={`tabular-nums whitespace-nowrap ${
+                              isProfitable
+                                ? 'font-black text-emerald-700 dark:text-emerald-400'
+                                : 'font-black text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {formatNPR(r.grossProfit)}
+                          </span>
+                        </div>
+                        <div className="pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 text-right min-w-0">
+                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                            Margin
+                          </span>
+                          <span
+                            className={`font-black tabular-nums whitespace-nowrap ${
+                              r.profitMargin >= 50
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : r.profitMargin > 0
+                                ? 'text-blue-700 dark:text-blue-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {r.profitMargin}%
+                          </span>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="min-w-0">
-                      <div className="font-extrabold text-slate-900 dark:text-white break-words">{r.customerName}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
-                        {formatDeviceName(r.deviceBrand, r.deviceModel).fullName} · {r.category}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 font-mono text-[11px]">
-                      <div>
-                        <span className="text-[10px] font-sans text-slate-400 block">Quoted / Collected</span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200">{formatNPR(r.estimatedCost)}</span>
-                        {' / '}
-                        <span className="font-black text-emerald-700 dark:text-emerald-400">{formatNPR(r.totalPaid)}</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-[10px] font-sans text-slate-400 block">Profit / Due</span>
-                        <span className={isProfitable ? 'font-black text-emerald-700 dark:text-emerald-400' : 'font-black text-rose-600 dark:text-rose-400'}>
-                          {formatNPR(r.grossProfit)}
-                        </span>
-                        {r.balanceDue > 0 && (
-                          <span className="text-amber-600 dark:text-amber-400 font-bold block">Due: {formatNPR(r.balanceDue)}</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2">
-                      {r.balanceDue > 0 && (
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+                      {r.balanceDue > 0 && canRecordPayment && (
                         <Button
+                          type="button"
                           size="sm"
                           variant="outline"
                           onClick={() => {
                             setSelectedRepairForPayment(r);
                             setIsPaymentModalOpen(true);
                           }}
-                          className="h-8 px-2.5 text-[11px] font-bold rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer"
+                          className="h-9 px-2.5 text-[11px] font-bold rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 cursor-pointer"
                         >
                           <CreditCard className="w-3.5 h-3.5 mr-1 shrink-0" />
                           Record Payment
                         </Button>
                       )}
                       <Button
+                        type="button"
                         size="sm"
                         variant="outline"
                         onClick={() => navigate(`/dashboard/repairs/${r.id}`)}
                         aria-label={`Open repair #${r.repairNumber}`}
-                        className="h-8 px-2.5 text-[11px] font-bold rounded-lg border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                        className="h-9 px-2.5 text-[11px] font-bold rounded-lg border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
                       >
                         <ExternalLink className="w-3.5 h-3.5 mr-1 shrink-0" />
                         View Ticket
@@ -424,160 +548,222 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
               })}
             </div>
 
-            {/* Desktop Table (>= md) */}
-            <div className="hidden md:block mts-table-scroll">
-              <table className={`w-full text-left border-collapse ${isCollapsed ? 'min-w-[820px] lg:min-w-0' : 'min-w-[880px] xl:min-w-0'}`}>
-                <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Job / Date</th>
-                    <th className="px-3 xl:px-4 py-3.5">Customer &amp; Device</th>
-                    <th className="px-2.5 xl:px-4 py-3.5 text-right whitespace-nowrap">Quoted Bill</th>
-                    <th className="px-2.5 xl:px-4 py-3.5 text-right whitespace-nowrap">Collected</th>
-                    <th className="px-2.5 xl:px-4 py-3.5 text-right whitespace-nowrap">Balance Due</th>
-                    <th className="px-2.5 xl:px-4 py-3.5 text-right whitespace-nowrap">Parts Cost</th>
-                    <th className="px-2.5 xl:px-4 py-3.5 text-right whitespace-nowrap">Gross Profit</th>
-                    <th className="px-2.5 xl:px-3 py-3.5 text-center whitespace-nowrap">Margin</th>
-                    <th className="px-2.5 xl:px-3 py-3.5 text-center whitespace-nowrap">Payment</th>
-                    <th className="px-3 xl:px-4 py-3.5 text-right whitespace-nowrap">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
-                  {repairs.map((r) => {
-                    const isFullyPaid = r.paymentStatus === 'PAID';
-                    const isPartial = r.paymentStatus === 'PARTIAL';
-                    const isProfitable = r.grossProfit >= 0;
+            {/* Desktop & Landscape Tablet 10-Column Fixed Table (>= lg / 1024px) */}
+            <TooltipProvider>
+              <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
+                <table className="w-full min-w-0 lg:min-w-0 xl:min-w-0 lg:table-fixed text-left border-collapse">
+                  <colgroup>
+                    <col className="w-[11.5%]" />
+                    <col className="w-[16%]" />
+                    <col className="w-[9.5%]" />
+                    <col className="w-[9.5%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[9.5%]" />
+                    <col className="w-[6.5%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[10.5%]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[9.5px] xl:text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      <th className={`${edgePad} py-3 leading-tight`}>Job / Date</th>
+                      <th className={`${edgePad} py-3 leading-tight`}>Customer &amp; Device</th>
+                      <th className={`${numPad} py-3 text-right leading-tight`}>Quoted Bill</th>
+                      <th className={`${numPad} py-3 text-right leading-tight whitespace-nowrap`}>Collected</th>
+                      <th className={`${numPad} py-3 text-right leading-tight`}>Balance Due</th>
+                      <th className={`${numPad} py-3 text-right leading-tight`}>Parts Cost</th>
+                      <th className={`${numPad} py-3 text-right leading-tight`}>Gross Profit</th>
+                      <th className={`${badgePad} py-3 text-center leading-tight whitespace-nowrap`}>Margin</th>
+                      <th className={`${badgePad} py-3 text-center leading-tight whitespace-nowrap`}>Payment</th>
+                      <th className={`${edgePad} py-3 text-right leading-tight whitespace-nowrap`}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-[11px] xl:text-xs font-medium text-slate-700 dark:text-slate-300">
+                    {repairs.map((r) => {
+                      const isFullyPaid = r.paymentStatus === 'PAID';
+                      const isPartial = r.paymentStatus === 'PARTIAL';
+                      const isProfitable = r.grossProfit >= 0;
+                      const deviceFullName = formatDeviceName(r.deviceBrand, r.deviceModel).fullName;
 
-                    return (
-                      <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                        {/* Job ID & Date */}
-                        <td className="px-3 xl:px-4 py-3.5 whitespace-nowrap">
-                          <div className="font-mono font-black text-slate-900 dark:text-white">{r.repairNumber}</div>
-                          <div className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">{r.nepalDate}</div>
-                        </td>
-
-                        {/* Customer & Device */}
-                        <td className="px-3 xl:px-4 py-3.5 min-w-0 max-w-[190px]">
-                          <div className="font-extrabold text-slate-900 dark:text-white truncate" title={r.customerName}>
-                            {r.customerName}
-                          </div>
-                          <div
-                            className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate"
-                            title={formatDeviceName(r.deviceBrand, r.deviceModel).fullName}
-                          >
-                            {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}
-                          </div>
-                          <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate" title={r.category}>{r.category}</div>
-                        </td>
-
-                        {/* Quoted Cost */}
-                        <td className="px-2.5 xl:px-4 py-3.5 text-right font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap tabular-nums">
-                          {formatNPR(r.estimatedCost)}
-                        </td>
-
-                        {/* Collected / Total Paid */}
-                        <td className="px-2.5 xl:px-4 py-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 whitespace-nowrap tabular-nums">
-                          {formatNPR(r.totalPaid)}
-                          {r.advancePaid > 0 && r.advancePaid < r.totalPaid && (
-                            <div className="text-[9px] text-slate-400 dark:text-slate-500 font-normal">Adv: {formatNPR(r.advancePaid)}</div>
-                          )}
-                        </td>
-
-                        {/* Balance Due */}
-                        <td className="px-2.5 xl:px-4 py-3.5 text-right font-mono font-bold whitespace-nowrap tabular-nums">
-                          {r.balanceDue > 0 ? (
-                            <span className="text-amber-600 dark:text-amber-400">{formatNPR(r.balanceDue)}</span>
-                          ) : (
-                            <span className="text-slate-300 dark:text-slate-600 font-normal">0.00</span>
-                          )}
-                        </td>
-
-                        {/* Parts Cost */}
-                        <td className="px-2.5 xl:px-4 py-3.5 text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums">
-                          {formatNPR(r.partsCost)}
-                          {r.damageCost > 0 && (
-                            <div className="text-[9px] text-rose-500 dark:text-rose-400 font-semibold">+Dmg: {formatNPR(r.damageCost)}</div>
-                          )}
-                        </td>
-
-                        {/* Gross Profit */}
-                        <td className="px-2.5 xl:px-4 py-3.5 text-right font-mono font-black whitespace-nowrap tabular-nums">
-                          <span className={isProfitable ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                            {formatNPR(r.grossProfit)}
-                          </span>
-                        </td>
-
-                        {/* Margin % */}
-                        <td className="px-2.5 xl:px-3 py-3.5 text-center whitespace-nowrap">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] font-black px-2 py-0.5 ${
-                              r.profitMargin >= 50
-                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                : r.profitMargin > 0
-                                ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                                : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                            }`}
-                          >
-                            {r.profitMargin}%
-                          </Badge>
-                        </td>
-
-                        {/* Payment Status Badge */}
-                        <td className="px-2.5 xl:px-3 py-3.5 text-center whitespace-nowrap">
-                          <Badge
-                            className={`text-[10px] font-extrabold uppercase px-2 py-0.5 border-none shadow-none ${
-                              isFullyPaid
-                                ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
-                                : isPartial
-                                ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
-                                : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
-                            }`}
-                          >
-                            {r.paymentStatus}
-                          </Badge>
-                        </td>
-
-                        {/* Actions */}
-                        <td className="px-3 xl:px-4 py-3.5 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1">
-                            {r.balanceDue > 0 && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setSelectedRepairForPayment(r);
-                                  setIsPaymentModalOpen(true);
-                                }}
-                                title={`Record payment for #${r.repairNumber}`}
-                                className="h-7 px-2 text-[11px] font-bold rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 cursor-pointer shrink-0"
-                              >
-                                <CreditCard className="w-3 h-3 mr-1 shrink-0" />
-                                Pay
-                              </Button>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => navigate(`/dashboard/repairs/${r.id}`)}
-                              aria-label={`View repair #${r.repairNumber}`}
-                              title={`View repair #${r.repairNumber}`}
-                              className="h-7 w-7 p-0 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer shrink-0"
+                      return (
+                        <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                          {/* 1. Job ID & Date */}
+                          <td className={`${edgePad} py-3 align-middle min-w-0`}>
+                            <div
+                              className="font-mono font-black text-slate-900 dark:text-white leading-tight truncate"
+                              title={r.repairNumber}
                             >
-                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
+                              {r.repairNumber}
+                            </div>
+                            <div className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold leading-tight mt-0.5 truncate">
+                              {r.nepalDate}
+                            </div>
+                          </td>
+
+                          {/* 2. Customer & Device */}
+                          <td className={`${edgePad} py-3 align-middle min-w-0`}>
+                            <div className="font-extrabold text-slate-900 dark:text-white truncate leading-snug" title={r.customerName}>
+                              {r.customerName}
+                            </div>
+                            <div
+                              className="text-[10.5px] xl:text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate leading-snug"
+                              title={deviceFullName}
+                            >
+                              {deviceFullName}
+                            </div>
+                            <div className="text-[9.5px] xl:text-[10px] text-slate-400 dark:text-slate-500 truncate leading-tight" title={r.category}>
+                              {r.category}
+                            </div>
+                          </td>
+
+                          {/* 3. Quoted Bill */}
+                          <td
+                            className={`${numPad} py-3 align-middle text-right font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap tabular-nums`}
+                            title={formatNPR(r.estimatedCost)}
+                          >
+                            {formatNPR(r.estimatedCost)}
+                          </td>
+
+                          {/* 4. Collected / Total Paid */}
+                          <td
+                            className={`${numPad} py-3 align-middle text-right font-mono font-black text-emerald-700 dark:text-emerald-400 whitespace-nowrap tabular-nums`}
+                            title={formatNPR(r.totalPaid)}
+                          >
+                            <div>{formatNPR(r.totalPaid)}</div>
+                            {r.advancePaid > 0 && r.advancePaid < r.totalPaid && (
+                              <div className="text-[9px] text-slate-400 dark:text-slate-500 font-normal leading-tight">
+                                Adv: {formatNPR(r.advancePaid)}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* 5. Balance Due */}
+                          <td
+                            className={`${numPad} py-3 align-middle text-right font-mono font-bold whitespace-nowrap tabular-nums`}
+                            title={formatNPR(r.balanceDue)}
+                          >
+                            {r.balanceDue > 0 ? (
+                              <span className="text-amber-600 dark:text-amber-400">{formatNPR(r.balanceDue)}</span>
+                            ) : (
+                              <span className="text-slate-400 dark:text-slate-500 font-medium">{formatNPR(0)}</span>
+                            )}
+                          </td>
+
+                          {/* 6. Parts Cost */}
+                          <td
+                            className={`${numPad} py-3 align-middle text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums`}
+                            title={formatNPR(r.partsCost)}
+                          >
+                            <div>{formatNPR(r.partsCost)}</div>
+                            {r.damageCost > 0 && (
+                              <div className="text-[9px] text-rose-500 dark:text-rose-400 font-semibold leading-tight">
+                                +Dmg: {formatNPR(r.damageCost)}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* 7. Gross Profit */}
+                          <td
+                            className={`${numPad} py-3 align-middle text-right font-mono font-black whitespace-nowrap tabular-nums`}
+                            title={formatNPR(r.grossProfit)}
+                          >
+                            <span className={isProfitable ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                              {formatNPR(r.grossProfit)}
+                            </span>
+                          </td>
+
+                          {/* 8. Margin % */}
+                          <td className={`${badgePad} py-3 align-middle text-center whitespace-nowrap`}>
+                            <Badge
+                              variant="outline"
+                              className={`h-auto min-h-5 text-[9.5px] xl:text-[10px] font-black px-1.5 xl:px-2 py-0.5 tabular-nums whitespace-nowrap ${
+                                r.profitMargin >= 50
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                  : r.profitMargin > 0
+                                  ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                                  : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                              }`}
+                            >
+                              {r.profitMargin}%
+                            </Badge>
+                          </td>
+
+                          {/* 9. Payment Status Badge */}
+                          <td className={`${badgePad} py-3 align-middle text-center whitespace-nowrap`}>
+                            <Badge
+                              className={`h-auto min-h-5 text-[9.5px] xl:text-[10px] font-extrabold uppercase px-1.5 xl:px-2 py-0.5 border-none shadow-none whitespace-nowrap ${
+                                isFullyPaid
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                                  : isPartial
+                                  ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
+                                  : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
+                              }`}
+                            >
+                              {r.paymentStatus}
+                            </Badge>
+                          </td>
+
+                          {/* 10. Actions */}
+                          <td className={`${numPad} py-3 align-middle text-right whitespace-nowrap`}>
+                            <div className="flex items-center justify-end gap-1">
+                              {r.balanceDue > 0 && canRecordPayment && (
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => {
+                                          setSelectedRepairForPayment(r);
+                                          setIsPaymentModalOpen(true);
+                                        }}
+                                        aria-label={`Record payment for #${r.repairNumber}`}
+                                        className="h-7 px-1.5 xl:px-2 text-[10px] xl:text-[11px] font-bold rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 cursor-pointer shrink-0 gap-0.5 xl:gap-1"
+                                      >
+                                        <CreditCard className="w-3 h-3 shrink-0" />
+                                        <span>Pay</span>
+                                      </Button>
+                                    }
+                                  />
+                                  <TooltipContent side="top">
+                                    Record payment for #{r.repairNumber}
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => navigate(`/dashboard/repairs/${r.id}`)}
+                                      aria-label={`View repair #${r.repairNumber}`}
+                                      className="h-7 w-7 p-0 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer shrink-0"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                    </Button>
+                                  }
+                                />
+                                <TooltipContent side="top">
+                                  View ticket #{r.repairNumber}
+                                </TooltipContent>
+                              </Tooltip>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </TooltipProvider>
+          </div>
         )}
 
         {/* Pagination & Filter Statistics Footer */}
-        {sliceSummary && totalCount > 0 && (
+        {!isInitialLoading && sliceSummary && totalCount > 0 && (
           <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
             <span className="font-semibold text-slate-600 dark:text-slate-300">Filtered Slice Summary:</span>
             <span className="inline-flex flex-wrap items-center gap-3">
@@ -587,7 +773,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
             </span>
           </div>
         )}
-        {totalCount > 0 && (
+        {!isInitialLoading && totalCount > 0 && (
           <Pagination
             currentPage={page}
             totalItems={totalCount}

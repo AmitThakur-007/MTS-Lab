@@ -60,7 +60,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
   return (
     <div className="grid gap-3.5 sm:gap-4 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 min-w-0">
       {/* 1. Gross Revenue Card */}
-      <Card className="min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-gradient-to-br from-slate-950 to-slate-900 text-white relative overflow-hidden flex flex-col justify-between">
+      <Card className="min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-gradient-to-br from-slate-950 to-slate-900 text-white relative overflow-hidden flex flex-col justify-between">
         <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
           <DollarSign className="w-20 h-20 text-white" />
         </div>
@@ -70,7 +70,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 truncate">
                 Gross Revenue
               </span>
-              <Badge className="bg-emerald-500/20 text-emerald-300 border-none text-[10px] font-black px-2 py-0.5 shrink-0 whitespace-nowrap">
+              <Badge className="h-auto min-h-5 bg-emerald-500/20 text-emerald-300 border-none text-[10px] font-black px-2 py-0.5 shrink-0 whitespace-nowrap">
                 {collectionRate}% of Quote
               </Badge>
             </div>
@@ -93,7 +93,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
       </Card>
 
       {/* 2. Net Operating Profit Card */}
-      <Card className="mts-surface-card min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+      <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
         <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
@@ -123,7 +123,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
       </Card>
 
       {/* 3. Parts & COGS Cost Card */}
-      <Card className="mts-surface-card min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+      <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
         <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
@@ -151,7 +151,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
       </Card>
 
       {/* 4. Outstanding Receivables Card */}
-      <Card className="mts-surface-card min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+      <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
         <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
@@ -173,7 +173,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
           </div>
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span className="truncate">Pending Jobs:</span>
-            <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-black text-[10px] shrink-0 whitespace-nowrap">
+            <Badge variant="outline" className="h-auto min-h-5 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-black text-[10px] shrink-0 whitespace-nowrap">
               {(summary?.partialRepairsCount || 0) + (summary?.unpaidRepairsCount || 0)} Repairs
             </Badge>
           </div>
@@ -181,7 +181,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
       </Card>
 
       {/* 5. Average Ticket Value Card */}
-      <Card className="mts-surface-card min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+      <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
         <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
@@ -209,7 +209,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
       </Card>
 
       {/* 6. Damage & Losses Card */}
-      <Card className="mts-surface-card min-w-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+      <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
         <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
