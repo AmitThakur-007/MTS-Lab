@@ -88,7 +88,7 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
                   <Icon className="w-4 h-4" />
                   {card.liveBeacon && stats.activeStaffNow > 0 && (
                     <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="motion-safe:animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
                     </span>
                   )}
@@ -99,7 +99,7 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
                 {loading ? (
                   <Skeleton className="h-8 w-14 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
                 ) : (
-                  <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
                     {card.value}
                   </span>
                 )}
