@@ -14,7 +14,7 @@ export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevate
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4" id="damage-overview-metrics">
       {/* 1. Total Incidents */}
-      <Card className="rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4 min-w-0">
+      <Card className="mts-surface-card rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4 min-w-0">
         <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 shadow-2xs">
           <FileWarning className="h-5 w-5 sm:h-6 sm:w-6" />
         </div>
@@ -36,7 +36,7 @@ export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevate
       </Card>
 
       {/* 2. This Month */}
-      <Card className="rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4 min-w-0">
+      <Card className="mts-surface-card rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4 min-w-0">
         <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-100 dark:border-amber-900/60 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0 shadow-2xs">
           <Calendar className="h-5 w-5 sm:h-6 sm:w-6" />
         </div>
@@ -58,7 +58,7 @@ export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevate
       </Card>
 
       {/* 3. Today */}
-      <Card className="rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4 min-w-0">
+      <Card className="mts-surface-card rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4 min-w-0">
         <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/60 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0 shadow-2xs">
           <Clock className="h-5 w-5 sm:h-6 sm:w-6" />
         </div>
@@ -80,7 +80,7 @@ export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevate
       </Card>
 
       {/* 4. Total Est. Cost */}
-      <Card className="rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4 min-w-0">
+      <Card className="mts-surface-card rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4 min-w-0">
         <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 shadow-2xs">
           <DollarSign className="h-5 w-5 sm:h-6 sm:w-6" />
         </div>

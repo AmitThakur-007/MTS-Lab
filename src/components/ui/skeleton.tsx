@@ -10,7 +10,7 @@ export function Skeleton({ className, shimmer = true, ...props }: SkeletonProps)
     <div
       aria-hidden="true"
       className={cn(
-        'rounded-md bg-slate-200/80 dark:bg-slate-800/80 transition-colors motion-reduce:animate-none',
+        'rounded-md bg-[var(--skeleton-bg)] transition-colors motion-reduce:animate-none',
         shimmer ? 'motion-safe:animate-pulse' : '',
         className
       )}

@@ -595,7 +595,7 @@ export default function Attendance() {
       <AttendanceStats stats={stats} isLoading={isLoading} />
 
       {/* 3. Navigation Tabs */}
-      <div className="w-full overflow-x-auto p-1.5 bg-slate-100/80 dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 scrollbar-none">
+      <div className="mts-surface-secondary w-full overflow-x-auto p-1.5 bg-slate-100/80 dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 scrollbar-none">
         <div className="flex items-center gap-1.5 min-w-max">
           <Button
             variant="ghost"

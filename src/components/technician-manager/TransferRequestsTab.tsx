@@ -295,13 +295,13 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
       {/* ====================================================================
           1. HEADER WITH ACTIONS & STATUS PILLS
          ==================================================================== */}
-      <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="mts-surface-card bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2.5">
-            <ArrowRightLeft className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            <ArrowRightLeft className="w-5 h-5 text-[var(--accent-primary)]" />
             <span>Repair Job Transfer Requests</span>
             {pendingCount > 0 && (
-              <Badge className="bg-amber-500 text-white font-extrabold px-2 py-0.5 rounded-full text-xs">
+              <Badge className="bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] font-extrabold px-2 py-0.5 rounded-full text-xs">
                 {pendingCount} Pending Approval
               </Badge>
             )}
@@ -314,8 +314,9 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
         {/* Direct Transfer CTA */}
         <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
           <Button
+            variant="accent"
             onClick={() => setIsDirectTransferOpen(true)}
-            className="rounded-xl h-10 px-4 font-extrabold text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 cursor-pointer w-full sm:w-auto"
+            className="rounded-xl h-10 px-4 font-extrabold text-xs shadow-sm cursor-pointer w-full sm:w-auto"
           >
             <span>Direct Management Transfer</span>
           </Button>
@@ -325,7 +326,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
       {/* ====================================================================
           2. SEARCH & FILTER CONTROLS
          ==================================================================== */}
-      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
+      <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* Search */}
           <div className="relative flex-1 max-w-md">
@@ -334,7 +335,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by repair #, customer, model, technician, reason..."
-              className="pl-9 h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-xs sm:text-sm"
+              className="mts-input-surface pl-9 h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-xs sm:text-sm"
             />
           </div>
 
@@ -352,8 +353,8 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                 onClick={() => setStatusFilter(chip.key as any)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   statusFilter === chip.key
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-xs'
-                    : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
+                    ? 'mts-btn-primary shadow-xs'
+                    : 'mts-surface-secondary text-slate-700 dark:text-slate-300'
                 }`}
               >
                 {chip.label}
@@ -367,7 +368,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           3. TRANSFER REQUESTS TABLE & MOBILE CARDS
          ==================================================================== */}
       {filteredTransfers.length === 0 ? (
-        <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 sm:p-12 text-center bg-white dark:bg-slate-900 shadow-xs">
+        <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 sm:p-12 text-center bg-white dark:bg-slate-900 shadow-xs">
           <ArrowRightLeft className="w-8 h-8 mx-auto mb-2 opacity-40 text-slate-400" />
           <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No transfer requests found matching filter criteria.</p>
         </Card>
@@ -380,11 +381,11 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
               const StatusIcon = statusMeta.icon;
 
               return (
-                <Card key={t.id} className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+                <Card key={t.id} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
                   <CardContent className="p-4 space-y-3">
                     {/* Header: Ticket & Status */}
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="font-mono font-black text-xs text-indigo-600 dark:text-indigo-400">
+                      <span className="font-mono font-black text-xs text-[var(--accent-primary)]">
                         #{t.repairNumber}
                       </span>
                       <Badge variant="outline" className={`text-[10px] px-2.5 py-0.5 rounded-lg border inline-flex items-center gap-1.5 ${statusMeta.class}`}>
@@ -394,7 +395,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     </div>
 
                     {/* Device & Customer */}
-                    <div className="space-y-0.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+                    <div className="space-y-0.5 pt-1 border-t border-[var(--border-subtle)]">
                       <span className="font-extrabold text-xs text-slate-900 dark:text-white block">
                         {formatDeviceName(t.deviceBrand, t.deviceModel).fullName}
                       </span>
@@ -404,15 +405,15 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     </div>
 
                     {/* Sender -> Target Technicians */}
-                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs gap-2">
+                    <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs gap-2">
                       <div className="min-w-0">
                         <span className="text-[10px] text-slate-400 block uppercase font-bold">From</span>
                         <span className="font-bold text-slate-800 dark:text-slate-200 truncate block">{t.senderTechnicianName}</span>
                       </div>
-                      <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-500 shrink-0 mx-1" />
+                      <ArrowRightLeft className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 mx-1" />
                       <div className="min-w-0 text-right">
                         <span className="text-[10px] text-slate-400 block uppercase font-bold">To</span>
-                        <span className="font-bold text-indigo-600 dark:text-indigo-400 truncate block">{t.targetTechnicianName}</span>
+                        <span className="font-bold text-[var(--accent-primary)] truncate block">{t.targetTechnicianName}</span>
                       </div>
                     </div>
 
@@ -424,7 +425,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     )}
 
                     {/* Timestamp & Actions */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px]">
                       <span className="text-slate-400">
                         {formatTimeAgo(t.createdAt)}
                       </span>
@@ -466,11 +467,11 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           </div>
 
           {/* Desktop Table View */}
-          <div className="hidden lg:block min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div className="mts-surface-card hidden lg:block min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
             <div className="mts-table-scroll w-full">
               <table className={`w-full text-left border-collapse text-xs ${isCollapsed ? 'min-w-[820px] lg:min-w-0' : 'min-w-[900px] xl:min-w-0'}`}>
                 <thead>
-                  <tr className="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">
+                  <tr className="mts-table-header-row bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">
                     <th className="py-3 px-4 whitespace-nowrap">Repair Workorder</th>
                     <th className="py-3 px-3 whitespace-nowrap">Current Technician</th>
                     <th className="py-3 px-3 whitespace-nowrap">Target Technician</th>
@@ -480,7 +481,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     <th className="py-3 px-4 text-right whitespace-nowrap">Manager Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-[var(--border-subtle)]">
                   {paginatedTransfers.map((t) => {
                     const statusMeta = getStatusBadge(t.status);
                     const StatusIcon = statusMeta.icon;
@@ -488,7 +489,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     return (
                       <tr
                         key={t.id}
-                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                        className="mts-table-body-row hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
                       >
                         {/* Repair Workorder info */}
                         <td className="py-3.5 px-4">
@@ -608,7 +609,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           4. APPROVE CONFIRMATION MODAL
          ==================================================================== */}
       <Dialog open={!!approvingTransfer} onOpenChange={(open) => !open && setApprovingTransfer(null)}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="w-5 h-5" />
@@ -621,16 +622,16 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
 
           {approvingTransfer && (
             <div className="space-y-4 py-2 text-xs">
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+              <div className="mts-surface-secondary p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-mono font-bold text-[var(--accent-primary)]">
                     #{approvingTransfer.repairNumber}
                   </span>
                   <span className="text-slate-500 font-semibold">
                     {formatDeviceName(approvingTransfer.deviceBrand, approvingTransfer.deviceModel).fullName}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-bold pt-1 border-t border-slate-200/80 dark:border-slate-700/80">
+                <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-bold pt-1 border-t border-[var(--border-subtle)]">
                   <span>From: {approvingTransfer.senderTechnicianName}</span>
                   <span className="text-emerald-600 dark:text-emerald-400">To: {approvingTransfer.targetTechnicianName}</span>
                 </div>
@@ -647,17 +648,17 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                   value={approvalNote}
                   onChange={(e) => setApprovalNote(e.target.value)}
                   placeholder="e.g. Approved. Priority parts already sourced."
-                  className="rounded-xl h-10 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
+                  className="mts-input-surface rounded-xl h-10 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
                 />
               </div>
             </div>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-[var(--border-subtle)]">
             <Button
               variant="outline"
               onClick={() => setApprovingTransfer(null)}
-              className="rounded-xl text-xs font-bold border-slate-200"
+              className="mts-btn-secondary rounded-xl text-xs font-bold border-slate-200"
             >
               Cancel
             </Button>
@@ -676,7 +677,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           5. REJECT MODAL (MANDATORY REASON)
          ==================================================================== */}
       <Dialog open={!!rejectingTransfer} onOpenChange={(open) => !open && setRejectingTransfer(null)}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-rose-600 dark:text-rose-400 flex items-center gap-2">
               <XCircle className="w-5 h-5" />
@@ -707,17 +708,17 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
                   placeholder="State why this transfer is not approved (e.g. Target technician is currently overloaded)..."
-                  className="rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
+                  className="mts-input-surface rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
                 />
               </div>
             </div>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-[var(--border-subtle)]">
             <Button
               variant="outline"
               onClick={() => setRejectingTransfer(null)}
-              className="rounded-xl text-xs font-bold border-slate-200"
+              className="mts-btn-secondary rounded-xl text-xs font-bold border-slate-200"
             >
               Cancel
             </Button>
@@ -736,10 +737,10 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           6. DIRECT MANAGEMENT TRANSFER MODAL
          ==================================================================== */}
       <Dialog open={isDirectTransferOpen} onOpenChange={setIsDirectTransferOpen}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <ArrowRightLeft className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+              <ArrowRightLeft className="w-5 h-5 text-[var(--accent-primary)]" />
               <span>Direct Management Transfer</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
@@ -755,9 +756,9 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
               </label>
 
               {selectedDirectRepair ? (
-                <div className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between">
+                <div className="p-3 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-between">
                   <div>
-                    <span className="font-mono font-black text-indigo-700 dark:text-indigo-300">
+                    <span className="font-mono font-black text-[var(--accent-primary)]">
                       #{selectedDirectRepair.repairNumber}
                     </span>
                     <p className="font-bold text-slate-900 dark:text-white text-xs">
@@ -783,11 +784,11 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     value={directRepairSearch}
                     onChange={(e) => searchRepairsForDirect(e.target.value)}
                     placeholder="Search repair by ticket #, customer, or phone..."
-                    className="pl-9 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface pl-9 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
                   />
                   {/* Results Dropdown */}
                   {directRepairSearchResults.length > 0 && (
-                    <div className="absolute z-20 left-0 right-0 top-full mt-1 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
+                    <div className="mts-modal-surface absolute z-20 left-0 right-0 top-full mt-1 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden max-h-48 overflow-y-auto divide-y divide-[var(--border-subtle)]">
                       {directRepairSearchResults.map((r) => (
                         <div
                           key={r.id}
@@ -795,10 +796,10 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                             setSelectedDirectRepair(r);
                             setDirectRepairSearchResults([]);
                           }}
-                          className="p-2.5 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer flex items-center justify-between"
+                          className="p-2.5 hover:bg-[var(--surface-hover)] cursor-pointer flex items-center justify-between"
                         >
                           <div>
-                            <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 text-xs">
+                            <span className="font-mono font-bold text-[var(--accent-primary)] text-xs">
                               #{r.repairNumber}
                             </span>
                             <span className="ml-2 font-semibold text-slate-900 dark:text-white">
@@ -823,10 +824,10 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                 2. Destination Technician:
               </label>
               <Select value={selectedTargetTechId} onValueChange={setSelectedTargetTechId}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs">
+                <SelectTrigger className="mts-input-surface h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs">
                   <SelectValue placeholder="Choose eligible destination technician..." />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                <SelectContent className="mts-modal-surface rounded-2xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
                   {technicians.map((tech) => {
                     const wMeta = getWorkloadMeta(tech.workloadStatus);
                     const WIcon = wMeta.icon;
@@ -852,10 +853,10 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                 3. Update Priority (Optional):
               </label>
               <Select value={directPriority} onValueChange={setDirectPriority}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs">
+                <SelectTrigger className="mts-input-surface h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs">
                   <SelectValue placeholder="Keep existing priority or select new..." />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                <SelectContent className="mts-modal-surface rounded-2xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
                   <SelectItem value="URGENT" className="text-xs font-bold text-rose-600">
                     <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />URGENT Priority</span>
                   </SelectItem>
@@ -882,23 +883,24 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                 value={directTransferReason}
                 onChange={(e) => setDirectTransferReason(e.target.value)}
                 placeholder="e.g. Workload rebalancing; requires chip-level soldering microscope..."
-                className="rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
+                className="mts-input-surface rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
               />
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-[var(--border-subtle)]">
             <Button
               variant="outline"
               onClick={() => setIsDirectTransferOpen(false)}
-              className="rounded-xl text-xs font-bold border-slate-200"
+              className="mts-btn-secondary rounded-xl text-xs font-bold border-slate-200"
             >
               Cancel
             </Button>
             <Button
+              variant="accent"
               onClick={handleDirectTransfer}
               disabled={isSubmittingDirect || !selectedDirectRepair || !selectedTargetTechId}
-              className="rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
+              className="rounded-xl text-xs font-bold gap-1.5"
             >
               {isSubmittingDirect ? 'Transferring...' : 'Execute Management Transfer'}
             </Button>

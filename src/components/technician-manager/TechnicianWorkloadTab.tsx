@@ -201,7 +201,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
       {/* ====================================================================
           2. FILTER TOOLBAR
          ==================================================================== */}
-      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-3">
         {/* Technician Filter Pill */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 max-w-full">
           <button
@@ -209,8 +209,8 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
             onClick={() => setSelectedTechId('ALL')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
               selectedTechId === 'ALL'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
+                ? 'mts-btn-primary'
+                : 'mts-surface-secondary text-slate-700 dark:text-slate-300'
             }`}
           >
             All Technicians ({technicians.length})
@@ -225,8 +225,8 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                 onClick={() => setSelectedTechId(t.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
                   selectedTechId === t.id
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                    : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
+                    ? 'mts-btn-primary'
+                    : 'mts-surface-secondary text-slate-700 dark:text-slate-300'
                 }`}
               >
                 <WIcon className={`w-3.5 h-3.5 shrink-0 ${selectedTechId === t.id ? '' : wMeta.iconColorClass}`} />
@@ -243,7 +243,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value as any)}
-            className="h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer"
+            className="mts-input-surface h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer"
           >
             {DEVICE_CATEGORIES.map(c => (
               <option key={c.key} value={c.key}>
@@ -276,17 +276,17 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
           return (
             <div
               key={tech.id}
-              className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden flex flex-col"
+              className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden flex flex-col"
             >
               {/* Header Box */}
-              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+              <div className="mts-surface-secondary p-4 sm:p-5 border-b border-[var(--border-subtle)] bg-slate-50/50 dark:bg-slate-800/40">
                 <div className="flex items-start justify-between gap-3 min-w-0">
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar className="w-10 h-10 rounded-2xl border border-slate-200 dark:border-slate-700 shrink-0">
                       {tech.profileImage ? (
                         <AvatarImage src={tech.profileImage} alt={tech.name} />
                       ) : null}
-                      <AvatarFallback className="bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-black text-xs">
+                      <AvatarFallback className="bg-[var(--accent-primary)] text-white font-black text-xs">
                         {tech.name ? tech.name.substring(0, 2).toUpperCase() : 'TC'}
                       </AvatarFallback>
                     </Avatar>
@@ -348,7 +348,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
               </div>
 
               {/* Status Counters Strip */}
-              <div className="grid grid-cols-4 p-3 border-b border-slate-100 dark:border-slate-800 text-center divide-x divide-slate-100 dark:divide-slate-800 text-xs">
+              <div className="grid grid-cols-4 p-3 border-b border-[var(--border-subtle)] text-center divide-x divide-[var(--border-subtle)] text-xs">
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Pending</span>
                   <span className="font-extrabold text-slate-800 dark:text-slate-200">{tech.pendingCount}</span>
@@ -382,10 +382,10 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                     return (
                       <div
                         key={repair.id}
-                        className="p-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors space-y-1.5"
+                        className="mts-surface-secondary p-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono font-black text-xs text-indigo-600 dark:text-indigo-400">
+                          <span className="font-mono font-black text-xs text-[var(--accent-primary)]">
                             #{repair.repairNumber}
                           </span>
                           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -406,7 +406,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                         </p>
 
                         {/* Reassign / Priority Quick Bar */}
-                        <div className="pt-1.5 flex items-center justify-between border-t border-slate-200/60 dark:border-slate-800 text-[10px]">
+                        <div className="pt-1.5 flex items-center justify-between border-t border-[var(--border-subtle)] text-[10px]">
                           <span className="text-slate-400">
                             {formatTimeAgo(repair.updatedAt)}
                           </span>
@@ -425,7 +425,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onOpenAssignModal(repair)}
-                                className="px-2 py-0.5 rounded-md font-bold text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
+                                className="px-2 py-0.5 rounded-md font-bold text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] cursor-pointer"
                               >
                                 Reassign
                               </button>
@@ -447,7 +447,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                 onPageChange={(nextPage) => setBenchPages((prev) => ({ ...prev, [tech.id]: nextPage }))}
                 itemLabel="job"
                 itemsLabel="jobs"
-                className="rounded-none border-x-0 border-b-0 bg-slate-50/70 dark:bg-slate-900/80"
+                className="mts-surface-secondary rounded-none border-x-0 border-b-0"
               />
             </div>
           );

@@ -118,7 +118,7 @@ export function AdvancedFilterBar({
   return (
     <div
       className={cn(
-        'p-3.5 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs space-y-3 transition-colors',
+        'p-3.5 sm:p-4 bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-2xl mts-shell-card space-y-3 transition-colors',
         className
       )}
     >
@@ -126,17 +126,17 @@ export function AdvancedFilterBar({
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         {/* Search */}
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)] shrink-0 pointer-events-none" />
           <Input
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="pl-9 pr-8 h-9.5 text-xs sm:text-sm rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70"
+            className="pl-9 pr-8 h-9.5 text-xs sm:text-sm rounded-xl"
           />
           {searchValue && (
             <button
               onClick={() => onSearchChange('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               aria-label="Clear search"
             >
               <X className="w-4 h-4" />
@@ -146,7 +146,7 @@ export function AdvancedFilterBar({
 
         {/* Date Presets Segmented Buttons */}
         {onDatePresetChange && (
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1 p-1 bg-[var(--surface-secondary)] border border-[var(--border-default)] rounded-xl overflow-x-auto max-w-full">
             {datePresets.map((preset) => (
               <button
                 key={preset.value}
@@ -154,8 +154,8 @@ export function AdvancedFilterBar({
                 className={cn(
                   'px-2.5 py-1 text-xs font-bold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer',
                   datePreset === preset.value
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--accent-primary)] text-white shadow-2xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                 )}
               >
                 {preset.label}
@@ -170,7 +170,7 @@ export function AdvancedFilterBar({
             variant="ghost"
             size="sm"
             onClick={onResetAll}
-            className="rounded-xl h-9 text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer whitespace-nowrap shrink-0"
+            className="rounded-xl h-9 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
             Clear Filters
@@ -180,8 +180,8 @@ export function AdvancedFilterBar({
 
       {/* Custom Date Pickers (Shown if CUSTOM selected) */}
       {datePreset === 'CUSTOM' && onCustomDateChange && (
-        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 text-xs">
-          <span className="font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs">
+          <span className="font-bold text-[var(--text-secondary)] flex items-center gap-1">
             <Calendar className="w-3.5 h-3.5" /> Custom Date (Kathmandu Time):
           </span>
           <div className="flex items-center gap-2">
@@ -189,14 +189,14 @@ export function AdvancedFilterBar({
               type="date"
               value={customStartDate}
               onChange={(e) => onCustomDateChange(e.target.value, customEndDate)}
-              className="h-8 text-xs rounded-lg w-36 border-slate-200 dark:border-slate-700"
+              className="h-8 text-xs rounded-lg w-36"
             />
-            <span className="text-slate-400">to</span>
+            <span className="text-[var(--text-muted)]">to</span>
             <Input
               type="date"
               value={customEndDate}
               onChange={(e) => onCustomDateChange(customStartDate, e.target.value)}
-              className="h-8 text-xs rounded-lg w-36 border-slate-200 dark:border-slate-700"
+              className="h-8 text-xs rounded-lg w-36"
             />
           </div>
         </div>
@@ -204,11 +204,11 @@ export function AdvancedFilterBar({
 
       {/* Second Row: Status filters & extra dropdowns */}
       {(statusOptions.length > 0 || extraFilters.length > 0) && (
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
           {/* Status selector */}
           {statusOptions.length > 0 && onStatusChange && (
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mr-1">
+              <span className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wide mr-1">
                 {statusLabel}:
               </span>
               <div className="flex items-center gap-1 flex-wrap">
@@ -219,8 +219,8 @@ export function AdvancedFilterBar({
                     className={cn(
                       'px-2.5 py-1 text-xs font-semibold rounded-lg border transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5',
                       statusValue === opt.value
-                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 border-slate-900 dark:border-white font-bold shadow-2xs'
-                        : 'bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700/80 hover:bg-slate-100'
+                        ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)] font-bold shadow-2xs'
+                        : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border-default)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
                     )}
                   >
                     <span>{opt.label}</span>
@@ -229,8 +229,8 @@ export function AdvancedFilterBar({
                         className={cn(
                           'text-[10px] px-1.5 py-0.2 rounded-full tabular-nums font-mono',
                           statusValue === opt.value
-                            ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'
-                            : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[var(--surface-primary)] text-[var(--text-secondary)]'
                         )}
                       >
                         {opt.count}
@@ -244,14 +244,14 @@ export function AdvancedFilterBar({
 
           {/* Extra filters */}
           {extraFilters.map((flt) => (
-            <div key={flt.id} className="flex items-center gap-1 ml-auto">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wide">
+            <div key={flt.id} className="flex items-center gap-1.5 ml-auto">
+              <span className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wide">
                 {flt.label}:
               </span>
               <select
                 value={flt.value}
                 onChange={(e) => flt.onChange(e.target.value)}
-                className="h-7.5 px-2 text-xs font-semibold rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer outline-none"
+                className="h-8 px-2.5 text-xs font-semibold rounded-lg bg-[var(--surface-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] cursor-pointer outline-none focus:border-[var(--accent-primary)]"
               >
                 {flt.options.map((o) => (
                   <option key={o.value} value={o.value}>

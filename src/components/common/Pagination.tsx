@@ -96,28 +96,28 @@ export const Pagination: React.FC<PaginationProps> = ({
   return (
     <nav
       className={cn(
-        "w-full min-w-0 max-w-full flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 bg-white/95 dark:bg-slate-900/95 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs transition-colors",
+        "w-full min-w-0 max-w-full flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 bg-white/95 dark:bg-slate-900/95 mts-surface-card rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs transition-colors",
         className
       )}
       aria-label="Pagination Navigation"
     >
       {/* Left: Results Counter & Optional Rows-per-Page Selector */}
       <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 sm:gap-3 min-w-0">
-        <div className="text-xs font-medium text-slate-600 dark:text-slate-300 text-center sm:text-left select-none tabular-nums">
+        <div className="text-xs font-medium text-[var(--text-secondary)] text-center sm:text-left select-none tabular-nums">
           {safeTotalItems <= 0 ? (
             <>
-              Showing <span className="font-bold text-slate-900 dark:text-white">0</span> of{' '}
-              <span className="font-bold text-slate-900 dark:text-white">0</span> {itemsLabel}
+              Showing <span className="font-bold text-[var(--text-primary)]">0</span> of{' '}
+              <span className="font-bold text-[var(--text-primary)]">0</span> {itemsLabel}
             </>
           ) : (
             <>
-              Showing <span className="font-bold text-slate-900 dark:text-white">{startItem}</span>
+              Showing <span className="font-bold text-[var(--text-primary)]">{startItem}</span>
               {rangeFormat === 'to' ? ' to ' : '–'}
-              <span className="font-bold text-slate-900 dark:text-white">{endItem}</span> of{' '}
-              <span className="font-bold text-slate-900 dark:text-white">{safeTotalItems}</span>{' '}
+              <span className="font-bold text-[var(--text-primary)]">{endItem}</span> of{' '}
+              <span className="font-bold text-[var(--text-primary)]">{safeTotalItems}</span>{' '}
               {safeTotalItems === 1 ? itemLabel : itemsLabel}
-              <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-              <span className="font-semibold text-slate-700 dark:text-slate-200">
+              <span className="mx-1.5 text-[var(--border-default)]" aria-hidden="true">·</span>
+              <span className="font-semibold text-[var(--text-primary)]">
                 Page {safeCurrentPage} of {totalPages}
               </span>
             </>
@@ -128,7 +128,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <label
               htmlFor="pagination-rows-select"
-              className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap"
+              className="text-[11px] font-semibold text-[var(--text-muted)] whitespace-nowrap"
             >
               Rows:
             </label>
@@ -141,7 +141,7 @@ export const Pagination: React.FC<PaginationProps> = ({
                 const val = e.target.value;
                 onPageSizeChange(val === 'ALL' ? 'ALL' : Number(val));
               }}
-              className="h-9 sm:h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 cursor-pointer"
+              className="h-9 sm:h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 mts-input-surface text-xs font-bold text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={String(opt)} value={String(opt)}>
@@ -165,7 +165,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             onClick={() => onPageChange(1)}
             disabled={disabled || isFirstPage}
             aria-label="Go to first page"
-            className="hidden sm:inline-flex h-9 w-9 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed shrink-0"
+            className="hidden sm:inline-flex h-9 w-9 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
           >
             <ChevronsLeft className="h-4 w-4 shrink-0" />
           </Button>
@@ -179,7 +179,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(safeCurrentPage - 1)}
           disabled={disabled || isFirstPage}
           aria-label="Go to previous page"
-          className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed shrink-0"
+          className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
         >
           <ChevronLeft className="h-4 w-4 shrink-0 min-[420px]:mr-1" />
           <span className="hidden min-[420px]:inline">Previous</span>
@@ -192,7 +192,7 @@ export const Pagination: React.FC<PaginationProps> = ({
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="px-1 text-slate-400 dark:text-slate-500 text-xs select-none"
+                  className="px-1 text-[var(--text-muted)] text-xs select-none"
                   aria-hidden="true"
                 >
                   …
@@ -212,10 +212,10 @@ export const Pagination: React.FC<PaginationProps> = ({
                 aria-label={`Go to page ${p}`}
                 aria-current={isCurrent ? "page" : undefined}
                 className={cn(
-                  "min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 min-w-[40px] sm:min-w-[36px] px-2.5 text-xs font-bold rounded-xl cursor-pointer transition-colors tabular-nums focus-visible:ring-2 focus-visible:ring-cyan-500",
+                  "min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 min-w-[40px] sm:min-w-[36px] px-2.5 text-xs font-bold rounded-xl cursor-pointer transition-colors tabular-nums focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                   isCurrent
-                    ? "bg-slate-950 text-white border-slate-950 hover:bg-slate-900 dark:bg-cyan-500 dark:text-slate-950 dark:border-cyan-400 dark:hover:bg-cyan-400 shadow-xs"
-                    : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-white"
+                    ? "bg-slate-950 text-white border-slate-950 hover:bg-slate-900 dark:bg-cyan-500 dark:text-slate-950 dark:border-cyan-400 dark:hover:bg-cyan-400 mts-btn-primary shadow-xs"
+                    : "border-slate-300 dark:border-slate-700 mts-btn-secondary"
                 )}
               >
                 {p}
@@ -232,7 +232,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(safeCurrentPage + 1)}
           disabled={disabled || isLastPage}
           aria-label="Go to next page"
-          className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed shrink-0"
+          className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
         >
           <span className="hidden min-[420px]:inline">Next</span>
           <ChevronRight className="h-4 w-4 shrink-0 min-[420px]:ml-1" />
@@ -247,7 +247,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             onClick={() => onPageChange(totalPages)}
             disabled={disabled || isLastPage}
             aria-label="Go to last page"
-            className="hidden sm:inline-flex h-9 w-9 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 cursor-pointer disabled:opacity-45 disabled:border-slate-200 dark:disabled:border-slate-800 disabled:cursor-not-allowed shrink-0"
+            className="hidden sm:inline-flex h-9 w-9 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
           >
             <ChevronsRight className="h-4 w-4 shrink-0" />
           </Button>

@@ -227,7 +227,7 @@ export function SearchableCatalogCombobox({
         onClick={() => !disabled && setOpen((prev) => !prev)}
         onKeyDown={handleKeyDown}
         className={cn(
-          'w-full min-h-[44px] h-11 px-3.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer',
+          'mts-input-surface w-full min-h-[44px] h-11 px-3.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer',
           'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700',
           'hover:border-slate-300 dark:hover:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40',
           ariaInvalid && 'border-rose-500 dark:border-rose-500 ring-1 ring-rose-500/30',
@@ -275,11 +275,11 @@ export function SearchableCatalogCombobox({
           id={listboxId}
           role="listbox"
           className={cn(
-            'absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border shadow-xl overflow-hidden',
+            'mts-modal-surface absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border shadow-xl overflow-hidden',
             'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
           )}
         >
-          <div className="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70">
+          <div className="mts-surface-secondary p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70">
             <div className="relative flex items-center">
               <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 pointer-events-none" />
               <input
@@ -291,7 +291,7 @@ export function SearchableCatalogCombobox({
                 onKeyDown={handleKeyDown}
                 placeholder={searchPlaceholder}
                 className={cn(
-                  'w-full min-h-[40px] pl-9 pr-8 py-2 rounded-lg text-sm font-medium',
+                  'mts-input-surface w-full min-h-[40px] pl-9 pr-8 py-2 rounded-lg text-sm font-medium',
                   'bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500',
                   'border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40'
                 )}

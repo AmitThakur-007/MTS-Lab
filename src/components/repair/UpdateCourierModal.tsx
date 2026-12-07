@@ -194,7 +194,7 @@ export default function UpdateCourierModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-xl max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl space-y-5">
+      <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-xl max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl space-y-5">
         <form onSubmit={handleSubmit} className="space-y-5">
           <DialogHeader className="space-y-1.5 text-left border-b border-slate-100 dark:border-slate-800 pb-4">
             <div className="flex items-center gap-3">
@@ -224,7 +224,7 @@ export default function UpdateCourierModal({
                   value={form.returnCourierCompany}
                   onValueChange={(val) => setForm((prev) => ({ ...prev, returnCourierCompany: val }))}
                 >
-                  <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-semibold">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-semibold">
                     <SelectValue placeholder="Select Courier" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl max-h-64">
@@ -253,7 +253,7 @@ export default function UpdateCourierModal({
                   placeholder="e.g. NCM-882910, TRK-99231"
                   value={form.returnCourierTrackingNumber}
                   onChange={(e) => setForm((prev) => ({ ...prev, returnCourierTrackingNumber: e.target.value }))}
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs font-bold text-slate-900 dark:text-slate-100"
+                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs font-bold text-slate-900 dark:text-slate-100"
                   required
                 />
               </div>
@@ -267,7 +267,7 @@ export default function UpdateCourierModal({
                   type="date"
                   value={form.returnCourierDispatchDate}
                   onChange={(e) => setForm((prev) => ({ ...prev, returnCourierDispatchDate: e.target.value }))}
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
                   required
                 />
               </div>
@@ -281,7 +281,7 @@ export default function UpdateCourierModal({
                   value={form.destinationDistrict}
                   onValueChange={(val) => setForm((prev) => ({ ...prev, destinationDistrict: val }))}
                 >
-                  <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-semibold">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-semibold">
                     <SelectValue placeholder="Select District" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl max-h-64">
@@ -312,7 +312,7 @@ export default function UpdateCourierModal({
                 placeholder="e.g. Ward No. 4, Near Lions Club Chowk"
                 value={form.destinationAddress}
                 onChange={(e) => setForm((prev) => ({ ...prev, destinationAddress: e.target.value }))}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
               />
             </div>
 
@@ -327,7 +327,7 @@ export default function UpdateCourierModal({
                   placeholder="Full name of person receiving"
                   value={form.receiverName}
                   onChange={(e) => setForm((prev) => ({ ...prev, receiverName: e.target.value }))}
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
                 />
               </div>
 
@@ -340,7 +340,7 @@ export default function UpdateCourierModal({
                   placeholder="e.g. 98XXXXXXXX"
                   value={form.receiverPhone}
                   onChange={(e) => setForm((prev) => ({ ...prev, receiverPhone: e.target.value }))}
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono text-xs font-bold"
+                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono text-xs font-bold"
                 />
               </div>
             </div>
@@ -358,7 +358,7 @@ export default function UpdateCourierModal({
                   placeholder="0.00"
                   value={form.courierOutCharge}
                   onChange={(e) => setForm((prev) => ({ ...prev, courierOutCharge: e.target.value }))}
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono text-xs font-bold"
+                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono text-xs font-bold"
                 />
               </div>
 
@@ -368,7 +368,7 @@ export default function UpdateCourierModal({
                   value={form.courierOutPaymentStatus}
                   onValueChange={(val) => setForm((prev) => ({ ...prev, courierOutPaymentStatus: val }))}
                 >
-                  <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-semibold">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-semibold">
                     <SelectValue placeholder="Payment" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl">
@@ -386,7 +386,7 @@ export default function UpdateCourierModal({
                   value={form.courierOutStatus}
                   onValueChange={(val) => setForm((prev) => ({ ...prev, courierOutStatus: val }))}
                 >
-                  <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-semibold">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-semibold">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl">
@@ -411,7 +411,7 @@ export default function UpdateCourierModal({
                 placeholder="e.g. Fragile glass sticker affixed, bubble wrap protective layers, client requested evening drop."
                 value={form.returnCourierNotes}
                 onChange={(e) => setForm((prev) => ({ ...prev, returnCourierNotes: e.target.value }))}
-                className="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                className="mts-input-surface rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
               />
             </div>
           </div>
@@ -422,14 +422,14 @@ export default function UpdateCourierModal({
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={loading}
-              className="flex-1 rounded-xl h-11 border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold text-xs hover:bg-slate-50"
+              className="mts-btn-secondary flex-1 rounded-xl h-11 border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold text-xs hover:bg-slate-50"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={loading}
-              className="flex-1 rounded-xl h-11 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20"
+              className="mts-btn-primary flex-1 rounded-xl h-11 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20"
             >
               {loading ? (
                 <>

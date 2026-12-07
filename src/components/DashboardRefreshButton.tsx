@@ -104,14 +104,14 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
           className={cn(
             "hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-bold transition-all duration-300 shadow-xs select-none shrink-0",
             isRefreshing
-              ? "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/70"
+              ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] border-[var(--accent-border)]"
               : justSynced
-              ? "bg-emerald-100/90 text-emerald-800 border-emerald-300 ring-2 ring-emerald-400/30 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700"
+              ? "bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)] ring-2 ring-[var(--status-success-border)]"
               : connectionStatus === 'connected' 
-              ? "bg-emerald-50/80 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60"
+              ? "bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)]"
               : connectionStatus === 'connecting'
-              ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60"
-              : "bg-slate-50 text-slate-500 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-700"
+              ? "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]"
+              : "bg-[var(--surface-secondary)] text-[var(--text-muted)] border-[var(--border-default)]"
           )}
           title={
             isRefreshing
@@ -129,14 +129,14 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
             className={cn(
               "w-2 h-2 rounded-full transition-colors duration-300 shrink-0",
               isRefreshing
-                ? "bg-indigo-500 animate-pulse"
+                ? "bg-[var(--accent-primary)] animate-pulse"
                 : justSynced
-                ? "bg-emerald-600 dark:bg-emerald-400"
+                ? "bg-[var(--status-success)]"
                 : connectionStatus === 'connected' 
-                ? "bg-emerald-500" 
+                ? "bg-[var(--status-success)]" 
                 : connectionStatus === 'connecting' 
-                ? "bg-amber-500 animate-pulse" 
-                : "bg-slate-400"
+                ? "bg-[var(--status-warning)] animate-pulse" 
+                : "bg-[var(--text-muted)]"
             )} 
           />
           <span className="tracking-tight">

@@ -182,7 +182,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
            ==================================================================== */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 lg:gap-4 min-w-0">
           {/* Total Technicians */}
-          <Card className="h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-tight break-words min-w-0">
@@ -202,7 +202,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           </Card>
 
           {/* Available Technicians */}
-          <Card className="h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider leading-tight break-words min-w-0">
@@ -222,7 +222,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           </Card>
 
           {/* Technicians Currently Working */}
-          <Card className="h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider leading-tight break-words min-w-0">
@@ -242,7 +242,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           </Card>
 
           {/* Total Assigned Repairs */}
-          <Card className="h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-tight break-words min-w-0">
@@ -262,7 +262,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           </Card>
 
           {/* Pending Repairs */}
-          <Card className="h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-tight break-words min-w-0">
@@ -282,7 +282,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           </Card>
 
           {/* In Progress Repairs */}
-          <Card className="h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider leading-tight break-words min-w-0">
@@ -302,7 +302,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           </Card>
 
           {/* Waiting for Parts */}
-          <Card className="h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider leading-tight break-words min-w-0">
@@ -322,7 +322,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           </Card>
 
           {/* Completed Repairs */}
-          <Card className="h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wider leading-tight break-words min-w-0">
@@ -344,7 +344,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           {/* Pending Transfer Requests */}
           <Card
             onClick={onNavigateToTransfers}
-            className="h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs hover:border-amber-400 dark:hover:border-amber-600 transition-all cursor-pointer group min-w-0"
+            className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs hover:border-amber-400 dark:hover:border-amber-600 transition-all cursor-pointer group min-w-0"
           >
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
@@ -366,7 +366,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           </Card>
 
           {/* High-Priority & Urgent Repairs */}
-          <Card className="h-full rounded-2xl border-rose-200/80 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/20 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-rose-200/80 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/20 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider leading-tight break-words min-w-0">
@@ -391,7 +391,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
         {/* ====================================================================
             2. FILTERS & SEARCH TOOLBAR
            ==================================================================== */}
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3 min-w-0">
+        <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3 min-w-0">
           <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 min-w-0">
             {/* Search */}
             <div className="relative flex-1 xl:max-w-sm min-w-0">
@@ -400,7 +400,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search technician by name, email, or phone..."
-                className="pl-9 pr-8 h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-xs sm:text-sm w-full"
+                className="mts-input-surface pl-9 pr-8 h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-xs sm:text-sm w-full"
               />
               {searchTerm && (
                 <button
@@ -456,11 +456,11 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
         {/* ====================================================================
             3. TECHNICIAN STAFF WORKLOAD DIRECTORY (TABLE & MOBILE CARDS)
            ==================================================================== */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0">
+        <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0">
           <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <Users className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
                 <span>Technician Staff Workload Directory</span>
                 <span className="text-xs font-semibold text-slate-400 tabular-nums">
                   ({filteredTechnicians.length} active technician{filteredTechnicians.length !== 1 ? 's' : ''})
@@ -476,7 +476,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={onRefresh}
-                className="rounded-xl text-xs font-bold border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+                className="mts-btn-secondary rounded-xl text-xs font-bold border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
               >
                 Refresh
               </Button>
@@ -501,7 +501,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                   return (
                     <Card
                       key={tech.id}
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 sm:p-4 space-y-3 min-w-0"
+                      className="mts-surface-secondary rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 sm:p-4 space-y-3 min-w-0"
                     >
                       {/* Top Section: Avatar, Identity, Email Tooltip, Role & Workload Status Badge */}
                       <div className="flex items-start justify-between gap-2 min-w-0">
@@ -570,27 +570,27 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
 
                       {/* Bottom Section: 3x2 Workload Statistics Grid */}
                       <div className="grid grid-cols-3 gap-2 text-center text-xs pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
-                        <div className="p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
+                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">Pending / Diag</span>
                           <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums mt-0.5 block">{tech.pendingCount}</span>
                         </div>
-                        <div className="p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
+                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">In Progress</span>
                           <span className="font-bold text-sky-600 dark:text-sky-400 tabular-nums mt-0.5 block">{tech.inProgressCount}</span>
                         </div>
-                        <div className="p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
+                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">Waiting Parts</span>
                           <span className="font-bold text-amber-600 dark:text-amber-400 tabular-nums mt-0.5 block">{tech.waitingForPartsCount}</span>
                         </div>
-                        <div className="p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
+                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">Completed</span>
                           <span className="font-bold text-teal-600 dark:text-teal-400 tabular-nums mt-0.5 block">{tech.completedCount}</span>
                         </div>
-                        <div className="p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
+                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">Urgent / High</span>
                           <span className="font-bold text-rose-600 dark:text-rose-400 tabular-nums mt-0.5 block">{tech.highPriorityCount}</span>
                         </div>
-                        <div className="p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
+                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">Total Assigned</span>
                           <span className="font-bold text-slate-700 dark:text-slate-300 tabular-nums mt-0.5 block">{tech.assignedRepairsCount}</span>
                         </div>
@@ -631,7 +631,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                 <col className="w-[7.5%]" />
               </colgroup>
               <thead>
-                <tr className="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-tight xl:tracking-wider">
+                <tr className="mts-table-header-row bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-tight xl:tracking-wider">
                   <th className={`py-3 ${isCollapsed ? 'px-3' : 'px-2 xl:px-3'}`}>Technician</th>
                   <th className={`py-3 ${isCollapsed ? 'px-2.5' : 'px-2'}`}>Role</th>
                   <th className={`py-3 text-center ${isCollapsed ? 'px-2.5' : 'px-2'}`}>Workload Status</th>
@@ -644,7 +644,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                   <th className={`py-3 text-right ${isCollapsed ? 'px-3' : 'px-2 xl:px-3'}`}>Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[var(--border-subtle)]">
                 {filteredTechnicians.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="py-12 text-center text-slate-400">
@@ -662,7 +662,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                     return (
                       <tr
                         key={tech.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                        className="mts-table-body-row hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                       >
                         {/* 1. Technician: Avatar + Name + Truncated Email with Tooltip */}
                         <td className={`py-3 ${isCollapsed ? 'px-3' : 'px-2 xl:px-3'} min-w-0`}>
@@ -815,7 +815,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
             4. TECHNICIAN ACTIVE QUEUE MODAL
            ==================================================================== */}
         <Dialog open={!!selectedTechForModal} onOpenChange={(open) => !open && setSelectedTechForModal(null)}>
-          <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-3xl rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 max-h-[88dvh] flex flex-col">
+          <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-3xl rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 max-h-[88dvh] flex flex-col">
             <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4 pr-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -876,7 +876,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                   return (
                     <div
                       key={repair.id}
-                      className="p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                      className="mts-surface-secondary p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
                     >
                       <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -931,7 +931,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                               setSelectedTechForModal(null);
                               onOpenAssignModal(repair);
                             }}
-                            className="h-8 rounded-xl px-3 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 cursor-pointer"
+                            className="mts-btn-primary h-8 rounded-xl px-3 text-xs font-bold cursor-pointer"
                           >
                             <ArrowRightLeft className="w-3 h-3 mr-1 shrink-0" />
                             <span>Reassign</span>

@@ -271,35 +271,35 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent 
-        className="w-screen sm:w-[92vw] lg:w-[90vw] max-w-none sm:max-w-[92vw] lg:max-w-[1200px] h-[100dvh] sm:h-auto sm:max-h-[85vh] lg:max-h-[90vh] p-0 rounded-none sm:rounded-3xl overflow-hidden border-0 sm:border border-slate-800 shadow-2xl flex flex-col bg-slate-900 text-slate-100"
+        className="mts-modal-surface w-screen sm:w-[92vw] lg:w-[90vw] max-w-none sm:max-w-[92vw] lg:max-w-[1200px] h-[100dvh] sm:h-auto sm:max-h-[85vh] lg:max-h-[90vh] p-0 rounded-none sm:rounded-3xl overflow-hidden border-0 sm:border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
       >
         
         {/* 1. Fixed Header Bar */}
-        <DialogHeader className="px-4 sm:px-6 py-3 bg-slate-950 border-b border-slate-800 flex flex-row items-center justify-between gap-3 shrink-0">
+        <DialogHeader className="mts-surface-secondary px-4 sm:px-6 py-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex flex-row items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold shrink-0">
               <FileText className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <DialogTitle className="text-sm sm:text-base font-black text-white truncate">
+                <DialogTitle className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
                   Official Service Slip
                 </DialogTitle>
-                <Badge variant="outline" className="hidden min-[420px]:inline-flex bg-emerald-500/10 text-emerald-400 border-emerald-500/30 text-[10px] font-bold py-0 h-4 shrink-0">
+                <Badge variant="outline" className="hidden min-[420px]:inline-flex bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold py-0 h-4 shrink-0">
                   A4 / A5
                 </Badge>
               </div>
-              <DialogDescription className="text-xs text-slate-400 truncate mt-0.5">
-                <span className="font-semibold text-slate-200">{normalizedCustomer.name}</span>
-                {normalizedCustomer.phone && <span className="text-slate-400"> ({normalizedCustomer.phone})</span>}
-                {' '}• <span className="font-medium text-emerald-400">{normalizedRepairs.length} {normalizedRepairs.length === 1 ? 'Device' : 'Devices'}</span>
+              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                <span className="font-semibold text-slate-800 dark:text-slate-200">{normalizedCustomer.name}</span>
+                {normalizedCustomer.phone && <span className="text-slate-500 dark:text-slate-400"> ({normalizedCustomer.phone})</span>}
+                {' '}• <span className="font-medium text-emerald-600 dark:text-emerald-400">{normalizedRepairs.length} {normalizedRepairs.length === 1 ? 'Device' : 'Devices'}</span>
               </DialogDescription>
             </div>
           </div>
 
           {/* Quick Zoom & Fit Controls: − Fit + Expand */}
           <div className="flex items-center gap-1 shrink-0">
-            <div className="flex items-center bg-slate-800/90 rounded-xl p-0.5 border border-slate-700">
+            <div className="mts-surface-card flex items-center bg-white dark:bg-slate-800/90 rounded-xl p-0.5 border border-slate-200 dark:border-slate-700">
               <Button
                 type="button"
                 variant="ghost"
@@ -308,7 +308,7 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
                   setZoomScale(s => Math.max(0.32, +(s - 0.1).toFixed(2)));
                   setIsAutoFit(false);
                 }}
-                className="h-7 w-7 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 cursor-pointer"
+                className="h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
                 title="Zoom Out (−)"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
@@ -316,7 +316,7 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
               <button
                 type="button"
                 onClick={handleFitToScreen}
-                className="text-[11px] font-mono font-bold px-2 text-slate-300 hover:text-emerald-400 select-none cursor-pointer transition-colors"
+                className="text-[11px] font-mono font-bold px-2 text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 select-none cursor-pointer transition-colors"
                 title="Reset to Fit View"
               >
                 {Math.round(zoomScale * 100)}%{isAutoFit ? ' (Fit)' : ''}
@@ -329,7 +329,7 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
                   setZoomScale(s => Math.min(1.8, +(s + 0.1).toFixed(2)));
                   setIsAutoFit(false);
                 }}
-                className="h-7 w-7 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 cursor-pointer"
+                className="h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
                 title="Zoom In (+)"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
@@ -347,8 +347,8 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
                   }
                 }}
                 className={cn(
-                  "h-7 w-7 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 cursor-pointer",
-                  zoomScale === 1 && !isAutoFit ? "bg-slate-700 text-emerald-400 font-bold" : ""
+                  "h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer",
+                  zoomScale === 1 && !isAutoFit ? "bg-slate-200 dark:bg-slate-700 text-emerald-700 dark:text-emerald-400 font-bold" : ""
                 )}
                 title={zoomScale === 1 && !isAutoFit ? "Reset to Fit" : "Expand to 100% Actual Size"}
               >
@@ -360,19 +360,19 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
 
         {/* 2. Multi-Bill Tabs (For 3, 5, 7+ devices) */}
         {bills.length > 1 && (
-          <div className="px-4 sm:px-6 py-2 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between shrink-0 overflow-x-auto">
+          <div className="mts-surface-secondary px-4 sm:px-6 py-2 bg-slate-50/90 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 overflow-x-auto">
             <div className="flex items-center gap-2 shrink-0 mr-3">
-              <Layers className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span className="text-xs font-bold text-slate-300">Partitioned Bills:</span>
+              <Layers className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Partitioned Bills:</span>
             </div>
 
             <Tabs value={String(activeBillIndex)} onValueChange={v => setActiveBillIndex(Number(v))} className="w-auto shrink-0">
-              <TabsList className="bg-slate-800/90 border border-slate-700 h-8 p-1 rounded-xl">
+              <TabsList className="bg-slate-200/70 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 h-8 p-1 rounded-xl">
                 {bills.map((bill, idx) => (
                   <TabsTrigger 
                     key={idx} 
                     value={String(idx)}
-                    className="rounded-lg text-xs font-bold px-3 py-0.5 data-[state=active]:bg-emerald-600 data-[state=active]:text-white text-slate-300 cursor-pointer"
+                    className="rounded-lg text-xs font-bold px-3 py-0.5 data-[state=active]:bg-emerald-600 data-[state=active]:text-white text-slate-700 dark:text-slate-300 cursor-pointer"
                   >
                     Bill {idx + 1} ({bill.devices.length} {bill.devices.length === 1 ? 'Device' : 'Devices'})
                   </TabsTrigger>
@@ -385,11 +385,11 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
         {/* 3. Document Preview Canvas Area (Full Responsive Fit, No Double Scrollbars) */}
         <div 
           ref={containerRef}
-          className="flex-1 p-2 sm:p-5 flex flex-col items-center justify-center bg-slate-950/90 min-h-0 overflow-auto scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-slate-900"
+          className="flex-1 p-2 sm:p-5 flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-950/90 min-h-0 overflow-auto scrollbar-thin scrollbar-thumb-slate-400 dark:scrollbar-thumb-slate-700 scrollbar-track-transparent"
         >
           {/* Scaled Canvas Wrapper */}
           <div 
-            className="relative transition-transform duration-100 ease-out shadow-2xl rounded-sm overflow-hidden border border-slate-700/60 bg-white"
+            className="relative transition-transform duration-100 ease-out shadow-2xl rounded-sm overflow-hidden border border-slate-300 dark:border-slate-700/60 bg-white"
             style={{
               width: `${Math.round(794 * zoomScale)}px`,
               height: `${Math.round(520 * zoomScale)}px`,
@@ -440,7 +440,7 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
         </div>
 
         {/* 4. Fixed Footer Actions Bar */}
-        <DialogFooter className="px-4 sm:px-6 py-3 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <DialogFooter className="mts-surface-secondary px-4 sm:px-6 py-3 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-2">
             {onNewIntake && (
               <Button
@@ -450,9 +450,9 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
                   onOpenChange(false);
                   onNewIntake();
                 }}
-                className="rounded-xl border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-200 font-bold h-10 px-3.5 text-xs cursor-pointer flex-1 sm:flex-initial"
+                className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold h-10 px-3.5 text-xs cursor-pointer flex-1 sm:flex-initial"
               >
-                <Plus className="w-4 h-4 mr-1.5 text-emerald-400" />
+                <Plus className="w-4 h-4 mr-1.5 text-emerald-600 dark:text-emerald-400" />
                 <span>New Intake</span>
               </Button>
             )}
@@ -464,9 +464,9 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
                 onOpenChange(false);
                 if (onDone) onDone();
               }}
-              className="rounded-xl border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-200 font-bold h-10 px-3.5 text-xs cursor-pointer flex-1 sm:flex-initial"
+              className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold h-10 px-3.5 text-xs cursor-pointer flex-1 sm:flex-initial"
             >
-              <CheckCircle2 className="w-4 h-4 mr-1.5 text-slate-400" />
+              <CheckCircle2 className="w-4 h-4 mr-1.5 text-slate-500 dark:text-slate-400" />
               <span>Done</span>
             </Button>
           </div>
@@ -477,7 +477,7 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
                 href={cloudDocUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold hover:bg-emerald-500/20 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-500/20 transition-colors"
                 title={cloudDocUrl}
               >
                 <Cloud className="w-3.5 h-3.5" />
@@ -491,13 +491,13 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
               variant="outline"
               onClick={handleArchiveToCloud}
               disabled={archiving}
-              className="rounded-xl border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-100 font-bold h-10 px-3.5 text-xs cursor-pointer flex-1 sm:flex-initial"
+              className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold h-10 px-3.5 text-xs cursor-pointer flex-1 sm:flex-initial"
               title="Upload and archive this Service Slip PDF permanently to Cloudinary"
             >
               {archiving ? (
-                <Loader2 className="w-4 h-4 mr-1.5 animate-spin text-cyan-400" />
+                <Loader2 className="w-4 h-4 mr-1.5 animate-spin text-cyan-600 dark:text-cyan-400" />
               ) : (
-                <Cloud className="w-4 h-4 mr-1.5 text-cyan-400" />
+                <Cloud className="w-4 h-4 mr-1.5 text-cyan-600 dark:text-cyan-400" />
               )}
               <span>{cloudDocUrl ? 'Re-Sync Cloud' : 'Save to Cloud'}</span>
             </Button>
@@ -508,12 +508,12 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
                 variant="outline"
                 onClick={handleDownloadAll}
                 disabled={downloadingAll}
-                className="rounded-xl border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-100 font-bold h-10 px-3.5 text-xs cursor-pointer flex-1 sm:flex-initial"
+                className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold h-10 px-3.5 text-xs cursor-pointer flex-1 sm:flex-initial"
               >
                 {downloadingAll ? (
-                  <Loader2 className="w-4 h-4 mr-1.5 animate-spin text-emerald-400" />
+                  <Loader2 className="w-4 h-4 mr-1.5 animate-spin text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <Download className="w-4 h-4 mr-1.5 text-emerald-400" />
+                  <Download className="w-4 h-4 mr-1.5 text-emerald-600 dark:text-emerald-400" />
                 )}
                 <span>All ({bills.length} Bills)</span>
               </Button>
@@ -524,12 +524,12 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
               variant="outline"
               onClick={handleDownloadPdf}
               disabled={downloading}
-              className="rounded-xl border-slate-700 bg-slate-800 hover:bg-slate-700 text-white font-bold h-10 px-4 text-xs cursor-pointer flex-1 sm:flex-initial shadow-xs"
+              className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold h-10 px-4 text-xs cursor-pointer flex-1 sm:flex-initial shadow-xs"
             >
               {downloading ? (
-                <Loader2 className="w-4 h-4 mr-1.5 animate-spin text-emerald-400" />
+                <Loader2 className="w-4 h-4 mr-1.5 animate-spin text-emerald-600 dark:text-emerald-400" />
               ) : (
-                <Download className="w-4 h-4 mr-1.5 text-emerald-400" />
+                <Download className="w-4 h-4 mr-1.5 text-emerald-600 dark:text-emerald-400" />
               )}
               <span>Download PDF</span>
             </Button>
@@ -537,7 +537,7 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
             <Button
               type="button"
               onClick={handlePrint}
-              className="rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black h-10 px-5 text-xs shadow-md shadow-emerald-500/20 cursor-pointer flex-1 sm:flex-initial"
+              className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black h-10 px-5 text-xs shadow-md shadow-emerald-600/20 cursor-pointer flex-1 sm:flex-initial"
             >
               <Printer className="w-4 h-4 mr-1.5" />
               <span>Print Slip</span>

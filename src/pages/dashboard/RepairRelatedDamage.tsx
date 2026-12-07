@@ -265,7 +265,7 @@ export default function RepairRelatedDamage() {
       {/* ========================================================================= */}
       {/* 1. HEADER SECTION & ROLE BADGE */}
       {/* ========================================================================= */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 lg:p-7 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs w-full min-w-0">
+      <div className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 lg:p-7 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs w-full min-w-0">
         <div className="space-y-1.5 w-full min-w-0 lg:flex-1">
           <div className="flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-3 min-w-0">
             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-100 dark:border-rose-900/60 shadow-2xs shrink-0">
@@ -313,7 +313,7 @@ export default function RepairRelatedDamage() {
             size="sm"
             onClick={handleExportExcel}
             disabled={exporting || records.length === 0}
-            className="rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 font-bold text-xs min-h-[44px] sm:min-h-0 h-10 px-3.5 gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer shadow-2xs w-full sm:w-auto justify-center"
+            className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 font-bold text-xs min-h-[44px] sm:min-h-0 h-10 px-3.5 gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer shadow-2xs w-full sm:w-auto justify-center"
           >
             {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />}
             <span>Export</span>
@@ -323,7 +323,7 @@ export default function RepairRelatedDamage() {
             <Button
               type="button"
               onClick={() => setIsRecordModalOpen(true)}
-              className="col-span-2 sm:col-span-1 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-extrabold text-xs sm:text-sm min-h-[44px] h-11 px-4 sm:px-5 gap-2 shadow-md cursor-pointer w-full sm:w-auto justify-center"
+              className="mts-btn-primary col-span-2 sm:col-span-1 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-extrabold text-xs sm:text-sm min-h-[44px] h-11 px-4 sm:px-5 gap-2 shadow-md cursor-pointer w-full sm:w-auto justify-center"
             >
               <Plus className="h-4 w-4 text-rose-400 dark:text-rose-200 shrink-0" />
               <span>Record Damage</span>
@@ -393,12 +393,12 @@ export default function RepairRelatedDamage() {
       {/* 4. RECORDS LIST (GRID OR TABLE VIEW) */}
       {/* ========================================================================= */}
       {loadingRecords ? (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-3">
+        <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-3">
           <Loader2 className="h-8 w-8 text-indigo-600 dark:text-indigo-400 animate-spin" />
           <p className="text-xs font-bold text-slate-500 dark:text-slate-400">Retrieving repair-related damage records...</p>
         </div>
       ) : records.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-3">
+        <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-3">
           <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-100 dark:border-emerald-900/60 shadow-2xs">
             <CheckCircle2 className="h-7 w-7" />
           </div>
@@ -414,7 +414,7 @@ export default function RepairRelatedDamage() {
             <Button
               type="button"
               onClick={() => setIsRecordModalOpen(true)}
-              className="rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs min-h-[44px] sm:min-h-0 h-10 px-4 mt-2 gap-1.5 shadow-md cursor-pointer"
+              className="mts-btn-primary rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs min-h-[44px] sm:min-h-0 h-10 px-4 mt-2 gap-1.5 shadow-md cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5 text-rose-400 dark:text-rose-200" />
               Record First Incident

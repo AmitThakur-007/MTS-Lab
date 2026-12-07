@@ -97,7 +97,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+      <DialogContent className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
         <DialogHeader className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -134,7 +134,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
                 size="sm"
                 variant="outline"
                 onClick={() => onCall(view.contactPhone)}
-                className="rounded-xl h-8.5 text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 gap-1.5 cursor-pointer"
+                className="mts-btn-secondary rounded-xl h-8.5 text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 gap-1.5 cursor-pointer"
               >
                 <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>Call</span>
@@ -156,7 +156,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
             size="sm"
             variant="outline"
             onClick={() => onOpenEdit(shipment)}
-            className="rounded-xl h-8.5 text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 gap-1.5 cursor-pointer"
+            className="mts-btn-secondary rounded-xl h-8.5 text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 gap-1.5 cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
             <span>Edit Shipment</span>
@@ -178,7 +178,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
             size="sm"
             variant="outline"
             onClick={() => onOpenPrint(shipment)}
-            className="rounded-xl h-8.5 text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 gap-1.5 cursor-pointer"
+            className="mts-btn-secondary rounded-xl h-8.5 text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 gap-1.5 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print Waybill</span>
@@ -358,7 +358,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
         </section>
 
         {/* Section 2: Item / Device Info */}
-        <section className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+        <section className="mts-surface-secondary p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
               <Smartphone className="w-3.5 h-3.5 text-indigo-600 dark:text-cyan-400" />
@@ -412,13 +412,13 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
         </section>
 
         {/* Section 3: Sender & Receiver Info */}
-        <section className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+        <section className="mts-surface-secondary p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
           <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <User className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>3. Sender & Receiver Contact Details</span>
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+            <div className="mts-surface-card p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
               <span className="text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500 block">
                 Customer / Sender (Origin)
               </span>
@@ -438,7 +438,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
               </p>
             </div>
 
-            <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+            <div className="mts-surface-card p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
               <span className="text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500 block">
                 Receiver (Destination)
               </span>
@@ -461,13 +461,13 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
         </section>
 
         {/* Section 4: Financial Info */}
-        <section className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+        <section className="mts-surface-secondary p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
           <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <Banknote className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
             <span>4. Courier & Repair Financial Summary</span>
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80">
+            <div className="mts-surface-card p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80">
               <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Inbound Charge</span>
               <strong className="text-slate-900 dark:text-white font-mono tabular-nums">
                 {shipment.courierInCharge ? `Rs. ${Number(shipment.courierInCharge).toLocaleString()}` : '—'}
@@ -481,7 +481,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
                 {shipment.courierInPaymentStatus || 'UNPAID'}
               </span>
             </div>
-            <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80">
+            <div className="mts-surface-card p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80">
               <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Outbound Charge</span>
               <strong className="text-slate-900 dark:text-white font-mono tabular-nums">
                 {shipment.courierOutCharge ? `Rs. ${Number(shipment.courierOutCharge).toLocaleString()}` : '—'}
@@ -495,7 +495,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
                 {shipment.courierOutPaymentStatus || 'UNPAID'}
               </span>
             </div>
-            <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80">
+            <div className="mts-surface-card p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80">
               <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Repair Estimate</span>
               <strong className="text-slate-900 dark:text-white font-mono tabular-nums">
                 {shipment.estimatedCost ? `Rs. ${Number(shipment.estimatedCost).toLocaleString()}` : '—'}
@@ -504,7 +504,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
                 {shipment.paymentStatus || 'UNPAID'}
               </span>
             </div>
-            <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80">
+            <div className="mts-surface-card p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80">
               <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Repair Paid</span>
               <strong className="text-slate-900 dark:text-white font-mono tabular-nums">
                 {shipment.totalPaid ? `Rs. ${Number(shipment.totalPaid).toLocaleString()}` : 'Rs. 0'}
@@ -593,7 +593,7 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+            className="mts-btn-secondary rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
           >
             Close
           </Button>

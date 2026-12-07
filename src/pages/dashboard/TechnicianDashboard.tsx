@@ -968,11 +968,11 @@ export default function TechnicianDashboard() {
     <div className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4">
 
       {/* 1. Header with Technician Branding, Nepal Clock, and Actions */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white dark:bg-slate-900 p-5 sm:p-7 md:p-8 rounded-[28px] sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm transition-colors">
+      <div className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white dark:bg-slate-900 p-5 sm:p-7 md:p-8 rounded-[28px] sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm transition-colors">
         <div className="space-y-1.5 max-w-2xl min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
-              <Wrench className="h-7 w-7 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <Wrench className="h-7 w-7 text-[var(--accent-primary)] shrink-0" />
               <span>Technician Workspace</span>
             </h1>
             <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-bold text-[11px] px-2.5 py-0.5 rounded-full flex items-center gap-1.5 shrink-0">
@@ -984,9 +984,9 @@ export default function TechnicianDashboard() {
             Welcome back, <span className="font-bold text-slate-800 dark:text-slate-200">{user?.name}</span>. Diagnostic bench, repair queue, and performance analytics.
           </p>
           <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
-            <Calendar className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <Calendar className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" />
             <span className="font-semibold text-slate-700 dark:text-slate-300">Nepal Standard Time (NPT, UTC+5:45):</span>
-            <span className="font-bold text-indigo-700 dark:text-indigo-300">{nepalCalendar.formattedTodayNpt}</span>
+            <span className="font-bold text-[var(--accent-primary)]">{nepalCalendar.formattedTodayNpt}</span>
           </div>
         </div>
 
@@ -995,12 +995,12 @@ export default function TechnicianDashboard() {
             type="button"
             variant="outline"
             onClick={() => setIsNotificationCenterOpen(true)}
-            className="flex-1 sm:flex-initial rounded-2xl border-slate-200 dark:border-slate-700 h-10 sm:h-11 px-3.5 sm:px-4 relative flex items-center justify-center gap-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 shadow-xs cursor-pointer"
+            className="mts-btn-secondary flex-1 sm:flex-initial rounded-2xl border-slate-200 dark:border-slate-700 h-10 sm:h-11 px-3.5 sm:px-4 relative flex items-center justify-center gap-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 shadow-xs cursor-pointer"
           >
             <Bell className="h-4 w-4 text-slate-700 dark:text-slate-300" />
             <span className="font-bold text-xs text-slate-800 dark:text-slate-200">Alerts</span>
             {unreadNotificationCount > 0 && (
-              <span className="min-w-[18px] h-[18px] px-1 bg-rose-500 text-white rounded-full flex items-center justify-center text-[10px] font-black shadow-xs animate-bounce">
+              <span className="min-w-[18px] h-[18px] px-1 bg-rose-500 text-white rounded-full flex items-center justify-center text-[10px] font-black shadow-xs">
                 {unreadNotificationCount}
               </span>
             )}
@@ -1017,20 +1017,20 @@ export default function TechnicianDashboard() {
             size="sm"
             label="Refresh"
             variant="outline"
-            className="h-10 sm:h-11 rounded-2xl border-slate-200 dark:border-slate-700 font-bold text-xs shrink-0 text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
+            className="mts-btn-secondary h-10 sm:h-11 rounded-2xl border-slate-200 dark:border-slate-700 font-bold text-xs shrink-0 text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
           />
         </div>
       </div>
 
       {/* 2. Top-Level Workspace Section Switcher */}
-      <div className="flex items-center gap-2 p-1.5 bg-slate-200/60 dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar">
+      <div className="mts-surface-secondary flex items-center gap-2 p-1.5 bg-slate-200/60 dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setMainSection('OVERVIEW')}
           className={cn(
             "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer",
             mainSection === 'OVERVIEW'
-              ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+              ? "mts-surface-card bg-white dark:bg-slate-800 text-[var(--accent-primary)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           )}
         >
@@ -1044,7 +1044,7 @@ export default function TechnicianDashboard() {
           className={cn(
             "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer relative",
             mainSection === 'REPAIRS'
-              ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+              ? "mts-surface-card bg-white dark:bg-slate-800 text-[var(--accent-primary)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           )}
         >
@@ -1052,7 +1052,7 @@ export default function TechnicianDashboard() {
           <span>Repairs Bench</span>
           <span className={cn(
             "text-[10px] px-2 py-0.5 rounded-full font-mono font-bold",
-            mainSection === 'REPAIRS' ? "bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300" : "bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+            mainSection === 'REPAIRS' ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)]" : "bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
           )}>
             {stats.activeCount}
           </span>
@@ -1064,7 +1064,7 @@ export default function TechnicianDashboard() {
           className={cn(
             "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer relative",
             mainSection === 'COMPLETED'
-              ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+              ? "mts-surface-card bg-white dark:bg-slate-800 text-[var(--accent-primary)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           )}
         >
@@ -1084,7 +1084,7 @@ export default function TechnicianDashboard() {
           className={cn(
             "flex-1 min-w-[130px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer relative",
             mainSection === 'TRANSFERS'
-              ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+              ? "mts-surface-card bg-white dark:bg-slate-800 text-[var(--accent-primary)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           )}
         >
@@ -1107,7 +1107,7 @@ export default function TechnicianDashboard() {
           {/* A. 9-Card Executive Dashboard Statistics */}
           <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 min-w-0">
             {/* Total Assigned */}
-            <div className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-indigo-50/50 dark:bg-indigo-950/30 border-indigo-200/80 dark:border-indigo-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-indigo-50/50 dark:bg-indigo-950/30 border-indigo-200/80 dark:border-indigo-800/50">
               <div className="flex items-center justify-between">
                 <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-xs">
                   <Wrench className="h-4 w-4" />
@@ -1117,7 +1117,7 @@ export default function TechnicianDashboard() {
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
                   {serverStats?.userAssigned?.assignedTotal ?? stats.assignedTotal}
                 </div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Workorders</div>
@@ -1125,7 +1125,7 @@ export default function TechnicianDashboard() {
             </div>
 
             {/* In-Progress Bench */}
-            <div className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-blue-50/50 dark:bg-blue-950/30 border-blue-200/80 dark:border-blue-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-blue-50/50 dark:bg-blue-950/30 border-blue-200/80 dark:border-blue-800/50">
               <div className="flex items-center justify-between">
                 <div className="w-9 h-9 rounded-xl bg-blue-600 dark:bg-blue-500 text-white flex items-center justify-center shadow-xs">
                   <Cpu className="h-4 w-4" />
@@ -1135,7 +1135,7 @@ export default function TechnicianDashboard() {
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
                   {stats.inProgressCount + stats.testingCount}
                 </div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">In Progress / QA</div>
@@ -1143,7 +1143,7 @@ export default function TechnicianDashboard() {
             </div>
 
             {/* Pending Unstarted */}
-            <div className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700">
               <div className="flex items-center justify-between">
                 <div className="w-9 h-9 rounded-xl bg-slate-700 dark:bg-slate-600 text-white flex items-center justify-center shadow-xs">
                   <Clock className="h-4 w-4" />
@@ -1153,7 +1153,7 @@ export default function TechnicianDashboard() {
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
                   {stats.pendingCount}
                 </div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pending Intake</div>
@@ -1161,7 +1161,7 @@ export default function TechnicianDashboard() {
             </div>
 
             {/* Priority Tasks */}
-            <div className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-rose-50/50 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-rose-50/50 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-800/50">
               <div className="flex items-center justify-between">
                 <div className="w-9 h-9 rounded-xl bg-rose-600 dark:bg-rose-500 text-white flex items-center justify-center shadow-xs">
                   <Flame className="h-4 w-4" />
@@ -1171,7 +1171,7 @@ export default function TechnicianDashboard() {
                 </span>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
                   {stats.priorityTotal}
                 </div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Priority Queue</div>
@@ -1180,7 +1180,7 @@ export default function TechnicianDashboard() {
 
             {/* Overdue Repairs */}
             <div className={cn(
-              "p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm transition-all",
+              "mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm transition-all",
               stats.overdueCount > 0
                 ? "bg-amber-500/15 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700 ring-2 ring-amber-500/20"
                 : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700"
@@ -1203,7 +1203,7 @@ export default function TechnicianDashboard() {
               </div>
               <div>
                 <div className={cn(
-                  "text-2xl sm:text-3xl font-black",
+                  "text-2xl sm:text-3xl font-black tabular-nums",
                   stats.overdueCount > 0 ? "text-amber-700 dark:text-amber-400" : "text-slate-900 dark:text-white"
                 )}>
                   {stats.overdueCount}
@@ -1213,7 +1213,7 @@ export default function TechnicianDashboard() {
             </div>
 
             {/* Completed Today */}
-            <div className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-800/50">
               <div className="flex items-center justify-between">
                 <div className="w-9 h-9 rounded-xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-xs">
                   <Calendar className="h-4 w-4" />
@@ -1223,7 +1223,7 @@ export default function TechnicianDashboard() {
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
                   {serverStats?.userAssigned?.completedToday ?? 0}
                 </div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Repaired Today</div>
@@ -1231,7 +1231,7 @@ export default function TechnicianDashboard() {
             </div>
 
             {/* Completed This Week */}
-            <div className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-teal-50/50 dark:bg-teal-950/30 border-teal-200/80 dark:border-teal-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-teal-50/50 dark:bg-teal-950/30 border-teal-200/80 dark:border-teal-800/50">
               <div className="flex items-center justify-between">
                 <div className="w-9 h-9 rounded-xl bg-teal-600 dark:bg-teal-500 text-white flex items-center justify-center shadow-xs">
                   <CalendarDays className="h-4 w-4" />
@@ -1241,7 +1241,7 @@ export default function TechnicianDashboard() {
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
                   {serverStats?.userAssigned?.completedThisWeek ?? 0}
                 </div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Done This Week</div>
@@ -1249,7 +1249,7 @@ export default function TechnicianDashboard() {
             </div>
 
             {/* Completed This Month */}
-            <div className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-cyan-50/50 dark:bg-cyan-950/30 border-cyan-200/80 dark:border-cyan-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-cyan-50/50 dark:bg-cyan-950/30 border-cyan-200/80 dark:border-cyan-800/50">
               <div className="flex items-center justify-between">
                 <div className="w-9 h-9 rounded-xl bg-cyan-600 dark:bg-cyan-500 text-white flex items-center justify-center shadow-xs">
                   <Layers className="h-4 w-4" />
@@ -1259,7 +1259,7 @@ export default function TechnicianDashboard() {
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
                   {serverStats?.userAssigned?.completedThisMonth ?? 0}
                 </div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Done This Month</div>
@@ -1267,7 +1267,7 @@ export default function TechnicianDashboard() {
             </div>
 
             {/* Total Completed Jobs */}
-            <div className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-emerald-500/10 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 col-span-2 sm:col-span-1">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-emerald-500/10 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 col-span-2 sm:col-span-1">
               <div className="flex items-center justify-between">
                 <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
                   <CheckCheck className="h-4 w-4" />
@@ -1277,7 +1277,7 @@ export default function TechnicianDashboard() {
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
                   {serverStats?.userAssigned?.completedTotal ?? stats.repairedCount}
                 </div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Completed Work</div>
@@ -1286,7 +1286,7 @@ export default function TechnicianDashboard() {
           </div>
 
           {/* B. Integrated Attendance Overview Card */}
-          <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <Card className="mts-surface-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             <CardHeader className="p-5 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-row items-center justify-between gap-3 space-y-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-800 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
@@ -1309,7 +1309,7 @@ export default function TechnicianDashboard() {
                 size="sm"
                 variant="outline"
                 onClick={() => navigate('/dashboard/attendance')}
-                className="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs h-9 cursor-pointer gap-1.5"
+                className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs h-9 cursor-pointer gap-1.5"
               >
                 <span>Attendance Hub</span>
                 <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
@@ -1319,7 +1319,7 @@ export default function TechnicianDashboard() {
             <CardContent className="p-5 sm:p-6 pt-4 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                 {/* Today's Presence Status */}
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
+                <div className="mts-surface-secondary p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-400">
                     Today's Status ({nepalCalendar.todayNpt})
                   </span>
@@ -1352,7 +1352,7 @@ export default function TechnicianDashboard() {
                 </div>
 
                 {/* Check-in / Check-out */}
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
+                <div className="mts-surface-secondary p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-400">
                     Punch In / Out (NPT)
                   </span>
@@ -1376,7 +1376,7 @@ export default function TechnicianDashboard() {
                 </div>
 
                 {/* Days Present this Month */}
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
+                <div className="mts-surface-secondary p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-400">
                     Present Days (Month)
                   </span>
@@ -1389,11 +1389,11 @@ export default function TechnicianDashboard() {
                 </div>
 
                 {/* Monthly Attendance Rate Score */}
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
+                <div className="mts-surface-secondary p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-400">
                     Attendance Rate
                   </span>
-                  <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400">
+                  <div className="text-2xl font-black text-[var(--accent-primary)]">
                     {attendanceOverview.stats?.attendanceRate !== null && attendanceOverview.stats?.attendanceRate !== undefined
                       ? `${attendanceOverview.stats.attendanceRate}%`
                       : '100%'}
@@ -1407,7 +1407,7 @@ export default function TechnicianDashboard() {
           </Card>
 
           {/* C. Priority & Urgent Work Section */}
-          <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <Card className="mts-surface-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             <CardHeader className="p-5 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-row items-center justify-between gap-3 space-y-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-100 dark:border-rose-800 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
@@ -1463,7 +1463,7 @@ export default function TechnicianDashboard() {
                       <div
                         key={repair.id}
                         className={cn(
-                          "rounded-2xl border p-4 bg-white dark:bg-slate-900 flex flex-col justify-between gap-3 shadow-xs hover:shadow-md transition-all",
+                          "mts-surface-card rounded-2xl border p-4 bg-white dark:bg-slate-900 flex flex-col justify-between gap-3 shadow-xs hover:shadow-md transition-all",
                           priorityMeta.cardBorder
                         )}
                       >
@@ -1509,7 +1509,7 @@ export default function TechnicianDashboard() {
                             <Button
                               size="sm"
                               onClick={() => handleOpenUpdateModal(repair)}
-                              className="flex-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-8 cursor-pointer"
+                              className="mts-btn-primary flex-1 rounded-xl font-bold text-xs h-8 cursor-pointer"
                             >
                               <Wrench className="h-3 w-3 mr-1" /> Update
                             </Button>
@@ -1542,7 +1542,7 @@ export default function TechnicianDashboard() {
           </Card>
 
           {/* D. My Completed Work Section Preview */}
-          <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <Card className="mts-surface-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             <CardHeader className="p-5 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-100 dark:border-teal-800 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
@@ -1604,7 +1604,7 @@ export default function TechnicianDashboard() {
               ) : (
                 <div className="mts-table-scroll rounded-2xl border border-slate-200/80 dark:border-slate-800">
                   <table className={cn("w-full text-left text-xs text-slate-700 dark:text-slate-300", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
-                    <thead className="bg-slate-50 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-700">
+                    <thead className="mts-table-header-row bg-slate-50 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-700">
                       <tr>
                         <th className="py-3 px-4">Repair #</th>
                         <th className="py-3 px-4">Device Model</th>
@@ -1615,9 +1615,9 @@ export default function TechnicianDashboard() {
                         <th className="py-3 px-4 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                    <tbody className="divide-y divide-[var(--border-subtle)] bg-transparent">
                       {completedWorkList.slice(0, 8).map((item) => (
-                        <tr key={item.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                        <tr key={item.id} className="mts-table-body-row hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                           <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white">
                             #{item.repairNumber}
                           </td>
@@ -1664,10 +1664,10 @@ export default function TechnicianDashboard() {
         <div className="space-y-6">
 
           {/* Date Filter & Preset Bar */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3 transition-colors">
+          <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3 transition-colors">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--accent-subtle)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   <Filter className="h-4 w-4" />
                 </div>
                 <div>
@@ -1708,8 +1708,8 @@ export default function TechnicianDashboard() {
                       className={cn(
                         "px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer",
                         isSelected
-                          ? "bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-600/30"
-                          : "bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700"
+                          ? "mts-btn-primary shadow-sm ring-2 ring-[var(--focus-ring)]"
+                          : "mts-surface-secondary bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700"
                       )}
                     >
                       <preset.icon className="h-3.5 w-3.5" />
@@ -1735,7 +1735,7 @@ export default function TechnicianDashboard() {
                       type="date"
                       value={customStartDate}
                       onChange={e => setCustomStartDate(e.target.value)}
-                      className="h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div className="flex-1 space-y-1">
@@ -1744,7 +1744,7 @@ export default function TechnicianDashboard() {
                       type="date"
                       value={customEndDate}
                       onChange={e => setCustomEndDate(e.target.value)}
-                      className="h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                     />
                   </div>
                 </div>
@@ -1761,7 +1761,7 @@ export default function TechnicianDashboard() {
                       fetchDashboardData();
                       toast.success(`Filter applied from ${customStartDate} to ${customEndDate}`);
                     }}
-                    className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9 px-4 cursor-pointer"
+                    className="mts-btn-primary rounded-xl font-bold text-xs h-9 px-4 cursor-pointer"
                   >
                     Apply Filter
                   </Button>
@@ -1775,7 +1775,7 @@ export default function TechnicianDashboard() {
                       setCustomEndDate('');
                       setIsCustomExpanded(false);
                     }}
-                    className="rounded-xl border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs h-9 px-3 cursor-pointer"
+                    className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs h-9 px-3 cursor-pointer"
                   >
                     Clear
                   </Button>
@@ -1785,7 +1785,7 @@ export default function TechnicianDashboard() {
           </div>
 
           {/* Filter Tabs, Multi-Criteria Toolbar, and Search */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4 transition-colors">
+          <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4 transition-colors">
             {/* Status Queue Tabs */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar">
@@ -1874,7 +1874,7 @@ export default function TechnicianDashboard() {
                   placeholder="Search by Repair #, Customer, Phone, Model, IMEI, Fault..."
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  className="pl-10 pr-9 h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-medium focus:bg-white dark:focus:bg-slate-800"
+                  className="mts-input-surface pl-10 pr-9 h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-medium focus:bg-white dark:focus:bg-slate-800"
                 />
                 {searchQuery && (
                   <button
@@ -1890,10 +1890,10 @@ export default function TechnicianDashboard() {
               {/* Priority Filter */}
               <div>
                 <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                  <SelectTrigger className="h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
                     <SelectValue placeholder="Priority: All" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+                  <SelectContent className="mts-modal-surface rounded-2xl dark:bg-slate-900 dark:border-slate-800">
                     <SelectItem value="ALL" className="text-xs font-bold">Priority: All</SelectItem>
                     <SelectItem value="URGENT" className="text-xs font-bold text-rose-600">🔴 Urgent Only</SelectItem>
                     <SelectItem value="HIGH" className="text-xs font-bold text-amber-600">🟠 High Only</SelectItem>
@@ -1906,10 +1906,10 @@ export default function TechnicianDashboard() {
               {/* Sort Order */}
               <div>
                 <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-                  <SelectTrigger className="h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
                     <SelectValue placeholder="Sort Order" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+                  <SelectContent className="mts-modal-surface rounded-2xl dark:bg-slate-900 dark:border-slate-800">
                     <SelectItem value="newest" className="text-xs font-bold">Newest First</SelectItem>
                     <SelectItem value="oldest" className="text-xs font-bold">Oldest First</SelectItem>
                     <SelectItem value="dueDate" className="text-xs font-bold">By Due Date</SelectItem>
@@ -1947,7 +1947,7 @@ export default function TechnicianDashboard() {
 
           {/* Repairs List: Cards vs Table View */}
           {filteredRepairs.length === 0 ? (
-            <div className="bg-white dark:bg-slate-900 rounded-3xl p-12 text-center border border-dashed border-slate-300 dark:border-slate-800 space-y-3 transition-colors">
+            <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl p-12 text-center border border-dashed border-slate-300 dark:border-slate-800 space-y-3 transition-colors">
               <div className="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
                 <Package className="h-6 w-6" />
               </div>
@@ -1999,7 +1999,7 @@ export default function TechnicianDashboard() {
                         transition={{ duration: 0.2 }}
                       >
                         <Card className={cn(
-                          "rounded-3xl border transition-all hover:shadow-xl overflow-hidden flex flex-col justify-between bg-white dark:bg-slate-900 min-w-0",
+                          "mts-surface-card rounded-3xl border transition-all hover:shadow-xl overflow-hidden flex flex-col justify-between bg-white dark:bg-slate-900 min-w-0",
                           priorityMeta.cardBorder
                         )}>
                           <CardHeader className={cn("p-4 sm:p-5 pb-3 space-y-2.5", priorityMeta.headerBg)}>
@@ -2113,7 +2113,7 @@ export default function TechnicianDashboard() {
                                 <Button
                                   size="sm"
                                   onClick={() => handleOpenUpdateModal(repair)}
-                                  className="flex-1 min-w-[120px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9 shadow-sm cursor-pointer"
+                                  className="mts-btn-primary flex-1 min-w-[120px] rounded-xl font-bold text-xs h-9 shadow-sm cursor-pointer"
                                 >
                                   <Wrench className="h-3.5 w-3.5 mr-1.5" />
                                   Update Status
@@ -2173,10 +2173,10 @@ export default function TechnicianDashboard() {
             </div>
           ) : (
             /* Table View */
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm min-w-0">
+            <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm min-w-0">
               <div className="mts-table-scroll">
                 <table className={cn("w-full text-left text-xs text-slate-700 dark:text-slate-300", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
-                  <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                  <thead className="mts-table-header-row bg-slate-50 dark:bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                     <tr>
                       <th className="py-3 px-4">Repair #</th>
                       <th className="py-3 px-4">Device</th>
@@ -2188,7 +2188,7 @@ export default function TechnicianDashboard() {
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                  <tbody className="divide-y divide-[var(--border-subtle)] bg-transparent">
                     {paginatedRepairs.map((repair) => {
                       const priorityMeta = getPriorityMeta(repair);
                       const statusInfo = statusStyles[repair.status] || {
@@ -2197,7 +2197,7 @@ export default function TechnicianDashboard() {
                       };
 
                       return (
-                        <tr key={repair.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                        <tr key={repair.id} className="mts-table-body-row hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                           <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white">
                             #{repair.repairNumber}
                           </td>
@@ -2228,7 +2228,7 @@ export default function TechnicianDashboard() {
                               <Button
                                 size="sm"
                                 onClick={() => handleOpenUpdateModal(repair)}
-                                className="h-8 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs"
+                                className="mts-btn-primary h-8 px-2.5 rounded-lg font-bold text-xs"
                               >
                                 Update
                               </Button>
@@ -2278,7 +2278,7 @@ export default function TechnicianDashboard() {
       {/* ========================================================================= */}
       {mainSection === 'COMPLETED' && (
         <div className="space-y-6">
-          <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <Card className="mts-surface-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             <CardHeader className="p-5 sm:p-6 pb-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4 space-y-0">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-100 dark:border-teal-800 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
@@ -2393,7 +2393,7 @@ export default function TechnicianDashboard() {
                 <div className="space-y-4">
                   <div className="mts-table-scroll rounded-2xl border border-slate-200/80 dark:border-slate-800">
                     <table className={cn("w-full text-left text-xs text-slate-700 dark:text-slate-300", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
-                      <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-700">
+                      <thead className="mts-table-header-row bg-slate-50 dark:bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-700">
                         <tr>
                           <th className="py-3 px-4">Repair #</th>
                           <th className="py-3 px-4">Device Model</th>
@@ -2406,9 +2406,9 @@ export default function TechnicianDashboard() {
                           <th className="py-3 px-4 text-right">Action</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                      <tbody className="divide-y divide-[var(--border-subtle)] bg-transparent">
                         {completedWorkList.map((item) => (
-                          <tr key={item.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <tr key={item.id} className="mts-table-body-row hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                             <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white">
                               #{item.repairNumber}
                             </td>
@@ -2472,7 +2472,7 @@ export default function TechnicianDashboard() {
       {/* ========================================================================= */}
       {mainSection === 'TRANSFERS' && (
         <div className="space-y-6">
-          <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <Card className="mts-surface-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             <CardHeader className="p-5 sm:p-6 pb-4 border-b border-slate-100 dark:border-slate-800/80">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
@@ -2516,7 +2516,7 @@ export default function TechnicianDashboard() {
                       return (
                         <div
                           key={transfer.id}
-                          className="bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between gap-3"
+                          className="mts-surface-secondary bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between gap-3"
                         >
                           <div className="space-y-2">
                             <div className="flex items-center justify-between gap-2">
@@ -2604,7 +2604,7 @@ export default function TechnicianDashboard() {
                     {paginatedOutgoingTransfers.map((transfer) => (
                       <div
                         key={transfer.id}
-                        className="bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm space-y-2"
+                        className="mts-surface-secondary bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono font-bold text-xs bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-2.5 py-0.5 rounded-md">
@@ -2647,7 +2647,7 @@ export default function TechnicianDashboard() {
 
       {/* A. Update Repair Progress Modal */}
       <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
-        <DialogContent className="max-w-md w-full max-h-[90vh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-md w-full max-h-[90vh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
           <DialogHeader>
             <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white">
               Update Repair #{selectedRepair?.repairNumber}
@@ -2661,10 +2661,10 @@ export default function TechnicianDashboard() {
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Repair Status</Label>
               <Select value={updateForm.status} onValueChange={(val) => setUpdateForm(prev => ({ ...prev, status: val }))}>
-                <SelectTrigger className="h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
+                <SelectTrigger className="mts-input-surface h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+                <SelectContent className="mts-modal-surface rounded-2xl dark:bg-slate-900 dark:border-slate-800">
                   {TECHNICIAN_ALLOWED_STATUSES.map(s => (
                     <SelectItem key={s.value} value={s.value} className="text-xs font-bold py-2">
                       <div className="flex flex-col">
@@ -2696,7 +2696,7 @@ export default function TechnicianDashboard() {
                 type="date"
                 value={updateForm.expectedCompletionDate}
                 onChange={e => setUpdateForm(prev => ({ ...prev, expectedCompletionDate: e.target.value }))}
-                className="h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium"
+                className="mts-input-surface h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium"
               />
             </div>
 
@@ -2706,7 +2706,7 @@ export default function TechnicianDashboard() {
                 placeholder="e.g. OLED Display Panel, Battery 4000mAh, PMIC chip"
                 value={updateForm.partsUsed}
                 onChange={e => setUpdateForm(prev => ({ ...prev, partsUsed: e.target.value }))}
-                className="h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium"
+                className="mts-input-surface h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium"
               />
             </div>
 
@@ -2716,7 +2716,7 @@ export default function TechnicianDashboard() {
                 placeholder="Notes on component replacements, soldering, current consumption, testing results..."
                 value={updateForm.note}
                 onChange={e => setUpdateForm(prev => ({ ...prev, note: e.target.value }))}
-                className="min-h-[90px] rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium p-3"
+                className="mts-input-surface min-h-[90px] rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium p-3"
               />
             </div>
           </div>
@@ -2725,14 +2725,14 @@ export default function TechnicianDashboard() {
             <Button
               variant="outline"
               onClick={() => setIsUpdateModalOpen(false)}
-              className="flex-1 rounded-2xl h-11 text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+              className="mts-btn-secondary flex-1 rounded-2xl h-11 text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
             >
               Cancel
             </Button>
             <Button
               disabled={submittingUpdate}
               onClick={submitStatusUpdate}
-              className="flex-1 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white h-11 text-xs font-bold cursor-pointer"
+              className="mts-btn-primary flex-1 rounded-2xl h-11 text-xs font-bold cursor-pointer"
             >
               {submittingUpdate ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Progress"}
             </Button>
@@ -2742,7 +2742,7 @@ export default function TechnicianDashboard() {
 
       {/* B. Transfer Modal */}
       <Dialog open={isTransferModalOpen} onOpenChange={setIsTransferModalOpen}>
-        <DialogContent className="max-w-md w-full rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-md w-full rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
           <DialogHeader>
             <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white">
               Transfer Repair Case
@@ -2801,7 +2801,7 @@ export default function TechnicianDashboard() {
 
       {/* C. Notes Modal */}
       <Dialog open={isNotesModalOpen} onOpenChange={setIsNotesModalOpen}>
-        <DialogContent className="max-w-lg w-full max-h-[90vh] flex flex-col rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-lg w-full max-h-[90vh] flex flex-col rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
           <DialogHeader>
             <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white">
               Diagnostic Notes — #{selectedRepair?.repairNumber}
@@ -2820,7 +2820,7 @@ export default function TechnicianDashboard() {
               </div>
             ) : (
               repairNotes.map((note: any) => (
-                <div key={note.id} className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700 space-y-1">
+                <div key={note.id} className="mts-surface-secondary bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700 space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-bold text-slate-800 dark:text-slate-200">{note.technician?.name || note.authorName || 'Staff'}</span>
                     <span className="text-[10px] text-slate-400">{formatTimeAgo(note.createdAt, tickerTime)}</span>
@@ -2836,12 +2836,12 @@ export default function TechnicianDashboard() {
               placeholder="Type internal diagnostic or repair note..."
               value={newNoteContent}
               onChange={e => setNewNoteContent(e.target.value)}
-              className="min-h-[80px] rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium p-3"
+              className="mts-input-surface min-h-[80px] rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium p-3"
             />
             <Button
               disabled={submittingNote || !newNoteContent.trim()}
               onClick={submitNote}
-              className="w-full rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white h-11 text-xs font-bold cursor-pointer"
+              className="mts-btn-primary w-full rounded-2xl h-11 text-xs font-bold cursor-pointer"
             >
               {submittingNote ? <Loader2 className="h-4 w-4 animate-spin" /> : "Post Note"}
             </Button>
@@ -2851,7 +2851,7 @@ export default function TechnicianDashboard() {
 
       {/* D. Notification Center Modal */}
       <Dialog open={isNotificationCenterOpen} onOpenChange={setIsNotificationCenterOpen}>
-        <DialogContent className="max-w-lg w-full max-h-[85vh] flex flex-col rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-lg w-full max-h-[85vh] flex flex-col rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
           <DialogHeader>
             <div className="flex items-center justify-between">
               <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white">Alerts & Priority Feed</DialogTitle>

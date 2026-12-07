@@ -157,7 +157,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent 
         id="record-damage-dialog"
-        className="w-[calc(100vw-1rem)] sm:w-full max-w-2xl rounded-3xl p-0 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900 max-h-[90dvh] flex flex-col"
+        className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-2xl rounded-3xl p-0 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900 max-h-[90dvh] flex flex-col"
       >
         <DialogHeader className="p-4 sm:p-6 pr-10 pb-4 bg-slate-900 text-white shrink-0">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
@@ -181,7 +181,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
             <div className="space-y-1.5 min-w-0">
               <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Staff Member *</Label>
               <Select value={formData.staffId} onValueChange={v => setFormData({ ...formData, staffId: v })}>
-                <SelectTrigger className="h-11 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold dark:text-white">
+                <SelectTrigger className="mts-input-surface h-11 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold dark:text-white">
                   <SelectValue placeholder="Select Technician / Receptionist / Staff" />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl shadow-xl max-h-64">
@@ -211,7 +211,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
                   placeholder="Search by Repair # (e.g. MTS-2026-0001) or customer phone..."
                   value={repairSearchQuery}
                   onChange={e => handleSearchRepairs(e.target.value)}
-                  className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 text-xs font-medium pr-8 dark:text-white"
+                  className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 text-xs font-medium pr-8 dark:text-white"
                 />
                 {searchingRepairs && (
                   <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-slate-400" />
@@ -246,7 +246,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
                   value={formData.deviceBrand}
                   onValueChange={v => setFormData({ ...formData, deviceBrand: v })}
                 >
-                  <SelectTrigger className="h-11 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-medium dark:text-white">
+                  <SelectTrigger className="mts-input-surface h-11 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-medium dark:text-white">
                     <SelectValue placeholder="Select Brand">
                       {formData.deviceBrand || 'Select Brand'}
                     </SelectValue>
@@ -266,7 +266,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
                   placeholder="e.g. Galaxy S23 Ultra, iPhone 15 Pro"
                   value={formData.deviceModel}
                   onChange={e => setFormData({ ...formData, deviceModel: e.target.value })}
-                  className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 text-xs font-medium dark:text-white"
+                  className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 text-xs font-medium dark:text-white"
                 />
               </div>
             </div>
@@ -276,7 +276,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
               <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Damaged Component *</Label>
                 <Select value={formData.damagedComponent} onValueChange={v => setFormData({ ...formData, damagedComponent: v })}>
-                  <SelectTrigger className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold dark:text-white">
+                  <SelectTrigger className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold dark:text-white">
                     <SelectValue placeholder="Select Damaged Component" />
                   </SelectTrigger>
                   <SelectContent className="rounded-2xl shadow-xl max-h-56">
@@ -290,7 +290,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
               <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Damage Classification</Label>
                 <Select value={formData.damageType} onValueChange={v => setFormData({ ...formData, damageType: v })}>
-                  <SelectTrigger className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold dark:text-white">
+                  <SelectTrigger className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold dark:text-white">
                     <SelectValue placeholder="Select Damage Type" />
                   </SelectTrigger>
                   <SelectContent className="rounded-2xl shadow-xl">
@@ -310,7 +310,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
                 placeholder="Explain exactly how the component was damaged during handling, repair separation, soldering, or reassembly..."
                 value={formData.damageDescription}
                 onChange={e => setFormData({ ...formData, damageDescription: e.target.value })}
-                className="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-xs font-medium resize-none dark:text-white"
+                className="mts-input-surface rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-xs font-medium resize-none dark:text-white"
                 required
               />
             </div>
@@ -323,7 +323,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
                   type="date"
                   value={formData.damageDate}
                   onChange={e => setFormData({ ...formData, damageDate: e.target.value })}
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
+                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
                   required
                 />
               </div>
@@ -333,7 +333,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
                   type="time"
                   value={formData.damageTime}
                   onChange={e => setFormData({ ...formData, damageTime: e.target.value })}
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
+                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
                 />
               </div>
               <div className="space-y-1.5 min-w-0">
@@ -343,7 +343,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
                   min={1}
                   value={formData.quantity}
                   onChange={e => setFormData({ ...formData, quantity: parseInt(e.target.value, 10) || 1 })}
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
+                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
                 />
               </div>
               <div className="space-y-1.5 min-w-0">
@@ -354,13 +354,13 @@ export const RecordDamageDialog: React.FC<Props> = ({
                   placeholder="e.g. 4500"
                   value={formData.estimatedCost}
                   onChange={e => setFormData({ ...formData, estimatedCost: e.target.value })}
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
+                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
                 />
               </div>
             </div>
 
             {/* Inventory Integration Option */}
-            <div className="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700 space-y-3">
+            <div className="mts-surface-secondary p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <Package className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
@@ -381,7 +381,7 @@ export const RecordDamageDialog: React.FC<Props> = ({
                 <div className="space-y-1.5 pt-1 min-w-0">
                   <Label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Select Inventory Spare Part Item</Label>
                   <Select value={formData.inventoryItemId} onValueChange={v => setFormData({ ...formData, inventoryItemId: v })}>
-                    <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium dark:text-white">
+                    <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium dark:text-white">
                       <SelectValue placeholder="Choose inventory item to record stock deduction" />
                     </SelectTrigger>
                     <SelectContent className="rounded-2xl shadow-xl max-h-56">
@@ -404,23 +404,23 @@ export const RecordDamageDialog: React.FC<Props> = ({
                 placeholder="Additional supervisor notes or replacement arrangement details..."
                 value={formData.notes}
                 onChange={e => setFormData({ ...formData, notes: e.target.value })}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-xs font-medium dark:text-white"
+                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-xs font-medium dark:text-white"
               />
             </div>
           </div>
 
-          <DialogFooter className="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
+          <DialogFooter className="mts-surface-secondary p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
             <Button
               type="button"
               variant="ghost"
               onClick={onClose}
-              className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
+              className="mts-btn-secondary rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
             >
               Cancel
             </Button>
             <Button 
               type="submit" 
-              className="rounded-xl min-h-[44px] sm:min-h-0 h-10 sm:h-11 px-5 sm:px-6 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow-md cursor-pointer w-full sm:w-auto"
+              className="mts-btn-primary rounded-xl min-h-[44px] sm:min-h-0 h-10 sm:h-11 px-5 sm:px-6 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow-md cursor-pointer w-full sm:w-auto"
               disabled={submitting}
             >
               {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileWarning className="mr-2 h-4 w-4 text-rose-400" />}

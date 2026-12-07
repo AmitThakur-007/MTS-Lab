@@ -67,7 +67,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
       role="navigation"
       aria-label="Repair records pagination"
       className={cn(
-        "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs transition-colors",
+        "mts-surface-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs transition-colors",
         className
       )}
     >
@@ -93,7 +93,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
           size="icon"
           disabled={safeCurrentPage <= 1}
           onClick={() => onPageChange(1)}
-          className="h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+          className="mts-btn-secondary h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
           aria-label="Go to first page"
           title="First page"
         >
@@ -107,7 +107,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
           size="sm"
           disabled={safeCurrentPage <= 1}
           onClick={() => onPageChange(safeCurrentPage - 1)}
-          className="h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
+          className="mts-btn-secondary h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
           aria-label="Go to previous page"
         >
           <ChevronLeft className="h-3.5 w-3.5 min-[420px]:mr-1 shrink-0" />
@@ -142,8 +142,8 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
                 className={cn(
                   "h-8 w-8 rounded-xl text-xs font-bold transition-all cursor-pointer",
                   isActive
-                    ? "bg-slate-950 dark:bg-slate-100 text-white dark:text-slate-950 font-black shadow-xs hover:bg-slate-900 dark:hover:bg-white"
-                    : "border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "mts-btn-primary bg-slate-950 dark:bg-slate-100 text-white dark:text-slate-950 font-black shadow-xs hover:bg-slate-900 dark:hover:bg-white"
+                    : "mts-btn-secondary border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 )}
               >
                 {p}
@@ -159,7 +159,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
           size="sm"
           disabled={safeCurrentPage >= totalPages}
           onClick={() => onPageChange(safeCurrentPage + 1)}
-          className="h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
+          className="mts-btn-secondary h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
           aria-label="Go to next page"
         >
           <span className="hidden min-[420px]:inline">Next</span>
@@ -173,7 +173,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
           size="icon"
           disabled={safeCurrentPage >= totalPages}
           onClick={() => onPageChange(totalPages)}
-          className="h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
+          className="mts-btn-secondary h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
           aria-label="Go to last page"
           title="Last page"
         >

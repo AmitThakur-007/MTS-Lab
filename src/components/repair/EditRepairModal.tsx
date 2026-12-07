@@ -422,7 +422,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl max-h-[88vh] sm:max-h-[90vh] overflow-y-auto rounded-2xl sm:rounded-3xl border-slate-200 dark:border-slate-800 shadow-2xl p-4 sm:p-7 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+      <DialogContent className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl max-h-[88vh] sm:max-h-[90vh] overflow-y-auto rounded-2xl sm:rounded-3xl border-slate-200 dark:border-slate-800 shadow-2xl p-4 sm:p-7 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
         <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center font-bold shrink-0">
@@ -447,7 +447,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-6 pt-2">
           
           {/* Section 1: Customer Details */}
-          <div className="space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
+          <div className="mts-surface-secondary space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
             <div className="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
               <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>Customer Identification</span>
@@ -500,7 +500,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
           </div>
 
           {/* Section 2: Device Specification */}
-          <div className="space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
+          <div className="mts-surface-secondary space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
             <div className="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
               <Smartphone className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               <span>Device Specifications</span>
@@ -579,7 +579,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
           </div>
 
           {/* Section 3: Device Physical Condition Checklist */}
-          <div className="space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
+          <div className="mts-surface-secondary space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <div className="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -638,7 +638,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
           </div>
 
           {/* Section 4: Accessories Received Checklist */}
-          <div className="space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
+          <div className="mts-surface-secondary space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <div className="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                 <Zap className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -688,7 +688,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
           </div>
 
           {/* Section 5: Financials & Delivery Date */}
-          <div className="space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
+          <div className="mts-surface-secondary space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
             <div className="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
               <Banknote className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <span>Repair Pricing & Financials</span>
@@ -791,7 +791,7 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
           </div>
 
           {/* Section 6: Battery Warranty Option */}
-          <div className="space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
+          <div className="mts-surface-secondary space-y-3 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <div className="flex items-center gap-2 text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                 <BatteryCharging className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -884,14 +884,14 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={loading}
-              className="rounded-xl h-10 text-xs font-bold border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200"
+              className="mts-btn-secondary rounded-xl h-10 text-xs font-bold border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={loading}
-              className="rounded-xl h-10 text-xs font-bold bg-slate-900 hover:bg-black dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white px-6 shadow-sm"
+              className="mts-btn-primary rounded-xl h-10 text-xs font-bold bg-slate-900 hover:bg-black dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white px-6 shadow-sm"
             >
               {loading ? (
                 <>

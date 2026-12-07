@@ -40,7 +40,7 @@ export const DamageDetailsDialog: React.FC<Props> = ({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent 
         id="damage-details-dialog"
-        className="w-[calc(100vw-1rem)] sm:w-full max-w-xl rounded-3xl p-0 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900 max-h-[90dvh] flex flex-col"
+        className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-xl rounded-3xl p-0 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900 max-h-[90dvh] flex flex-col"
       >
         <DialogHeader className="p-4 sm:p-6 pr-10 pb-4 bg-slate-900 text-white shrink-0">
           <div className="flex flex-wrap items-start sm:items-center justify-between gap-2.5">
@@ -73,7 +73,7 @@ export const DamageDetailsDialog: React.FC<Props> = ({
           ) : record ? (
             <>
               {/* Staff & Incident Core */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-xs">
+              <div className="mts-surface-secondary grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-xs">
                 <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Responsible Staff</span>
                   <span className="font-extrabold text-slate-900 dark:text-white text-sm truncate block" title={record.staffName}>
@@ -97,7 +97,7 @@ export const DamageDetailsDialog: React.FC<Props> = ({
               {/* Device & Repair Details */}
               <div className="space-y-1.5 text-xs">
                 <h4 className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">Device & Repair Context</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-white dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <div className="mts-surface-card grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-white dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-800">
                   <div className="min-w-0">
                     <span className="text-[10px] text-slate-400 font-bold block">Device Model</span>
                     <span className="font-bold text-slate-900 dark:text-white truncate block" title={deviceName}>
@@ -124,13 +124,13 @@ export const DamageDetailsDialog: React.FC<Props> = ({
               {/* Description */}
               <div className="space-y-1.5 text-xs">
                 <h4 className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">Incident Description</h4>
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/70 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-medium leading-relaxed break-words">
+                <div className="mts-surface-secondary p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/70 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-medium leading-relaxed break-words">
                   {record.damageDescription}
                 </div>
               </div>
 
               {/* Date, Recorded By & Notes */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-800">
+              <div className="mts-surface-secondary grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-800">
                 <div className="min-w-0">
                   <span className="text-[10px] text-slate-400 font-bold block">Date & Time</span>
                   <span className="font-bold text-slate-800 dark:text-slate-200 truncate block">
@@ -148,7 +148,7 @@ export const DamageDetailsDialog: React.FC<Props> = ({
               {record.notes && (
                 <div className="space-y-1 text-xs">
                   <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Internal Notes</span>
-                  <p className="text-slate-600 dark:text-slate-300 italic bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200/50 dark:border-slate-800 break-words">
+                  <p className="mts-surface-secondary text-slate-600 dark:text-slate-300 italic bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200/50 dark:border-slate-800 break-words">
                     "{record.notes}"
                   </p>
                 </div>
@@ -163,7 +163,7 @@ export const DamageDetailsDialog: React.FC<Props> = ({
                   </h4>
                   <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
                     {record.audits.map((log: any) => (
-                      <div key={log.id} className="p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/60 dark:border-slate-800 text-[11px] space-y-0.5">
+                      <div key={log.id} className="mts-surface-secondary p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/60 dark:border-slate-800 text-[11px] space-y-0.5">
                         <div className="flex items-center justify-between font-bold text-slate-800 dark:text-slate-200 gap-2">
                           <span className="truncate">{log.action}</span>
                           <span className="text-[10px] text-slate-400 font-normal shrink-0">
@@ -182,12 +182,12 @@ export const DamageDetailsDialog: React.FC<Props> = ({
           ) : null}
         </div>
 
-        <DialogFooter className="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
+        <DialogFooter className="mts-surface-secondary p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            className="rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700 cursor-pointer min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
+            className="mts-btn-secondary rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700 cursor-pointer min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
           >
             Close
           </Button>
@@ -200,7 +200,7 @@ export const DamageDetailsDialog: React.FC<Props> = ({
                 onClose();
                 onEdit(record);
               }}
-              className="rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700 cursor-pointer gap-1.5 min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
+              className="mts-btn-secondary rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700 cursor-pointer gap-1.5 min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
             >
               <Edit3 className="h-3.5 w-3.5" />
               <span>Edit Record</span>

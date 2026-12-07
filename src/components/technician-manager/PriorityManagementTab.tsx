@@ -268,7 +268,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
   return (
     <div className="space-y-6 w-full min-w-0">
       {/* Header banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl bg-card border border-border/80 shadow-sm min-w-0">
+      <div className="mts-surface-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-card border border-[var(--border-default)] shadow-xs min-w-0">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
             <Flame className="w-5 h-5 text-red-500 shrink-0" />
@@ -284,7 +284,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
             size="sm"
             onClick={onRefresh}
             disabled={loading}
-            className="gap-2 shrink-0 w-full sm:w-auto h-9"
+            className="mts-btn-secondary gap-2 shrink-0 w-full sm:w-auto h-9"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -350,9 +350,9 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
       </div>
 
       {/* Sub Tabs: Urgent & High Queue vs All Priority Levels - Guaranteed zero clipping */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2.5 min-w-0">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5 min-w-0">
         <Button
-          variant={activeView === 'urgent_high' ? 'default' : 'ghost'}
+          variant={activeView === 'urgent_high' ? 'accent' : 'ghost'}
           onClick={() => setActiveView('urgent_high')}
           className="gap-2 shrink-0 cursor-pointer min-h-[38px] text-xs sm:text-sm font-semibold"
         >
@@ -365,11 +365,11 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
           )}
         </Button>
         <Button
-          variant={activeView === 'all' ? 'default' : 'ghost'}
+          variant={activeView === 'all' ? 'accent' : 'ghost'}
           onClick={() => setActiveView('all')}
           className="gap-2 shrink-0 cursor-pointer min-h-[38px] text-xs sm:text-sm font-semibold"
         >
-          <SlidersHorizontal className="w-4 h-4 shrink-0 text-primary" />
+          <SlidersHorizontal className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
           <span>All Priority Levels</span>
           <Badge variant="outline" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0 font-bold">
             {repairs.length}
@@ -554,10 +554,10 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
           </div>
 
           {/* 2. Desktop Table Layout */}
-          <div className="hidden lg:block min-w-0 border border-border rounded-xl bg-card overflow-hidden shadow-sm">
+          <div className="mts-surface-card hidden lg:block min-w-0 border border-[var(--border-default)] rounded-2xl bg-card overflow-hidden shadow-xs">
             <div className="mts-table-scroll w-full">
               <table className={`w-full text-sm text-left ${isCollapsed ? 'min-w-[800px] lg:min-w-0' : 'min-w-[880px] xl:min-w-0'}`}>
-                <thead className="text-xs uppercase bg-muted/60 text-muted-foreground border-b border-border font-medium">
+                <thead className="mts-table-header-row text-xs uppercase bg-muted/60 text-muted-foreground border-b border-[var(--border-subtle)] font-medium">
                   <tr>
                     <th className="px-4 py-3 whitespace-nowrap">Repair # & Current Priority</th>
                     <th className="px-4 py-3 whitespace-nowrap">Customer</th>
@@ -567,7 +567,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
                     <th className="px-4 py-3 text-right whitespace-nowrap">Adjust Priority</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-[var(--border-subtle)]">
                   {paginatedRepairs.map((repair) => {
                     const pMeta = getPriorityMeta(repair.priority);
                     const sStyle = STATUS_STYLES[repair.status as keyof typeof STATUS_STYLES] || {
@@ -576,11 +576,11 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
                     };
 
                     return (
-                      <tr key={repair.id} className="hover:bg-muted/30 transition-colors">
+                      <tr key={repair.id} className="mts-table-body-row hover:bg-muted/30 transition-colors">
                         {/* Ticket # & Current Priority */}
                         <td className="px-4 py-3 align-middle">
                           <div className="space-y-1">
-                            <span className="font-mono font-semibold text-primary block text-xs sm:text-sm">
+                            <span className="font-mono font-semibold text-[var(--accent-primary)] block text-xs sm:text-sm">
                               {repair.repairNumber}
                             </span>
                             <Badge
@@ -638,9 +638,9 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
                             size="sm"
                             variant="outline"
                             onClick={() => handleOpenPriorityModal(repair)}
-                            className="gap-1.5 h-8 text-xs font-medium shrink-0 cursor-pointer"
+                            className="mts-btn-secondary gap-1.5 h-8 text-xs font-medium shrink-0 cursor-pointer"
                           >
-                            <SlidersHorizontal className="w-3.5 h-3.5 text-primary shrink-0" />
+                            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
                             <span>Change Priority</span>
                           </Button>
                         </td>
@@ -666,10 +666,10 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
 
       {/* Priority Change Dialog */}
       <Dialog open={priorityModalOpen} onOpenChange={setPriorityModalOpen}>
-        <DialogContent className="w-[95vw] max-w-md max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
+        <DialogContent className="mts-modal-surface w-[95vw] max-w-md max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
-              <SlidersHorizontal className="w-5 h-5 text-primary shrink-0" />
+              <SlidersHorizontal className="w-5 h-5 text-[var(--accent-primary)] shrink-0" />
               <span>Adjust Repair Priority</span>
             </DialogTitle>
             <DialogDescription className="text-xs sm:text-sm">
@@ -680,9 +680,9 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
           {selectedRepair && (
             <form onSubmit={handleSubmitPriorityChange} className="space-y-4 pt-2">
               {/* Repair Reference Card */}
-              <div className="p-3 rounded-lg bg-muted/50 border border-border space-y-1.5 text-sm">
+              <div className="mts-surface-secondary p-3 rounded-lg bg-muted/50 border border-[var(--border-subtle)] space-y-1.5 text-sm">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-primary">{selectedRepair.repairNumber}</span>
+                  <span className="font-mono font-bold text-[var(--accent-primary)]">{selectedRepair.repairNumber}</span>
                   <Badge variant="outline" className="text-xs">
                     Current: {selectedRepair.priority}
                   </Badge>
@@ -710,8 +710,8 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
                         onClick={() => setTargetPriority(opt.level)}
                         className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
                           isSelected
-                            ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                            : 'border-border hover:bg-muted/40'
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-subtle)] ring-1 ring-[var(--accent-primary)]'
+                            : 'border-[var(--border-default)] hover:bg-[var(--surface-hover)]'
                         }`}
                       >
                         <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${opt.dot}`} />
@@ -719,7 +719,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-sm text-foreground">{opt.label}</span>
                             {isSelected && (
-                              <CheckCircle2 className="w-4 h-4 text-primary" />
+                              <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)]" />
                             )}
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5">{opt.desc}</p>
@@ -763,6 +763,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
                 </Button>
                 <Button
                   type="submit"
+                  variant="accent"
                   disabled={isSubmitting}
                   className="gap-2"
                 >

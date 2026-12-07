@@ -86,24 +86,25 @@ export const ManagerOverview: React.FC<ManagerOverviewProps> = ({ data }) => {
 
       {/* 2. Unassigned Repairs Alert Banner (if any) */}
       {sys.unassignedRepairs > 0 && (
-        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mts-shell-card">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 shrink-0">
+            <div className="p-2 rounded-xl bg-[var(--surface-primary)] border border-[var(--status-warning-border)] text-[var(--status-warning)] shrink-0">
               <Clock className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+              <div className="text-sm font-bold text-[var(--text-primary)]">
                 {sys.unassignedRepairs} repairs need technician assignment
               </div>
-              <p className="text-xs text-amber-700 dark:text-amber-300">
+              <p className="text-xs text-[var(--text-secondary)]">
                 Assign jobs to technicians with available bench capacity.
               </p>
             </div>
           </div>
           <Button
             size="sm"
+            variant="accent"
             onClick={() => navigate('/dashboard/repairs')}
-            className="bg-amber-600 hover:bg-amber-700 text-white text-xs h-8 px-3 shrink-0"
+            className="text-xs h-8.5 px-3.5 shrink-0 rounded-xl"
           >
             <span>Assign Repairs</span>
             <ArrowRight className="w-3.5 h-3.5 ml-1" />

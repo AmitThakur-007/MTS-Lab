@@ -12,7 +12,7 @@ export function CourierMetricsSkeleton() {
       {Array.from({ length: 6 }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs space-y-2.5"
+          className="mts-surface-card rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs space-y-2.5"
         >
           <div className="flex items-center justify-between">
             <Skeleton className="h-2.5 w-16 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
@@ -32,8 +32,8 @@ export function CourierRecordsSkeleton({ rows = 8 }: { rows?: number }) {
   return (
     <div role="status" aria-label="Loading courier shipments" className="space-y-3">
       {/* Desktop & Small Laptop 9-Column Table Skeleton (lg+) */}
-      <div className="hidden lg:block rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
-        <div className="grid grid-cols-9 gap-2.5 px-3 py-2.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800">
+      <div className="mts-surface-card hidden lg:block rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
+        <div className="mts-table-header-row grid grid-cols-9 gap-2.5 px-3 py-2.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800">
           <Skeleton className="h-3 w-4 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
           <Skeleton className="h-3 w-10 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
           <Skeleton className="h-3 w-20 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
@@ -81,7 +81,7 @@ export function CourierRecordsSkeleton({ rows = 8 }: { rows?: number }) {
         {Array.from({ length: Math.min(rows, 4) }).map((_, idx) => (
           <div
             key={idx}
-            className="p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-2xs"
+            className="mts-surface-card p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-2xs"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2">

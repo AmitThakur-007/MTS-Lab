@@ -470,15 +470,15 @@ export default function TechnicianRepairs() {
       />
 
       {/* 2. Date Range Filter & Preset Bar */}
-      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3 transition-colors">
+      <div className="mts-surface-card p-4 sm:p-5 rounded-2xl border shadow-xs space-y-3 transition-colors">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] flex items-center justify-center shrink-0">
               <Filter className="h-4 w-4" />
             </div>
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">Date Range Filter</span>
-              <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] block">Date Range Filter</span>
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {datePreset === 'ALL' && 'Assigned Work (All Active Bench Queue)'}
                 {datePreset === 'TODAY' && `Today (${nepalCalendar.todayNpt})`}
                 {datePreset === 'YESTERDAY' && `Yesterday (${nepalCalendar.yesterdayNpt})`}
@@ -508,10 +508,10 @@ export default function TechnicianRepairs() {
                     setIsCustomExpanded(preset.key === 'CUSTOM');
                   }}
                   className={cn(
-                    "px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer",
+                    "px-3 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer border",
                     isSelected
-                      ? "bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-600/30"
-                      : "bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700"
+                      ? "bg-[var(--accent-primary)] text-white border-transparent shadow-xs"
+                      : "mts-btn-secondary"
                   )}
                 >
                   <preset.icon className="h-3.5 w-3.5" />
@@ -524,26 +524,27 @@ export default function TechnicianRepairs() {
 
         {/* Custom Date Inputs */}
         {isCustomExpanded && (
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <Input
                 type="date"
                 value={customStartDate}
                 onChange={(e) => setCustomStartDate(e.target.value)}
-                className="h-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium"
+                className="mts-input-surface h-9 rounded-xl text-xs font-medium"
               />
-              <span className="text-xs text-slate-400 text-center font-bold">to</span>
+              <span className="text-xs text-[var(--text-muted)] text-center font-bold">to</span>
               <Input
                 type="date"
                 value={customEndDate}
                 onChange={(e) => setCustomEndDate(e.target.value)}
-                className="h-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium"
+                className="mts-input-surface h-9 rounded-xl text-xs font-medium"
               />
             </div>
             <Button
               size="sm"
+              variant="accent"
               onClick={() => fetchRepairsData(true)}
-              className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9 px-4 shrink-0 cursor-pointer"
+              className="rounded-xl font-semibold text-xs h-9 px-4 shrink-0 cursor-pointer"
             >
               Apply Filter
             </Button>
@@ -552,7 +553,7 @@ export default function TechnicianRepairs() {
       </div>
 
       {/* 3. Status Tabs Navigation */}
-      <div className="bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-x-auto no-scrollbar">
+      <div className="mts-surface-card p-2 rounded-2xl border shadow-xs overflow-x-auto no-scrollbar">
         <div className="flex items-center gap-1 min-w-max">
           {[
             { key: 'ACTIVE' as StatusFilterTab, label: 'Active Bench', count: tabCounts.ACTIVE },
@@ -570,18 +571,18 @@ export default function TechnicianRepairs() {
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
                 className={cn(
-                  "px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer",
+                  "px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer border",
                   isActive
-                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] border-[var(--accent-border)] shadow-2xs"
+                    : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
                 )}
               >
                 <span>{tab.label}</span>
                 <span className={cn(
-                  "text-[10px] px-1.5 py-0.2 rounded-full font-mono font-black",
+                  "text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold tabular-nums",
                   isActive
-                    ? "bg-white/20 dark:bg-slate-900/20 text-white dark:text-slate-900"
-                    : "bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                    ? "bg-[var(--accent-primary)] text-white"
+                    : "bg-[var(--surface-secondary)] text-[var(--text-muted)] border border-[var(--border-subtle)]"
                 )}>
                   {tab.count}
                 </span>
@@ -592,16 +593,16 @@ export default function TechnicianRepairs() {
       </div>
 
       {/* 4. Search and Multi-criteria Toolbar */}
-      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3.5 transition-colors">
+      <div className="mts-surface-card p-4 sm:p-5 rounded-2xl border shadow-xs space-y-3.5 transition-colors">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           {/* Debounced Search */}
           <div className="relative flex-1 min-w-0 sm:min-w-[220px]">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
             <Input
               placeholder="Search Repair #, Customer, Phone, Model, Serial, IMEI, Problem..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs font-medium focus-visible:ring-indigo-500"
+              className="mts-input-surface pl-10 h-10 rounded-xl text-xs font-medium"
             />
             {searchQuery && (
               <button
@@ -618,12 +619,12 @@ export default function TechnicianRepairs() {
           <div className="flex flex-wrap items-center gap-2">
             {/* Device Category Dropdown */}
             <Select value={deviceCategory} onValueChange={(val) => setDeviceCategory(val as DeviceCategory)}>
-              <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-xs font-bold w-[140px] shrink-0">
+              <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-semibold w-[140px] shrink-0">
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
-              <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+              <SelectContent className="mts-modal-surface rounded-xl">
                 {DEVICE_CATEGORIES.map(cat => (
-                  <SelectItem key={cat.key} value={cat.key} className="text-xs font-bold py-1.5">
+                  <SelectItem key={cat.key} value={cat.key} className="text-xs font-semibold py-1.5">
                     {cat.label}
                   </SelectItem>
                 ))}
@@ -632,29 +633,29 @@ export default function TechnicianRepairs() {
 
             {/* Priority Filter */}
             <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-              <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-xs font-bold w-[130px] shrink-0">
+              <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-semibold w-[130px] shrink-0">
                 <SelectValue placeholder="Priority" />
               </SelectTrigger>
-              <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
-                <SelectItem value="ALL" className="text-xs font-bold py-1.5">All Priorities</SelectItem>
-                <SelectItem value="URGENT" className="text-xs font-bold py-1.5 text-rose-600">Urgent Only</SelectItem>
-                <SelectItem value="HIGH" className="text-xs font-bold py-1.5 text-amber-600">High Priority</SelectItem>
-                <SelectItem value="MEDIUM" className="text-xs font-bold py-1.5 text-sky-600">Medium</SelectItem>
-                <SelectItem value="NORMAL" className="text-xs font-bold py-1.5">Normal</SelectItem>
+              <SelectContent className="mts-modal-surface rounded-xl">
+                <SelectItem value="ALL" className="text-xs font-semibold py-1.5">All Priorities</SelectItem>
+                <SelectItem value="URGENT" className="text-xs font-semibold py-1.5 text-[var(--status-danger)]">Urgent Only</SelectItem>
+                <SelectItem value="HIGH" className="text-xs font-semibold py-1.5 text-[var(--status-warning)]">High Priority</SelectItem>
+                <SelectItem value="MEDIUM" className="text-xs font-semibold py-1.5 text-[var(--status-info)]">Medium</SelectItem>
+                <SelectItem value="NORMAL" className="text-xs font-semibold py-1.5">Normal</SelectItem>
               </SelectContent>
             </Select>
 
             {/* Sort Order */}
             <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-              <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-xs font-bold w-[140px] shrink-0">
+              <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-semibold w-[140px] shrink-0">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
-              <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
-                <SelectItem value="newest" className="text-xs font-bold py-1.5">Newest First</SelectItem>
-                <SelectItem value="oldest" className="text-xs font-bold py-1.5">Oldest First</SelectItem>
-                <SelectItem value="dueDate" className="text-xs font-bold py-1.5">Target Due Date</SelectItem>
-                <SelectItem value="priority" className="text-xs font-bold py-1.5">Highest Priority</SelectItem>
-                <SelectItem value="recentlyUpdated" className="text-xs font-bold py-1.5">Recently Updated</SelectItem>
+              <SelectContent className="mts-modal-surface rounded-xl">
+                <SelectItem value="newest" className="text-xs font-semibold py-1.5">Newest First</SelectItem>
+                <SelectItem value="oldest" className="text-xs font-semibold py-1.5">Oldest First</SelectItem>
+                <SelectItem value="dueDate" className="text-xs font-semibold py-1.5">Target Due Date</SelectItem>
+                <SelectItem value="priority" className="text-xs font-semibold py-1.5">Highest Priority</SelectItem>
+                <SelectItem value="recentlyUpdated" className="text-xs font-semibold py-1.5">Recently Updated</SelectItem>
               </SelectContent>
             </Select>
 
@@ -664,27 +665,22 @@ export default function TechnicianRepairs() {
               variant={onlyOverdueFilter ? "destructive" : "outline"}
               size="sm"
               onClick={() => setOnlyOverdueFilter(!onlyOverdueFilter)}
-              className={cn(
-                "h-10 px-3 rounded-xl font-bold text-xs shrink-0 cursor-pointer transition-all",
-                onlyOverdueFilter
-                  ? "bg-rose-600 text-white"
-                  : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              )}
+              className="h-10 px-3 rounded-xl font-semibold text-xs shrink-0 cursor-pointer"
             >
               <AlertTriangle className="h-3.5 w-3.5 mr-1" />
               <span>Overdue Only</span>
             </Button>
 
             {/* View Mode Toggle: Grid vs Table */}
-            <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+            <div className="flex items-center p-1 bg-[var(--surface-secondary)] rounded-xl border border-[var(--border-default)] shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode('CARDS')}
                 className={cn(
                   "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   viewMode === 'CARDS'
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
-                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                    ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 )}
                 title="Grid Cards View"
               >
@@ -696,8 +692,8 @@ export default function TechnicianRepairs() {
                 className={cn(
                   "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   viewMode === 'TABLE'
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
-                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                    ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 )}
                 title="Compact Table View"
               >
@@ -711,7 +707,7 @@ export default function TechnicianRepairs() {
               variant="ghost"
               size="sm"
               onClick={handleResetFilters}
-              className="h-10 px-2.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              className="h-10 px-2.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               title="Reset All Filters"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -720,28 +716,29 @@ export default function TechnicianRepairs() {
         </div>
 
         {/* Results Info Bar */}
-        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1">
+        <div className="flex items-center justify-between text-xs text-[var(--text-muted)] pt-1">
           <span>
-            Showing <strong className="text-slate-900 dark:text-white font-extrabold">{totalFilteredCount}</strong> assigned workorders
+            Showing <strong className="text-[var(--text-primary)] font-bold tabular-nums">{totalFilteredCount}</strong> assigned workorders
             {deviceCategory !== 'ALL' && ` in ${deviceCategory}`}
             {debouncedSearch && ` matching "${debouncedSearch}"`}
           </span>
-          <span className="font-mono text-[11px]">Page {safeCurrentPage} of {totalPages} (40/page)</span>
+          <span className="font-mono text-[11px] tabular-nums">Page {safeCurrentPage} of {totalPages} (40/page)</span>
         </div>
       </div>
 
       {/* 5. Repairs Display */}
       {totalFilteredCount === 0 ? (
-        <div className="bg-white dark:bg-slate-900 p-12 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-3">
-          <Wrench className="h-10 w-10 mx-auto text-slate-300 dark:text-slate-600" />
-          <h3 className="font-black text-slate-800 dark:text-slate-200 text-lg">No repairs match current bench criteria</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+        <div className="mts-surface-card p-12 rounded-2xl border border-dashed text-center space-y-3">
+          <Wrench className="h-10 w-10 mx-auto text-[var(--text-disabled)]" />
+          <h3 className="font-bold text-[var(--text-primary)] text-lg">No repairs match current bench criteria</h3>
+          <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
             Try adjusting your status tab, resetting date range presets, or clearing the search query.
           </p>
           <Button
             size="sm"
+            variant="accent"
             onClick={handleResetFilters}
-            className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9 px-4 mt-2"
+            className="rounded-xl font-semibold text-xs h-9 px-4 mt-2"
           >
             Show All Assigned Repairs
           </Button>
@@ -763,26 +760,26 @@ export default function TechnicianRepairs() {
                 <Card
                   key={repair.id}
                   className={cn(
-                    "rounded-3xl border shadow-sm transition-all duration-200 bg-white dark:bg-slate-900 flex flex-col justify-between overflow-hidden",
+                    "mts-surface-card rounded-2xl border shadow-xs transition-all duration-200 flex flex-col justify-between overflow-hidden",
                     priorityMeta.cardBorder
                   )}
                 >
-                  <CardHeader className={cn("p-4 pb-3 border-b border-slate-100 dark:border-slate-800/80 space-y-2.5", priorityMeta.headerBg)}>
+                  <CardHeader className={cn("p-4 pb-3 border-b border-[var(--border-subtle)] space-y-2.5", priorityMeta.headerBg)}>
                     <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <span className="font-mono font-bold text-xs bg-slate-950 dark:bg-white text-white dark:text-slate-950 px-2.5 py-1 rounded-lg shrink-0 shadow-xs">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span className="font-mono font-bold text-xs bg-[var(--surface-secondary)] text-[var(--text-primary)] border border-[var(--border-default)] px-2.5 py-1 rounded-lg shrink-0">
                           #{repair.repairNumber}
                         </span>
-                        <Badge variant="outline" className="text-[10px] font-bold px-2.5 py-1 rounded-md border-slate-200 dark:border-slate-700 bg-white/60 dark:bg-slate-800/60 shrink-0">
+                        <Badge variant="outline" className="text-[10px] font-semibold px-2 py-0.5 rounded-md border-[var(--border-default)] bg-[var(--surface-secondary)] shrink-0">
                           {category}
                         </Badge>
-                        <Badge className={cn("text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0", priorityMeta.badgeClass)}>
+                        <Badge className={cn("text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0", priorityMeta.badgeClass)}>
                           {priorityMeta.label}
                         </Badge>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <Badge className={cn("text-[10px] font-bold px-3 py-1 rounded-full border whitespace-nowrap inline-flex items-center shrink-0 shadow-2xs", statusInfo.badge)}>
+                        <Badge className={cn("text-[10px] font-bold px-2.5 py-0.5 rounded-md border whitespace-nowrap inline-flex items-center shrink-0", statusInfo.badge)}>
                           {statusInfo.label}
                         </Badge>
                       </div>
@@ -792,56 +789,57 @@ export default function TechnicianRepairs() {
                   <CardContent className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between min-w-0">
                     <div className="space-y-2.5 min-w-0">
                       <div className="min-w-0">
-                        <div className="text-sm font-black text-slate-900 dark:text-white truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
+                        <div className="text-sm font-bold text-[var(--text-primary)] truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
                           {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate" title={repair.customerName ? `${repair.customerName} ${repair.customerPhone || ''}` : 'Walk-in'}>
-                          Customer: <strong className="text-slate-800 dark:text-slate-200">{repair.customerName || 'Walk-in'}</strong>
+                        <div className="text-xs text-[var(--text-muted)] font-medium truncate" title={repair.customerName ? `${repair.customerName} ${repair.customerPhone || ''}` : 'Walk-in'}>
+                          Customer: <strong className="text-[var(--text-primary)]">{repair.customerName || 'Walk-in'}</strong>
                           {repair.customerPhone ? ` • ${repair.customerPhone}` : ''}
                         </div>
                       </div>
 
-                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60 text-xs min-w-0">
-                        <span className="font-bold text-slate-400 uppercase text-[10px] block mb-0.5">Problem</span>
-                        <p className="text-slate-700 dark:text-slate-300 font-medium line-clamp-2 break-words" title={repair.problemDescription}>
+                      <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-subtle)] text-xs min-w-0">
+                        <span className="font-bold text-[var(--text-muted)] uppercase text-[10px] block mb-0.5">Problem</span>
+                        <p className="text-[var(--text-secondary)] font-medium line-clamp-2 break-words" title={repair.problemDescription}>
                           {repair.problemDescription || 'Inspection required'}
                         </p>
                       </div>
 
                       {/* Technical Details: Expected due, Serial/IMEI, parts */}
-                      <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-muted)]">
                         <div className="min-w-0">
-                          <span className="font-semibold block text-[10px] uppercase text-slate-400">Target Delivery</span>
+                          <span className="font-semibold block text-[10px] uppercase text-[var(--text-muted)]">Target Delivery</span>
                           <span className={cn(
-                            "font-mono font-bold truncate block",
-                            isOverdue ? "text-rose-600 dark:text-rose-400" : "text-slate-800 dark:text-slate-200"
+                            "font-mono font-bold truncate block tabular-nums",
+                            isOverdue ? "text-[var(--status-danger)]" : "text-[var(--text-primary)]"
                           )}>
                             {repair.expectedCompletionDate ? format(new Date(repair.expectedCompletionDate), 'dd MMM yyyy') : '—'}
                           </span>
                         </div>
                         <div className="min-w-0">
-                          <span className="font-semibold block text-[10px] uppercase text-slate-400">IMEI / Serial</span>
-                          <span className="font-mono text-slate-700 dark:text-slate-300 break-all block text-[10px]" title={repair.imeiNumber || repair.imei || repair.serialNumber || '—'}>
+                          <span className="font-semibold block text-[10px] uppercase text-[var(--text-muted)]">IMEI / Serial</span>
+                          <span className="font-mono text-[var(--text-secondary)] break-all block text-[10px]" title={repair.imeiNumber || repair.imei || repair.serialNumber || '—'}>
                             {repair.imeiNumber || repair.imei || repair.serialNumber || '—'}
                           </span>
                         </div>
                       </div>
 
                       {repair.partsUsed && (
-                        <div className="text-xs text-slate-500 dark:text-slate-400 min-w-0">
-                          <span className="font-bold text-slate-400 text-[10px] uppercase block">Parts:</span>
-                          <span className="text-slate-700 dark:text-slate-300 truncate block" title={repair.partsUsed}>{repair.partsUsed}</span>
+                        <div className="text-xs text-[var(--text-muted)] min-w-0">
+                          <span className="font-bold text-[var(--text-muted)] text-[10px] uppercase block">Parts:</span>
+                          <span className="text-[var(--text-secondary)] truncate block" title={repair.partsUsed}>{repair.partsUsed}</span>
                         </div>
                       )}
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--border-subtle)]">
                       {repair.status !== 'DELIVERED' && (
                         <Button
                           size="sm"
+                          variant="accent"
                           onClick={() => handleOpenUpdateModal(repair)}
-                          className="flex-1 min-w-[110px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9 shadow-sm cursor-pointer"
+                          className="flex-1 min-w-[110px] rounded-xl font-semibold text-xs h-9 shadow-xs cursor-pointer"
                         >
                           <Wrench className="h-3.5 w-3.5 mr-1.5" />
                           Update Status
@@ -852,10 +850,10 @@ export default function TechnicianRepairs() {
                         size="sm"
                         variant="outline"
                         onClick={() => handleOpenNotesModal(repair)}
-                        className="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs h-9 px-3 cursor-pointer shrink-0"
+                        className="rounded-xl font-semibold text-xs h-9 px-3 cursor-pointer shrink-0"
                         title="Technical Remarks & Notes"
                       >
-                        <MessageSquare className="h-3.5 w-3.5 mr-1 text-slate-500" />
+                        <MessageSquare className="h-3.5 w-3.5 mr-1 text-[var(--text-muted)]" />
                         Notes
                       </Button>
 
@@ -864,10 +862,10 @@ export default function TechnicianRepairs() {
                           size="sm"
                           variant="outline"
                           onClick={() => handleOpenTransferModal(repair)}
-                          className="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:text-amber-800 dark:hover:text-amber-300 font-bold text-xs h-9 px-3 cursor-pointer shrink-0"
+                          className="rounded-xl font-semibold text-xs h-9 px-3 cursor-pointer shrink-0"
                           title="Handoff to Another Specialist"
                         >
-                          <ArrowRightLeft className="h-3.5 w-3.5 mr-1 text-amber-600" />
+                          <ArrowRightLeft className="h-3.5 w-3.5 mr-1 text-[var(--status-warning)]" />
                           Transfer
                         </Button>
                       )}
@@ -876,7 +874,7 @@ export default function TechnicianRepairs() {
                         size="sm"
                         variant="ghost"
                         onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                        className="rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 h-9 px-2.5 cursor-pointer shrink-0"
+                        className="rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] h-9 px-2.5 cursor-pointer shrink-0"
                         title="View Full Ticket Details"
                       >
                         <Eye className="h-4 w-4" />
@@ -900,10 +898,10 @@ export default function TechnicianRepairs() {
         </div>
       ) : (
         /* Compact Table View */
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm min-w-0">
+        <div className="mts-surface-card rounded-2xl border overflow-hidden shadow-xs min-w-0">
           <div className="mts-table-scroll">
-            <table className={cn("w-full text-left text-xs text-slate-700 dark:text-slate-300", isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[900px] xl:min-w-0")}>
-              <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+            <table className={cn("w-full text-left text-xs text-[var(--text-secondary)]", isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[900px] xl:min-w-0")}>
+              <thead className="mts-table-header-row text-[11px] font-bold uppercase tracking-wider border-b">
                 <tr>
                   <th className="py-3 px-4">Repair #</th>
                   <th className="py-3 px-4">Category</th>
@@ -916,53 +914,54 @@ export default function TechnicianRepairs() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+              <tbody className="divide-y divide-[var(--border-subtle)]">
                 {paginatedRepairs.map((repair) => {
                   const priorityMeta = getPriorityMeta(repair);
                   const statusInfo = STATUS_STYLES[repair.status] || {
                     label: repair.status?.replace(/_/g, ' ') || 'Assigned',
-                    badge: 'bg-slate-100 text-slate-800 border-slate-300',
+                    badge: 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border-default)]',
                   };
                   const category = detectDeviceCategory(repair);
 
                   return (
-                    <tr key={repair.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                    <tr key={repair.id} className="mts-table-body-row transition-colors">
+                      <td className="py-3.5 px-4 font-mono font-bold text-[var(--text-primary)] whitespace-nowrap">
                         #{repair.repairNumber}
                       </td>
-                      <td className="py-3.5 px-4 font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                        <Badge variant="outline" className="text-[10px] font-bold px-2 py-0.5 rounded-md border-slate-200 dark:border-slate-700 bg-white/60 dark:bg-slate-800/60">
+                      <td className="py-3.5 px-4 font-bold whitespace-nowrap">
+                        <Badge variant="outline" className="text-[10px] font-semibold px-2 py-0.5 rounded-md border-[var(--border-default)] bg-[var(--surface-secondary)]">
                           {category}
                         </Badge>
                       </td>
-                      <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200 max-w-[180px] truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
+                      <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)] max-w-[180px] truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
                         {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300 max-w-[160px] truncate" title={repair.customerName || 'Walk-in'}>
+                      <td className="py-3.5 px-4 text-[var(--text-secondary)] max-w-[160px] truncate" title={repair.customerName || 'Walk-in'}>
                         {repair.customerName || 'Walk-in'}
                       </td>
-                      <td className="py-3.5 px-4 max-w-xs truncate text-slate-600 dark:text-slate-400" title={repair.problemDescription}>
+                      <td className="py-3.5 px-4 max-w-xs truncate text-[var(--text-muted)]" title={repair.problemDescription}>
                         {repair.problemDescription || 'Inspection'}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <Badge className={cn("text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap inline-flex items-center", priorityMeta.badgeClass)}>
+                        <Badge className={cn("text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap inline-flex items-center", priorityMeta.badgeClass)}>
                           {priorityMeta.label}
                         </Badge>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <Badge className={cn("text-[10px] font-bold px-3 py-1 rounded-full border whitespace-nowrap inline-flex items-center shrink-0 shadow-2xs", statusInfo.badge)}>
+                        <Badge className={cn("text-[10px] font-bold px-2.5 py-0.5 rounded-md border whitespace-nowrap inline-flex items-center shrink-0", statusInfo.badge)}>
                           {statusInfo.label}
                         </Badge>
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono text-[var(--text-muted)] whitespace-nowrap tabular-nums">
                         {repair.expectedCompletionDate ? format(new Date(repair.expectedCompletionDate), 'dd MMM yyyy') : '—'}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
                             size="sm"
+                            variant="accent"
                             onClick={() => handleOpenUpdateModal(repair)}
-                            className="h-8 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs"
+                            className="h-8 px-2.5 rounded-lg font-semibold text-xs"
                           >
                             Update
                           </Button>
@@ -970,7 +969,7 @@ export default function TechnicianRepairs() {
                             size="sm"
                             variant="outline"
                             onClick={() => handleOpenNotesModal(repair)}
-                            className="h-8 px-2 rounded-lg border-slate-200 dark:border-slate-700"
+                            className="h-8 px-2 rounded-lg"
                           >
                             <MessageSquare className="h-3.5 w-3.5" />
                           </Button>
@@ -991,7 +990,7 @@ export default function TechnicianRepairs() {
             </table>
           </div>
 
-          <div className="p-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="p-4 border-t border-[var(--border-subtle)]">
             <Pagination
               currentPage={safeCurrentPage}
               totalItems={totalFilteredCount}
@@ -1006,29 +1005,29 @@ export default function TechnicianRepairs() {
 
       {/* Modal A: Update Status */}
       <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
-        <DialogContent className="max-w-md w-full rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-md w-full rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white">
+            <DialogTitle className="text-xl font-bold text-[var(--text-primary)]">
               Update Repair #{selectedRepair?.repairNumber}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--text-muted)]">
               Log technical progress, spare parts used, target due date, and updated status.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Repair Status</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Repair Status</Label>
               <Select value={updateForm.status} onValueChange={(val) => setUpdateForm(prev => ({ ...prev, status: val }))}>
-                <SelectTrigger className="h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
+                <SelectTrigger className="mts-input-surface h-11 rounded-xl text-xs font-semibold">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+                <SelectContent className="mts-modal-surface rounded-xl">
                   {TECHNICIAN_ALLOWED_STATUSES.map(s => (
-                    <SelectItem key={s.value} value={s.value} className="text-xs font-bold py-2">
+                    <SelectItem key={s.value} value={s.value} className="text-xs font-semibold py-2">
                       <div className="flex flex-col">
                         <span>{s.label}</span>
-                        <span className="text-[10px] text-slate-400 font-normal">{s.desc}</span>
+                        <span className="text-[10px] text-[var(--text-muted)] font-normal">{s.desc}</span>
                       </div>
                     </SelectItem>
                   ))}
@@ -1037,32 +1036,32 @@ export default function TechnicianRepairs() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Target Delivery Date</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Target Delivery Date</Label>
               <Input
                 type="date"
                 value={updateForm.expectedCompletionDate}
                 onChange={e => setUpdateForm(prev => ({ ...prev, expectedCompletionDate: e.target.value }))}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                className="mts-input-surface h-10 rounded-xl text-xs"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Replacement Parts Used</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Replacement Parts Used</Label>
               <Input
                 placeholder="e.g., iPhone 13 Pro OLED, 0.02mm jumper wire, BGA solder"
                 value={updateForm.partsUsed}
                 onChange={e => setUpdateForm(prev => ({ ...prev, partsUsed: e.target.value }))}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                className="mts-input-surface h-10 rounded-xl text-xs"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Technician Remarks</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Technician Remarks</Label>
               <Textarea
                 placeholder="Multimeter diode readings, fault diagnosis, replacement outcome..."
                 value={updateForm.remarks}
                 onChange={e => setUpdateForm(prev => ({ ...prev, remarks: e.target.value }))}
-                className="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs min-h-[80px]"
+                className="mts-input-surface rounded-xl text-xs min-h-[80px]"
               />
             </div>
           </div>
@@ -1072,15 +1071,16 @@ export default function TechnicianRepairs() {
               type="button"
               variant="outline"
               onClick={() => setIsUpdateModalOpen(false)}
-              className="rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold h-10"
+              className="rounded-xl text-xs font-semibold h-10"
             >
               Cancel
             </Button>
             <Button
               type="button"
+              variant="accent"
               disabled={submittingUpdate}
               onClick={submitStatusUpdate}
-              className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold h-10"
+              className="rounded-xl text-xs font-semibold h-10"
             >
               {submittingUpdate ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save Progress'}
             </Button>
@@ -1090,35 +1090,35 @@ export default function TechnicianRepairs() {
 
       {/* Modal B: Technical Remarks & Notes */}
       <Dialog open={isNotesModalOpen} onOpenChange={setIsNotesModalOpen}>
-        <DialogContent className="max-w-lg w-full max-h-[85vh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-lg w-full max-h-[85vh] overflow-y-auto rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white">
+            <DialogTitle className="text-xl font-bold text-[var(--text-primary)]">
               Technical Remarks — Repair #{selectedRepair?.repairNumber}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--text-muted)]">
               Internal technician communication log and bench remarks.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
-            <div className="max-h-60 overflow-y-auto space-y-2 pr-1 divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="max-h-60 overflow-y-auto space-y-2 pr-1 divide-y divide-[var(--border-subtle)]">
               {loadingNotes ? (
-                <div className="py-6 text-center text-slate-400 text-xs">
-                  <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-indigo-600" />
+                <div className="py-6 text-center text-[var(--text-muted)] text-xs">
+                  <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-[var(--accent-primary)]" />
                   Loading remarks...
                 </div>
               ) : repairNotes.length === 0 ? (
-                <div className="py-6 text-center text-slate-400 text-xs">
+                <div className="py-6 text-center text-[var(--text-muted)] text-xs">
                   No internal notes recorded for this repair yet.
                 </div>
               ) : (
                 repairNotes.map((note, idx) => (
                   <div key={note.id || idx} className="pt-2 first:pt-0">
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
-                      <strong className="text-slate-800 dark:text-slate-200">{note.authorName || 'Technician'}</strong>
+                    <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-1">
+                      <strong className="text-[var(--text-primary)]">{note.authorName || 'Technician'}</strong>
                       <span>{note.createdAt ? formatTimeAgo(note.createdAt) : ''}</span>
                     </div>
-                    <p className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700/60">
+                    <p className="text-xs text-[var(--text-secondary)] bg-[var(--surface-secondary)] p-2.5 rounded-xl border border-[var(--border-default)]">
                       {note.note || note.content}
                     </p>
                   </div>
@@ -1126,13 +1126,13 @@ export default function TechnicianRepairs() {
               )}
             </div>
 
-            <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Add Technical Note</Label>
+            <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Add Technical Note</Label>
               <Textarea
                 placeholder="Log internal bench progress, parts requirements, or diagnostic test values..."
                 value={newNoteContent}
                 onChange={e => setNewNoteContent(e.target.value)}
-                className="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs min-h-[70px]"
+                className="mts-input-surface rounded-xl text-xs min-h-[70px]"
               />
             </div>
           </div>
@@ -1142,15 +1142,16 @@ export default function TechnicianRepairs() {
               type="button"
               variant="outline"
               onClick={() => setIsNotesModalOpen(false)}
-              className="rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold h-9"
+              className="rounded-xl text-xs font-semibold h-9"
             >
               Close
             </Button>
             <Button
               type="button"
+              variant="accent"
               disabled={submittingNote || !newNoteContent.trim()}
               onClick={submitNote}
-              className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold h-9"
+              className="rounded-xl text-xs font-semibold h-9"
             >
               {submittingNote ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Log Note'}
             </Button>
@@ -1160,33 +1161,33 @@ export default function TechnicianRepairs() {
 
       {/* Modal C: Transfer to Specialist */}
       <Dialog open={isTransferModalOpen} onOpenChange={setIsTransferModalOpen}>
-        <DialogContent className="max-w-md w-full rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-md w-full rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <ArrowRightLeft className="h-5 w-5 text-amber-500" />
+            <DialogTitle className="text-xl font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <ArrowRightLeft className="h-5 w-5 text-[var(--status-warning)]" />
               <span>Transfer Repair #{selectedRepair?.repairNumber}</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--text-muted)]">
               Reassign this repair ticket to a colleague for specialized micro-soldering, board rework, or scheduling assistance.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Target Specialist</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Target Specialist</Label>
               <Select
                 value={transferForm.targetTechnicianId}
                 onValueChange={(val) => setTransferForm(prev => ({ ...prev, targetTechnicianId: val }))}
               >
-                <SelectTrigger className="h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
+                <SelectTrigger className="mts-input-surface h-11 rounded-xl text-xs font-semibold">
                   <SelectValue placeholder="Select Colleague" />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+                <SelectContent className="mts-modal-surface rounded-xl">
                   {technicians.map(t => (
-                    <SelectItem key={t.id} value={t.id} className="text-xs font-bold py-2">
+                    <SelectItem key={t.id} value={t.id} className="text-xs font-semibold py-2">
                       <div className="flex flex-col">
                         <span>{t.name}</span>
-                        <span className="text-[10px] text-slate-400">{t.role?.replace(/_/g, ' ')} • {t.email}</span>
+                        <span className="text-[10px] text-[var(--text-muted)]">{t.role?.replace(/_/g, ' ')} • {t.email}</span>
                       </div>
                     </SelectItem>
                   ))}
@@ -1195,12 +1196,12 @@ export default function TechnicianRepairs() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Reason for Transfer</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Reason for Transfer</Label>
               <Textarea
                 placeholder="Explain reason (e.g. Requires NAND reballing / microscope rework, urgent queue rebalancing)..."
                 value={transferForm.reason}
                 onChange={e => setTransferForm(prev => ({ ...prev, reason: e.target.value }))}
-                className="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs min-h-[90px]"
+                className="mts-input-surface rounded-xl text-xs min-h-[90px]"
               />
             </div>
           </div>
@@ -1210,15 +1211,16 @@ export default function TechnicianRepairs() {
               type="button"
               variant="outline"
               onClick={() => setIsTransferModalOpen(false)}
-              className="rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold h-10"
+              className="rounded-xl text-xs font-semibold h-10"
             >
               Cancel
             </Button>
             <Button
               type="button"
+              variant="accent"
               disabled={submittingTransfer || !transferForm.targetTechnicianId || !transferForm.reason.trim()}
               onClick={submitTransfer}
-              className="rounded-xl bg-amber-600 hover:bg-amber-700 text-slate-950 font-bold text-xs h-10"
+              className="rounded-xl text-xs font-semibold h-10"
             >
               {submittingTransfer ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send Transfer Request'}
             </Button>

@@ -181,24 +181,24 @@ export function DataTable<T>({
       )}
 
       {/* Main Table Container */}
-      <div className="w-full min-w-0 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
+      <div className="w-full min-w-0 border border-[var(--border-default)] rounded-2xl overflow-hidden bg-[var(--surface-primary)] mts-shell-card">
         <div className="w-full max-w-full min-w-0 overflow-x-auto overscroll-x-contain mts-table-scroll">
           <table className="w-full min-w-[680px] text-left border-collapse text-xs sm:text-sm">
             {/* Table Header */}
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[11px] select-none">
+              <tr className="border-b border-[var(--border-default)] bg-[var(--surface-secondary)] text-[var(--text-muted)] font-bold uppercase tracking-wider text-[11px] select-none">
                 {enableSelection && (
                   <th className="p-3 sm:p-3.5 w-10 text-center">
                     <button
                       type="button"
                       onClick={toggleSelectAll}
-                      className="text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                      className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                       title={isAllSelected ? 'Deselect all visible' : 'Select all visible'}
                     >
                       {isAllSelected ? (
-                        <CheckSquare className="w-4 h-4 text-cyan-500" />
+                        <CheckSquare className="w-4 h-4 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
                       ) : isSomeSelected ? (
-                        <div className="w-4 h-4 rounded bg-cyan-500 flex items-center justify-center text-white text-[10px]">
+                        <div className="w-4 h-4 rounded bg-[var(--accent-primary)] flex items-center justify-center text-white text-[10px]">
                           -
                         </div>
                       ) : (
@@ -216,7 +216,7 @@ export function DataTable<T>({
                       onClick={() => handleSort(col.id, col.sortable)}
                       className={cn(
                         'p-3 sm:p-3.5 font-bold',
-                        col.sortable && 'cursor-pointer hover:text-slate-900 dark:hover:text-white transition-colors',
+                        col.sortable && 'cursor-pointer hover:text-[var(--text-primary)] transition-colors',
                         col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left',
                         col.hideOnMobile && 'hidden md:table-cell',
                         col.className
@@ -231,12 +231,12 @@ export function DataTable<T>({
                       >
                         <span>{col.header}</span>
                         {col.sortable && (
-                          <span className="text-slate-400">
+                          <span className="text-[var(--text-muted)]">
                             {isSorted ? (
                               sortDirection === 'asc' ? (
-                                <ChevronUp className="w-3.5 h-3.5 text-cyan-500" />
+                                <ChevronUp className="w-3.5 h-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
                               ) : (
-                                <ChevronDown className="w-3.5 h-3.5 text-cyan-500" />
+                                <ChevronDown className="w-3.5 h-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
                               )
                             ) : (
                               <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
@@ -251,7 +251,7 @@ export function DataTable<T>({
             </thead>
 
             {/* Table Body */}
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <tbody className="divide-y divide-[var(--border-subtle)]">
               {data.map((row, index) => {
                 const id = keyExtractor(row);
                 const isSelected = selectedIds.includes(id);
@@ -260,8 +260,8 @@ export function DataTable<T>({
                   <tr
                     key={id}
                     className={cn(
-                      'transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40 group',
-                      isSelected && 'bg-cyan-50/40 dark:bg-cyan-950/20'
+                      'transition-colors hover:bg-[var(--surface-hover)] group',
+                      isSelected && 'bg-[var(--accent-subtle)]'
                     )}
                   >
                     {enableSelection && (
@@ -269,10 +269,10 @@ export function DataTable<T>({
                         <button
                           type="button"
                           onClick={() => toggleSelectRow(id)}
-                          className="text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                          className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                         >
                           {isSelected ? (
-                            <CheckSquare className="w-4 h-4 text-cyan-500" />
+                            <CheckSquare className="w-4 h-4 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
                           ) : (
                             <Square className="w-4 h-4" />
                           )}
@@ -310,21 +310,21 @@ export function DataTable<T>({
 
         {/* Pagination Footer */}
         {totalPages > 1 && onPageChange && (
-          <div className="p-3 sm:p-4 bg-slate-50 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <div className="p-3 sm:p-4 bg-[var(--surface-secondary)] border-t border-[var(--border-default)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
             <div>
               Showing{' '}
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+              <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
                 {(currentPage - 1) * pageSize + 1}
               </span>{' '}
               to{' '}
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+              <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
                 {Math.min(currentPage * pageSize, totalRecords || data.length)}
               </span>
               {totalRecords && (
                 <>
                   {' '}
                   of{' '}
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                  <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
                     {totalRecords}
                   </span>{' '}
                   records
@@ -338,13 +338,13 @@ export function DataTable<T>({
                 size="sm"
                 onClick={() => onPageChange(currentPage - 1)}
                 disabled={currentPage <= 1}
-                className="h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
+                className="h-8 px-2.5 rounded-xl text-xs font-bold cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5 mr-1" />
                 Previous
               </Button>
 
-              <div className="px-2 font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+              <div className="px-2 font-mono font-bold text-[var(--text-primary)] tabular-nums">
                 Page {currentPage} of {totalPages}
               </div>
 
@@ -353,7 +353,7 @@ export function DataTable<T>({
                 size="sm"
                 onClick={() => onPageChange(currentPage + 1)}
                 disabled={currentPage >= totalPages}
-                className="h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
+                className="h-8 px-2.5 rounded-xl text-xs font-bold cursor-pointer"
               >
                 Next
                 <ChevronRight className="w-3.5 h-3.5 ml-1" />

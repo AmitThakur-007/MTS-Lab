@@ -77,7 +77,7 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
           <Card 
             key={card.id} 
             id={card.id} 
-            className={`shadow-xs border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 transition-all duration-200 hover:shadow-md min-w-0 ${card.borderAccent}`}
+            className={`mts-surface-card shadow-xs border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 transition-all duration-200 hover:shadow-md min-w-0 ${card.borderAccent}`}
           >
             <CardContent className="p-4 min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">

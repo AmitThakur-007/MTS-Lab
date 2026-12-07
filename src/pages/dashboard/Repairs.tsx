@@ -1037,7 +1037,7 @@ export default function Repairs() {
           <Button
             variant="outline"
             onClick={() => setIsPrintReportOpen(true)}
-            className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold gap-2 shadow-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer shrink-0"
+            className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold gap-2 shadow-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer shrink-0"
           >
             <Printer className="h-4 w-4 shrink-0" /> Print Report
           </Button>
@@ -1049,7 +1049,7 @@ export default function Repairs() {
                 size="sm"
                 onClick={handleDownloadTemplate}
                 disabled={downloadingTemplate}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 gap-2 shadow-sm text-xs cursor-pointer shrink-0"
+                className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 gap-2 shadow-sm text-xs cursor-pointer shrink-0"
                 title="Download blank standard Excel template for repairs"
               >
                 {downloadingTemplate ? <Loader2 className="h-4 w-4 animate-spin shrink-0" /> : <FileDown className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0" />}
@@ -1064,7 +1064,7 @@ export default function Repairs() {
                   setPreviewData(null);
                   setIsImportModalOpen(true);
                 }}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 gap-2 shadow-sm text-xs cursor-pointer shrink-0"
+                className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 gap-2 shadow-sm text-xs cursor-pointer shrink-0"
               >
                 <Upload className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
                 Import Excel
@@ -1085,7 +1085,7 @@ export default function Repairs() {
 
           {canCreate && (
             <Link to="/dashboard/repairs/new" className="shrink-0">
-              <Button className="h-10 rounded-xl bg-slate-900 hover:bg-black text-white dark:bg-indigo-600 dark:hover:bg-indigo-500 font-semibold shadow-md gap-2 px-4 cursor-pointer shrink-0">
+              <Button className="mts-btn-primary h-10 rounded-xl bg-slate-900 hover:bg-black text-white dark:bg-indigo-600 dark:hover:bg-indigo-500 font-semibold shadow-md gap-2 px-4 cursor-pointer shrink-0">
                 <Plus className="h-4 w-4 shrink-0" /> Register Repair
               </Button>
             </Link>
@@ -1116,7 +1116,7 @@ export default function Repairs() {
         {/* Total Repairs */}
         <Card
           onClick={() => setActiveStatusTab('ALL')}
-          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md ${activeStatusTab === 'ALL' ? 'border-slate-900 bg-slate-900 text-white dark:border-indigo-500 dark:bg-indigo-600' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md ${activeStatusTab === 'ALL' ? 'border-slate-900 bg-slate-900 text-white dark:border-indigo-500 dark:bg-indigo-600' : 'mts-surface-card border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
             }`}
         >
           <div className="flex items-center justify-between">
@@ -1142,7 +1142,7 @@ export default function Repairs() {
         {/* Pending */}
         <Card
           onClick={() => setActiveStatusTab('PENDING')}
-          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md ${activeStatusTab === 'PENDING' ? 'border-amber-500 bg-amber-500 text-white' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md ${activeStatusTab === 'PENDING' ? 'border-amber-500 bg-amber-500 text-white' : 'mts-surface-card border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
             }`}
         >
           <div className="flex items-center justify-between">
@@ -1160,7 +1160,7 @@ export default function Repairs() {
         {/* Received */}
         <Card
           onClick={() => setActiveStatusTab('RECEIVED')}
-          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md ${activeStatusTab === 'RECEIVED' ? 'border-sky-600 bg-sky-600 text-white' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md ${activeStatusTab === 'RECEIVED' ? 'border-sky-600 bg-sky-600 text-white' : 'mts-surface-card border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
             }`}
         >
           <div className="flex items-center justify-between">
@@ -1178,7 +1178,7 @@ export default function Repairs() {
         {/* In Progress */}
         <Card
           onClick={() => setActiveStatusTab('IN_PROGRESS')}
-          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md ${activeStatusTab === 'IN_PROGRESS' ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md ${activeStatusTab === 'IN_PROGRESS' ? 'border-indigo-600 bg-indigo-600 text-white' : 'mts-surface-card border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
             }`}
         >
           <div className="flex items-center justify-between">
@@ -1196,7 +1196,7 @@ export default function Repairs() {
         {/* Repaired */}
         <Card
           onClick={() => setActiveStatusTab('REPAIRED')}
-          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md col-span-1 min-[380px]:col-span-2 sm:col-span-1 ${activeStatusTab === 'REPAIRED' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+          className={`cursor-pointer transition-all duration-200 border rounded-2xl p-4 shadow-sm hover:shadow-md col-span-1 min-[380px]:col-span-2 sm:col-span-1 ${activeStatusTab === 'REPAIRED' ? 'border-emerald-600 bg-emerald-600 text-white' : 'mts-surface-card border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
             }`}
         >
           <div className="flex items-center justify-between">
@@ -1213,7 +1213,7 @@ export default function Repairs() {
       </div>
 
       {/* 2. Filter Toolbar: Date Filter & Status Views */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div className="mts-surface-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
         {/* Status Tabs Navigation */}
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
           {[
@@ -1233,12 +1233,12 @@ export default function Repairs() {
                 type="button"
                 onClick={() => setActiveStatusTab(tab.key as StatusTabKey)}
                 className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${isActive
-                  ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
+                  ? 'mts-btn-primary bg-slate-900 dark:bg-indigo-600 text-white shadow-sm'
+                  : 'mts-surface-secondary bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
                   }`}
               >
                 <span>{tab.label}</span>
-                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono ${isActive ? 'bg-slate-800 dark:bg-indigo-700 text-slate-200' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono ${isActive ? 'bg-black/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                   }`}>
                   {tab.count}
                 </span>
@@ -1257,7 +1257,7 @@ export default function Repairs() {
                 placeholder="Search repair #, customer, phone, model, tech..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-10 pl-9 pr-8 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-sm text-slate-900 dark:text-white"
+                className="mts-input-surface h-10 pl-9 pr-8 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-sm text-slate-900 dark:text-white"
               />
               {search && (
                 <button
@@ -1274,10 +1274,10 @@ export default function Repairs() {
             {/* Sort, Brand & Technician Filter Dropdowns */}
             <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 min-w-0">
               <Select value={selectedBrandFilter} onValueChange={setSelectedBrandFilter}>
-                <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 w-full sm:w-36 min-w-0">
+                <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 w-full sm:w-36 min-w-0">
                   <SelectValue placeholder="All Brands" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl dark:bg-slate-900 dark:border-slate-800 max-h-72">
+                <SelectContent className="mts-modal-surface rounded-xl dark:bg-slate-900 dark:border-slate-800 max-h-72">
                   <SelectItem value="ALL">All Brands</SelectItem>
                   {DEVICE_BRANDS.map((brand) => (
                     <SelectItem key={brand.value} value={brand.value}>{brand.label}</SelectItem>
@@ -1286,10 +1286,10 @@ export default function Repairs() {
               </Select>
 
               <Select value={selectedTechnicianFilter} onValueChange={setSelectedTechnicianFilter}>
-                <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 w-full sm:w-40 min-w-0">
+                <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 w-full sm:w-40 min-w-0">
                   <SelectValue placeholder="Technician" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl dark:bg-slate-900 dark:border-slate-800">
+                <SelectContent className="mts-modal-surface rounded-xl dark:bg-slate-900 dark:border-slate-800">
                   <SelectItem value="ALL">All Technicians</SelectItem>
                   <SelectItem value="UNASSIGNED">Unassigned</SelectItem>
                   {technicians.map((t: any) => (
@@ -1299,10 +1299,10 @@ export default function Repairs() {
               </Select>
 
               <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-                <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 w-full sm:w-36 min-w-0">
+                <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 w-full sm:w-36 min-w-0">
                   <SelectValue placeholder="Sort" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl dark:bg-slate-900 dark:border-slate-800">
+                <SelectContent className="mts-modal-surface rounded-xl dark:bg-slate-900 dark:border-slate-800">
                   <SelectItem value="newest">Newest First</SelectItem>
                   <SelectItem value="oldest">Oldest First</SelectItem>
                   <SelectItem value="updated">Recently Updated</SelectItem>
@@ -1318,7 +1318,7 @@ export default function Repairs() {
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <div className="flex items-center gap-1 mr-1 shrink-0">
               <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Date:</span>
-              <span className="text-[10px] font-medium text-slate-400 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded" title="All filters calibrated to Nepal Standard Time (UTC+5:45)">NPT</span>
+              <span className="mts-surface-secondary text-[10px] font-medium text-slate-400 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded" title="All filters calibrated to Nepal Standard Time (UTC+5:45)">NPT</span>
             </div>
             {[
               { key: 'ALL', label: 'All' },
@@ -1335,8 +1335,8 @@ export default function Repairs() {
                   type="button"
                   onClick={() => setDateFilterPreset(preset.key as DateFilterPreset)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0 ${isSelected
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
+                    ? 'mts-btn-primary bg-indigo-600 text-white shadow-xs'
+                    : 'mts-surface-secondary bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
                     }`}
                 >
                   {preset.label}
@@ -1356,7 +1356,7 @@ export default function Repairs() {
                   type="date"
                   value={customStartDate}
                   onChange={(e) => setCustomStartDate(e.target.value)}
-                  className="h-9 w-40 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                  className="mts-input-surface h-9 w-40 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
                 />
               </div>
               <div className="flex items-center gap-2">
@@ -1365,7 +1365,7 @@ export default function Repairs() {
                   type="date"
                   value={customEndDate}
                   onChange={(e) => setCustomEndDate(e.target.value)}
-                  className="h-9 w-40 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                  className="mts-input-surface h-9 w-40 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
                 />
               </div>
               {(customStartDate || customEndDate) && (
@@ -1395,8 +1395,8 @@ export default function Repairs() {
 
       {/* 3. Professional Repair Table & Responsive Cards */}
       {finalFilteredRepairs.length === 0 ? (
-        <div className="text-center py-24 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
-          <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <div className="mts-surface-card text-center py-24 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
+          <div className="mts-surface-secondary w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <Smartphone className="h-8 w-8 text-slate-400 dark:text-slate-500" />
           </div>
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
@@ -1423,14 +1423,14 @@ export default function Repairs() {
                   setCustomStartDate('');
                   setCustomEndDate('');
                 }}
-                className="rounded-xl border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer"
+                className="mts-btn-secondary rounded-xl border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer"
               >
                 Show All Repairs
               </Button>
             )}
             {canCreate && (
               <Link to="/dashboard/repairs/new">
-                <Button size="sm" className="rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-semibold cursor-pointer">
+                <Button size="sm" className="mts-btn-primary rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-semibold cursor-pointer">
                   <Plus className="h-4 w-4 mr-1" /> Register New Repair
                 </Button>
               </Link>
@@ -1493,14 +1493,14 @@ export default function Repairs() {
 
           {/* Desktop (Zero Horizontal Page Scroll) & Tablet Table View */}
           <TooltipProvider>
-            <div className="hidden md:block min-w-0 w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="mts-surface-card hidden md:block min-w-0 w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
               <div className="mts-table-scroll">
                 <table
                   className={`w-full lg:table-fixed text-left text-xs xl:text-sm text-slate-700 dark:text-slate-200 border-collapse ${
                     isCollapsed ? 'min-w-[820px] lg:min-w-0' : 'min-w-[860px] xl:min-w-0'
                   }`}
                 >
-                  <thead className="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[10px] xl:text-[11px] font-bold uppercase tracking-wider">
+                  <thead className="mts-table-header-row bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[10px] xl:text-[11px] font-bold uppercase tracking-wider">
                     <tr>
                       {canDelete && (
                         <th className="py-3 pl-2.5 pr-1 lg:px-1.5 w-[36px] text-center">
@@ -1530,7 +1530,7 @@ export default function Repairs() {
                       {!isRestrictedBasicTech && (
                         <th className="py-3 px-2 lg:px-2.5 w-[9%]">Payment</th>
                       )}
-                      <th className="py-3 px-2 lg:px-2.5 text-right w-[116px] xl:w-[124px] md:max-lg:sticky md:max-lg:right-0 md:max-lg:z-10 md:max-lg:bg-slate-50/95 dark:md:max-lg:bg-slate-800/95">
+                      <th className="mts-table-header-row py-3 px-2 lg:px-2.5 text-right w-[116px] xl:w-[124px] md:max-lg:sticky md:max-lg:right-0 md:max-lg:z-10 md:max-lg:bg-slate-50/95 dark:md:max-lg:bg-slate-800/95">
                         Actions
                       </th>
                     </tr>
@@ -1573,7 +1573,7 @@ export default function Repairs() {
                       return (
                         <tr
                           key={repair.id}
-                          className={`group hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors ${isSelected ? 'bg-indigo-50/40 dark:bg-indigo-950/40' : ''}`}
+                          className={`mts-table-body-row group hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors ${isSelected ? 'bg-indigo-50/40 dark:bg-indigo-950/40' : ''}`}
                         >
                           {/* Row Selection Checkbox */}
                           {canDelete && (
@@ -1995,7 +1995,7 @@ export default function Repairs() {
               return (
                 <Card
                   key={repair.id}
-                  className={`rounded-2xl border bg-white dark:bg-slate-900 p-3.5 shadow-sm space-y-3 transition-all min-w-0 ${isSelected ? 'border-indigo-400 bg-indigo-50/30 dark:bg-indigo-950/40 ring-1 ring-indigo-400/50' : 'border-slate-200 dark:border-slate-800'
+                  className={`mts-surface-card rounded-2xl border bg-white dark:bg-slate-900 p-3.5 shadow-sm space-y-3 transition-all min-w-0 ${isSelected ? 'border-indigo-400 bg-indigo-50/30 dark:bg-indigo-950/40 ring-1 ring-indigo-400/50' : 'border-slate-200 dark:border-slate-800'
                     }`}
                 >
                   {/* Card Top Bar */}
@@ -2050,7 +2050,7 @@ export default function Repairs() {
                       }>
                         <MoreVertical className="h-4 w-4" />
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="rounded-2xl w-52 shadow-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5">
+                      <DropdownMenuContent align="end" className="mts-modal-surface rounded-2xl w-52 shadow-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5">
                         <DropdownMenuItem onClick={() => handleOpenWorkorderDrawer(repair)} className="h-10 px-3 rounded-xl font-semibold text-xs cursor-pointer gap-2 text-indigo-600 dark:text-indigo-400">
                           <Eye className="h-3.5 w-3.5" /> Quick Workorder Drawer
                         </DropdownMenuItem>
@@ -2234,7 +2234,7 @@ export default function Repairs() {
                       type="button"
                       size="sm"
                       onClick={() => handleOpenWorkorderDrawer(repair)}
-                      className="min-h-[44px] rounded-xl bg-slate-900 hover:bg-black dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white text-xs font-semibold px-4 ml-auto"
+                      className="mts-btn-primary min-h-[44px] rounded-xl bg-slate-900 hover:bg-black dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white text-xs font-semibold px-4 ml-auto"
                     >
                       <Eye className="h-3.5 w-3.5 mr-1.5" />
                       View Workorder
@@ -2265,7 +2265,7 @@ export default function Repairs() {
       {/* MODAL 1: SINGLE DELETE CONFIRMATION (SUPER_ADMIN, ADMIN & RECEPTIONIST)   */}
       {/* ========================================================================= */}
       <Dialog open={!!deleteRepairData} onOpenChange={(open) => !open && setDeleteRepairData(null)}>
-        <DialogContent className="rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 max-w-md">
+        <DialogContent className="mts-modal-surface rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 max-w-md">
           <DialogHeader className="pr-8">
             <div className="w-14 h-14 bg-rose-100 dark:bg-rose-950/60 rounded-2xl flex items-center justify-center mb-4 mx-auto sm:mx-0">
               <Trash2 className="h-7 w-7 text-rose-600 dark:text-rose-400" />
@@ -2279,7 +2279,7 @@ export default function Repairs() {
           </DialogHeader>
 
           {deleteRepairData && (
-            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/80 text-xs space-y-1 my-2">
+            <div className="mts-surface-secondary p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/80 text-xs space-y-1 my-2">
               <div className="flex justify-between">
                 <span className="text-slate-500 dark:text-slate-400 font-medium">Job Number:</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-slate-100">#{deleteRepairData.repairNumber}</span>
@@ -2300,7 +2300,7 @@ export default function Repairs() {
               variant="outline"
               onClick={() => setDeleteRepairData(null)}
               disabled={deleteLoading}
-              className="h-11 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold"
+              className="mts-btn-secondary h-11 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold"
             >
               Cancel
             </Button>
@@ -2324,7 +2324,7 @@ export default function Repairs() {
       {/* MODAL 1B: BULK DELETE CONFIRMATION (SUPER_ADMIN, ADMIN & RECEPTIONIST)    */}
       {/* ========================================================================= */}
       <Dialog open={isBulkDeleteModalOpen} onOpenChange={setIsBulkDeleteModalOpen}>
-        <DialogContent className="rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 max-w-md">
+        <DialogContent className="mts-modal-surface rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 max-w-md">
           <DialogHeader className="pr-8">
             <div className="w-14 h-14 bg-rose-100 dark:bg-rose-950/60 rounded-2xl flex items-center justify-center mb-4 mx-auto sm:mx-0">
               <Trash2 className="h-7 w-7 text-rose-600 dark:text-rose-400" />
@@ -2338,13 +2338,13 @@ export default function Repairs() {
           </DialogHeader>
 
           {selectedRepairsList.length > 0 && (
-            <div className="max-h-44 overflow-y-auto p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-1.5 my-2">
+            <div className="mts-surface-secondary max-h-44 overflow-y-auto p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-1.5 my-2">
               <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
                 Selected Repairs ({selectedRepairsList.length}):
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {selectedRepairsList.map(rep => (
-                  <Badge key={rep.id} variant="secondary" className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-xs py-0.5 px-2 font-bold shadow-2xs">
+                  <Badge key={rep.id} variant="secondary" className="mts-surface-card bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-xs py-0.5 px-2 font-bold shadow-2xs">
                     #{rep.repairNumber} — {formatDeviceName(rep.deviceBrand, rep.deviceModel).fullName}
                   </Badge>
                 ))}
@@ -2358,7 +2358,7 @@ export default function Repairs() {
               variant="outline"
               onClick={() => setIsBulkDeleteModalOpen(false)}
               disabled={bulkDeleteLoading}
-              className="h-11 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold"
+              className="mts-btn-secondary h-11 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold"
             >
               Cancel
             </Button>
@@ -2385,7 +2385,7 @@ export default function Repairs() {
       {/* MODAL 2: UPDATE STATUS MODAL                                              */}
       {/* ========================================================================= */}
       <Dialog open={!!statusModalRepair} onOpenChange={(open) => !open && setStatusModalRepair(null)}>
-        <DialogContent className="rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 max-w-md">
+        <DialogContent className="mts-modal-surface rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 max-w-md">
           <DialogHeader className="pr-8">
             <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-950/60 rounded-2xl flex items-center justify-center mb-3">
               <PackageCheck className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
@@ -2402,10 +2402,10 @@ export default function Repairs() {
             <div className="space-y-2">
               <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Select New Status</Label>
               <Select value={newStatusValue} onValueChange={setNewStatusValue}>
-                <SelectTrigger className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-semibold">
+                <SelectTrigger className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-semibold">
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <SelectContent className="mts-modal-surface rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                   {Object.keys(statusConfig).map((stKey) => (
                     <SelectItem key={stKey} value={stKey} className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">
                       {statusConfig[stKey].label}
@@ -2421,7 +2421,7 @@ export default function Repairs() {
                 placeholder="Reason or technical remarks for this status transition..."
                 value={statusUpdateNote}
                 onChange={(e) => setStatusUpdateNote(e.target.value)}
-                className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs min-h-[80px]"
+                className="mts-input-surface rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs min-h-[80px]"
               />
             </div>
           </div>
@@ -2431,14 +2431,14 @@ export default function Repairs() {
               variant="outline"
               onClick={() => setStatusModalRepair(null)}
               disabled={statusUpdateLoading}
-              className="h-10 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold text-xs"
+              className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold text-xs"
             >
               Cancel
             </Button>
             <Button
               onClick={handleSaveStatusUpdate}
               disabled={statusUpdateLoading}
-              className="h-10 rounded-xl bg-slate-900 hover:bg-black dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-bold text-xs px-5 shadow-sm"
+              className="mts-btn-primary h-10 rounded-xl bg-slate-900 hover:bg-black dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-bold text-xs px-5 shadow-sm"
             >
               {statusUpdateLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save Status'}
             </Button>
@@ -2450,7 +2450,7 @@ export default function Repairs() {
       {/* MODAL 3: ASSIGN / REASSIGN TECHNICIAN                                     */}
       {/* ========================================================================= */}
       <Dialog open={!!assignModalRepair} onOpenChange={(open) => !open && setAssignModalRepair(null)}>
-        <DialogContent className="rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 max-w-md">
+        <DialogContent className="mts-modal-surface rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 max-w-md">
           <DialogHeader className="pr-8">
             <div className="w-12 h-12 bg-amber-50 dark:bg-amber-950/60 rounded-2xl flex items-center justify-center mb-3">
               <User className="h-6 w-6 text-amber-600 dark:text-amber-400" />
@@ -2466,10 +2466,10 @@ export default function Repairs() {
           <div className="space-y-3 my-3">
             <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Choose Specialist</Label>
             <Select value={selectedTechId} onValueChange={setSelectedTechId}>
-              <SelectTrigger className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-medium">
+              <SelectTrigger className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-medium">
                 <SelectValue placeholder="Select technician" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <SelectContent className="mts-modal-surface rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                 <SelectItem value="UNASSIGNED" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">— Unassigned —</SelectItem>
                 {technicians.map((tech: any) => (
                   <SelectItem key={tech.id} value={tech.id} className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">
@@ -2485,14 +2485,14 @@ export default function Repairs() {
               variant="outline"
               onClick={() => setAssignModalRepair(null)}
               disabled={assignLoading}
-              className="h-10 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold text-xs"
+              className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold text-xs"
             >
               Cancel
             </Button>
             <Button
               onClick={handleSaveTechnicianAssignment}
               disabled={assignLoading}
-              className="h-10 rounded-xl bg-slate-900 hover:bg-black dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-bold text-xs px-5 shadow-sm"
+              className="mts-btn-primary h-10 rounded-xl bg-slate-900 hover:bg-black dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-bold text-xs px-5 shadow-sm"
             >
               {assignLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirm Assignment'}
             </Button>
@@ -2532,7 +2532,7 @@ export default function Repairs() {
 
       {/* Excel Import & Preview Modal */}
       <Dialog open={isImportModalOpen} onOpenChange={setIsImportModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[90dvh] overflow-y-auto rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl">
+        <DialogContent className="mts-modal-surface max-w-4xl max-h-[90dvh] overflow-y-auto rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl">
           <DialogHeader className="pr-8">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
@@ -2551,7 +2551,7 @@ export default function Repairs() {
 
           <div className="space-y-5 my-2">
             {/* File Upload Box */}
-            <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/60 dark:bg-slate-800/40 rounded-2xl p-6 text-center transition-all">
+            <div className="mts-surface-secondary border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/60 dark:bg-slate-800/40 rounded-2xl p-6 text-center transition-all">
               <input
                 type="file"
                 id="repair-excel-upload"
@@ -2564,7 +2564,7 @@ export default function Repairs() {
                 htmlFor="repair-excel-upload"
                 className="cursor-pointer flex flex-col items-center justify-center gap-2"
               >
-                <div className="w-12 h-12 rounded-2xl bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-slate-700">
+                <div className="mts-surface-card w-12 h-12 rounded-2xl bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-slate-700">
                   {previewLoading ? (
                     <Loader2 className="h-6 w-6 animate-spin" />
                   ) : (
@@ -2597,7 +2597,7 @@ export default function Repairs() {
               <div className="space-y-4">
                 {/* Stats row */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="bg-slate-100 dark:bg-slate-800/80 rounded-2xl p-3 text-center border border-slate-200/50 dark:border-slate-700">
+                  <div className="mts-surface-secondary bg-slate-100 dark:bg-slate-800/80 rounded-2xl p-3 text-center border border-slate-200/50 dark:border-slate-700">
                     <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Total Rows</div>
                     <div className="text-2xl font-black text-slate-900 dark:text-slate-100">{previewData.totalRows}</div>
                   </div>
@@ -2617,7 +2617,7 @@ export default function Repairs() {
 
                 {/* Items Preview Table */}
                 <div className="border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
-                  <div className="bg-slate-100 dark:bg-slate-800 px-4 py-2.5 font-bold text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between border-b border-slate-200 dark:border-slate-700">
+                  <div className="mts-table-header-row bg-slate-100 dark:bg-slate-800 px-4 py-2.5 font-bold text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between border-b border-slate-200 dark:border-slate-700">
                     <span>Spreadsheet Row Analysis</span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
                       Showing {previewData.items?.length || 0} parsed records
@@ -2629,7 +2629,7 @@ export default function Repairs() {
                       <div
                         key={idx}
                         className={`p-3 transition-colors ${item.status === 'VALID'
-                          ? 'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/60'
+                          ? 'mts-surface-card bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/60'
                           : item.status === 'DUPLICATE'
                             ? 'bg-amber-50/40 dark:bg-amber-950/20 hover:bg-amber-50/70 dark:hover:bg-amber-950/40'
                             : 'bg-rose-50/40 dark:bg-rose-950/20 hover:bg-rose-50/70 dark:hover:bg-rose-950/40'
@@ -2720,7 +2720,7 @@ export default function Repairs() {
                 setPreviewData(null);
               }}
               disabled={confirmingImport}
-              className="rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold text-xs"
+              className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-bold text-xs"
             >
               Cancel
             </Button>
@@ -2729,7 +2729,7 @@ export default function Repairs() {
               type="button"
               onClick={handleExecuteConfirmImport}
               disabled={confirmingImport || !previewData || previewData.validRows === 0}
-              className="rounded-xl bg-slate-900 hover:bg-black dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-bold text-xs px-6 shadow-md gap-2"
+              className="mts-btn-primary rounded-xl bg-slate-900 hover:bg-black dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-bold text-xs px-6 shadow-md gap-2"
             >
               {confirmingImport ? (
                 <>
@@ -2751,7 +2751,7 @@ export default function Repairs() {
       {/* MODAL 6: COURIER RETURN DISPATCH MODAL                                    */}
       {/* ========================================================================= */}
       <Dialog open={!!courierDispatchModalRepair} onOpenChange={(open) => !open && setCourierDispatchModalRepair(null)}>
-        <DialogContent className="rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl p-6 sm:p-8 max-w-lg">
+        <DialogContent className="mts-modal-surface rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl p-6 sm:p-8 max-w-lg">
           <form onSubmit={handleSaveCourierDispatch}>
             <DialogHeader className="pr-8">
               <div className="w-12 h-12 bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 rounded-2xl flex items-center justify-center mb-3">
@@ -2895,7 +2895,7 @@ export default function Repairs() {
                 variant="outline"
                 onClick={() => setCourierDispatchModalRepair(null)}
                 disabled={courierDispatchLoading}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold"
+                className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold"
               >
                 Cancel
               </Button>
@@ -2925,7 +2925,7 @@ export default function Repairs() {
       {/* MODAL 7: RE-PROBLEM / WARRANTY INTAKE MODAL                                 */}
       {/* ========================================================================= */}
       <Dialog open={!!reProblemModalRepair} onOpenChange={(open) => !open && setReProblemModalRepair(null)}>
-        <DialogContent className="rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl p-6 sm:p-8 max-w-md">
+        <DialogContent className="mts-modal-surface rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl p-6 sm:p-8 max-w-md">
           <form onSubmit={handleSaveReProblem}>
             <DialogHeader className="pr-8">
               <div className="w-12 h-12 bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 rounded-2xl flex items-center justify-center mb-3">
@@ -2946,7 +2946,7 @@ export default function Repairs() {
                   placeholder="e.g. Touch stopped working after 4 days"
                   value={reProblemReason}
                   onChange={(e) => setReProblemReason(e.target.value)}
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
                   required
                 />
               </div>
@@ -2958,7 +2958,7 @@ export default function Repairs() {
                   placeholder="Describe the issue reported by the customer for priority engineering review..."
                   value={reProblemDescription}
                   onChange={(e) => setReProblemDescription(e.target.value)}
-                  className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                  className="mts-input-surface rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
                 />
               </div>
 
@@ -3020,7 +3020,7 @@ export default function Repairs() {
       {/* MODAL 8: CANCEL REPAIR CONFIRMATION MODAL                                  */}
       {/* ========================================================================= */}
       <Dialog open={!!cancelModalRepair} onOpenChange={(open) => !open && setCancelModalRepair(null)}>
-        <DialogContent className="rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl p-6 sm:p-8 max-w-lg">
+        <DialogContent className="mts-modal-surface rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl p-6 sm:p-8 max-w-lg">
           <DialogHeader className="pr-8">
             <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-2xl flex items-center justify-center mb-3">
               <Ban className="h-6 w-6 text-rose-600 dark:text-rose-400" />
@@ -3047,10 +3047,10 @@ export default function Repairs() {
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Reason for Cancellation</Label>
               <Select value={cancellationReasonPreset} onValueChange={setCancellationReasonPreset}>
-                <SelectTrigger className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-semibold">
+                <SelectTrigger className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-semibold">
                   <SelectValue placeholder="Select reason" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <SelectContent className="mts-modal-surface rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                   <SelectItem value="Customer cancelled / withdrew repair" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Customer cancelled / withdrew repair</SelectItem>
                   <SelectItem value="Customer did not approve estimate / quote" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Customer did not approve estimate / quote</SelectItem>
                   <SelectItem value="Device collected unrepaired" className="text-slate-800 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-slate-800">Device collected unrepaired</SelectItem>
@@ -3069,7 +3069,7 @@ export default function Repairs() {
                 placeholder="Specific customer feedback, parts context, or cancellation details..."
                 value={cancellationCustomNotes}
                 onChange={(e) => setCancellationCustomNotes(e.target.value)}
-                className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                className="mts-input-surface rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-medium"
               />
             </div>
           </div>
@@ -3080,7 +3080,7 @@ export default function Repairs() {
               variant="outline"
               onClick={() => setCancelModalRepair(null)}
               disabled={cancellationLoading}
-              className="h-10 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold"
+              className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold"
             >
               Cancel Action
             </Button>

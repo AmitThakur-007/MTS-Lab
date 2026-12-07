@@ -26,7 +26,7 @@ export const DamageCard: React.FC<Props> = ({
 
   return (
     <div 
-      className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-4 sm:p-5 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-lg transition-all flex flex-col justify-between min-w-0 overflow-hidden group shadow-2xs space-y-3.5"
+      className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-4 sm:p-5 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-lg transition-all flex flex-col justify-between min-w-0 overflow-hidden group shadow-2xs space-y-3.5"
       id={`damage-card-${record.id}`}
     >
       {/* Top Bar: Record #, Date & Component Badge */}
@@ -64,7 +64,7 @@ export const DamageCard: React.FC<Props> = ({
         </div>
 
         {/* Device & Repair Reference Box */}
-        <div className="p-2.5 bg-slate-50/80 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-700/80 space-y-1.5 min-w-0">
+        <div className="mts-surface-secondary p-2.5 bg-slate-50/80 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-700/80 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-xs min-w-0 gap-2">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0 flex items-center gap-1">
               <Smartphone className="h-3 w-3 text-slate-400 shrink-0" />
@@ -101,7 +101,7 @@ export const DamageCard: React.FC<Props> = ({
         </div>
 
         {/* Incident Summary text */}
-        <p className="text-xs text-slate-600 dark:text-slate-300 font-medium line-clamp-2 leading-relaxed bg-white dark:bg-slate-900 break-words" title={record.damageDescription}>
+        <p className="text-xs text-slate-600 dark:text-slate-300 font-medium line-clamp-2 leading-relaxed break-words" title={record.damageDescription}>
           {record.damageDescription}
         </p>
       </div>

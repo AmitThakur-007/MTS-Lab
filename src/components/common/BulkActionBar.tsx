@@ -47,13 +47,13 @@ export function BulkActionBar({
   return (
     <div
       className={cn(
-        'w-full p-2.5 sm:p-3 bg-slate-900 text-white rounded-2xl shadow-xl flex flex-wrap items-center justify-between gap-3 border border-slate-800 transition-all animate-in fade-in slide-in-from-bottom-2 duration-200 z-30',
+        'w-full p-2.5 sm:p-3 bg-[var(--surface-elevated)] text-[var(--text-primary)] rounded-2xl mts-popover-shadow flex flex-wrap items-center justify-between gap-3 border border-[var(--accent-border)] transition-all animate-in fade-in slide-in-from-bottom-2 duration-200 z-30',
         className
       )}
     >
       {/* Left: Selected count & Select all */}
       <div className="flex items-center gap-2.5 sm:gap-3">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 rounded-xl text-xs font-mono font-bold text-cyan-400">
+        <div className="flex items-center gap-1.5 px-2.5 py-1 bg-[var(--accent-subtle)] border border-[var(--accent-border)] rounded-xl text-xs font-mono font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)]">
           <CheckSquare className="w-3.5 h-3.5" />
           <span>
             {selectedIds.length}
@@ -65,7 +65,7 @@ export function BulkActionBar({
           <button
             onClick={onSelectAll}
             disabled={isProcessing}
-            className="text-xs font-semibold text-slate-300 hover:text-white underline cursor-pointer"
+            className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline cursor-pointer"
           >
             Select all {totalCount}
           </button>
@@ -74,7 +74,7 @@ export function BulkActionBar({
         <button
           onClick={onClearSelection}
           disabled={isProcessing}
-          className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+          className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
           title="Clear Selection"
           aria-label="Clear Selection"
         >
@@ -90,7 +90,7 @@ export function BulkActionBar({
             variant="outline"
             onClick={() => onBulkExport(selectedIds)}
             disabled={isProcessing}
-            className="rounded-xl h-8 px-3 text-xs font-bold border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white cursor-pointer"
+            className="rounded-xl h-8 px-3 text-xs font-bold cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 mr-1.5" />
             Export Selected
@@ -120,7 +120,7 @@ export function BulkActionBar({
             variant="destructive"
             onClick={() => onBulkDelete(selectedIds)}
             disabled={isProcessing}
-            className="rounded-xl h-8 px-3 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+            className="rounded-xl h-8 px-3 text-xs font-bold cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5 mr-1.5" />
             Delete Selected

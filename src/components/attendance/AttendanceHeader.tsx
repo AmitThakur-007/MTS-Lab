@@ -61,7 +61,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
   return (
     <div className="space-y-3 sm:space-y-4 w-full min-w-0">
       {/* Top Banner / Breadcrumb & Title */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs w-full min-w-0">
+      <div className="mts-surface-card flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs w-full min-w-0">
         <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
@@ -171,7 +171,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
                   'h-9 px-3 text-xs font-bold rounded-xl gap-1.5 shadow-2xs transition-all shrink-0 cursor-pointer',
                   isManager && !isWithinWindow
                     ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                    : 'mts-btn-primary bg-indigo-600 hover:bg-indigo-700 text-white'
                 )}
                 title={
                   isManager && !isWithinWindow
@@ -189,7 +189,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={onExport}
-                className="h-9 px-3 text-xs font-bold rounded-xl gap-1.5 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs shrink-0 cursor-pointer"
+                className="mts-btn-secondary h-9 px-3 text-xs font-bold rounded-xl gap-1.5 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs shrink-0 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                 <span className="hidden sm:inline">Export CSV</span>
@@ -202,7 +202,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
                 size="sm"
                 onClick={onRefresh}
                 disabled={isLoading}
-                className="h-9 w-9 p-0 text-slate-700 dark:text-slate-200 rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+                className="mts-btn-secondary h-9 w-9 p-0 text-slate-700 dark:text-slate-200 rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
                 title="Refresh Attendance Data"
               >
                 <RefreshCw className={cn('w-4 h-4', isLoading && 'animate-spin text-indigo-600')} />
@@ -216,7 +216,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
               size="sm"
               onClick={onRefresh}
               disabled={isLoading}
-              className="h-9 w-9 p-0 text-slate-700 dark:text-slate-200 rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+              className="mts-btn-secondary h-9 w-9 p-0 text-slate-700 dark:text-slate-200 rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
               title="Refresh Attendance Data"
             >
               <RefreshCw className={cn('w-4 h-4', isLoading && 'animate-spin text-indigo-600')} />
@@ -227,7 +227,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
 
       {/* Date Filter Bar for Management */}
       {isManagement && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 bg-slate-50/80 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200/60 dark:border-slate-700/80 w-full min-w-0">
+        <div className="mts-surface-secondary flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 bg-slate-50/80 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200/60 dark:border-slate-700/80 w-full min-w-0">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <div className="flex items-center gap-1.5 shrink-0">
               <Calendar className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
@@ -237,7 +237,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
               type="date"
               value={selectedDate}
               onChange={(e) => onDateChange(e.target.value)}
-              className="h-8 text-xs font-bold bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg w-36 px-2 shrink-0"
+              className="mts-input-surface h-8 text-xs font-bold bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg w-36 px-2 shrink-0"
             />
             {!isToday && (
               <Button

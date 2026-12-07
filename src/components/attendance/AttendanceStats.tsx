@@ -43,7 +43,7 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 w-full min-w-0">
       {/* 1. Total Staff */}
-      <Card className="border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs rounded-xl overflow-hidden min-w-0">
+      <Card className="mts-surface-card border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs rounded-xl overflow-hidden min-w-0">
         <CardContent className="p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:gap-3">
           <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-800 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
             <Users className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
@@ -111,7 +111,7 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
       </Card>
 
       {/* 5. Not Marked / Pending */}
-      <Card className="border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900 shadow-2xs rounded-xl overflow-hidden min-w-0">
+      <Card className="mts-surface-secondary border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900 shadow-2xs rounded-xl overflow-hidden min-w-0">
         <CardContent className="p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:gap-3">
           <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-300 shrink-0">
             <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />

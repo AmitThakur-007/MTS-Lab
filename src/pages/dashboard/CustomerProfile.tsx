@@ -406,7 +406,7 @@ export default function CustomerProfile() {
           variant="outline"
           size="icon"
           onClick={() => navigate('/dashboard/customers')}
-          className="rounded-full h-10 w-10 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+          className="mts-btn-secondary rounded-full h-10 w-10 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
           aria-label="Back to customers"
         >
           <ChevronLeft className="h-4 w-4 shrink-0" />
@@ -422,7 +422,7 @@ export default function CustomerProfile() {
               variant="outline"
               size="sm"
               onClick={() => setIsArchiveOpen(true)}
-              className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+              className="mts-btn-secondary h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
             >
               <Archive className="w-3.5 h-3.5 mr-1.5 shrink-0" />
               <span className="truncate">Archive</span>
@@ -453,7 +453,7 @@ export default function CustomerProfile() {
         {/* LEFT — Customer Profile Card */}
         <div className="space-y-4 min-w-0">
           {/* Profile Card */}
-          <Card className="rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <Card className="mts-surface-card rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             {/* Dark header */}
             <div className="bg-slate-950 text-white p-5 sm:p-7">
               <div className="flex items-start justify-between gap-3">
@@ -544,7 +544,7 @@ export default function CustomerProfile() {
 
               {/* Stats */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 text-center">
+                <div className="mts-surface-secondary p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 text-center">
                   <p className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">{customer.totalRepairs || 0}</p>
                   <p className="text-xs font-bold text-slate-400 uppercase tracking-wide leading-tight mt-0.5">Total Repairs</p>
                 </div>
@@ -563,7 +563,7 @@ export default function CustomerProfile() {
               </div>
 
               {/* Last Visit */}
-              <div className="flex items-center justify-between text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
+              <div className="mts-surface-secondary flex items-center justify-between text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
                 <span className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   Last Visit
@@ -571,7 +571,7 @@ export default function CustomerProfile() {
                 <span className="font-bold text-slate-800 dark:text-slate-200">{lastVisitStr}</span>
               </div>
 
-              <div className="flex items-center justify-between text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
+              <div className="mts-surface-secondary flex items-center justify-between text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
                 <span className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 shrink-0" />
                   Customer Since
@@ -585,7 +585,7 @@ export default function CustomerProfile() {
               {canCreateRepair && (
                 <Button
                   onClick={handleNewRepair}
-                  className="w-full h-11 rounded-2xl bg-slate-950 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-extrabold text-sm shadow-lg shadow-slate-900/15 transition-all cursor-pointer"
+                  className="mts-btn-primary w-full h-11 rounded-2xl bg-slate-950 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-extrabold text-sm shadow-lg shadow-slate-900/15 transition-all cursor-pointer"
                 >
                   <Plus className="w-4 h-4 mr-2 shrink-0" />
                   + New Repair
@@ -595,7 +595,7 @@ export default function CustomerProfile() {
           </Card>
 
           {/* Customer Notification Tracking Card (SMS & WhatsApp) */}
-          <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900">
+          <Card className="mts-surface-card rounded-3xl border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900">
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold">
@@ -612,55 +612,55 @@ export default function CustomerProfile() {
               {/* Separate Status Badges */}
               <div className="grid grid-cols-2 gap-2">
                 {/* SMS Status */}
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
+                <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
                   <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">SMS Status</span>
                   {customer.notificationSummary?.smsStatus === 'SENT' ? (
-                    <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 font-bold text-[10px] py-0.5 px-1.5 gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                    <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                       <span>Sent</span>
                     </Badge>
                   ) : customer.notificationSummary?.smsStatus === 'OPENED' ? (
-                    <Badge variant="outline" className="bg-sky-50 text-sky-800 border-sky-300 font-bold text-[10px] py-0.5 px-1.5 gap-1">
-                      <Clock className="w-3 h-3 text-sky-600" />
+                    <Badge variant="outline" className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1">
+                      <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400" />
                       <span>Awaiting Conf.</span>
                     </Badge>
                   ) : customer.notificationSummary?.smsStatus === 'FAILED' ? (
-                    <Badge variant="outline" className="bg-rose-50 text-rose-800 border-rose-300 font-bold text-[10px] py-0.5 px-1.5">
+                    <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 font-bold text-[10px] py-0.5 px-1.5">
                       <span>Failed</span>
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="bg-slate-100 text-slate-500 font-bold text-[10px] py-0.5 px-1.5">
+                    <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5">
                       <span>Not Sent</span>
                     </Badge>
                   )}
-                  <p className="text-[10px] text-slate-500 font-medium">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
                     Sent count: <strong>{customer.notificationSummary?.smsCount || 0}</strong>
                   </p>
                 </div>
 
                 {/* WhatsApp Status */}
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
+                <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
                   <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">WhatsApp Status</span>
                   {customer.notificationSummary?.whatsappStatus === 'SENT' ? (
-                    <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-300 font-bold text-[10px] py-0.5 px-1.5 gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-teal-600" />
+                    <Badge variant="outline" className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1">
+                      <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400" />
                       <span>Sent</span>
                     </Badge>
                   ) : customer.notificationSummary?.whatsappStatus === 'OPENED' ? (
-                    <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 font-bold text-[10px] py-0.5 px-1.5 gap-1">
-                      <Clock className="w-3 h-3 text-amber-600" />
+                    <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1">
+                      <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                       <span>Awaiting Conf.</span>
                     </Badge>
                   ) : customer.notificationSummary?.whatsappStatus === 'FAILED' ? (
-                    <Badge variant="outline" className="bg-rose-50 text-rose-800 border-rose-300 font-bold text-[10px] py-0.5 px-1.5">
+                    <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 font-bold text-[10px] py-0.5 px-1.5">
                       <span>Failed</span>
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="bg-slate-100 text-slate-500 font-bold text-[10px] py-0.5 px-1.5">
+                    <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5">
                       <span>Not Sent</span>
                     </Badge>
                   )}
-                  <p className="text-[10px] text-slate-500 font-medium">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
                     Sent count: <strong>{customer.notificationSummary?.whatsappCount || 0}</strong>
                   </p>
                 </div>
@@ -668,7 +668,7 @@ export default function CustomerProfile() {
 
               {/* Last Notification Date */}
               {customer.notificationSummary?.lastContactedAt && (
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/40">
+                <div className="mts-surface-secondary text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/40">
                   <span>Last Message Sent:</span>
                   <strong className="text-slate-800 dark:text-slate-200">
                     {format(parseISO(customer.notificationSummary.lastContactedAt), 'dd MMM yyyy, h:mm a')}
@@ -692,7 +692,7 @@ export default function CustomerProfile() {
                       {paginatedNotifHistory.map((item: any) => (
                         <div
                           key={item.id}
-                          className="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs space-y-1"
+                          className="mts-surface-secondary p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs space-y-1"
                         >
                           <div className="flex items-center justify-between gap-1 flex-wrap">
                             <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100 flex items-center gap-1">
@@ -766,7 +766,7 @@ export default function CustomerProfile() {
             {/* Filters */}
             <div className="flex items-center gap-2 flex-wrap">
               <Select value={statusFilter} onValueChange={handleStatusFilterChange}>
-                <SelectTrigger className="h-9 rounded-xl border-slate-200 dark:border-slate-700 w-36 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">
+                <SelectTrigger className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 w-36 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">
                   <Filter className="w-3 h-3 mr-1.5" />
                   <SelectValue />
                 </SelectTrigger>
@@ -779,7 +779,7 @@ export default function CustomerProfile() {
               </Select>
 
               <Select value={dateFilter} onValueChange={handleDateFilterChange}>
-                <SelectTrigger className="h-9 rounded-xl border-slate-200 dark:border-slate-700 w-36 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">
+                <SelectTrigger className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 w-36 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">
                   <Calendar className="w-3 h-3 mr-1.5" />
                   <SelectValue />
                 </SelectTrigger>
@@ -798,7 +798,7 @@ export default function CustomerProfile() {
           {repairsLoading ? (
             <div className="space-y-3">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden animate-pulse">
+                <div key={i} className="mts-surface-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden animate-pulse">
                   <div className="p-4 sm:p-5">
                     <div className="flex items-start gap-3">
                       <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0" />
@@ -820,7 +820,7 @@ export default function CustomerProfile() {
               ))}
             </div>
           ) : repairs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 gap-3 bg-slate-50 dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800">
+            <div className="mts-surface-secondary flex flex-col items-center justify-center py-16 gap-3 bg-slate-50 dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800">
               <Smartphone className="h-10 w-10 text-slate-200 dark:text-slate-700" />
               <p className="text-sm font-bold text-slate-400">No repairs found</p>
               <p className="text-xs text-slate-400">
@@ -843,7 +843,7 @@ export default function CustomerProfile() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: idx * 0.04 }}
                     className={cn(
-                      'bg-white dark:bg-slate-900 rounded-2xl border shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer group',
+                      'mts-surface-card bg-white dark:bg-slate-900 rounded-2xl border shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer group',
                       isActiveStatus(repair.status) ? 'border-amber-200 dark:border-amber-800 hover:border-amber-300 dark:hover:border-amber-700' : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     )}
                     onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
@@ -982,7 +982,7 @@ export default function CustomerProfile() {
               // Layout — flex column so header/footer are fixed, body scrolls
               'flex flex-col',
               // Appearance
-              'bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden',
+              'mts-modal-surface bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden',
               // Animation
               'outline-none duration-150',
               'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
@@ -1025,11 +1025,11 @@ export default function CustomerProfile() {
 
                 {/* Full Name */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-700">Full Name *</Label>
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Full Name *</Label>
                   <Input
                     value={editForm.name || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, name: e.target.value }))}
-                    className="h-10 rounded-xl border-slate-200 text-sm w-full"
+                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm w-full"
                     placeholder="Customer full name"
                     autoComplete="off"
                   />
@@ -1037,11 +1037,11 @@ export default function CustomerProfile() {
 
                 {/* Phone */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">Phone Number *</Label>
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Phone Number *</Label>
                   <Input
                     value={editForm.phone || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, phone: e.target.value }))}
-                    className="h-10 rounded-xl border-slate-200 text-sm font-mono w-full"
+                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm font-mono w-full"
                     placeholder="Primary phone"
                     inputMode="tel"
                   />
@@ -1049,11 +1049,11 @@ export default function CustomerProfile() {
 
                 {/* Alt Phone */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">Alternative Phone</Label>
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Alternative Phone</Label>
                   <Input
                     value={editForm.alternativePhone || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, alternativePhone: e.target.value }))}
-                    className="h-10 rounded-xl border-slate-200 text-sm font-mono w-full"
+                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm font-mono w-full"
                     placeholder="Alternative phone"
                     inputMode="tel"
                   />
@@ -1061,12 +1061,12 @@ export default function CustomerProfile() {
 
                 {/* Email */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-700">Email</Label>
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Email</Label>
                   <Input
                     type="email"
                     value={editForm.email || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, email: e.target.value }))}
-                    className="h-10 rounded-xl border-slate-200 text-sm w-full"
+                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm w-full"
                     placeholder="Email address"
                     autoComplete="off"
                   />
@@ -1074,12 +1074,12 @@ export default function CustomerProfile() {
 
                 {/* District */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">District</Label>
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">District</Label>
                   <Select
                     value={editForm.district || 'Kathmandu'}
                     onValueChange={val => setEditForm((p: any) => ({ ...p, district: val }))}
                   >
-                    <SelectTrigger className="h-10 rounded-xl border-slate-200 text-sm cursor-pointer w-full">
+                    <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm cursor-pointer w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl max-h-52">
@@ -1092,44 +1092,44 @@ export default function CustomerProfile() {
 
                 {/* Municipality */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">Municipality / Ward</Label>
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Municipality / Ward</Label>
                   <Input
                     value={editForm.municipality || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, municipality: e.target.value }))}
-                    className="h-10 rounded-xl border-slate-200 text-sm w-full"
+                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm w-full"
                     placeholder="e.g. Thamel, Ward 26"
                   />
                 </div>
 
                 {/* Street Address */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-700">Street Address</Label>
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Street Address</Label>
                   <Input
                     value={editForm.address || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, address: e.target.value }))}
-                    className="h-10 rounded-xl border-slate-200 text-sm w-full"
+                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm w-full"
                     placeholder="Street / area address"
                   />
                 </div>
 
                 {/* Landmark */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-700">Landmark</Label>
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Landmark</Label>
                   <Input
                     value={editForm.landmark || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, landmark: e.target.value }))}
-                    className="h-10 rounded-xl border-slate-200 text-sm w-full"
+                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm w-full"
                     placeholder="Near landmark"
                   />
                 </div>
 
                 {/* Notes */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-700">Notes</Label>
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Notes</Label>
                   <Textarea
                     value={editForm.notes || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, notes: e.target.value }))}
-                    className="rounded-xl border-slate-200 text-sm min-h-[70px] w-full resize-none"
+                    className="mts-input-surface rounded-xl border-slate-200 dark:border-slate-700 text-sm min-h-[70px] w-full resize-none"
                     placeholder="Internal notes about this customer..."
                   />
                 </div>
@@ -1138,7 +1138,7 @@ export default function CustomerProfile() {
             </div>
 
             {/* ── FOOTER — never scrolls ── */}
-            <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-t border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900">
+            <div className="mts-modal-surface flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-t border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900">
               <Button
                 variant="ghost"
                 onClick={requestCloseEdit}
@@ -1150,7 +1150,7 @@ export default function CustomerProfile() {
               <Button
                 onClick={handleSaveEdit}
                 disabled={editSaving}
-                className="h-10 px-5 sm:px-6 rounded-xl bg-slate-950 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-bold text-xs shadow-sm cursor-pointer min-w-[120px] justify-center"
+                className="mts-btn-primary h-10 px-5 sm:px-6 rounded-xl bg-slate-950 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-bold text-xs shadow-sm cursor-pointer min-w-[120px] justify-center"
               >
                 {editSaving ? (
                   <><Loader2 className="h-4 w-4 animate-spin mr-1.5 shrink-0" />Saving...</>
@@ -1166,7 +1166,7 @@ export default function CustomerProfile() {
 
       {/* Archive / Restore confirmation */}
       <Dialog open={isArchiveOpen} onOpenChange={(open) => { if (!open) setIsArchiveOpen(false); }}>
-        <DialogContent showCloseButton={false} className="w-[calc(100vw-1.5rem)] sm:w-full max-w-md rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+        <DialogContent showCloseButton={false} className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full max-w-md rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
           <div className="flex items-start gap-4">
             <div className={cn(
               "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0",
@@ -1236,7 +1236,7 @@ export default function CustomerProfile() {
 
       {/* Discard unsaved changes */}
       <Dialog open={isDiscardOpen} onOpenChange={(open) => { if (!open) setIsDiscardOpen(false); }}>
-        <DialogContent showCloseButton={false} className="w-[calc(100vw-1.5rem)] sm:w-full max-w-sm rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+        <DialogContent showCloseButton={false} className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full max-w-sm rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
           <div className="flex items-start gap-4">
             <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <AlertTriangle className="w-5 h-5 shrink-0" />

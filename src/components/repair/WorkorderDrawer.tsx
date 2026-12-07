@@ -397,13 +397,13 @@ export function WorkorderDrawer({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           className={cn(
-            'p-0 gap-0 overflow-hidden border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100',
+            'mts-modal-surface p-0 gap-0 overflow-hidden border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100',
             'w-[calc(100vw-16px)] max-w-[96vw] max-h-[92dvh] rounded-2xl flex flex-col',
             'sm:fixed sm:right-0 sm:left-auto sm:top-0 sm:bottom-0 sm:translate-x-0 sm:translate-y-0 sm:w-[92vw] sm:max-w-[680px] lg:max-w-[740px] sm:h-dvh sm:max-h-dvh sm:rounded-none sm:rounded-l-2xl sm:border-y-0 sm:border-r-0 sm:shadow-2xl'
           )}
         >
           {/* Sticky Header */}
-          <DialogHeader className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/80 shrink-0 text-left">
+          <DialogHeader className="mts-surface-secondary px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/80 shrink-0 text-left">
             <div className="flex flex-wrap items-start justify-between gap-3 pr-7">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -459,14 +459,14 @@ export function WorkorderDrawer({
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
             {/* Quick Controls: Status & Technician */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
+            <div className="mts-surface-secondary grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center justify-between">
                   <span>Workorder Status</span>
                   {updatingStatus && <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" />}
                 </label>
                 <Select value={currentStatus} onValueChange={handleStatusChange} disabled={updatingStatus}>
-                  <SelectTrigger className="h-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                  <SelectTrigger className="mts-input-surface h-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-semibold">
                     <SelectValue placeholder="Select status" />
                   </SelectTrigger>
                   <SelectContent className="dark:bg-slate-900 dark:border-slate-800">
@@ -518,7 +518,7 @@ export function WorkorderDrawer({
             </div>
 
             {/* Customer Contact Card */}
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
+            <div className="mts-surface-card p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -593,7 +593,7 @@ export function WorkorderDrawer({
             </div>
 
             {/* Device Specifications & Diagnostics */}
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
+            <div className="mts-surface-card p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
@@ -677,7 +677,7 @@ export function WorkorderDrawer({
 
             {/* Financial Breakdown (Hidden for restricted technician-only roles) */}
             {!isRestrictedBasicTech && (
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
+              <div className="mts-surface-card p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <CreditCard className="w-4 h-4 text-slate-500 dark:text-slate-400" />
@@ -792,7 +792,7 @@ export function WorkorderDrawer({
             )}
 
             {/* Notes & Timeline History */}
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
+            <div className="mts-surface-card p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-2">
                 <Wrench className="w-3.5 h-3.5" /> Notes & Audit Timeline
               </span>
@@ -803,13 +803,13 @@ export function WorkorderDrawer({
                   onChange={(e) => setNoteText(e.target.value)}
                   placeholder="Add an internal technician or front-desk note..."
                   rows={2}
-                  className="text-xs min-h-[56px] bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-700"
+                  className="mts-input-surface text-xs min-h-[56px] bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-700"
                 />
                 <Button
                   type="submit"
                   size="sm"
                   disabled={submittingNote || !noteText.trim()}
-                  className="h-auto px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+                  className="mts-btn-primary h-auto px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
                 >
                   {submittingNote ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Add Note'}
                 </Button>
@@ -861,14 +861,14 @@ export function WorkorderDrawer({
           </div>
 
           {/* Sticky Footer Actions */}
-          <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="mts-surface-secondary px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => onOpenServiceSlip(repair)}
-                className="h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
               >
                 <FileText className="w-3.5 h-3.5 mr-1.5 text-indigo-600 dark:text-indigo-400" />
                 A4 Service Slip
@@ -878,7 +878,7 @@ export function WorkorderDrawer({
                 variant="outline"
                 size="sm"
                 onClick={() => setShowThermalPreview(true)}
-                className="h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
               >
                 <Receipt className="w-3.5 h-3.5 mr-1.5 text-emerald-600 dark:text-emerald-400" />
                 80mm Receipt
@@ -892,7 +892,7 @@ export function WorkorderDrawer({
                     onOpenChange(false);
                     onOpenEditModal(repair);
                   }}
-                  className="h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                 >
                   <Edit3 className="w-3.5 h-3.5 mr-1.5" />
                   Edit Info
@@ -918,7 +918,7 @@ export function WorkorderDrawer({
 
       {/* Dedicated 80mm Thermal Receipt Preview & Direct Print Modal (No window.open) */}
       <Dialog open={showThermalPreview} onOpenChange={setShowThermalPreview}>
-        <DialogContent className="sm:max-w-[400px] p-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface sm:max-w-[400px] p-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
               <Receipt className="w-4 h-4 text-emerald-600" />

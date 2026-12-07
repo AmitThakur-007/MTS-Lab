@@ -9,10 +9,10 @@ import {
   ShieldCheck,
   Search
 } from 'lucide-react';
-import { OverviewData, RepairItem } from './types';
+import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { formatDeviceName } from '@/lib/device';
 
 interface CustomerOverviewProps {
@@ -22,28 +22,6 @@ interface CustomerOverviewProps {
 export const CustomerOverview: React.FC<CustomerOverviewProps> = ({ data }) => {
   const navigate = useNavigate();
   const customerRepairs = data.queues.customerRepairs || [];
-
-  const getStatusBadge = (status: string) => {
-    const s = (status || '').toUpperCase();
-    switch (s) {
-      case 'PENDING':
-      case 'RECEIVED':
-        return <Badge variant="outline" className="text-xs text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40">Received / Pending</Badge>;
-      case 'IN_PROCESS':
-      case 'DIAGNOSING':
-        return <Badge variant="outline" className="text-xs text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/40">Under Repair</Badge>;
-      case 'WAITING_FOR_PARTS':
-        return <Badge variant="outline" className="text-xs text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-purple-950/40">Waiting for Parts</Badge>;
-      case 'REPAIRED':
-      case 'READY_FOR_PICKUP':
-        return <Badge className="text-xs bg-emerald-600 text-white">Ready For Pickup</Badge>;
-      case 'DELIVERED':
-      case 'COMPLETED':
-        return <Badge variant="secondary" className="text-xs">Delivered</Badge>;
-      default:
-        return <Badge variant="outline" className="text-xs">{status}</Badge>;
-    }
-  };
 
   return (
     <div className="space-y-6" id="customer-overview-layout">
@@ -76,17 +54,17 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = ({ data }) => {
       </div>
 
       {/* 2. Customer Repair Records List */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 rounded-xl p-5 shadow-xs">
-        <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-gray-100 dark:border-gray-800">
+      <div className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-2xl p-5 mts-shell-card">
+        <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+            <div className="p-2 rounded-xl bg-[var(--status-info-bg)] border border-[var(--status-info-border)] text-[var(--status-info)]">
               <Wrench className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+              <h2 className="text-base font-bold text-[var(--text-primary)] tracking-tight">
                 My Registered Repairs
               </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-[var(--text-muted)]">
                 Track status and repair milestones for your devices
               </p>
             </div>
@@ -94,12 +72,12 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = ({ data }) => {
         </div>
 
         {customerRepairs.length === 0 ? (
-          <div className="py-8 text-center bg-gray-50/50 dark:bg-gray-800/30 rounded-lg border border-dashed border-gray-200 dark:border-gray-800">
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">No repair tickets associated with your account</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 mb-4">
+          <div className="py-8 text-center bg-[var(--surface-secondary)] rounded-xl border border-dashed border-[var(--border-default)]">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">No repair tickets associated with your account</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1 mb-4">
               Have a repair job with us? You can track it using your repair number.
             </p>
-            <Button size="sm" onClick={() => navigate('/track')} className="text-xs">
+            <Button size="sm" variant="accent" onClick={() => navigate('/track')} className="text-xs rounded-xl">
               <Search className="w-3.5 h-3.5 mr-1.5" />
               <span>Track Repair Number</span>
             </Button>
@@ -110,33 +88,31 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = ({ data }) => {
               <div
                 key={r.id}
                 onClick={() => navigate(`/track?number=${r.repairNumber}`)}
-                className="p-4 rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50/30 dark:bg-gray-800/20 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                className="p-4 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] hover:border-[var(--accent-border)] transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
               >
                 <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-mono text-sm font-bold text-primary">{r.repairNumber}</span>
-                    {getStatusBadge(r.status)}
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
+                    <span className="font-mono text-sm font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)]">{r.repairNumber}</span>
+                    <StatusBadge status={r.status} kind="repair" />
                   </div>
-                  <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                  <div className="text-sm font-semibold text-[var(--text-primary)]">
                     {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}
                   </div>
                   {r.problemDescription && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 mt-0.5">
+                    <p className="text-xs text-[var(--text-muted)] line-clamp-1 mt-0.5">
                       Issue: {r.problemDescription}
                     </p>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 dark:border-gray-800">
+                <div className="flex items-center justify-between sm:justify-end gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--border-subtle)]">
                   {r.paymentStatus && (
                     <div className="text-right">
-                      <span className="text-xs text-gray-400 dark:text-gray-500 block">Payment Status</span>
-                      <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
-                        {r.paymentStatus}
-                      </span>
+                      <span className="text-xs text-[var(--text-muted)] block">Payment Status</span>
+                      <StatusBadge status={r.paymentStatus} kind="payment" />
                     </div>
                   )}
-                  <Button size="sm" variant="outline" className="text-xs h-8">
+                  <Button size="sm" variant="outline" className="text-xs h-8 rounded-xl">
                     <span>Track Live</span>
                     <ArrowRight className="w-3.5 h-3.5 ml-1" />
                   </Button>

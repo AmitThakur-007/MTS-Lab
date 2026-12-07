@@ -1016,8 +1016,8 @@ export default function NewRepair() {
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-6 sm:space-y-8">
-        <Card className="rounded-2xl border-2 border-slate-200/90 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
-          <CardHeader className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 p-4 sm:p-6">
+        <Card className="mts-surface-card rounded-2xl border-2 border-slate-200/90 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
+          <CardHeader className="mts-surface-secondary bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 p-4 sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">
                 <CardTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
@@ -1033,7 +1033,7 @@ export default function NewRepair() {
                   'px-3 py-1 font-bold text-xs shrink-0 self-start sm:self-auto',
                   receivingMethod === 'COURIER'
                     ? 'bg-amber-600 text-white'
-                    : 'bg-slate-900 dark:bg-slate-800 text-white dark:text-slate-100 border border-transparent dark:border-slate-700'
+                    : 'mts-btn-primary bg-slate-900 dark:bg-slate-800 text-white dark:text-slate-100 border border-transparent dark:border-slate-700'
                 )}
               >
                 {receivingMethod === 'COURIER' ? 'Courier Delivery' : 'Walk-in Customer'}
@@ -1050,7 +1050,7 @@ export default function NewRepair() {
                   'w-full text-left cursor-pointer rounded-2xl p-4 sm:p-5 border-2 transition-all flex items-start gap-3.5 sm:gap-4 min-h-[76px]',
                   receivingMethod === 'WALK_IN'
                     ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/40 dark:border-blue-500 shadow-sm ring-2 ring-blue-500/10'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                    : 'mts-surface-card border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                 )}
               >
                 <div
@@ -1087,7 +1087,7 @@ export default function NewRepair() {
                   'w-full text-left cursor-pointer rounded-2xl p-4 sm:p-5 border-2 transition-all flex items-start gap-3.5 sm:gap-4 min-h-[76px]',
                   receivingMethod === 'COURIER'
                     ? 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/40 dark:border-amber-500 shadow-sm ring-2 ring-amber-400/20'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                    : 'mts-surface-card border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                 )}
               >
                 <div
@@ -1128,7 +1128,7 @@ export default function NewRepair() {
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2 }}
             >
-              <Card className="rounded-2xl border-2 border-amber-300 dark:border-amber-700/60 shadow-md bg-white dark:bg-slate-900 overflow-hidden">
+              <Card className="mts-surface-card rounded-2xl border-2 border-amber-300 dark:border-amber-700/60 shadow-md bg-white dark:bg-slate-900 overflow-hidden">
                 <CardHeader className="bg-amber-50/80 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900/60 p-4 sm:p-6">
                   <div className="flex items-center gap-3">
                     <div className="p-2.5 bg-amber-500 text-white rounded-xl shadow-xs shrink-0">
@@ -1330,8 +1330,8 @@ export default function NewRepair() {
           )}
         </AnimatePresence>
 
-        <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md bg-white dark:bg-slate-900 overflow-visible">
-          <CardHeader className="bg-slate-50/70 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 p-4 sm:p-6 rounded-t-2xl">
+        <Card className="mts-surface-card rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md bg-white dark:bg-slate-900 overflow-visible">
+          <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 p-4 sm:p-6 rounded-t-2xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div
@@ -1481,7 +1481,7 @@ export default function NewRepair() {
                     onChange={handleCustomerPhoneChange}
                     aria-invalid={Boolean(fieldErrors.customerPhone)}
                     className={cn(
-                      'min-h-[44px] h-11 pl-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-white text-sm font-semibold',
+                      'mts-input-surface min-h-[44px] h-11 pl-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-white text-sm font-semibold',
                       fieldErrors.customerPhone && 'border-rose-500 dark:border-rose-500'
                     )}
                     required
@@ -1497,7 +1497,7 @@ export default function NewRepair() {
                 )}
 
                 {showDropdown && searchResults.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xl z-50 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
+                  <div className="mts-modal-surface absolute top-full left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xl z-50 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
                     <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
                       <span>Existing Customers Found</span>
                       <button
@@ -1744,7 +1744,7 @@ export default function NewRepair() {
                 type="button"
                 onClick={addAnotherDevice}
                 variant="outline"
-                className="min-h-[44px] rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+                className="mts-btn-secondary min-h-[44px] rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
               >
                 <Plus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Add Another Device</span>
@@ -1762,7 +1762,7 @@ export default function NewRepair() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2 }}
                   >
-                    <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md bg-white dark:bg-slate-900 overflow-visible relative">
+                    <Card className="mts-surface-card rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md bg-white dark:bg-slate-900 overflow-visible relative">
                       <div className="bg-slate-900 dark:bg-slate-950 text-white px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 border-b border-slate-800 rounded-t-2xl">
                         <div className="flex items-center gap-3 min-w-0">
                           <span className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-inner shrink-0">
@@ -2397,7 +2397,7 @@ export default function NewRepair() {
           </div>
 
           <div className="xl:col-span-4 space-y-6 xl:sticky xl:top-24">
-            <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900 overflow-hidden">
+            <Card className="mts-surface-card rounded-2xl border border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900 overflow-hidden">
               <CardHeader className="bg-slate-900 dark:bg-slate-950 text-white p-5 sm:p-6 border-b border-slate-800">
                 <div className="flex items-center justify-between gap-2">
                   <div className="space-y-1 min-w-0">
@@ -2418,7 +2418,7 @@ export default function NewRepair() {
               </CardHeader>
 
               <CardContent className="p-5 sm:p-6 space-y-5">
-                <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-1 text-xs">
+                <div className="mts-surface-secondary bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-1 text-xs">
                   <div className="font-bold text-slate-900 dark:text-white flex items-center justify-between gap-2">
                     <span className="truncate">{customer.name || 'Customer Name'}</span>
                     <span className="font-mono text-slate-500 dark:text-slate-400 shrink-0">
@@ -2498,7 +2498,7 @@ export default function NewRepair() {
                     id="submit-repair-intake-btn"
                     type="submit"
                     disabled={loading}
-                    className="w-full min-h-[48px] h-12 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    className="mts-btn-primary w-full min-h-[48px] h-12 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {loading ? (
                       <>
@@ -2519,7 +2519,7 @@ export default function NewRepair() {
                     type="button"
                     variant="outline"
                     onClick={() => navigate('/dashboard/repairs')}
-                    className="w-full min-h-[44px] h-11 rounded-xl text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+                    className="mts-btn-secondary w-full min-h-[44px] h-11 rounded-xl text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
                   >
                     Cancel & Return
                   </Button>

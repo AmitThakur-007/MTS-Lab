@@ -46,31 +46,35 @@ export const RepairTimelineTableCell: React.FC<RepairTimelineProps> = ({ repair,
   } = metrics;
 
   return (
-    <div className="py-1 min-w-[210px] max-w-[280px] space-y-1.5 text-xs text-slate-700">
+    <div className="py-1 min-w-[210px] max-w-[280px] space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
       {/* 1. Device Received Row */}
       <div className="flex items-start gap-1.5">
-        <div className="p-1 rounded-md bg-sky-50 text-sky-700 shrink-0 mt-0.5" title="Device Received at Laboratory">
+        <div className="p-1 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 shrink-0 mt-0.5" title="Device Received at Laboratory">
           <Calendar className="h-3 w-3" />
         </div>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Received</span>
-            <span className="text-[10px] font-semibold text-slate-500">{receivedAtFormatted}</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Received</span>
+            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">{receivedAtFormatted}</span>
           </div>
-          <div className="text-[11px] font-bold text-slate-900 mt-0.5 flex items-center gap-1">
-            <Clock className="h-2.5 w-2.5 text-slate-400" />
+          <div className="text-[11px] font-bold text-slate-900 dark:text-slate-100 mt-0.5 flex items-center gap-1">
+            <Clock className="h-2.5 w-2.5 text-slate-400 dark:text-slate-500" />
             <span className="truncate">{timeSinceReceived}</span>
-            <span className="text-[10px] font-normal text-slate-400">ago</span>
+            <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">ago</span>
           </div>
         </div>
       </div>
 
       {/* 2. Technician Assigned & Latency Row */}
-      <div className="flex items-start gap-1.5 pt-1 border-t border-slate-100">
+      <div className="flex items-start gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
         <div
           className={cn(
             "p-1 rounded-md shrink-0 mt-0.5",
-            isAssigned ? "bg-indigo-50 text-indigo-700" : (latency.isProlonged ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700")
+            isAssigned
+              ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
+              : (latency.isProlonged
+                ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
+                : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300")
           )}
           title={isAssigned ? "Technician Assigned" : "Assignment Pending"}
         >
@@ -79,7 +83,7 @@ export const RepairTimelineTableCell: React.FC<RepairTimelineProps> = ({ repair,
 
         <div className="min-w-0 flex-1 leading-tight">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               {isAssigned ? 'Assigned' : 'Assignment'}
             </span>
             <Badge
@@ -95,20 +99,20 @@ export const RepairTimelineTableCell: React.FC<RepairTimelineProps> = ({ repair,
           </div>
 
           {isAssigned ? (
-            <div className="text-[10px] text-slate-600 mt-0.5 space-y-0.5">
-              <div className="flex items-center justify-between text-slate-500">
+            <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5 space-y-0.5">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                 <span>At:</span>
-                <span className="font-medium text-slate-700">{assignedAtFormatted}</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">{assignedAtFormatted}</span>
               </div>
-              <div className="flex items-center justify-between text-slate-500">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                 <span>Since Assign:</span>
-                <span className="font-bold text-indigo-700">{timeSinceAssignment}</span>
+                <span className="font-bold text-indigo-700 dark:text-indigo-300">{timeSinceAssignment}</span>
               </div>
             </div>
           ) : (
-            <div className="text-[11px] font-bold text-amber-700 mt-0.5 flex items-center gap-1">
-              <span className="text-slate-500 font-medium">Waiting:</span>
-              <span className={cn(latency.level === 'critical' ? 'text-rose-700 font-black' : 'text-amber-800')}>
+            <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400 mt-0.5 flex items-center gap-1">
+              <span className="text-slate-500 dark:text-slate-400 font-medium">Waiting:</span>
+              <span className={cn(latency.level === 'critical' ? 'text-rose-700 dark:text-rose-400 font-black' : 'text-amber-800 dark:text-amber-300')}>
                 {timeSinceReceived}
               </span>
             </div>
@@ -139,15 +143,15 @@ export const RepairTimelineCardSection: React.FC<RepairTimelineProps> = ({ repai
       className={cn(
         "rounded-2xl p-3 border transition-all text-xs space-y-2.5",
         !isAssigned && latency.level === 'critical'
-          ? "bg-rose-50/60 border-rose-200"
+          ? "bg-rose-50/60 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60"
           : (!isAssigned && latency.level === 'moderate'
-            ? "bg-amber-50/60 border-amber-200"
-            : "bg-slate-50/70 border-slate-200/80")
+            ? "bg-amber-50/60 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60"
+            : "mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-700/80")
       )}
     >
-      <div className="flex items-center justify-between border-b border-slate-200/60 pb-1.5">
-        <div className="flex items-center gap-1.5 text-[11px] font-black text-slate-800 uppercase tracking-wider">
-          <Timer className="h-3.5 w-3.5 text-indigo-600" />
+      <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-700/70 pb-1.5">
+        <div className="flex items-center gap-1.5 text-[11px] font-black text-slate-800 dark:text-slate-100 uppercase tracking-wider">
+          <Timer className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
           <span>Repair Timeline & Tracking</span>
         </div>
         <Badge variant="outline" className={cn("text-[10px] px-2 py-0.5 font-bold border", latency.badgeClass)}>
@@ -155,42 +159,42 @@ export const RepairTimelineCardSection: React.FC<RepairTimelineProps> = ({ repai
         </Badge>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 text-slate-700">
+      <div className="grid grid-cols-2 gap-2 text-slate-700 dark:text-slate-300">
         {/* Device Received */}
-        <div className="bg-white/80 p-2 rounded-xl border border-slate-100 space-y-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+        <div className="mts-surface-card bg-white/80 dark:bg-slate-900/70 p-2 rounded-xl border border-slate-100 dark:border-slate-800 space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
             Device Received
           </span>
-          <div className="font-semibold text-[11px] text-slate-800 leading-tight">
+          <div className="font-semibold text-[11px] text-slate-800 dark:text-slate-100 leading-tight">
             {receivedAtFormatted}
           </div>
-          <div className="text-[10px] font-bold text-sky-700 pt-0.5 flex items-center gap-1">
-            <Clock className="h-2.5 w-2.5 text-sky-500" />
+          <div className="text-[10px] font-bold text-sky-700 dark:text-sky-400 pt-0.5 flex items-center gap-1">
+            <Clock className="h-2.5 w-2.5 text-sky-500 dark:text-sky-400" />
             <span>{timeSinceReceived} ago</span>
           </div>
         </div>
 
         {/* Technician Assigned */}
-        <div className="bg-white/80 p-2 rounded-xl border border-slate-100 space-y-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+        <div className="mts-surface-card bg-white/80 dark:bg-slate-900/70 p-2 rounded-xl border border-slate-100 dark:border-slate-800 space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
             Technician Assigned
           </span>
           {isAssigned ? (
             <>
-              <div className="font-semibold text-[11px] text-slate-800 leading-tight truncate" title={assignedAtFormatted}>
+              <div className="font-semibold text-[11px] text-slate-800 dark:text-slate-100 leading-tight truncate" title={assignedAtFormatted}>
                 {assignedAtFormatted}
               </div>
-              <div className="text-[10px] font-bold text-indigo-700 pt-0.5 flex items-center gap-1">
-                <CheckCircle2 className="h-2.5 w-2.5 text-indigo-500" />
+              <div className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 pt-0.5 flex items-center gap-1">
+                <CheckCircle2 className="h-2.5 w-2.5 text-indigo-500 dark:text-indigo-400" />
                 <span>Assign in {timeUntilAssignment}</span>
               </div>
             </>
           ) : (
             <>
-              <div className="font-bold text-[11px] text-amber-700">
+              <div className="font-bold text-[11px] text-amber-700 dark:text-amber-400">
                 Pending Assignment
               </div>
-              <div className="text-[10px] font-bold text-amber-600 pt-0.5">
+              <div className="text-[10px] font-bold text-amber-600 dark:text-amber-300 pt-0.5">
                 Waiting: {timeSinceReceived}
               </div>
             </>
@@ -199,9 +203,9 @@ export const RepairTimelineCardSection: React.FC<RepairTimelineProps> = ({ repai
       </div>
 
       {isAssigned && (
-        <div className="flex items-center justify-between text-[11px] bg-indigo-50/70 text-indigo-900 px-2.5 py-1.5 rounded-xl border border-indigo-100/80">
-          <span className="text-slate-600 font-medium">Time Since Assignment:</span>
-          <span className="font-bold text-indigo-800">{timeSinceAssignment}</span>
+        <div className="flex items-center justify-between text-[11px] bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 px-2.5 py-1.5 rounded-xl border border-indigo-100/80 dark:border-indigo-800/60">
+          <span className="text-slate-600 dark:text-slate-400 font-medium">Time Since Assignment:</span>
+          <span className="font-bold text-indigo-800 dark:text-indigo-200">{timeSinceAssignment}</span>
         </div>
       )}
     </div>

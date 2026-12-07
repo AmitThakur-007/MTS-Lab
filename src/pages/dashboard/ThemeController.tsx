@@ -381,7 +381,7 @@ export default function ThemeController() {
             size="sm"
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="text-xs font-bold rounded-xl cursor-pointer"
+            className="mts-btn-secondary text-xs font-bold rounded-xl cursor-pointer"
             title="Reload configuration from server"
           >
             <RefreshCw className={cn("w-3.5 h-3.5 mr-1.5", isRefreshing && "animate-spin")} />
@@ -393,7 +393,7 @@ export default function ThemeController() {
             size="sm"
             onClick={handleReset}
             disabled={isSaving}
-            className="text-xs font-bold rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 cursor-pointer"
+            className="mts-btn-secondary text-xs font-bold rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 cursor-pointer"
             title="Reset system to Neutral Default"
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
@@ -417,7 +417,7 @@ export default function ThemeController() {
             onClick={handleApply}
             disabled={isSaving || !hasUnsavedChanges}
             className={cn(
-              "text-xs font-extrabold rounded-xl text-white shadow-md cursor-pointer transition-all",
+              "mts-btn-primary text-xs font-extrabold rounded-xl text-white shadow-md cursor-pointer transition-all",
               hasUnsavedChanges
                 ? "bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/30 animate-pulse"
                 : "bg-slate-800 hover:bg-slate-900 opacity-60"
@@ -465,7 +465,7 @@ export default function ThemeController() {
       )}
 
       {/* Active Global Status Card */}
-      <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
+      <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
         <CardContent className="p-4 sm:p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
             
@@ -563,7 +563,7 @@ export default function ThemeController() {
                   "relative rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer flex flex-col justify-between group",
                   isSelected
                     ? "ring-2 ring-indigo-600 border-indigo-600 bg-indigo-50/20 dark:bg-indigo-950/20 shadow-md"
-                    : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs",
+                    : "mts-surface-card border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs",
                   isCurrentlyActive && "border-emerald-500/80 dark:border-emerald-500/80"
                 )}
               >
@@ -672,7 +672,7 @@ export default function ThemeController() {
       </div>
 
       {/* Selected Theme Live Preview Sandbox */}
-      <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
+      <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
         <CardHeader className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center justify-between">
             <div>
@@ -688,7 +688,7 @@ export default function ThemeController() {
               size="sm"
               onClick={handleApply}
               disabled={isSaving}
-              className="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer"
+              className="mts-btn-primary text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer"
             >
               <Save className="w-3.5 h-3.5 mr-1" />
               Apply {selectedThemeMeta.name}
@@ -743,7 +743,7 @@ export default function ThemeController() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Festival Custom Message Editor */}
-        <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
+        <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
           <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
             <CardTitle className="text-sm font-black flex items-center gap-2">
               <CalendarIcon className="w-4 h-4 text-amber-500" />
@@ -762,7 +762,7 @@ export default function ThemeController() {
                 value={customGreeting}
                 onChange={(e) => setCustomGreeting(e.target.value)}
                 placeholder="e.g. बडा दशैंको हार्दिक मंगलमय शुभकामना | Happy Dashain"
-                className="mt-1 text-xs h-10 rounded-xl"
+                className="mts-input-surface mt-1 text-xs h-10 rounded-xl"
               />
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
@@ -773,7 +773,7 @@ export default function ThemeController() {
         </Card>
 
         {/* Optional Asia/Kathmandu Festival Scheduler */}
-        <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
+        <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
           <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center justify-between">
               <div>
@@ -807,7 +807,7 @@ export default function ThemeController() {
                   <select
                     value={scheduleThemeId}
                     onChange={(e) => setScheduleThemeId(e.target.value as ThemeId)}
-                    className="mt-1 w-full text-xs h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    className="mts-input-surface mt-1 w-full text-xs h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                   >
                     <option value="dashain">Dashain Festival (Jamara)</option>
                     <option value="tihar">Tihar Festival (Clay Diyo)</option>
@@ -825,7 +825,7 @@ export default function ThemeController() {
                       type="date"
                       value={scheduleStart ? scheduleStart.split('T')[0] : ''}
                       onChange={(e) => setScheduleStart(e.target.value ? `${e.target.value}T00:00:00` : '')}
-                      className="mt-1 text-xs h-9 rounded-xl font-mono"
+                      className="mts-input-surface mt-1 text-xs h-9 rounded-xl font-mono"
                     />
                   </div>
 
@@ -837,7 +837,7 @@ export default function ThemeController() {
                       type="date"
                       value={scheduleEnd ? scheduleEnd.split('T')[0] : ''}
                       onChange={(e) => setScheduleEnd(e.target.value ? `${e.target.value}T23:59:59` : '')}
-                      className="mt-1 text-xs h-9 rounded-xl font-mono"
+                      className="mts-input-surface mt-1 text-xs h-9 rounded-xl font-mono"
                     />
                   </div>
                 </div>
@@ -847,7 +847,7 @@ export default function ThemeController() {
                 </p>
               </>
             ) : (
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-center text-slate-400">
+              <div className="mts-surface-secondary p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-center text-slate-400">
                 <Clock className="w-6 h-6 mx-auto mb-1 opacity-60" />
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Schedule Disabled</p>
                 <p className="text-[11px] text-slate-400 mt-0.5">The manually applied theme will remain active indefinitely.</p>

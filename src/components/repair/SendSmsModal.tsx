@@ -339,7 +339,7 @@ export default function SendSmsModal({
   if (!canSend && !isManager) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full sm:max-w-md rounded-3xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full sm:max-w-md rounded-3xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
               <AlertCircle className="w-5 h-5" />
@@ -353,7 +353,7 @@ export default function SendSmsModal({
             <Button
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
             >
               Close
             </Button>
@@ -372,7 +372,7 @@ export default function SendSmsModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1rem)] sm:w-full sm:max-w-2xl max-h-[88dvh] overflow-y-auto p-4 sm:p-6 space-y-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl rounded-3xl">
+      <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full sm:max-w-2xl max-h-[88dvh] overflow-y-auto p-4 sm:p-6 space-y-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl rounded-3xl">
         <DialogHeader className="space-y-1">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
@@ -400,7 +400,7 @@ export default function SendSmsModal({
           <div className="space-y-4">
             
             {/* Customer & Device Meta Card */}
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800/80 space-y-2.5">
+            <div className="mts-surface-secondary p-3.5 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800/80 space-y-2.5">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                 <div>
                   <span className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider block">Customer</span>
@@ -598,7 +598,7 @@ export default function SendSmsModal({
                   disabled={!canSend}
                   rows={3}
                   className={cn(
-                    "font-sans text-xs sm:text-sm resize-none pr-4 bg-slate-50 dark:bg-slate-950/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-cyan-500",
+                    "mts-input-surface font-sans text-xs sm:text-sm resize-none pr-4 bg-slate-50 dark:bg-slate-950/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-cyan-500",
                     !encodingInfo.isSingleSegment && "border-rose-400 dark:border-rose-600 focus:border-rose-500 focus:ring-rose-500"
                   )}
                   placeholder="Type customer message..."
@@ -687,7 +687,7 @@ export default function SendSmsModal({
               </div>
 
               {history.length === 0 ? (
-                <div className="py-4 text-center text-xs text-slate-400 bg-slate-50/50 dark:bg-slate-950/30 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                <div className="mts-surface-secondary py-4 text-center text-xs text-slate-400 bg-slate-50/50 dark:bg-slate-950/30 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
                   No previous notification records for this repair ticket.
                 </div>
               ) : (
@@ -766,7 +766,7 @@ export default function SendSmsModal({
             variant="outline"
             size="sm"
             onClick={() => onOpenChange(false)}
-            className="min-h-[40px] sm:min-h-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+            className="mts-btn-secondary min-h-[40px] sm:min-h-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
           >
             Close
           </Button>

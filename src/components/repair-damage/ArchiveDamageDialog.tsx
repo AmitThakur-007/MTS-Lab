@@ -49,7 +49,7 @@ export const ArchiveDamageDialog: React.FC<Props> = ({
     <AlertDialog open={isOpen} onOpenChange={onClose}>
       <AlertDialogContent 
         id="archive-damage-dialog"
-        className="w-[calc(100vw-1rem)] sm:w-full max-w-md rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 space-y-4 max-h-[90dvh] overflow-y-auto"
+        className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 space-y-4 max-h-[90dvh] overflow-y-auto"
       >
         <AlertDialogHeader>
           <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/60 flex items-center justify-center text-rose-600 dark:text-rose-400 shadow-2xs shrink-0">
@@ -66,7 +66,7 @@ export const ArchiveDamageDialog: React.FC<Props> = ({
         <AlertDialogFooter className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-2">
           <AlertDialogCancel 
             onClick={onClose}
-            className="rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 dark:bg-slate-800 cursor-pointer min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
+            className="mts-btn-secondary rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 dark:bg-slate-800 cursor-pointer min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
           >
             Cancel
           </AlertDialogCancel>

@@ -253,10 +253,10 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
   return (
     <div className="space-y-6 w-full min-w-0">
       {/* Top Banner / Guidance */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl bg-card border border-border/80 shadow-sm min-w-0">
+      <div className="mts-surface-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-card border border-[var(--border-default)] shadow-xs min-w-0">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
-            <UserCheck className="w-5 h-5 text-primary shrink-0" />
+            <UserCheck className="w-5 h-5 text-[var(--accent-primary)] shrink-0" />
             <span className="truncate">Repair Assignments & Workload Balancing</span>
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
@@ -269,7 +269,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
             size="sm"
             onClick={onRefresh}
             disabled={loading}
-            className="gap-2 shrink-0 w-full sm:w-auto h-9"
+            className="mts-btn-secondary gap-2 shrink-0 w-full sm:w-auto h-9"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -278,9 +278,9 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
       </div>
 
       {/* Sub Tabs: Unassigned Queue vs All Workshop Repairs - Guaranteed zero clipping */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2.5 min-w-0">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5 min-w-0">
         <Button
-          variant={activeSubTab === 'unassigned' ? 'default' : 'ghost'}
+          variant={activeSubTab === 'unassigned' ? 'accent' : 'ghost'}
           onClick={() => setActiveSubTab('unassigned')}
           className="gap-2 shrink-0 cursor-pointer min-h-[38px] text-xs sm:text-sm font-semibold"
         >
@@ -293,11 +293,11 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
           )}
         </Button>
         <Button
-          variant={activeSubTab === 'all' ? 'default' : 'ghost'}
+          variant={activeSubTab === 'all' ? 'accent' : 'ghost'}
           onClick={() => setActiveSubTab('all')}
           className="gap-2 shrink-0 cursor-pointer min-h-[38px] text-xs sm:text-sm font-semibold"
         >
-          <Wrench className="w-4 h-4 shrink-0 text-primary" />
+          <Wrench className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
           <span>All Workshop Repairs</span>
           <Badge variant="secondary" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0 font-bold">
             {repairs.length}
@@ -537,10 +537,10 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
           </div>
 
           {/* 2. Desktop Table Layout (for screens lg and above or spacious containers) */}
-          <div className="hidden lg:block min-w-0 border border-border rounded-xl bg-card overflow-hidden shadow-sm">
+          <div className="mts-surface-card hidden lg:block min-w-0 border border-[var(--border-default)] rounded-2xl bg-card overflow-hidden shadow-xs">
             <div className="mts-table-scroll w-full">
               <table className={`w-full text-sm text-left ${isCollapsed ? 'min-w-[800px] lg:min-w-0' : 'min-w-[880px] xl:min-w-0'}`}>
-                <thead className="text-xs uppercase bg-muted/60 text-muted-foreground border-b border-border font-medium">
+                <thead className="mts-table-header-row text-xs uppercase bg-muted/60 text-muted-foreground border-b border-[var(--border-subtle)] font-medium">
                   <tr>
                     <th className="px-4 py-3 whitespace-nowrap">Repair # & Priority</th>
                     <th className="px-4 py-3 whitespace-nowrap">Customer & Contact</th>
@@ -550,7 +550,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                     <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-[var(--border-subtle)]">
                   {paginatedRepairs.map((repair) => {
                     const pMeta = getPriorityMeta(repair.priority);
                     const sStyle = STATUS_STYLES[repair.status as keyof typeof STATUS_STYLES] || {
@@ -559,11 +559,11 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                     };
 
                     return (
-                      <tr key={repair.id} className="hover:bg-muted/30 transition-colors">
+                      <tr key={repair.id} className="mts-table-body-row hover:bg-muted/30 transition-colors">
                         {/* Repair Ticket & Priority */}
                         <td className="px-4 py-3 align-middle">
                           <div className="space-y-1">
-                            <span className="font-mono font-semibold text-primary block text-xs sm:text-sm">
+                            <span className="font-mono font-semibold text-[var(--accent-primary)] block text-xs sm:text-sm">
                               {repair.repairNumber}
                             </span>
                             <Badge
@@ -628,7 +628,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                         <td className="px-4 py-3 text-right whitespace-nowrap align-middle">
                           <Button
                             size="sm"
-                            variant={repair.technicianId ? 'outline' : 'default'}
+                            variant={repair.technicianId ? 'outline' : 'accent'}
                             onClick={() => handleOpenAssign(repair)}
                             className="gap-1.5 h-8 text-xs font-medium shrink-0 cursor-pointer"
                           >
@@ -667,10 +667,10 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
 
       {/* Assignment / Reassignment Dialog */}
       <Dialog open={assignModalOpen} onOpenChange={setAssignModalOpen}>
-        <DialogContent className="w-[95vw] max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
+        <DialogContent className="mts-modal-surface w-[95vw] max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
-              <UserCheck className="w-5 h-5 text-primary shrink-0" />
+              <UserCheck className="w-5 h-5 text-[var(--accent-primary)] shrink-0" />
               <span>{selectedRepair?.technicianId ? 'Reassign Repair Workorder' : 'Assign Repair Workorder'}</span>
             </DialogTitle>
             <DialogDescription className="text-xs sm:text-sm">
@@ -681,9 +681,9 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
           {selectedRepair && (
             <form onSubmit={handleSubmitAssignment} className="space-y-4 pt-2">
               {/* Repair Summary Box */}
-              <div className="p-3 rounded-lg bg-muted/50 border border-border space-y-2 text-sm">
+              <div className="mts-surface-secondary p-3 rounded-lg bg-muted/50 border border-[var(--border-subtle)] space-y-2 text-sm">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-primary">{selectedRepair.repairNumber}</span>
+                  <span className="font-mono font-bold text-[var(--accent-primary)]">{selectedRepair.repairNumber}</span>
                   <Badge variant="outline" className="text-xs">
                     {selectedRepair.deviceCategory}
                   </Badge>
@@ -701,7 +701,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                   </div>
                 </div>
                 {selectedRepair.technician && (
-                  <div className="text-xs pt-1 border-t border-border/50 text-muted-foreground">
+                  <div className="text-xs pt-1 border-t border-[var(--border-subtle)] text-muted-foreground">
                     Currently assigned to:{' '}
                     <span className="font-medium text-foreground">{selectedRepair.technician.name}</span>
                   </div>
@@ -807,6 +807,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                 </Button>
                 <Button
                   type="submit"
+                  variant="accent"
                   disabled={isSubmitting || !targetTechId}
                   className="gap-2"
                 >

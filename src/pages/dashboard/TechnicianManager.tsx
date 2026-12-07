@@ -388,10 +388,10 @@ export default function TechnicianManager() {
   return (
     <div ref={containerRef} className="@container w-full max-w-full min-[1800px]:max-w-[1800px] mx-auto min-w-0 space-y-6 pb-12 overflow-x-clip">
       {/* Top Main Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-border/80 pb-4 min-w-0">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4 min-w-0">
         <div className="min-w-0 w-full sm:flex-1">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20 shrink-0 mt-0.5 sm:mt-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-subtle)] flex items-center justify-center text-[var(--accent-primary)] border border-[var(--accent-border)] shrink-0 mt-0.5 sm:mt-0">
               <UserCog className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
             </div>
             <div className="min-w-0 flex-1">
@@ -399,7 +399,7 @@ export default function TechnicianManager() {
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground whitespace-normal break-words leading-tight">
                   Technician Manager
                 </h1>
-                <Badge variant="secondary" className="text-xs font-normal shrink-0">
+                <Badge variant="secondary" className="text-xs font-semibold shrink-0 bg-[var(--accent-subtle)] text-[var(--accent-primary)] border border-[var(--accent-border)]">
                   Control Center
                 </Badge>
               </div>
@@ -417,7 +417,7 @@ export default function TechnicianManager() {
             size="sm"
             onClick={() => fetchData(false)}
             disabled={loading || refreshing}
-            className="gap-2 shrink-0 w-full sm:w-auto h-10 sm:h-9 cursor-pointer"
+            className="mts-btn-secondary gap-2 shrink-0 w-full sm:w-auto h-10 sm:h-9 cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 shrink-0 ${refreshing || loading ? 'animate-spin' : ''}`} />
             <span>Refresh Data</span>
@@ -443,7 +443,7 @@ export default function TechnicianManager() {
         <Select value={currentTab} onValueChange={(val) => setActiveTab(val as ManagerTabKey)}>
           <SelectTrigger
             aria-label="Select Technician Manager section"
-            className="w-full h-11 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 px-3.5 text-sm font-semibold text-slate-900 dark:text-white shadow-xs"
+            className="mts-input-surface w-full h-11 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 px-3.5 text-sm font-semibold text-slate-900 dark:text-white shadow-xs"
           >
             <span className="flex items-center gap-2 min-w-0 flex-1 text-left">
               <activeTabMeta.icon className={`w-4 h-4 shrink-0 ${activeTabMeta.iconClass}`} />
@@ -462,7 +462,7 @@ export default function TechnicianManager() {
               )}
             </span>
           </SelectTrigger>
-          <SelectContent className="rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+          <SelectContent className="mts-modal-surface rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
             {managerTabs.map((tab) => {
               const TabIcon = tab.icon;
               return (
@@ -493,7 +493,7 @@ export default function TechnicianManager() {
       </div>
 
       {/* Tablet & Desktop Navigation Tabs (>= 640px) — Natural Multi-Line Wrap, Zero Clipping */}
-      <nav aria-label="Technician Manager sections" className="hidden sm:flex flex-wrap items-center gap-2 p-1.5 bg-slate-100/80 dark:bg-slate-800/70 rounded-2xl border border-slate-200/80 dark:border-slate-800 w-full min-w-0">
+      <nav aria-label="Technician Manager sections" className="mts-surface-secondary hidden sm:flex flex-wrap items-center gap-2 p-1.5 bg-slate-100/80 dark:bg-slate-800/70 rounded-2xl border border-slate-200/80 dark:border-slate-800 w-full min-w-0">
         {managerTabs.map((tab) => {
           const TabIcon = tab.icon;
           const isActive = currentTab === tab.key;
@@ -503,9 +503,9 @@ export default function TechnicianManager() {
               type="button"
               onClick={() => setActiveTab(tab.key)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm rounded-xl transition-all cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+              className={`flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm rounded-xl transition-all cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
                 isActive
-                  ? 'bg-white dark:bg-slate-900 text-slate-950 dark:text-white shadow-sm font-semibold border border-slate-200/80 dark:border-slate-700'
+                  ? 'mts-surface-card bg-white dark:bg-slate-900 text-slate-950 dark:text-white shadow-sm font-semibold border border-[var(--accent-border)]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/90 font-medium border border-transparent'
               }`}
             >

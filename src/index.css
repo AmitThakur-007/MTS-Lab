@@ -123,6 +123,8 @@
     --btn-secondary-bg: #F8FAFC;
     --btn-secondary-hover: #F1F5F9;
     --btn-secondary-border: rgba(15, 23, 42, 0.10);
+    --btn-secondary-text: #0F172A;
+    --skeleton-bg: rgba(15, 23, 42, 0.08);
 
     /* Modal & Overlay Surfaces */
     --modal-surface: #FFFFFF;
@@ -222,6 +224,8 @@
     --btn-secondary-bg: #1C2130;
     --btn-secondary-hover: #242A3D;
     --btn-secondary-border: rgba(255, 255, 255, 0.09);
+    --btn-secondary-text: #F3F5F8;
+    --skeleton-bg: rgba(255, 255, 255, 0.08);
 
     /* Modal & Overlay Surfaces */
     --modal-surface: #161A26;
@@ -281,6 +285,11 @@
     --text-secondary: #526074;
     --text-muted: #64748B;
     --text-disabled: #94A3B8;
+    --btn-secondary-bg: #F8FAFC;
+    --btn-secondary-hover: #F1F5F9;
+    --btn-secondary-border: rgba(15, 23, 42, 0.10);
+    --btn-secondary-text: #0F172A;
+    --skeleton-bg: rgba(15, 23, 42, 0.08);
     --background: #F4F6FA;
     --foreground: #0F172A;
     --card: #FFFFFF;
@@ -324,6 +333,11 @@
     --text-secondary: #526074;
     --text-muted: #64748B;
     --text-disabled: #94A3B8;
+    --btn-secondary-bg: #F8FAFC;
+    --btn-secondary-hover: #F1F5F9;
+    --btn-secondary-border: rgba(15, 23, 42, 0.10);
+    --btn-secondary-text: #0F172A;
+    --skeleton-bg: rgba(15, 23, 42, 0.08);
     --background: #F4F6FA;
     --foreground: #0F172A;
     --card: #FFFFFF;
@@ -378,6 +392,9 @@
     --nav-hover-bg: #141B2B;
     --btn-secondary-bg: #141B2B;
     --btn-secondary-hover: #1B2438;
+    --btn-secondary-border: rgba(255, 255, 255, 0.09);
+    --btn-secondary-text: #F3F5F8;
+    --skeleton-bg: rgba(255, 255, 255, 0.08);
     --modal-surface: #0E131F;
     --background: #090C14;
     --foreground: #F3F5F8;
@@ -426,6 +443,11 @@
     --nav-active-text: #7F1D1D;
     --nav-active-icon: #991B1B;
     --nav-hover-bg: #FBF5EB;
+    --btn-secondary-bg: #FBF5EB;
+    --btn-secondary-hover: #F5E8D6;
+    --btn-secondary-border: #EBD9C3;
+    --btn-secondary-text: #1C1917;
+    --skeleton-bg: rgba(28, 25, 23, 0.08);
     --modal-surface: #FFFFFF;
     --background: #FCF9F4;
     --foreground: #1C1917;
@@ -456,6 +478,7 @@
 }
 
 .theme-festival-tihar {
+    color-scheme: dark;
     --app-background: #0B0F17;
     --sidebar-background: #0F1622;
     --workspace-background: #0B0F17;
@@ -474,7 +497,15 @@
     --nav-active-text: #FDE68A;
     --nav-active-icon: #FBBF24;
     --nav-hover-bg: #172030;
+    --btn-secondary-bg: #1B2534;
+    --btn-secondary-hover: #243247;
+    --btn-secondary-border: rgba(245, 158, 11, 0.26);
+    --btn-secondary-text: #F8FAFC;
+    --skeleton-bg: rgba(255, 255, 255, 0.09);
     --modal-surface: #131B26;
+    --overlay-scrim: rgba(4, 6, 12, 0.75);
+    --shadow-shell: none;
+    --shadow-popover: 0 20px 44px -10px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(245, 158, 11, 0.18);
     --background: #0B0F17;
     --foreground: #F8FAFC;
     --card: #131B26;
@@ -522,6 +553,11 @@
     --nav-active-text: #831843;
     --nav-active-icon: #BE185D;
     --nav-hover-bg: #FDF2F8;
+    --btn-secondary-bg: #FDF2F8;
+    --btn-secondary-hover: #FCE7F3;
+    --btn-secondary-border: #F2E1EA;
+    --btn-secondary-text: #1C1917;
+    --skeleton-bg: rgba(28, 25, 23, 0.08);
     --modal-surface: #FFFFFF;
     --background: #FDFAFB;
     --foreground: #1C1917;
@@ -570,6 +606,11 @@
     --nav-active-text: #064E3B;
     --nav-active-icon: #047857;
     --nav-hover-bg: #F0FDF4;
+    --btn-secondary-bg: #F0FDF4;
+    --btn-secondary-hover: #DCFCE7;
+    --btn-secondary-border: #E2E8DF;
+    --btn-secondary-text: #1C1917;
+    --skeleton-bg: rgba(28, 25, 23, 0.08);
     --modal-surface: #FFFFFF;
     --background: #FCFBF7;
     --foreground: #1C1917;
@@ -1127,7 +1168,7 @@
 }
 
 .dark .mts-table-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(34, 211, 238, 0.45);
+  background-color: rgba(139, 92, 246, 0.45);
 }
 
 /* ==========================================================================
@@ -1176,6 +1217,78 @@
 
 .mts-popover-shadow {
   box-shadow: var(--shadow-popover);
+}
+
+/* ==========================================================================
+   MTS Lab — Phase 2 Centralized Dashboard Surface & Control Bridge Classes
+   ========================================================================== */
+.mts-surface-card {
+  background-color: var(--surface-primary);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.mts-surface-secondary {
+  background-color: var(--surface-secondary);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.mts-surface-elevated {
+  background-color: var(--surface-elevated);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.mts-modal-surface {
+  background-color: var(--modal-surface);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.mts-input-surface {
+  background-color: var(--surface-secondary);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.mts-input-surface::placeholder {
+  color: var(--text-muted);
+}
+
+.mts-btn-primary {
+  background-color: var(--accent-primary);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.mts-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.mts-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.mts-btn-secondary {
+  background-color: var(--btn-secondary-bg);
+  border-color: var(--btn-secondary-border);
+  color: var(--btn-secondary-text);
+}
+
+.mts-btn-secondary:hover:not(:disabled) {
+  background-color: var(--btn-secondary-hover);
+}
+
+.mts-table-header-row {
+  background-color: var(--surface-secondary);
+  border-color: var(--border-default);
+  color: var(--text-secondary);
+}
+
+.mts-table-body-row:hover {
+  background-color: var(--surface-hover);
 }
 
 /* ==========================================================================

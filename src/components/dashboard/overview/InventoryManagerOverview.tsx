@@ -13,7 +13,7 @@ import {
 import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/common/StatusBadge';
 
 interface InventoryManagerOverviewProps {
   data: OverviewData;
@@ -91,17 +91,17 @@ export const InventoryManagerOverview: React.FC<InventoryManagerOverviewProps> =
       {/* 2. Reorder Watchlist & Category Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Reorder Watchlist */}
-        <div className="lg:col-span-2 bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 rounded-xl p-4 sm:p-5 shadow-xs min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-gray-100 dark:border-gray-800">
+        <div className="lg:col-span-2 bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-2xl p-4 sm:p-5 mts-shell-card min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--border-subtle)]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 shrink-0">
+              <div className="p-2 rounded-xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning)] shrink-0">
                 <AlertTriangle className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white truncate">
+                <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate tracking-tight">
                   Reorder &amp; Stock Watchlist
                 </h2>
-                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                <p className="text-xs text-[var(--text-muted)] truncate">
                   Parts requiring immediate replenishment or threshold review
                 </p>
               </div>
@@ -111,7 +111,7 @@ export const InventoryManagerOverview: React.FC<InventoryManagerOverviewProps> =
               variant="outline"
               size="sm"
               onClick={() => navigate('/dashboard/inventory')}
-              className="text-xs h-8 shrink-0"
+              className="text-xs h-8 rounded-xl shrink-0"
             >
               <span>Manage Inventory</span>
               <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -119,12 +119,12 @@ export const InventoryManagerOverview: React.FC<InventoryManagerOverviewProps> =
           </div>
 
           {combinedWatchlist.length === 0 ? (
-            <div className="py-10 text-center bg-emerald-50/40 dark:bg-emerald-950/20 rounded-xl border border-dashed border-emerald-200 dark:border-emerald-800/60">
-              <CheckCircle2 className="w-7 h-7 text-emerald-600 dark:text-emerald-400 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+            <div className="py-10 text-center bg-[var(--status-success-bg)] rounded-xl border border-dashed border-[var(--status-success-border)]">
+              <CheckCircle2 className="w-7 h-7 text-[var(--status-success)] mx-auto mb-2" />
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
                 All catalog items are sufficiently stocked
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-xs text-[var(--text-muted)] mt-1">
                 No low-stock or out-of-stock spare parts detected right now.
               </p>
             </div>
@@ -137,36 +137,33 @@ export const InventoryManagerOverview: React.FC<InventoryManagerOverviewProps> =
                     key={item.id}
                     type="button"
                     onClick={() => navigate('/dashboard/inventory')}
-                    className="w-full text-left p-3 rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/30 hover:bg-gray-100/80 dark:hover:bg-gray-800/60 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer"
+                    className="w-full text-left p-3 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] hover:border-[var(--accent-border)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                        <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
                           {item.name}
                         </span>
                         {item.category && (
-                          <Badge variant="outline" className="text-[10px] font-medium">
-                            {item.category}
-                          </Badge>
+                          <StatusBadge tone="neutral" showIcon={false} label={item.category} />
                         )}
                       </div>
                       {(item.brand || item.model) && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate">
+                        <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
                           {[item.brand, item.model].filter(Boolean).join(' • ')}
                         </p>
                       )}
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                      <span className="font-mono text-xs text-gray-600 dark:text-gray-300 tabular-nums">
+                      <span className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                         {item.currentStock} / {item.minStockLevel} {item.unit || 'pcs'}
                       </span>
-                      <Badge
-                        variant={isOut ? 'destructive' : 'secondary'}
-                        className="text-[11px] font-semibold"
-                      >
-                        {isOut ? 'Out of Stock' : 'Low Stock'}
-                      </Badge>
+                      <StatusBadge
+                        tone={isOut ? 'danger' : 'warning'}
+                        showIcon={false}
+                        label={isOut ? 'Out of Stock' : 'Low Stock'}
+                      />
                     </div>
                   </button>
                 );
@@ -177,23 +174,23 @@ export const InventoryManagerOverview: React.FC<InventoryManagerOverviewProps> =
 
         {/* Category Breakdown & Quick Links */}
         <div className="space-y-6 min-w-0">
-          <div className="bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 rounded-xl p-4 sm:p-5 shadow-xs">
-            <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-gray-100 dark:border-gray-800">
-              <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 shrink-0">
+          <div className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-2xl p-4 sm:p-5 mts-shell-card">
+            <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-[var(--border-subtle)]">
+              <div className="p-2 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shrink-0">
                 <Layers className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white truncate">
+                <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate tracking-tight">
                   Stock by Category
                 </h2>
-                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                <p className="text-xs text-[var(--text-muted)] truncate">
                   Catalog distribution across part groups
                 </p>
               </div>
             </div>
 
             {categoryBreakdown.length === 0 ? (
-              <p className="text-xs text-gray-500 dark:text-gray-400 py-6 text-center">
+              <p className="text-xs text-[var(--text-muted)] py-6 text-center">
                 No inventory categories recorded yet
               </p>
             ) : (
@@ -203,16 +200,16 @@ export const InventoryManagerOverview: React.FC<InventoryManagerOverviewProps> =
                   return (
                     <div key={cat.category} className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-gray-800 dark:text-gray-200 truncate">
+                        <span className="font-semibold text-[var(--text-primary)] truncate">
                           {cat.category}
                         </span>
-                        <span className="text-gray-500 dark:text-gray-400 font-mono tabular-nums shrink-0">
+                        <span className="text-[var(--text-muted)] font-mono tabular-nums shrink-0">
                           {cat.count} SKUs • {cat.totalStock.toLocaleString()} units
                         </span>
                       </div>
-                      <div className="w-full bg-gray-100 dark:bg-gray-800 h-2 rounded-full overflow-hidden">
+                      <div className="w-full bg-[var(--surface-secondary)] border border-[var(--border-subtle)] h-2 rounded-full overflow-hidden">
                         <div
-                          className="bg-indigo-600 dark:bg-indigo-500 h-2 rounded-full transition-all duration-500"
+                          className="bg-[var(--accent-primary)] h-2 rounded-full transition-all duration-500"
                           style={{ width: `${Math.max(share, 5)}%` }}
                         />
                       </div>
@@ -223,18 +220,19 @@ export const InventoryManagerOverview: React.FC<InventoryManagerOverviewProps> =
             )}
           </div>
 
-          <div className="bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 rounded-xl p-4 sm:p-5 shadow-xs">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-1">
+          <div className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-2xl p-4 sm:p-5 mts-shell-card">
+            <h3 className="text-sm font-bold text-[var(--text-primary)] mb-1">
               Workspace Controls
             </h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+            <p className="text-xs text-[var(--text-muted)] mb-4">
               Manage spare parts stock levels, reorder points, or your account security preferences.
             </p>
             <div className="flex flex-col gap-2">
               <Button
                 size="sm"
+                variant="accent"
                 onClick={() => navigate('/dashboard/inventory')}
-                className="w-full justify-between bg-indigo-600 hover:bg-indigo-700 text-white"
+                className="w-full justify-between rounded-xl"
               >
                 <span className="flex items-center gap-2">
                   <Package className="w-4 h-4" />
@@ -246,7 +244,7 @@ export const InventoryManagerOverview: React.FC<InventoryManagerOverviewProps> =
                 size="sm"
                 variant="outline"
                 onClick={() => navigate('/dashboard/settings')}
-                className="w-full justify-between"
+                className="w-full justify-between rounded-xl"
               >
                 <span className="flex items-center gap-2">
                   <Settings className="w-4 h-4" />

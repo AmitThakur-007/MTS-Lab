@@ -506,7 +506,7 @@ export default function RepairRecordDetail({
       {/* ========================================================================= */}
       <div
         className={cn(
-          "bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm w-full min-w-0 transition-all",
+          "mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm w-full min-w-0 transition-all",
           containerWidth >= 1180 && isCollapsed
             ? "flex flex-row justify-between items-center gap-4"
             : "flex flex-col gap-4"
@@ -522,7 +522,7 @@ export default function RepairRecordDetail({
                 navigate('/dashboard/repairs');
               }
             }}
-            className="rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 min-h-[44px] min-w-[44px] h-11 w-11 sm:min-h-0 sm:min-w-0 sm:h-10 sm:w-10 p-0 flex items-center justify-center shrink-0 cursor-pointer mt-0.5 sm:mt-0"
+            className="mts-btn-secondary rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 min-h-[44px] min-w-[44px] h-11 w-11 sm:min-h-0 sm:min-w-0 sm:h-10 sm:w-10 p-0 flex items-center justify-center shrink-0 cursor-pointer mt-0.5 sm:mt-0"
             title="Back to repairs"
             aria-label="Back to repairs"
           >
@@ -707,9 +707,9 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 1: DEVICE SPECIFICATIONS                                        */}
         {/* ======================================================================= */}
-        <Card className="rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-950/60 rounded-2xl flex items-center justify-center text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 shrink-0">
@@ -793,9 +793,9 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 2: CUSTOMER INFORMATION                                         */}
         {/* ======================================================================= */}
-        <Card className="rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-10 h-10 bg-blue-50 dark:bg-blue-950/60 rounded-2xl flex items-center justify-center text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/50 shrink-0">
@@ -910,9 +910,9 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 3: REPAIR INFORMATION                                           */}
         {/* ======================================================================= */}
-        <Card className="rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-10 h-10 bg-amber-50 dark:bg-amber-950/60 rounded-2xl flex items-center justify-center text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 shrink-0">
@@ -983,9 +983,9 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 4: FINANCIAL DETAILS                                            */}
         {/* ======================================================================= */}
-        <Card className="rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-10 h-10 bg-emerald-50 dark:bg-emerald-950/60 rounded-2xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 shrink-0">
@@ -1059,9 +1059,9 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 5: TECHNICIAN DETAILS                                           */}
         {/* ======================================================================= */}
-        <Card className="rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-10 h-10 bg-purple-50 dark:bg-purple-950/60 rounded-2xl flex items-center justify-center text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-900/50 shrink-0">
@@ -1148,9 +1148,9 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 6: ISSUE DIAGNOSTICS & REMARKS                                  */}
         {/* ======================================================================= */}
-        <Card className="rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-10 h-10 bg-rose-50 dark:bg-rose-950/60 rounded-2xl flex items-center justify-center text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/50 shrink-0">
@@ -1210,8 +1210,8 @@ export default function RepairRecordDetail({
       {/* ========================================================================= */}
       {/* OPERATIONS WORKFLOW: PRIORITY & STATUS FLOW                                */}
       {/* ========================================================================= */}
-      <Card className="rounded-[32px] sm:rounded-[40px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0">
-        <CardHeader className="bg-slate-50/70 dark:bg-slate-800/50 p-5 sm:p-6 lg:p-8 border-b border-slate-100 dark:border-slate-800">
+      <Card className="mts-surface-card rounded-[32px] sm:rounded-[40px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0">
+        <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/50 p-5 sm:p-6 lg:p-8 border-b border-slate-100 dark:border-slate-800">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="w-11 h-11 bg-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-xs shrink-0">
@@ -1506,8 +1506,8 @@ export default function RepairRecordDetail({
       {/* ========================================================================= */}
       {/* COMMUNICATION & TECHNICAL NOTES                                           */}
       {/* ========================================================================= */}
-      <Card className="rounded-[28px] sm:rounded-[36px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0">
-        <CardHeader className="bg-slate-50/70 dark:bg-slate-800/50 p-4 sm:p-6 lg:p-7 border-b border-slate-100 dark:border-slate-800">
+      <Card className="mts-surface-card rounded-[28px] sm:rounded-[36px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0">
+        <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/50 p-4 sm:p-6 lg:p-7 border-b border-slate-100 dark:border-slate-800">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center border border-blue-100 dark:border-blue-900/60 shrink-0">
@@ -1781,7 +1781,7 @@ export default function RepairRecordDetail({
 
       {/* Record Payment Modal */}
       <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
           <DialogHeader>
             <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900/60 rounded-2xl flex items-center justify-center mb-1">
               <Banknote className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
@@ -1795,7 +1795,7 @@ export default function RepairRecordDetail({
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200/60 dark:border-slate-800 flex justify-between items-center text-xs">
+            <div className="mts-surface-secondary p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200/60 dark:border-slate-800 flex justify-between items-center text-xs">
               <div>
                 <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold uppercase tracking-wider">Already Paid</span>
                 <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400 text-sm">{formatNPR(totalPaid)}</span>
@@ -1817,7 +1817,7 @@ export default function RepairRecordDetail({
                 placeholder="Enter amount..."
                 value={paymentAmount}
                 onChange={(e) => setPaymentAmount(e.target.value)}
-                className="h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm font-mono font-bold"
+                className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm font-mono font-bold"
               />
               {balanceDue !== null && balanceDue > 0 && (
                 <div className="flex gap-2 pt-1">
@@ -1842,7 +1842,7 @@ export default function RepairRecordDetail({
                 placeholder="e.g. eSewa, Fonepay, Cash, Bank Transfer..."
                 value={paymentNote}
                 onChange={(e) => setPaymentNote(e.target.value)}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs"
+                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs"
               />
             </div>
           </div>
@@ -1853,7 +1853,7 @@ export default function RepairRecordDetail({
               variant="outline"
               onClick={() => setIsPaymentModalOpen(false)}
               disabled={recordingPayment}
-              className="h-10 rounded-xl font-bold text-xs border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              className="mts-btn-secondary h-10 rounded-xl font-bold text-xs border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
             >
               Cancel
             </Button>
@@ -1876,7 +1876,7 @@ export default function RepairRecordDetail({
 
       {/* Reopen Warranty Modal */}
       <Dialog open={isReopenDialogOpen} onOpenChange={setIsReopenDialogOpen}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">Reopen Warranty Claim</DialogTitle>
             <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
@@ -1887,13 +1887,13 @@ export default function RepairRecordDetail({
             placeholder="Specify reason for reopening under warranty..."
             value={reopenRemark}
             onChange={(e) => setReopenRemark(e.target.value)}
-            className="rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs"
+            className="mts-input-surface rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs"
           />
           <DialogFooter className="gap-2">
             <Button
               variant="outline"
               onClick={() => setIsReopenDialogOpen(false)}
-              className="rounded-xl font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              className="mts-btn-secondary rounded-xl font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
             >
               Cancel
             </Button>
@@ -1910,7 +1910,7 @@ export default function RepairRecordDetail({
 
       {/* Cancel Repair Confirmation Dialog */}
       <Dialog open={isCancelDialogOpen} onOpenChange={setIsCancelDialogOpen}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
           <DialogHeader>
             <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 rounded-2xl flex items-center justify-center mb-2">
               <Ban className="h-6 w-6 text-rose-600 dark:text-rose-400" />
@@ -1937,10 +1937,10 @@ export default function RepairRecordDetail({
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Reason for Cancellation</Label>
               <Select value={cancelReasonPreset} onValueChange={setCancelReasonPreset}>
-                <SelectTrigger className="h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold">
+                <SelectTrigger className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold">
                   <SelectValue placeholder="Select reason" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                <SelectContent className="mts-modal-surface rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
                   <SelectItem value="Customer cancelled / withdrew repair">Customer cancelled / withdrew repair</SelectItem>
                   <SelectItem value="Customer did not approve estimate / quote">Customer did not approve estimate / quote</SelectItem>
                   <SelectItem value="Device collected unrepaired">Device collected unrepaired</SelectItem>
@@ -1959,7 +1959,7 @@ export default function RepairRecordDetail({
                 placeholder="Specific customer feedback, parts context, or cancellation details..."
                 value={cancelRemarks}
                 onChange={(e) => setCancelRemarks(e.target.value)}
-                className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                className="mts-input-surface rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-medium"
               />
             </div>
           </div>
@@ -1970,7 +1970,7 @@ export default function RepairRecordDetail({
               variant="outline"
               onClick={() => setIsCancelDialogOpen(false)}
               disabled={cancelling}
-              className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold"
+              className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold"
             >
               Back
             </Button>
@@ -1998,7 +1998,7 @@ export default function RepairRecordDetail({
 
       {/* Restore Cancelled Repair Dialog */}
       <Dialog open={isRestoreDialogOpen} onOpenChange={setIsRestoreDialogOpen}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
           <DialogHeader>
             <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-900/60 rounded-xl flex items-center justify-center mb-1">
               <RotateCcw className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />

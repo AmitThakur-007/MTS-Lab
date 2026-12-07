@@ -10,11 +10,11 @@ interface BrandDistributionWidgetProps {
 }
 
 const BRAND_BAR_COLORS = [
-  'bg-indigo-600 dark:bg-indigo-500',
-  'bg-blue-600 dark:bg-blue-500',
-  'bg-teal-600 dark:bg-teal-500',
-  'bg-purple-600 dark:bg-purple-500',
-  'bg-amber-600 dark:bg-amber-500',
+  'bg-[var(--accent-primary)]',
+  'bg-indigo-500',
+  'bg-emerald-500',
+  'bg-amber-500',
+  'bg-blue-500',
 ];
 
 export const BrandDistributionWidget: React.FC<BrandDistributionWidgetProps> = ({
@@ -27,18 +27,18 @@ export const BrandDistributionWidget: React.FC<BrandDistributionWidgetProps> = (
   return (
     <div
       id="brand-distribution-widget"
-      className="bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between min-w-0"
+      className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-2xl p-4 sm:p-5 mts-shell-card flex flex-col justify-between min-w-0"
     >
-      <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-gray-100 dark:border-gray-800">
+      <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 shrink-0">
+          <div className="p-2 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shrink-0">
             <Smartphone className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white truncate">
+            <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate tracking-tight">
               Device Brand Distribution
             </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+            <p className="text-xs text-[var(--text-muted)] truncate">
               {clickable ? 'Click any brand to inspect matching repairs' : 'Top repair intake categories'}
             </p>
           </div>
@@ -47,7 +47,7 @@ export const BrandDistributionWidget: React.FC<BrandDistributionWidgetProps> = (
 
       <div className="space-y-3 pt-1">
         {brands.length === 0 ? (
-          <p className="text-xs text-gray-500 dark:text-gray-400 py-8 text-center">
+          <p className="text-xs text-[var(--text-muted)] py-8 text-center">
             No brand repair records yet
           </p>
         ) : (
@@ -65,20 +65,20 @@ export const BrandDistributionWidget: React.FC<BrandDistributionWidgetProps> = (
                     navigate(`/dashboard/repairs?search=${encodeURIComponent(item.brand)}`);
                   }
                 }}
-                className={`w-full text-left space-y-1.5 rounded-lg p-1.5 -mx-1.5 transition-colors ${
-                  clickable ? 'hover:bg-gray-50 dark:hover:bg-gray-800/60 cursor-pointer' : 'cursor-default'
+                className={`w-full text-left space-y-1.5 rounded-xl p-2 -mx-2 transition-colors ${
+                  clickable ? 'hover:bg-[var(--surface-hover)] cursor-pointer' : 'cursor-default'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                  <span className="font-medium text-gray-800 dark:text-gray-200 flex items-center gap-2 truncate">
+                  <span className="font-semibold text-[var(--text-primary)] flex items-center gap-2 truncate">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${barClass}`} />
                     <span className="truncate">{item.brand}</span>
                   </span>
-                  <span className="text-gray-600 dark:text-gray-300 font-mono text-xs tabular-nums shrink-0">
+                  <span className="text-[var(--text-secondary)] font-mono text-xs tabular-nums shrink-0">
                     {item.count.toLocaleString()} ({percentage}%)
                   </span>
                 </div>
-                <div className="w-full bg-gray-100 dark:bg-gray-800 h-2 rounded-full overflow-hidden">
+                <div className="w-full bg-[var(--surface-secondary)] border border-[var(--border-subtle)] h-2 rounded-full overflow-hidden">
                   <div
                     className={`${barClass} h-2 rounded-full transition-all duration-500`}
                     style={{ width: `${Math.max(percentage, 4)}%` }}

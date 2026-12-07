@@ -360,12 +360,13 @@ export default function TechnicianOverview() {
         isRefreshing={loading}
         actions={
           <Button
+            variant="accent"
             onClick={() => navigate('/technician/repairs')}
-            className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9 px-3.5 shadow-sm cursor-pointer"
+            className="rounded-xl font-semibold text-xs h-9 px-3.5 shadow-xs cursor-pointer"
           >
             <Wrench className="h-3.5 w-3.5 mr-1.5" />
             <span>Repairs Bench</span>
-            <ArrowRightLeft className="h-3.5 w-3.5 ml-1.5 opacity-60" />
+            <ArrowRightLeft className="h-3.5 w-3.5 ml-1.5 opacity-70" />
           </Button>
         }
       />
@@ -375,105 +376,105 @@ export default function TechnicianOverview() {
         {/* Total Active Repairs */}
         <div
           onClick={() => navigate('/technician/repairs?tab=ACTIVE')}
-          className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-indigo-50/50 dark:bg-indigo-950/30 border-indigo-200/80 dark:border-indigo-800/50 hover:border-indigo-400 dark:hover:border-indigo-600 transition-all cursor-pointer group"
+          className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-xs hover:border-[var(--accent-border)] transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] border border-[var(--accent-border)] flex items-center justify-center group-hover:scale-105 transition-transform">
               <Wrench className="h-4 w-4" />
             </div>
-            <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-700">
+            <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] border-[var(--accent-border)]">
               Active Bench
             </Badge>
           </div>
           <div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+            <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {metrics.totalActive}
             </div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Active Repairs</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Total Active Repairs</div>
           </div>
         </div>
 
         {/* Pending Repairs */}
         <div
           onClick={() => navigate('/technician/repairs?tab=PENDING')}
-          className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 transition-all cursor-pointer group"
+          className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-xs hover:border-[var(--accent-border)] transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-slate-700 dark:bg-slate-600 text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-9 h-9 rounded-xl bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border-default)] flex items-center justify-center group-hover:scale-105 transition-transform">
               <Clock className="h-4 w-4" />
             </div>
-            <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">
+            <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border-default)]">
               Unstarted
             </Badge>
           </div>
           <div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+            <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {metrics.pendingCount}
             </div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pending Repairs</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Pending Repairs</div>
           </div>
         </div>
 
         {/* In Progress */}
         <div
           onClick={() => navigate('/technician/repairs?tab=IN_PROCESS')}
-          className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-blue-50/50 dark:bg-blue-950/30 border-blue-200/80 dark:border-blue-800/50 hover:border-blue-400 dark:hover:border-blue-600 transition-all cursor-pointer group"
+          className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-xs hover:border-[var(--accent-border)] transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 dark:bg-blue-500 text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-9 h-9 rounded-xl bg-[var(--status-info-bg)] text-[var(--status-info)] border border-[var(--status-info-border)] flex items-center justify-center group-hover:scale-105 transition-transform">
               <Cpu className="h-4 w-4" />
             </div>
-            <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-700">
+            <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--status-info-bg)] text-[var(--status-info)] border-[var(--status-info-border)]">
               Bench Active
             </Badge>
           </div>
           <div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+            <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {metrics.inProgressCount + metrics.testingCount}
             </div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">In Progress / QA</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">In Progress / QA</div>
           </div>
         </div>
 
         {/* Completed Repairs */}
         <div
           onClick={() => navigate('/technician/repairs?tab=REPAIRED')}
-          className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-400 dark:hover:border-emerald-600 transition-all cursor-pointer group"
+          className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-xs hover:border-[var(--status-success-border)] transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-9 h-9 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success)] border border-[var(--status-success-border)] flex items-center justify-center group-hover:scale-105 transition-transform">
               <CheckCheck className="h-4 w-4" />
             </div>
-            <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700">
+            <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)] tabular-nums">
               {metrics.completedToday} Today
             </Badge>
           </div>
           <div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+            <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {metrics.repairedLifetime}
             </div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Completed Work</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Completed Work</div>
           </div>
         </div>
 
         {/* Waiting for Parts */}
         <div
           onClick={() => navigate('/technician/repairs?tab=WAITING_FOR_PARTS')}
-          className="p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-amber-50/50 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/50 hover:border-amber-400 dark:hover:border-amber-600 transition-all cursor-pointer group"
+          className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-xs hover:border-[var(--status-warning-border)] transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-amber-600 dark:bg-amber-500 text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-9 h-9 rounded-xl bg-[var(--status-warning-bg)] text-[var(--status-warning)] border border-[var(--status-warning-border)] flex items-center justify-center group-hover:scale-105 transition-transform">
               <Package className="h-4 w-4" />
             </div>
-            <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-700">
+            <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]">
               Stock Wait
             </Badge>
           </div>
           <div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+            <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {metrics.waitingForPartsCount}
             </div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Waiting for Parts</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Waiting for Parts</div>
           </div>
         </div>
 
@@ -481,92 +482,94 @@ export default function TechnicianOverview() {
         <div
           onClick={() => navigate('/technician/transfers')}
           className={cn(
-            "p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm transition-all cursor-pointer group",
+            "mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-xs transition-all cursor-pointer group",
             metrics.pendingTransfers > 0
-              ? "bg-rose-50/60 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700 ring-2 ring-rose-400/20"
-              : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-slate-400"
+              ? "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40"
+              : "hover:border-[var(--accent-border)]"
           )}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className={cn(
-              "w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform",
-              metrics.pendingTransfers > 0 ? "bg-rose-600" : "bg-slate-600"
+              "w-9 h-9 rounded-xl flex items-center justify-center border group-hover:scale-105 transition-transform",
+              metrics.pendingTransfers > 0
+                ? "bg-[var(--status-danger-bg)] text-[var(--status-danger)] border-[var(--status-danger-border)]"
+                : "bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border-default)]"
             )}>
               <ArrowRightLeft className="h-4 w-4" />
             </div>
             <Badge variant="outline" className={cn(
-              "text-[10px] font-bold border",
+              "text-[10px] font-semibold border",
               metrics.pendingTransfers > 0
-                ? "bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700 animate-pulse"
-                : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                ? "bg-[var(--status-danger-bg)] text-[var(--status-danger)] border-[var(--status-danger-border)]"
+                : "bg-[var(--surface-secondary)] text-[var(--text-muted)] border-[var(--border-default)]"
             )}>
               {metrics.pendingTransfers > 0 ? 'Action Req' : 'Handoffs'}
             </Badge>
           </div>
           <div>
             <div className={cn(
-              "text-2xl sm:text-3xl font-black",
-              metrics.pendingTransfers > 0 ? "text-rose-700 dark:text-rose-400" : "text-slate-900 dark:text-white"
+              "text-2xl sm:text-3xl font-black tabular-nums",
+              metrics.pendingTransfers > 0 ? "text-[var(--status-danger)]" : "text-[var(--text-primary)]"
             )}>
               {metrics.pendingTransfers}
             </div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pending Transfers</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Pending Transfers</div>
           </div>
         </div>
       </div>
 
       {/* 3. Urgent Alerts & Priority Action Queue */}
       {(metrics.urgentRepairs.length > 0 || metrics.overdueCount > 0 || metrics.pendingTransfers > 0) && (
-        <Card className="rounded-3xl border border-rose-200/80 dark:border-rose-900/50 bg-rose-50/30 dark:bg-rose-950/20 shadow-sm overflow-hidden">
-          <CardHeader className="p-5 sm:p-6 pb-3 border-b border-rose-100 dark:border-rose-900/40 flex flex-row items-center justify-between gap-3 space-y-0">
+        <Card className="mts-surface-card rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/20 shadow-xs overflow-hidden">
+          <CardHeader className="p-4 sm:p-5 pb-3 border-b border-[var(--status-danger-border)] flex flex-row items-center justify-between gap-3 space-y-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-xs">
+              <div className="w-8 h-8 rounded-xl bg-[var(--status-danger)] text-white flex items-center justify-center shadow-xs">
                 <AlertTriangle className="h-4 w-4" />
               </div>
               <div>
-                <CardTitle className="text-base sm:text-lg font-black text-rose-950 dark:text-rose-200 flex items-center gap-2">
+                <CardTitle className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
                   <span>Urgent Action Required</span>
-                  <Badge className="bg-rose-600 text-white font-extrabold text-[10px] px-2 py-0.5 rounded-full">
+                  <Badge className="bg-[var(--status-danger)] text-white font-bold text-[10px] px-2 py-0.5 rounded-md border-0 tabular-nums">
                     {metrics.urgentRepairs.length + metrics.overdueCount + metrics.pendingTransfers} Items
                   </Badge>
                 </CardTitle>
-                <CardDescription className="text-xs text-rose-700 dark:text-rose-400 font-medium">
+                <CardDescription className="text-xs text-[var(--status-danger)] font-medium">
                   High-priority tickets, delayed target deliveries, or incoming handoffs awaiting your response.
                 </CardDescription>
               </div>
             </div>
           </CardHeader>
 
-          <CardContent className="p-5 sm:p-6 space-y-4">
+          <CardContent className="p-4 sm:p-5 space-y-4">
             {/* Incoming Transfers Banner */}
             {pendingIncomingTransfers.length > 0 && (
               <div className="space-y-2">
-                <h4 className="text-xs font-extrabold uppercase tracking-wider text-rose-900 dark:text-rose-300">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--status-danger)]">
                   Transfer Handoffs Awaiting Decision:
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {paginatedPendingIncomingTransfers.map(t => (
                     <div
                       key={t.id}
-                      className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 shadow-sm flex flex-col justify-between gap-2.5"
+                      className="mts-surface-card p-3.5 rounded-2xl border border-[var(--status-danger-border)] shadow-xs flex flex-col justify-between gap-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-xs bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-2.5 py-0.5 rounded-md">
+                        <span className="font-mono font-bold text-xs bg-[var(--surface-secondary)] text-[var(--text-primary)] border border-[var(--border-default)] px-2.5 py-0.5 rounded-md">
                           #{t.repairNumber}
                         </span>
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
-                          From: <strong className="text-slate-800 dark:text-slate-200">{t.senderTechnicianName || 'Technician'}</strong>
+                        <span className="text-xs text-[var(--text-muted)]">
+                          From: <strong className="text-[var(--text-primary)]">{t.senderTechnicianName || 'Technician'}</strong>
                         </span>
                       </div>
-                      <p className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 p-2 rounded-xl">
-                        <strong>Reason:</strong> {t.reason}
+                      <p className="text-xs text-[var(--text-secondary)] bg-[var(--surface-secondary)] p-2.5 rounded-xl border border-[var(--border-subtle)]">
+                        <strong className="text-[var(--text-primary)]">Reason:</strong> {t.reason}
                       </p>
                       <div className="flex items-center gap-2 pt-1">
                         <Button
                           size="sm"
                           disabled={respondingTransferId === t.id}
                           onClick={() => handleRespondTransfer(t.id, 'ACCEPT')}
-                          className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-8 cursor-pointer"
+                          className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-8 cursor-pointer"
                         >
                           {respondingTransferId === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
                           Accept Job
@@ -576,7 +579,7 @@ export default function TechnicianOverview() {
                           variant="outline"
                           disabled={respondingTransferId === t.id}
                           onClick={() => handleRespondTransfer(t.id, 'REJECT')}
-                          className="flex-1 rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold text-xs h-8 cursor-pointer"
+                          className="flex-1 rounded-xl font-semibold text-xs h-8 cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5 mr-1" />
                           Decline
@@ -606,59 +609,60 @@ export default function TechnicianOverview() {
                 const category = detectDeviceCategory(repair);
                 const statusInfo = STATUS_STYLES[repair.status] || {
                   label: repair.status?.replace(/_/g, ' ') || 'Assigned',
-                  badge: 'bg-slate-100 text-slate-800 border-slate-300',
+                  badge: 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border-default)]',
                 };
 
                 return (
                   <div
                     key={repair.id}
-                    className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3 min-w-0"
+                    className="mts-surface-card p-4 rounded-2xl border shadow-xs flex flex-col justify-between gap-3 min-w-0"
                   >
                     <div className="space-y-2 min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <span className="font-mono font-bold text-xs bg-slate-950 dark:bg-white text-white dark:text-slate-950 px-2.5 py-0.5 rounded-lg shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          <span className="font-mono font-bold text-xs bg-[var(--surface-secondary)] text-[var(--text-primary)] border border-[var(--border-default)] px-2.5 py-0.5 rounded-lg shrink-0">
                             #{repair.repairNumber}
                           </span>
-                          <Badge variant="outline" className="text-[10px] font-bold px-2 py-0.5 rounded-md border-slate-200 dark:border-slate-700 bg-white/60 dark:bg-slate-800/60 shrink-0">
+                          <Badge variant="outline" className="text-[10px] font-semibold px-2 py-0.5 rounded-md border-[var(--border-default)] bg-[var(--surface-secondary)] shrink-0">
                             {category}
                           </Badge>
-                          <Badge className={cn("text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0", priorityMeta.badgeClass)}>
+                          <Badge className={cn("text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0", priorityMeta.badgeClass)}>
                             {priorityMeta.label}
                           </Badge>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                           {isOverdue && (
-                            <Badge className="bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-bold text-[10px] px-2 py-0.5 rounded-full shrink-0">
+                            <Badge className="bg-[var(--status-warning-bg)] text-[var(--status-warning)] border border-[var(--status-warning-border)] font-bold text-[10px] px-2 py-0.5 rounded-md shrink-0">
                               Overdue
                             </Badge>
                           )}
-                          <Badge className={cn("text-[10px] font-bold px-3 py-1 rounded-full border whitespace-nowrap inline-flex items-center shrink-0 shadow-2xs", statusInfo.badge)}>
+                          <Badge className={cn("text-[10px] font-bold px-2.5 py-0.5 rounded-md border whitespace-nowrap inline-flex items-center shrink-0", statusInfo.badge)}>
                             {statusInfo.label}
                           </Badge>
                         </div>
                       </div>
 
-                      <div className="font-black text-xs text-slate-900 dark:text-white truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
+                      <div className="font-bold text-xs text-[var(--text-primary)] truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
                         {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                       </div>
 
-                      <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 break-words" title={repair.problemDescription}>
+                      <p className="text-xs text-[var(--text-secondary)] line-clamp-2 break-words" title={repair.problemDescription}>
                         {repair.problemDescription || 'Inspection & diagnosis'}
                       </p>
 
                       {repair.expectedCompletionDate && (
-                        <div className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
+                        <div className="text-[11px] font-mono font-semibold text-[var(--text-muted)]">
                           Due: {format(new Date(repair.expectedCompletionDate), 'dd MMM yyyy')}
                         </div>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
                       <Button
                         size="sm"
+                        variant="accent"
                         onClick={() => handleOpenUpdateModal(repair)}
-                        className="flex-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-8 cursor-pointer"
+                        className="flex-1 rounded-xl font-semibold text-xs h-8 cursor-pointer"
                       >
                         Update
                       </Button>
@@ -666,7 +670,7 @@ export default function TechnicianOverview() {
                         size="sm"
                         variant="ghost"
                         onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                        className="rounded-xl h-8 px-2 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                        className="rounded-xl h-8 px-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                         title="View Full Ticket"
                       >
                         <Eye className="h-3.5 w-3.5" />
@@ -683,17 +687,17 @@ export default function TechnicianOverview() {
       {/* 4. Performance Analytics & Integrated Attendance */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* A. Performance Analytics Summary (2 columns) */}
-        <Card className="lg:col-span-2 rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-          <CardHeader className="p-5 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-row items-center justify-between gap-3 space-y-0">
+        <Card className="mts-surface-card lg:col-span-2 rounded-2xl border shadow-xs overflow-hidden">
+          <CardHeader className="p-4 sm:p-5 pb-3 border-b border-[var(--border-subtle)] flex flex-row items-center justify-between gap-3 space-y-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-[var(--status-success)] flex items-center justify-center">
                 <TrendingUp className="h-4 w-4" />
               </div>
               <div>
-                <CardTitle className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                <CardTitle className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
                   Technician Performance Analytics
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                <CardDescription className="text-xs text-[var(--text-muted)]">
                   Authoritative completed work count calculated using Asia/Kathmandu (NPT) time intervals.
                 </CardDescription>
               </div>
@@ -703,55 +707,55 @@ export default function TechnicianOverview() {
               variant="outline"
               size="sm"
               onClick={() => navigate('/technician/repairs?tab=REPAIRED')}
-              className="rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950 h-8 px-2.5 cursor-pointer"
+              className="rounded-xl text-xs font-semibold h-8 px-2.5 cursor-pointer"
             >
               <span>View Completed</span>
               <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
             </Button>
           </CardHeader>
 
-          <CardContent className="p-5 sm:p-6">
+          <CardContent className="p-4 sm:p-5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-              <div className="p-4 rounded-2xl bg-teal-50/50 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-800/50">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300 block">Today (NPT)</span>
-                <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white block mt-1">
+              <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[var(--accent-light)] block">Today (NPT)</span>
+                <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
                   {metrics.completedToday}
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">Repaired today</span>
+                <span className="text-[10px] text-[var(--text-muted)]">Repaired today</span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/50">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300 block">This Week</span>
-                <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white block mt-1">
+              <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--status-info)] block">This Week</span>
+                <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
                   {metrics.completedThisWeek}
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">Monday to today</span>
+                <span className="text-[10px] text-[var(--text-muted)]">Monday to today</span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-cyan-50/50 dark:bg-cyan-950/30 border border-cyan-200/80 dark:border-cyan-800/50">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300 block">This Month</span>
-                <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white block mt-1">
+              <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] block">This Month</span>
+                <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
                   {metrics.completedThisMonth}
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">Calendar month</span>
+                <span className="text-[10px] text-[var(--text-muted)]">Calendar month</span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-emerald-500/10 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 block">Lifetime Total</span>
-                <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white block mt-1">
+              <div className="p-4 rounded-2xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--status-success)] block">Lifetime Total</span>
+                <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
                   {metrics.repairedLifetime}
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">Total jobs delivered</span>
+                <span className="text-[10px] text-[var(--text-muted)]">Total jobs delivered</span>
               </div>
             </div>
 
             {/* Category Distribution Bar */}
-            <div className="mt-5 pt-5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <div className="mt-5 pt-5 border-t border-[var(--border-subtle)] space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Active Workload by Device Category
                 </h4>
-                <span className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
+                <span className="text-xs font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)] tabular-nums">
                   {metrics.totalActive} Active Devices
                 </span>
               </div>
@@ -764,11 +768,11 @@ export default function TechnicianOverview() {
                     <div
                       key={cat.key}
                       onClick={() => navigate(`/technician/repairs?category=${cat.key}`)}
-                      className="p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all cursor-pointer flex flex-col items-center justify-center text-center gap-1 bg-slate-50/50 dark:bg-slate-800/40"
+                      className="p-2.5 rounded-xl border border-[var(--border-default)] hover:border-[var(--accent-border)] transition-all cursor-pointer flex flex-col items-center justify-center text-center gap-1 bg-[var(--surface-secondary)]"
                     >
-                      <Icon className="h-4 w-4 text-slate-500 dark:text-slate-400" />
-                      <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate w-full">{cat.label}</span>
-                      <span className="font-black text-sm text-slate-900 dark:text-white">{count}</span>
+                      <Icon className="h-4 w-4 text-[var(--text-muted)]" />
+                      <span className="text-[10px] font-semibold text-[var(--text-secondary)] truncate w-full">{cat.label}</span>
+                      <span className="font-black text-sm text-[var(--text-primary)] tabular-nums">{count}</span>
                     </div>
                   );
                 })}
@@ -778,60 +782,60 @@ export default function TechnicianOverview() {
         </Card>
 
         {/* B. Integrated Attendance Overview Card */}
-        <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden flex flex-col justify-between">
-          <CardHeader className="p-5 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-row items-center justify-between gap-3 space-y-0">
+        <Card className="mts-surface-card rounded-2xl border shadow-xs overflow-hidden flex flex-col justify-between">
+          <CardHeader className="p-4 sm:p-5 pb-3 border-b border-[var(--border-subtle)] flex flex-row items-center justify-between gap-3 space-y-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] flex items-center justify-center">
                 <Calendar className="h-4 w-4" />
               </div>
               <div>
-                <CardTitle className="text-base font-black text-slate-900 dark:text-white">
+                <CardTitle className="text-base font-bold text-[var(--text-primary)]">
                   Attendance Overview
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                <CardDescription className="text-xs text-[var(--text-muted)]">
                   Today's bench check-in & hours
                 </CardDescription>
               </div>
             </div>
           </CardHeader>
 
-          <CardContent className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
+          <CardContent className="p-4 sm:p-5 space-y-4 flex-1 flex flex-col justify-between">
             <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Today's Status</span>
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
+                <span className="text-xs font-semibold text-[var(--text-muted)]">Today's Status</span>
                 <Badge className={cn(
-                  "font-bold text-xs px-2.5 py-0.5 rounded-full",
-                  attendanceOverview.todayStatus === 'PRESENT' ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" :
-                  attendanceOverview.todayStatus === 'HALF_DAY' ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" :
-                  "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
+                  "font-bold text-xs px-2.5 py-0.5 rounded-md border",
+                  attendanceOverview.todayStatus === 'PRESENT' ? "bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)]" :
+                  attendanceOverview.todayStatus === 'HALF_DAY' ? "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]" :
+                  "bg-[var(--surface-primary)] text-[var(--text-secondary)] border-[var(--border-default)]"
                 )}>
                   {attendanceOverview.todayStatus || 'NOT CHECKED IN'}
                 </Badge>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/60">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Check In</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
+                  <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase block">Check In</span>
+                  <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
                     {attendanceOverview.checkInTime ? format(new Date(attendanceOverview.checkInTime), 'hh:mm a') : '—'}
                   </span>
                 </div>
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/60">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Working Hours</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
+                  <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase block">Working Hours</span>
+                  <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
                     {attendanceOverview.totalHoursWorked || '0 hrs'}
                   </span>
                 </div>
               </div>
 
-              <div className="p-3 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-800/40 flex items-center justify-between">
+              <div className="p-3 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 block">Monthly Rate</span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[var(--accent-light)] block">Monthly Rate</span>
+                  <span className="text-xs text-[var(--text-secondary)] tabular-nums">
                     {attendanceOverview.monthlyStats.presentDays} of {attendanceOverview.monthlyStats.totalDays} days
                   </span>
                 </div>
-                <span className="text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
+                <span className="text-xl font-black text-[var(--accent-primary)] dark:text-[var(--accent-light)] font-mono tabular-nums">
                   {attendanceOverview.monthlyStats.attendanceRate}%
                 </span>
               </div>
@@ -841,7 +845,7 @@ export default function TechnicianOverview() {
               variant="outline"
               size="sm"
               onClick={() => navigate('/dashboard/attendance')}
-              className="w-full rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 h-9 cursor-pointer mt-2"
+              className="w-full rounded-xl text-xs font-semibold h-9 cursor-pointer mt-2"
             >
               <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
               <span>Open Attendance Hub</span>
@@ -852,29 +856,29 @@ export default function TechnicianOverview() {
 
       {/* Update Repair Modal */}
       <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
-        <DialogContent className="max-w-md w-full rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-md w-full rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-lg font-extrabold text-slate-900 dark:text-white">
+            <DialogTitle className="text-lg font-bold text-[var(--text-primary)]">
               Update Repair #{selectedRepair?.repairNumber}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--text-muted)]">
               Update status, remarks, and parts used for this device.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3.5 pt-1">
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Status</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Status</Label>
               <Select value={updateForm.status} onValueChange={(val) => setUpdateForm(prev => ({ ...prev, status: val }))}>
-                <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
+                <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-semibold">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+                <SelectContent className="mts-modal-surface rounded-xl">
                   {TECHNICIAN_ALLOWED_STATUSES.map(s => (
-                    <SelectItem key={s.value} value={s.value} className="text-xs font-bold py-2">
+                    <SelectItem key={s.value} value={s.value} className="text-xs font-semibold py-2">
                       <div className="flex flex-col">
                         <span>{s.label}</span>
-                        <span className="text-[10px] text-slate-400 font-normal">{s.desc}</span>
+                        <span className="text-[10px] text-[var(--text-muted)] font-normal">{s.desc}</span>
                       </div>
                     </SelectItem>
                   ))}
@@ -883,32 +887,32 @@ export default function TechnicianOverview() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Target Completion Date</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Target Completion Date</Label>
               <Input
                 type="date"
                 value={updateForm.expectedCompletionDate}
                 onChange={e => setUpdateForm(prev => ({ ...prev, expectedCompletionDate: e.target.value }))}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                className="mts-input-surface h-10 rounded-xl text-xs"
               />
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Spare Parts Used</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Spare Parts Used</Label>
               <Input
                 placeholder="e.g. OLED Display Assembly, Charging Port Flex"
                 value={updateForm.partsUsed}
                 onChange={e => setUpdateForm(prev => ({ ...prev, partsUsed: e.target.value }))}
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                className="mts-input-surface h-10 rounded-xl text-xs"
               />
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Technician Remarks</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Technician Remarks</Label>
               <Textarea
                 placeholder="Diagnostic findings, rework details..."
                 value={updateForm.remarks}
                 onChange={e => setUpdateForm(prev => ({ ...prev, remarks: e.target.value }))}
-                className="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs min-h-[70px]"
+                className="mts-input-surface rounded-xl text-xs min-h-[70px]"
               />
             </div>
           </div>
@@ -918,15 +922,16 @@ export default function TechnicianOverview() {
               type="button"
               variant="outline"
               onClick={() => setIsUpdateModalOpen(false)}
-              className="rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold h-9"
+              className="rounded-xl text-xs font-semibold h-9"
             >
               Cancel
             </Button>
             <Button
               type="button"
+              variant="accent"
               disabled={submittingUpdate}
               onClick={submitStatusUpdate}
-              className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold h-9"
+              className="rounded-xl text-xs font-semibold h-9"
             >
               {submittingUpdate ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save Changes'}
             </Button>

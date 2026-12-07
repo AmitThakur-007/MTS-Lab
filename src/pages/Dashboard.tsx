@@ -55,22 +55,23 @@ function RoleAccessRestricted({ allowedRoles }: { allowedRoles: readonly string[
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-4">
-      <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 text-center shadow-sm space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+      <div className="max-w-md w-full rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-6 sm:p-8 text-center mts-shell-card space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning)] flex items-center justify-center mx-auto">
           <ShieldAlert className="w-6 h-6" />
         </div>
         <div className="space-y-1.5">
-          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-lg font-extrabold text-[var(--text-primary)] tracking-tight">
             Access Restricted
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            Your current role (<span className="font-bold text-slate-800 dark:text-slate-200">{formatRoleLabel(user?.role)}</span>) does not have permission to open this module.
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+            Your current role (<span className="font-bold text-[var(--text-primary)]">{formatRoleLabel(user?.role)}</span>) does not have permission to open this module.
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-500">
+          <p className="text-[11px] text-[var(--text-muted)]">
             Authorized roles: {allowedRoles.map((r) => formatRoleLabel(r)).join(', ')}
           </p>
         </div>
         <Button
+          variant="accent"
           onClick={() => navigate(isTech ? '/technician/overview' : '/dashboard')}
           className="rounded-xl h-10 px-5 font-bold gap-2 cursor-pointer"
         >
@@ -89,22 +90,23 @@ function DashboardNotFound() {
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-4">
-      <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 text-center shadow-sm space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center mx-auto">
+      <div className="max-w-md w-full rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-6 sm:p-8 text-center mts-shell-card space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)] text-[var(--text-secondary)] flex items-center justify-center mx-auto">
           <Compass className="w-6 h-6" />
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[var(--accent-light)]">
             404 · Module Not Found
           </p>
-          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-lg font-extrabold text-[var(--text-primary)] tracking-tight">
             We couldn&apos;t find that dashboard page
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
             The route may have moved or the URL may contain a typo. Use the sidebar or Quick Search (⌘K) to jump to an active module.
           </p>
         </div>
         <Button
+          variant="accent"
           onClick={() => navigate(isTech ? '/technician/overview' : '/dashboard')}
           className="rounded-xl h-10 px-5 font-bold gap-2 cursor-pointer"
         >

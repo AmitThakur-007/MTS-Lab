@@ -19,11 +19,11 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card flex flex-col min-w-0 gap-4 overflow-hidden rounded-xl border border-border bg-card py-4 text-sm text-card-foreground has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        "group/card flex flex-col min-w-0 gap-4 overflow-hidden rounded-xl border border-border bg-[var(--surface-primary)] py-4 text-sm text-[var(--text-primary)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
         className,
-        hasBgWhite && !hasDarkBg && "dark:bg-slate-900",
-        hasLightBorder && !hasDarkBorder && "dark:border-slate-800",
-        hasDarkSlateText && !hasDarkText && "dark:text-slate-100"
+        hasBgWhite && !hasDarkBg && "mts-surface-card",
+        hasLightBorder && !hasDarkBorder && "border-[var(--border-default)]",
+        hasDarkSlateText && !hasDarkText && "text-[var(--text-primary)]"
       )}
       {...props}
     />
@@ -42,8 +42,8 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
       className={cn(
         "group/card-header @container/card-header grid min-w-0 auto-rows-min items-start gap-1 rounded-t-xl px-4 group-data-[size=sm]/card:px-3 has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-4 group-data-[size=sm]/card:[.border-b]:pb-3",
         className,
-        hasLightBg && !hasDarkBg && "dark:bg-slate-900/90",
-        hasLightBorder && !hasDarkBorder && "dark:border-slate-800"
+        hasLightBg && !hasDarkBg && "mts-surface-card",
+        hasLightBorder && !hasDarkBorder && "border-[var(--border-default)]"
       )}
       {...props}
     />
@@ -55,7 +55,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-title"
       className={cn(
-        "font-heading text-base leading-snug font-medium text-slate-900 dark:text-slate-100 group-data-[size=sm]/card:text-sm",
+        "font-heading text-base leading-snug font-medium text-[var(--text-primary)] group-data-[size=sm]/card:text-sm",
         className
       )}
       {...props}
@@ -67,7 +67,7 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("text-sm text-[var(--text-secondary)]", className)}
       {...props}
     />
   )
@@ -101,7 +101,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-footer"
       className={cn(
-        "flex items-center rounded-b-xl border-t bg-muted/50 p-4 group-data-[size=sm]/card:p-3",
+        "flex items-center rounded-b-xl border-t border-[var(--border-default)] bg-[var(--surface-secondary)] p-4 group-data-[size=sm]/card:p-3",
         className
       )}
       {...props}

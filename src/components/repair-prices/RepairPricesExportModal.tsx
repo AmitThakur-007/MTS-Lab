@@ -323,7 +323,7 @@ export default function RepairPricesExportModal({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !isExporting && onOpenChange(next)}>
-      <DialogContent className="w-[95vw] sm:max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-2xl max-h-[90dvh] flex flex-col gap-0 overflow-hidden">
+      <DialogContent className="mts-modal-surface w-[95vw] sm:max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-2xl max-h-[90dvh] flex flex-col gap-0 overflow-hidden">
         <DialogHeader className="pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-800/60 flex items-center justify-center shrink-0">
@@ -505,7 +505,7 @@ export default function RepairPricesExportModal({
 
           {/* Multi-select Picker when scope is brands / models / categories */}
           {(scope === 'brands' || scope === 'models' || scope === 'categories') && (
-            <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+            <div className="mts-surface-secondary p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                   {scope === 'brands' &&
@@ -520,7 +520,7 @@ export default function RepairPricesExportModal({
                     value={optionSearch}
                     onChange={(e) => setOptionSearch(e.target.value)}
                     placeholder="Filter list..."
-                    className="h-8 w-44 text-xs rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+                    className="mts-input-surface h-8 w-44 text-xs rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
                   />
                   <button
                     type="button"
@@ -643,7 +643,7 @@ export default function RepairPricesExportModal({
           </div>
 
           {/* Summary Strip */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+          <div className="mts-surface-secondary flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
             <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>
@@ -670,7 +670,7 @@ export default function RepairPricesExportModal({
             variant="outline"
             onClick={() => onOpenChange(false)}
             disabled={isExporting}
-            className="rounded-xl h-10 px-4 text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+            className="mts-btn-secondary rounded-xl h-10 px-4 text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
           >
             <X className="w-3.5 h-3.5 mr-1.5" />
             Cancel

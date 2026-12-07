@@ -97,7 +97,7 @@ export const DamageFilters: React.FC<Props> = ({
     <div className="space-y-4" id="damage-filter-controls">
       {/* Component Breakdown Summary Chips */}
       {componentBreakdown && Object.keys(componentBreakdown).length > 0 && (
-        <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs space-y-2.5">
+        <div className="mts-surface-card bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
               <Layers className="h-3.5 w-3.5 text-slate-400 shrink-0" />
@@ -139,7 +139,7 @@ export const DamageFilters: React.FC<Props> = ({
       )}
 
       {/* Main Filter Container */}
-      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 lg:p-6 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs space-y-4">
+      <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 lg:p-6 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs space-y-4">
         {/* Quick Period Tabs & View Mode */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -206,7 +206,7 @@ export const DamageFilters: React.FC<Props> = ({
 
         {/* Custom Range Selectors (when CUSTOM is active) */}
         {periodTab === 'CUSTOM' && (
-          <div className="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-in fade-in duration-200">
+          <div className="mts-surface-secondary p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-in fade-in duration-200">
             <div className="space-y-1 min-w-0">
               <Label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate block">Specific Date</Label>
               <Input 
@@ -219,7 +219,7 @@ export const DamageFilters: React.FC<Props> = ({
                   setStartDate('');
                   setEndDate('');
                 }}
-                className="h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
+                className="mts-input-surface h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
               />
             </div>
             <div className="space-y-1 min-w-0">
@@ -234,7 +234,7 @@ export const DamageFilters: React.FC<Props> = ({
                   setStartDate('');
                   setEndDate('');
                 }}
-                className="h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
+                className="mts-input-surface h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
               />
             </div>
             <div className="space-y-1 min-w-0">
@@ -248,7 +248,7 @@ export const DamageFilters: React.FC<Props> = ({
                   setCustomMonth('');
                   setCustomYear('');
                 }}
-                className="h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
+                className="mts-input-surface h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
               />
             </div>
             <div className="space-y-1 min-w-0">
@@ -262,7 +262,7 @@ export const DamageFilters: React.FC<Props> = ({
                   setCustomMonth('');
                   setCustomYear('');
                 }}
-                className="h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
+                className="mts-input-surface h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
               />
             </div>
           </div>
@@ -278,7 +278,7 @@ export const DamageFilters: React.FC<Props> = ({
               placeholder={isElevated ? "Search staff, repair #, device, part..." : "Search repair #, device, part..."}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="h-10 pl-9 pr-8 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 text-xs font-medium dark:text-white"
+              className="mts-input-surface h-10 pl-9 pr-8 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 text-xs font-medium dark:text-white"
             />
             {searchQuery && (
               <button 
@@ -296,7 +296,7 @@ export const DamageFilters: React.FC<Props> = ({
           {isElevated && (
             <div className="min-w-0">
               <Select value={selectedStaffFilter} onValueChange={setSelectedStaffFilter}>
-                <SelectTrigger className="h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
+                <SelectTrigger className="mts-input-surface h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
                   <SelectValue placeholder="All Staff Members" />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl shadow-xl max-h-60">
@@ -315,7 +315,7 @@ export const DamageFilters: React.FC<Props> = ({
           {/* Component Filter */}
           <div className="min-w-0">
             <Select value={selectedComponentFilter} onValueChange={setSelectedComponentFilter}>
-              <SelectTrigger className="h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
+              <SelectTrigger className="mts-input-surface h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
                 <SelectValue placeholder="All Components" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl shadow-xl max-h-60">
@@ -330,7 +330,7 @@ export const DamageFilters: React.FC<Props> = ({
           {/* Damage Type Filter */}
           <div className="min-w-0">
             <Select value={selectedTypeFilter} onValueChange={setSelectedTypeFilter}>
-              <SelectTrigger className="h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
+              <SelectTrigger className="mts-input-surface h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
                 <SelectValue placeholder="All Damage Types" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl shadow-xl max-h-60">

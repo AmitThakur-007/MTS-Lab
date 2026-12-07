@@ -31,7 +31,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
   const roleInfo = getRoleTierDetails(role);
 
   return (
-    <div id="overview-header-container" className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-2xl p-4 sm:p-5 shadow-xs mb-6 transition-colors">
+    <div id="overview-header-container" className="mts-surface-card bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-2xl p-4 sm:p-5 shadow-xs mb-6 transition-colors">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         {/* Left: User Greeting & Identity */}
         <div className="space-y-1.5 min-w-0">
@@ -62,7 +62,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
             size="sm"
             onClick={onRefresh}
             disabled={loading}
-            className="h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
+            className="mts-btn-secondary h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
             title="Refresh overview metrics"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
@@ -75,7 +75,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
               id="overview-new-repair-btn"
               size="sm"
               onClick={() => navigate('/dashboard/repairs/new')}
-              className="h-9 px-3.5 text-xs font-bold bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white shadow-sm transition-all rounded-xl flex items-center gap-1.5 cursor-pointer border border-transparent focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              className="mts-btn-primary h-9 px-3.5 text-xs font-bold bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white shadow-sm transition-all rounded-xl flex items-center gap-1.5 cursor-pointer border border-transparent focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
               <PlusCircle className="w-4 h-4 shrink-0 text-white" />
               <span>New Repair</span>
@@ -87,7 +87,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
               id="overview-my-repairs-btn"
               size="sm"
               onClick={() => navigate('/dashboard/repairs')}
-              className="h-9 px-3.5 text-xs font-bold bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white shadow-sm transition-all rounded-xl flex items-center gap-1.5 cursor-pointer border border-transparent focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              className="mts-btn-primary h-9 px-3.5 text-xs font-bold bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white shadow-sm transition-all rounded-xl flex items-center gap-1.5 cursor-pointer border border-transparent focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
               <Wrench className="w-4 h-4 shrink-0 text-white" />
               <span>Repair Queue</span>
@@ -100,7 +100,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
               variant="outline"
               size="sm"
               onClick={() => navigate('/dashboard/security-surveillance')}
-              className="h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
+              className="mts-btn-secondary h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
               <span>Security</span>
@@ -113,7 +113,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
               variant="outline"
               size="sm"
               onClick={() => navigate('/dashboard/attendance')}
-              className="h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
+              className="mts-btn-secondary h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
             >
               <UserCheck className="w-3.5 h-3.5 mr-1.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
               <span>Staff Attendance</span>
@@ -126,7 +126,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
               variant="outline"
               size="sm"
               onClick={() => navigate('/dashboard/courier')}
-              className="h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
+              className="mts-btn-secondary h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
             >
               <Truck className="w-3.5 h-3.5 mr-1.5 text-teal-600 dark:text-teal-400" />
               <span>Courier Hub</span>
@@ -139,7 +139,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
               variant="outline"
               size="sm"
               onClick={() => navigate('/dashboard/revenue')}
-              className="h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
+              className="mts-btn-secondary h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
             >
               <TrendingUp className="w-3.5 h-3.5 mr-1.5 text-cyan-600 dark:text-cyan-400" />
               <span>Revenue Hub</span>
@@ -151,7 +151,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
               id="overview-inventory-btn"
               size="sm"
               onClick={() => navigate('/dashboard/inventory')}
-              className="h-9 px-3.5 text-xs font-bold bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white shadow-sm transition-all rounded-xl flex items-center gap-1.5 cursor-pointer border border-transparent focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              className="mts-btn-primary h-9 px-3.5 text-xs font-bold bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white shadow-sm transition-all rounded-xl flex items-center gap-1.5 cursor-pointer border border-transparent focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
               <Package className="w-3.5 h-3.5 shrink-0 text-white" />
               <span>Inventory Hub</span>

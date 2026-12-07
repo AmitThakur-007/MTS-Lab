@@ -173,9 +173,9 @@ export function RepairPrintReportModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-16px)] max-w-6xl max-h-[92dvh] p-0 gap-0 flex flex-col overflow-hidden bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+      <DialogContent className="mts-modal-surface w-[calc(100vw-16px)] max-w-6xl max-h-[92dvh] p-0 gap-0 flex flex-col overflow-hidden bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
         {/* Modal Controls Header (Hidden during print) */}
-        <DialogHeader className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 shrink-0 print:hidden">
+        <DialogHeader className="mts-surface-secondary px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 shrink-0 print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 pr-7">
             <div>
               <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
@@ -188,7 +188,7 @@ export function RepairPrintReportModal({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
+              <div className="mts-surface-card inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
                 <button
                   type="button"
                   onClick={() => setScope('CURRENT_PAGE')}
@@ -221,7 +221,7 @@ export function RepairPrintReportModal({
                 size="sm"
                 onClick={handleDownloadPdf}
                 disabled={loadingAll || rows.length === 0}
-                className="h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700"
+                className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700"
               >
                 <Download className="w-3.5 h-3.5 mr-1.5" />
                 Download PDF
@@ -231,7 +231,7 @@ export function RepairPrintReportModal({
                 size="sm"
                 onClick={handleDirectPrint}
                 disabled={loadingAll || rows.length === 0}
-                className="h-9 px-3.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-slate-200 dark:text-slate-900"
+                className="mts-btn-primary h-9 px-3.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-slate-200 dark:text-slate-900"
               >
                 <Printer className="w-3.5 h-3.5 mr-1.5" />
                 Print A4 Report

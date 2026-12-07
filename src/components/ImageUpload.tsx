@@ -64,8 +64,8 @@ export function ImageUpload({ value, onChange, onRemove, className }: ImageUploa
         className={cn(
           "relative min-h-[200px] rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center p-6 cursor-pointer overflow-hidden",
           value
-            ? "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-            : "border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500",
+            ? "mts-surface-card border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+            : "mts-surface-secondary border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500",
           uploading && "opacity-60 cursor-not-allowed"
         )}
       >
@@ -119,7 +119,7 @@ export function ImageUpload({ value, onChange, onRemove, className }: ImageUploa
           </div>
         ) : (
           <div className="flex flex-col items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 shadow-sm flex items-center justify-center">
+            <div className="mts-surface-card w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 shadow-sm flex items-center justify-center">
               <Upload className="h-8 w-8 text-indigo-500 dark:text-indigo-400" />
             </div>
             <div className="text-center">

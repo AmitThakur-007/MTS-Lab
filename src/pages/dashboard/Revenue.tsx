@@ -242,11 +242,11 @@ export default function Revenue() {
 
           {/* Timeframe Dropdown */}
           <Select value={timeframe} onValueChange={(val) => setTimeframe(val)}>
-            <SelectTrigger className="h-10 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-w-[150px] shadow-xs">
+            <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-w-[150px] shadow-xs">
               <CalendarIcon className="w-3.5 h-3.5 mr-1.5 text-slate-500 dark:text-slate-400 shrink-0" />
               <SelectValue placeholder="Period" />
             </SelectTrigger>
-            <SelectContent className="rounded-xl shadow-2xl">
+            <SelectContent className="mts-modal-surface rounded-xl shadow-2xl">
               <SelectItem value="TODAY" className="text-xs font-bold">Today</SelectItem>
               <SelectItem value="YESTERDAY" className="text-xs font-bold">Yesterday</SelectItem>
               <SelectItem value="THIS_WEEK" className="text-xs font-bold">This Week</SelectItem>
@@ -260,11 +260,11 @@ export default function Revenue() {
 
           {/* Export Menu */}
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" className="rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold h-10 px-3.5 gap-2 shadow-xs cursor-pointer bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 dark:hover:bg-slate-800" />}>
+            <DropdownMenuTrigger render={<Button variant="outline" className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold h-10 px-3.5 gap-2 shadow-xs cursor-pointer bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 dark:hover:bg-slate-800" />}>
               <Download className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" />
               <span>Export Statements</span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="rounded-2xl w-64 p-2 shadow-2xl border-slate-200 dark:border-slate-800 dark:bg-slate-900">
+            <DropdownMenuContent align="end" className="mts-modal-surface rounded-2xl w-64 p-2 shadow-2xl border-slate-200 dark:border-slate-800 dark:bg-slate-900">
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
                   Official Documents
@@ -292,7 +292,7 @@ export default function Revenue() {
 
       {/* Custom Date Pickers when CUSTOM is active */}
       {timeframe === 'CUSTOM' && (
-        <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-4">
+        <Card className="mts-surface-card rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-4">
           <div className="flex flex-wrap items-center gap-4 text-xs font-bold">
             <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
               <CalendarIcon className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" /> Custom Date Range:
@@ -303,7 +303,7 @@ export default function Revenue() {
                 type="date"
                 value={customStartDate}
                 onChange={(e) => setCustomStartDate(e.target.value)}
-                className="h-9 w-40 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100"
+                className="mts-input-surface h-9 w-40 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -312,13 +312,13 @@ export default function Revenue() {
                 type="date"
                 value={customEndDate}
                 onChange={(e) => setCustomEndDate(e.target.value)}
-                className="h-9 w-40 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100"
+                className="mts-input-surface h-9 w-40 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
             <Button
               size="sm"
               onClick={fetchOverview}
-              className="h-9 rounded-xl bg-slate-950 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs px-4 cursor-pointer"
+              className="mts-btn-primary h-9 rounded-xl bg-slate-950 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs px-4 cursor-pointer"
             >
               Apply Filter
             </Button>
@@ -399,7 +399,7 @@ export default function Revenue() {
         {activeTab === 'intelligence' && (
           <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-w-0">
             {/* Top Profit Service */}
-            <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+            <Card className="mts-surface-card rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Top Service Earner</span>
                 <span className="p-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
@@ -417,7 +417,7 @@ export default function Revenue() {
             </Card>
 
             {/* Damage Loss Deductions */}
-            <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+            <Card className="mts-surface-card rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Workshop Incident Impact</span>
                 <span className="p-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-lg shrink-0">
@@ -435,7 +435,7 @@ export default function Revenue() {
             </Card>
 
             {/* Parts Cost Efficiency Ratio */}
-            <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+            <Card className="mts-surface-card rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">COGS Parts Ratio</span>
                 <span className="p-1.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-lg shrink-0">

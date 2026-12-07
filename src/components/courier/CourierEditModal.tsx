@@ -186,7 +186,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+      <DialogContent className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
         <DialogHeader className="pb-2 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800/80 text-cyan-700 dark:text-cyan-300 flex items-center justify-center shrink-0">
@@ -205,7 +205,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Device Info */}
-          <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="mts-surface-secondary p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
             <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">
               Device & Ticket Details
             </div>
@@ -216,7 +216,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                   value={form.deviceBrand}
                   onValueChange={(v) => setForm({ ...form, deviceBrand: v })}
                 >
-                  <SelectTrigger className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                  <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-semibold">
                     <SelectValue placeholder="Select Brand">{form.deviceBrand || 'Select Brand'}</SelectValue>
                   </SelectTrigger>
                   <SelectContent className="rounded-xl max-h-72 z-[70]">
@@ -234,7 +234,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                   required
                   value={form.deviceModel}
                   onChange={(e) => setForm({ ...form, deviceModel: e.target.value })}
-                  className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                  className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                 />
               </div>
               <div className="space-y-1">
@@ -242,7 +242,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                 <Input
                   value={form.imeiNumber}
                   onChange={(e) => setForm({ ...form, imeiNumber: e.target.value })}
-                  className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                  className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
                 />
               </div>
               <div className="space-y-1 sm:col-span-3">
@@ -250,7 +250,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                 <Input
                   value={form.problemDescription}
                   onChange={(e) => setForm({ ...form, problemDescription: e.target.value })}
-                  className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                  className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                 />
               </div>
             </div>
@@ -259,7 +259,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {/* Inbound Fields */}
             {hasInbound && (
-              <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5">
+              <div className="mts-surface-secondary p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5">
                 <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                   <Package className="w-3.5 h-3.5" />
                   <span>Inbound Logistics</span>
@@ -271,7 +271,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                       list="edit-in-couriers"
                       value={form.courierCompany}
                       onChange={(e) => setForm({ ...form, courierCompany: e.target.value })}
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                     />
                     <datalist id="edit-in-couriers">
                       {POPULAR_COURIERS.map((c) => (
@@ -284,7 +284,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     <Input
                       value={form.courierTrackingNumber}
                       onChange={(e) => setForm({ ...form, courierTrackingNumber: e.target.value })}
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
                     />
                   </div>
                   <div className="space-y-1">
@@ -293,7 +293,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                       value={form.courierInStatus}
                       onValueChange={(v) => setForm({ ...form, courierInStatus: v })}
                     >
-                      <SelectTrigger className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
+                      <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl">
@@ -310,7 +310,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     <Input
                       value={form.senderName}
                       onChange={(e) => setForm({ ...form, senderName: e.target.value })}
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                     />
                   </div>
                   <div className="space-y-1">
@@ -318,7 +318,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     <Input
                       value={form.senderPhone}
                       onChange={(e) => setForm({ ...form, senderPhone: e.target.value })}
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
                     />
                   </div>
                   <div className="space-y-1">
@@ -326,7 +326,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     <Input
                       value={form.originDistrict}
                       onChange={(e) => setForm({ ...form, originDistrict: e.target.value })}
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                     />
                   </div>
                   <div className="space-y-1">
@@ -334,7 +334,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     <Input
                       value={form.originAddress}
                       onChange={(e) => setForm({ ...form, originAddress: e.target.value })}
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                     />
                   </div>
                   <div className="space-y-1">
@@ -344,7 +344,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                       min="0"
                       value={form.courierInCharge}
                       onChange={(e) => setForm({ ...form, courierInCharge: e.target.value })}
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
                     />
                   </div>
                   <div className="space-y-1">
@@ -353,7 +353,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                       value={form.courierInPaymentStatus}
                       onValueChange={(v) => setForm({ ...form, courierInPaymentStatus: v })}
                     >
-                      <SelectTrigger className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
+                      <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl">
@@ -368,7 +368,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                       type="date"
                       value={form.courierReceivedDate}
                       onChange={(e) => setForm({ ...form, courierReceivedDate: e.target.value })}
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                     />
                   </div>
                   <div className="space-y-1 sm:col-span-2">
@@ -376,7 +376,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     <Input
                       value={form.courierNotes}
                       onChange={(e) => setForm({ ...form, courierNotes: e.target.value })}
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                     />
                   </div>
                 </div>
@@ -384,7 +384,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
             )}
 
             {/* Outbound Fields */}
-            <div className={`p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5 ${!hasInbound ? 'md:col-span-2' : ''}`}>
+            <div className={`mts-surface-secondary p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5 ${!hasInbound ? 'md:col-span-2' : ''}`}>
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-cyan-400 flex items-center gap-1.5">
                 <Send className="w-3.5 h-3.5" />
                 <span>{hasOutbound ? 'Outbound Dispatch Logistics' : 'Optional Outbound Dispatch'}</span>
@@ -397,7 +397,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     placeholder="Select or enter partner"
                     value={form.returnCourierCompany}
                     onChange={(e) => setForm({ ...form, returnCourierCompany: e.target.value })}
-                    className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                   />
                   <datalist id="edit-out-couriers">
                     {POPULAR_COURIERS.map((c) => (
@@ -411,7 +411,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     placeholder="AWB Tracking ID"
                     value={form.returnCourierTrackingNumber}
                     onChange={(e) => setForm({ ...form, returnCourierTrackingNumber: e.target.value })}
-                    className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
                   />
                 </div>
                 <div className="space-y-1">
@@ -420,7 +420,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     value={form.courierOutStatus || 'DISPATCHED'}
                     onValueChange={(v) => setForm({ ...form, courierOutStatus: v })}
                   >
-                    <SelectTrigger className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
+                    <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
@@ -437,7 +437,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                   <Input
                     value={form.receiverName}
                     onChange={(e) => setForm({ ...form, receiverName: e.target.value })}
-                    className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
@@ -445,7 +445,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                   <Input
                     value={form.receiverPhone}
                     onChange={(e) => setForm({ ...form, receiverPhone: e.target.value })}
-                    className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
                   />
                 </div>
                 <div className="space-y-1">
@@ -453,7 +453,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                   <Input
                     value={form.destinationDistrict}
                     onChange={(e) => setForm({ ...form, destinationDistrict: e.target.value })}
-                    className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
@@ -461,7 +461,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                   <Input
                     value={form.destinationAddress}
                     onChange={(e) => setForm({ ...form, destinationAddress: e.target.value })}
-                    className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
@@ -471,7 +471,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     min="0"
                     value={form.courierOutCharge}
                     onChange={(e) => setForm({ ...form, courierOutCharge: e.target.value })}
-                    className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
                   />
                 </div>
                 <div className="space-y-1">
@@ -480,7 +480,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     value={form.courierOutPaymentStatus}
                     onValueChange={(v) => setForm({ ...form, courierOutPaymentStatus: v })}
                   >
-                    <SelectTrigger className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
+                    <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
@@ -495,7 +495,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     type="date"
                     value={form.returnCourierDispatchDate}
                     onChange={(e) => setForm({ ...form, returnCourierDispatchDate: e.target.value })}
-                    className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                   />
                 </div>
                 <div className="space-y-1 sm:col-span-2">
@@ -503,7 +503,7 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                   <Input
                     value={form.returnCourierNotes}
                     onChange={(e) => setForm({ ...form, returnCourierNotes: e.target.value })}
-                    className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
                   />
                 </div>
               </div>
@@ -516,14 +516,14 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
               variant="outline"
               disabled={saving}
               onClick={() => onOpenChange(false)}
-              className="rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+              className="mts-btn-secondary rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={saving}
-              className="rounded-xl h-9 text-xs font-bold bg-slate-950 dark:bg-cyan-500 hover:bg-slate-900 dark:hover:bg-cyan-400 text-white dark:text-slate-950 px-5 gap-1.5 cursor-pointer"
+              className="mts-btn-primary rounded-xl h-9 text-xs font-bold bg-slate-950 dark:bg-cyan-500 hover:bg-slate-900 dark:hover:bg-cyan-400 text-white dark:text-slate-950 px-5 gap-1.5 cursor-pointer"
             >
               {saving ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

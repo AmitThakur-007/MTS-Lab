@@ -13,13 +13,13 @@ export interface StatCardSkeletonProps {
  */
 export function StatCardSkeleton({ className }: { className?: string }) {
   return (
-    <Card className={cn('bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 shadow-xs', className)}>
+    <Card className={cn('mts-surface-card rounded-2xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80 shadow-xs', className)}>
       <CardContent className="p-3.5 sm:p-4 space-y-2">
-        <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-slate-800" />
-        <Skeleton className="h-7 w-16 bg-slate-300 dark:bg-slate-700 mt-1" />
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-7 w-16 mt-1" />
         <div className="flex items-center gap-1.5 pt-1">
-          <Skeleton className="h-3 w-3 rounded-full bg-slate-200 dark:bg-slate-800" />
-          <Skeleton className="h-2.5 w-20 bg-slate-200 dark:bg-slate-800" />
+          <Skeleton className="h-3 w-3 rounded-full" />
+          <Skeleton className="h-2.5 w-20" />
         </div>
       </CardContent>
     </Card>
@@ -41,18 +41,18 @@ export function SmsKpiCardsSkeleton({ count = 6 }: { count?: number }) {
         <Card 
           key={i} 
           className={cn(
-            "shadow-xs",
+            "shadow-xs rounded-2xl",
             i === 0 
-              ? "bg-slate-900/90 dark:bg-slate-900 border-slate-700 dark:border-slate-700 text-white" 
-              : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80"
+              ? "bg-[var(--accent-primary)] border-[var(--accent-border)] text-white" 
+              : "mts-surface-card bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80"
           )}
         >
           <CardContent className="p-3.5 sm:p-4 space-y-2">
-            <Skeleton className={cn("h-2.5 w-20", i === 0 ? "bg-slate-700" : "bg-slate-200 dark:bg-slate-800")} />
-            <Skeleton className={cn("h-7 sm:h-8 w-14 my-1", i === 0 ? "bg-slate-600" : "bg-slate-300 dark:bg-slate-700")} />
+            <Skeleton className={cn("h-2.5 w-20", i === 0 ? "bg-white/25" : "")} />
+            <Skeleton className={cn("h-7 sm:h-8 w-14 my-1", i === 0 ? "bg-white/30" : "")} />
             <div className="flex items-center gap-1.5 pt-0.5">
-              <Skeleton className={cn("h-3 w-3 rounded-full", i === 0 ? "bg-slate-700" : "bg-slate-200 dark:bg-slate-800")} />
-              <Skeleton className={cn("h-2 w-16", i === 0 ? "bg-slate-700" : "bg-slate-200 dark:bg-slate-800")} />
+              <Skeleton className={cn("h-3 w-3 rounded-full", i === 0 ? "bg-white/25" : "")} />
+              <Skeleton className={cn("h-2 w-16", i === 0 ? "bg-white/25" : "")} />
             </div>
           </CardContent>
         </Card>
@@ -74,12 +74,12 @@ export function TableSkeleton({
   className?: string;
 }) {
   return (
-    <div className={cn('w-full border border-slate-200 dark:border-slate-700/80 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs', className)}>
-      <div className="p-3 border-b border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-950/40 flex items-center justify-between">
+    <div className={cn('mts-surface-card w-full border border-slate-200 dark:border-slate-700/80 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs', className)}>
+      <div className="p-3 border-b border-slate-200 dark:border-slate-700/80 mts-surface-secondary bg-slate-50 dark:bg-slate-950/40 flex items-center justify-between">
         <Skeleton className="h-4 w-32" />
         <Skeleton className="h-4 w-20" />
       </div>
-      <div className="divide-y divide-slate-200/70 dark:divide-slate-800">
+      <div className="divide-y divide-[var(--border-subtle)]">
         {Array.from({ length: rows }).map((_, rowIndex) => (
           <div key={rowIndex} className="p-3.5 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -111,18 +111,18 @@ export function TableSkeleton({
  */
 export function FilterBarSkeleton() {
   return (
-    <div className="p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl flex flex-wrap items-center justify-between gap-3 shadow-xs">
+    <div className="mts-surface-card p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-xs">
       <div className="flex items-center gap-2 flex-wrap">
         <Skeleton className="h-4 w-12 mr-1" />
-        <Skeleton className="h-7 w-16 rounded-md" />
-        <Skeleton className="h-7 w-20 rounded-md" />
-        <Skeleton className="h-7 w-20 rounded-md" />
-        <Skeleton className="h-7 w-24 rounded-md" />
-        <Skeleton className="h-7 w-16 rounded-md" />
+        <Skeleton className="h-7 w-16 rounded-lg" />
+        <Skeleton className="h-7 w-20 rounded-lg" />
+        <Skeleton className="h-7 w-20 rounded-lg" />
+        <Skeleton className="h-7 w-24 rounded-lg" />
+        <Skeleton className="h-7 w-16 rounded-lg" />
       </div>
       <div className="flex items-center gap-2">
-        <Skeleton className="h-8 w-44 rounded-lg" />
-        <Skeleton className="h-8 w-8 rounded-lg" />
+        <Skeleton className="h-8 w-44 rounded-xl" />
+        <Skeleton className="h-8 w-8 rounded-xl" />
       </div>
     </div>
   );
@@ -133,7 +133,7 @@ export function FilterBarSkeleton() {
  */
 export function ChartSkeleton({ height = 'h-64' }: { height?: string }) {
   return (
-    <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+    <Card className="mts-surface-card rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
       <CardContent className="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <Skeleton className="h-4 w-36" />
@@ -178,7 +178,7 @@ export function SmsReportContainerSkeleton({
         {Array.from({ length: Math.min(rows, 5) }).map((_, idx) => (
           <div
             key={idx}
-            className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5"
+            className="mts-surface-card p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5"
           >
             <div className="flex items-center justify-between gap-2">
               <Skeleton className="h-4 w-32" />
@@ -198,7 +198,7 @@ export function SmsReportContainerSkeleton({
       </div>
 
       {/* Pagination bar skeleton */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-3 sm:px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-950/40">
+      <div className="mts-surface-card flex flex-col sm:flex-row items-center justify-between gap-3 px-3 sm:px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-950/40">
         <Skeleton className="h-3.5 w-44" />
         <div className="flex items-center gap-1.5">
           <Skeleton className="h-8 w-8 rounded-lg" />
@@ -242,7 +242,7 @@ export function RepairCardsGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {Array.from({ length: count }).map((_, i) => (
-        <Card key={i} className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+        <Card key={i} className="mts-surface-card rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <CardContent className="p-4 space-y-3">
             <div className="flex justify-between items-start">
               <div className="space-y-1.5 flex-1">
@@ -251,7 +251,7 @@ export function RepairCardsGridSkeleton({ count = 6 }: { count?: number }) {
               </div>
               <Skeleton className="h-5 w-16 rounded-full" />
             </div>
-            <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+            <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
               <Skeleton className="h-3 w-4/5" />
               <Skeleton className="h-3 w-3/5" />
             </div>
@@ -271,7 +271,7 @@ export function RepairCardsGridSkeleton({ count = 6 }: { count?: number }) {
  */
 export function FormSkeleton({ fields = 6 }: { fields?: number }) {
   return (
-    <div className="space-y-5 p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
+    <div className="mts-surface-card space-y-5 p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
       <Skeleton className="h-5 w-48 mb-2" />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {Array.from({ length: fields }).map((_, i) => (
@@ -281,7 +281,7 @@ export function FormSkeleton({ fields = 6 }: { fields?: number }) {
           </div>
         ))}
       </div>
-      <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+      <div className="flex justify-end gap-3 pt-4 border-t border-[var(--border-subtle)]">
         <Skeleton className="h-9 w-20 rounded-xl" />
         <Skeleton className="h-9 w-28 rounded-xl" />
       </div>
@@ -295,7 +295,7 @@ export function FormSkeleton({ fields = 6 }: { fields?: number }) {
 export function CustomerProfileSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="mts-surface-card p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Skeleton className="w-16 h-16 rounded-2xl" />
           <div className="space-y-2">
