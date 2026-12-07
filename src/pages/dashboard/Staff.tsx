@@ -40,15 +40,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { 
   Dialog, 
   DialogContent, 
@@ -85,7 +78,7 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { format } from 'date-fns';
 import { useAuthStore } from '@/store/authStore';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import { StatCardSkeleton, TableSkeleton, FilterBarSkeleton } from '@/components/common/SkeletonLoaders';
+import { StatCardSkeleton, FilterBarSkeleton, StaffManagementTableSkeleton } from '@/components/common/SkeletonLoaders';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
@@ -137,63 +130,63 @@ const getRoleConfig = (role: string | null | undefined) => {
     case 'SUPER_ADMIN':
       return {
         label: 'Super Admin',
-        badge: 'bg-purple-100 text-purple-800 border-purple-200',
+        badge: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
         dot: 'bg-purple-500',
         icon: ShieldAlert
       };
     case 'ADMIN':
       return {
         label: 'Admin',
-        badge: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+        badge: 'bg-indigo-100 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800',
         dot: 'bg-indigo-500',
         icon: Shield
       };
     case 'MANAGER':
       return {
         label: 'Manager',
-        badge: 'bg-blue-100 text-blue-800 border-blue-200',
+        badge: 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
         dot: 'bg-blue-500',
         icon: Briefcase
       };
     case 'LEAD_TECHNICIAN':
       return {
         label: 'Lead Tech',
-        badge: 'bg-cyan-100 text-cyan-800 border-cyan-200',
+        badge: 'bg-cyan-100 text-cyan-800 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800',
         dot: 'bg-cyan-500',
         icon: Wrench
       };
     case 'TECHNICIAN':
       return {
         label: 'Technician',
-        badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        badge: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
         dot: 'bg-emerald-500',
         icon: Wrench
       };
     case 'TECHNICAL_ASSISTANT':
       return {
         label: 'Tech Assistant',
-        badge: 'bg-teal-100 text-teal-800 border-teal-200',
+        badge: 'bg-teal-100 text-teal-800 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800',
         dot: 'bg-teal-500',
         icon: Wrench
       };
     case 'RECEPTIONIST':
       return {
         label: 'Receptionist',
-        badge: 'bg-amber-100 text-amber-800 border-amber-200',
+        badge: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
         dot: 'bg-amber-500',
         icon: Users
       };
     case 'CUSTOMER':
       return {
         label: 'Customer',
-        badge: 'bg-slate-100 text-slate-700 border-slate-200',
+        badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
         dot: 'bg-slate-500',
         icon: Users
       };
     default:
       return {
         label: role ? String(role).replace(/_/g, ' ') : 'Staff',
-        badge: 'bg-slate-100 text-slate-800 border-slate-200',
+        badge: 'bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
         dot: 'bg-slate-500',
         icon: Users
       };
@@ -205,6 +198,9 @@ export function StaffManagementContent() {
   const { isCollapsed } = useDashboardSidebar();
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const hasLoadedRef = React.useRef(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
@@ -247,11 +243,17 @@ export function StaffManagementContent() {
   });
 
   const fetchUsers = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoadedRef.current) {
+      setLoading(true);
+    } else {
+      setIsRefreshing(true);
+    }
     setFetchError(null);
     try {
       const data = await api.get('/users');
       setUsers(Array.isArray(data) ? data : []);
+      hasLoadedRef.current = true;
+      setHasLoaded(true);
     } catch (err: any) {
       console.error('[FETCH STAFF DIRECTORY ERROR]', err);
       const errorMsg = err?.message || 'Unable to load staff information. Please try again.';
@@ -259,6 +261,7 @@ export function StaffManagementContent() {
       toast.error(errorMsg);
     } finally {
       setLoading(false);
+      setIsRefreshing(false);
     }
   }, []);
 
@@ -672,18 +675,42 @@ export function StaffManagementContent() {
     }
   };
 
-  if (loading) {
+  const desktopEdgePad = isCollapsed
+    ? 'px-3 lg:px-3.5 xl:px-4 2xl:px-5'
+    : 'px-3 xl:px-4 2xl:px-5';
+  const desktopCellPad = isCollapsed
+    ? 'px-2 lg:px-2.5 xl:px-3 2xl:px-4'
+    : 'px-2 xl:px-3 2xl:px-4';
+
+  const cardGridVisibility =
+    viewMode === 'grid'
+      ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+      : isCollapsed
+        ? 'grid-cols-1 md:grid-cols-2 lg:hidden'
+        : 'grid-cols-1 md:grid-cols-2 xl:hidden';
+
+  const desktopTableVisibility =
+    viewMode === 'grid'
+      ? 'hidden'
+      : isCollapsed
+        ? 'hidden lg:block'
+        : 'hidden xl:block';
+
+  if (loading && !hasLoaded) {
     return (
-      <div className="space-y-6 pb-20 max-w-[1600px] mx-auto animate-pulse">
+      <div className="flex-1 min-w-0 w-full max-w-full space-y-6 pb-20">
         {/* Header Skeleton */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
-          <div className="space-y-2">
-            <div className="h-8 w-48 bg-slate-200 dark:bg-slate-800 rounded-lg" />
-            <div className="h-4 w-72 bg-slate-100 dark:bg-slate-800/60 rounded" />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+            <div className="space-y-2 min-w-0 flex-1">
+              <Skeleton className="h-7 w-48 max-w-full" />
+              <Skeleton className="h-3.5 w-72 max-w-full" />
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="h-10 w-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-            <div className="h-10 w-36 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Skeleton className="h-10 w-36 rounded-xl" />
+            <Skeleton className="h-11 w-40 rounded-xl" />
           </div>
         </div>
 
@@ -698,22 +725,30 @@ export function StaffManagementContent() {
         {/* Filter Bar Skeleton */}
         <FilterBarSkeleton />
 
-        {/* Table Skeleton */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
-          <TableSkeleton rows={7} columns={7} />
-        </div>
+        {/* Responsive Staff Cards / 6-Column Fixed Table Skeleton */}
+        <StaffManagementTableSkeleton
+          rows={6}
+          isCollapsed={isCollapsed}
+          viewMode={viewMode}
+        />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 pb-20 max-w-[1600px] mx-auto">
+    <div
+      aria-busy={isRefreshing || undefined}
+      className={cn(
+        'flex-1 min-w-0 w-full max-w-full space-y-6 pb-20 transition-opacity duration-200',
+        isRefreshing ? 'opacity-85' : 'opacity-100'
+      )}
+    >
       {/* Network / Error Notice Banner */}
       {fetchError && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-rose-800 shadow-sm">
-          <div className="flex items-center gap-2.5">
-            <AlertCircle className="h-5 w-5 text-rose-600 shrink-0" />
-            <div className="text-xs sm:text-sm font-semibold">
+        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-rose-800 dark:text-rose-200 shadow-sm min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AlertCircle className="h-5 w-5 text-rose-600 dark:text-rose-400 shrink-0" />
+            <div className="text-xs sm:text-sm font-semibold break-words">
               {fetchError}
             </div>
           </div>
@@ -721,7 +756,7 @@ export function StaffManagementContent() {
             type="button"
             size="sm"
             onClick={fetchUsers}
-            className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 shrink-0"
+            className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 shrink-0 cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Retry
@@ -731,12 +766,12 @@ export function StaffManagementContent() {
 
       {/* Top Header & Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm min-w-0">
-        <div className="space-y-1 min-w-0">
+        <div className="space-y-1 min-w-0 flex-1">
           <div className="flex items-start sm:items-center gap-2.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
               <Users className="h-5 w-5 text-indigo-400 dark:text-white" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 break-words">
                 Staff Management
               </h1>
@@ -747,7 +782,7 @@ export function StaffManagementContent() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-2 md:pt-0">
+        <div className="flex flex-wrap items-center gap-2.5 pt-1 md:pt-0 shrink-0">
           <DashboardRefreshButton
             onRefresh={fetchUsers}
             size="default"
@@ -758,7 +793,7 @@ export function StaffManagementContent() {
             onClick={handleOpenAdd}
             className="h-11 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-sm shadow-md shadow-slate-900/10 transition-all active:scale-95 cursor-pointer"
           >
-            <UserPlus className="mr-2 h-4 w-4 text-indigo-400 dark:text-white" />
+            <UserPlus className="mr-2 h-4 w-4 text-indigo-400 dark:text-white shrink-0" />
             Add Staff Member
           </Button>
         </div>
@@ -766,56 +801,56 @@ export function StaffManagementContent() {
 
       {/* Metric Counters Banner */}
       <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 min-w-0">
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
+        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3.5 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
             <Users className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">{counts.total}</div>
-            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Staff</div>
+            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider break-words">Total Staff</div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
+        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3.5 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-100 dark:border-emerald-800/60">
             <UserCheck className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">{counts.active}</div>
-            <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Active Staff</div>
+            <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider break-words">Active Staff</div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
+        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3.5 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-800/60">
             <UserX className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">{counts.disabled}</div>
-            <div className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider">Deactivated</div>
+            <div className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider break-words">Deactivated</div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
+        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3.5 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 border border-purple-100 dark:border-purple-800/60">
             <ShieldCheck className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">{counts.admins}</div>
-            <div className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Administrators</div>
+            <div className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider break-words">Administrators</div>
           </div>
         </div>
       </div>
 
       {/* Search & Filter Controls */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+      <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3 min-w-0">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between min-w-0">
           {/* Search Input */}
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0 w-full">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <Input 
               placeholder="Search by name, email, username, phone, or department..." 
-              className="h-11 pl-10 pr-9 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm font-medium focus:bg-white dark:focus:bg-slate-900 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              className="h-11 pl-10 pr-9 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm font-medium focus:bg-white dark:focus:bg-slate-900 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
             />
@@ -831,14 +866,14 @@ export function StaffManagementContent() {
             )}
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             {/* Status Tabs */}
-            <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-bold shrink-0">
+            <div className="grid grid-cols-3 sm:flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-[11px] sm:text-xs font-bold w-full sm:w-auto min-w-0">
               <button
                 type="button"
                 onClick={() => { setStatusFilter('ALL'); setCurrentPage(1); }}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  "px-2 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer text-center whitespace-nowrap",
                   statusFilter === 'ALL' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 )}
               >
@@ -848,7 +883,7 @@ export function StaffManagementContent() {
                 type="button"
                 onClick={() => { setStatusFilter('ACTIVE'); setCurrentPage(1); }}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  "px-2 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer text-center whitespace-nowrap",
                   statusFilter === 'ACTIVE' ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-400 shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 )}
               >
@@ -858,7 +893,7 @@ export function StaffManagementContent() {
                 type="button"
                 onClick={() => { setStatusFilter('DISABLED'); setCurrentPage(1); }}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  "px-2 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer text-center whitespace-nowrap",
                   statusFilter === 'DISABLED' ? "bg-white dark:bg-slate-700 text-rose-700 dark:text-rose-400 shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 )}
               >
@@ -867,9 +902,9 @@ export function StaffManagementContent() {
             </div>
 
             {/* Role Filter */}
-            <div className="w-full sm:w-48 shrink-0">
+            <div className="w-full sm:w-44 min-w-0">
               <Select value={roleFilter} onValueChange={(v) => { setRoleFilter(v); setCurrentPage(1); }}>
-                <SelectTrigger className="h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-slate-100">
+                <SelectTrigger className="h-11 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-slate-100">
                   <SelectValue placeholder="All Roles" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-xl">
@@ -882,7 +917,10 @@ export function StaffManagementContent() {
             </div>
 
             {/* Desktop View Switcher */}
-            <div className="hidden md:flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-bold shrink-0">
+            <div className={cn(
+              "items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-bold shrink-0",
+              isCollapsed ? "hidden lg:flex" : "hidden xl:flex"
+            )}>
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
@@ -891,6 +929,7 @@ export function StaffManagementContent() {
                   viewMode === 'table' || viewMode === 'auto' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 )}
                 title="Table View"
+                aria-label="Table View"
               >
                 <List className="h-4 w-4" />
               </button>
@@ -902,6 +941,7 @@ export function StaffManagementContent() {
                   viewMode === 'grid' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 )}
                 title="Card Grid View"
+                aria-label="Card Grid View"
               >
                 <LayoutGrid className="h-4 w-4" />
               </button>
@@ -912,7 +952,7 @@ export function StaffManagementContent() {
 
       {/* Main Staff Content */}
       {filteredUsers.length === 0 ? (
-        <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center shadow-sm">
+        <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-12 text-center shadow-sm">
           <div className="flex flex-col items-center justify-center space-y-3 max-w-sm mx-auto">
             <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500">
               <Users className="h-7 w-7" />
@@ -943,11 +983,8 @@ export function StaffManagementContent() {
         </Card>
       ) : (
         <>
-          {/* 1. MOBILE & RESPONSIVE CARDS */}
-          <div className={cn(
-            "grid gap-3.5 sm:gap-4",
-            viewMode === 'grid' ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3" : "grid-cols-1 md:hidden"
-          )}>
+          {/* 1. MOBILE & TABLET RESPONSIVE CARDS */}
+          <div className={cn("grid gap-3.5 sm:gap-4 min-w-0", cardGridVisibility)}>
             {paginatedUsers.map((u) => {
               const roleConfig = getRoleConfig(u?.role);
               const isUserActive = Boolean(u?.isActive && (u?.accountStatus || 'ACTIVE') === 'ACTIVE');
@@ -959,131 +996,152 @@ export function StaffManagementContent() {
               return (
                 <div
                   key={u.id}
-                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-sm hover:shadow-md transition-all space-y-3.5 min-w-0 overflow-hidden flex flex-col justify-between"
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-3.5 min-w-0"
                 >
-                  <div className="space-y-3.5 min-w-0">
-                    <div className="flex items-start justify-between gap-2.5 sm:gap-3 min-w-0">
-                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-sm sm:text-base overflow-hidden shrink-0 border border-slate-800 shadow-xs">
-                          {avatarSrc ? (
-                            <img 
-                              src={avatarSrc} 
-                              alt={displayName} 
-                              className="w-full h-full object-cover" 
-                            />
+                  <div className="space-y-3 min-w-0">
+                    {/* 1. Staff Personnel */}
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center font-bold text-sm sm:text-base overflow-hidden shrink-0 border border-slate-800 dark:border-slate-700 shadow-xs">
+                        {avatarSrc ? (
+                          <img 
+                            src={avatarSrc} 
+                            alt={displayName} 
+                            className="w-full h-full object-cover" 
+                          />
+                        ) : (
+                          <span>{getSafeInitials(displayName)}</span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-extrabold text-slate-900 dark:text-slate-100 text-sm sm:text-base leading-snug break-words [overflow-wrap:anywhere]">
+                          {displayName}
+                        </h4>
+                        <div className="flex items-start gap-1 text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 min-w-0">
+                          <AtSign className="h-3 w-3 text-slate-400 shrink-0 mt-0.5" />
+                          <span className="break-all [overflow-wrap:anywhere] flex-1 min-w-0">{displayUsername}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 2. Role & Clearance + 3. Account Status + 4. 2FA Security */}
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 min-w-0">
+                      <div className="space-y-1 min-w-0">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          Role &amp; Clearance
+                        </div>
+                        <div>
+                          <Badge variant="outline" className={cn("text-[10px] font-bold px-2 py-0.5 rounded-lg border whitespace-normal text-left leading-tight inline-flex items-center gap-1.5 max-w-full", roleConfig.badge)}>
+                            <span className={cn("w-1.5 h-1.5 rounded-full shrink-0 inline-block", roleConfig.dot)} />
+                            <span>{roleConfig.label}</span>
+                          </Badge>
+                        </div>
+                        {u?.department && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium flex items-start gap-1 min-w-0">
+                            <Building2 className="h-3 w-3 text-slate-400 shrink-0 mt-0.5" />
+                            <span className="break-words [overflow-wrap:anywhere]">{u.department}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          Account Status &amp; 2FA Security
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge 
+                            variant="outline" 
+                            className={cn(
+                              "text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider border inline-flex items-center gap-1 shrink-0",
+                              isUserActive 
+                                ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" 
+                                : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                            )}
+                          >
+                            <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", isUserActive ? "bg-emerald-500" : "bg-rose-500")} />
+                            {isUserActive ? "Active" : "Locked"}
+                          </Badge>
+                          {is2FAActive(u) ? (
+                            <Badge variant="outline" className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1 shadow-2xs shrink-0">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                              <span>2FA Enabled</span>
+                            </Badge>
                           ) : (
-                            <span>{getSafeInitials(displayName)}</span>
+                            <Badge variant="outline" className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 inline-flex items-center gap-1 shrink-0">
+                              <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                              <span>2FA Disabled</span>
+                            </Badge>
                           )}
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <h4 className="font-extrabold text-slate-900 dark:text-slate-100 text-sm sm:text-base leading-tight truncate" title={displayName}>
-                            {displayName}
-                          </h4>
-                          <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 min-w-0">
-                            <AtSign className="h-3 w-3 text-slate-400 shrink-0" />
-                            <span className="truncate flex-1 min-w-0" title={`@${displayUsername}`}>{displayUsername}</span>
-                          </div>
-                        </div>
                       </div>
-
-                      {/* Operations Button */}
-                      <Button 
-                        type="button"
-                        variant="outline" 
-                        size="sm" 
-                        onClick={() => handleOpenOperations(u)}
-                        className="h-8 px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold border-slate-200 dark:border-slate-700 gap-1 cursor-pointer shrink-0 whitespace-nowrap shadow-2xs"
-                      >
-                        <MoreVertical className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                        <span className="hidden sm:inline">Actions</span>
-                      </Button>
                     </div>
 
-                    {/* Role and Status Badges */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className={cn("text-[10px] font-bold px-2 py-0.5 rounded-lg border shrink-0 max-w-[120px] truncate", roleConfig.badge)}>
-                        <span className={cn("w-1.5 h-1.5 rounded-full mr-1.5 shrink-0 inline-block", roleConfig.dot)} />
-                        {roleConfig.label}
-                      </Badge>
-                      <Badge 
-                        variant="outline" 
-                        className={cn(
-                          "text-[10px] font-extrabold px-2 py-0.5 rounded-lg uppercase tracking-wider border shrink-0",
-                          isUserActive 
-                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" 
-                            : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                    {/* 5. Contact & Verification */}
+                    <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 pt-2.5 border-t border-slate-100 dark:border-slate-800 min-w-0">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        Contact &amp; Verification
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <div className="flex items-start gap-1.5 min-w-0 flex-1">
+                          <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
+                          <span className="break-all [overflow-wrap:anywhere] font-medium text-slate-800 dark:text-slate-200">
+                            {u?.email || 'No email registered'}
+                          </span>
+                        </div>
+                        {Boolean(u?.emailVerified) ? (
+                          <Badge variant="outline" className="text-[9px] font-extrabold px-1.5 py-0.5 rounded border bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1 shadow-2xs shrink-0">
+                            <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span>Verified</span>
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[9px] font-extrabold px-1.5 py-0.5 rounded border bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 inline-flex items-center gap-1 shrink-0">
+                            <AlertCircle className="h-2.5 w-2.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <span>Unverified</span>
+                          </Badge>
                         )}
-                      >
-                        {isUserActive ? "Active" : "Locked"}
-                      </Badge>
-                      {is2FAActive(u) ? (
-                        <Badge variant="outline" className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs shrink-0">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                          <span>2FA On</span>
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 flex items-center gap-1 shrink-0">
-                          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
-                          <span>2FA Off</span>
-                        </Badge>
-                      )}
-                      {Boolean(u?.emailVerified) ? (
-                        <Badge variant="outline" className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs shrink-0">
-                          <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span>Verified</span>
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 flex items-center gap-1 shrink-0">
-                          <AlertCircle className="h-3 w-3 text-amber-600 dark:text-amber-400 shrink-0" />
-                          <span>Unverified</span>
-                        </Badge>
-                      )}
-                      {u?.department && (
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1 min-w-0 max-w-full">
-                          <Building2 className="h-3 w-3 text-slate-400 shrink-0" />
-                          <span className="truncate">{u.department}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Contact Info */}
-                    <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-100 dark:border-slate-800 min-w-0">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                        <span className="truncate flex-1 min-w-0" title={u?.email || 'No email registered'}>
-                          {u?.email || 'No email registered'}
-                        </span>
                       </div>
-                      {u?.phoneNumber && (
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          <span className="truncate flex-1 min-w-0" title={u.phoneNumber}>{u.phoneNumber}</span>
+                      {u?.phoneNumber ? (
+                        <div className="flex items-start gap-1.5 min-w-0">
+                          <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
+                          <span className="break-words [overflow-wrap:anywhere]">{u.phoneNumber}</span>
                         </div>
+                      ) : (
+                        <div className="text-slate-400 dark:text-slate-500 text-[11px] italic">No phone added</div>
                       )}
                     </div>
                   </div>
 
-                  {/* Quick Card Action Buttons */}
-                  <div className="grid grid-cols-2 gap-2 pt-2">
+                  {/* 6. Operations Action Footer */}
+                  <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800 min-w-0">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenView(u)}
-                      className="h-9 px-2 sm:px-3 text-xs font-bold rounded-xl text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer min-w-0 overflow-hidden"
+                      className="h-9 flex-1 min-w-[92px] px-2.5 text-xs font-bold rounded-xl text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                     >
                       <Eye className="mr-1.5 h-3.5 w-3.5 text-indigo-500 shrink-0" />
-                      <span className="truncate">View Profile</span>
+                      <span>View</span>
                     </Button>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenEdit(u)}
-                      className="h-9 px-2 sm:px-3 text-xs font-bold rounded-xl text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer min-w-0 overflow-hidden"
+                      className="h-9 flex-1 min-w-[92px] px-2.5 text-xs font-bold rounded-xl text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                     >
                       <Edit3 className="mr-1.5 h-3.5 w-3.5 text-slate-500 shrink-0" />
-                      <span className="truncate">Edit Profile</span>
+                      <span>Edit</span>
+                    </Button>
+                    <Button 
+                      type="button"
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => handleOpenOperations(u)}
+                      aria-label={`Operations for ${displayName}`}
+                      className="h-9 px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold border-slate-200 dark:border-slate-700 gap-1 cursor-pointer shrink-0 shadow-2xs"
+                    >
+                      <MoreVertical className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                      <span>Operations</span>
                     </Button>
                   </div>
                 </div>
@@ -1091,52 +1149,66 @@ export function StaffManagementContent() {
             })}
           </div>
 
-          {/* 2. DESKTOP RESPONSIVE TABLE */}
+          {/* 2. DESKTOP 6-COLUMN FIXED TABLE (ZERO HORIZONTAL OVERFLOW) */}
           <div className={cn(
-            "min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden",
-            viewMode === 'grid' ? "hidden" : "hidden md:block"
+            "min-w-0 w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden",
+            desktopTableVisibility
           )}>
-            <div className="mts-table-scroll">
-              <Table className={isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0"}>
-                <TableHeader className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800">
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 px-6 py-4">
+            <div className="mts-table-scroll min-w-0 w-full">
+              <table
+                className={cn(
+                  "w-full min-w-0 table-fixed text-left border-collapse",
+                  isCollapsed ? "lg:min-w-0" : "xl:min-w-0"
+                )}
+              >
+                <colgroup>
+                  <col className="w-[20%]" />
+                  <col className="w-[16%]" />
+                  <col className="w-[24%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[16%]" />
+                </colgroup>
+                <thead className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className={cn("font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 py-3.5 whitespace-normal leading-tight align-middle", desktopEdgePad)}>
                       Staff Personnel
-                    </TableHead>
-                    <TableHead className="font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 px-6 py-4">
-                      Role & Clearance
-                    </TableHead>
-                    <TableHead className="font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 px-6 py-4">
-                      Contact & Verification
-                    </TableHead>
-                    <TableHead className="font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 px-6 py-4 text-center">
+                    </th>
+                    <th className={cn("font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 py-3.5 whitespace-normal leading-tight align-middle", desktopCellPad)}>
+                      Role &amp; Clearance
+                    </th>
+                    <th className={cn("font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 py-3.5 whitespace-normal leading-tight align-middle", desktopCellPad)}>
+                      Contact &amp; Verification
+                    </th>
+                    <th className={cn("font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 py-3.5 text-center whitespace-normal leading-tight align-middle", desktopCellPad)}>
                       Account Status
-                    </TableHead>
-                    <TableHead className="font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 px-6 py-4 text-center">
+                    </th>
+                    <th className={cn("font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 py-3.5 text-center whitespace-normal leading-tight align-middle", desktopCellPad)}>
                       2FA Security
-                    </TableHead>
-                    <TableHead className="font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 px-6 py-4 text-right">
+                    </th>
+                    <th className={cn("font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 py-3.5 text-right whitespace-normal leading-tight align-middle", desktopEdgePad)}>
                       Operations
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {paginatedUsers.map((u) => {
                     const roleConfig = getRoleConfig(u?.role);
                     const isUserActive = Boolean(u?.isActive && (u?.accountStatus || 'ACTIVE') === 'ACTIVE');
                     const avatarSrc = u?.profileImage || u?.profilePhoto || null;
                     const displayName = u?.name || 'Staff Member';
-                    const displayUsername = u?.username || (u?.name ? u.name.toLowerCase().replace(/\s+/g, '') : 'staff');
+                    const rawUsername = u?.username || (u?.name ? u.name.toLowerCase().replace(/\s+/g, '') : 'staff');
+                    const displayUsername = rawUsername.replace(/^@/, '');
 
                     return (
-                      <TableRow 
+                      <tr 
                         key={u.id} 
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/60 transition-colors border-b border-slate-100 dark:border-slate-800 last:border-none"
+                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/60 transition-colors"
                       >
-                        {/* Personnel */}
-                        <TableCell className="px-4 lg:px-6 py-3.5">
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-sm overflow-hidden shrink-0 border border-slate-800 shadow-xs">
+                        {/* 1. Staff Personnel */}
+                        <td className={cn("py-3.5 align-middle", desktopEdgePad)}>
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center font-bold text-xs lg:text-sm overflow-hidden shrink-0 border border-slate-800 dark:border-slate-700 shadow-xs">
                               {avatarSrc ? (
                                 <img 
                                   src={avatarSrc} 
@@ -1147,139 +1219,150 @@ export function StaffManagementContent() {
                                 <span>{getSafeInitials(displayName)}</span>
                               )}
                             </div>
-                            <div className="min-w-0">
-                              <span className="font-bold text-slate-900 dark:text-slate-100 block text-sm leading-snug" title={displayName}>
+                            <div className="min-w-0 flex-1">
+                              <span className="font-bold text-slate-900 dark:text-slate-100 block text-xs xl:text-sm leading-snug break-words [overflow-wrap:anywhere]">
                                 {displayName}
                               </span>
-                              <span className="text-xs text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1 mt-0.5" title={`@${displayUsername}`}>
-                                <AtSign className="h-3 w-3 shrink-0" />
-                                <span className="truncate">{displayUsername}</span>
+                              <span className="text-[11px] xl:text-xs text-slate-500 dark:text-slate-400 font-medium flex items-start gap-0.5 mt-0.5 min-w-0">
+                                <AtSign className="h-3 w-3 shrink-0 mt-0.5" />
+                                <span className="break-all [overflow-wrap:anywhere]">{displayUsername}</span>
                               </span>
                             </div>
                           </div>
-                        </TableCell>
+                        </td>
 
-                        {/* Role */}
-                        <TableCell className="px-4 lg:px-6 py-3.5">
-                          <div className="space-y-1">
-                            <Badge variant="outline" className={cn("text-[11px] font-bold px-2.5 py-0.5 rounded-lg border whitespace-nowrap", roleConfig.badge)}>
-                              <span className={cn("w-1.5 h-1.5 rounded-full mr-1.5 inline-block shrink-0", roleConfig.dot)} />
-                              {roleConfig.label}
+                        {/* 2. Role & Clearance */}
+                        <td className={cn("py-3.5 align-middle", desktopCellPad)}>
+                          <div className="space-y-1 min-w-0">
+                            <Badge variant="outline" className={cn("text-[10px] xl:text-[11px] font-bold px-2 py-0.5 rounded-lg border whitespace-normal text-left leading-tight inline-flex items-center gap-1.5 max-w-full", roleConfig.badge)}>
+                              <span className={cn("w-1.5 h-1.5 rounded-full inline-block shrink-0", roleConfig.dot)} />
+                              <span>{roleConfig.label}</span>
                             </Badge>
                             {u?.department && (
-                              <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 flex items-center gap-1 pl-0.5 truncate max-w-[120px] lg:max-w-[160px]" title={u.department}>
-                                <Building2 className="h-3 w-3 shrink-0" /> {u.department}
+                              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-start gap-1 pl-0.5 min-w-0">
+                                <Building2 className="h-3 w-3 shrink-0 mt-0.5" />
+                                <span className="break-words [overflow-wrap:anywhere]">{u.department}</span>
                               </div>
                             )}
                           </div>
-                        </TableCell>
+                        </td>
 
-                        {/* Contact & Verification */}
-                        <TableCell className="px-4 lg:px-6 py-3.5">
-                          <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300 font-medium">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                                <span className="truncate max-w-[130px] lg:max-w-[170px]">{u?.email || 'No email'}</span>
+                        {/* 3. Contact & Verification */}
+                        <td className={cn("py-3.5 align-middle", desktopCellPad)}>
+                          <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 font-medium min-w-0">
+                            <div className="flex flex-wrap items-start gap-1.5 min-w-0">
+                              <div className="flex items-start gap-1.5 min-w-0 flex-1">
+                                <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                <span className="break-all [overflow-wrap:anywhere] leading-snug text-slate-800 dark:text-slate-200">
+                                  {u?.email || 'No email'}
+                                </span>
                               </div>
                               {Boolean(u?.emailVerified) ? (
-                                <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-[9px] font-extrabold px-1.5 py-0.5 rounded inline-flex items-center gap-0.5 shadow-2xs">
-                                  <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" />
-                                  Verified
+                                <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-[9px] font-extrabold px-1.5 py-0.5 rounded inline-flex items-center gap-0.5 shadow-2xs shrink-0">
+                                  <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                  <span>Verified</span>
                                 </Badge>
                               ) : (
-                                <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 text-[9px] font-extrabold px-1.5 py-0.5 rounded inline-flex items-center gap-0.5">
-                                  <AlertCircle className="h-2.5 w-2.5 text-amber-600 dark:text-amber-400" />
-                                  Unverified
+                                <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 text-[9px] font-extrabold px-1.5 py-0.5 rounded inline-flex items-center gap-0.5 shrink-0">
+                                  <AlertCircle className="h-2.5 w-2.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                  <span>Unverified</span>
                                 </Badge>
                               )}
                             </div>
                             {u?.phoneNumber ? (
-                              <div className="flex items-center gap-2">
-                                <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                                <span>{u.phoneNumber}</span>
+                              <div className="flex items-start gap-1.5 min-w-0">
+                                <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                <span className="break-words [overflow-wrap:anywhere]">{u.phoneNumber}</span>
                               </div>
                             ) : (
                               <div className="text-slate-400 dark:text-slate-500 text-[11px] italic">No phone added</div>
                             )}
                           </div>
-                        </TableCell>
+                        </td>
 
-                        {/* Status */}
-                        <TableCell className="px-4 lg:px-6 py-3.5 text-center">
+                        {/* 4. Account Status */}
+                        <td className={cn("py-3.5 text-center align-middle", desktopCellPad)}>
                           <Badge 
                             variant="outline" 
                             className={cn(
-                              "text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider border inline-flex items-center gap-1.5",
+                              "text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider border inline-flex items-center gap-1 whitespace-nowrap max-w-full",
                               isUserActive 
                                 ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" 
                                 : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
                             )}
                           >
-                            <span className={cn("w-1.5 h-1.5 rounded-full", isUserActive ? "bg-emerald-500" : "bg-rose-500")} />
-                            {isUserActive ? 'Active' : 'Locked'}
+                            <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", isUserActive ? "bg-emerald-500" : "bg-rose-500")} />
+                            <span>{isUserActive ? 'Active' : 'Locked'}</span>
                           </Badge>
-                        </TableCell>
+                        </td>
 
-                        {/* 2FA Status */}
-                        <TableCell className="px-4 lg:px-6 py-3.5 text-center">
+                        {/* 5. 2FA Security */}
+                        <td className={cn("py-3.5 text-center align-middle", desktopCellPad)}>
                           {is2FAActive(u) ? (
                             <Badge 
                               variant="outline" 
-                              className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 shadow-2xs whitespace-nowrap"
+                              className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 shadow-2xs whitespace-nowrap max-w-full"
                             >
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                              Enabled
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                              <span>Enabled</span>
                             </Badge>
                           ) : (
                             <Badge 
                               variant="outline" 
-                              className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap"
+                              className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap max-w-full"
                             >
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                              Disabled
+                              <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                              <span>Disabled</span>
                             </Badge>
                           )}
-                        </TableCell>
+                        </td>
 
-                        {/* Operations Action Buttons */}
-                        <TableCell className="px-4 lg:px-6 py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1">
+                        {/* 6. Operations */}
+                        <td className={cn("py-3.5 text-right align-middle", desktopEdgePad)}>
+                          <div className="flex flex-wrap items-center justify-end gap-1">
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
                               onClick={() => handleOpenView(u)}
-                              className="h-8 px-2 lg:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
+                              aria-label={`View profile for ${displayName}`}
+                              title="View profile"
+                              className="h-8 min-w-[32px] px-2 2xl:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
                             >
-                              <Eye className="h-3.5 w-3.5 lg:mr-1 text-indigo-500" /><span className="hidden lg:inline">View</span>
+                              <Eye className="h-3.5 w-3.5 2xl:mr-1 text-indigo-500 shrink-0" />
+                              <span className="hidden 2xl:inline">View</span>
                             </Button>
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
                               onClick={() => handleOpenEdit(u)}
-                              className="h-8 px-2 lg:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
+                              aria-label={`Edit profile for ${displayName}`}
+                              title="Edit profile"
+                              className="h-8 min-w-[32px] px-2 2xl:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
                             >
-                              <Edit3 className="h-3.5 w-3.5 lg:mr-1 text-slate-500" /><span className="hidden lg:inline">Edit</span>
+                              <Edit3 className="h-3.5 w-3.5 2xl:mr-1 text-slate-500 shrink-0" />
+                              <span className="hidden 2xl:inline">Edit</span>
                             </Button>
                             <Button 
                               type="button"
                               variant="outline" 
                               size="sm" 
                               onClick={() => handleOpenOperations(u)}
-                              className="h-8 px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs border-slate-200 dark:border-slate-700 gap-1 shadow-2xs cursor-pointer"
+                              aria-label={`Operations for ${displayName}`}
+                              title="Staff operations"
+                              className="h-8 min-w-[32px] px-2 2xl:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs border-slate-200 dark:border-slate-700 gap-1 shadow-2xs cursor-pointer"
                             >
-                              <MoreVertical className="h-3.5 w-3.5 text-slate-400" />
-                              <span className="hidden xl:inline">Operations</span>
+                              <MoreVertical className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                              <span className="hidden 2xl:inline">Operations</span>
                             </Button>
                           </div>
-                        </TableCell>
-                      </TableRow>
+                        </td>
+                      </tr>
                     );
                   })}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -1316,14 +1399,16 @@ export function StaffManagementContent() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1 overflow-hidden">
-                  <DialogTitle className="text-base sm:text-lg font-black text-white truncate leading-snug">
+                  <DialogTitle className="text-base sm:text-lg font-black text-white leading-snug break-words [overflow-wrap:anywhere]">
                     {selectedUser?.name || 'Staff Operations'}
                   </DialogTitle>
-                  <DialogDescription className="text-xs text-indigo-200 flex items-center gap-1.5 mt-0.5 min-w-0 overflow-hidden">
-                    <AtSign className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{selectedUser?.username || (selectedUser?.name ? selectedUser.name.toLowerCase().replace(/\s+/g, '') : 'staff')}</span>
+                  <DialogDescription className="text-xs text-indigo-200 flex flex-wrap items-center gap-1.5 mt-0.5 min-w-0">
+                    <span className="inline-flex items-center gap-1 min-w-0">
+                      <AtSign className="h-3 w-3 shrink-0" />
+                      <span className="break-all [overflow-wrap:anywhere]">{selectedUser?.username || (selectedUser?.name ? selectedUser.name.toLowerCase().replace(/\s+/g, '') : 'staff')}</span>
+                    </span>
                     <span className="text-indigo-400 shrink-0">•</span>
-                    <span className="font-semibold text-white truncate flex-1 min-w-0">{selectedUser?.email || 'No email'}</span>
+                    <span className="font-semibold text-white break-all [overflow-wrap:anywhere] min-w-0">{selectedUser?.email || 'No email'}</span>
                   </DialogDescription>
                 </div>
               </div>
@@ -1807,52 +1892,52 @@ export function StaffManagementContent() {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-2.5 min-w-0">
                 <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Contact Details</div>
-                <div className="space-y-2 text-xs font-medium text-slate-700 dark:text-slate-300">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <div className="space-y-2 text-xs font-medium text-slate-700 dark:text-slate-300 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 min-w-0">
+                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                       <Mail className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" /> Work Email
                     </span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">{selectedUser?.email || 'Not provided'}</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 break-all [overflow-wrap:anywhere] sm:text-right">{selectedUser?.email || 'Not provided'}</span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 min-w-0">
+                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                       <Phone className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" /> Phone Number
                     </span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">{selectedUser?.phoneNumber || 'Not provided'}</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 break-words sm:text-right">{selectedUser?.phoneNumber || 'Not provided'}</span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 min-w-0">
+                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                       <MapPin className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" /> Address
                     </span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">{selectedUser?.address || 'Kathmandu, Nepal'}</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 break-words sm:text-right">{selectedUser?.address || 'Kathmandu, Nepal'}</span>
                   </div>
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-2.5 min-w-0">
                 <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Organization & Clearance</div>
-                <div className="space-y-2 text-xs font-medium text-slate-700 dark:text-slate-300">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <div className="space-y-2 text-xs font-medium text-slate-700 dark:text-slate-300 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 min-w-0">
+                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                       <Building2 className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" /> Department
                     </span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">{selectedUser?.department || 'General Operations'}</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 break-words sm:text-right">{selectedUser?.department || 'General Operations'}</span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 min-w-0">
+                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                       <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" /> Account Created
                     </span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 sm:text-right">
                       {formatSafeDate(selectedUser?.createdAt, 'MMM dd, yyyy', 'N/A')}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 min-w-0">
+                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                       <Clock className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" /> Last Active
                     </span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 sm:text-right">
                       {formatSafeDate(selectedUser?.lastLoginAt, 'MMM dd, yyyy HH:mm', 'Recently')}
                     </span>
                   </div>
@@ -2370,9 +2455,9 @@ export function StaffManagementContent() {
                 <AlertDialogTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">
                   {is2FAActive(target2FAUser) ? 'Disable Two-Factor Auth' : 'Enable Two-Factor Auth'}
                 </AlertDialogTitle>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 min-w-0 overflow-hidden">
-                  User: <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{target2FAUser?.name || 'User'}</span>
-                  <span className="block truncate text-slate-400 dark:text-slate-500">{target2FAUser?.email || ''}</span>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 min-w-0">
+                  User: <span className="font-semibold text-slate-800 dark:text-slate-200 break-words">{target2FAUser?.name || 'User'}</span>
+                  <span className="block break-all [overflow-wrap:anywhere] text-slate-400 dark:text-slate-500">{target2FAUser?.email || ''}</span>
                 </div>
               </div>
             </div>
@@ -2435,9 +2520,9 @@ export function StaffManagementContent() {
                 <AlertDialogTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">
                   Verify Email Address?
                 </AlertDialogTitle>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                  Target: <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{userToDirectVerify?.name || 'User'}</span>
-                  <span className="block truncate text-slate-400 dark:text-slate-500">{userToDirectVerify?.email || ''}</span>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 min-w-0">
+                  Target: <span className="font-semibold text-slate-800 dark:text-slate-200 break-words">{userToDirectVerify?.name || 'User'}</span>
+                  <span className="block break-all [overflow-wrap:anywhere] text-slate-400 dark:text-slate-500">{userToDirectVerify?.email || ''}</span>
                 </div>
               </div>
             </div>

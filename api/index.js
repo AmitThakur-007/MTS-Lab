@@ -23626,6 +23626,653 @@ function filterPubliclyTrackableRepairs(repairs, allLogs = [], referenceDate = /
   });
 }
 
+// api/_server/services/publicTrackingService.ts
+var NEPAL_TIMEZONE3 = "Asia/Kathmandu";
+var TRACKING_ERROR_MESSAGES = {
+  MISSING_REQUIRED_FIELDS: "Please enter your repair number and registered phone number.",
+  INVALID_INPUT: "Please check the information and try again.",
+  REPAIR_NOT_FOUND: "We couldn't find a repair matching those details. Please check your repair number and phone number.",
+  SERVICE_UNAVAILABLE: "We're temporarily unable to retrieve your repair information. Please try again shortly.",
+  RATE_LIMITED: "Too many tracking attempts. Please wait a minute and try again.",
+  INTERNAL_ERROR: "Something went wrong while checking your repair status. Please try again.",
+  METHOD_NOT_ALLOWED: "Method not allowed."
+};
+var IP_WINDOW_MS = 60 * 1e3;
+var IP_MAX_REQUESTS = 25;
+var PAIR_WINDOW_MS = 5 * 60 * 1e3;
+var PAIR_MAX_FAILURES = 10;
+var MAX_RATE_ENTRIES = 2e3;
+var ipBuckets = /* @__PURE__ */ new Map();
+var pairFailureBuckets = /* @__PURE__ */ new Map();
+function pruneBucketMap(map, windowMs, now) {
+  if (map.size <= MAX_RATE_ENTRIES) return;
+  for (const [k, v] of map.entries()) {
+    const recent = v.timestamps.filter((t) => now - t < windowMs);
+    if (recent.length === 0) {
+      map.delete(k);
+    } else {
+      v.timestamps = recent;
+    }
+    if (map.size <= MAX_RATE_ENTRIES * 0.75) break;
+  }
+}
+function extractClientIp(headers, fallbackIp) {
+  const xff = headers?.["x-forwarded-for"];
+  const firstForwarded = Array.isArray(xff) ? xff[0] : typeof xff === "string" ? xff.split(",")[0] : "";
+  const xri = headers?.["x-real-ip"];
+  const realIp = Array.isArray(xri) ? xri[0] : typeof xri === "string" ? xri : "";
+  return (firstForwarded || realIp || fallbackIp || "unknown").trim().slice(0, 64);
+}
+function checkRateLimit(ip, repairKey, now = Date.now()) {
+  pruneBucketMap(ipBuckets, IP_WINDOW_MS, now);
+  pruneBucketMap(pairFailureBuckets, PAIR_WINDOW_MS, now);
+  const ipBucket = ipBuckets.get(ip) || { timestamps: [] };
+  ipBucket.timestamps = ipBucket.timestamps.filter((t) => now - t < IP_WINDOW_MS);
+  if (ipBucket.timestamps.length >= IP_MAX_REQUESTS) {
+    const oldest = ipBucket.timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((IP_WINDOW_MS - (now - oldest)) / 1e3));
+    ipBuckets.set(ip, ipBucket);
+    return { allowed: false, retryAfterSec };
+  }
+  const pairKey = `${ip}:${repairKey.toUpperCase()}`;
+  const pairBucket = pairFailureBuckets.get(pairKey);
+  if (pairBucket) {
+    pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
+    if (pairBucket.timestamps.length >= PAIR_MAX_FAILURES) {
+      const oldest = pairBucket.timestamps[0];
+      const retryAfterSec = Math.max(1, Math.ceil((PAIR_WINDOW_MS - (now - oldest)) / 1e3));
+      return { allowed: false, retryAfterSec };
+    }
+  }
+  ipBucket.timestamps.push(now);
+  ipBuckets.set(ip, ipBucket);
+  return { allowed: true };
+}
+function recordFailedAttempt(ip, repairKey, now = Date.now()) {
+  const pairKey = `${ip}:${repairKey.toUpperCase()}`;
+  const pairBucket = pairFailureBuckets.get(pairKey) || { timestamps: [] };
+  pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
+  pairBucket.timestamps.push(now);
+  pairFailureBuckets.set(pairKey, pairBucket);
+}
+function normalizeRepairNumberInput(raw) {
+  if (raw === null || raw === void 0) return "";
+  return String(raw).trim().replace(/^#+/, "").replace(/\s+/g, "").trim();
+}
+function isValidRepairNumberFormat(cleanRepairNumber) {
+  if (!cleanRepairNumber || cleanRepairNumber.length < 2 || cleanRepairNumber.length > 40) {
+    return false;
+  }
+  return /^[A-Za-z0-9][A-Za-z0-9._\-\/]{1,39}$/.test(cleanRepairNumber);
+}
+function isValidPhoneInputFormat(rawPhone) {
+  const trimmed = String(rawPhone || "").trim();
+  if (!trimmed) {
+    return { valid: false, digits: "" };
+  }
+  if (!/^[+\d\s().-]+$/.test(trimmed)) {
+    return { valid: false, digits: "" };
+  }
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) {
+    return { valid: false, digits };
+  }
+  return { valid: true, digits };
+}
+function normalizePhoneDigits(phone) {
+  if (!phone) return "";
+  return String(phone).replace(/\D/g, "");
+}
+function canonicalizeNepalPhone(phone) {
+  let digits = normalizePhoneDigits(phone);
+  if (!digits) return "";
+  if (digits.startsWith("00977") && digits.length >= 12) {
+    digits = digits.slice(5);
+  } else if (digits.startsWith("977") && digits.length >= 10) {
+    digits = digits.slice(3);
+  }
+  while (digits.startsWith("0") && digits.length > 7) {
+    digits = digits.slice(1);
+  }
+  return digits;
+}
+function isPhoneMatching(providedPhoneRaw, recordPhone) {
+  const providedDigits = normalizePhoneDigits(providedPhoneRaw);
+  const recordDigits = normalizePhoneDigits(recordPhone);
+  if (!providedDigits || !recordDigits) return false;
+  if (providedDigits === recordDigits) return true;
+  const pCanonical = canonicalizeNepalPhone(providedDigits);
+  const dbCanonical = canonicalizeNepalPhone(recordDigits);
+  if (!pCanonical || !dbCanonical) return false;
+  if (pCanonical === dbCanonical) return true;
+  if (pCanonical.length >= 10 && dbCanonical.length >= 10) {
+    return pCanonical.slice(-10) === dbCanonical.slice(-10);
+  }
+  return false;
+}
+function escapePostgrestLikeLiteral(val) {
+  return val.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+}
+function formatNepalTimestamp(val) {
+  if (!val) return "";
+  try {
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return "";
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: NEPAL_TIMEZONE3,
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    }).format(d) + " NPT";
+  } catch {
+    return "";
+  }
+}
+function maskCustomerName(rawName) {
+  const trimmed = String(rawName || "").trim();
+  if (!trimmed) return "Valued Customer";
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return `${parts[0].charAt(0)}***`;
+  }
+  const first = `${parts[0].charAt(0)}***`;
+  const lastRaw = parts[parts.length - 1];
+  const last = lastRaw.length > 1 ? `${lastRaw.charAt(0)}***${lastRaw.slice(-1)}` : `${lastRaw.charAt(0)}***`;
+  return `${first} ${last}`;
+}
+function maskCustomerPhone(rawPhone) {
+  const digits = canonicalizeNepalPhone(rawPhone) || normalizePhoneDigits(rawPhone);
+  if (!digits || digits.length < 6) return void 0;
+  return `${digits.slice(0, 3)}****${digits.slice(-3)}`;
+}
+function extractPublicNote(msg) {
+  if (!msg) return null;
+  const match = msg.match(/Note:\s*([^.\n]+)/i) || msg.match(/Note:\s*(.+)$/i);
+  if (match && match[1]) {
+    let note = match[1].trim();
+    note = note.replace(/\bby\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*/gi, "").trim();
+    if (note && !note.toLowerCase().startsWith("by ") && note.length <= 200) {
+      return note;
+    }
+  }
+  return null;
+}
+function mapRawStatusToStageKey(rawStatus) {
+  const st = String(rawStatus || "").toUpperCase().trim();
+  if (!st || st.includes("RECEIVED") || st.includes("CREATED") || st === "PENDING") return "RECEIVED";
+  if (st.includes("DIAGNOS")) return "DIAGNOSING";
+  if (st.includes("PROCESS") || st.includes("PROGRESS") || st.includes("RESTORATION") || st.includes("WAITING_FOR_PARTS") || st === "REPAIRING" || st.includes("REPROBLEM") || st.includes("RE_PROBLEM")) {
+    return "RESTORATION";
+  }
+  if (st.includes("TEST") || st === "QA" || st.includes("QA_TESTING")) return "QA_TESTING";
+  if (st === "REPAIRED" || st.includes("READY") || st.includes("PICKUP") || st.includes("COURIER") || st.includes("DISPATCH") || st.includes("FIXED")) {
+    return "REPAIRED";
+  }
+  if (st === "DELIVERED" || st === "COMPLETED") return "DELIVERED";
+  if (st.includes("CANCEL")) return "CANCELLED";
+  if (st.includes("CANNOT")) return "CANNOT_REPAIR";
+  return st;
+}
+function buildChronologicalPublicLogs(rep, allExplicitLogs = []) {
+  const repLogs = (allExplicitLogs || []).filter((l) => l && l.repairId === rep.id).slice().sort((a, b) => {
+    const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return ta - tb;
+  });
+  const currentSt = String(rep.status || "RECEIVED").toUpperCase().trim();
+  const notesByStage = {};
+  const timestampByStage = {};
+  for (const l of repLogs) {
+    const stageKey = mapRawStatusToStageKey(l.status);
+    if (l.createdAt && !timestampByStage[stageKey]) {
+      timestampByStage[stageKey] = l.createdAt;
+    }
+    const note = extractPublicNote(l.message);
+    if (note) {
+      notesByStage[stageKey] = note;
+    }
+  }
+  const isDelivered = currentSt === "DELIVERED" || currentSt === "COMPLETED";
+  const isRepaired = [
+    "REPAIRED",
+    "READY_FOR_PICKUP",
+    "READY_FOR_DELIVERY",
+    "READY",
+    "COURIER_DISPATCHED",
+    "DISPATCHED_VIA_COURIER",
+    "REPROBLEM_FIXED",
+    "WARRANTY_FIXED"
+  ].includes(currentSt);
+  const isTesting = ["TESTING", "QA_TESTING", "QA"].includes(currentSt);
+  const isRestoration = [
+    "IN_PROCESS",
+    "IN_PROGRESS",
+    "WAITING_FOR_PARTS",
+    "RESTORATION",
+    "REPAIRING",
+    "RE_PROBLEM",
+    "REPROBLEM"
+  ].includes(currentSt);
+  const isDiagnosing = currentSt === "DIAGNOSING";
+  const isCancelled = currentSt.includes("CANCEL");
+  const isCannotRepair = currentSt.includes("CANNOT");
+  const fallbackCreated = rep.createdAt || rep.updatedAt || null;
+  const fallbackUpdated = rep.updatedAt || rep.createdAt || null;
+  const fallbackDelivered = rep.deliveredAt || rep.courierOutDeliveredDate || fallbackUpdated;
+  const trace = [];
+  const safeTicketRef = String(rep.repairNumber || "TICKET").replace(/[^A-Za-z0-9_-]/g, "");
+  const receivedTs = timestampByStage["RECEIVED"] || fallbackCreated;
+  trace.push({
+    id: `stage-${safeTicketRef}-received`,
+    action: "STATUS_UPDATED",
+    status: "RECEIVED",
+    title: "Received",
+    notes: "Device received, securely cataloged in MTS Lab laboratory queue, and assigned initial tracking.",
+    message: "Device received, securely cataloged in MTS Lab laboratory queue, and assigned initial tracking.",
+    statusText: "Completed",
+    createdAt: receivedTs,
+    nepalTime: formatNepalTimestamp(receivedTs)
+  });
+  if (isDelivered || isRepaired || isTesting || isRestoration || isDiagnosing || Boolean(timestampByStage["DIAGNOSING"])) {
+    const isPast = isDelivered || isRepaired || isTesting || isRestoration || isCancelled || isCannotRepair;
+    const ts = timestampByStage["DIAGNOSING"] || (!isPast ? fallbackUpdated : null);
+    const desc = isPast ? "Hardware diagnostic assessment, component fault analysis, and micro-inspection completed." : "Hardware diagnostic assessment and multi-point circuit inspection under way.";
+    trace.push({
+      id: `stage-${safeTicketRef}-diagnosing`,
+      action: "STATUS_UPDATED",
+      status: "DIAGNOSING",
+      title: "Diagnosing",
+      notes: desc,
+      message: desc,
+      statusText: isPast ? "Completed" : "Active",
+      createdAt: ts,
+      nepalTime: formatNepalTimestamp(ts)
+    });
+  }
+  if (isDelivered || isRepaired || isTesting || isRestoration || Boolean(timestampByStage["RESTORATION"])) {
+    const isPast = isDelivered || isRepaired || isTesting || isCancelled || isCannotRepair;
+    const customNote = notesByStage["RESTORATION"] || "";
+    const ts = timestampByStage["RESTORATION"] || (!isPast ? fallbackUpdated : null);
+    const desc = isPast ? customNote ? `Component restoration and precision servicing successfully executed. (${customNote})` : "Component restoration and precision servicing successfully executed by certified hardware engineers." : "Active hardware restoration and component servicing is currently in progress.";
+    trace.push({
+      id: `stage-${safeTicketRef}-restoration`,
+      action: "STATUS_UPDATED",
+      status: "RESTORATION",
+      title: "Restoration",
+      notes: desc,
+      message: desc,
+      statusText: isPast ? "Completed" : "Active",
+      createdAt: ts,
+      nepalTime: formatNepalTimestamp(ts)
+    });
+  }
+  if (isDelivered || isRepaired || isTesting || Boolean(timestampByStage["QA_TESTING"])) {
+    const isPast = isDelivered || isRepaired || isCancelled || isCannotRepair;
+    const ts = timestampByStage["QA_TESTING"] || (!isPast ? fallbackUpdated : null);
+    const desc = isPast ? "The repaired device completed comprehensive quality verification, electrical diagnostic check, and functionality testing." : "The repaired device is undergoing comprehensive quality verification, electrical diagnostic check, and calibration.";
+    trace.push({
+      id: `stage-${safeTicketRef}-qa`,
+      action: "STATUS_UPDATED",
+      status: "QA_TESTING",
+      title: "QA Testing",
+      notes: desc,
+      message: desc,
+      statusText: isPast ? "Completed" : "Active",
+      createdAt: ts,
+      nepalTime: formatNepalTimestamp(ts)
+    });
+  }
+  if (isDelivered || isRepaired) {
+    const customNote = notesByStage["REPAIRED"] || "";
+    const ts = timestampByStage["REPAIRED"] || (!isDelivered ? fallbackUpdated : null);
+    const desc = customNote ? `The technical repair was successfully completed and quality verification passed. (${customNote})` : "The technical repair was successfully completed and the device passed the required quality verification.";
+    trace.push({
+      id: `stage-${safeTicketRef}-repaired`,
+      action: "STATUS_UPDATED",
+      status: "REPAIRED",
+      title: "Repaired",
+      notes: desc,
+      message: desc,
+      statusText: "Completed",
+      createdAt: ts,
+      nepalTime: formatNepalTimestamp(ts)
+    });
+  }
+  if (isDelivered) {
+    const ts = timestampByStage["DELIVERED"] || fallbackDelivered;
+    trace.push({
+      id: `stage-${safeTicketRef}-delivered`,
+      action: "STATUS_UPDATED",
+      status: "DELIVERED",
+      title: "Delivered",
+      notes: "The device was safely delivered and handed over to the customer.",
+      message: "The device was safely delivered and handed over to the customer.",
+      statusText: "Completed",
+      createdAt: ts,
+      nepalTime: formatNepalTimestamp(ts)
+    });
+  }
+  if (isCancelled) {
+    const ts = timestampByStage["CANCELLED"] || fallbackUpdated;
+    trace.push({
+      id: `stage-${safeTicketRef}-cancelled`,
+      action: "STATUS_UPDATED",
+      status: "CANCELLED",
+      title: "Service Cancelled",
+      notes: "Repair service ticket was closed or cancelled upon customer consultation.",
+      message: "Repair service ticket was closed or cancelled upon customer consultation.",
+      statusText: "Closed",
+      createdAt: ts,
+      nepalTime: formatNepalTimestamp(ts)
+    });
+  } else if (isCannotRepair) {
+    const ts = timestampByStage["CANNOT_REPAIR"] || fallbackUpdated;
+    trace.push({
+      id: `stage-${safeTicketRef}-cannot-repair`,
+      action: "STATUS_UPDATED",
+      status: "CANNOT_REPAIR",
+      title: "Cannot Repair",
+      notes: "Hardware damage exceeds viable safe restoration limits or replacement parts are unavailable.",
+      message: "Hardware damage exceeds viable safe restoration limits or replacement parts are unavailable.",
+      statusText: "Closed",
+      createdAt: ts,
+      nepalTime: formatNepalTimestamp(ts)
+    });
+  }
+  return trace;
+}
+function sanitizePublicRepairRecord(rep, allExplicitLogs = []) {
+  const normalizedBrand = normalizeDeviceBrand(rep.deviceBrand) || rep.deviceBrand || "";
+  const logs = buildChronologicalPublicLogs(rep, allExplicitLogs);
+  return {
+    repairNumber: rep.repairNumber,
+    customerName: maskCustomerName(rep.customerName),
+    customerPhone: maskCustomerPhone(rep.customerPhone),
+    deviceBrand: normalizedBrand,
+    deviceModel: rep.deviceModel || "",
+    problemDescription: rep.problemDescription || void 0,
+    conditionNotes: rep.conditionNotes || void 0,
+    accessoriesReceived: rep.accessoriesReceived || void 0,
+    status: rep.status || "RECEIVED",
+    expectedCompletionDate: rep.expectedCompletionDate || void 0,
+    receivingMethod: rep.receivingMethod || void 0,
+    isCourierIn: Boolean(rep.isCourierIn),
+    isCourierOut: Boolean(rep.isCourierOut),
+    isReturnCourierDispatched: Boolean(rep.isReturnCourierDispatched),
+    courierStatus: rep.courierStatus || void 0,
+    returnCourierCompany: rep.returnCourierCompany || void 0,
+    returnCourierTrackingNumber: rep.returnCourierTrackingNumber || void 0,
+    returnCourierDispatchDate: rep.returnCourierDispatchDate || void 0,
+    deliveredAt: rep.deliveredAt || void 0,
+    hasBatteryWarranty: Boolean(rep.hasBatteryWarranty),
+    batteryWarrantyPeriod: rep.batteryWarrantyPeriod || void 0,
+    batteryWarrantyExpiry: rep.batteryWarrantyExpiry || void 0,
+    createdAt: rep.createdAt || void 0,
+    updatedAt: rep.updatedAt || void 0,
+    timezone: NEPAL_TIMEZONE3,
+    logs
+  };
+}
+var PUBLIC_REPAIR_SELECT_FIELDS = `
+  id,
+  repairNumber,
+  customerId,
+  customerName,
+  customerPhone,
+  deviceBrand,
+  deviceModel,
+  problemDescription,
+  conditionNotes,
+  accessoriesReceived,
+  status,
+  expectedCompletionDate,
+  receivingMethod,
+  isCourierIn,
+  isCourierOut,
+  isReturnCourierDispatched,
+  courierStatus,
+  returnCourierCompany,
+  returnCourierTrackingNumber,
+  returnCourierDispatchDate,
+  courierOutDeliveredDate,
+  hasBatteryWarranty,
+  batteryWarrantyPeriod,
+  batteryWarrantyExpiry,
+  createdAt,
+  updatedAt
+`;
+function doesRepairNumberMatchCandidate(cleanInput, candidateRepairNumber) {
+  const dbNum = String(candidateRepairNumber || "").trim().replace(/^#+/, "").toUpperCase();
+  const userNum = cleanInput.toUpperCase();
+  if (!dbNum || !userNum) return false;
+  if (dbNum === userNum) return true;
+  if (userNum.length >= 3 && dbNum.endsWith(`-${userNum}`)) return true;
+  return false;
+}
+async function executePublicRepairTracking(params) {
+  const method = (params.method || "GET").toUpperCase();
+  if (method === "OPTIONS") {
+    return { statusCode: 200, body: {} };
+  }
+  if (method !== "GET" && method !== "POST") {
+    return {
+      statusCode: 405,
+      body: {
+        success: false,
+        code: "METHOD_NOT_ALLOWED",
+        error: TRACKING_ERROR_MESSAGES.METHOD_NOT_ALLOWED,
+        message: TRACKING_ERROR_MESSAGES.METHOD_NOT_ALLOWED
+      }
+    };
+  }
+  try {
+    const query = params.query || {};
+    const body = params.body && typeof params.body === "object" ? params.body : {};
+    const rawRepairNumber = body.repairNumber ?? query.repairNumber ?? body.ticketNumber ?? query.ticketNumber ?? body.ticket ?? query.ticket ?? body.job ?? query.job ?? "";
+    const rawPhone = body.phone ?? query.phone ?? body.customerPhone ?? query.customerPhone ?? "";
+    const repairStr = String(rawRepairNumber || "").trim();
+    const phoneStr = String(rawPhone || "").trim();
+    if (!repairStr || !phoneStr) {
+      return {
+        statusCode: 400,
+        body: {
+          success: false,
+          code: "MISSING_REQUIRED_FIELDS",
+          error: TRACKING_ERROR_MESSAGES.MISSING_REQUIRED_FIELDS,
+          message: TRACKING_ERROR_MESSAGES.MISSING_REQUIRED_FIELDS
+        }
+      };
+    }
+    const cleanRepairNumber = normalizeRepairNumberInput(repairStr);
+    const phoneCheck = isValidPhoneInputFormat(phoneStr);
+    if (!isValidRepairNumberFormat(cleanRepairNumber) || !phoneCheck.valid) {
+      return {
+        statusCode: 400,
+        body: {
+          success: false,
+          code: "INVALID_INPUT",
+          error: TRACKING_ERROR_MESSAGES.INVALID_INPUT,
+          message: TRACKING_ERROR_MESSAGES.INVALID_INPUT
+        }
+      };
+    }
+    const ip = extractClientIp(params.headers, params.clientIp);
+    const now = params.now || /* @__PURE__ */ new Date();
+    const rate = checkRateLimit(ip, cleanRepairNumber, now.getTime());
+    if (!rate.allowed) {
+      return {
+        statusCode: 429,
+        headers: rate.retryAfterSec ? { "Retry-After": String(rate.retryAfterSec) } : void 0,
+        body: {
+          success: false,
+          code: "RATE_LIMITED",
+          error: TRACKING_ERROR_MESSAGES.RATE_LIMITED,
+          message: TRACKING_ERROR_MESSAGES.RATE_LIMITED
+        }
+      };
+    }
+    const { supabase } = params;
+    const escapedExact = escapePostgrestLikeLiteral(cleanRepairNumber);
+    const { data: exactCandidates, error: exactErr } = await supabase.from("Repair").select(PUBLIC_REPAIR_SELECT_FIELDS).ilike("repairNumber", escapedExact).order("createdAt", { ascending: false }).limit(15);
+    if (exactErr) {
+      console.error("[PUBLIC TRACK EXACT QUERY ERROR]", exactErr);
+      return {
+        statusCode: 503,
+        body: {
+          success: false,
+          code: "SERVICE_UNAVAILABLE",
+          error: TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE,
+          message: TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE
+        }
+      };
+    }
+    let candidates = Array.isArray(exactCandidates) ? exactCandidates : [];
+    if (candidates.length === 0 && cleanRepairNumber.length >= 3) {
+      const { data: suffixCandidates, error: suffixErr } = await supabase.from("Repair").select(PUBLIC_REPAIR_SELECT_FIELDS).ilike("repairNumber", `%-${escapedExact}`).order("createdAt", { ascending: false }).limit(15);
+      if (suffixErr) {
+        console.error("[PUBLIC TRACK SUFFIX QUERY ERROR]", suffixErr);
+        return {
+          statusCode: 503,
+          body: {
+            success: false,
+            code: "SERVICE_UNAVAILABLE",
+            error: TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE,
+            message: TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE
+          }
+        };
+      }
+      candidates = (suffixCandidates || []).filter(
+        (c) => doesRepairNumberMatchCandidate(cleanRepairNumber, c?.repairNumber)
+      );
+    }
+    if (candidates.length === 0) {
+      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
+      return {
+        statusCode: 404,
+        body: {
+          success: false,
+          code: "REPAIR_NOT_FOUND",
+          repair: null,
+          repairs: [],
+          devices: [],
+          error: TRACKING_ERROR_MESSAGES.REPAIR_NOT_FOUND,
+          message: TRACKING_ERROR_MESSAGES.REPAIR_NOT_FOUND
+        }
+      };
+    }
+    const directMatched = [];
+    const needsCustomerLookup = [];
+    for (const cand of candidates) {
+      if (isPhoneMatching(phoneStr, cand.customerPhone)) {
+        directMatched.push(cand);
+      } else if (cand.customerId) {
+        needsCustomerLookup.push(cand);
+      }
+    }
+    const allVerifiedMatches = [...directMatched];
+    if (needsCustomerLookup.length > 0) {
+      const customerIds = Array.from(new Set(needsCustomerLookup.map((c) => c.customerId).filter(Boolean)));
+      const { data: linkedCustomers, error: custErr } = await supabase.from("Customer").select("id, phone, alternativePhone").in("id", customerIds);
+      if (custErr) {
+        console.error("[PUBLIC TRACK CUSTOMER VERIFY ERROR]", custErr);
+        return {
+          statusCode: 503,
+          body: {
+            success: false,
+            code: "SERVICE_UNAVAILABLE",
+            error: TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE,
+            message: TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE
+          }
+        };
+      }
+      const custById = /* @__PURE__ */ new Map();
+      for (const cust of linkedCustomers || []) {
+        if (cust?.id) custById.set(cust.id, cust);
+      }
+      for (const cand of needsCustomerLookup) {
+        const linked = custById.get(cand.customerId);
+        if (linked && (isPhoneMatching(phoneStr, linked.phone) || isPhoneMatching(phoneStr, linked.alternativePhone))) {
+          allVerifiedMatches.push(cand);
+        }
+      }
+    }
+    if (allVerifiedMatches.length === 0) {
+      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
+      return {
+        statusCode: 404,
+        body: {
+          success: false,
+          code: "REPAIR_NOT_FOUND",
+          repair: null,
+          repairs: [],
+          devices: [],
+          error: TRACKING_ERROR_MESSAGES.REPAIR_NOT_FOUND,
+          message: TRACKING_ERROR_MESSAGES.REPAIR_NOT_FOUND
+        }
+      };
+    }
+    const allRepairIds = allVerifiedMatches.map((r) => r.id).filter(Boolean);
+    let allExplicitLogs = [];
+    if (allRepairIds.length > 0) {
+      const { data: logRows, error: logErr } = await supabase.from("RepairLog").select("id, repairId, status, message, createdAt").in("repairId", allRepairIds).order("createdAt", { ascending: true });
+      if (logErr) {
+        console.error("[PUBLIC TRACK LOG QUERY ERROR]", logErr);
+        return {
+          statusCode: 503,
+          body: {
+            success: false,
+            code: "SERVICE_UNAVAILABLE",
+            error: TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE,
+            message: TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE
+          }
+        };
+      }
+      allExplicitLogs = logRows || [];
+    }
+    const trackableRepairs = filterPubliclyTrackableRepairs(allVerifiedMatches, allExplicitLogs, now);
+    if (!trackableRepairs || trackableRepairs.length === 0) {
+      return {
+        statusCode: 404,
+        body: {
+          success: false,
+          code: "REPAIR_NOT_FOUND",
+          repair: null,
+          repairs: [],
+          devices: [],
+          error: TRACKING_ERROR_MESSAGES.REPAIR_NOT_FOUND,
+          message: TRACKING_ERROR_MESSAGES.REPAIR_NOT_FOUND
+        }
+      };
+    }
+    const sanitizedAll = trackableRepairs.map((rep) => sanitizePublicRepairRecord(rep, allExplicitLogs));
+    const sanitizedPrimary = sanitizedAll[0];
+    return {
+      statusCode: 200,
+      body: {
+        success: true,
+        repair: sanitizedPrimary,
+        repairs: sanitizedAll,
+        devices: sanitizedAll,
+        ...sanitizedPrimary
+      }
+    };
+  } catch (err) {
+    console.error("[PUBLIC TRACK UNEXPECTED EXCEPTION]", err?.message || err);
+    return {
+      statusCode: 500,
+      body: {
+        success: false,
+        code: "INTERNAL_ERROR",
+        error: TRACKING_ERROR_MESSAGES.INTERNAL_ERROR,
+        message: TRACKING_ERROR_MESSAGES.INTERNAL_ERROR
+      }
+    };
+  }
+}
+
 // api/_server/routes/public.ts
 import fs10 from "fs";
 import path10 from "path";
@@ -23664,388 +24311,27 @@ var handlePublicSlideById = async (req, res) => {
 };
 router21.get("/slides/:id", handlePublicSlideById);
 router21.get("/home-slides/:id", handlePublicSlideById);
-function normalizePhoneDigits(phone) {
-  if (!phone) return "";
-  return String(phone).replace(/\D/g, "");
-}
-function isPhoneMatching(providedPhoneDigits, recordPhone) {
-  if (!providedPhoneDigits || !recordPhone) return false;
-  const dbDigits = normalizePhoneDigits(recordPhone);
-  if (!dbDigits) return false;
-  if (providedPhoneDigits === dbDigits) return true;
-  const p10 = providedPhoneDigits.length >= 10 ? providedPhoneDigits.slice(-10) : providedPhoneDigits;
-  const db10 = dbDigits.length >= 10 ? dbDigits.slice(-10) : dbDigits;
-  if (p10.length === 10 && db10.length === 10 && p10 === db10) return true;
-  if (providedPhoneDigits.length < 10 && dbDigits.length < 10 && providedPhoneDigits.length >= 7 && dbDigits.length >= 7) {
-    if (providedPhoneDigits.slice(-7) === dbDigits.slice(-7)) return true;
-  }
-  return false;
-}
 var handlePublicTrack = async (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
   res.setHeader("Pragma", "no-cache");
   res.setHeader("Expires", "0");
-  try {
-    const rawRepairNumber = req.body?.repairNumber || req.query?.repairNumber || req.body?.ticketNumber || req.query?.ticketNumber || "";
-    const rawPhone = req.body?.phone || req.query?.phone || req.body?.customerPhone || req.query?.customerPhone || "";
-    const cleanRepairNumber = String(rawRepairNumber).trim().replace(/^#+/, "").trim();
-    const cleanPhone = normalizePhoneDigits(String(rawPhone));
-    const phone10 = cleanPhone.length >= 10 ? cleanPhone.slice(-10) : cleanPhone;
-    if (!cleanRepairNumber && !cleanPhone) {
-      return res.status(400).json({ success: false, error: "Please enter your Repair Number or Registered Phone Number." });
-    }
-    if (!cleanRepairNumber && cleanPhone.length < 7) {
-      return res.status(400).json({ success: false, error: "Please enter a valid Phone Number (minimum 7 digits) or Repair Number." });
-    }
-    const selectFields = `
-      id,
-      repairNumber,
-      customerId,
-      customerName,
-      customerPhone,
-      customerEmail,
-      customerAddress,
-      deviceBrand,
-      deviceModel,
-      problemDescription,
-      deviceCondition,
-      conditionNotes,
-      accessoriesReceived,
-      status,
-      priority,
-      expectedCompletionDate,
-      estimatedCost,
-      advancePaid,
-      totalPaid,
-      paymentStatus,
-      receivingMethod,
-      isCourierIn,
-      isCourierOut,
-      courierStatus,
-      courierCompany,
-      courierTrackingNumber,
-      returnCourierCompany,
-      returnCourierTrackingNumber,
-      returnCourierDispatchDate,
-      courierOutDeliveredDate,
-      hasBatteryWarranty,
-      batteryWarrantyPeriod,
-      batteryType,
-      batteryHealth,
-      batterySerial,
-      batteryWarrantyExpiry,
-      warrantyTerms,
-      remarks,
-      createdAt,
-      updatedAt
-    `;
-    let allMatchingRepairs = [];
-    if (cleanRepairNumber && cleanPhone) {
-      const { data: candidates, error: cErr } = await supabaseAdmin.from("Repair").select(selectFields).or(`repairNumber.eq.${cleanRepairNumber},repairNumber.ilike.%${cleanRepairNumber}%`).order("createdAt", { ascending: false }).limit(10);
-      if (cErr) {
-        console.error("[PUBLIC TRACK CANDIDATE ERROR]", cErr);
-      }
-      if (candidates && candidates.length > 0) {
-        for (const cand of candidates) {
-          if (isPhoneMatching(cleanPhone, cand.customerPhone)) {
-            allMatchingRepairs.push(cand);
-          } else if (cand.customerId) {
-            const { data: linkedCustomer } = await supabaseAdmin.from("Customer").select("phone, alternativePhone").eq("id", cand.customerId).maybeSingle();
-            if (linkedCustomer && (isPhoneMatching(cleanPhone, linkedCustomer.phone) || isPhoneMatching(cleanPhone, linkedCustomer.alternativePhone))) {
-              allMatchingRepairs.push(cand);
-            }
-          }
-        }
-      }
-    } else if (cleanRepairNumber) {
-      const { data: singleRepair } = await supabaseAdmin.from("Repair").select(selectFields).or(`repairNumber.eq.${cleanRepairNumber},repairNumber.ilike.%${cleanRepairNumber}%`).order("createdAt", { ascending: false }).limit(1).maybeSingle();
-      if (singleRepair) {
-        allMatchingRepairs.push(singleRepair);
-      }
-    } else if (cleanPhone) {
-      const { data: directMatches } = await supabaseAdmin.from("Repair").select(selectFields).or(`customerPhone.eq.${cleanPhone},customerPhone.ilike.%${phone10}%`).order("createdAt", { ascending: false }).limit(20);
-      if (directMatches && directMatches.length > 0) {
-        for (const r of directMatches) {
-          if (isPhoneMatching(cleanPhone, r.customerPhone)) {
-            allMatchingRepairs.push(r);
-          }
-        }
-      }
-      const { data: cusList } = await supabaseAdmin.from("Customer").select("id, phone, alternativePhone").or(`phone.eq.${cleanPhone},phone.ilike.%${phone10}%,alternativePhone.ilike.%${phone10}%`).limit(10);
-      if (cusList && cusList.length > 0) {
-        for (const cus of cusList) {
-          if (isPhoneMatching(cleanPhone, cus.phone) || isPhoneMatching(cleanPhone, cus.alternativePhone)) {
-            const { data: customerRepairs } = await supabaseAdmin.from("Repair").select(selectFields).eq("customerId", cus.id).order("createdAt", { ascending: false }).limit(10);
-            if (customerRepairs) {
-              for (const cr of customerRepairs) {
-                if (!allMatchingRepairs.some((existing) => existing.id === cr.id)) {
-                  allMatchingRepairs.push(cr);
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-    if (!allMatchingRepairs || allMatchingRepairs.length === 0) {
-      return res.status(200).json({
-        success: true,
-        repair: null,
-        repairs: [],
-        devices: [],
-        message: "No repair records found matching your tracking information."
-      });
-    }
-    const allRepairIds = allMatchingRepairs.map((r) => r.id);
-    const { data: allExplicitLogs } = await supabaseAdmin.from("RepairLog").select("id, repairId, status, message, createdAt").in("repairId", allRepairIds).order("createdAt", { ascending: false });
-    const trackableRepairs = filterPubliclyTrackableRepairs(allMatchingRepairs, allExplicitLogs || []);
-    if (!trackableRepairs || trackableRepairs.length === 0) {
-      return res.status(200).json({
-        success: true,
-        repair: null,
-        repairs: [],
-        devices: [],
-        message: "No active repair records found matching your tracking information."
-      });
-    }
-    const primaryRepair = trackableRepairs[0];
-    const getCustomerLogDesc = (logStatus, currentOverallStatus) => {
-      const st = (logStatus || currentOverallStatus || "RECEIVED").toUpperCase().trim();
-      const currentSt = (currentOverallStatus || "RECEIVED").toUpperCase().trim();
-      const isDeliveredOverall = currentSt === "DELIVERED" || currentSt === "COMPLETED";
-      const isRepairedOrBeyond = isDeliveredOverall || currentSt === "REPAIRED" || currentSt === "READY_FOR_PICKUP" || currentSt === "READY_FOR_DELIVERY" || currentSt === "COURIER_DISPATCHED" || currentSt === "DISPATCHED_VIA_COURIER" || currentSt === "REPROBLEM_FIXED" || currentSt === "WARRANTY_FIXED";
-      if (st === "REPAIRED" || st.includes("WARRANTY_FIXED") || st.includes("REPROBLEM_FIXED")) {
-        return "The technical repair was successfully completed and the device passed the required quality verification.";
-      }
-      if (st.includes("READY") || st.includes("PICKUP")) {
-        return "The repaired device is sanitized, packaged, and ready for customer pickup.";
-      }
-      if (st.includes("COURIER") || st.includes("DISPATCH")) {
-        return "The repaired device was safely packed and dispatched via courier logistics.";
-      }
-      if (st.includes("DELIVERED") || st.includes("COMPLETED")) {
-        return "The device was handed over to the customer when the actual status reaches Delivered.";
-      }
-      if (st.includes("TEST") || st.includes("QA")) {
-        if (isRepairedOrBeyond) {
-          return "The repaired device underwent quality verification/testing.";
-        }
-        return "The repaired device is undergoing comprehensive quality verification and calibration.";
-      }
-      if (st.includes("PROCESS") || st.includes("RESTORATION") || st.includes("WAITING_FOR_PARTS") || st === "REPAIRING") {
-        if (isRepairedOrBeyond) {
-          return "The required repair/restoration work was carried out.";
-        }
-        return "The required repair/restoration work is currently being carried out by certified engineers.";
-      }
-      if (st.includes("DIAGNOSING")) {
-        return "The device was inspected/diagnosed to identify the reported issue.";
-      }
-      if (st.includes("RECEIVED") || st.includes("CREATED")) {
-        return "The device was received by MTS Lab for repair.";
-      }
-      if (st.includes("PENDING")) {
-        return "Your device is cataloged in the service queue awaiting laboratory intake and diagnosis.";
-      }
-      if (st.includes("RE_PROBLEM") || st.includes("REPROBLEM")) {
-        return "Device received for priority diagnostic re-evaluation.";
-      }
-      if (st.includes("CANCEL")) {
-        return "Repair service request closed.";
-      }
-      if (st.includes("CANNOT")) {
-        return "Catastrophic hardware damage exceeds viable safe restoration standards.";
-      }
-      return "Device status updated to reflect laboratory progress.";
-    };
-    const extractPublicNote = (msg) => {
-      if (!msg) return null;
-      const match = msg.match(/Note:\s*([^.\n]+)/i) || msg.match(/Note:\s*(.+)$/i);
-      if (match && match[1]) {
-        const note = match[1].trim();
-        if (note && !note.toLowerCase().startsWith("by ")) return note;
-      }
-      return null;
-    };
-    const buildLogsForRepair = (rep) => {
-      const repLogs = (allExplicitLogs || []).filter((l) => l.repairId === rep.id);
-      const currentSt = (rep.status || "RECEIVED").toUpperCase().trim();
-      const notesByStatus = {};
-      repLogs.forEach((l) => {
-        const key = (l.status || "").toUpperCase().trim();
-        const note = extractPublicNote(l.message);
-        if (note && !notesByStatus[key]) {
-          notesByStatus[key] = note;
-        }
-      });
-      const isDelivered = currentSt === "DELIVERED" || currentSt === "COMPLETED";
-      const isRepaired = [
-        "REPAIRED",
-        "READY_FOR_PICKUP",
-        "READY_FOR_DELIVERY",
-        "READY",
-        "COURIER_DISPATCHED",
-        "DISPATCHED_VIA_COURIER",
-        "REPROBLEM_FIXED",
-        "WARRANTY_FIXED"
-      ].includes(currentSt);
-      const isTesting = ["TESTING", "QA_TESTING", "QA"].includes(currentSt);
-      const isRestoration = [
-        "IN_PROCESS",
-        "IN_PROGRESS",
-        "WAITING_FOR_PARTS",
-        "RESTORATION",
-        "REPAIRING",
-        "RE_PROBLEM",
-        "REPROBLEM"
-      ].includes(currentSt);
-      const isDiagnosing = currentSt === "DIAGNOSING";
-      const isCancelled = currentSt.includes("CANCEL");
-      const isCannotRepair = currentSt.includes("CANNOT");
-      const trace = [];
-      if (isDelivered) {
-        trace.push({
-          id: `trace-${rep.id}-delivered`,
-          action: "STATUS_UPDATED",
-          status: "DELIVERED",
-          title: "Delivered",
-          notes: "The device was safely delivered and handed over to the customer.",
-          message: "The device was safely delivered and handed over to the customer.",
-          statusText: "Completed"
-        });
-      }
-      if (isDelivered || isRepaired) {
-        const customNote = notesByStatus["REPAIRED"] || notesByStatus["READY_FOR_PICKUP"] || "";
-        const desc = customNote ? `The technical repair was successfully completed and quality verification passed. (${customNote})` : "The technical repair was successfully completed and the device passed the required quality verification.";
-        trace.push({
-          id: `trace-${rep.id}-repaired`,
-          action: "STATUS_UPDATED",
-          status: "REPAIRED",
-          title: "Repaired",
-          notes: desc,
-          message: desc,
-          statusText: "Completed"
-        });
-      }
-      if (isDelivered || isRepaired || isTesting) {
-        const isPast = isDelivered || isRepaired;
-        trace.push({
-          id: `trace-${rep.id}-qa`,
-          action: "STATUS_UPDATED",
-          status: "QA_TESTING",
-          title: "QA Testing",
-          notes: isPast ? "The repaired device completed comprehensive quality verification, electrical diagnostic check, and functionality testing." : "The repaired device is undergoing comprehensive quality verification, electrical diagnostic check, and calibration.",
-          message: isPast ? "The repaired device completed comprehensive quality verification, electrical diagnostic check, and functionality testing." : "The repaired device is undergoing comprehensive quality verification, electrical diagnostic check, and calibration.",
-          statusText: isPast ? "Completed" : "Active"
-        });
-      }
-      if (isDelivered || isRepaired || isTesting || isRestoration) {
-        const isPast = isDelivered || isRepaired || isTesting;
-        const customNote = notesByStatus["IN_PROCESS"] || notesByStatus["RESTORATION"] || "";
-        const desc = isPast ? customNote ? `Component restoration and precision servicing successfully executed. (${customNote})` : "Component restoration and precision servicing successfully executed by certified hardware engineers." : "Active hardware restoration and component servicing is currently in progress.";
-        trace.push({
-          id: `trace-${rep.id}-restoration`,
-          action: "STATUS_UPDATED",
-          status: "RESTORATION",
-          title: "Restoration",
-          notes: desc,
-          message: desc,
-          statusText: isPast ? "Completed" : "Active"
-        });
-      }
-      if (isDelivered || isRepaired || isTesting || isRestoration || isDiagnosing) {
-        const isPast = isDelivered || isRepaired || isTesting || isRestoration;
-        trace.push({
-          id: `trace-${rep.id}-diagnosing`,
-          action: "STATUS_UPDATED",
-          status: "DIAGNOSING",
-          title: "Diagnosing",
-          notes: isPast ? "Circuit and schematic diagnostic assessment completed to identify fault causes." : "Hardware diagnostic assessment and multi-point circuit inspection under way.",
-          message: isPast ? "Circuit and schematic diagnostic assessment completed to identify fault causes." : "Hardware diagnostic assessment and multi-point circuit inspection under way.",
-          statusText: isPast ? "Completed" : "Active"
-        });
-      }
-      trace.push({
-        id: `trace-${rep.id}-received`,
-        action: "STATUS_UPDATED",
-        status: "RECEIVED",
-        title: "Received",
-        notes: "Device received, securely cataloged in MTS Lab laboratory queue, and assigned initial tracking.",
-        message: "Device received, securely cataloged in MTS Lab laboratory queue, and assigned initial tracking.",
-        statusText: "Completed"
-      });
-      if (isCancelled) {
-        trace.unshift({
-          id: `trace-${rep.id}-cancelled`,
-          action: "STATUS_UPDATED",
-          status: "CANCELLED",
-          title: "Service Cancelled",
-          notes: "Repair service ticket was closed or cancelled by customer request.",
-          message: "Repair service ticket was closed or cancelled by customer request.",
-          statusText: "Closed"
-        });
-      } else if (isCannotRepair) {
-        trace.unshift({
-          id: `trace-${rep.id}-cannot-repair`,
-          action: "STATUS_UPDATED",
-          status: "CANNOT_REPAIR",
-          title: "Cannot Repair",
-          notes: "Hardware damage exceeds safe restoration limits or replacement parts are permanently unavailable.",
-          message: "Hardware damage exceeds safe restoration limits or replacement parts are permanently unavailable.",
-          statusText: "Closed"
-        });
-      }
-      return trace;
-    };
-    const rawName = primaryRepair.customerName || "";
-    const sanitizedName = rawName ? `${rawName.charAt(0)}*** ${rawName.split(" ").slice(-1)[0] || ""}`.trim() : "Valued Customer";
-    const pDigits = normalizePhoneDigits(primaryRepair.customerPhone || cleanPhone);
-    const sanitizedPhone = pDigits && pDigits.length >= 6 ? `${pDigits.slice(0, 3)}****${pDigits.slice(-3)}` : void 0;
-    const sanitizePublicRepairObj = (rep) => {
-      const {
-        technicianId,
-        technician,
-        assignedTechnician,
-        assignedTechnicianId,
-        technicianName,
-        createdById,
-        receptionist,
-        receptionistId,
-        receptionistName,
-        manager,
-        managerId,
-        managerName,
-        admin,
-        adminId,
-        adminName,
-        user,
-        userId,
-        staff,
-        staffName,
-        ...safe
-      } = rep;
-      const normalizedBrand = normalizeDeviceBrand(safe.deviceBrand) || safe.deviceBrand;
-      return {
-        ...safe,
-        deviceBrand: normalizedBrand,
-        customerName: sanitizedName,
-        customerPhone: sanitizedPhone,
-        logs: buildLogsForRepair(rep)
-      };
-    };
-    const sanitizedPrimary = sanitizePublicRepairObj(primaryRepair);
-    const sanitizedAll = trackableRepairs.map((rep) => sanitizePublicRepairObj(rep));
-    return res.json({
-      success: true,
-      repair: sanitizedPrimary,
-      repairs: sanitizedAll,
-      devices: sanitizedAll,
-      ...sanitizedPrimary
-    });
-  } catch (err) {
-    console.error("[PUBLIC TRACK EXCEPTION]", err);
-    return res.status(500).json({ error: "Failed to retrieve tracking details. Please try again later." });
+  const result = await executePublicRepairTracking({
+    method: req.method,
+    query: req.query,
+    body: req.body,
+    headers: req.headers,
+    clientIp: req.ip || req.socket?.remoteAddress,
+    supabase: supabaseAdmin
+  });
+  if (result.body?.repair?.deviceBrand) {
+    result.body.repair.deviceBrand = normalizeDeviceBrand(result.body.repair.deviceBrand) || result.body.repair.deviceBrand;
   }
+  if (result.headers) {
+    for (const [key, value] of Object.entries(result.headers)) {
+      res.setHeader(key, value);
+    }
+  }
+  return res.status(result.statusCode).json(result.body);
 };
 router21.get("/track", handlePublicTrack);
 router21.post("/track", handlePublicTrack);
@@ -25993,6 +26279,7 @@ router23.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (r
     );
     const maxNotificationPageSize = centerMode === "true" ? 35 : 20;
     const hasPageParams = page !== void 0 || pageSize !== void 0;
+    const requestedCenterSize = pageSize ?? limit;
     const result = getAllSmsNotifications({
       search,
       status,
@@ -26002,7 +26289,7 @@ router23.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (r
       startDate: computedStartDate,
       endDate: computedEndDate,
       page: hasPageParams ? parsePositiveInt(page, 1) : void 0,
-      pageSize: hasPageParams ? Math.min(maxNotificationPageSize, parsePositiveInt(pageSize, maxNotificationPageSize)) : void 0,
+      pageSize: hasPageParams ? Math.min(maxNotificationPageSize, parsePositiveInt(requestedCenterSize, maxNotificationPageSize)) : void 0,
       maxPageSize: maxNotificationPageSize,
       limit: !hasPageParams && limit ? parsePositiveInt(limit, 50) : void 0,
       offset: !hasPageParams && offset ? Math.max(0, parseInt(offset, 10) || 0) : void 0,
@@ -26057,12 +26344,12 @@ router23.get("/pending-confirmations", authenticate, authorize(SMS_VIEW_ROLES), 
   try {
     await ensureSmsStorageSynced();
     const pending = getPendingConfirmations();
-    const { page, limit } = req.query;
-    const hasPagination = page !== void 0 || limit !== void 0;
+    const { page, limit, pageSize: queryPageSize } = req.query;
+    const hasPagination = page !== void 0 || limit !== void 0 || queryPageSize !== void 0;
     if (hasPagination) {
-      const pageSize = Math.min(100, parsePositiveInt(limit, 35));
+      const pageSize = Math.min(35, parsePositiveInt(queryPageSize ?? limit, 35));
       const total = pending.length;
-      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize);
       const requestedPage = parsePositiveInt(page, 1);
       const safePage = total === 0 ? 1 : Math.min(requestedPage, totalPages);
       const startIndex = (safePage - 1) * pageSize;
@@ -26071,9 +26358,17 @@ router23.get("/pending-confirmations", authenticate, authorize(SMS_VIEW_ROLES), 
         success: true,
         items,
         total,
+        totalRecords: total,
         page: safePage,
         limit: pageSize,
-        totalPages
+        pageSize,
+        totalPages,
+        pagination: {
+          currentPage: safePage,
+          pageSize,
+          totalRecords: total,
+          totalPages
+        }
       });
     }
     return res.json({
@@ -26146,13 +26441,15 @@ router23.get("/pending-repairs", authenticate, authorize(SMS_VIEW_ROLES), async 
 });
 router23.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
   try {
+    await ensureSmsStorageSynced();
     const {
       preset = "THIS_MONTH",
       startDate,
       endDate,
       search,
       page = "1",
-      limit = "20",
+      limit = "35",
+      pageSize: queryPageSize,
       refDate: queryRefDate,
       referenceDate
     } = req.query;
@@ -26160,25 +26457,39 @@ router23.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async
     const validPreset = ["ALL", "TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"].includes(rawPreset) ? rawPreset : "THIS_MONTH";
     const evaluationRefDate = queryRefDate || referenceDate ? new Date(String(queryRefDate || referenceDate)) : /* @__PURE__ */ new Date();
     const { startIso, endIso } = getNptIsoBoundsForPreset(validPreset, startDate, endDate, evaluationRefDate);
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const pageNum = parsePositiveInt(page, 1);
+    const limitNum = Math.min(35, parsePositiveInt(queryPageSize ?? limit, 35));
     const REPAIRED_STATUS_LIST = ["REPAIRED", "READY_FOR_PICKUP", "repaired", "ready_for_pickup", "Repaired"];
-    let repairQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").in("status", REPAIRED_STATUS_LIST);
-    if (search && search.trim()) {
-      const term = search.trim();
-      repairQuery = repairQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+    const BATCH_SIZE = 1e3;
+    const rawList = [];
+    const trimmedSearch = search && search.trim() ? search.trim().replace(/[,()]/g, " ") : "";
+    for (let batchOffset = 0; batchOffset < 1e4; batchOffset += BATCH_SIZE) {
+      let repairQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").in("status", REPAIRED_STATUS_LIST).order("updatedAt", { ascending: false }).order("id", { ascending: true }).range(batchOffset, batchOffset + BATCH_SIZE - 1);
+      if (trimmedSearch) {
+        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(trimmedSearch))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+        repairQuery = repairQuery.or([
+          `repairNumber.ilike.%${trimmedSearch}%`,
+          `customerName.ilike.%${trimmedSearch}%`,
+          `customerPhone.ilike.%${trimmedSearch}%`,
+          ...brandClauses,
+          `deviceModel.ilike.%${trimmedSearch}%`
+        ].join(","));
+      }
+      const { data: batchRows, error } = await repairQuery;
+      if (error) {
+        console.error("[REPAIRED DEVICES QUERY ERROR]", error);
+        return res.status(500).json({ error: error.message || "Failed to retrieve repaired devices." });
+      }
+      if (!Array.isArray(batchRows) || batchRows.length === 0) break;
+      rawList.push(...batchRows);
+      if (batchRows.length < BATCH_SIZE) break;
     }
-    const { data: repairs, error } = await repairQuery;
-    if (error) {
-      console.error("[REPAIRED DEVICES QUERY ERROR]", error);
-      return res.status(500).json({ error: error.message || "Failed to retrieve repaired devices." });
-    }
-    const rawList = Array.isArray(repairs) ? repairs : [];
     const completionDatesMap = {};
     const repairIds = rawList.map((r) => r.id);
-    if (repairIds.length > 0) {
+    for (let i = 0; i < repairIds.length; i += 200) {
+      const idChunk = repairIds.slice(i, i + 200);
       try {
-        const { data: logs, error: logsError } = await supabaseAdmin.from("RepairLog").select("repairId, status, createdAt").in("repairId", repairIds).in("status", REPAIRED_STATUS_LIST).order("createdAt", { ascending: false });
+        const { data: logs, error: logsError } = await supabaseAdmin.from("RepairLog").select("repairId, status, createdAt").in("repairId", idChunk).in("status", REPAIRED_STATUS_LIST).order("createdAt", { ascending: false });
         if (!logsError && Array.isArray(logs)) {
           for (const log of logs) {
             if (!completionDatesMap[log.repairId]) {
@@ -26211,7 +26522,7 @@ router23.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async
       return String(a.id || "").localeCompare(String(b.id || ""));
     });
     const total = filtered.length;
-    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limitNum);
     const safePage = total === 0 ? 1 : Math.min(pageNum, totalPages);
     const offset = (safePage - 1) * limitNum;
     const pagedItems = filtered.slice(offset, offset + limitNum);
@@ -26247,9 +26558,17 @@ router23.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async
       success: true,
       items,
       total,
+      totalRecords: total,
       page: safePage,
       limit: limitNum,
+      pageSize: limitNum,
       totalPages,
+      pagination: {
+        currentPage: safePage,
+        pageSize: limitNum,
+        totalRecords: total,
+        totalPages
+      },
       filter: {
         preset: validPreset,
         startIso,
@@ -26263,13 +26582,15 @@ router23.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async
 });
 router23.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
   try {
+    await ensureSmsStorageSynced();
     const {
       preset = "THIS_MONTH",
       startDate,
       endDate,
       search,
       page = "1",
-      limit = "20",
+      limit = "35",
+      pageSize: queryPageSize,
       refDate: queryRefDate,
       referenceDate
     } = req.query;
@@ -26277,77 +26598,65 @@ router23.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async
     const validPreset = ["ALL", "TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "CUSTOM"].includes(rawPreset) ? rawPreset : "THIS_MONTH";
     const evaluationRefDate = queryRefDate || referenceDate ? new Date(String(queryRefDate || referenceDate)) : /* @__PURE__ */ new Date();
     const { startIso, endIso } = getNptIsoBoundsForPreset(validPreset, startDate, endDate, evaluationRefDate);
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
-    let repairsMap = /* @__PURE__ */ new Map();
+    const pageNum = parsePositiveInt(page, 1);
+    const limitNum = Math.min(35, parsePositiveInt(queryPageSize ?? limit, 35));
+    const BATCH_SIZE = 1e3;
+    const trimmedSearch = search && search.trim() ? search.trim().replace(/[,()]/g, " ") : "";
+    const applySearchFilter = (q) => {
+      if (!trimmedSearch) return q;
+      const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(trimmedSearch))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+      return q.or([
+        `repairNumber.ilike.%${trimmedSearch}%`,
+        `customerName.ilike.%${trimmedSearch}%`,
+        `customerPhone.ilike.%${trimmedSearch}%`,
+        ...brandClauses,
+        `deviceModel.ilike.%${trimmedSearch}%`
+      ].join(","));
+    };
+    const repairsMap = /* @__PURE__ */ new Map();
     if (startIso && endIso) {
-      let standardQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").gte("createdAt", startIso).lt("createdAt", endIso);
-      if (search && search.trim()) {
-        const term = search.trim().replace(/[,()]/g, " ");
-        if (term) {
-          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
-          standardQuery = standardQuery.or([
-            `repairNumber.ilike.%${term}%`,
-            `customerName.ilike.%${term}%`,
-            `customerPhone.ilike.%${term}%`,
-            ...brandClauses,
-            `deviceModel.ilike.%${term}%`
-          ].join(","));
+      for (let batchOffset = 0; batchOffset < 1e4; batchOffset += BATCH_SIZE) {
+        let standardQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").gte("createdAt", startIso).lt("createdAt", endIso).order("createdAt", { ascending: false }).order("id", { ascending: true }).range(batchOffset, batchOffset + BATCH_SIZE - 1);
+        standardQuery = applySearchFilter(standardQuery);
+        const { data: regularRepairs, error: regError } = await standardQuery;
+        if (regError) {
+          console.error("[RECEIVED REGULAR QUERY ERROR]", regError);
+          break;
         }
-      }
-      const { data: regularRepairs, error: regError } = await standardQuery.order("createdAt", { ascending: false });
-      if (regError) {
-        console.error("[RECEIVED REGULAR QUERY ERROR]", regError);
-      }
-      if (Array.isArray(regularRepairs)) {
+        if (!Array.isArray(regularRepairs) || regularRepairs.length === 0) break;
         for (const r of regularRepairs) {
           repairsMap.set(r.id, r);
         }
+        if (regularRepairs.length < BATCH_SIZE) break;
       }
-      let courierQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").eq("isCourierIn", true).gte("courierReceivedDate", startIso).lt("courierReceivedDate", endIso);
-      if (search && search.trim()) {
-        const term = search.trim().replace(/[,()]/g, " ");
-        if (term) {
-          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
-          courierQuery = courierQuery.or([
-            `repairNumber.ilike.%${term}%`,
-            `customerName.ilike.%${term}%`,
-            `customerPhone.ilike.%${term}%`,
-            ...brandClauses,
-            `deviceModel.ilike.%${term}%`
-          ].join(","));
+      for (let batchOffset = 0; batchOffset < 1e4; batchOffset += BATCH_SIZE) {
+        let courierQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").eq("isCourierIn", true).gte("courierReceivedDate", startIso).lt("courierReceivedDate", endIso).order("courierReceivedDate", { ascending: false }).order("id", { ascending: true }).range(batchOffset, batchOffset + BATCH_SIZE - 1);
+        courierQuery = applySearchFilter(courierQuery);
+        const { data: courierRepairs, error: courError } = await courierQuery;
+        if (courError) {
+          console.warn("[RECEIVED COURIER QUERY WARN]", courError);
+          break;
         }
-      }
-      const { data: courierRepairs, error: courError } = await courierQuery;
-      if (Array.isArray(courierRepairs)) {
+        if (!Array.isArray(courierRepairs) || courierRepairs.length === 0) break;
         for (const r of courierRepairs) {
           repairsMap.set(r.id, r);
         }
+        if (courierRepairs.length < BATCH_SIZE) break;
       }
     } else {
-      let allQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt");
-      if (search && search.trim()) {
-        const term = search.trim().replace(/[,()]/g, " ");
-        if (term) {
-          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
-          allQuery = allQuery.or([
-            `repairNumber.ilike.%${term}%`,
-            `customerName.ilike.%${term}%`,
-            `customerPhone.ilike.%${term}%`,
-            ...brandClauses,
-            `deviceModel.ilike.%${term}%`
-          ].join(","));
+      for (let batchOffset = 0; batchOffset < 15e3; batchOffset += BATCH_SIZE) {
+        let allQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").order("createdAt", { ascending: false }).order("id", { ascending: true }).range(batchOffset, batchOffset + BATCH_SIZE - 1);
+        allQuery = applySearchFilter(allQuery);
+        const { data: allRepairs, error: allError } = await allQuery;
+        if (allError) {
+          console.error("[RECEIVED ALL QUERY ERROR]", allError);
+          return res.status(500).json({ error: allError.message || "Failed to retrieve received devices." });
         }
-      }
-      const { data: allRepairs, error: allError } = await allQuery.order("createdAt", { ascending: false });
-      if (allError) {
-        console.error("[RECEIVED ALL QUERY ERROR]", allError);
-        return res.status(500).json({ error: allError.message || "Failed to retrieve received devices." });
-      }
-      if (Array.isArray(allRepairs)) {
+        if (!Array.isArray(allRepairs) || allRepairs.length === 0) break;
         for (const r of allRepairs) {
           repairsMap.set(r.id, r);
         }
+        if (allRepairs.length < BATCH_SIZE) break;
       }
     }
     const rawList = Array.from(repairsMap.values());
@@ -26371,7 +26680,7 @@ router23.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async
       return String(a.id || "").localeCompare(String(b.id || ""));
     });
     const total = filtered.length;
-    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limitNum);
     const safePage = total === 0 ? 1 : Math.min(pageNum, totalPages);
     const offset = (safePage - 1) * limitNum;
     const pagedItems = filtered.slice(offset, offset + limitNum);
@@ -26404,9 +26713,17 @@ router23.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async
       success: true,
       items,
       total,
+      totalRecords: total,
       page: safePage,
       limit: limitNum,
+      pageSize: limitNum,
       totalPages,
+      pagination: {
+        currentPage: safePage,
+        pageSize: limitNum,
+        totalRecords: total,
+        totalPages
+      },
       filter: {
         preset: validPreset,
         startIso,

@@ -4426,6 +4426,188 @@ export function SuperAdminAuditTableSkeleton({
   );
 }
 
+/**
+ * Staff Management Directory Skeleton
+ * Matches responsive Staff cards below the sidebar-aware desktop threshold
+ * (`lg` when sidebar collapsed, `xl` when expanded) and the 6-column fixed
+ * desktop table at/above that threshold with zero layout shift.
+ */
+export function StaffManagementTableSkeleton({
+  rows = 6,
+  isCollapsed = false,
+  viewMode = 'auto',
+  className,
+}: {
+  rows?: number;
+  isCollapsed?: boolean;
+  viewMode?: 'auto' | 'grid' | 'table';
+  className?: string;
+}) {
+  const desktopEdgePad = isCollapsed
+    ? 'px-3 lg:px-3.5 xl:px-4 2xl:px-5'
+    : 'px-3 xl:px-4 2xl:px-5';
+  const desktopCellPad = isCollapsed
+    ? 'px-2 lg:px-2.5 xl:px-3 2xl:px-4'
+    : 'px-2 xl:px-3 2xl:px-4';
 
+  const cardGridVisibility =
+    viewMode === 'grid'
+      ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+      : isCollapsed
+        ? 'grid-cols-1 md:grid-cols-2 lg:hidden'
+        : 'grid-cols-1 md:grid-cols-2 xl:hidden';
 
+  const desktopTableVisibility =
+    viewMode === 'grid'
+      ? 'hidden'
+      : isCollapsed
+        ? 'hidden lg:block'
+        : 'hidden xl:block';
 
+  return (
+    <div
+      role="status"
+      aria-label="Loading staff management directory"
+      data-testid="staff-management-skeleton"
+      data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
+      className={cn('min-w-0 w-full space-y-4', className)}
+    >
+      <span className="sr-only">Loading staff management directory...</span>
+
+      {/* Responsive Staff Card Skeletons (< desktop threshold or grid mode) */}
+      <div className={cn('grid gap-3.5 sm:gap-4 min-w-0', cardGridVisibility)}>
+        {Array.from({ length: Math.min(rows, 6) }).map((_, idx) => (
+          <div
+            key={idx}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-3.5 min-w-0"
+          >
+            {/* 1. Staff Personnel */}
+            <div className="flex items-start gap-3 min-w-0">
+              <Skeleton className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl shrink-0" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-36 max-w-full" />
+                <Skeleton className="h-3 w-28 max-w-full" />
+              </div>
+            </div>
+
+            {/* 2. Role & Clearance + Account Status + 2FA */}
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+              <div className="space-y-1.5 min-w-0">
+                <Skeleton className="h-2.5 w-20" />
+                <Skeleton className="h-5 w-24 rounded-lg" />
+                <Skeleton className="h-3 w-28 max-w-full" />
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <Skeleton className="h-2.5 w-24" />
+                <div className="flex flex-wrap gap-1.5">
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Contact & Verification */}
+            <div className="space-y-1.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 min-w-0">
+              <Skeleton className="h-2.5 w-28" />
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <Skeleton className="h-3.5 w-44 max-w-full" />
+                <Skeleton className="h-4 w-16 rounded-md shrink-0" />
+              </div>
+              <Skeleton className="h-3 w-32 max-w-full" />
+            </div>
+
+            {/* 4. Operations */}
+            <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+              <Skeleton className="h-9 flex-1 min-w-[92px] rounded-xl" />
+              <Skeleton className="h-9 flex-1 min-w-[92px] rounded-xl" />
+              <Skeleton className="h-9 w-24 rounded-xl shrink-0" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop 6-Column Fixed Table Skeleton */}
+      <div
+        className={cn(
+          'min-w-0 w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden',
+          desktopTableVisibility
+        )}
+      >
+        <div className="mts-table-scroll min-w-0 w-full">
+          <table className="w-full min-w-0 table-fixed text-left border-collapse">
+            <colgroup>
+              <col className="w-[20%]" />
+              <col className="w-[16%]" />
+              <col className="w-[24%]" />
+              <col className="w-[12%]" />
+              <col className="w-[12%]" />
+              <col className="w-[16%]" />
+            </colgroup>
+            <thead>
+              <tr className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800">
+                <th className={cn('py-3.5', desktopEdgePad)}><Skeleton className="h-3 w-24 max-w-full" /></th>
+                <th className={cn('py-3.5', desktopCellPad)}><Skeleton className="h-3 w-24 max-w-full" /></th>
+                <th className={cn('py-3.5', desktopCellPad)}><Skeleton className="h-3 w-28 max-w-full" /></th>
+                <th className={cn('py-3.5 text-center', desktopCellPad)}><Skeleton className="h-3 w-20 mx-auto max-w-full" /></th>
+                <th className={cn('py-3.5 text-center', desktopCellPad)}><Skeleton className="h-3 w-16 mx-auto max-w-full" /></th>
+                <th className={cn('py-3.5 text-right', desktopEdgePad)}><Skeleton className="h-3 w-16 ml-auto max-w-full" /></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {Array.from({ length: rows }).map((_, rowIdx) => (
+                <tr key={rowIdx}>
+                  <td className={cn('py-3.5 align-middle', desktopEdgePad)}>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Skeleton className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl shrink-0" />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <Skeleton className="h-3.5 w-28 max-w-full" />
+                        <Skeleton className="h-2.5 w-20 max-w-full" />
+                      </div>
+                    </div>
+                  </td>
+                  <td className={cn('py-3.5 align-middle', desktopCellPad)}>
+                    <div className="space-y-1.5 min-w-0">
+                      <Skeleton className="h-5 w-24 max-w-full rounded-lg" />
+                      <Skeleton className="h-2.5 w-20 max-w-full" />
+                    </div>
+                  </td>
+                  <td className={cn('py-3.5 align-middle', desktopCellPad)}>
+                    <div className="space-y-1.5 min-w-0">
+                      <Skeleton className="h-3.5 w-40 max-w-full" />
+                      <div className="flex items-center gap-2">
+                        <Skeleton className="h-4 w-16 rounded" />
+                        <Skeleton className="h-3 w-20" />
+                      </div>
+                    </div>
+                  </td>
+                  <td className={cn('py-3.5 align-middle text-center', desktopCellPad)}>
+                    <Skeleton className="h-5 w-16 rounded-full mx-auto max-w-full" />
+                  </td>
+                  <td className={cn('py-3.5 align-middle text-center', desktopCellPad)}>
+                    <Skeleton className="h-5 w-20 rounded-full mx-auto max-w-full" />
+                  </td>
+                  <td className={cn('py-3.5 align-middle text-right', desktopEdgePad)}>
+                    <div className="flex items-center justify-end gap-1">
+                      <Skeleton className="h-8 w-8 rounded-lg" />
+                      <Skeleton className="h-8 w-8 rounded-lg" />
+                      <Skeleton className="h-8 w-8 rounded-lg" />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Pagination Footer Skeleton */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+        <Skeleton className="h-3.5 w-44 max-w-full" />
+        <div className="flex items-center gap-2 shrink-0">
+          <Skeleton className="h-9 w-24 rounded-xl" />
+          <Skeleton className="h-9 w-20 rounded-xl" />
+        </div>
+      </div>
+    </div>
+  );
+}

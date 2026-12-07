@@ -880,10 +880,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         
         {/* Clean, Responsive Shared Dashboard Header */}
         <header className="pt-[env(safe-area-inset-top)] bg-[var(--surface-primary)]/95 backdrop-blur-md border-b border-[var(--border-default)] shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
-          <div className="h-16 sm:h-[70px] flex items-center justify-between px-3 sm:px-5 lg:px-7 gap-2 sm:gap-4 w-full min-w-0">
+          <div className="h-16 sm:h-[70px] flex items-center justify-between px-2.5 sm:px-5 lg:px-7 gap-1.5 sm:gap-3.5 w-full min-w-0">
           
           {/* Left: Mobile Drawer Trigger + Dynamic Active Module Title & Optional Breadcrumb */}
-          <div className="flex items-center min-w-0 gap-2 sm:gap-3 flex-1">
+          <div className="flex items-center min-w-0 gap-1.5 sm:gap-3 flex-1">
             <Button
               variant="ghost"
               size="icon"
@@ -897,18 +897,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </Button>
             
             {/* Compact Mobile Logo Mark */}
-            <NavLink to={isTechnicianRole ? '/technician/overview' : '/dashboard'} className="md:hidden flex items-center gap-1.5 font-black text-[var(--text-primary)] tracking-tight text-sm select-none shrink-0" aria-label="MTS Lab Dashboard">
+            <NavLink to={isTechnicianRole ? '/technician/overview' : '/dashboard'} className="md:hidden flex items-center gap-1 font-black text-[var(--text-primary)] tracking-tight text-sm select-none shrink-0" aria-label="MTS Lab Dashboard">
               <BrandLogo
                 variant="icon"
                 size="xs"
                 linkTo={null}
-                imgClassName="w-7 h-7 drop-shadow-sm shrink-0"
+                imgClassName="w-6 h-6 sm:w-7 sm:h-7 drop-shadow-sm shrink-0"
               />
               <span className="hidden min-[360px]:inline text-[var(--border-default)] font-normal" aria-hidden="true">/</span>
             </NavLink>
 
             {/* Synchronized Page Title & Nested Route Breadcrumb */}
-            <div className="min-w-0 flex flex-col justify-center">
+            <div className="min-w-0 flex flex-col justify-center flex-1">
               {activeRouteMeta.parentTitle && activeRouteMeta.parentPath && (
                 <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1 text-[11px] font-semibold text-[var(--text-muted)] leading-none mb-0.5 min-w-0">
                   <Link
@@ -925,7 +925,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               )}
               <h1
                 data-testid="dashboard-header-title"
-                className="font-extrabold tracking-tight text-[var(--text-primary)] text-sm sm:text-base lg:text-lg leading-tight truncate"
+                className="font-extrabold tracking-tight text-[var(--text-primary)] text-[13px] min-[390px]:text-sm sm:text-base lg:text-lg leading-tight truncate"
               >
                 {activeRouteMeta.title}
               </h1>
@@ -933,7 +933,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Right: Quick Search + Help + Festival Indicator + Theme Selector + Notifications + User Account */}
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
+          <div className="flex items-center justify-end gap-1 sm:gap-2 min-w-0 shrink-0">
             {/* Quick Command Palette Trigger (Cmd+K) */}
             <button
               onClick={() => setIsCommandPaletteOpen(true)}

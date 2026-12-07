@@ -593,7 +593,7 @@ export default function SuperAdmin() {
         </TabsContent>
 
         {/* Tab: Staff Directory Embedded */}
-        <TabsContent value="staff-directory" className="space-y-6">
+        <TabsContent value="staff-directory" className="space-y-6 min-w-0">
           <StaffManagement />
         </TabsContent>
 
