@@ -201,6 +201,7 @@ router.get('/notifications', authenticate, authorize(SMS_VIEW_ROLES), async (req
 
     const maxNotificationPageSize = centerMode === 'true' ? 35 : 20;
     const hasPageParams = page !== undefined || pageSize !== undefined;
+    const requestedCenterSize = pageSize ?? limit;
     const result = getAllSmsNotifications({
       search,
       status,
@@ -210,7 +211,9 @@ router.get('/notifications', authenticate, authorize(SMS_VIEW_ROLES), async (req
       startDate: computedStartDate,
       endDate: computedEndDate,
       page: hasPageParams ? parsePositiveInt(page, 1) : undefined,
-      pageSize: hasPageParams ? Math.min(maxNotificationPageSize, parsePositiveInt(pageSize, maxNotificationPageSize)) : undefined,
+      pageSize: hasPageParams
+        ? Math.min(maxNotificationPageSize, parsePositiveInt(requestedCenterSize, maxNotificationPageSize))
+        : undefined,
       maxPageSize: maxNotificationPageSize,
       limit: !hasPageParams && limit ? parsePositiveInt(limit, 50) : undefined,
       offset: !hasPageParams && offset ? Math.max(0, parseInt(offset, 10) || 0) : undefined,
@@ -289,13 +292,13 @@ router.get('/pending-confirmations', authenticate, authorize(SMS_VIEW_ROLES), as
   try {
     await ensureSmsStorageSynced();
     const pending = getPendingConfirmations();
-    const { page, limit } = req.query as { page?: string; limit?: string };
-    const hasPagination = page !== undefined || limit !== undefined;
+    const { page, limit, pageSize: queryPageSize } = req.query as { page?: string; limit?: string; pageSize?: string };
+    const hasPagination = page !== undefined || limit !== undefined || queryPageSize !== undefined;
 
     if (hasPagination) {
-      const pageSize = Math.min(100, parsePositiveInt(limit, 35));
+      const pageSize = Math.min(35, parsePositiveInt(queryPageSize ?? limit, 35));
       const total = pending.length;
-      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize);
       const requestedPage = parsePositiveInt(page, 1);
       const safePage = total === 0 ? 1 : Math.min(requestedPage, totalPages);
       const startIndex = (safePage - 1) * pageSize;
@@ -304,9 +307,17 @@ router.get('/pending-confirmations', authenticate, authorize(SMS_VIEW_ROLES), as
         success: true,
         items,
         total,
+        totalRecords: total,
         page: safePage,
         limit: pageSize,
+        pageSize,
         totalPages,
+        pagination: {
+          currentPage: safePage,
+          pageSize,
+          totalRecords: total,
+          totalPages,
+        },
       });
     }
 
@@ -407,13 +418,16 @@ router.get('/pending-repairs', authenticate, authorize(SMS_VIEW_ROLES), async (_
  */
 router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (req: AuthRequest, res: Response) => {
   try {
+    await ensureSmsStorageSynced();
+
     const {
       preset = 'THIS_MONTH',
       startDate,
       endDate,
       search,
       page = '1',
-      limit = '20',
+      limit = '35',
+      pageSize: queryPageSize,
       refDate: queryRefDate,
       referenceDate,
     } = req.query as {
@@ -423,6 +437,7 @@ router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (
       search?: string;
       page?: string;
       limit?: string;
+      pageSize?: string;
       refDate?: string;
       referenceDate?: string;
     };
@@ -438,41 +453,59 @@ router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (
 
     const { startIso, endIso } = getNptIsoBoundsForPreset(validPreset, startDate, endDate, evaluationRefDate);
 
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const pageNum = parsePositiveInt(page, 1);
+    const limitNum = Math.min(35, parsePositiveInt(queryPageSize ?? limit, 35));
 
     const REPAIRED_STATUS_LIST = ['REPAIRED', 'READY_FOR_PICKUP', 'repaired', 'ready_for_pickup', 'Repaired'];
+    const BATCH_SIZE = 1000;
+    const rawList: any[] = [];
+    const trimmedSearch = search && search.trim() ? search.trim().replace(/[,()]/g, ' ') : '';
 
-    // 1. Query Repair records whose current status is REPAIRED (devices waiting for customer collection)
-    let repairQuery = supabaseAdmin
-      .from('Repair')
-      .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt')
-      .in('status', REPAIRED_STATUS_LIST);
+    // 1. Query Repair records in deterministic batches whose current status is REPAIRED (devices waiting for customer collection)
+    for (let batchOffset = 0; batchOffset < 10000; batchOffset += BATCH_SIZE) {
+      let repairQuery = supabaseAdmin
+        .from('Repair')
+        .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt')
+        .in('status', REPAIRED_STATUS_LIST)
+        .order('updatedAt', { ascending: false })
+        .order('id', { ascending: true })
+        .range(batchOffset, batchOffset + BATCH_SIZE - 1);
 
-    if (search && search.trim()) {
-      const term = search.trim();
-      repairQuery = repairQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+      if (trimmedSearch) {
+        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(trimmedSearch)))
+          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .filter(Boolean)
+          .map((t) => `deviceBrand.ilike.%${t}%`);
+        repairQuery = repairQuery.or([
+          `repairNumber.ilike.%${trimmedSearch}%`,
+          `customerName.ilike.%${trimmedSearch}%`,
+          `customerPhone.ilike.%${trimmedSearch}%`,
+          ...brandClauses,
+          `deviceModel.ilike.%${trimmedSearch}%`,
+        ].join(','));
+      }
+
+      const { data: batchRows, error } = await repairQuery;
+      if (error) {
+        console.error('[REPAIRED DEVICES QUERY ERROR]', error);
+        return res.status(500).json({ error: error.message || 'Failed to retrieve repaired devices.' });
+      }
+      if (!Array.isArray(batchRows) || batchRows.length === 0) break;
+      rawList.push(...batchRows);
+      if (batchRows.length < BATCH_SIZE) break;
     }
 
-    const { data: repairs, error } = await repairQuery;
-
-    if (error) {
-      console.error('[REPAIRED DEVICES QUERY ERROR]', error);
-      return res.status(500).json({ error: error.message || 'Failed to retrieve repaired devices.' });
-    }
-
-    const rawList = Array.isArray(repairs) ? repairs : [];
-
-    // 2. Lookup authoritative completion timestamps from RepairLog
+    // 2. Lookup authoritative completion timestamps from RepairLog (chunked .in() to prevent URL limits)
     const completionDatesMap: Record<string, string> = {};
     const repairIds = rawList.map(r => r.id);
 
-    if (repairIds.length > 0) {
+    for (let i = 0; i < repairIds.length; i += 200) {
+      const idChunk = repairIds.slice(i, i + 200);
       try {
         const { data: logs, error: logsError } = await supabaseAdmin
           .from('RepairLog')
           .select('repairId, status, createdAt')
-          .in('repairId', repairIds)
+          .in('repairId', idChunk)
           .in('status', REPAIRED_STATUS_LIST)
           .order('createdAt', { ascending: false });
 
@@ -516,7 +549,7 @@ router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (
     });
 
     const total = filtered.length;
-    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limitNum);
     const safePage = total === 0 ? 1 : Math.min(pageNum, totalPages);
     const offset = (safePage - 1) * limitNum;
     const pagedItems = filtered.slice(offset, offset + limitNum);
@@ -557,9 +590,17 @@ router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (
       success: true,
       items,
       total,
+      totalRecords: total,
       page: safePage,
       limit: limitNum,
+      pageSize: limitNum,
       totalPages,
+      pagination: {
+        currentPage: safePage,
+        pageSize: limitNum,
+        totalRecords: total,
+        totalPages,
+      },
       filter: {
         preset: validPreset,
         startIso,
@@ -578,13 +619,16 @@ router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (
  */
 router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (req: AuthRequest, res: Response) => {
   try {
+    await ensureSmsStorageSynced();
+
     const {
       preset = 'THIS_MONTH',
       startDate,
       endDate,
       search,
       page = '1',
-      limit = '20',
+      limit = '35',
+      pageSize: queryPageSize,
       refDate: queryRefDate,
       referenceDate,
     } = req.query as {
@@ -594,6 +638,7 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
       search?: string;
       page?: string;
       limit?: string;
+      pageSize?: string;
       refDate?: string;
       referenceDate?: string;
     };
@@ -609,109 +654,101 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
 
     const { startIso, endIso } = getNptIsoBoundsForPreset(validPreset, startDate, endDate, evaluationRefDate);
 
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const pageNum = parsePositiveInt(page, 1);
+    const limitNum = Math.min(35, parsePositiveInt(queryPageSize ?? limit, 35));
 
-    let repairsMap = new Map<string, any>();
+    const BATCH_SIZE = 1000;
+    const trimmedSearch = search && search.trim() ? search.trim().replace(/[,()]/g, ' ') : '';
+    const applySearchFilter = (q: any) => {
+      if (!trimmedSearch) return q;
+      const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(trimmedSearch)))
+        .map((t) => t.replace(/[,()]/g, ' ').trim())
+        .filter(Boolean)
+        .map((t) => `deviceBrand.ilike.%${t}%`);
+      return q.or([
+        `repairNumber.ilike.%${trimmedSearch}%`,
+        `customerName.ilike.%${trimmedSearch}%`,
+        `customerPhone.ilike.%${trimmedSearch}%`,
+        ...brandClauses,
+        `deviceModel.ilike.%${trimmedSearch}%`,
+      ].join(','));
+    };
+
+    const repairsMap = new Map<string, any>();
 
     if (startIso && endIso) {
       // 1. Database-side query by createdAt in [startIso, endIso)
-      let standardQuery = supabaseAdmin
-        .from('Repair')
-        .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt')
-        .gte('createdAt', startIso)
-        .lt('createdAt', endIso);
+      for (let batchOffset = 0; batchOffset < 10000; batchOffset += BATCH_SIZE) {
+        let standardQuery = supabaseAdmin
+          .from('Repair')
+          .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt')
+          .gte('createdAt', startIso)
+          .lt('createdAt', endIso)
+          .order('createdAt', { ascending: false })
+          .order('id', { ascending: true })
+          .range(batchOffset, batchOffset + BATCH_SIZE - 1);
 
-      if (search && search.trim()) {
-        const term = search.trim().replace(/[,()]/g, ' ');
-        if (term) {
-          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term)))
-            .map((t) => t.replace(/[,()]/g, ' ').trim())
-            .filter(Boolean)
-            .map((t) => `deviceBrand.ilike.%${t}%`);
-          standardQuery = standardQuery.or([
-            `repairNumber.ilike.%${term}%`,
-            `customerName.ilike.%${term}%`,
-            `customerPhone.ilike.%${term}%`,
-            ...brandClauses,
-            `deviceModel.ilike.%${term}%`,
-          ].join(','));
+        standardQuery = applySearchFilter(standardQuery);
+
+        const { data: regularRepairs, error: regError } = await standardQuery;
+        if (regError) {
+          console.error('[RECEIVED REGULAR QUERY ERROR]', regError);
+          break;
         }
-      }
-
-      const { data: regularRepairs, error: regError } = await standardQuery.order('createdAt', { ascending: false });
-      if (regError) {
-        console.error('[RECEIVED REGULAR QUERY ERROR]', regError);
-      }
-      if (Array.isArray(regularRepairs)) {
+        if (!Array.isArray(regularRepairs) || regularRepairs.length === 0) break;
         for (const r of regularRepairs) {
           repairsMap.set(r.id, r);
         }
+        if (regularRepairs.length < BATCH_SIZE) break;
       }
 
       // 2. Query courier-in repairs where courierReceivedDate is in [startIso, endIso)
-      let courierQuery = supabaseAdmin
-        .from('Repair')
-        .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt')
-        .eq('isCourierIn', true)
-        .gte('courierReceivedDate', startIso)
-        .lt('courierReceivedDate', endIso);
+      for (let batchOffset = 0; batchOffset < 10000; batchOffset += BATCH_SIZE) {
+        let courierQuery = supabaseAdmin
+          .from('Repair')
+          .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt')
+          .eq('isCourierIn', true)
+          .gte('courierReceivedDate', startIso)
+          .lt('courierReceivedDate', endIso)
+          .order('courierReceivedDate', { ascending: false })
+          .order('id', { ascending: true })
+          .range(batchOffset, batchOffset + BATCH_SIZE - 1);
 
-      if (search && search.trim()) {
-        const term = search.trim().replace(/[,()]/g, ' ');
-        if (term) {
-          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term)))
-            .map((t) => t.replace(/[,()]/g, ' ').trim())
-            .filter(Boolean)
-            .map((t) => `deviceBrand.ilike.%${t}%`);
-          courierQuery = courierQuery.or([
-            `repairNumber.ilike.%${term}%`,
-            `customerName.ilike.%${term}%`,
-            `customerPhone.ilike.%${term}%`,
-            ...brandClauses,
-            `deviceModel.ilike.%${term}%`,
-          ].join(','));
+        courierQuery = applySearchFilter(courierQuery);
+
+        const { data: courierRepairs, error: courError } = await courierQuery;
+        if (courError) {
+          console.warn('[RECEIVED COURIER QUERY WARN]', courError);
+          break;
         }
-      }
-
-      const { data: courierRepairs, error: courError } = await courierQuery;
-      if (Array.isArray(courierRepairs)) {
+        if (!Array.isArray(courierRepairs) || courierRepairs.length === 0) break;
         for (const r of courierRepairs) {
           repairsMap.set(r.id, r);
         }
+        if (courierRepairs.length < BATCH_SIZE) break;
       }
     } else {
-      // ALL preset: query all repairs
-      let allQuery = supabaseAdmin
-        .from('Repair')
-        .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt');
+      // ALL preset: query all repairs in deterministic batches
+      for (let batchOffset = 0; batchOffset < 15000; batchOffset += BATCH_SIZE) {
+        let allQuery = supabaseAdmin
+          .from('Repair')
+          .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt')
+          .order('createdAt', { ascending: false })
+          .order('id', { ascending: true })
+          .range(batchOffset, batchOffset + BATCH_SIZE - 1);
 
-      if (search && search.trim()) {
-        const term = search.trim().replace(/[,()]/g, ' ');
-        if (term) {
-          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term)))
-            .map((t) => t.replace(/[,()]/g, ' ').trim())
-            .filter(Boolean)
-            .map((t) => `deviceBrand.ilike.%${t}%`);
-          allQuery = allQuery.or([
-            `repairNumber.ilike.%${term}%`,
-            `customerName.ilike.%${term}%`,
-            `customerPhone.ilike.%${term}%`,
-            ...brandClauses,
-            `deviceModel.ilike.%${term}%`,
-          ].join(','));
+        allQuery = applySearchFilter(allQuery);
+
+        const { data: allRepairs, error: allError } = await allQuery;
+        if (allError) {
+          console.error('[RECEIVED ALL QUERY ERROR]', allError);
+          return res.status(500).json({ error: allError.message || 'Failed to retrieve received devices.' });
         }
-      }
-
-      const { data: allRepairs, error: allError } = await allQuery.order('createdAt', { ascending: false });
-      if (allError) {
-        console.error('[RECEIVED ALL QUERY ERROR]', allError);
-        return res.status(500).json({ error: allError.message || 'Failed to retrieve received devices.' });
-      }
-      if (Array.isArray(allRepairs)) {
+        if (!Array.isArray(allRepairs) || allRepairs.length === 0) break;
         for (const r of allRepairs) {
           repairsMap.set(r.id, r);
         }
+        if (allRepairs.length < BATCH_SIZE) break;
       }
     }
 
@@ -742,7 +779,7 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
     });
 
     const total = filtered.length;
-    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limitNum);
     const safePage = total === 0 ? 1 : Math.min(pageNum, totalPages);
     const offset = (safePage - 1) * limitNum;
     const pagedItems = filtered.slice(offset, offset + limitNum);
@@ -778,9 +815,17 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
       success: true,
       items,
       total,
+      totalRecords: total,
       page: safePage,
       limit: limitNum,
+      pageSize: limitNum,
       totalPages,
+      pagination: {
+        currentPage: safePage,
+        pageSize: limitNum,
+        totalRecords: total,
+        totalPages,
+      },
       filter: {
         preset: validPreset,
         startIso,

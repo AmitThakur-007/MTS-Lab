@@ -164,6 +164,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             size="icon"
             onClick={() => onPageChange(1)}
             disabled={disabled || isFirstPage}
+            aria-disabled={disabled || isFirstPage ? true : undefined}
             aria-label="Go to first page"
             className="hidden sm:inline-flex h-9 w-9 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
           >
@@ -178,6 +179,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           size="sm"
           onClick={() => onPageChange(safeCurrentPage - 1)}
           disabled={disabled || isFirstPage}
+          aria-disabled={disabled || isFirstPage ? true : undefined}
           aria-label="Go to previous page"
           className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
         >
@@ -231,6 +233,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           size="sm"
           onClick={() => onPageChange(safeCurrentPage + 1)}
           disabled={disabled || isLastPage}
+          aria-disabled={disabled || isLastPage ? true : undefined}
           aria-label="Go to next page"
           className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
         >
@@ -246,6 +249,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             size="icon"
             onClick={() => onPageChange(totalPages)}
             disabled={disabled || isLastPage}
+            aria-disabled={disabled || isLastPage ? true : undefined}
             aria-label="Go to last page"
             className="hidden sm:inline-flex h-9 w-9 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
           >

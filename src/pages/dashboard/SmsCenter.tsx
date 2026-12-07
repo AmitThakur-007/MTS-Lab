@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Smartphone,
   MessageSquare,
@@ -75,7 +75,7 @@ import {
   SmsMetricModalSkeleton,
 } from '@/components/common/SkeletonLoaders';
 import Pagination from '@/components/common/Pagination';
-import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
+import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
 export interface SmsStatsState {
@@ -113,11 +113,27 @@ export default function SmsCenter() {
   const isAuthorized = ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST', 'MANAGER'].includes(userRole);
   const isReadOnly = userRole === 'MANAGER';
 
-  // Sequence refs to prevent race conditions during rapid preset toggling
+  // Sequence refs to prevent race conditions during rapid preset toggling or pagination
   const repairedSeqRef = useRef<number>(0);
   const receivedSeqRef = useRef<number>(0);
+  const confirmSeqRef = useRef<number>(0);
   const historySeqRef = useRef<number>(0);
   const metricSeqRef = useRef<number>(0);
+
+  // Table container refs for gentle scroll-to-top on page change when scrolled past table header
+  const repairedTableTopRef = useRef<HTMLDivElement | null>(null);
+  const receivedTableTopRef = useRef<HTMLDivElement | null>(null);
+  const confirmTableTopRef = useRef<HTMLDivElement | null>(null);
+  const historyTableTopRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollToTableTopIfNeeded = useCallback((ref: React.RefObject<HTMLDivElement | null>) => {
+    const el = ref.current;
+    if (!el || typeof el.getBoundingClientRect !== 'function') return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top < 12) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
 
   // Active Category Tab: 'REPAIRED' | 'RECEIVED' | 'CONFIRMATION' | 'HISTORY'
   const [activeTab, setActiveTab] = useState<'REPAIRED' | 'RECEIVED' | 'CONFIRMATION' | 'HISTORY'>('REPAIRED');
@@ -130,8 +146,9 @@ export default function SmsCenter() {
   const [globalCustomStart, setGlobalCustomStart] = useState<string>('');
   const [globalCustomEnd, setGlobalCustomEnd] = useState<string>('');
 
-  // Pending Confirmations State
+  // Pending Confirmations State (server-side 35/page)
   const [pendingConfirmationsList, setPendingConfirmationsList] = useState<any[]>([]);
+  const [pendingConfirmationsTotal, setPendingConfirmationsTotal] = useState<number>(0);
   const [pendingConfirmationsLoading, setPendingConfirmationsLoading] = useState<boolean>(true);
   const [confirmPage, setConfirmPage] = useState<number>(1);
 
@@ -151,31 +168,43 @@ export default function SmsCenter() {
   const [metricRecordsLoading, setMetricRecordsLoading] = useState<boolean>(false);
   const [metricSearch, setMetricSearch] = useState<string>('');
 
-  // Repaired Devices State - prehydrated from cache if present
+  // Repaired Devices State (server-side 35/page) - prehydrated from cache if present
   const [repairedPreset, setRepairedPreset] = useState<string>('TODAY');
   const [repairedCustomStart, setRepairedCustomStart] = useState<string>('');
   const [repairedCustomEnd, setRepairedCustomEnd] = useState<string>('');
   const [repairedSearch, setRepairedSearch] = useState<string>('');
   const [repairedPage, setRepairedPage] = useState<number>(1);
   const [repairedTotal, setRepairedTotal] = useState<number>(() => cachedSmsCenter.repairedTotal || 0);
-  const [repairedTotalPages, setRepairedTotalPages] = useState<number>(1);
-  const [repairedList, setRepairedList] = useState<any[]>(() => cachedSmsCenter.repairedList || []);
-  const [repairedLoading, setRepairedLoading] = useState<boolean>(() => !(cachedSmsCenter.repairedList && cachedSmsCenter.repairedList.length > 0));
+  const [repairedTotalPages, setRepairedTotalPages] = useState<number>(() =>
+    cachedSmsCenter.repairedTotal ? Math.ceil(cachedSmsCenter.repairedTotal / DEFAULT_DASHBOARD_PAGE_SIZE) : 0
+  );
+  const [repairedList, setRepairedList] = useState<any[]>(() =>
+    (cachedSmsCenter.repairedList || []).slice(0, DEFAULT_DASHBOARD_PAGE_SIZE)
+  );
+  const [repairedLoading, setRepairedLoading] = useState<boolean>(
+    () => !(cachedSmsCenter.repairedList && cachedSmsCenter.repairedList.length > 0)
+  );
   const [repairedError, setRepairedError] = useState<string | null>(null);
 
-  // Received Devices State - prehydrated from cache if present
+  // Received Devices State (server-side 35/page) - prehydrated from cache if present
   const [receivedPreset, setReceivedPreset] = useState<string>('TODAY');
   const [receivedCustomStart, setReceivedCustomStart] = useState<string>('');
   const [receivedCustomEnd, setReceivedCustomEnd] = useState<string>('');
   const [receivedSearch, setReceivedSearch] = useState<string>('');
   const [receivedPage, setReceivedPage] = useState<number>(1);
   const [receivedTotal, setReceivedTotal] = useState<number>(() => cachedSmsCenter.receivedTotal || 0);
-  const [receivedTotalPages, setReceivedTotalPages] = useState<number>(1);
-  const [receivedList, setReceivedList] = useState<any[]>(() => cachedSmsCenter.receivedList || []);
-  const [receivedLoading, setReceivedLoading] = useState<boolean>(() => !(cachedSmsCenter.receivedList && cachedSmsCenter.receivedList.length > 0));
+  const [receivedTotalPages, setReceivedTotalPages] = useState<number>(() =>
+    cachedSmsCenter.receivedTotal ? Math.ceil(cachedSmsCenter.receivedTotal / DEFAULT_DASHBOARD_PAGE_SIZE) : 0
+  );
+  const [receivedList, setReceivedList] = useState<any[]>(() =>
+    (cachedSmsCenter.receivedList || []).slice(0, DEFAULT_DASHBOARD_PAGE_SIZE)
+  );
+  const [receivedLoading, setReceivedLoading] = useState<boolean>(
+    () => !(cachedSmsCenter.receivedList && cachedSmsCenter.receivedList.length > 0)
+  );
   const [receivedError, setReceivedError] = useState<string | null>(null);
 
-  // Notification History Table State
+  // Notification History Table State (server-side 35/page)
   const [historyList, setHistoryList] = useState<any[]>([]);
   const [historyTotal, setHistoryTotal] = useState(0);
   const [historyPage, setHistoryPage] = useState<number>(1);
@@ -294,7 +323,7 @@ export default function SmsCenter() {
     fetchMetricRecords(metric, globalPreset, '', 1);
   };
 
-  // Load Repaired Devices
+  // Load Repaired Devices (35/page)
   const fetchRepairedDevices = useCallback(async () => {
     const seq = ++repairedSeqRef.current;
     try {
@@ -303,7 +332,7 @@ export default function SmsCenter() {
       const params: any = {
         preset: repairedPreset,
         page: repairedPage,
-        limit: 20,
+        limit: DEFAULT_DASHBOARD_PAGE_SIZE,
       };
       if (repairedPreset === 'CUSTOM') {
         if (repairedCustomStart) params.startDate = repairedCustomStart;
@@ -318,16 +347,23 @@ export default function SmsCenter() {
       if (seq !== repairedSeqRef.current) return;
 
       if (res && res.success) {
-        setRepairedList(res.items || []);
-        setRepairedTotal(res.total || 0);
-        setRepairedTotalPages(res.totalPages || 1);
-        if (res.page && res.page !== repairedPage) {
-          setRepairedPage(res.page);
+        const items = Array.isArray(res.items) ? res.items.slice(0, DEFAULT_DASHBOARD_PAGE_SIZE) : [];
+        const total = Number(res.total || 0);
+        const totalPages = total === 0 ? 0 : Math.ceil(total / DEFAULT_DASHBOARD_PAGE_SIZE);
+        const resolvedPage = total === 0 ? 1 : clampPage(res.page || repairedPage, total, DEFAULT_DASHBOARD_PAGE_SIZE);
+
+        setRepairedList(items);
+        setRepairedTotal(total);
+        setRepairedTotalPages(totalPages);
+        if (resolvedPage !== repairedPage) {
+          setRepairedPage(resolvedPage);
         }
-        useDashboardCache.getState().setSmsCenter({
-          repairedList: res.items || [],
-          repairedTotal: res.total || 0,
-        }, user?.id);
+        if (resolvedPage === 1) {
+          useDashboardCache.getState().setSmsCenter({
+            repairedList: items,
+            repairedTotal: total,
+          }, user?.id);
+        }
       }
     } catch (err: any) {
       if (seq !== repairedSeqRef.current) return;
@@ -342,7 +378,7 @@ export default function SmsCenter() {
     }
   }, [repairedPreset, repairedCustomStart, repairedCustomEnd, repairedSearch, repairedPage, user?.id]);
 
-  // Load Received Devices
+  // Load Received Devices (35/page)
   const fetchReceivedDevices = useCallback(async () => {
     const seq = ++receivedSeqRef.current;
     try {
@@ -351,7 +387,7 @@ export default function SmsCenter() {
       const params: any = {
         preset: receivedPreset,
         page: receivedPage,
-        limit: 20,
+        limit: DEFAULT_DASHBOARD_PAGE_SIZE,
       };
       if (receivedPreset === 'CUSTOM') {
         if (receivedCustomStart) params.startDate = receivedCustomStart;
@@ -366,16 +402,23 @@ export default function SmsCenter() {
       if (seq !== receivedSeqRef.current) return;
 
       if (res && res.success) {
-        setReceivedList(res.items || []);
-        setReceivedTotal(res.total || 0);
-        setReceivedTotalPages(res.totalPages || 1);
-        if (res.page && res.page !== receivedPage) {
-          setReceivedPage(res.page);
+        const items = Array.isArray(res.items) ? res.items.slice(0, DEFAULT_DASHBOARD_PAGE_SIZE) : [];
+        const total = Number(res.total || 0);
+        const totalPages = total === 0 ? 0 : Math.ceil(total / DEFAULT_DASHBOARD_PAGE_SIZE);
+        const resolvedPage = total === 0 ? 1 : clampPage(res.page || receivedPage, total, DEFAULT_DASHBOARD_PAGE_SIZE);
+
+        setReceivedList(items);
+        setReceivedTotal(total);
+        setReceivedTotalPages(totalPages);
+        if (resolvedPage !== receivedPage) {
+          setReceivedPage(resolvedPage);
         }
-        useDashboardCache.getState().setSmsCenter({
-          receivedList: res.items || [],
-          receivedTotal: res.total || 0,
-        }, user?.id);
+        if (resolvedPage === 1) {
+          useDashboardCache.getState().setSmsCenter({
+            receivedList: items,
+            receivedTotal: total,
+          }, user?.id);
+        }
       }
     } catch (err: any) {
       if (seq !== receivedSeqRef.current) return;
@@ -388,7 +431,7 @@ export default function SmsCenter() {
         setReceivedLoading(false);
       }
     }
-  }, [receivedPreset, receivedCustomStart, receivedCustomEnd, receivedSearch, receivedPage]);
+  }, [receivedPreset, receivedCustomStart, receivedCustomEnd, receivedSearch, receivedPage, user?.id]);
 
   // Load Notification History with server-side pagination (35/page)
   const fetchHistory = useCallback(async () => {
@@ -398,6 +441,7 @@ export default function SmsCenter() {
       const params: any = {
         centerMode: 'true',
         page: historyPage,
+        pageSize: DEFAULT_DASHBOARD_PAGE_SIZE,
         limit: DEFAULT_DASHBOARD_PAGE_SIZE,
       };
       if (historySearch.trim()) params.search = historySearch.trim();
@@ -408,10 +452,13 @@ export default function SmsCenter() {
       const res = await api.get(`/sms/notifications?${queryStr}`);
       if (seq !== historySeqRef.current) return;
       if (res) {
-        setHistoryList(res.items || []);
-        setHistoryTotal(res.total || 0);
-        if (res.page && res.page !== historyPage) {
-          setHistoryPage(res.page);
+        const items = Array.isArray(res.items) ? res.items.slice(0, DEFAULT_DASHBOARD_PAGE_SIZE) : [];
+        const total = Number(res.total || 0);
+        const resolvedPage = total === 0 ? 1 : clampPage(res.page || historyPage, total, DEFAULT_DASHBOARD_PAGE_SIZE);
+        setHistoryList(items);
+        setHistoryTotal(total);
+        if (resolvedPage !== historyPage) {
+          setHistoryPage(resolvedPage);
         }
       }
     } catch (err) {
@@ -424,20 +471,36 @@ export default function SmsCenter() {
     }
   }, [historyPage, historySearch, historyStatusFilter, historyChannelFilter]);
 
-  // Fetch pending messages awaiting staff verification
+  // Fetch pending messages awaiting staff verification (server-side 35/page)
   const fetchPendingConfirmations = useCallback(async () => {
+    const seq = ++confirmSeqRef.current;
     try {
       setPendingConfirmationsLoading(true);
-      const res: any = await api.get('/sms/pending-confirmations');
+      const params = new URLSearchParams({
+        page: String(confirmPage),
+        limit: String(DEFAULT_DASHBOARD_PAGE_SIZE),
+      }).toString();
+      const res: any = await api.get(`/sms/pending-confirmations?${params}`);
+      if (seq !== confirmSeqRef.current) return;
       if (res && Array.isArray(res.items)) {
-        setPendingConfirmationsList(res.items);
+        const items = res.items.slice(0, DEFAULT_DASHBOARD_PAGE_SIZE);
+        const total = Number(res.total ?? items.length);
+        const resolvedPage = total === 0 ? 1 : clampPage(res.page || confirmPage, total, DEFAULT_DASHBOARD_PAGE_SIZE);
+        setPendingConfirmationsList(items);
+        setPendingConfirmationsTotal(total);
+        if (resolvedPage !== confirmPage) {
+          setConfirmPage(resolvedPage);
+        }
       }
     } catch (err) {
+      if (seq !== confirmSeqRef.current) return;
       console.warn('[PENDING CONFIRMATIONS WARN]', err);
     } finally {
-      setPendingConfirmationsLoading(false);
+      if (seq === confirmSeqRef.current) {
+        setPendingConfirmationsLoading(false);
+      }
     }
-  }, []);
+  }, [confirmPage]);
 
   // Inline Confirmation Action (YES - Sent / NO - Not Sent / Cancel)
   const handleInlineConfirm = async (
@@ -464,12 +527,12 @@ export default function SmsCenter() {
     }
   };
 
-  // Trigger data fetches based on active tab and filters
+  // Trigger initial summary stats & pending count badge on mount
   useEffect(() => {
     if (!isAuthorized) return;
     fetchStats();
     fetchPendingConfirmations();
-  }, [isAuthorized, fetchPendingConfirmations]);
+  }, [isAuthorized]);
 
   useEffect(() => {
     if (!isAuthorized) return;
@@ -493,16 +556,8 @@ export default function SmsCenter() {
     if (activeTab === 'HISTORY') fetchHistory();
   });
 
-  // Independent 35/page client-side pagination for Awaiting Confirmation queue
-  const { data: paginatedConfirmations, meta: confirmMeta } = useMemo(
-    () => paginateArray(pendingConfirmationsList, confirmPage, DEFAULT_DASHBOARD_PAGE_SIZE),
-    [pendingConfirmationsList, confirmPage]
-  );
-
-  useEffect(() => {
-    const clamped = clampPage(confirmPage, pendingConfirmationsList.length, DEFAULT_DASHBOARD_PAGE_SIZE);
-    if (clamped !== confirmPage) setConfirmPage(clamped);
-  }, [pendingConfirmationsList.length, confirmPage]);
+  const confirmTotalPages = pendingConfirmationsTotal === 0 ? 0 : Math.ceil(pendingConfirmationsTotal / DEFAULT_DASHBOARD_PAGE_SIZE);
+  const historyTotalPages = historyTotal === 0 ? 0 : Math.ceil(historyTotal / DEFAULT_DASHBOARD_PAGE_SIZE);
 
   // Open modal with specific repair and notification type
   const handleOpenNotificationModal = (repair: any, type: 'REPAIR_COMPLETED' | 'DEVICE_RECEIVED') => {
@@ -568,6 +623,7 @@ export default function SmsCenter() {
               fetchStats();
               if (activeTab === 'REPAIRED') fetchRepairedDevices();
               if (activeTab === 'RECEIVED') fetchReceivedDevices();
+              if (activeTab === 'CONFIRMATION') fetchPendingConfirmations();
               if (activeTab === 'HISTORY') fetchHistory();
               toast.success('Data refreshed.');
             }}
@@ -627,7 +683,14 @@ export default function SmsCenter() {
                 <Input
                   type="date"
                   value={globalCustomStart}
-                  onChange={(e) => setGlobalCustomStart(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setGlobalCustomStart(val);
+                    setRepairedCustomStart(val);
+                    setReceivedCustomStart(val);
+                    setRepairedPage(1);
+                    setReceivedPage(1);
+                  }}
                   className="h-8 sm:h-7 text-xs w-full min-[360px]:w-32 bg-slate-50 dark:bg-slate-950"
                   aria-label="Custom start date"
                 />
@@ -635,13 +698,26 @@ export default function SmsCenter() {
                 <Input
                   type="date"
                   value={globalCustomEnd}
-                  onChange={(e) => setGlobalCustomEnd(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setGlobalCustomEnd(val);
+                    setRepairedCustomEnd(val);
+                    setReceivedCustomEnd(val);
+                    setRepairedPage(1);
+                    setReceivedPage(1);
+                  }}
                   className="h-8 sm:h-7 text-xs w-full min-[360px]:w-32 bg-slate-50 dark:bg-slate-950"
                   aria-label="Custom end date"
                 />
                 <Button
                   size="sm"
                   onClick={() => {
+                    setRepairedCustomStart(globalCustomStart);
+                    setRepairedCustomEnd(globalCustomEnd);
+                    setReceivedCustomStart(globalCustomStart);
+                    setReceivedCustomEnd(globalCustomEnd);
+                    setRepairedPage(1);
+                    setReceivedPage(1);
                     fetchStats('CUSTOM', globalCustomStart, globalCustomEnd);
                   }}
                   className="h-8 sm:h-7 text-xs bg-cyan-600 hover:bg-cyan-700 text-white cursor-pointer shrink-0"
@@ -877,7 +953,13 @@ export default function SmsCenter() {
       {/* Primary Category Tabs */}
       <Tabs
         value={activeTab}
-        onValueChange={(val: any) => setActiveTab(val)}
+        onValueChange={(val: any) => {
+          setActiveTab(val);
+          if (val === 'REPAIRED') setRepairedPage(1);
+          else if (val === 'RECEIVED') setReceivedPage(1);
+          else if (val === 'CONFIRMATION') setConfirmPage(1);
+          else if (val === 'HISTORY') setHistoryPage(1);
+        }}
         className="w-full min-w-0 space-y-4"
       >
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2 flex-wrap gap-2 min-w-0">
@@ -914,9 +996,9 @@ export default function SmsCenter() {
             >
               <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>Awaiting Confirmation</span>
-              {pendingConfirmationsList.length > 0 && (
+              {pendingConfirmationsTotal > 0 && (
                 <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 font-bold motion-safe:animate-pulse">
-                  {pendingConfirmationsList.length}
+                  {pendingConfirmationsTotal}
                 </Badge>
               )}
             </TabsTrigger>
@@ -1005,7 +1087,10 @@ export default function SmsCenter() {
                       id="repaired-start"
                       type="date"
                       value={repairedCustomStart}
-                      onChange={(e) => setRepairedCustomStart(e.target.value)}
+                      onChange={(e) => {
+                        setRepairedCustomStart(e.target.value);
+                        setRepairedPage(1);
+                      }}
                       className="h-8 text-xs w-36 bg-white dark:bg-slate-900"
                     />
                   </div>
@@ -1015,7 +1100,10 @@ export default function SmsCenter() {
                       id="repaired-end"
                       type="date"
                       value={repairedCustomEnd}
-                      onChange={(e) => setRepairedCustomEnd(e.target.value)}
+                      onChange={(e) => {
+                        setRepairedCustomEnd(e.target.value);
+                        setRepairedPage(1);
+                      }}
                       className="h-8 text-xs w-36 bg-white dark:bg-slate-900"
                     />
                   </div>
@@ -1023,8 +1111,11 @@ export default function SmsCenter() {
                     size="sm"
                     className="h-8 text-xs bg-cyan-600 hover:bg-cyan-700 text-white font-bold"
                     onClick={() => {
-                      setRepairedPage(1);
-                      fetchRepairedDevices();
+                      if (repairedPage !== 1) {
+                        setRepairedPage(1);
+                      } else {
+                        fetchRepairedDevices();
+                      }
                     }}
                   >
                     Apply Filter
@@ -1035,7 +1126,7 @@ export default function SmsCenter() {
           </Card>
 
           {/* Repaired Devices Results Table */}
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden">
+          <Card ref={repairedTableTopRef} className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden scroll-mt-4">
             <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1054,9 +1145,11 @@ export default function SmsCenter() {
                     Updating...
                   </span>
                 )}
-                <div className="text-xs text-slate-400 whitespace-nowrap">
-                  Page {repairedPage} of {repairedTotalPages}
-                </div>
+                {!(repairedLoading && repairedList.length === 0) && repairedTotal > 0 && (
+                  <div className="text-xs text-slate-400 whitespace-nowrap tabular-nums">
+                    Page {repairedPage} of {repairedTotalPages}
+                  </div>
+                )}
               </div>
             </CardHeader>
             <CardContent className="p-0 min-w-0">
@@ -1424,37 +1517,24 @@ export default function SmsCenter() {
                 </>
               )}
 
-              {/* Pagination Controls */}
-              {repairedTotalPages > 1 && (
-                <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
-                  <span className="text-slate-500">
-                    Showing {repairedTotal === 0 ? 0 : (repairedPage - 1) * 20 + 1}–{Math.min(repairedPage * 20, repairedTotal)} of {repairedTotal} records
-                  </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 sm:h-7 text-xs"
-                      disabled={repairedPage <= 1 || repairedLoading}
-                      onClick={() => setRepairedPage((p) => Math.max(1, p - 1))}
-                    >
-                      <ChevronLeft className="w-3 h-3 mr-1" />
-                      Previous
-                    </Button>
-                    <span className="px-2 font-mono font-bold text-slate-700 dark:text-slate-300">
-                      {repairedPage} / {repairedTotalPages}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 sm:h-7 text-xs"
-                      disabled={repairedPage >= repairedTotalPages || repairedLoading}
-                      onClick={() => setRepairedPage((p) => p + 1)}
-                    >
-                      Next
-                      <ChevronRight className="w-3 h-3 ml-1" />
-                    </Button>
-                  </div>
+              {/* Pagination Controls (35 records/page) */}
+              {!(repairedLoading && repairedList.length === 0) && repairedTotal > 0 && (
+                <div className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800">
+                  <Pagination
+                    currentPage={repairedPage}
+                    totalItems={repairedTotal}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={(nextPage) => {
+                      const bounded = clampPage(nextPage, repairedTotal, DEFAULT_DASHBOARD_PAGE_SIZE);
+                      if (bounded !== repairedPage) {
+                        setRepairedPage(bounded);
+                        scrollToTableTopIfNeeded(repairedTableTopRef);
+                      }
+                    }}
+                    disabled={repairedLoading}
+                    itemLabel="device"
+                    itemsLabel="devices"
+                  />
                 </div>
               )}
             </CardContent>
@@ -1530,7 +1610,10 @@ export default function SmsCenter() {
                       id="received-start"
                       type="date"
                       value={receivedCustomStart}
-                      onChange={(e) => setReceivedCustomStart(e.target.value)}
+                      onChange={(e) => {
+                        setReceivedCustomStart(e.target.value);
+                        setReceivedPage(1);
+                      }}
                       className="h-8 text-xs w-36 bg-white dark:bg-slate-900"
                     />
                   </div>
@@ -1540,7 +1623,10 @@ export default function SmsCenter() {
                       id="received-end"
                       type="date"
                       value={receivedCustomEnd}
-                      onChange={(e) => setReceivedCustomEnd(e.target.value)}
+                      onChange={(e) => {
+                        setReceivedCustomEnd(e.target.value);
+                        setReceivedPage(1);
+                      }}
                       className="h-8 text-xs w-36 bg-white dark:bg-slate-900"
                     />
                   </div>
@@ -1548,8 +1634,11 @@ export default function SmsCenter() {
                     size="sm"
                     className="h-8 text-xs bg-cyan-600 hover:bg-cyan-700 text-white font-bold"
                     onClick={() => {
-                      setReceivedPage(1);
-                      fetchReceivedDevices();
+                      if (receivedPage !== 1) {
+                        setReceivedPage(1);
+                      } else {
+                        fetchReceivedDevices();
+                      }
                     }}
                   >
                     Apply Filter
@@ -1560,7 +1649,7 @@ export default function SmsCenter() {
           </Card>
 
           {/* Received Devices Results Table */}
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden">
+          <Card ref={receivedTableTopRef} className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden scroll-mt-4">
             <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1579,9 +1668,11 @@ export default function SmsCenter() {
                     Updating...
                   </span>
                 )}
-                <div className="text-xs text-slate-400 whitespace-nowrap">
-                  Page {receivedPage} of {receivedTotalPages}
-                </div>
+                {!(receivedLoading && receivedList.length === 0) && receivedTotal > 0 && (
+                  <div className="text-xs text-slate-400 whitespace-nowrap tabular-nums">
+                    Page {receivedPage} of {receivedTotalPages}
+                  </div>
+                )}
               </div>
             </CardHeader>
             <CardContent className="p-0 min-w-0">
@@ -1949,37 +2040,24 @@ export default function SmsCenter() {
                 </>
               )}
 
-              {/* Pagination Controls */}
-              {receivedTotalPages > 1 && (
-                <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
-                  <span className="text-slate-500">
-                    Showing {receivedTotal === 0 ? 0 : (receivedPage - 1) * 20 + 1}–{Math.min(receivedPage * 20, receivedTotal)} of {receivedTotal} records
-                  </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 sm:h-7 text-xs"
-                      disabled={receivedPage <= 1 || receivedLoading}
-                      onClick={() => setReceivedPage((p) => Math.max(1, p - 1))}
-                    >
-                      <ChevronLeft className="w-3 h-3 mr-1" />
-                      Previous
-                    </Button>
-                    <span className="px-2 font-mono font-bold text-slate-700 dark:text-slate-300">
-                      {receivedPage} / {receivedTotalPages}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 sm:h-7 text-xs"
-                      disabled={receivedPage >= receivedTotalPages || receivedLoading}
-                      onClick={() => setReceivedPage((p) => p + 1)}
-                    >
-                      Next
-                      <ChevronRight className="w-3 h-3 ml-1" />
-                    </Button>
-                  </div>
+              {/* Pagination Controls (35 records/page) */}
+              {!(receivedLoading && receivedList.length === 0) && receivedTotal > 0 && (
+                <div className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800">
+                  <Pagination
+                    currentPage={receivedPage}
+                    totalItems={receivedTotal}
+                    pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
+                    onPageChange={(nextPage) => {
+                      const bounded = clampPage(nextPage, receivedTotal, DEFAULT_DASHBOARD_PAGE_SIZE);
+                      if (bounded !== receivedPage) {
+                        setReceivedPage(bounded);
+                        scrollToTableTopIfNeeded(receivedTableTopRef);
+                      }
+                    }}
+                    disabled={receivedLoading}
+                    itemLabel="device"
+                    itemsLabel="devices"
+                  />
                 </div>
               )}
             </CardContent>
@@ -1990,28 +2068,41 @@ export default function SmsCenter() {
         {/* TAB 3: AWAITING CONFIRMATION QUEUE                   */}
         {/* ---------------------------------------------------- */}
         <TabsContent value="CONFIRMATION" className="space-y-4 pt-1 min-w-0">
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden">
+          <Card ref={confirmTableTopRef} className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden scroll-mt-4">
             <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
-                  <span className="break-words">Awaiting Staff Delivery Confirmation ({pendingConfirmationsList.length})</span>
+                  <span className="break-words">Awaiting Staff Delivery Confirmation ({pendingConfirmationsTotal})</span>
+                  {pendingConfirmationsLoading && pendingConfirmationsList.length > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-400 ml-1">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Updating...
+                    </span>
+                  )}
                 </CardTitle>
                 <CardDescription className="text-xs">
                   When Windows Phone Link or WhatsApp is opened, the app cannot detect when the OS 'Send' button is pressed. Staff must verify delivery here.
                 </CardDescription>
               </div>
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchPendingConfirmations}
-                disabled={pendingConfirmationsLoading}
-                className="h-8 text-xs border-slate-200 dark:border-slate-800 shrink-0 self-start sm:self-auto"
-              >
-                <RefreshCw className={cn("w-3 h-3 mr-1.5", pendingConfirmationsLoading && "animate-spin")} />
-                Refresh Queue
-              </Button>
+              <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+                {!(pendingConfirmationsLoading && pendingConfirmationsList.length === 0) && pendingConfirmationsTotal > 0 && (
+                  <div className="text-xs text-slate-400 whitespace-nowrap tabular-nums">
+                    Page {confirmPage} of {confirmTotalPages}
+                  </div>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchPendingConfirmations}
+                  disabled={pendingConfirmationsLoading}
+                  className="h-8 text-xs border-slate-200 dark:border-slate-800 shrink-0"
+                >
+                  <RefreshCw className={cn("w-3 h-3 mr-1.5", pendingConfirmationsLoading && "animate-spin")} />
+                  Refresh Queue
+                </Button>
+              </div>
             </CardHeader>
 
             <CardContent className="min-w-0">
@@ -2040,7 +2131,7 @@ export default function SmsCenter() {
                       pendingConfirmationsLoading && 'opacity-70'
                     )}
                   >
-                    {paginatedConfirmations.map((item) => {
+                    {pendingConfirmationsList.map((item) => {
                       const isWa = item.channel === 'WHATSAPP';
                       const launchedRaw = item.openedAt || item.createdAt;
                       const launchedShort = launchedRaw ? formatNepalTime(launchedRaw) || '—' : '—';
@@ -2164,7 +2255,7 @@ export default function SmsCenter() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {paginatedConfirmations.map((item) => {
+                        {pendingConfirmationsList.map((item) => {
                           const isWa = item.channel === 'WHATSAPP';
                           const launchedRaw = item.openedAt || item.createdAt;
                           const launchedShort = launchedRaw ? formatNepalTime(launchedRaw) || '—' : '—';
@@ -2263,15 +2354,21 @@ export default function SmsCenter() {
                 </>
               )}
 
-              {!(pendingConfirmationsLoading && pendingConfirmationsList.length === 0) && pendingConfirmationsList.length > 0 && (
+              {!(pendingConfirmationsLoading && pendingConfirmationsList.length === 0) && pendingConfirmationsTotal > 0 && (
                 <Pagination
-                  currentPage={confirmMeta.page}
-                  totalItems={confirmMeta.total}
+                  currentPage={confirmPage}
+                  totalItems={pendingConfirmationsTotal}
                   pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
-                  onPageChange={setConfirmPage}
+                  onPageChange={(nextPage) => {
+                    const bounded = clampPage(nextPage, pendingConfirmationsTotal, DEFAULT_DASHBOARD_PAGE_SIZE);
+                    if (bounded !== confirmPage) {
+                      setConfirmPage(bounded);
+                      scrollToTableTopIfNeeded(confirmTableTopRef);
+                    }
+                  }}
+                  disabled={pendingConfirmationsLoading}
                   itemLabel="notification"
                   itemsLabel="notifications"
-                  hideNavigationOnSinglePage
                   className="mt-4"
                 />
               )}
@@ -2283,16 +2380,21 @@ export default function SmsCenter() {
         {/* TAB 4: COMPLETE NOTIFICATION AUDIT HISTORY           */}
         {/* ---------------------------------------------------- */}
         <TabsContent value="HISTORY" className="space-y-4 pt-1 min-w-0">
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden">
+          <Card ref={historyTableTopRef} className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-w-0 overflow-hidden scroll-mt-4">
             <CardHeader className="pb-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="min-w-0">
-                <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
                   <Clock className="w-4 h-4 text-cyan-500 shrink-0" />
                   <span className="break-words">Notification Audit History ({historyTotal})</span>
                   {historyLoading && historyList.length > 0 && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-400 ml-1">
                       <Loader2 className="w-3 h-3 animate-spin" />
                       Updating...
+                    </span>
+                  )}
+                  {!(historyLoading && historyList.length === 0) && historyTotal > 0 && (
+                    <span className="text-xs font-normal text-slate-400 tabular-nums ml-auto lg:ml-1">
+                      Page {historyPage} of {historyTotalPages}
                     </span>
                   )}
                 </CardTitle>
@@ -2311,7 +2413,12 @@ export default function SmsCenter() {
                       setHistorySearch(e.target.value);
                       setHistoryPage(1);
                     }}
-                    onKeyDown={(e) => e.key === 'Enter' && fetchHistory()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        if (historyPage !== 1) setHistoryPage(1);
+                        else fetchHistory();
+                      }
+                    }}
                     className="h-9 sm:h-8 text-xs pl-8 w-full sm:w-48 bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
@@ -2350,8 +2457,11 @@ export default function SmsCenter() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setHistoryPage(1);
-                    fetchHistory();
+                    if (historyPage !== 1) {
+                      setHistoryPage(1);
+                    } else {
+                      fetchHistory();
+                    }
                   }}
                   className="h-9 sm:h-8 text-xs min-[420px]:col-span-2 sm:col-span-1 shrink-0"
                 >
@@ -2575,11 +2685,16 @@ export default function SmsCenter() {
                   currentPage={historyPage}
                   totalItems={historyTotal}
                   pageSize={DEFAULT_DASHBOARD_PAGE_SIZE}
-                  onPageChange={setHistoryPage}
+                  onPageChange={(nextPage) => {
+                    const bounded = clampPage(nextPage, historyTotal, DEFAULT_DASHBOARD_PAGE_SIZE);
+                    if (bounded !== historyPage) {
+                      setHistoryPage(bounded);
+                      scrollToTableTopIfNeeded(historyTableTopRef);
+                    }
+                  }}
                   disabled={historyLoading}
                   itemLabel="log"
                   itemsLabel="logs"
-                  hideNavigationOnSinglePage
                   className="mt-4"
                 />
               )}

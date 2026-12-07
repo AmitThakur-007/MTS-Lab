@@ -2020,6 +2020,22 @@ export function SmsCenterTableSkeleton({
     HISTORY: 'Loading notification audit history',
   };
 
+  const paginationFooterSkeleton = (padded: boolean) => (
+    <div className={padded ? 'p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800' : 'mt-4'}>
+      <div className="w-full min-w-0 max-w-full flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 bg-white/95 dark:bg-slate-900/95 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
+        <Skeleton className="h-3.5 w-48 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        <div className="flex items-center gap-1 sm:gap-1.5">
+          <Skeleton className="hidden sm:block h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-10 sm:h-9 w-24 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-10 sm:h-9 w-9 rounded-xl bg-slate-900/70 dark:bg-cyan-500/40 motion-reduce:animate-none" />
+          <Skeleton className="h-10 sm:h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="h-10 sm:h-9 w-20 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+          <Skeleton className="hidden sm:block h-9 w-9 rounded-xl bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+        </div>
+      </div>
+    </div>
+  );
+
   // Repaired & Received share exact 9-column desktop layout & mobile card layout
   if (variant === 'REPAIRED' || variant === 'RECEIVED') {
     const customerWidths = ['w-20', 'w-24', 'w-16', 'w-24', 'w-20', 'w-24'];
@@ -2175,6 +2191,7 @@ export function SmsCenterTableSkeleton({
             </tbody>
           </table>
         </div>
+        {paginationFooterSkeleton(true)}
       </div>
     );
   }
@@ -2284,6 +2301,7 @@ export function SmsCenterTableSkeleton({
             </tbody>
           </table>
         </div>
+        {paginationFooterSkeleton(false)}
       </div>
     );
   }
@@ -2385,6 +2403,7 @@ export function SmsCenterTableSkeleton({
           </tbody>
         </table>
       </div>
+      {paginationFooterSkeleton(false)}
     </div>
   );
 }
