@@ -7,7 +7,7 @@ export interface SidebarContextType {
   toggleSidebarCollapse: () => void;
   setIsSidebarOpen: (open: boolean) => void;
   setIsCollapsed: (collapsed: boolean) => void;
-  sidebarWidth: number; // in pixels: 80 when collapsed, 288 when expanded
+  sidebarWidth: number; // in pixels: 72 when collapsed, 264 when expanded
 }
 
 const defaultContext: SidebarContextType = {
@@ -16,7 +16,7 @@ const defaultContext: SidebarContextType = {
   toggleSidebarCollapse: () => {},
   setIsSidebarOpen: () => {},
   setIsCollapsed: () => {},
-  sidebarWidth: 288,
+  sidebarWidth: 264,
 };
 
 export const SidebarContext = createContext<SidebarContextType>(defaultContext);
@@ -89,7 +89,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     } catch (_) {}
   }, [user?.id]);
 
-  const sidebarWidth = isCollapsed ? 80 : 288;
+  const sidebarWidth = isCollapsed ? 72 : 264;
 
   const value = useMemo<SidebarContextType>(() => ({
     isCollapsed,

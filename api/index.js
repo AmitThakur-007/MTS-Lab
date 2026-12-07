@@ -1,14 +1,14 @@
 // api/_server/app.ts
 import express from "express";
 import cookieParser from "cookie-parser";
-import path11 from "path";
-import fs11 from "fs";
+import path12 from "path";
+import fs12 from "fs";
 
 // api/_server/routes/auth.ts
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt2 from "jsonwebtoken";
-import crypto from "crypto";
+import crypto2 from "crypto";
 import { v4 as uuidv42 } from "uuid";
 
 // api/_server/config/supabase.ts
@@ -788,7 +788,7 @@ router.post("/login", async (req, res) => {
     const is2FA = user.twoFactorEnabled === true || user.twoFactorEnabled === "true" || user.twoFactorEnabled === 1;
     if (is2FA) {
       const code = Math.floor(1e5 + Math.random() * 9e5).toString();
-      const codeHash = crypto.createHash("sha256").update(code).digest("hex");
+      const codeHash = crypto2.createHash("sha256").update(code).digest("hex");
       const mfaTicket = uuidv42();
       const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
       await supabaseAdmin.from("OTPVerification").insert([
@@ -895,7 +895,7 @@ router.post("/2fa/verify", async (req, res) => {
     if (!code) {
       return res.status(400).json({ error: "Verification code is required." });
     }
-    const inputHash = crypto.createHash("sha256").update(String(code).trim()).digest("hex");
+    const inputHash = crypto2.createHash("sha256").update(String(code).trim()).digest("hex");
     let query = supabaseAdmin.from("OTPVerification").select("*").eq("purpose", "LOGIN_2FA").eq("isUsed", false);
     if (mfaTicket) {
       query = query.eq("id", mfaTicket);
@@ -1008,7 +1008,7 @@ router.post("/2fa/resend", async (req, res) => {
     }
     const otp = otps[0];
     const code = Math.floor(1e5 + Math.random() * 9e5).toString();
-    const codeHash = crypto.createHash("sha256").update(code).digest("hex");
+    const codeHash = crypto2.createHash("sha256").update(code).digest("hex");
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").update({ codeHash, expiresAt, isUsed: false, attempts: 0 }).eq("id", otp.id);
     await sendEmail({
@@ -1218,8 +1218,8 @@ router.post("/password-change/request", authenticate, async (req, res) => {
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "PASSWORD_CHANGE").eq("isUsed", false);
     const pwdTicket = uuidv42();
-    const code = crypto.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto.createHash("sha256").update(code).digest("hex");
+    const code = crypto2.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto2.createHash("sha256").update(code).digest("hex");
     const expiresAtMs = Date.now() + 10 * 60 * 1e3;
     const newPasswordHash = await bcrypt.hash(newPassword, 10);
     pendingPasswordChanges.set(pwdTicket, {
@@ -1290,7 +1290,7 @@ router.post("/password-change/confirm", authenticate, async (req, res) => {
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Verification code has expired." });
     }
-    const inputHash = crypto.createHash("sha256").update(String(code).trim()).digest("hex");
+    const inputHash = crypto2.createHash("sha256").update(String(code).trim()).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -1442,8 +1442,8 @@ router.post("/forgot-password", async (req, res) => {
       }
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "PASSWORD_RESET").eq("isUsed", false);
-    const secureCode = crypto.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto.createHash("sha256").update(secureCode).digest("hex");
+    const secureCode = crypto2.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto2.createHash("sha256").update(secureCode).digest("hex");
     const otpId = uuidv42();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
@@ -1542,7 +1542,7 @@ router.post("/verify-otp", async (req, res) => {
     if (!/^\d{6}$/.test(cleanCode)) {
       return res.status(400).json({ error: "Please enter a valid 6-digit recovery code." });
     }
-    const inputHash = crypto.createHash("sha256").update(cleanCode).digest("hex");
+    const inputHash = crypto2.createHash("sha256").update(cleanCode).digest("hex");
     let query = supabaseAdmin.from("OTPVerification").select("*").eq("purpose", "PASSWORD_RESET");
     if (resetTicket) {
       query = query.eq("id", resetTicket);
@@ -2472,6 +2472,357 @@ async function deleteNotification(id, user) {
 
 // api/_server/services/repairTransferService.ts
 import { v4 as uuidv45 } from "uuid";
+
+// src/lib/deviceBrands.ts
+var DEVICE_BRANDS = [
+  { value: "iPhone", label: "iPhone" },
+  { value: "Samsung", label: "Samsung" },
+  { value: "Huawei", label: "Huawei" },
+  { value: "Nokia", label: "Nokia" },
+  { value: "TECNO", label: "TECNO" },
+  { value: "Xiaomi", label: "Xiaomi" },
+  { value: "Redmi", label: "Redmi" },
+  { value: "POCO", label: "POCO" },
+  { value: "OnePlus", label: "OnePlus" },
+  { value: "OPPO", label: "OPPO" },
+  { value: "Vivo", label: "Vivo" },
+  { value: "Realme", label: "Realme" },
+  { value: "Google", label: "Google" },
+  { value: "Motorola", label: "Motorola" },
+  { value: "Nothing", label: "Nothing" },
+  { value: "Infinix", label: "Infinix" },
+  { value: "Honor", label: "Honor" },
+  { value: "Sony Xperia", label: "Sony Xperia" },
+  { value: "ASUS", label: "ASUS" },
+  { value: "Lenovo", label: "Lenovo" }
+];
+var DEFAULT_DEVICE_BRAND = "iPhone";
+var STANDARD_BRAND_LOWER_MAP = new Map(
+  DEVICE_BRANDS.map((b) => [b.value.toLowerCase(), b.value])
+);
+var BRAND_ALIAS_MAP = {
+  // iPhone (replaces Apple / Apple iPhone)
+  apple: "iPhone",
+  iphone: "iPhone",
+  "apple iphone": "iPhone",
+  "apple (iphone / ipad)": "iPhone",
+  "apple (iphone/ipad)": "iPhone",
+  appleiphone: "iPhone",
+  ios: "iPhone",
+  ipad: "iPhone",
+  macbook: "iPhone",
+  // Samsung (replaces Samsung Galaxy)
+  samsung: "Samsung",
+  "samsung galaxy": "Samsung",
+  samsunggalaxy: "Samsung",
+  galaxy: "Samsung",
+  // Huawei
+  huawei: "Huawei",
+  huwaei: "Huawei",
+  // Nokia
+  nokia: "Nokia",
+  hmd: "Nokia",
+  "hmd nokia": "Nokia",
+  hmdnokia: "Nokia",
+  // TECNO
+  tecno: "TECNO",
+  "tecno mobile": "TECNO",
+  tecnomobile: "TECNO",
+  // Xiaomi
+  xiaomi: "Xiaomi",
+  mi: "Xiaomi",
+  "xiaomi / redmi": "Xiaomi",
+  "xiaomi / redmi / poco": "Xiaomi",
+  // Redmi
+  redmi: "Redmi",
+  "xiaomi redmi": "Redmi",
+  xiaomiredmi: "Redmi",
+  // POCO
+  poco: "POCO",
+  "xiaomi poco": "POCO",
+  xiaomipoco: "POCO",
+  // OnePlus
+  oneplus: "OnePlus",
+  "one plus": "OnePlus",
+  "1+": "OnePlus",
+  // OPPO
+  oppo: "OPPO",
+  // Vivo
+  vivo: "Vivo",
+  iqoo: "Vivo",
+  // Realme
+  realme: "Realme",
+  "real me": "Realme",
+  // Google (replaces Google Pixel)
+  google: "Google",
+  "google pixel": "Google",
+  googlepixel: "Google",
+  pixel: "Google",
+  // Motorola
+  motorola: "Motorola",
+  moto: "Motorola",
+  // Nothing (replaces Nothing Phone)
+  nothing: "Nothing",
+  "nothing phone": "Nothing",
+  nothingphone: "Nothing",
+  cmf: "Nothing",
+  // Infinix
+  infinix: "Infinix",
+  // Honor
+  honor: "Honor",
+  // Sony Xperia
+  sony: "Sony Xperia",
+  "sony xperia": "Sony Xperia",
+  sonyxperia: "Sony Xperia",
+  xperia: "Sony Xperia",
+  // ASUS
+  asus: "ASUS",
+  rog: "ASUS",
+  "asus rog": "ASUS",
+  asusrog: "ASUS",
+  // Lenovo
+  lenovo: "Lenovo"
+};
+var BRAND_DB_SEARCH_ALIASES = {
+  iPhone: ["iPhone", "apple", "Apple iPhone"],
+  Samsung: ["Samsung", "Samsung Galaxy", "galaxy"],
+  Huawei: ["Huawei", "huwaei"],
+  Nokia: ["Nokia", "hmd"],
+  TECNO: ["TECNO", "tecno mobile"],
+  Xiaomi: ["Xiaomi", "mi"],
+  Redmi: ["Redmi", "xiaomi redmi"],
+  POCO: ["POCO", "xiaomi poco"],
+  OnePlus: ["OnePlus", "one plus", "1+"],
+  OPPO: ["OPPO"],
+  Vivo: ["Vivo", "iqoo"],
+  Realme: ["Realme", "real me"],
+  Google: ["Google", "Google Pixel", "pixel"],
+  Motorola: ["Motorola", "moto"],
+  Nothing: ["Nothing", "Nothing Phone", "cmf"],
+  Infinix: ["Infinix"],
+  Honor: ["Honor"],
+  "Sony Xperia": ["Sony Xperia", "sony", "xperia"],
+  ASUS: ["ASUS", "rog"],
+  Lenovo: ["Lenovo"]
+};
+function normalizeDeviceBrand(rawBrand) {
+  const cleaned = String(rawBrand ?? "").trim().replace(/\s+/g, " ");
+  if (!cleaned) return "";
+  const lower = cleaned.toLowerCase();
+  const standardExact = STANDARD_BRAND_LOWER_MAP.get(lower);
+  if (standardExact) return standardExact;
+  const aliasExact = BRAND_ALIAS_MAP[lower];
+  if (aliasExact) return aliasExact;
+  const collapsed = lower.replace(/\s+/g, "");
+  const aliasCollapsed = BRAND_ALIAS_MAP[collapsed];
+  if (aliasCollapsed) return aliasCollapsed;
+  return cleaned;
+}
+function normalizeDeviceBrandOrDefault(rawBrand, fallback = DEFAULT_DEVICE_BRAND) {
+  const normalized = normalizeDeviceBrand(rawBrand);
+  return normalized || fallback;
+}
+function isStandardDeviceBrand(rawBrand) {
+  const normalized = normalizeDeviceBrand(rawBrand);
+  return STANDARD_BRAND_LOWER_MAP.has(normalized.toLowerCase());
+}
+function matchesBrandFilter(recordBrand, selectedBrand) {
+  const filterClean = String(selectedBrand ?? "").trim();
+  if (!filterClean || filterClean.toUpperCase() === "ALL") return true;
+  if (filterClean.toLowerCase() === "other") {
+    const normalized = normalizeDeviceBrand(recordBrand);
+    return !normalized || !isStandardDeviceBrand(normalized);
+  }
+  const normalizedRecord = normalizeDeviceBrand(recordBrand).toLowerCase();
+  const normalizedFilter = normalizeDeviceBrand(filterClean).toLowerCase();
+  return Boolean(normalizedRecord && normalizedFilter && normalizedRecord === normalizedFilter);
+}
+function getBrandSearchIlikeTerms(query) {
+  const q = String(query ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q) return [];
+  const terms = /* @__PURE__ */ new Set([q]);
+  const direct = BRAND_ALIAS_MAP[q] || STANDARD_BRAND_LOWER_MAP.get(q);
+  if (direct) {
+    for (const alias of BRAND_DB_SEARCH_ALIASES[direct]) {
+      terms.add(alias);
+    }
+  } else if (q.length >= 2) {
+    for (const brandOpt of DEVICE_BRANDS) {
+      const aliases = BRAND_DB_SEARCH_ALIASES[brandOpt.value];
+      if (aliases.some((a) => a.toLowerCase().includes(q))) {
+        for (const alias of aliases) {
+          terms.add(alias);
+        }
+      }
+    }
+  }
+  return Array.from(terms);
+}
+function matchesDeviceSearchQuery(recordBrand, recordModel, query) {
+  const q = String(query ?? "").trim().toLowerCase();
+  if (!q) return true;
+  const rawBrandLower = String(recordBrand ?? "").trim().toLowerCase();
+  const normalizedBrandLower = normalizeDeviceBrand(recordBrand).toLowerCase();
+  const rawModelLower = String(recordModel ?? "").trim().toLowerCase();
+  const combinedNormalized = `${normalizedBrandLower} ${rawModelLower}`.trim();
+  const combinedRaw = `${rawBrandLower} ${rawModelLower}`.trim();
+  if (rawBrandLower.includes(q) || normalizedBrandLower.includes(q) || rawModelLower.includes(q) || combinedNormalized.includes(q) || combinedRaw.includes(q)) {
+    return true;
+  }
+  const expandedTerms = getBrandSearchIlikeTerms(q);
+  for (const term of expandedTerms) {
+    const t = term.toLowerCase();
+    if (rawBrandLower.includes(t) || normalizedBrandLower.includes(t)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// src/lib/device.ts
+var BRAND_CASING = {
+  apple: "iPhone",
+  "apple iphone": "iPhone",
+  iphone: "iPhone",
+  samsung: "Samsung",
+  "samsung galaxy": "Samsung",
+  xiaomi: "Xiaomi",
+  redmi: "Redmi",
+  poco: "POCO",
+  oneplus: "OnePlus",
+  google: "Google",
+  "google pixel": "Google",
+  vivo: "Vivo",
+  oppo: "OPPO",
+  realme: "Realme",
+  honor: "Honor",
+  huawei: "Huawei",
+  huwaei: "Huawei",
+  nokia: "Nokia",
+  tecno: "TECNO",
+  infinix: "Infinix",
+  itel: "itel",
+  sony: "Sony Xperia",
+  "sony xperia": "Sony Xperia",
+  xperia: "Sony Xperia",
+  motorola: "Motorola",
+  nothing: "Nothing",
+  "nothing phone": "Nothing",
+  asus: "ASUS",
+  lenovo: "Lenovo",
+  dell: "Dell",
+  hp: "HP",
+  acer: "Acer"
+};
+function formatDeviceName(rawBrand, rawModel) {
+  const cleanBrand = (rawBrand || "").trim().replace(/\s+/g, " ");
+  let model = (rawModel || "").trim().replace(/\s+/g, " ");
+  if (!cleanBrand && !model) {
+    return {
+      brand: "Smartphone",
+      model: "Model Unspecified",
+      fullName: "Smartphone (Model Unspecified)"
+    };
+  }
+  let brand = cleanBrand ? BRAND_CASING[cleanBrand.toLowerCase()] || normalizeDeviceBrand(cleanBrand) : "";
+  if (!brand || /^other(\s+brand|\s+manufacturer)?$/i.test(brand)) {
+    brand = "";
+    for (const [key, pretty] of Object.entries(BRAND_CASING)) {
+      const regex = new RegExp("^" + key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
+      if (regex.test(model)) {
+        brand = pretty;
+        if (pretty !== "iPhone" && pretty !== "Sony Xperia") {
+          model = model.replace(regex, "").trim();
+        }
+        break;
+      }
+    }
+  }
+  if (brand && model) {
+    if (brand.toLowerCase() === "realme") {
+      model = model.replace(/^real\s*me\b\s*/i, "").trim();
+    } else if (brand === "Sony Xperia") {
+      model = model.replace(/^sony\s+xperia\b\s*/i, "Xperia ").trim();
+      if (/^sony\s+/i.test(model)) {
+        model = model.replace(/^sony\s+/i, "").trim();
+      }
+    } else if (brand !== "iPhone" && brand !== "OnePlus") {
+      const dupBrandRegex = new RegExp(`^${brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b\\s*`, "i");
+      model = model.replace(dupBrandRegex, "").trim();
+    }
+  }
+  if (brand === "iPhone" || /^(iphone|ipad|ipod|macbook|apple\s*watch|ip\s*\d+)/i.test(model)) {
+    brand = "iPhone";
+    if (!model) {
+      model = "iPhone";
+    } else {
+      model = model.replace(/^ip\s*(\d{1,2})\s*pm\b/i, "iPhone $1 Pro Max").replace(/^ip\s*(\d{1,2})\s*p\b/i, "iPhone $1 Pro").replace(/^ip\s*(\d{1,2})\s*plus\b/i, "iPhone $1 Plus").replace(/^ip\s*(\d{1,2})\s*m\b/i, "iPhone $1 Mini").replace(/^ip\s*(\d+)/i, "iPhone $1").replace(/^ip\s+/i, "iPhone ");
+      if (/^(\d{1,2}|xs|xr|x|se)\b/i.test(model)) {
+        model = "iPhone " + model;
+      }
+      model = model.replace(/^iphone\b/i, "iPhone").replace(/^ipad\b/i, "iPad").replace(/^macbook\b/i, "MacBook");
+      model = model.replace(/\bpron\b/gi, "Pro");
+      model = model.replace(/\bpro\b/gi, "Pro").replace(/\bmax\b/gi, "Max").replace(/\bmini\b/gi, "Mini").replace(/\bplus\b/gi, "Plus").replace(/\bultra\b/gi, "Ultra").replace(/\bair\b/gi, "Air").replace(/\bse\b/gi, "SE").replace(/\bxs\b/gi, "XS").replace(/\bxr\b/gi, "XR").replace(/\bx\b/gi, "X");
+    }
+  }
+  if (brand.toLowerCase() === "samsung") {
+    brand = "Samsung";
+    if (model) {
+      model = model.replace(/\bultra\b/gi, "Ultra").replace(/\bplus\b/gi, "Plus").replace(/\bprime\b/gi, "Prime").replace(/\bfe\b/gi, "FE").replace(/\b5g\b/gi, "5G").replace(/\b4g\b/gi, "4G").replace(/\bnote\b/gi, "Note").replace(/\bgalaxy\b/gi, "Galaxy").replace(/^([a-z])(\d+[a-z]?)$/i, (_, letter, rest) => `${letter.toUpperCase()}${rest.toUpperCase()}`);
+    }
+  }
+  if (brand.toLowerCase() === "oneplus") {
+    brand = "OnePlus";
+    if (/^1\+\s*/.test(model)) {
+      model = model.replace(/^1\+\s*/, "");
+    }
+  }
+  if (brand.toLowerCase() === "google" || /^pixel\b/i.test(model)) {
+    brand = "Google";
+    if (/^pixel\b/i.test(model)) {
+      model = model.replace(/^pixel\b/i, "Pixel");
+    }
+  }
+  if (brand.toLowerCase() === "xiaomi" || brand.toLowerCase() === "redmi" || brand.toLowerCase() === "poco") {
+    if (/^redmi\b/i.test(model)) {
+      model = model.replace(/^redmi\b/i, "Redmi").replace(/\bnote\b/gi, "Note").replace(/\bpro\b/gi, "Pro").replace(/\bmax\b/gi, "Max").replace(/\bplus\b/gi, "Plus").replace(/\b5g\b/gi, "5G").replace(/\b(\d+)([a-z])\b/g, (_, num, ch) => `${num}${ch.toUpperCase()}`);
+    } else if (/^poco\b/i.test(model) || brand.toLowerCase() === "poco") {
+      model = model.replace(/^poco\b/i, "POCO").replace(/\bpro\b/gi, "Pro").replace(/\b5g\b/gi, "5G").replace(/\b([a-z])(\d+)([a-z]?)\b/gi, (_, a, b, c) => `${a.toUpperCase()}${b}${c.toUpperCase()}`);
+    }
+  }
+  if (["realme", "vivo", "oppo", "honor", "nokia", "motorola", "nothing", "tecno", "infinix", "huawei"].includes(brand.toLowerCase()) && model) {
+    model = model.replace(/\bpro\b/gi, "Pro").replace(/\bplus\b/gi, "Plus").replace(/\bpova\b/gi, "POVA").replace(/\bcamon\b/gi, "Camon").replace(/\bspark\b/gi, "Spark").replace(/\bphantom\b/gi, "Phantom").replace(/\bnord\b/gi, "Nord").replace(/\bmate\b/gi, "Mate").replace(/\bnova\b/gi, "Nova").replace(/\bpura\b/gi, "Pura").replace(/\b5g\b/gi, "5G").replace(/\b([a-z]{1,2})(\d+[a-z]?)\b/gi, (_, prefix, num) => `${prefix.toUpperCase()}${num.toUpperCase()}`);
+  }
+  if (!brand || /^other(\s+brand|\s+manufacturer)?$/i.test(brand)) {
+    brand = model ? "Device" : "Smartphone";
+  }
+  model = model.replace(/\s+/g, " ").trim();
+  let fullName = "";
+  if (brand && model) {
+    if (brand === "iPhone" && /^(iphone|ipad|ipod|macbook|apple\s*watch)\b/i.test(model)) {
+      fullName = model;
+    } else if (brand === "Sony Xperia" && /^xperia\b/i.test(model)) {
+      fullName = `Sony ${model}`;
+    } else if (model.toLowerCase().startsWith(brand.toLowerCase())) {
+      fullName = model;
+    } else {
+      fullName = `${brand} ${model}`;
+    }
+  } else if (brand) {
+    fullName = brand === "iPhone" ? "iPhone" : `${brand} Device`;
+  } else if (model) {
+    fullName = model;
+  } else {
+    fullName = "Smartphone (Model Unspecified)";
+  }
+  return {
+    brand,
+    model: model || "Model Unspecified",
+    fullName: fullName.trim()
+  };
+}
+
+// api/_server/services/repairTransferService.ts
 var transferStore = /* @__PURE__ */ new Map();
 var hasHydratedFromDb = false;
 function normalizeTransferRow(row) {
@@ -2648,7 +2999,7 @@ async function createRepairTransferRequest(params) {
     await createNotification({
       userId: targetTech.id,
       title: `Job Transfer Request: #${repair.repairNumber}`,
-      message: `${senderName} requested to transfer job #${repair.repairNumber} (${repair.deviceBrand || ""} ${repair.deviceModel || ""}) to you. Reason: ${reason.trim()}`,
+      message: `${senderName} requested to transfer job #${repair.repairNumber} (${formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}) to you. Reason: ${reason.trim()}`,
       type: "TRANSFER_REQUEST",
       repairId: repair.id,
       repairNumber: repair.repairNumber,
@@ -2985,7 +3336,7 @@ async function directTransferRepair(params) {
     await createNotification({
       userId: targetTech.id,
       title: `Repair Assigned / Transferred: #${repair.repairNumber}`,
-      message: `${actorName} transferred repair #${repair.repairNumber} (${repair.deviceBrand || ""} ${repair.deviceModel || ""}) to your queue. Instructions: ${reason.trim()}`,
+      message: `${actorName} transferred repair #${repair.repairNumber} (${formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}) to your queue. Instructions: ${reason.trim()}`,
       type: "REPAIR_ASSIGNED",
       repairId: repair.id,
       repairNumber: repair.repairNumber,
@@ -4863,6 +5214,7 @@ function enrichRepairTimeline(repair) {
 function normalizeRepairRecord(repair) {
   if (!repair) return repair;
   const rawBrand = repair.deviceBrand || repair.device_brand || repair.brand || null;
+  const normalizedBrand = rawBrand ? normalizeDeviceBrand(String(rawBrand)) || String(rawBrand).trim() : null;
   const rawModel = repair.deviceModel || repair.device_model || repair.model || null;
   const imei = repair.imeiNumber || repair.imei_sn || repair.imei || null;
   const customerName = repair.customerName || repair.customer?.name || repair.customer_name || null;
@@ -4878,7 +5230,8 @@ function normalizeRepairRecord(repair) {
   const payStatus = repair.paymentStatus || repair.payment_status || (estCost && totPaid >= estCost ? "PAID" : totPaid > 0 ? "PARTIAL" : "UNPAID");
   return {
     ...repair,
-    device_brand: rawBrand,
+    deviceBrand: normalizedBrand ?? repair.deviceBrand ?? null,
+    device_brand: normalizedBrand,
     device_model: rawModel,
     imei_sn: imei,
     customer_name: customerName,
@@ -5093,6 +5446,8 @@ router3.get("/", authenticate, async (req, res) => {
       technicianId,
       branchId,
       priority,
+      brand,
+      deviceBrand,
       search,
       receivingMethod,
       isCourierIn,
@@ -5107,6 +5462,7 @@ router3.get("/", authenticate, async (req, res) => {
       page = "1",
       paginate
     } = req.query;
+    const requestedBrand = brand || deviceBrand;
     const isPaginatedRequest = String(paginate).toLowerCase() === "true" || req.query.format === "paginated" || req.query.page !== void 0 && limit === void 0;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(
@@ -5140,6 +5496,12 @@ router3.get("/", authenticate, async (req, res) => {
       if (priority && priority !== "ALL") {
         q = q.eq("priority", String(priority));
       }
+      if (requestedBrand && String(requestedBrand).toUpperCase() !== "ALL") {
+        const brandTerms = getBrandSearchIlikeTerms(String(requestedBrand)).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean);
+        if (brandTerms.length > 0) {
+          q = q.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(","));
+        }
+      }
       if (branchId && branchId !== "ALL") {
         q = q.eq("branchId", String(branchId));
       }
@@ -5172,7 +5534,15 @@ router3.get("/", authenticate, async (req, res) => {
       if (search) {
         const s = String(search).trim().replace(/[,()]/g, " ");
         if (s) {
-          q = q.or(`repairNumber.ilike.%${s}%,customerName.ilike.%${s}%,customerPhone.ilike.%${s}%,deviceModel.ilike.%${s}%,imeiNumber.ilike.%${s}%`);
+          const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+          q = q.or([
+            `repairNumber.ilike.%${s}%`,
+            `customerName.ilike.%${s}%`,
+            `customerPhone.ilike.%${s}%`,
+            ...brandSearchClauses,
+            `deviceModel.ilike.%${s}%`,
+            `imeiNumber.ilike.%${s}%`
+          ].join(","));
         }
       }
       return q;
@@ -5401,12 +5771,27 @@ router3.get("/export", authenticate, authorize(REPAIR_EXPORT_ROLES), async (req,
           query = query.eq("technicianId", String(technicianId));
         }
       }
+      const exportBrand = req.query.brand || req.query.deviceBrand;
+      if (exportBrand && String(exportBrand).toUpperCase() !== "ALL") {
+        const brandTerms = getBrandSearchIlikeTerms(String(exportBrand)).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean);
+        if (brandTerms.length > 0) {
+          query = query.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(","));
+        }
+      }
       if (effectiveStart) query = query.gte("createdAt", effectiveStart);
       if (effectiveEnd) query = query.lt("createdAt", effectiveEnd);
       if (search) {
         const s = String(search).trim().replace(/[,()]/g, " ");
         if (s) {
-          query = query.or(`repairNumber.ilike.%${s}%,customerName.ilike.%${s}%,customerPhone.ilike.%${s}%,deviceModel.ilike.%${s}%,imeiNumber.ilike.%${s}%`);
+          const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+          query = query.or([
+            `repairNumber.ilike.%${s}%`,
+            `customerName.ilike.%${s}%`,
+            `customerPhone.ilike.%${s}%`,
+            ...brandSearchClauses,
+            `deviceModel.ilike.%${s}%`,
+            `imeiNumber.ilike.%${s}%`
+          ].join(","));
         }
       }
       const { data: batch, error } = await query;
@@ -5439,7 +5824,7 @@ router3.get("/export", authenticate, authorize(REPAIR_EXPORT_ROLES), async (req,
       "Repair Number": r.repairNumber,
       "Customer Name": r.customerName,
       "Phone": r.customerPhone,
-      "Device Brand": r.deviceBrand,
+      "Device Brand": normalizeDeviceBrand(r.deviceBrand) || r.deviceBrand,
       "Device Model": r.deviceModel,
       "IMEI": r.imeiNumber || "N/A",
       "Problem": r.problemDescription,
@@ -5468,7 +5853,7 @@ router3.get("/import/template", authenticate, authorize(FRONT_DESK_OPS_ROLES), (
       "Customer Phone": "9841234567",
       "Customer Email": "ram@example.com",
       "Customer Address": "New Road, Kathmandu",
-      "Device Brand": "Apple",
+      "Device Brand": DEFAULT_DEVICE_BRAND,
       "Device Model": "iPhone 13 Pro",
       "IMEI / Serial": "354892019283741",
       "Problem Description": "Broken OLED screen, touch not working",
@@ -5513,7 +5898,8 @@ router3.post("/import/preview", authenticate, authorize(FRONT_DESK_OPS_ROLES), u
       const customerPhoneRaw = String(r["Customer Phone"] || r["customerPhone"] || r["Phone"] || "").trim();
       const customerEmail = String(r["Customer Email"] || r["customerEmail"] || r["Email"] || "").trim();
       const customerAddress = String(r["Customer Address"] || r["customerAddress"] || r["Address"] || "").trim();
-      const deviceBrand = String(r["Device Brand"] || r["deviceBrand"] || r["Brand"] || "Other").trim();
+      const rawDeviceBrand = String(r["Device Brand"] || r["deviceBrand"] || r["Brand"] || "").trim();
+      const deviceBrand = normalizeDeviceBrandOrDefault(rawDeviceBrand, DEFAULT_DEVICE_BRAND);
       const deviceModel = String(r["Device Model"] || r["deviceModel"] || r["Model"] || "").trim();
       const imeiNumber = String(r["IMEI / Serial"] || r["IMEI"] || r["imeiNumber"] || "").trim();
       const problemDescription = String(r["Problem Description"] || r["problemDescription"] || r["Problem"] || "").trim();
@@ -5565,7 +5951,7 @@ router3.post("/import/preview", authenticate, authorize(FRONT_DESK_OPS_ROLES), u
           customerPhone: customerPhoneRaw,
           customerEmail,
           customerAddress,
-          deviceBrand: deviceBrand || "Other",
+          deviceBrand,
           deviceModel,
           imeiNumber,
           problemDescription: problemDescription || "General diagnostic & repair",
@@ -5647,7 +6033,7 @@ router3.post("/import/confirm", authenticate, authorize(FRONT_DESK_OPS_ROLES), a
         customerPhone: cleanPhone,
         customerEmail: cleanEmail,
         customerAddress: cleanAddress,
-        deviceBrand: (item.deviceBrand || "Other").trim(),
+        deviceBrand: normalizeDeviceBrandOrDefault(item.deviceBrand, DEFAULT_DEVICE_BRAND),
         deviceModel: String(item.deviceModel).trim(),
         imeiNumber: item.imeiNumber ? String(item.imeiNumber).trim() : null,
         problemDescription: item.problemDescription ? String(item.problemDescription).trim() : "General diagnostic & repair",
@@ -5931,7 +6317,7 @@ router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res
       customerPhone: customerPhone.trim(),
       customerEmail: customerEmail ? customerEmail.trim() : null,
       customerAddress: customerAddress ? customerAddress.trim() : null,
-      deviceBrand: typeof deviceBrand === "string" && deviceBrand.trim() ? deviceBrand.trim() : "apple",
+      deviceBrand: normalizeDeviceBrandOrDefault(typeof deviceBrand === "string" ? deviceBrand : "", DEFAULT_DEVICE_BRAND),
       deviceModel: deviceModel.trim(),
       imeiNumber: imeiNumber ? String(imeiNumber).trim() : null,
       deviceColor: deviceColor || null,
@@ -6055,7 +6441,7 @@ router3.post("/", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req, res
         await createNotification({
           userId: created.technicianId,
           title: `${priorityEmoji} ${isUrgent ? "Urgent Repair Assigned" : "New Repair Assigned"}: #${created.repairNumber}`,
-          message: `${created.deviceBrand || ""} ${created.deviceModel || ""} (${created.customerName || "Customer"}) assigned by ${req.user.name}. Problem: ${created.problemDescription || "Inspection required"}`,
+          message: `${formatDeviceName(created.deviceBrand, created.deviceModel).fullName} (${created.customerName || "Customer"}) assigned by ${req.user.name}. Problem: ${created.problemDescription || "Inspection required"}`,
           type: isUrgent ? "REPAIR_URGENT" : "REPAIR_ASSIGNED",
           priority: created.priority || "NORMAL",
           repairId: created.id,
@@ -6218,7 +6604,7 @@ var handleBatchRepairIntake = async (req, res) => {
         customerPhone: customer.phone.trim(),
         customerEmail: customer.email ? customer.email.trim() : null,
         customerAddress: customer.address ? customer.address.trim() : null,
-        deviceBrand: typeof dev.deviceBrand === "string" && dev.deviceBrand.trim() ? dev.deviceBrand.trim() : "apple",
+        deviceBrand: normalizeDeviceBrandOrDefault(typeof dev.deviceBrand === "string" ? dev.deviceBrand : "", DEFAULT_DEVICE_BRAND),
         deviceModel: dev.deviceModel.trim(),
         imeiNumber: dev.imeiNumber ? String(dev.imeiNumber).trim() : null,
         deviceColor: dev.deviceColor || null,
@@ -6319,7 +6705,7 @@ var handleBatchRepairIntake = async (req, res) => {
           await createNotification({
             userId: created.technicianId,
             title: `${priorityEmoji} ${isUrgent ? "Urgent Repair Assigned" : "New Repair Assigned"}: #${created.repairNumber}`,
-            message: `${created.deviceBrand || ""} ${created.deviceModel || ""} (${created.customerName || "Customer"}) assigned by ${req.user.name}. Problem: ${created.problemDescription || "Inspection required"}`,
+            message: `${formatDeviceName(created.deviceBrand, created.deviceModel).fullName} (${created.customerName || "Customer"}) assigned by ${req.user.name}. Problem: ${created.problemDescription || "Inspection required"}`,
             type: isUrgent ? "REPAIR_URGENT" : "REPAIR_ASSIGNED",
             priority: created.priority || "NORMAL",
             repairId: created.id,
@@ -6476,6 +6862,18 @@ var handleRepairUpdate = async (req, res) => {
         updateData[key] = rawBody[key];
       }
     }
+    if (updateData.deviceBrand !== void 0) {
+      updateData.deviceBrand = normalizeDeviceBrandOrDefault(
+        typeof updateData.deviceBrand === "string" ? updateData.deviceBrand : "",
+        DEFAULT_DEVICE_BRAND
+      );
+    }
+    if (updateData.deviceBrand !== void 0) {
+      updateData.deviceBrand = normalizeDeviceBrandOrDefault(
+        typeof updateData.deviceBrand === "string" ? updateData.deviceBrand : "",
+        DEFAULT_DEVICE_BRAND
+      );
+    }
     if (RESTRICTED_BASIC_TECH_ROLES2.has(role)) {
       delete updateData.estimatedCost;
       delete updateData.advancePaid;
@@ -6578,7 +6976,7 @@ var handleRepairUpdate = async (req, res) => {
     if (statusChanged) {
       if (isRepairedStatusEligible(updated.status)) {
         try {
-          const deviceModelFull = `${updated.deviceBrand ? `${updated.deviceBrand} ` : ""}${updated.deviceModel || ""}`.trim();
+          const deviceModelFull = formatDeviceName(updated.deviceBrand, updated.deviceModel).fullName;
           prepareOrGetPendingNotification({
             repairId: updated.id,
             repairNumber: updated.repairNumber,
@@ -6586,7 +6984,7 @@ var handleRepairUpdate = async (req, res) => {
             customerName: updated.customerName,
             customerPhone: updated.customerPhone,
             deviceModel: deviceModelFull,
-            deviceBrand: updated.deviceBrand,
+            deviceBrand: normalizeDeviceBrand(updated.deviceBrand) || updated.deviceBrand,
             staffId: req.user.id,
             staffName: req.user.name || "Staff",
             staffRole: req.user.role
@@ -6762,7 +7160,7 @@ router3.patch("/:id/technician-update", authenticate, authorize(["SUPER_ADMIN", 
       }
       if (isRepairedStatusEligible(status)) {
         try {
-          const devModel = `${updatedRepair.deviceBrand ? `${updatedRepair.deviceBrand} ` : ""}${updatedRepair.deviceModel || ""}`.trim();
+          const devModel = formatDeviceName(updatedRepair.deviceBrand, updatedRepair.deviceModel).fullName;
           prepareOrGetPendingNotification({
             repairId: updatedRepair.id,
             repairNumber: updatedRepair.repairNumber,
@@ -6770,7 +7168,7 @@ router3.patch("/:id/technician-update", authenticate, authorize(["SUPER_ADMIN", 
             customerName: updatedRepair.customerName,
             customerPhone: updatedRepair.customerPhone,
             deviceModel: devModel,
-            deviceBrand: updatedRepair.deviceBrand,
+            deviceBrand: normalizeDeviceBrand(updatedRepair.deviceBrand) || updatedRepair.deviceBrand,
             staffId: req.user.id,
             staffName: req.user.name || "Staff",
             staffRole: req.user.role
@@ -6968,7 +7366,7 @@ ${cancelRemarkLine}`;
         await createNotification({
           userId: existingRepair.technicianId,
           title: `\u{1F6AB} Job #${existingRepair.repairNumber} Cancelled`,
-          message: `Repair #${existingRepair.repairNumber} (${existingRepair.deviceBrand} ${existingRepair.deviceModel}) was cancelled by ${req.user.name}. Reason: ${fullCancellationSummary}`,
+          message: `Repair #${existingRepair.repairNumber} (${formatDeviceName(existingRepair.deviceBrand, existingRepair.deviceModel).fullName}) was cancelled by ${req.user.name}. Reason: ${fullCancellationSummary}`,
           type: "REPAIR_ALERT",
           priority: "NORMAL",
           repairId: id,
@@ -7114,7 +7512,7 @@ router3.post("/:id/assign", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MA
         await createNotification({
           userId: normalizedTechId,
           title: `${priorityEmoji} ${isUrgent ? "Urgent Repair Assigned" : "Repair Assigned"}: #${updated.repairNumber}`,
-          message: `${updated.deviceBrand || ""} ${updated.deviceModel || ""} (${updated.customerName || "Customer"}) assigned to you by ${req.user.name}. Priority: ${updated.priority || "NORMAL"}.`,
+          message: `${formatDeviceName(updated.deviceBrand, updated.deviceModel).fullName} (${updated.customerName || "Customer"}) assigned to you by ${req.user.name}. Priority: ${updated.priority || "NORMAL"}.`,
           type: isUrgent ? "REPAIR_URGENT" : "REPAIR_ASSIGNED",
           priority: updated.priority || "NORMAL",
           repairId: updated.id,
@@ -7370,7 +7768,7 @@ router3.get("/:id/sms-status", authenticate, authorize(ALLOWED_SMS_ROLES), async
     }
     const eligible = isRepairedStatusEligible(repair.status);
     const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
-    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+    const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
     const defaultMessage = generateRepairCompletedSmsMessage({
       customerName: repair.customerName,
       deviceModel: deviceModelFull,
@@ -7428,7 +7826,7 @@ router3.post("/:id/send-sms", authenticate, authorize(ALLOWED_SMS_ROLES), async 
         phoneValidation
       });
     }
-    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+    const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
     if (customMessage && typeof customMessage === "string" && customMessage.length > 160) {
       return res.status(400).json({
         error: "Message must not exceed 160 characters. Exactly one SMS (max 160 characters) is permitted per send action."
@@ -7492,7 +7890,7 @@ router3.post("/:id/send-sms", authenticate, authorize(ALLOWED_SMS_ROLES), async 
         customerPhoneNormalized: phoneValidation.normalized,
         customerPhoneInternational: phoneValidation.international,
         deviceModel: deviceModelFull,
-        deviceBrand: repair.deviceBrand || null,
+        deviceBrand: normalizeDeviceBrand(repair.deviceBrand) || repair.deviceBrand || null,
         messageType: "REPAIR_COMPLETED_SMS",
         messageContent: finalMessage,
         status: isDirectSent ? "SENT" : "INITIATED",
@@ -10075,7 +10473,7 @@ function matchesCourierFilters(r, filters) {
       r.courierNotes,
       r.returnCourierNotes
     ].filter(Boolean).join(" ").toLowerCase();
-    if (!haystack.includes(cleanSearch)) return false;
+    if (!haystack.includes(cleanSearch) && !matchesDeviceSearchQuery(r.deviceBrand, r.deviceModel, cleanSearch)) return false;
   }
   return true;
 }
@@ -10275,7 +10673,7 @@ function buildCourierCsvExport(records, tab = "ALL") {
     const activityDateRaw = isOut ? s.returnCourierDispatchDate || s.createdAt : s.courierReceivedDate || s.courierDate || s.createdAt;
     const activityDate = activityDateRaw ? new Date(activityDateRaw).toISOString().slice(0, 10) : "";
     const notes = isOut ? s.returnCourierNotes || "" : s.courierNotes || "";
-    const device = `${String(s.deviceBrand || "").toUpperCase()} ${s.deviceModel || ""}`.trim();
+    const device = formatDeviceName(s.deviceBrand, s.deviceModel).fullName;
     return [
       csvSafeCell(s.repairNumber || ""),
       csvSafeCell(isOut ? "OUTBOUND" : "INBOUND"),
@@ -10721,7 +11119,7 @@ router7.post("/incoming", authenticate, async (req, res) => {
       customerId: customerId || null,
       customerName: String(customerName).trim(),
       customerPhone: String(customerPhone).trim(),
-      deviceBrand: (deviceBrand || "apple").toLowerCase(),
+      deviceBrand: normalizeDeviceBrandOrDefault(typeof deviceBrand === "string" ? deviceBrand : "", DEFAULT_DEVICE_BRAND),
       deviceModel: String(deviceModel).trim(),
       imeiNumber: imeiNumber ? String(imeiNumber).trim() : null,
       deviceCondition: deviceCondition || "Good (Minor Wear)",
@@ -11128,7 +11526,9 @@ router7.patch("/:id", authenticate, async (req, res) => {
     assignTrimmed("destinationAddress", body.destinationAddress);
     assignTrimmed("courierOutPaymentStatus", body.courierOutPaymentStatus);
     assignTrimmed("returnCourierNotes", body.returnCourierNotes);
-    assignTrimmed("deviceBrand", body.deviceBrand, false);
+    if (body.deviceBrand !== void 0 && body.deviceBrand !== null && String(body.deviceBrand).trim() !== "") {
+      updatePayload.deviceBrand = normalizeDeviceBrandOrDefault(String(body.deviceBrand), DEFAULT_DEVICE_BRAND);
+    }
     assignTrimmed("deviceModel", body.deviceModel, false);
     assignTrimmed("imeiNumber", body.imeiNumber);
     assignTrimmed("deviceCondition", body.deviceCondition);
@@ -11362,9 +11762,14 @@ var couriers_default = router7;
 
 // api/_server/routes/batteryWarranties.ts
 import { Router as Router8 } from "express";
-import crypto2 from "crypto";
+import crypto3 from "crypto";
 import { v4 as uuidv411 } from "uuid";
 import multer2 from "multer";
+
+// src/lib/pagination.ts
+var BATTERY_WARRANTIES_PER_PAGE = 35;
+
+// api/_server/routes/batteryWarranties.ts
 var router8 = Router8();
 var upload2 = multer2({ storage: multer2.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 function parseWarrantyDurationMonths2(periodStr) {
@@ -11476,7 +11881,7 @@ router8.get("/", authenticate, async (req, res) => {
     } = req.query;
     const { todayStr, yesterdayStr } = getAuthoritativeNepalDates();
     const activeDateFilter = String(dateFilter || datePreset || "ALL").toUpperCase();
-    const { data: rawWarranties, error } = await supabaseAdmin.from("BatteryWarranty").select("*").order("createdAt", { ascending: false });
+    const { data: rawWarranties, error } = await supabaseAdmin.from("BatteryWarranty").select("*").order("createdAt", { ascending: false }).order("id", { ascending: false });
     if (error) {
       console.error("[BATTERY WARRANTIES ERROR]", error);
       return res.status(500).json({ error: error.message || "Failed to fetch battery warranties." });
@@ -11586,7 +11991,7 @@ router8.get("/", authenticate, async (req, res) => {
       filtered = filtered.filter((w) => w.warrantyPeriodMonths === targetMonths);
     }
     if (brand && brand !== "ALL") {
-      filtered = filtered.filter((w) => (w.deviceBrand || "").toUpperCase() === String(brand).toUpperCase());
+      filtered = filtered.filter((w) => matchesBrandFilter(w.deviceBrand, String(brand)));
     }
     if (search) {
       const q = String(search).trim().toLowerCase();
@@ -11597,18 +12002,28 @@ router8.get("/", authenticate, async (req, res) => {
         const cPhone = (w.customerPhone || "").toLowerCase();
         const cAddr = (w.customerAddress || "").toLowerCase();
         const cEmail = (w.customerEmail || "").toLowerCase();
-        const dModel = (w.deviceModel || "").toLowerCase();
-        const dBrand = (w.deviceBrand || "").toLowerCase();
         const imei = (w.imeiNumber || "").toLowerCase();
         const bType = (w.batteryType || "").toLowerCase();
-        return wNum.includes(q) || rNum.includes(q) || cName.includes(q) || cPhone.includes(q) || cAddr.includes(q) || cEmail.includes(q) || dModel.includes(q) || dBrand.includes(q) || imei.includes(q) || bType.includes(q);
+        return wNum.includes(q) || rNum.includes(q) || cName.includes(q) || cPhone.includes(q) || cAddr.includes(q) || cEmail.includes(q) || matchesDeviceSearchQuery(w.deviceBrand, w.deviceModel, q) || imei.includes(q) || bType.includes(q);
       });
     }
+    filtered.sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (timeB !== timeA) return timeB - timeA;
+      const idA = String(a.id || "");
+      const idB = String(b.id || "");
+      if (idA === idB) return 0;
+      return idB > idA ? 1 : -1;
+    });
     const hasPaginationParams = page !== void 0 || limit !== void 0;
     if (hasPaginationParams) {
       const requestedPage = Number.parseInt(String(page ?? "1"), 10);
-      const requestedLimit = Number.parseInt(String(limit ?? "20"), 10);
-      const safeLimit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : 20;
+      const requestedLimit = Number.parseInt(
+        String(limit ?? BATTERY_WARRANTIES_PER_PAGE),
+        10
+      );
+      const safeLimit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : BATTERY_WARRANTIES_PER_PAGE;
       const totalFiltered = filtered.length;
       const totalPages = Math.max(1, Math.ceil(totalFiltered / safeLimit));
       const safePage = Number.isFinite(requestedPage) && requestedPage >= 1 ? Math.min(requestedPage, totalPages) : 1;
@@ -11713,7 +12128,7 @@ router8.get("/export", authenticate, async (req, res) => {
     if (search) {
       const q = String(search).trim().toLowerCase();
       filtered = filtered.filter((w) => {
-        return (w.warrantyNumber || "").toLowerCase().includes(q) || (w.repairNumber || "").toLowerCase().includes(q) || (w.customerName || "").toLowerCase().includes(q) || (w.customerPhone || "").toLowerCase().includes(q) || (w.deviceModel || "").toLowerCase().includes(q);
+        return (w.warrantyNumber || "").toLowerCase().includes(q) || (w.repairNumber || "").toLowerCase().includes(q) || (w.customerName || "").toLowerCase().includes(q) || (w.customerPhone || "").toLowerCase().includes(q) || matchesDeviceSearchQuery(w.deviceBrand, w.deviceModel, q);
       });
     }
     const rows = filtered.map((w) => ({
@@ -11723,7 +12138,7 @@ router8.get("/export", authenticate, async (req, res) => {
       "Customer Phone": w.customerPhone,
       "Customer Address": w.customerAddress || "\u2014",
       "Customer Email": w.customerEmail || "\u2014",
-      "Device Brand": w.deviceBrand,
+      "Device Brand": normalizeDeviceBrand(w.deviceBrand) || w.deviceBrand,
       "Device Model": w.deviceModel,
       "IMEI Number": w.imeiNumber || "\u2014",
       "Battery Type": w.batteryType || "Original OEM",
@@ -11749,7 +12164,7 @@ router8.get("/import/template", authenticate, (req, res) => {
       "Customer Phone": "9801234567",
       "Customer Email": "hari@example.com",
       "Customer Address": "Patan, Lalitpur",
-      "Device Brand": "Apple",
+      "Device Brand": DEFAULT_DEVICE_BRAND,
       "Device Model": "iPhone 13 Pro",
       "IMEI Number": "356891029384756",
       "Battery Type": "Original High Capacity 3095mAh",
@@ -11804,7 +12219,7 @@ router8.post("/import/preview", authenticate, upload2.single("file"), (req, res)
         customerPhone,
         customerEmail: (r["Customer Email"] || r["customerEmail"] || "").trim(),
         customerAddress: (r["Customer Address"] || r["customerAddress"] || "").trim(),
-        deviceBrand: (r["Device Brand"] || r["deviceBrand"] || "Apple").trim(),
+        deviceBrand: normalizeDeviceBrandOrDefault(r["Device Brand"] || r["deviceBrand"], DEFAULT_DEVICE_BRAND),
         deviceModel,
         imeiNumber: (r["IMEI Number"] || r["imeiNumber"] || "").toString().trim(),
         batteryType: (r["Battery Type"] || r["batteryType"] || "Original Replacement Battery").trim(),
@@ -11821,7 +12236,7 @@ router8.post("/import/preview", authenticate, upload2.single("file"), (req, res)
           customerPhone,
           customerEmail: (r["Customer Email"] || r["customerEmail"] || "").trim(),
           customerAddress: (r["Customer Address"] || r["customerAddress"] || "").trim(),
-          deviceBrand: (r["Device Brand"] || r["deviceBrand"] || "Apple").trim(),
+          deviceBrand: normalizeDeviceBrandOrDefault(r["Device Brand"] || r["deviceBrand"], DEFAULT_DEVICE_BRAND),
           deviceModel,
           imeiNumber: (r["IMEI Number"] || r["imeiNumber"] || "").toString().trim(),
           batteryType: (r["Battery Type"] || r["batteryType"] || "Original Replacement Battery").trim(),
@@ -11866,7 +12281,7 @@ router8.post("/import/confirm", authenticate, async (req, res) => {
         customerPhone: item.customerPhone.trim(),
         customerEmail: item.customerEmail ? item.customerEmail.trim() : null,
         customerAddress: item.customerAddress ? item.customerAddress.trim() : null,
-        deviceBrand: item.deviceBrand || "Apple",
+        deviceBrand: normalizeDeviceBrandOrDefault(item.deviceBrand, DEFAULT_DEVICE_BRAND),
         deviceModel: item.deviceModel.trim(),
         imeiNumber: item.imeiNumber ? String(item.imeiNumber).trim() : null,
         batteryType: item.batteryType || "Original Replacement Battery",
@@ -11954,7 +12369,7 @@ router8.post("/", authenticate, async (req, res) => {
       customerPhone: customerPhone.trim(),
       customerEmail: customerEmail ? customerEmail.trim() : null,
       customerAddress: customerAddress ? customerAddress.trim() : null,
-      deviceBrand: deviceBrand || "Apple",
+      deviceBrand: normalizeDeviceBrandOrDefault(deviceBrand, DEFAULT_DEVICE_BRAND),
       deviceModel: deviceModel.trim(),
       imeiNumber: imeiNumber ? String(imeiNumber).trim() : null,
       batteryType,
@@ -12090,7 +12505,7 @@ router8.post("/:id/send-email", authenticate, async (req, res) => {
           <div style="background-color: #f8fafc; padding: 16px; border-radius: 8px; margin: 20px 0; border: 1px solid #cbd5e1;">
             <p style="margin: 4px 0;"><strong>Warranty ID:</strong> ${warranty.warrantyNumber}</p>
             ${warranty.repairNumber ? `<p style="margin: 4px 0;"><strong>Repair Job:</strong> #${warranty.repairNumber}</p>` : ""}
-            <p style="margin: 4px 0;"><strong>Device:</strong> ${warranty.deviceBrand} ${warranty.deviceModel}</p>
+            <p style="margin: 4px 0;"><strong>Device:</strong> ${formatDeviceName(warranty.deviceBrand, warranty.deviceModel).fullName}</p>
             <p style="margin: 4px 0;"><strong>Battery Spec:</strong> ${warranty.batteryType || "Original Replacement Battery"}</p>
             <p style="margin: 4px 0;"><strong>Warranty Duration:</strong> ${warranty.warrantyPeriod}</p>
             <p style="margin: 4px 0;"><strong>Valid Until:</strong> ${new Date(warranty.expiryDate).toLocaleDateString("en-GB")}</p>
@@ -12131,8 +12546,8 @@ router8.post("/delete-2fa/request", authenticate, authorize(["SUPER_ADMIN"]), as
       }
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", userId).eq("purpose", "WARRANTY_DELETION_2FA").eq("isUsed", false);
-    const generatedCode = crypto2.randomInt(1e5, 999999).toString();
-    const codeHash = crypto2.createHash("sha256").update(generatedCode).digest("hex");
+    const generatedCode = crypto3.randomInt(1e5, 999999).toString();
+    const codeHash = crypto3.createHash("sha256").update(generatedCode).digest("hex");
     const expiresAt = new Date(Date.now() + 5 * 60 * 1e3).toISOString();
     const otpId = uuidv411();
     const { error: insertErr } = await supabaseAdmin.from("OTPVerification").insert([{
@@ -12257,7 +12672,7 @@ async function verifyAndExecuteWarrantyDeletion(req, res, ids, code, ticket) {
       error: "Maximum verification attempts exceeded. Please request a fresh 2FA code."
     });
   }
-  const inputHash = crypto2.createHash("sha256").update(trimmedCode).digest("hex");
+  const inputHash = crypto3.createHash("sha256").update(trimmedCode).digest("hex");
   if (otp.codeHash !== inputHash) {
     const attempts = (otp.attempts || 0) + 1;
     await supabaseAdmin.from("OTPVerification").update({ attempts }).eq("id", otp.id);
@@ -13815,8 +14230,19 @@ async function queryDamageRecords(options) {
       if (options.endDate) query = query.lte("damageDate", options.endDate);
     }
     if (options.search) {
-      const s = options.search.trim();
-      query = query.or(`recordNumber.ilike.%${s}%,staffName.ilike.%${s}%,repairNumber.ilike.%${s}%,deviceBrand.ilike.%${s}%,deviceModel.ilike.%${s}%,damagedComponent.ilike.%${s}%,damageDescription.ilike.%${s}%`);
+      const s = options.search.trim().replace(/[,()]/g, " ");
+      if (s) {
+        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+        query = query.or([
+          `recordNumber.ilike.%${s}%`,
+          `staffName.ilike.%${s}%`,
+          `repairNumber.ilike.%${s}%`,
+          ...brandClauses,
+          `deviceModel.ilike.%${s}%`,
+          `damagedComponent.ilike.%${s}%`,
+          `damageDescription.ilike.%${s}%`
+        ].join(","));
+      }
     }
     const limit2 = options.limit || 100;
     const offset2 = options.offset || 0;
@@ -13860,7 +14286,7 @@ async function queryDamageRecords(options) {
   if (options.search) {
     const s = options.search.toLowerCase().trim();
     allRecords = allRecords.filter(
-      (r) => r.recordNumber && r.recordNumber.toLowerCase().includes(s) || r.staffName && r.staffName.toLowerCase().includes(s) || r.repairNumber && r.repairNumber.toLowerCase().includes(s) || r.deviceBrand && r.deviceBrand.toLowerCase().includes(s) || r.deviceModel && r.deviceModel.toLowerCase().includes(s) || r.damagedComponent && r.damagedComponent.toLowerCase().includes(s) || r.damageDescription && r.damageDescription.toLowerCase().includes(s)
+      (r) => r.recordNumber && r.recordNumber.toLowerCase().includes(s) || r.staffName && r.staffName.toLowerCase().includes(s) || r.repairNumber && r.repairNumber.toLowerCase().includes(s) || matchesDeviceSearchQuery(r.deviceBrand, r.deviceModel, s) || r.damagedComponent && r.damagedComponent.toLowerCase().includes(s) || r.damageDescription && r.damageDescription.toLowerCase().includes(s)
     );
   }
   allRecords.sort((a, b) => {
@@ -13967,7 +14393,7 @@ async function createDamageRecord(data, actor) {
     repairNumber: data.repairNumber || null,
     customerId: data.customerId || null,
     customerName: data.customerName || null,
-    deviceBrand: data.deviceBrand || null,
+    deviceBrand: data.deviceBrand ? normalizeDeviceBrand(data.deviceBrand) || data.deviceBrand : null,
     deviceModel: data.deviceModel || null,
     damagedComponent: data.damagedComponent.trim(),
     damageType: data.damageType || "CRACKED",
@@ -14505,6 +14931,8 @@ var repairDamage_default = router10;
 
 // api/_server/routes/repairPrices.ts
 import { Router as Router11 } from "express";
+import fs3 from "fs";
+import path3 from "path";
 import multer3 from "multer";
 import { v4 as uuidv415 } from "uuid";
 
@@ -16366,8 +16794,88 @@ var router11 = Router11();
 var customRepairFoldersRegistry = /* @__PURE__ */ new Map();
 var inMemoryPricesOverlay = /* @__PURE__ */ new Map();
 var deletedPriceIds = /* @__PURE__ */ new Set();
+var foldersHydrated = false;
+function normSeg(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
 function getFolderKey2(brand, model, category) {
-  return `${(brand || "").trim().toLowerCase()}|${(model || "").trim().toLowerCase()}|${(category || "").trim().toLowerCase()}`;
+  return `${normSeg(brand)}|${normSeg(model)}|${normSeg(category)}`;
+}
+function getFolderStoreCandidatePaths() {
+  const candidates = [];
+  try {
+    candidates.push(path3.join(process.cwd(), "data", "repair_price_folders.json"));
+  } catch (_) {
+  }
+  try {
+    const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
+    candidates.push(path3.join(tmpDir, "repair_price_folders.json"));
+  } catch (_) {
+  }
+  return candidates;
+}
+function ensureFoldersHydrated() {
+  if (foldersHydrated) return;
+  foldersHydrated = true;
+  for (const filePath of getFolderStoreCandidatePaths()) {
+    try {
+      if (fs3.existsSync(filePath)) {
+        const raw = fs3.readFileSync(filePath, "utf-8");
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((f) => {
+            if (f && typeof f.brand === "string" && f.brand.trim()) {
+              const entry = {
+                id: f.id || uuidv415(),
+                name: String(f.name || f.category || f.model || f.brand).trim(),
+                level: f.level === "category" || f.level === "model" ? f.level : "brand",
+                brand: f.brand.trim(),
+                model: f.model && String(f.model).trim() ? String(f.model).trim() : null,
+                category: f.category && String(f.category).trim() ? String(f.category).trim() : null,
+                createdAt: f.createdAt || void 0
+              };
+              customRepairFoldersRegistry.set(getFolderKey2(entry.brand, entry.model, entry.category), entry);
+            }
+          });
+          return;
+        }
+      }
+    } catch (_) {
+    }
+  }
+}
+function persistCustomFolders() {
+  const list = Array.from(customRepairFoldersRegistry.values());
+  const payload = JSON.stringify(list, null, 2);
+  for (const filePath of getFolderStoreCandidatePaths()) {
+    try {
+      const dir = path3.dirname(filePath);
+      if (!fs3.existsSync(dir)) {
+        fs3.mkdirSync(dir, { recursive: true });
+      }
+      fs3.writeFileSync(filePath, payload, "utf-8");
+    } catch (_) {
+    }
+  }
+}
+function matchesSegment(actual, expected) {
+  const exp = normSeg(expected);
+  if (!exp) return true;
+  const act = normSeg(actual);
+  if (exp === "general") {
+    return act === "general" || act === "";
+  }
+  return act === exp;
+}
+function matchesFolderScope(row, scope) {
+  if (normSeg(row.brand) !== normSeg(scope.brand)) return false;
+  if (scope.model !== void 0 && scope.model !== null && normSeg(scope.model) !== "") {
+    if (!matchesSegment(row.model, scope.model)) return false;
+  }
+  if (scope.category !== void 0 && scope.category !== null && normSeg(scope.category) !== "") {
+    if (!matchesSegment(row.category, scope.category)) return false;
+  }
+  return true;
 }
 var priceChangeListeners = [];
 function onRepairPricesChanged(fn) {
@@ -16691,14 +17199,32 @@ router11.post("/import/report", authenticate, authorize(["SUPER_ADMIN", "ADMIN",
     return res.status(500).json({ error: "Failed to generate import summary report." });
   }
 });
-router11.get("/folders", authenticate, async (req, res) => {
+var ALLOWED_PRICE_TYPES = /* @__PURE__ */ new Set(["FIXED", "STARTING_FROM", "ON_INSPECTION", "CONTACT_FOR_PRICE"]);
+var ALLOWED_STATUSES = /* @__PURE__ */ new Set(["ACTIVE", "INACTIVE"]);
+router11.get("/folders", authenticate, async (_req, res) => {
   try {
-    const { data: prices } = await supabaseAdmin.from("RepairPrice").select("brand, model, category").not("brand", "is", null);
+    ensureFoldersHydrated();
+    const { data: prices, error } = await supabaseAdmin.from("RepairPrice").select("id, brand, model, category").not("brand", "is", null);
+    if (error) {
+      console.error("[REPAIR PRICES GET FOLDERS ERROR]", error);
+      return res.status(500).json({ error: "Failed to retrieve repair price folders." });
+    }
+    const rowMap = /* @__PURE__ */ new Map();
+    (prices || []).forEach((item) => {
+      if (item?.id && !deletedPriceIds.has(item.id)) {
+        rowMap.set(item.id, item);
+      }
+    });
+    inMemoryPricesOverlay.forEach((val, id) => {
+      if (!deletedPriceIds.has(id)) {
+        rowMap.set(id, { ...rowMap.get(id) || {}, ...val });
+      }
+    });
     const folderMap = /* @__PURE__ */ new Map();
     customRepairFoldersRegistry.forEach((folder, key) => {
       folderMap.set(key, folder);
     });
-    (prices || []).forEach((item) => {
+    rowMap.forEach((item) => {
       const b = (item.brand || "").trim();
       const m = (item.model || "").trim();
       const c = (item.category || "").trim();
@@ -16715,33 +17241,77 @@ router11.get("/folders", authenticate, async (req, res) => {
         }
       }
     });
-    const foldersArray = Array.from(folderMap.values());
-    return res.json(foldersArray);
+    res.setHeader("Cache-Control", "private, no-cache");
+    return res.json(Array.from(folderMap.values()));
   } catch (err) {
     console.error("[REPAIR PRICES GET FOLDERS ERROR]", err);
-    return res.json(Array.from(customRepairFoldersRegistry.values()));
+    return res.status(500).json({ error: "Failed to retrieve repair price folders." });
   }
 });
 router11.post("/folders", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
-    const { name, level = "brand", brand, model, category } = req.body;
-    if (!name || !name.trim()) {
+    ensureFoldersHydrated();
+    const { name, level = "brand", brand, model, category } = req.body || {};
+    if (!name || !String(name).trim()) {
       return res.status(400).json({ error: "Folder name is required." });
     }
-    const trimmedName = name.trim();
-    const targetBrand = level === "brand" ? trimmedName : brand ? brand.trim() : trimmedName;
-    const targetModel = level === "model" ? trimmedName : model && model.trim() ? model.trim() : null;
-    const targetCategory = level === "category" ? trimmedName : category && category.trim() ? category.trim() : null;
+    if (!["brand", "model", "category"].includes(String(level))) {
+      return res.status(400).json({ error: "Invalid folder level." });
+    }
+    const trimmedName = String(name).trim();
+    const targetBrand = level === "brand" ? trimmedName : String(brand || "").trim();
+    if (!targetBrand) {
+      return res.status(400).json({ error: "Parent brand is required." });
+    }
+    const targetModel = level === "model" ? trimmedName : model && String(model).trim() ? String(model).trim() : null;
+    if (level === "category" && !targetModel) {
+      return res.status(400).json({ error: "Parent model is required for category folders." });
+    }
+    const targetCategory = level === "category" ? trimmedName : category && String(category).trim() ? String(category).trim() : null;
     const key = getFolderKey2(targetBrand, targetModel, targetCategory);
+    if (customRepairFoldersRegistry.has(key)) {
+      return res.status(409).json({ error: `Folder "${trimmedName}" already exists at this location.` });
+    }
+    const { data: existingRows, error: checkErr } = await supabaseAdmin.from("RepairPrice").select("id, brand, model, category");
+    if (checkErr) {
+      console.error("[CREATE REPAIR FOLDER CHECK ERROR]", checkErr);
+      return res.status(500).json({ error: "Failed to verify existing folders." });
+    }
+    const liveRows = /* @__PURE__ */ new Map();
+    (existingRows || []).forEach((r) => {
+      if (r?.id && !deletedPriceIds.has(r.id)) liveRows.set(r.id, r);
+    });
+    inMemoryPricesOverlay.forEach((v, id) => {
+      if (!deletedPriceIds.has(id)) liveRows.set(id, v);
+    });
+    const alreadyExistsInRecords = Array.from(liveRows.values()).some((r) => {
+      if (level === "brand") return normSeg(r.brand) === normSeg(targetBrand);
+      if (level === "model") return normSeg(r.brand) === normSeg(targetBrand) && normSeg(r.model) === normSeg(targetModel);
+      return normSeg(r.brand) === normSeg(targetBrand) && normSeg(r.model) === normSeg(targetModel) && normSeg(r.category) === normSeg(targetCategory);
+    });
+    if (alreadyExistsInRecords) {
+      return res.status(409).json({ error: `Folder "${trimmedName}" already exists at this location.` });
+    }
     const entry = {
       id: uuidv415(),
       name: trimmedName,
       level,
       brand: targetBrand,
       model: targetModel,
-      category: targetCategory
+      category: targetCategory,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     customRepairFoldersRegistry.set(key, entry);
+    persistCustomFolders();
+    await logAuditFromRequest(req, {
+      action: "CREATE_FOLDER",
+      resource: "RepairPrice",
+      resourceId: entry.id,
+      status: "SUCCESS",
+      details: { level: entry.level, brand: entry.brand, model: entry.model, category: entry.category }
+    });
+    await broadcastServerChange("RepairPrice", "UPDATE", "folders", entry);
+    notifyRepairPricesChanged();
     return res.status(201).json(entry);
   } catch (err) {
     console.error("[CREATE REPAIR FOLDER ERROR]", err);
@@ -16750,58 +17320,90 @@ router11.post("/folders", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANA
 });
 router11.post("/rename-folder", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
-    const { level, oldValue, newValue, brand, model } = req.body;
-    if (!oldValue || !newValue || !newValue.trim()) {
+    ensureFoldersHydrated();
+    const { level, oldValue, newValue, brand, model } = req.body || {};
+    if (!["brand", "model", "category"].includes(String(level))) {
+      return res.status(400).json({ error: "Valid folder level (brand, model, or category) is required." });
+    }
+    if (!oldValue || !newValue || !String(newValue).trim()) {
       return res.status(400).json({ error: "Old value and new value are required." });
     }
-    const oldClean = oldValue.trim();
-    const newClean = newValue.trim();
-    if (level === "brand") {
-      await supabaseAdmin.from("RepairPrice").update({ brand: newClean, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).eq("brand", oldClean);
-    } else if (level === "model") {
-      let query = supabaseAdmin.from("RepairPrice").update({ model: newClean, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).eq("model", oldClean);
-      if (brand) query = query.eq("brand", brand.trim());
-      await query;
-    } else if (level === "category") {
-      let query = supabaseAdmin.from("RepairPrice").update({ category: newClean, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).eq("category", oldClean);
-      if (brand) query = query.eq("brand", brand.trim());
-      if (model) query = query.eq("model", model.trim());
-      await query;
+    const oldClean = String(oldValue).trim();
+    const newClean = String(newValue).trim();
+    const parentBrand = brand ? String(brand).trim() : void 0;
+    const parentModel = model ? String(model).trim() : void 0;
+    if (level === "model" && !parentBrand) {
+      return res.status(400).json({ error: "Parent brand is required when renaming a model folder." });
     }
+    if (level === "category" && (!parentBrand || !parentModel)) {
+      return res.status(400).json({ error: "Parent brand and model are required when renaming a category folder." });
+    }
+    if (oldClean === newClean) {
+      return res.json({ success: true, updatedCount: 0, message: `Folder name is already "${newClean}".` });
+    }
+    const { data: allRows, error: fetchErr } = await supabaseAdmin.from("RepairPrice").select("id, brand, model, category");
+    if (fetchErr) {
+      console.error("[RENAME REPAIR FOLDER QUERY ERROR]", fetchErr);
+      return res.status(500).json({ error: "Failed to query repair prices for folder rename." });
+    }
+    const matchScope = level === "brand" ? { brand: oldClean } : level === "model" ? { brand: parentBrand, model: oldClean } : { brand: parentBrand, model: parentModel, category: oldClean };
+    const matchingDbIds = (allRows || []).filter((r) => r?.id && !deletedPriceIds.has(r.id) && matchesFolderScope(r, matchScope)).map((r) => r.id);
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const updateFields = {
+      updatedAt: nowIso,
+      updatedBy: req.user?.id || null
+    };
+    if (level === "brand") updateFields.brand = newClean;
+    if (level === "model") updateFields.model = newClean;
+    if (level === "category") updateFields.category = newClean;
+    for (let i = 0; i < matchingDbIds.length; i += 200) {
+      const chunk = matchingDbIds.slice(i, i + 200);
+      const { error: updErr } = await supabaseAdmin.from("RepairPrice").update(updateFields).in("id", chunk);
+      if (updErr) {
+        console.error("[RENAME REPAIR FOLDER UPDATE ERROR]", updErr);
+        return res.status(500).json({ error: updErr.message || "Failed to rename folder records in database." });
+      }
+    }
+    inMemoryPricesOverlay.forEach((val, id) => {
+      if (!deletedPriceIds.has(id) && matchesFolderScope(val, matchScope)) {
+        inMemoryPricesOverlay.set(id, { ...val, ...updateFields });
+      }
+    });
     const toUpdate = [];
     customRepairFoldersRegistry.forEach((val, k) => {
-      let matched = false;
       const updated = { ...val };
-      if (level === "brand" && val.brand.toLowerCase() === oldClean.toLowerCase()) {
+      let matched = false;
+      if (level === "brand" && normSeg(val.brand) === normSeg(oldClean)) {
         updated.brand = newClean;
         if (val.level === "brand") updated.name = newClean;
         matched = true;
-      } else if (level === "model" && val.model && val.model.toLowerCase() === oldClean.toLowerCase()) {
-        if (!brand || val.brand.toLowerCase() === brand.toLowerCase()) {
-          updated.model = newClean;
-          if (val.level === "model") updated.name = newClean;
-          matched = true;
-        }
-      } else if (level === "category" && val.category && val.category.toLowerCase() === oldClean.toLowerCase()) {
-        if (!brand || val.brand.toLowerCase() === brand.toLowerCase()) {
-          if (!model || val.model && val.model.toLowerCase() === model.toLowerCase()) {
-            updated.category = newClean;
-            if (val.level === "category") updated.name = newClean;
-            matched = true;
-          }
-        }
+      } else if (level === "model" && matchesSegment(val.model, oldClean) && normSeg(val.brand) === normSeg(parentBrand)) {
+        updated.model = newClean;
+        if (val.level === "model") updated.name = newClean;
+        matched = true;
+      } else if (level === "category" && matchesSegment(val.category, oldClean) && normSeg(val.brand) === normSeg(parentBrand) && matchesSegment(val.model, parentModel)) {
+        updated.category = newClean;
+        if (val.level === "category") updated.name = newClean;
+        matched = true;
       }
       if (matched) {
         toUpdate.push({ oldKey: k, entry: updated });
       }
     });
-    toUpdate.forEach(({ oldKey, entry }) => {
-      customRepairFoldersRegistry.delete(oldKey);
+    toUpdate.forEach(({ oldKey }) => customRepairFoldersRegistry.delete(oldKey));
+    toUpdate.forEach(({ entry }) => {
       customRepairFoldersRegistry.set(getFolderKey2(entry.brand, entry.model, entry.category), entry);
+    });
+    persistCustomFolders();
+    await logAuditFromRequest(req, {
+      action: "RENAME_FOLDER",
+      resource: "RepairPrice",
+      status: "SUCCESS",
+      details: { level, oldValue: oldClean, newValue: newClean, brand: parentBrand || null, model: parentModel || null, updatedCount: matchingDbIds.length }
     });
     await broadcastServerChange("RepairPrice", "UPDATE", "folders");
     notifyRepairPricesChanged();
-    return res.json({ success: true, message: `Folder renamed to "${newClean}".` });
+    return res.json({ success: true, updatedCount: matchingDbIds.length, message: `Folder renamed to "${newClean}".` });
   } catch (err) {
     console.error("[RENAME REPAIR FOLDER ERROR]", err);
     return res.status(500).json({ error: "Failed to rename folder." });
@@ -16809,60 +17411,169 @@ router11.post("/rename-folder", authenticate, authorize(["SUPER_ADMIN", "ADMIN",
 });
 router11.post("/delete-folder", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
   try {
-    const { brand, model, category } = req.body;
-    if (!brand) {
+    ensureFoldersHydrated();
+    const { brand, model, category } = req.body || {};
+    if (!brand || !String(brand).trim()) {
       return res.status(400).json({ error: "Brand is required to identify folder." });
     }
-    let query = supabaseAdmin.from("RepairPrice").delete().eq("brand", brand.trim());
-    if (model) query = query.eq("model", model.trim());
-    if (category) query = query.eq("category", category.trim());
-    const { data: deleted, error } = await query.select("id");
-    const deletedCount = deleted && deleted.length || 0;
-    const toDelete = [];
-    customRepairFoldersRegistry.forEach((val, k) => {
-      if (val.brand.toLowerCase() === brand.toLowerCase().trim()) {
-        if (!model || val.model && val.model.toLowerCase() === model.toLowerCase().trim()) {
-          if (!category || val.category && val.category.toLowerCase() === category.toLowerCase().trim()) {
-            toDelete.push(k);
-          }
-        }
+    const targetScope = {
+      brand: String(brand).trim(),
+      model: model && String(model).trim() ? String(model).trim() : null,
+      category: category && String(category).trim() ? String(category).trim() : null
+    };
+    const { data: allRows, error: fetchErr } = await supabaseAdmin.from("RepairPrice").select("id, brand, model, category");
+    if (fetchErr) {
+      console.error("[DELETE REPAIR FOLDER QUERY ERROR]", fetchErr);
+      return res.status(500).json({ error: "Failed to query folder contents for deletion." });
+    }
+    const matchingDbIds = (allRows || []).filter((r) => r?.id && !deletedPriceIds.has(r.id) && matchesFolderScope(r, targetScope)).map((r) => String(r.id));
+    const confirmedDeletedDbIds = [];
+    for (let i = 0; i < matchingDbIds.length; i += 200) {
+      const chunk = matchingDbIds.slice(i, i + 200);
+      const { data: deletedRows, error: delErr } = await supabaseAdmin.from("RepairPrice").delete().in("id", chunk).select("id");
+      if (delErr) {
+        console.error("[DELETE REPAIR FOLDER DB ERROR]", delErr);
+        return res.status(500).json({ error: delErr.message || "Database failed to delete folder services." });
+      }
+      (deletedRows || []).forEach((d) => {
+        if (d?.id) confirmedDeletedDbIds.push(String(d.id));
+      });
+    }
+    const overlayDeletedIds = [];
+    inMemoryPricesOverlay.forEach((val, id) => {
+      if (matchesFolderScope(val, targetScope)) {
+        overlayDeletedIds.push(id);
       }
     });
-    toDelete.forEach((k) => customRepairFoldersRegistry.delete(k));
-    await broadcastServerChange("RepairPrice", "DELETE", "folder");
+    const allRemovedIds = Array.from(/* @__PURE__ */ new Set([...matchingDbIds, ...confirmedDeletedDbIds, ...overlayDeletedIds]));
+    allRemovedIds.forEach((id) => {
+      inMemoryPricesOverlay.delete(id);
+      deletedPriceIds.add(id);
+    });
+    const customKeysToDelete = [];
+    customRepairFoldersRegistry.forEach((val, k) => {
+      if (matchesFolderScope(val, targetScope)) {
+        customKeysToDelete.push(k);
+      }
+    });
+    customKeysToDelete.forEach((k) => customRepairFoldersRegistry.delete(k));
+    persistCustomFolders();
+    const deletedCount = allRemovedIds.length;
+    await logAuditFromRequest(req, {
+      action: "DELETE_FOLDER",
+      resource: "RepairPrice",
+      status: "SUCCESS",
+      details: {
+        brand: targetScope.brand,
+        model: targetScope.model,
+        category: targetScope.category,
+        deletedCount,
+        removedCustomFolders: customKeysToDelete.length
+      }
+    });
+    await broadcastServerChange("RepairPrice", "DELETE", "folder", {
+      brand: targetScope.brand,
+      model: targetScope.model,
+      category: targetScope.category,
+      deletedIds: allRemovedIds
+    });
     notifyRepairPricesChanged();
-    return res.json({ success: true, message: "Folder deleted.", deletedCount });
+    return res.json({
+      success: true,
+      message: deletedCount > 0 ? `Folder and ${deletedCount} nested services deleted.` : "Folder deleted.",
+      deletedCount,
+      removedCustomFolders: customKeysToDelete.length
+    });
   } catch (err) {
     console.error("[DELETE REPAIR FOLDER ERROR]", err);
-    return res.status(500).json({ error: "Failed to delete folder." });
+    return res.status(500).json({ error: err.message || "Failed to delete folder." });
   }
 });
 router11.post("/move", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
-    const { serviceIds, source, destination } = req.body;
-    if (!destination || !destination.brand) {
+    ensureFoldersHydrated();
+    const { serviceIds, source, destination } = req.body || {};
+    if (!destination || !destination.brand || !String(destination.brand).trim()) {
       return res.status(400).json({ error: "Destination brand is required." });
     }
-    const destBrand = destination.brand.trim();
-    const destModel = destination.model ? destination.model.trim() : null;
-    const destCategory = destination.category ? destination.category.trim() : null;
+    const hasServiceIds = Array.isArray(serviceIds) && serviceIds.length > 0;
+    const hasSourceBrand = Boolean(source && source.brand && String(source.brand).trim());
+    if (!hasServiceIds && !hasSourceBrand) {
+      return res.status(400).json({ error: "Specify services or a source folder to move." });
+    }
+    const destBrand = String(destination.brand).trim();
+    const destModel = destination.model && String(destination.model).trim() ? String(destination.model).trim() : null;
+    const destCategory = destination.category && String(destination.category).trim() ? String(destination.category).trim() : null;
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     const updatePayload = {
       brand: destBrand,
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      updatedAt: nowIso,
+      updatedBy: req.user?.id || null
     };
-    if (destModel !== void 0) updatePayload.model = destModel;
-    if (destCategory !== void 0) updatePayload.category = destCategory;
-    if (serviceIds && Array.isArray(serviceIds) && serviceIds.length > 0) {
-      await supabaseAdmin.from("RepairPrice").update(updatePayload).in("id", serviceIds);
-    } else if (source && source.brand) {
-      let query = supabaseAdmin.from("RepairPrice").update(updatePayload).eq("brand", source.brand.trim());
-      if (source.model) query = query.eq("model", source.model.trim());
-      if (source.category) query = query.eq("category", source.category.trim());
-      await query;
+    if (destModel) updatePayload.model = destModel;
+    if (destCategory) updatePayload.category = destCategory;
+    let targetIds = [];
+    if (hasServiceIds) {
+      targetIds = serviceIds.map((id) => String(id).trim()).filter(Boolean);
+    } else if (hasSourceBrand) {
+      const sourceScope = {
+        brand: String(source.brand).trim(),
+        model: source.model && String(source.model).trim() ? String(source.model).trim() : null,
+        category: source.category && String(source.category).trim() ? String(source.category).trim() : null
+      };
+      const { data: allRows, error: fetchErr } = await supabaseAdmin.from("RepairPrice").select("id, brand, model, category");
+      if (fetchErr) {
+        console.error("[MOVE REPAIR SERVICES QUERY ERROR]", fetchErr);
+        return res.status(500).json({ error: "Failed to load items to relocate." });
+      }
+      targetIds = (allRows || []).filter((r) => r?.id && !deletedPriceIds.has(r.id) && matchesFolderScope(r, sourceScope)).map((r) => String(r.id));
+      inMemoryPricesOverlay.forEach((val, id) => {
+        if (!deletedPriceIds.has(id) && matchesFolderScope(val, sourceScope) && !targetIds.includes(id)) {
+          targetIds.push(id);
+        }
+      });
+      const foldersToMigrate = [];
+      customRepairFoldersRegistry.forEach((val, k) => {
+        if (matchesFolderScope(val, sourceScope)) {
+          const nextEntry = {
+            ...val,
+            brand: destBrand,
+            model: destModel ?? val.model,
+            category: destCategory ?? val.category
+          };
+          foldersToMigrate.push({ oldKey: k, entry: nextEntry });
+        }
+      });
+      foldersToMigrate.forEach(({ oldKey }) => customRepairFoldersRegistry.delete(oldKey));
+      foldersToMigrate.forEach(({ entry }) => {
+        customRepairFoldersRegistry.set(getFolderKey2(entry.brand, entry.model, entry.category), entry);
+      });
+      if (foldersToMigrate.length > 0) {
+        persistCustomFolders();
+      }
     }
+    for (let i = 0; i < targetIds.length; i += 200) {
+      const chunk = targetIds.slice(i, i + 200);
+      const { error: moveErr } = await supabaseAdmin.from("RepairPrice").update(updatePayload).in("id", chunk);
+      if (moveErr) {
+        console.error("[MOVE REPAIR SERVICES DB ERROR]", moveErr);
+        return res.status(500).json({ error: moveErr.message || "Failed to move services in database." });
+      }
+    }
+    targetIds.forEach((id) => {
+      if (inMemoryPricesOverlay.has(id)) {
+        inMemoryPricesOverlay.set(id, { ...inMemoryPricesOverlay.get(id), ...updatePayload });
+      }
+    });
+    await logAuditFromRequest(req, {
+      action: "MOVE_SERVICES",
+      resource: "RepairPrice",
+      status: "SUCCESS",
+      details: { movedCount: targetIds.length, destination: { brand: destBrand, model: destModel, category: destCategory } }
+    });
     await broadcastServerChange("RepairPrice", "UPDATE", "relocate");
     notifyRepairPricesChanged();
-    return res.json({ success: true, message: "Services relocated successfully." });
+    return res.json({ success: true, movedCount: targetIds.length, message: "Services relocated successfully." });
   } catch (err) {
     console.error("[MOVE REPAIR SERVICES ERROR]", err);
     return res.status(500).json({ error: "Failed to move services." });
@@ -16882,8 +17593,10 @@ var handleGetPrices = async (req, res) => {
     if (model && model !== "ALL") query = query.eq("model", String(model));
     if (category && category !== "ALL") query = query.eq("category", String(category));
     if (search) {
-      const s = String(search).trim();
-      query = query.or(`brand.ilike.%${s}%,model.ilike.%${s}%,serviceName.ilike.%${s}%,category.ilike.%${s}%,problem.ilike.%${s}%`);
+      const safeSearch = String(search).replace(/[,%()]/g, " ").trim();
+      if (safeSearch) {
+        query = query.or(`brand.ilike.%${safeSearch}%,model.ilike.%${safeSearch}%,serviceName.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,problem.ilike.%${safeSearch}%`);
+      }
     }
     const { data: rawPrices, error } = await query.order("brand", { ascending: true }).order("model", { ascending: true });
     if (error) {
@@ -16902,19 +17615,20 @@ var handleGetPrices = async (req, res) => {
       }
     });
     let allMerged = Array.from(existingMap.values());
-    if (brand && brand !== "ALL") allMerged = allMerged.filter((p) => (p.brand || "").toLowerCase() === String(brand).toLowerCase());
-    if (model && model !== "ALL") allMerged = allMerged.filter((p) => (p.model || "").toLowerCase() === String(model).toLowerCase());
-    if (category && category !== "ALL") allMerged = allMerged.filter((p) => (p.category || "").toLowerCase() === String(category).toLowerCase());
+    if (brand && brand !== "ALL") allMerged = allMerged.filter((p) => normSeg(p.brand) === normSeg(String(brand)));
+    if (model && model !== "ALL") allMerged = allMerged.filter((p) => normSeg(p.model) === normSeg(String(model)));
+    if (category && category !== "ALL") allMerged = allMerged.filter((p) => normSeg(p.category) === normSeg(String(category)));
     if (status && status !== "ALL") {
       allMerged = allMerged.filter((p) => p.status === String(status));
     } else if (isPublic) {
       allMerged = allMerged.filter((p) => p.status === "ACTIVE");
     }
     if (search) {
-      const s = String(search).toLowerCase().trim();
-      allMerged = allMerged.filter(
-        (p) => (p.brand || "").toLowerCase().includes(s) || (p.model || "").toLowerCase().includes(s) || (p.serviceName || "").toLowerCase().includes(s) || (p.category || "").toLowerCase().includes(s) || (p.problem || "").toLowerCase().includes(s)
-      );
+      const tokens = String(search).toLowerCase().trim().split(/\s+/).filter(Boolean);
+      allMerged = allMerged.filter((p) => {
+        const haystack = [p.brand, p.model, p.variant, p.serviceName, p.category, p.problem, p.description].filter(Boolean).join(" ").toLowerCase();
+        return tokens.every((t) => haystack.includes(t));
+      });
     }
     let parsedPrices = allMerged.map((item) => parseServiceItem2(item, isPublic));
     if (deviceType && deviceType !== "ALL" && deviceType !== "all") {
@@ -16931,7 +17645,7 @@ var handleGetPrices = async (req, res) => {
       });
     }
     if (isPublic) {
-      res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+      res.setHeader("Cache-Control", "public, max-age=10, stale-while-revalidate=30");
     } else {
       res.setHeader("Cache-Control", "private, no-cache");
     }
@@ -16961,9 +17675,24 @@ router11.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIS
       status = "ACTIVE",
       notes,
       estimatedTime = "1-2 Hours"
-    } = req.body;
-    if (!brand || !model || !serviceName || price === void 0) {
-      return res.status(400).json({ error: "Brand, model, service name, and price are required." });
+    } = req.body || {};
+    if (!brand || !String(brand).trim() || !model || !String(model).trim() || !serviceName || !String(serviceName).trim()) {
+      return res.status(400).json({ error: "Brand, model, and service name are required." });
+    }
+    const normalizedPriceType = ALLOWED_PRICE_TYPES.has(String(priceType)) ? String(priceType) : "FIXED";
+    const normalizedStatus = ALLOWED_STATUSES.has(String(status)) ? String(status) : "ACTIVE";
+    const numericPrice = price !== void 0 && price !== null && String(price).trim() !== "" ? Number(price) : 0;
+    if (Number.isNaN(numericPrice) || numericPrice < 0) {
+      return res.status(400).json({ error: "Price must be a non-negative number." });
+    }
+    if ((normalizedPriceType === "FIXED" || normalizedPriceType === "STARTING_FROM") && (price === void 0 || price === null || String(price).trim() === "")) {
+      return res.status(400).json({ error: "Price is required for Fixed and Starting From pricing types." });
+    }
+    if (originalPrice !== void 0 && originalPrice !== null && String(originalPrice).trim() !== "" && (Number.isNaN(Number(originalPrice)) || Number(originalPrice) < 0)) {
+      return res.status(400).json({ error: "Original price must be a non-negative number." });
+    }
+    if (rating !== void 0 && rating !== null && String(rating).trim() !== "" && (Number.isNaN(Number(rating)) || Number(rating) < 1 || Number(rating) > 5)) {
+      return res.status(400).json({ error: "Rating must be between 1 and 5." });
     }
     const serializedNotes = serializeServiceNotes2(notes, {
       originalPrice,
@@ -16972,99 +17701,156 @@ router11.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIS
       deviceType,
       icon
     });
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     const newPrice = {
       id: uuidv415(),
-      brand: brand.trim(),
-      model: model.trim(),
-      variant: variant ? variant.trim() : "Standard",
-      category: category ? category.trim() : "General",
-      problem: problem ? problem.trim() : serviceName.trim(),
-      serviceName: serviceName.trim(),
-      description: description ? description.trim() : null,
-      price: parseFloat(price) || 0,
-      priceType,
-      status,
+      brand: String(brand).trim(),
+      model: String(model).trim(),
+      variant: variant && String(variant).trim() ? String(variant).trim() : "Standard",
+      category: category && String(category).trim() ? String(category).trim() : "General",
+      problem: problem && String(problem).trim() ? String(problem).trim() : String(serviceName).trim(),
+      serviceName: String(serviceName).trim(),
+      description: description && String(description).trim() ? String(description).trim() : null,
+      price: numericPrice,
+      priceType: normalizedPriceType,
+      status: normalizedStatus,
       notes: serializedNotes,
-      estimatedTime: estimatedTime || "1-2 Hours",
+      estimatedTime: estimatedTime && String(estimatedTime).trim() ? String(estimatedTime).trim() : "1-2 Hours",
       createdBy: req.user?.id || null,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      createdAt: nowIso,
+      updatedAt: nowIso
     };
-    let finalItem = newPrice;
-    try {
-      const { data: created, error } = await supabaseAdmin.from("RepairPrice").insert([newPrice]).select("*").single();
-      if (!error && created) {
-        finalItem = created;
-      }
-    } catch (_) {
+    const { data: created, error } = await supabaseAdmin.from("RepairPrice").insert([newPrice]).select("*").single();
+    if (error || !created) {
+      console.error("[CREATE REPAIR PRICE DB ERROR]", error);
+      return res.status(500).json({ error: error?.message || "Failed to save repair price to database." });
     }
-    inMemoryPricesOverlay.set(finalItem.id, finalItem);
-    deletedPriceIds.delete(finalItem.id);
-    const parsedCreated = parseServiceItem2(finalItem, false);
-    await broadcastServerChange("RepairPrice", "CREATE", finalItem.id, parsedCreated);
+    inMemoryPricesOverlay.set(created.id, created);
+    deletedPriceIds.delete(created.id);
+    const parsedCreated = parseServiceItem2(created, false);
+    await logAuditFromRequest(req, {
+      action: "CREATE",
+      resource: "RepairPrice",
+      resourceId: created.id,
+      status: "SUCCESS",
+      details: { brand: created.brand, model: created.model, category: created.category, serviceName: created.serviceName, price: created.price }
+    });
+    await broadcastServerChange("RepairPrice", "CREATE", created.id, parsedCreated);
     notifyRepairPricesChanged();
     return res.status(201).json(parsedCreated);
   } catch (err) {
+    console.error("[CREATE REPAIR PRICE ERROR]", err);
     return res.status(500).json({ error: "Failed to save repair price." });
   }
 });
 var handleUpdatePrice = async (req, res) => {
   try {
     const { id } = req.params;
-    const body = { ...req.body };
-    delete body.id;
-    const hasMeta = body.originalPrice !== void 0 || body.rating !== void 0 || body.ratingCount !== void 0 || body.deviceType !== void 0 || body.icon !== void 0;
-    let notesToSave = body.notes;
-    if (hasMeta) {
-      if (notesToSave === void 0) {
+    const raw = req.body || {};
+    const updatePayload = {};
+    if (raw.brand !== void 0) {
+      const b = String(raw.brand).trim();
+      if (!b) return res.status(400).json({ error: "Brand cannot be empty." });
+      updatePayload.brand = b;
+    }
+    if (raw.model !== void 0) {
+      const m = String(raw.model).trim();
+      if (!m) return res.status(400).json({ error: "Model cannot be empty." });
+      updatePayload.model = m;
+    }
+    if (raw.variant !== void 0) {
+      updatePayload.variant = raw.variant && String(raw.variant).trim() ? String(raw.variant).trim() : null;
+    }
+    if (raw.category !== void 0) {
+      const c = String(raw.category).trim();
+      if (!c) return res.status(400).json({ error: "Category cannot be empty." });
+      updatePayload.category = c;
+    }
+    if (raw.serviceName !== void 0) {
+      const s = String(raw.serviceName).trim();
+      if (!s) return res.status(400).json({ error: "Service name cannot be empty." });
+      updatePayload.serviceName = s;
+    }
+    if (raw.problem !== void 0) {
+      const p = String(raw.problem).trim();
+      if (p) updatePayload.problem = p;
+    }
+    if (raw.description !== void 0) {
+      updatePayload.description = raw.description && String(raw.description).trim() ? String(raw.description).trim() : null;
+    }
+    if (raw.estimatedTime !== void 0) {
+      updatePayload.estimatedTime = raw.estimatedTime && String(raw.estimatedTime).trim() ? String(raw.estimatedTime).trim() : null;
+    }
+    if (raw.priceType !== void 0) {
+      if (!ALLOWED_PRICE_TYPES.has(String(raw.priceType))) {
+        return res.status(400).json({ error: "Invalid price type." });
+      }
+      updatePayload.priceType = String(raw.priceType);
+    }
+    if (raw.status !== void 0) {
+      if (!ALLOWED_STATUSES.has(String(raw.status))) {
+        return res.status(400).json({ error: "Invalid service status." });
+      }
+      updatePayload.status = String(raw.status);
+    }
+    if (raw.price !== void 0) {
+      const num = Number(raw.price);
+      if (Number.isNaN(num) || num < 0) {
+        return res.status(400).json({ error: "Price must be a non-negative number." });
+      }
+      updatePayload.price = num;
+    }
+    if (raw.originalPrice !== void 0 && raw.originalPrice !== null && String(raw.originalPrice).trim() !== "" && (Number.isNaN(Number(raw.originalPrice)) || Number(raw.originalPrice) < 0)) {
+      return res.status(400).json({ error: "Original price must be a non-negative number." });
+    }
+    if (raw.rating !== void 0 && raw.rating !== null && String(raw.rating).trim() !== "" && (Number.isNaN(Number(raw.rating)) || Number(raw.rating) < 1 || Number(raw.rating) > 5)) {
+      return res.status(400).json({ error: "Rating must be between 1 and 5." });
+    }
+    const hasMeta = raw.originalPrice !== void 0 || raw.rating !== void 0 || raw.ratingCount !== void 0 || raw.deviceType !== void 0 || raw.icon !== void 0;
+    if (hasMeta || raw.notes !== void 0) {
+      let baseNotes = raw.notes;
+      if (baseNotes === void 0) {
         const existingMem = inMemoryPricesOverlay.get(id);
-        if (existingMem?.notes) {
-          notesToSave = existingMem.notes;
+        if (existingMem?.notes !== void 0) {
+          baseNotes = existingMem.notes;
         } else {
-          try {
-            const { data: current } = await supabaseAdmin.from("RepairPrice").select("notes").eq("id", id).single();
-            notesToSave = current?.notes || "";
-          } catch (_) {
-          }
+          const { data: current } = await supabaseAdmin.from("RepairPrice").select("notes").eq("id", id).maybeSingle();
+          baseNotes = current?.notes || "";
         }
       }
-      notesToSave = serializeServiceNotes2(notesToSave, {
-        originalPrice: body.originalPrice,
-        rating: body.rating,
-        ratingCount: body.ratingCount,
-        deviceType: body.deviceType,
-        icon: body.icon
+      updatePayload.notes = serializeServiceNotes2(baseNotes, {
+        originalPrice: raw.originalPrice,
+        rating: raw.rating,
+        ratingCount: raw.ratingCount,
+        deviceType: raw.deviceType,
+        icon: raw.icon
       });
-      body.notes = notesToSave;
     }
-    delete body.originalPrice;
-    delete body.rating;
-    delete body.ratingCount;
-    delete body.deviceType;
-    delete body.icon;
-    if (body.price !== void 0) {
-      body.price = parseFloat(body.price) || 0;
+    updatePayload.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    updatePayload.updatedBy = req.user?.id || null;
+    const { data: updated, error } = await supabaseAdmin.from("RepairPrice").update(updatePayload).eq("id", id).select("*").maybeSingle();
+    if (error) {
+      console.error("[UPDATE REPAIR PRICE DB ERROR]", error);
+      return res.status(500).json({ error: error.message || "Failed to update price item." });
     }
-    body.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    body.updatedBy = req.user?.id || null;
-    let finalItem = null;
-    try {
-      const { data: updated, error } = await supabaseAdmin.from("RepairPrice").update(body).eq("id", id).select("*").single();
-      if (!error && updated) {
-        finalItem = updated;
-      }
-    } catch (_) {
+    if (!updated) {
+      return res.status(404).json({ error: "Repair price item not found." });
     }
-    if (!finalItem) {
-      const existing = inMemoryPricesOverlay.get(id) || {};
-      finalItem = { ...existing, ...body, id };
-    }
-    inMemoryPricesOverlay.set(id, finalItem);
-    const parsedUpdated = parseServiceItem2(finalItem, false);
+    inMemoryPricesOverlay.set(id, updated);
+    deletedPriceIds.delete(id);
+    const parsedUpdated = parseServiceItem2(updated, false);
+    await logAuditFromRequest(req, {
+      action: "UPDATE",
+      resource: "RepairPrice",
+      resourceId: id,
+      status: "SUCCESS",
+      details: { brand: updated.brand, model: updated.model, serviceName: updated.serviceName, price: updated.price, status: updated.status }
+    });
     await broadcastServerChange("RepairPrice", "UPDATE", id, parsedUpdated);
     notifyRepairPricesChanged();
     return res.json(parsedUpdated);
   } catch (err) {
+    console.error("[UPDATE REPAIR PRICE ERROR]", err);
     return res.status(500).json({ error: "Failed to update price item." });
   }
 };
@@ -17073,66 +17859,110 @@ router11.patch("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTI
 router11.patch("/:id/toggle-status", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
   try {
     const { id } = req.params;
-    let existingStatus = inMemoryPricesOverlay.get(id)?.status;
-    if (!existingStatus) {
-      const { data: existing } = await supabaseAdmin.from("RepairPrice").select("status").eq("id", id).single();
-      existingStatus = existing?.status;
+    const { data: existing, error: fetchErr } = await supabaseAdmin.from("RepairPrice").select("id, status").eq("id", id).maybeSingle();
+    if (fetchErr) {
+      console.error("[TOGGLE REPAIR PRICE FETCH ERROR]", fetchErr);
+      return res.status(500).json({ error: "Failed to look up service status." });
     }
-    if (!existingStatus) return res.status(404).json({ error: "Price item not found." });
+    const existingStatus = existing?.status || inMemoryPricesOverlay.get(id)?.status;
+    if (!existing || !existingStatus || deletedPriceIds.has(id)) {
+      return res.status(404).json({ error: "Price item not found." });
+    }
     const newStatus = existingStatus === "ACTIVE" ? "INACTIVE" : "ACTIVE";
-    let finalItem = null;
-    try {
-      const { data: updated, error } = await supabaseAdmin.from("RepairPrice").update({ status: newStatus, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: req.user?.id || null }).eq("id", id).select("*").single();
-      if (!error && updated) finalItem = updated;
-    } catch (_) {
+    const { data: updated, error: updateErr } = await supabaseAdmin.from("RepairPrice").update({ status: newStatus, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: req.user?.id || null }).eq("id", id).select("*").maybeSingle();
+    if (updateErr) {
+      console.error("[TOGGLE REPAIR PRICE UPDATE ERROR]", updateErr);
+      return res.status(500).json({ error: updateErr.message || "Failed to toggle status." });
     }
-    if (!finalItem) {
-      const mem = inMemoryPricesOverlay.get(id) || {};
-      finalItem = { ...mem, status: newStatus, id };
+    if (!updated) {
+      return res.status(404).json({ error: "Price item not found." });
     }
-    inMemoryPricesOverlay.set(id, finalItem);
-    const parsedUpdated = parseServiceItem2(finalItem, false);
+    inMemoryPricesOverlay.set(id, updated);
+    const parsedUpdated = parseServiceItem2(updated, false);
+    await logAuditFromRequest(req, {
+      action: "TOGGLE_STATUS",
+      resource: "RepairPrice",
+      resourceId: id,
+      status: "SUCCESS",
+      details: { previousStatus: existingStatus, newStatus }
+    });
     await broadcastServerChange("RepairPrice", "UPDATE", id, parsedUpdated);
     notifyRepairPricesChanged();
     return res.json(parsedUpdated);
   } catch (err) {
+    console.error("[TOGGLE REPAIR PRICE ERROR]", err);
     return res.status(500).json({ error: "Failed to toggle status." });
   }
 });
 router11.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
   try {
     const { id } = req.params;
+    const { data: deleted, error } = await supabaseAdmin.from("RepairPrice").delete().eq("id", id).select("id");
+    if (error) {
+      console.error("[DELETE REPAIR PRICE DB ERROR]", error);
+      return res.status(500).json({ error: error.message || "Failed to delete repair price from database." });
+    }
+    const existedInOverlay = inMemoryPricesOverlay.has(id);
+    if ((!deleted || deleted.length === 0) && !existedInOverlay) {
+      return res.status(404).json({ error: "Repair price item not found." });
+    }
     inMemoryPricesOverlay.delete(id);
     deletedPriceIds.add(id);
-    try {
-      await supabaseAdmin.from("RepairPrice").delete().eq("id", id);
-    } catch (_) {
-    }
+    await logAuditFromRequest(req, {
+      action: "DELETE",
+      resource: "RepairPrice",
+      resourceId: id,
+      status: "SUCCESS"
+    });
     await broadcastServerChange("RepairPrice", "DELETE", id);
     notifyRepairPricesChanged();
     return res.json({ success: true, message: "Repair price deleted." });
   } catch (err) {
+    console.error("[DELETE REPAIR PRICE ERROR]", err);
     return res.status(500).json({ error: "Failed to delete price record." });
   }
 });
 router11.post("/bulk-delete", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
   try {
-    const { ids } = req.body;
-    if (!ids || !Array.isArray(ids)) return res.status(400).json({ error: "No IDs specified." });
+    const rawIds = req.body?.ids;
+    if (!Array.isArray(rawIds) || rawIds.length === 0) {
+      return res.status(400).json({ error: "At least one service ID must be specified." });
+    }
+    const ids = Array.from(new Set(rawIds.map((id) => String(id).trim()).filter(Boolean)));
+    if (ids.length === 0) {
+      return res.status(400).json({ error: "No valid service IDs specified." });
+    }
+    let dbDeletedCount = 0;
+    for (let i = 0; i < ids.length; i += 200) {
+      const chunk = ids.slice(i, i + 200);
+      const { data: deletedRows, error } = await supabaseAdmin.from("RepairPrice").delete().in("id", chunk).select("id");
+      if (error) {
+        console.error("[BULK DELETE REPAIR PRICES DB ERROR]", error);
+        return res.status(500).json({ error: error.message || "Failed to bulk delete repair prices." });
+      }
+      dbDeletedCount += deletedRows?.length || 0;
+    }
     ids.forEach((id) => {
       inMemoryPricesOverlay.delete(id);
       deletedPriceIds.add(id);
     });
-    try {
-      await supabaseAdmin.from("RepairPrice").delete().in("id", ids);
-    } catch (_) {
-    }
+    await logAuditFromRequest(req, {
+      action: "BULK_DELETE",
+      resource: "RepairPrice",
+      status: "SUCCESS",
+      details: { requestedCount: ids.length, deletedCount: dbDeletedCount || ids.length }
+    });
     for (const id of ids) {
       await broadcastServerChange("RepairPrice", "DELETE", id);
     }
     notifyRepairPricesChanged();
-    return res.json({ success: true, message: `Deleted ${ids.length} price items.` });
+    return res.json({
+      success: true,
+      deletedCount: dbDeletedCount || ids.length,
+      message: `Deleted ${dbDeletedCount || ids.length} price items.`
+    });
   } catch (err) {
+    console.error("[BULK DELETE REPAIR PRICES ERROR]", err);
     return res.status(500).json({ error: "Failed to process bulk delete." });
   }
 });
@@ -17141,8 +17971,8 @@ var repairPrices_default = router11;
 // api/_server/routes/slides.ts
 import { Router as Router12 } from "express";
 import multer4 from "multer";
-import fs4 from "fs";
-import path4 from "path";
+import fs5 from "fs";
+import path5 from "path";
 
 // api/_server/services/cloudinaryService.ts
 import { v2 as cloudinary } from "cloudinary";
@@ -17364,8 +18194,8 @@ async function deleteFromCloudinary(publicIdOrUrl, resourceType = "image") {
 }
 
 // api/_server/services/slidesStorage.ts
-import fs3 from "fs";
-import path3 from "path";
+import fs4 from "fs";
+import path4 from "path";
 import { v4 as uuidv416 } from "uuid";
 function deriveSlideDefaults(slide) {
   const title = (slide.title || "").toLowerCase();
@@ -17409,11 +18239,11 @@ function deriveSlideDefaults(slide) {
     overlayIntensity: slide.overlayIntensity || "heavy"
   };
 }
-var DATA_DIR3 = path3.join(process.cwd(), "data");
-var SLIDES_FILE = path3.join(DATA_DIR3, "home_slides.json");
-if (!fs3.existsSync(DATA_DIR3)) {
+var DATA_DIR3 = path4.join(process.cwd(), "data");
+var SLIDES_FILE = path4.join(DATA_DIR3, "home_slides.json");
+if (!fs4.existsSync(DATA_DIR3)) {
   try {
-    fs3.mkdirSync(DATA_DIR3, { recursive: true });
+    fs4.mkdirSync(DATA_DIR3, { recursive: true });
   } catch (e) {
     console.warn("[STORAGE DIR INIT WARN]", e);
   }
@@ -17503,8 +18333,8 @@ function isPresetAsset(url) {
 }
 function loadLocalFile3() {
   try {
-    if (fs3.existsSync(SLIDES_FILE)) {
-      const content = fs3.readFileSync(SLIDES_FILE, "utf-8");
+    if (fs4.existsSync(SLIDES_FILE)) {
+      const content = fs4.readFileSync(SLIDES_FILE, "utf-8");
       const parsed = JSON.parse(content);
       if (Array.isArray(parsed) && parsed.length > 0) {
         return parsed;
@@ -17519,8 +18349,8 @@ function saveLocalFile3(data) {
   if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) return;
   try {
     const tempPath = `${SLIDES_FILE}.tmp.${Date.now()}`;
-    fs3.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
-    fs3.renameSync(tempPath, SLIDES_FILE);
+    fs4.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
+    fs4.renameSync(tempPath, SLIDES_FILE);
   } catch (err) {
     console.warn(`[STORAGE LOCAL WRITE WARN: ${SLIDES_FILE}]`, err?.message || err);
   }
@@ -17916,18 +18746,18 @@ router12.post(
             publicId: result.public_id
           });
         }
-        const uploadDir = path4.join(process.cwd(), "public", "assets", "images");
-        if (!fs4.existsSync(uploadDir)) {
-          fs4.mkdirSync(uploadDir, { recursive: true });
+        const uploadDir = path5.join(process.cwd(), "public", "assets", "images");
+        if (!fs5.existsSync(uploadDir)) {
+          fs5.mkdirSync(uploadDir, { recursive: true });
         }
         const safeOriginalName = uploadedFile.originalname.replace(/[^a-zA-Z0-9.-]/g, "_");
         const fileName = `slide_${Date.now()}_${safeOriginalName}`;
-        const filePath = path4.join(uploadDir, fileName);
-        fs4.writeFileSync(filePath, uploadedFile.buffer);
+        const filePath = path5.join(uploadDir, fileName);
+        fs5.writeFileSync(filePath, uploadedFile.buffer);
         try {
-          const generalUploadsDir = path4.join(process.cwd(), "uploads");
-          if (fs4.existsSync(generalUploadsDir)) {
-            fs4.writeFileSync(path4.join(generalUploadsDir, fileName), uploadedFile.buffer);
+          const generalUploadsDir = path5.join(process.cwd(), "uploads");
+          if (fs5.existsSync(generalUploadsDir)) {
+            fs5.writeFileSync(path5.join(generalUploadsDir, fileName), uploadedFile.buffer);
           }
         } catch (_) {
         }
@@ -17952,9 +18782,9 @@ router12.post(
             publicId: result.public_id
           });
         }
-        const uploadDir = path4.join(process.cwd(), "public", "assets", "images");
-        if (!fs4.existsSync(uploadDir)) {
-          fs4.mkdirSync(uploadDir, { recursive: true });
+        const uploadDir = path5.join(process.cwd(), "public", "assets", "images");
+        if (!fs5.existsSync(uploadDir)) {
+          fs5.mkdirSync(uploadDir, { recursive: true });
         }
         const matches = String(base64Data).match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
         let ext = "jpg";
@@ -17970,12 +18800,12 @@ router12.post(
           buffer = Buffer.from(base64Data, "base64");
         }
         const fileName = `slide_${Date.now()}.${ext}`;
-        const filePath = path4.join(uploadDir, fileName);
-        fs4.writeFileSync(filePath, buffer);
+        const filePath = path5.join(uploadDir, fileName);
+        fs5.writeFileSync(filePath, buffer);
         try {
-          const generalUploadsDir = path4.join(process.cwd(), "uploads");
-          if (fs4.existsSync(generalUploadsDir)) {
-            fs4.writeFileSync(path4.join(generalUploadsDir, fileName), buffer);
+          const generalUploadsDir = path5.join(process.cwd(), "uploads");
+          if (fs5.existsSync(generalUploadsDir)) {
+            fs5.writeFileSync(path5.join(generalUploadsDir, fileName), buffer);
           }
         } catch (_) {
         }
@@ -18611,7 +19441,7 @@ router15.get("/overview", authenticate, async (req, res) => {
           weekRevenue += paid;
         }
       }
-      const b = (repair.deviceBrand || "Other").trim();
+      const b = normalizeDeviceBrand(repair.deviceBrand) || "Other";
       if (b) {
         brandMap.set(b, (brandMap.get(b) || 0) + 1);
       }
@@ -18737,7 +19567,7 @@ router15.get("/overview", authenticate, async (req, res) => {
     const sanitizedCustomerRepairs = customerRepairs.map((r) => ({
       id: r.id,
       repairNumber: r.repairNumber,
-      deviceBrand: r.deviceBrand,
+      deviceBrand: normalizeDeviceBrand(r.deviceBrand) || r.deviceBrand,
       deviceModel: r.deviceModel,
       status: r.status,
       priority: r.priority,
@@ -19480,7 +20310,7 @@ router16.get("/overview", authenticate, async (req, res) => {
       const createdNepalDate = toNepalDate(r.createdAt);
       if (startDate && createdNepalDate < startDate) return false;
       if (endDate && createdNepalDate > endDate) return false;
-      if (brandFilter && brandFilter !== "ALL" && (r.deviceBrand || "").toLowerCase() !== brandFilter.toLowerCase()) {
+      if (brandFilter && brandFilter !== "ALL" && !matchesBrandFilter(r.deviceBrand, brandFilter)) {
         return false;
       }
       if (statusFilter && statusFilter !== "ALL" && r.status !== statusFilter) {
@@ -19552,8 +20382,7 @@ router16.get("/overview", authenticate, async (req, res) => {
       } else {
         unpaidRepairsCount++;
       }
-      const rawBrand = (r.deviceBrand || "Other").trim();
-      const brandKey = rawBrand ? rawBrand.charAt(0).toUpperCase() + rawBrand.slice(1).toLowerCase() : "Other";
+      const brandKey = normalizeDeviceBrand(r.deviceBrand) || "Other";
       const bStat = brandStatsMap.get(brandKey) || { brand: brandKey, revenue: 0, cost: 0, profit: 0, count: 0 };
       bStat.revenue += paid;
       bStat.cost += partsCost;
@@ -19833,11 +20662,11 @@ router16.get("/repairs", authenticate, async (req, res) => {
       if (paymentStatusFilter && paymentStatusFilter !== "ALL" && item.paymentStatus !== paymentStatusFilter) {
         return false;
       }
-      if (brandFilter && brandFilter !== "ALL" && (item.deviceBrand || "").toLowerCase() !== brandFilter.toLowerCase()) {
+      if (brandFilter && brandFilter !== "ALL" && !matchesBrandFilter(item.deviceBrand, brandFilter)) {
         return false;
       }
       if (search) {
-        const matchSearch = (item.repairNumber || "").toLowerCase().includes(search) || (item.customerName || "").toLowerCase().includes(search) || (item.customerPhone || "").toLowerCase().includes(search) || (item.deviceBrand || "").toLowerCase().includes(search) || (item.deviceModel || "").toLowerCase().includes(search) || (item.problemDescription || "").toLowerCase().includes(search) || (item.technicianName || "").toLowerCase().includes(search);
+        const matchSearch = (item.repairNumber || "").toLowerCase().includes(search) || (item.customerName || "").toLowerCase().includes(search) || (item.customerPhone || "").toLowerCase().includes(search) || matchesDeviceSearchQuery(item.deviceBrand, item.deviceModel, search) || (item.problemDescription || "").toLowerCase().includes(search) || (item.technicianName || "").toLowerCase().includes(search);
         if (!matchSearch) return false;
       }
       return true;
@@ -19991,7 +20820,7 @@ router16.get("/transactions", authenticate, async (req, res) => {
         repairNumber: rep ? rep.repairNumber : "REPAIR-DIRECT",
         customerName: rep ? rep.customerName : "Walk-in Customer",
         customerPhone: rep ? rep.customerPhone : "",
-        description: `Customer payment for ${rep ? `${rep.deviceBrand} ${rep.deviceModel}` : "Repair Service"}`,
+        description: `Customer payment for ${rep ? formatDeviceName(rep.deviceBrand, rep.deviceModel).fullName : "Repair Service"}`,
         amount: Number(p.amount || 0),
         method: p.method || "CASH",
         reference: p.reference || "N/A",
@@ -20008,7 +20837,7 @@ router16.get("/transactions", authenticate, async (req, res) => {
           repairNumber: r.repairNumber,
           customerName: r.customerName,
           customerPhone: r.customerPhone,
-          description: `Repair collection for ${r.deviceBrand} ${r.deviceModel}`,
+          description: `Repair collection for ${formatDeviceName(r.deviceBrand, r.deviceModel).fullName}`,
           amount: Number(r.totalPaid || 0),
           method: "CASH / DIRECT",
           reference: r.repairNumber,
@@ -20057,16 +20886,16 @@ var revenue_default = router16;
 
 // api/_server/routes/superAdmin.ts
 import { Router as Router17 } from "express";
-import path7 from "path";
-import fs7 from "fs";
-import crypto3 from "crypto";
+import path8 from "path";
+import fs8 from "fs";
+import crypto4 from "crypto";
 import bcrypt3 from "bcryptjs";
 import multer5 from "multer";
 import { v4 as uuidv420 } from "uuid";
 
 // api/_server/services/systemThemeService.ts
-import fs5 from "fs";
-import path5 from "path";
+import fs6 from "fs";
+import path6 from "path";
 var VALID_THEMES = [
   "light",
   "dark",
@@ -20111,12 +20940,12 @@ var cachedConfig = null;
 function getConfigCandidatePaths() {
   const paths = [];
   try {
-    paths.push(path5.join(process.cwd(), "data", "system_theme.json"));
+    paths.push(path6.join(process.cwd(), "data", "system_theme.json"));
   } catch (_) {
   }
   try {
     const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
-    paths.push(path5.join(tmpDir, "system_theme.json"));
+    paths.push(path6.join(tmpDir, "system_theme.json"));
   } catch (_) {
   }
   return paths;
@@ -20125,11 +20954,11 @@ function persistToFile(config2) {
   const candidates = getConfigCandidatePaths();
   for (const filePath of candidates) {
     try {
-      const dir = path5.dirname(filePath);
-      if (!fs5.existsSync(dir)) {
-        fs5.mkdirSync(dir, { recursive: true });
+      const dir = path6.dirname(filePath);
+      if (!fs6.existsSync(dir)) {
+        fs6.mkdirSync(dir, { recursive: true });
       }
-      fs5.writeFileSync(filePath, JSON.stringify(config2, null, 2), "utf-8");
+      fs6.writeFileSync(filePath, JSON.stringify(config2, null, 2), "utf-8");
     } catch (_) {
     }
   }
@@ -20138,8 +20967,8 @@ function readFromFile() {
   const candidates = getConfigCandidatePaths();
   for (const filePath of candidates) {
     try {
-      if (fs5.existsSync(filePath)) {
-        const raw = fs5.readFileSync(filePath, "utf-8");
+      if (fs6.existsSync(filePath)) {
+        const raw = fs6.readFileSync(filePath, "utf-8");
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
           return parsed;
@@ -20304,14 +21133,14 @@ async function updateSystemThemeConfig(updates, user) {
 }
 
 // api/_server/services/protectedAuditStorage.ts
-import path6 from "path";
-import fs6 from "fs";
+import path7 from "path";
+import fs7 from "fs";
 import { v4 as uuidv419 } from "uuid";
-var DATA_DIR4 = path6.join(process.cwd(), "data");
-var PROTECTED_AUDIT_FILE = path6.join(DATA_DIR4, "protected_audit_evidence.json");
-if (!fs6.existsSync(DATA_DIR4)) {
+var DATA_DIR4 = path7.join(process.cwd(), "data");
+var PROTECTED_AUDIT_FILE = path7.join(DATA_DIR4, "protected_audit_evidence.json");
+if (!fs7.existsSync(DATA_DIR4)) {
   try {
-    fs6.mkdirSync(DATA_DIR4, { recursive: true });
+    fs7.mkdirSync(DATA_DIR4, { recursive: true });
   } catch (e) {
     console.warn("[PROTECTED AUDIT DIR INIT WARN]", e);
   }
@@ -20320,8 +21149,8 @@ var evidenceCache = [];
 var isLoaded = false;
 function loadProtectedAuditFile() {
   try {
-    if (fs6.existsSync(PROTECTED_AUDIT_FILE)) {
-      const content = fs6.readFileSync(PROTECTED_AUDIT_FILE, "utf-8");
+    if (fs7.existsSync(PROTECTED_AUDIT_FILE)) {
+      const content = fs7.readFileSync(PROTECTED_AUDIT_FILE, "utf-8");
       return JSON.parse(content);
     }
   } catch (err) {
@@ -20332,8 +21161,8 @@ function loadProtectedAuditFile() {
 function persistProtectedAuditFile(records) {
   try {
     const tempPath = `${PROTECTED_AUDIT_FILE}.tmp.${Date.now()}`;
-    fs6.writeFileSync(tempPath, JSON.stringify(records, null, 2), "utf-8");
-    fs6.renameSync(tempPath, PROTECTED_AUDIT_FILE);
+    fs7.writeFileSync(tempPath, JSON.stringify(records, null, 2), "utf-8");
+    fs7.renameSync(tempPath, PROTECTED_AUDIT_FILE);
   } catch (err) {
     console.error("[PROTECTED AUDIT WRITE ERROR]", err);
   }
@@ -21109,48 +21938,48 @@ router17.post(
         });
       }
       const filename = targetConfig.filename;
-      const publicDir = path7.join(process.cwd(), "public", "images", "team");
-      if (!fs7.existsSync(publicDir)) {
-        fs7.mkdirSync(publicDir, { recursive: true });
+      const publicDir = path8.join(process.cwd(), "public", "images", "team");
+      if (!fs8.existsSync(publicDir)) {
+        fs8.mkdirSync(publicDir, { recursive: true });
       }
-      const publicFilePath = path7.join(publicDir, filename);
+      const publicFilePath = path8.join(publicDir, filename);
       const tempFilename = `.${filename}.${Date.now()}-${uuidv420().substring(0, 8)}.tmp`;
-      const tempFilePath = path7.join(publicDir, tempFilename);
+      const tempFilePath = path8.join(publicDir, tempFilename);
       try {
-        fs7.writeFileSync(tempFilePath, fileBuffer);
-        if (!fs7.existsSync(tempFilePath) || fs7.statSync(tempFilePath).size !== fileBuffer.length) {
+        fs8.writeFileSync(tempFilePath, fileBuffer);
+        if (!fs8.existsSync(tempFilePath) || fs8.statSync(tempFilePath).size !== fileBuffer.length) {
           throw new Error("Verification of written temporary image failed.");
         }
-        fs7.renameSync(tempFilePath, publicFilePath);
+        fs8.renameSync(tempFilePath, publicFilePath);
       } catch (writeErr) {
-        if (fs7.existsSync(tempFilePath)) {
+        if (fs8.existsSync(tempFilePath)) {
           try {
-            fs7.unlinkSync(tempFilePath);
+            fs8.unlinkSync(tempFilePath);
           } catch (_) {
           }
         }
         console.error("[LEADERSHIP PHOTO STORAGE ERROR]", writeErr?.message || writeErr);
         return res.status(500).json({ error: "Failed to safely store the new leadership photo." });
       }
-      const distRoot = path7.join(process.cwd(), "dist");
-      if (fs7.existsSync(distRoot)) {
+      const distRoot = path8.join(process.cwd(), "dist");
+      if (fs8.existsSync(distRoot)) {
         try {
-          const distDir = path7.join(distRoot, "images", "team");
-          if (!fs7.existsSync(distDir)) {
-            fs7.mkdirSync(distDir, { recursive: true });
+          const distDir = path8.join(distRoot, "images", "team");
+          if (!fs8.existsSync(distDir)) {
+            fs8.mkdirSync(distDir, { recursive: true });
           }
-          const distFilePath = path7.join(distDir, filename);
-          const distTemp = path7.join(distDir, tempFilename);
-          fs7.writeFileSync(distTemp, fileBuffer);
-          fs7.renameSync(distTemp, distFilePath);
+          const distFilePath = path8.join(distDir, filename);
+          const distTemp = path8.join(distDir, tempFilename);
+          fs8.writeFileSync(distTemp, fileBuffer);
+          fs8.renameSync(distTemp, distFilePath);
         } catch (_) {
         }
       }
-      const assetDir = path7.join(process.cwd(), "src", "assets", "team");
-      if (fs7.existsSync(assetDir)) {
+      const assetDir = path8.join(process.cwd(), "src", "assets", "team");
+      if (fs8.existsSync(assetDir)) {
         try {
-          const assetFilePath = path7.join(assetDir, filename);
-          fs7.writeFileSync(assetFilePath, fileBuffer);
+          const assetFilePath = path8.join(assetDir, filename);
+          fs8.writeFileSync(assetFilePath, fileBuffer);
         } catch (_) {
         }
       }
@@ -21328,8 +22157,8 @@ router17.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]),
       return res.status(401).json({ error: "Current password is incorrect." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").eq("isUsed", false);
-    const code = crypto3.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto3.createHash("sha256").update(code).digest("hex");
+    const code = crypto4.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto4.createHash("sha256").update(code).digest("hex");
     const ticketId = uuidv420();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
@@ -21405,7 +22234,7 @@ router17.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Verification code has expired." });
     }
-    const inputHash = crypto3.createHash("sha256").update(cleanCode).digest("hex");
+    const inputHash = crypto4.createHash("sha256").update(cleanCode).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -21416,8 +22245,8 @@ router17.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       return res.status(409).json({ error: "Another staff account already uses this email address." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
-    const newCode = crypto3.randomInt(1e5, 1e6).toString();
-    const newCodeHash = crypto3.createHash("sha256").update(newCode).digest("hex");
+    const newCode = crypto4.randomInt(1e5, 1e6).toString();
+    const newCodeHash = crypto4.createHash("sha256").update(newCode).digest("hex");
     const newTicket = uuidv420();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("User").update({
@@ -21481,7 +22310,7 @@ router17.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]),
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Confirmation code has expired." });
     }
-    const inputHash = crypto3.createHash("sha256").update(String(code).trim()).digest("hex");
+    const inputHash = crypto4.createHash("sha256").update(String(code).trim()).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -22311,9 +23140,9 @@ var security_default = router18;
 // api/_server/routes/upload.ts
 import { Router as Router19 } from "express";
 import multer6 from "multer";
-import fs8 from "fs";
-import path8 from "path";
-import crypto4 from "crypto";
+import fs9 from "fs";
+import path9 from "path";
+import crypto5 from "crypto";
 var router19 = Router19();
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set([
   "image/jpeg",
@@ -22348,17 +23177,17 @@ var upload5 = multer6({
   }
 });
 function saveFileLocally(buffer, originalName, mimeType) {
-  const uploadsDir = path8.join(process.cwd(), "uploads");
-  if (!fs8.existsSync(uploadsDir)) {
+  const uploadsDir = path9.join(process.cwd(), "uploads");
+  if (!fs9.existsSync(uploadsDir)) {
     try {
-      fs8.mkdirSync(uploadsDir, { recursive: true });
+      fs9.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
-  const ext = path8.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
-  const filename = `${Date.now()}-${crypto4.randomBytes(6).toString("hex")}${ext}`;
-  const filePath = path8.join(uploadsDir, filename);
-  fs8.writeFileSync(filePath, buffer);
+  const ext = path9.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
+  const filename = `${Date.now()}-${crypto5.randomBytes(6).toString("hex")}${ext}`;
+  const filePath = path9.join(uploadsDir, filename);
+  fs9.writeFileSync(filePath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -22369,10 +23198,10 @@ function saveFileLocally(buffer, originalName, mimeType) {
   };
 }
 function saveBase64Locally(base64Data) {
-  const uploadsDir = path8.join(process.cwd(), "uploads");
-  if (!fs8.existsSync(uploadsDir)) {
+  const uploadsDir = path9.join(process.cwd(), "uploads");
+  if (!fs9.existsSync(uploadsDir)) {
     try {
-      fs8.mkdirSync(uploadsDir, { recursive: true });
+      fs9.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
@@ -22388,9 +23217,9 @@ function saveBase64Locally(base64Data) {
   } else {
     buffer = Buffer.from(base64Data, "base64");
   }
-  const filename = `${Date.now()}-${crypto4.randomBytes(6).toString("hex")}${ext}`;
-  const filePath = path8.join(uploadsDir, filename);
-  fs8.writeFileSync(filePath, buffer);
+  const filename = `${Date.now()}-${crypto5.randomBytes(6).toString("hex")}${ext}`;
+  const filePath = path9.join(uploadsDir, filename);
+  fs9.writeFileSync(filePath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -22798,9 +23627,9 @@ function filterPubliclyTrackableRepairs(repairs, allLogs = [], referenceDate = /
 }
 
 // api/_server/routes/public.ts
-import fs9 from "fs";
-import path9 from "path";
-import crypto5 from "crypto";
+import fs10 from "fs";
+import path10 from "path";
+import crypto6 from "crypto";
 var router21 = Router21();
 var handlePublicSlides = async (req, res) => {
   try {
@@ -23195,8 +24024,10 @@ var handlePublicTrack = async (req, res) => {
         staffName,
         ...safe
       } = rep;
+      const normalizedBrand = normalizeDeviceBrand(safe.deviceBrand) || safe.deviceBrand;
       return {
         ...safe,
+        deviceBrand: normalizedBrand,
         customerName: sanitizedName,
         customerPhone: sanitizedPhone,
         logs: buildLogsForRepair(rep)
@@ -23247,24 +24078,24 @@ function checkInquiryRateLimit(ip, phone, messageHash) {
 function escapeHtml(str) {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
-var INQUIRIES_FILE = path9.join(process.cwd(), "data", "inquiries.json");
+var INQUIRIES_FILE = path10.join(process.cwd(), "data", "inquiries.json");
 function saveInquiryRecord(inquiry) {
   try {
-    const dataDir = path9.join(process.cwd(), "data");
-    if (!fs9.existsSync(dataDir)) {
-      fs9.mkdirSync(dataDir, { recursive: true });
+    const dataDir = path10.join(process.cwd(), "data");
+    if (!fs10.existsSync(dataDir)) {
+      fs10.mkdirSync(dataDir, { recursive: true });
     }
     let list = [];
-    if (fs9.existsSync(INQUIRIES_FILE)) {
+    if (fs10.existsSync(INQUIRIES_FILE)) {
       try {
-        list = JSON.parse(fs9.readFileSync(INQUIRIES_FILE, "utf8"));
+        list = JSON.parse(fs10.readFileSync(INQUIRIES_FILE, "utf8"));
       } catch {
         list = [];
       }
     }
     list.unshift(inquiry);
     if (list.length > 300) list = list.slice(0, 300);
-    fs9.writeFileSync(INQUIRIES_FILE, JSON.stringify(list, null, 2), "utf8");
+    fs10.writeFileSync(INQUIRIES_FILE, JSON.stringify(list, null, 2), "utf8");
   } catch (err) {
     console.warn("[INQUIRY STORAGE WARN]", err);
   }
@@ -23302,7 +24133,7 @@ var handlePublicContact = async (req, res) => {
     const cleanSubject = typeof subject === "string" && subject.trim().length > 0 ? subject.trim().slice(0, 150) : "General Inquiry";
     const cleanMessage = message.trim().slice(0, 3e3);
     const clientIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "unknown";
-    const messageHash = crypto5.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
+    const messageHash = crypto6.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
     const rateCheck = checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
     if (!rateCheck.allowed) {
       if (rateCheck.isDuplicate) {
@@ -23619,8 +24450,8 @@ var public_default = router21;
 
 // api/_server/routes/seo.ts
 import { Router as Router22 } from "express";
-import fs10 from "fs";
-import path10 from "path";
+import fs11 from "fs";
+import path11 from "path";
 
 // src/lib/seo.ts
 var SITE_URL = "https://www.mobiletechnologystation.com.np";
@@ -24496,17 +25327,17 @@ var FALLBACK_HTML_TEMPLATE = `<!doctype html>
 function getHtmlTemplate() {
   if (process.env.NODE_ENV === "production") {
     try {
-      const prodPath = path10.join(process.cwd(), "dist", "index.html");
-      if (fs10.existsSync(prodPath)) {
-        return fs10.readFileSync(prodPath, "utf8");
+      const prodPath = path11.join(process.cwd(), "dist", "index.html");
+      if (fs11.existsSync(prodPath)) {
+        return fs11.readFileSync(prodPath, "utf8");
       }
     } catch (_) {
     }
   }
   try {
-    const devPath = path10.join(process.cwd(), "index.html");
-    if (fs10.existsSync(devPath)) {
-      return fs10.readFileSync(devPath, "utf8");
+    const devPath = path11.join(process.cwd(), "index.html");
+    if (fs11.existsSync(devPath)) {
+      return fs11.readFileSync(devPath, "utf8");
     }
   } catch (_) {
   }
@@ -24586,9 +25417,9 @@ function getStaticPageLastmod(routePath) {
   const relFile = STATIC_PAGE_FILES[routePath];
   if (relFile) {
     try {
-      const fullPath = path10.join(process.cwd(), relFile);
-      if (fs10.existsSync(fullPath)) {
-        const stat = fs10.statSync(fullPath);
+      const fullPath = path11.join(process.cwd(), relFile);
+      if (fs11.existsSync(fullPath)) {
+        const stat = fs11.statSync(fullPath);
         if (stat.mtime && !isNaN(stat.mtime.getTime())) {
           return stat.mtime.toISOString().split("T")[0];
         }
@@ -24611,16 +25442,16 @@ function getValidW3cDate(val) {
 }
 router22.get("/robots.txt", (req, res) => {
   try {
-    const publicRobots = path10.join(process.cwd(), "public", "robots.txt");
-    if (fs10.existsSync(publicRobots)) {
-      const content = fs10.readFileSync(publicRobots, "utf8");
+    const publicRobots = path11.join(process.cwd(), "public", "robots.txt");
+    if (fs11.existsSync(publicRobots)) {
+      const content = fs11.readFileSync(publicRobots, "utf8");
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400");
       return res.status(200).send(content);
     }
-    const distRobots = path10.join(process.cwd(), "dist", "robots.txt");
-    if (fs10.existsSync(distRobots)) {
-      const content = fs10.readFileSync(distRobots, "utf8");
+    const distRobots = path11.join(process.cwd(), "dist", "robots.txt");
+    if (fs11.existsSync(distRobots)) {
+      const content = fs11.readFileSync(distRobots, "utf8");
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400");
       return res.status(200).send(content);
@@ -25283,7 +26114,7 @@ router23.get("/pending-repairs", authenticate, authorize(SMS_VIEW_ROLES), async 
     const items = (repairs || []).map((repair) => {
       const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
       const summary = getRepairSmsSummary(repair.id);
-      const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+      const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
       const defaultMsg = generateRepairCompletedSmsMessage({
         customerName: repair.customerName,
         deviceModel: deviceModelFull,
@@ -25452,8 +26283,17 @@ router23.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async
     if (startIso && endIso) {
       let standardQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").gte("createdAt", startIso).lt("createdAt", endIso);
       if (search && search.trim()) {
-        const term = search.trim();
-        standardQuery = standardQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+        const term = search.trim().replace(/[,()]/g, " ");
+        if (term) {
+          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+          standardQuery = standardQuery.or([
+            `repairNumber.ilike.%${term}%`,
+            `customerName.ilike.%${term}%`,
+            `customerPhone.ilike.%${term}%`,
+            ...brandClauses,
+            `deviceModel.ilike.%${term}%`
+          ].join(","));
+        }
       }
       const { data: regularRepairs, error: regError } = await standardQuery.order("createdAt", { ascending: false });
       if (regError) {
@@ -25466,8 +26306,17 @@ router23.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async
       }
       let courierQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").eq("isCourierIn", true).gte("courierReceivedDate", startIso).lt("courierReceivedDate", endIso);
       if (search && search.trim()) {
-        const term = search.trim();
-        courierQuery = courierQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+        const term = search.trim().replace(/[,()]/g, " ");
+        if (term) {
+          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+          courierQuery = courierQuery.or([
+            `repairNumber.ilike.%${term}%`,
+            `customerName.ilike.%${term}%`,
+            `customerPhone.ilike.%${term}%`,
+            ...brandClauses,
+            `deviceModel.ilike.%${term}%`
+          ].join(","));
+        }
       }
       const { data: courierRepairs, error: courError } = await courierQuery;
       if (Array.isArray(courierRepairs)) {
@@ -25478,8 +26327,17 @@ router23.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async
     } else {
       let allQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt");
       if (search && search.trim()) {
-        const term = search.trim();
-        allQuery = allQuery.or(`repairNumber.ilike.%${term}%,customerName.ilike.%${term}%,customerPhone.ilike.%${term}%,deviceModel.ilike.%${term}%`);
+        const term = search.trim().replace(/[,()]/g, " ");
+        if (term) {
+          const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(term))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+          allQuery = allQuery.or([
+            `repairNumber.ilike.%${term}%`,
+            `customerName.ilike.%${term}%`,
+            `customerPhone.ilike.%${term}%`,
+            ...brandClauses,
+            `deviceModel.ilike.%${term}%`
+          ].join(","));
+        }
       }
       const { data: allRepairs, error: allError } = await allQuery.order("createdAt", { ascending: false });
       if (allError) {
@@ -25570,7 +26428,7 @@ router23.get("/repair/:id", authenticate, authorize(SMS_VIEW_ROLES), async (req,
     }
     const eligible = isRepairedStatusEligible2(repair.status);
     const phoneValidation = validateAndNormalizeNepalPhone(repair.customerPhone);
-    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+    const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
     const defaultMessage = generateRepairCompletedSmsMessage({
       customerName: repair.customerName,
       deviceModel: deviceModelFull,
@@ -25617,7 +26475,7 @@ router23.post("/prepare", authenticate, authorize(SMS_SEND_ROLES), async (req, r
         error: `Customer completed SMS can only be prepared for repairs with status REPAIRED or READY FOR PICKUP. Current: ${repair.status}`
       });
     }
-    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+    const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
     const record = await prepareOrGetPendingNotification({
       repairId: repair.id,
       repairNumber: repair.repairNumber,
@@ -25625,7 +26483,7 @@ router23.post("/prepare", authenticate, authorize(SMS_SEND_ROLES), async (req, r
       customerName: repair.customerName,
       customerPhone: repair.customerPhone,
       deviceModel: deviceModelFull,
-      deviceBrand: repair.deviceBrand || null,
+      deviceBrand: normalizeDeviceBrand(repair.deviceBrand) || repair.deviceBrand || null,
       staffId: req.user.id,
       staffName: req.user.name || "Staff",
       staffRole: req.user.role
@@ -25696,7 +26554,7 @@ router23.post("/open", authenticate, authorize(SMS_SEND_ROLES), async (req, res)
           messageContent: finalMessage
         });
       } else {
-        const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+        const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
         record = await recordSmsNotification({
           repairId: repair.id,
           repairNumber: repair.repairNumber,
@@ -25706,7 +26564,7 @@ router23.post("/open", authenticate, authorize(SMS_SEND_ROLES), async (req, res)
           customerPhoneNormalized: phoneValidation.normalized,
           customerPhoneInternational: phoneValidation.international,
           deviceModel: deviceModelFull,
-          deviceBrand: repair.deviceBrand || null,
+          deviceBrand: normalizeDeviceBrand(repair.deviceBrand) || repair.deviceBrand || null,
           messageType: calculatedMessageType,
           messageContent: finalMessage,
           status: "OPENED",
@@ -25760,7 +26618,7 @@ router23.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, r
       } else {
         const { data: repairTicket } = await supabaseAdmin.from("Repair").select("*").or(`id.eq.${targetRepairId},repairNumber.eq.${targetRepairId}`).single();
         if (repairTicket) {
-          const deviceModelFull = `${repairTicket.deviceBrand ? `${repairTicket.deviceBrand} ` : ""}${repairTicket.deviceModel || ""}`.trim();
+          const deviceModelFull = formatDeviceName(repairTicket.deviceBrand, repairTicket.deviceModel).fullName;
           const prepared = await prepareOrGetPendingNotification({
             repairId: repairTicket.id,
             repairNumber: repairTicket.repairNumber,
@@ -25768,7 +26626,7 @@ router23.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, r
             customerName: repairTicket.customerName,
             customerPhone: repairTicket.customerPhone,
             deviceModel: deviceModelFull,
-            deviceBrand: repairTicket.deviceBrand || null,
+            deviceBrand: normalizeDeviceBrand(repairTicket.deviceBrand) || repairTicket.deviceBrand || null,
             staffId: req.user.id,
             staffName: req.user.name || "Staff",
             staffRole: req.user.role
@@ -25859,7 +26717,7 @@ router23.post("/resend", authenticate, authorize(SMS_SEND_ROLES), async (req, re
     if (!phoneValidation.isValid) {
       return res.status(400).json({ error: phoneValidation.error || "Invalid phone number." });
     }
-    const deviceModelFull = `${repair.deviceBrand ? `${repair.deviceBrand} ` : ""}${repair.deviceModel || ""}`.trim();
+    const deviceModelFull = formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName;
     const finalMessage = customMessage && typeof customMessage === "string" && customMessage.trim() ? customMessage.trim() : generateRepairCompletedSmsMessage({
       customerName: repair.customerName,
       deviceModel: deviceModelFull,
@@ -25883,7 +26741,7 @@ router23.post("/resend", authenticate, authorize(SMS_SEND_ROLES), async (req, re
       customerPhoneNormalized: phoneValidation.normalized,
       customerPhoneInternational: phoneValidation.international,
       deviceModel: deviceModelFull,
-      deviceBrand: repair.deviceBrand || null,
+      deviceBrand: normalizeDeviceBrand(repair.deviceBrand) || repair.deviceBrand || null,
       messageType: channel === "WHATSAPP" ? "REPAIR_COMPLETED_WHATSAPP" : "REPAIR_COMPLETED_SMS",
       messageContent: finalMessage,
       status: "OPENED",
@@ -25938,13 +26796,13 @@ function categorizeDevice(brand, model) {
   if (m.includes("laptop") || m.includes("macbook") || m.includes("thinkpad") || m.includes("notebook") || m.includes("dell xps")) {
     return "LAPTOP";
   }
-  if (m.includes("ipad") || b.includes("apple") && m.includes("pad")) {
+  if (m.includes("ipad") || (b.includes("apple") || b.includes("iphone")) && m.includes("pad")) {
     return "IPAD";
   }
   if (m.includes("tablet") || m.includes("tab") || m.includes("galaxy tab")) {
     return "TABLET";
   }
-  if (b.includes("apple") || m.includes("iphone")) {
+  if (b.includes("apple") || b.includes("iphone") || m.includes("iphone")) {
     return "IPHONE";
   }
   return "SMARTPHONE";
@@ -26181,7 +27039,7 @@ router24.get("/transfers", async (req, res) => {
     if (search && String(search).trim() !== "") {
       const q = String(search).toLowerCase().trim();
       filtered = filtered.filter(
-        (t) => t.repairNumber.toLowerCase().includes(q) || t.senderTechnicianName.toLowerCase().includes(q) || t.targetTechnicianName.toLowerCase().includes(q) || t.reason.toLowerCase().includes(q) || t.customerName.toLowerCase().includes(q) || t.customerPhone.toLowerCase().includes(q) || t.deviceModel.toLowerCase().includes(q) || t.deviceBrand.toLowerCase().includes(q)
+        (t) => t.repairNumber.toLowerCase().includes(q) || t.senderTechnicianName.toLowerCase().includes(q) || t.targetTechnicianName.toLowerCase().includes(q) || t.reason.toLowerCase().includes(q) || t.customerName.toLowerCase().includes(q) || t.customerPhone.toLowerCase().includes(q) || matchesDeviceSearchQuery(t.deviceBrand, t.deviceModel, q)
       );
     }
     filtered.sort((a, b) => {
@@ -26345,7 +27203,7 @@ router24.post("/assign", async (req, res) => {
         await createNotification({
           userId: targetTech.id,
           title: `${emoji} ${isUrgent ? "Urgent Repair Assigned" : "Repair Assigned"}: #${updated.repairNumber}`,
-          message: `${updated.deviceBrand || ""} ${updated.deviceModel || ""} (${updated.customerName || "Customer"}) was assigned to your bench by ${req.user.name}.${notes ? ` Instructions: ${notes.trim()}` : ""}`,
+          message: `${formatDeviceName(updated.deviceBrand, updated.deviceModel).fullName} (${updated.customerName || "Customer"}) was assigned to your bench by ${req.user.name}.${notes ? ` Instructions: ${notes.trim()}` : ""}`,
           type: isUrgent ? "REPAIR_URGENT" : "REPAIR_ASSIGNED",
           priority: updatePayload.priority || updated.priority || "NORMAL",
           repairId: updated.id,
@@ -26441,7 +27299,7 @@ router24.post("/priority", async (req, res) => {
         await createNotification({
           userId: updated.technicianId,
           title: `${emoji} Priority Updated to ${normalizedPriority}: #${updated.repairNumber}`,
-          message: `Manager ${req.user.name} changed priority of #${updated.repairNumber} (${updated.deviceBrand || ""} ${updated.deviceModel || ""}) to ${normalizedPriority}.${reason ? ` Note: ${reason.trim()}` : ""}`,
+          message: `Manager ${req.user.name} changed priority of #${updated.repairNumber} (${formatDeviceName(updated.deviceBrand, updated.deviceModel).fullName}) to ${normalizedPriority}.${reason ? ` Note: ${reason.trim()}` : ""}`,
           type: normalizedPriority === "URGENT" ? "REPAIR_URGENT" : "REPAIR_ALERT",
           priority: normalizedPriority,
           repairId: updated.id,
@@ -26517,10 +27375,18 @@ router24.get("/repairs", async (req, res) => {
       }
     }
     if (search && String(search).trim() !== "") {
-      const q = String(search).trim();
-      query = query.or(
-        `repairNumber.ilike.%${q}%,customerName.ilike.%${q}%,customerPhone.ilike.%${q}%,deviceBrand.ilike.%${q}%,deviceModel.ilike.%${q}%,imeiNumber.ilike.%${q}%`
-      );
+      const q = String(search).trim().replace(/[,()]/g, " ");
+      if (q) {
+        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(q))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+        query = query.or([
+          `repairNumber.ilike.%${q}%`,
+          `customerName.ilike.%${q}%`,
+          `customerPhone.ilike.%${q}%`,
+          ...brandClauses,
+          `deviceModel.ilike.%${q}%`,
+          `imeiNumber.ilike.%${q}%`
+        ].join(","));
+      }
     }
     query = query.order("updatedAt", { ascending: false }).order("id", { ascending: false }).range(parsedOffset, parsedOffset + parsedLimit - 1);
     const { data: repairs, error, count } = await query;
@@ -26564,18 +27430,18 @@ function createApp() {
   });
   getSystemThemeConfigAsync().catch(() => {
   });
-  const uploadsDir = path11.join(process.cwd(), "uploads");
-  if (!fs11.existsSync(uploadsDir)) {
+  const uploadsDir = path12.join(process.cwd(), "uploads");
+  if (!fs12.existsSync(uploadsDir)) {
     try {
-      fs11.mkdirSync(uploadsDir, { recursive: true });
+      fs12.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
   app.use("/uploads", express.static(uploadsDir));
-  const publicAssetsImagesDir = path11.join(process.cwd(), "public", "assets", "images");
-  if (!fs11.existsSync(publicAssetsImagesDir)) {
+  const publicAssetsImagesDir = path12.join(process.cwd(), "public", "assets", "images");
+  if (!fs12.existsSync(publicAssetsImagesDir)) {
     try {
-      fs11.mkdirSync(publicAssetsImagesDir, { recursive: true });
+      fs12.mkdirSync(publicAssetsImagesDir, { recursive: true });
     } catch (_) {
     }
   }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import BrandLogo from '@/components/BrandLogo';
 import { 
@@ -98,6 +98,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const sidebarNavRef = useRef<HTMLElement | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -154,6 +155,16 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setIsSidebarOpen(false);
   }, [location.pathname, setIsSidebarOpen]);
+
+  // Keep the active navigation item smoothly visible within the scrollable sidebar nav
+  useEffect(() => {
+    const navEl = sidebarNavRef.current;
+    if (!navEl) return;
+    const activeEl = navEl.querySelector<HTMLElement>('[aria-current="page"]');
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [location.pathname, isCollapsed, isSidebarOpen]);
 
   const handleMarkAllRead = async () => {
     try {
@@ -350,18 +361,21 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           path: '/technician/overview',
           icon: LayoutDashboard,
           roles: ['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT'],
+          group: 'MANAGEMENT CORE',
         },
         {
           name: 'Repairs',
           path: '/technician/repairs',
           icon: Wrench,
           roles: ['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT'],
+          group: 'MANAGEMENT CORE',
         },
         {
           name: 'Transfers',
           path: '/technician/transfers',
           icon: ArrowLeftRight,
           roles: ['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT'],
+          group: 'MANAGEMENT CORE',
           badgeCount: pendingTransferCount,
         },
         {
@@ -369,12 +383,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           path: '/dashboard/attendance',
           icon: UserCheck,
           roles: ['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT'],
+          group: 'OPERATIONS',
         },
         {
           name: 'Repair-Related Damage',
           path: '/dashboard/repair-damage',
           icon: FileWarning,
           roles: ['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT'],
+          group: 'WARRANTY & SUPPORT',
         },
         ...(isLeadTechnicianRole(normalizedRole) ? [
           {
@@ -382,6 +398,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             path: '/dashboard/revenue',
             icon: BarChart3,
             roles: ['LEAD_TECHNICIAN', 'HEAD_TECHNICIAN'],
+            group: 'OPERATIONS',
           }
         ] : []),
         {
@@ -389,65 +406,86 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           path: '/dashboard/settings',
           icon: Settings,
           roles: ['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT'],
+          group: 'ACCOUNT',
         },
       ];
     }
 
     return [
-      { name: isManagerRole ? 'Manager Hub' : 'Overview', path: '/dashboard', icon: isManagerRole ? Briefcase : LayoutDashboard, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'INVENTORY_MANAGER', 'USER'] },
-      { name: 'Repairs', path: '/dashboard/repairs', icon: ClipboardList, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
-      { name: 'New Repair', path: '/dashboard/repairs/new', icon: PlusCircle, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
-      { name: 'Technician Manager', path: '/dashboard/technician-manager', icon: UserCog, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
-      { name: 'Customer Hub', path: '/dashboard/customers', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
-      { name: 'SMS Center', path: '/dashboard/sms-center', icon: Smartphone, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
-      { name: 'SMS Reports', path: '/dashboard/sms-reports', icon: MessageSquare, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
-      { name: 'Courier Hub', path: '/dashboard/courier', icon: Truck, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
-      { name: 'Battery Warranty Hub', path: '/dashboard/battery-warranty', icon: BatteryCharging, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
-      { name: 'Services & Repair Prices', path: '/dashboard/repair-prices', icon: Tag, roles: ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'] },
-      { name: 'Slideshow CMS', path: '/dashboard/slides', icon: Layers, roles: ['SUPER_ADMIN', 'ADMIN'] },
-      { name: 'Inventory Hub', path: '/dashboard/inventory', icon: Package, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'INVENTORY_MANAGER'] },
-      { name: 'Attendance', path: '/dashboard/attendance', icon: UserCheck, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] },
-      { name: 'Repair-Related Damage', path: '/dashboard/repair-damage', icon: FileWarning, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] },
-      { name: 'Staff Management', path: '/dashboard/staff', icon: Users, roles: ['SUPER_ADMIN'] },
-      { name: 'Security & Surveillance', path: '/dashboard/security-surveillance', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'ADMIN'] },
-      { name: 'Revenue Hub', path: '/dashboard/revenue', icon: BarChart3, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT'] },
-      { name: 'Super Admin', path: '/dashboard/super-admin', icon: ShieldAlert, roles: ['SUPER_ADMIN'] },
-      { name: 'Theme Controller', path: '/dashboard/theme-controller', icon: Palette, roles: ['SUPER_ADMIN'] },
-      { name: 'Settings', path: '/dashboard/settings', icon: Settings, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'INVENTORY_MANAGER', 'ACCOUNTANT', 'USER'] },
+      { name: isManagerRole ? 'Manager Hub' : 'Overview', path: '/dashboard', icon: isManagerRole ? Briefcase : LayoutDashboard, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'INVENTORY_MANAGER', 'USER'], group: 'MANAGEMENT CORE' },
+      { name: 'Repairs', path: '/dashboard/repairs', icon: ClipboardList, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'MANAGEMENT CORE' },
+      { name: 'New Repair', path: '/dashboard/repairs/new', icon: PlusCircle, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'MANAGEMENT CORE' },
+      { name: 'Technician Manager', path: '/dashboard/technician-manager', icon: UserCog, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], group: 'MANAGEMENT CORE' },
+      { name: 'Customer Hub', path: '/dashboard/customers', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'MANAGEMENT CORE' },
+      { name: 'SMS Center', path: '/dashboard/sms-center', icon: Smartphone, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'COMMUNICATION' },
+      { name: 'SMS Reports', path: '/dashboard/sms-reports', icon: MessageSquare, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'COMMUNICATION' },
+      { name: 'Courier Hub', path: '/dashboard/courier', icon: Truck, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'OPERATIONS' },
+      { name: 'Battery Warranty Hub', path: '/dashboard/battery-warranty', icon: BatteryCharging, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'WARRANTY & SUPPORT' },
+      { name: 'Services & Repair Prices', path: '/dashboard/repair-prices', icon: Tag, roles: ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'], group: 'OPERATIONS' },
+      { name: 'Slideshow CMS', path: '/dashboard/slides', icon: Layers, roles: ['SUPER_ADMIN', 'ADMIN'], group: 'OPERATIONS' },
+      { name: 'Inventory Hub', path: '/dashboard/inventory', icon: Package, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'INVENTORY_MANAGER'], group: 'OPERATIONS' },
+      { name: 'Attendance', path: '/dashboard/attendance', icon: UserCheck, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'], group: 'OPERATIONS' },
+      { name: 'Repair-Related Damage', path: '/dashboard/repair-damage', icon: FileWarning, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'WARRANTY & SUPPORT' },
+      { name: 'Staff Management', path: '/dashboard/staff', icon: Users, roles: ['SUPER_ADMIN'], group: 'ADMINISTRATION' },
+      { name: 'Security & Surveillance', path: '/dashboard/security-surveillance', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'ADMIN'], group: 'ADMINISTRATION' },
+      { name: 'Revenue Hub', path: '/dashboard/revenue', icon: BarChart3, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT'], group: 'OPERATIONS' },
+      { name: 'Super Admin', path: '/dashboard/super-admin', icon: ShieldAlert, roles: ['SUPER_ADMIN'], group: 'ADMINISTRATION' },
+      { name: 'Theme Controller', path: '/dashboard/theme-controller', icon: Palette, roles: ['SUPER_ADMIN'], group: 'ADMINISTRATION' },
+      { name: 'Settings', path: '/dashboard/settings', icon: Settings, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'INVENTORY_MANAGER', 'ACCOUNTANT', 'USER'], group: 'ACCOUNT' },
     ].filter(item => hasAnyRole(normalizedRole, item.roles));
   }, [normalizedRole, isTechnicianRole, isManagerRole, pendingTransferCount]);
+
+  const groupedNavSections = useMemo(() => {
+    const groupOrder = [
+      'MANAGEMENT CORE',
+      'COMMUNICATION',
+      'OPERATIONS',
+      'WARRANTY & SUPPORT',
+      'ADMINISTRATION',
+      'ACCOUNT',
+    ] as const;
+
+    return groupOrder
+      .map((group) => ({
+        group,
+        items: navItems.filter((item: any) => item.group === group),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [navItems]);
 
   return (
     <div className="flex h-dvh min-h-screen w-full max-w-full bg-[#f8f9fa] dark:bg-slate-950 overflow-x-clip overflow-y-hidden font-sans transition-colors">
       {/* Mobile Sidebar Overlay */}
       {isSidebarOpen && (
-        <div 
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden transition-all duration-300" 
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-xs md:hidden transition-opacity duration-200"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
 
       {/* Authoritative Desktop Collapsible Sidebar & Mobile Drawer */}
       <aside
+        id="dashboard-sidebar-nav"
         aria-label="Primary dashboard sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 transform transition-all duration-300 ease-in-out md:relative md:translate-x-0 shadow-2xl md:shadow-none flex flex-col shrink-0 select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]",
+          "fixed inset-y-0 left-0 z-50 bg-white dark:bg-[#000000] text-slate-800 dark:text-white border-r border-slate-200/85 dark:border-white/[0.08] transform transition-[width,transform] duration-200 ease-out motion-reduce:transition-none md:relative md:translate-x-0 shadow-2xl md:shadow-none flex flex-col shrink-0 select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:pr-0",
           isSidebarOpen ? "translate-x-0" : "-translate-x-full",
-          isCollapsed ? "w-72 md:w-20" : "w-72"
+          isCollapsed ? "w-[min(288px,85vw)] md:w-[72px]" : "w-[min(288px,85vw)] md:w-[248px] lg:w-[264px]"
         )}
       >
-        <div className="flex flex-col h-full min-h-0">
-          
+        <div className="flex flex-col h-full min-h-0 bg-white dark:bg-[#000000]">
+
           {/* Sidebar Header: Brand + Desktop Collapse Toggle + Mobile Close */}
           <div className={cn(
-            "flex items-center h-16 sm:h-20 border-b border-slate-100 dark:border-slate-800/80 shrink-0 transition-all",
-            isCollapsed ? "justify-center px-2 md:h-20" : "justify-between px-5 sm:px-6"
+            "flex items-center h-16 sm:h-[70px] border-b border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#000000] shrink-0 transition-[padding] duration-200 ease-out",
+            isCollapsed ? "px-4 md:px-0 md:justify-center" : "justify-between px-4"
           )}>
             {/* Expanded Desktop & Mobile view */}
-            <div className={cn("flex items-center justify-between w-full", isCollapsed && "md:hidden")}>
-              <NavLink 
-                to="/dashboard" 
-                className="flex items-center gap-2.5 min-w-0 group"
+            <div className={cn("flex items-center justify-between gap-2 w-full", isCollapsed && "md:hidden")}>
+              <NavLink
+                to={isTechnicianRole ? '/technician/overview' : '/dashboard'}
+                className="flex items-center gap-2.5 min-w-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60"
                 title="MTS Lab Dashboard"
                 onClick={() => setIsSidebarOpen(false)}
               >
@@ -455,13 +493,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 variant="icon"
                 size="md"
                 linkTo={null}
-                imgClassName="w-10 h-10 drop-shadow-md group-hover:scale-105 transition-all"
+                imgClassName="w-8 h-8 drop-shadow-sm group-hover:scale-105 transition-transform duration-150"
               />
                 <div className="min-w-0">
-                  <span className="font-black tracking-tight text-slate-900 dark:text-white block truncate text-base">
-                    MTS<span className="text-indigo-600 dark:text-indigo-400 font-bold ml-0.5">LAB</span>
+                  <span className="font-extrabold tracking-tight text-slate-900 dark:text-white block truncate text-[15px] leading-tight">
+                    MTS<span className="text-violet-600 dark:text-[#A78BFA] font-bold ml-1">LAB</span>
                   </span>
-                  <span className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider block -mt-0.5 truncate">
+                  <span className="text-[10px] font-semibold text-slate-500 dark:text-[#71717A] uppercase tracking-[0.12em] block mt-0.5 truncate">
                     Repair Systems
                   </span>
                 </div>
@@ -469,10 +507,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
               <div className="flex items-center gap-1 shrink-0">
                 {/* Desktop Collapse Toggle */}
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  className="hidden md:flex rounded-xl h-8 w-8 text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer transition-colors"
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hidden md:flex h-8 w-8 rounded-none bg-transparent hover:bg-transparent dark:hover:bg-transparent text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white shrink-0 cursor-pointer transition-colors"
                   onClick={toggleSidebarCollapse}
                   aria-label="Collapse sidebar navigation"
                   title="Collapse sidebar (Ctrl+[)"
@@ -481,10 +519,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </Button>
 
                 {/* Mobile Close Button */}
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  className="md:hidden rounded-lg h-9 w-9 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer" 
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="md:hidden h-11 w-11 min-h-[44px] min-w-[44px] rounded-none bg-transparent hover:bg-transparent dark:hover:bg-transparent text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white shrink-0 cursor-pointer transition-colors"
                   onClick={() => setIsSidebarOpen(false)}
                   aria-label="Close sidebar"
                 >
@@ -493,163 +531,242 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            {/* Collapsed Desktop View: Centered Brand Icon & Expand Toggle with Portaled Tooltips */}
+            {/* Collapsed Desktop View: Centered Brand Mark aligned with Header Divider */}
             {isCollapsed && (
-              <div className="hidden md:flex flex-col items-center justify-center gap-2 py-2 w-full">
+              <div className="hidden md:flex items-center justify-center w-full">
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <NavLink 
-                        to="/dashboard" 
-                        className="cursor-pointer group flex items-center justify-center p-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      <NavLink
+                        to={isTechnicianRole ? '/technician/overview' : '/dashboard'}
+                        className="cursor-pointer group flex items-center justify-center w-11 h-11 bg-transparent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60"
                         aria-label="MTS Lab Repair Systems"
                       >
                         <BrandLogo
                           variant="icon"
                           size="sm"
                           linkTo={null}
-                          imgClassName="w-8 h-8 drop-shadow-md group-hover:scale-105 transition-all"
+                          imgClassName="w-8 h-8 drop-shadow-sm group-hover:scale-105 transition-transform duration-150"
                         />
                       </NavLink>
                     }
                   />
-                  <TooltipContent side="right" sideOffset={14} className="font-bold text-xs py-1.5 px-3 z-50">
+                  <TooltipContent
+                    side="right"
+                    sideOffset={14}
+                    className="font-semibold text-xs py-1.5 px-3 z-50 shadow-xl border border-slate-200 dark:border-white/[0.12] bg-slate-900 text-white dark:bg-[#09090B] dark:text-white"
+                  >
                     MTS Lab Repair Systems
-                  </TooltipContent>
-                </Tooltip>
-
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="rounded-lg h-7 w-7 text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer transition-colors"
-                        onClick={toggleSidebarCollapse}
-                        aria-label="Expand sidebar navigation"
-                      >
-                        <PanelLeftOpen className="h-4 w-4" />
-                      </Button>
-                    }
-                  />
-                  <TooltipContent side="right" sideOffset={14} className="font-semibold text-xs py-1.5 px-3 z-50">
-                    Expand sidebar (Ctrl+[)
                   </TooltipContent>
                 </Tooltip>
               </div>
             )}
           </div>
 
-          {/* Sidebar Navigation */}
-          <nav className={cn(
-            "flex-1 py-3 overflow-y-auto min-h-0",
-            isCollapsed ? "px-2 space-y-1.5" : "px-3 space-y-1"
-          )}>
-            {!isCollapsed ? (
-              <div className="px-3 mb-2">
-                <p className="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Management Core</p>
-              </div>
-            ) : null}
-
-            {navItems.map((item: any) => {
-              const alertCount = resolveBadgeCountForNavItem(item.name, badgeCounts, normalizedRole);
-              const badgeTone = item.name === 'Transfers' ? 'amber' : 'crimson';
-              const active = isLinkActive(item);
-              const tooltipLabel = getFeatureTooltip(item);
-
-              // When collapsed on desktop: Display ONLY feature icons to save horizontal space with floating tooltips
-              if (isCollapsed) {
-                return (
-                  <div key={item.path} className="relative">
-                    {/* Collapsed desktop item: Centered Icon + Portaled Floating Tooltip */}
-                    <div className="hidden md:block">
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <NavLink
-                              to={item.path}
-                              className={cn(
-                                "relative flex items-center justify-center w-11 h-11 mx-auto rounded-xl transition-all cursor-pointer group",
-                                active 
-                                  ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-md shadow-slate-950/15 font-extrabold" 
-                                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800 hover:text-slate-950 dark:hover:text-white"
-                              )}
-                              aria-label={tooltipLabel}
-                            >
-                              <item.icon className="h-5 w-5 shrink-0 transition-transform group-hover:scale-110" />
-                              <NavCountBadge count={alertCount} variant="collapsed" tone={badgeTone} />
-                            </NavLink>
-                          }
-                        />
-                        <TooltipContent 
-                          side="right" 
-                          sideOffset={14}
-                          className="font-semibold text-xs py-1.5 px-3 z-50 shadow-xl border border-slate-700/50 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                        >
-                          <div className="flex items-center gap-2">
-                            <span>{tooltipLabel}</span>
-                            <NavCountBadge count={alertCount} variant="tooltip" tone={badgeTone} />
-                          </div>
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
-
-                    {/* Mobile drawer rendering (always full text and touch-friendly) */}
-                    <div className="md:hidden">
-                      <NavLink
-                        to={item.path}
-                        className={cn(
-                          "flex items-center justify-between px-3 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all group min-h-[40px]",
-                          active 
-                            ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-md shadow-slate-950/15 font-extrabold" 
-                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800 hover:text-slate-950 dark:hover:text-white"
-                        )}
-                        onClick={() => setIsSidebarOpen(false)}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <item.icon className="h-4 w-4 shrink-0" />
-                          <span className="truncate">{item.name}</span>
-                        </span>
-                        <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
-                      </NavLink>
-                    </div>
-                  </div>
-                );
-              }
-
-              // Normal expanded rendering
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  className={cn(
-                    "flex items-center justify-between px-3 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all group min-h-[40px]",
-                    active 
-                      ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-md shadow-slate-950/15 font-extrabold" 
-                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800 hover:text-slate-950 dark:hover:text-white"
-                  )}
-                  onClick={() => setIsSidebarOpen(false)}
+          {/* Collapsed Desktop Rail Expand Trigger */}
+          {isCollapsed && (
+            <div className="hidden md:flex items-center justify-center pt-2 pb-1.5 border-b border-slate-100 dark:border-white/[0.06] bg-white dark:bg-[#000000] shrink-0">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-9 w-11 rounded-none bg-transparent hover:bg-transparent dark:hover:bg-transparent text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white shrink-0 cursor-pointer transition-colors"
+                      onClick={toggleSidebarCollapse}
+                      aria-label="Expand sidebar navigation"
+                    >
+                      <PanelLeftOpen className="h-4 w-4 shrink-0" />
+                    </Button>
+                  }
+                />
+                <TooltipContent
+                  side="right"
+                  sideOffset={14}
+                  className="font-semibold text-xs py-1.5 px-3 z-50 shadow-xl border border-slate-200 dark:border-white/[0.12] bg-slate-900 text-white dark:bg-[#09090B] dark:text-white"
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <item.icon className="h-4 w-4 shrink-0 transition-transform group-hover:scale-105" />
-                    <span className="truncate">{item.name}</span>
-                  </span>
-                  <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
-                  {item.path.includes('new') && (
-                    <Plus className="h-4 w-4 opacity-40 shrink-0" />
-                  )}
-                </NavLink>
-              );
-            })}
+                  Expand sidebar (Ctrl+[)
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          )}
+
+          {/* Sidebar Navigation — Pure Black Surface with Active-Only Rounded Rectangular Highlight */}
+          <nav
+            ref={sidebarNavRef}
+            aria-label="Dashboard navigation sections"
+            className={cn(
+              "flex-1 min-h-0 mts-sidebar-scroll bg-white dark:bg-[#000000] py-3",
+              isCollapsed ? "px-2 space-y-2.5" : "px-2.5 space-y-4"
+            )}
+          >
+            {groupedNavSections.map((section, sectionIdx) => (
+              <div key={section.group} className="space-y-1">
+                {/* Group Heading in Expanded & Mobile Modes */}
+                <div className={cn("px-3 pb-1", isCollapsed && "md:hidden")}>
+                  <p className="text-[10px] font-semibold text-slate-400 dark:text-[#71717A] uppercase tracking-[0.08em]">
+                    {section.group}
+                  </p>
+                </div>
+
+                {/* Subtle Centered Group Divider in Collapsed Desktop Mode */}
+                {isCollapsed && sectionIdx > 0 && (
+                  <div
+                    aria-hidden="true"
+                    className="hidden md:block h-px w-6 mx-auto my-2 bg-slate-200/80 dark:bg-white/[0.08]"
+                  />
+                )}
+
+                {section.items.map((item: any) => {
+                  const alertCount = resolveBadgeCountForNavItem(item.name, badgeCounts, normalizedRole);
+                  const badgeTone = item.name === 'Transfers' ? 'amber' : 'crimson';
+                  const active = isLinkActive(item);
+                  const tooltipLabel = getFeatureTooltip(item);
+
+                  // When collapsed on desktop: Display centered feature icons with portaled right tooltips
+                  if (isCollapsed) {
+                    return (
+                      <div key={item.path} className="relative">
+                        {/* Collapsed desktop item */}
+                        <div className="hidden md:block">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <NavLink
+                                  to={item.path}
+                                  aria-current={active ? 'page' : undefined}
+                                  className={cn(
+                                    "relative flex items-center justify-center w-11 h-10 mx-auto transition-colors duration-150 ease-out cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60",
+                                    active
+                                      ? "rounded-[10px] border bg-violet-50/95 text-violet-700 border-violet-200/75 dark:bg-[#16161D] dark:text-white dark:border-[rgba(139,92,246,0.35)] font-semibold"
+                                      : "bg-transparent text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white"
+                                  )}
+                                  aria-label={tooltipLabel}
+                                >
+                                  {active && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-violet-600 dark:bg-[#8B5CF6]"
+                                    />
+                                  )}
+                                  <item.icon
+                                    strokeWidth={1.75}
+                                    className={cn(
+                                      "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
+                                      active
+                                        ? "text-violet-600 dark:text-[#A78BFA]"
+                                        : "text-slate-400 dark:text-[#A1A1AA] group-hover:text-slate-800 dark:group-hover:text-white"
+                                    )}
+                                  />
+                                  <NavCountBadge count={alertCount} variant="collapsed" tone={badgeTone} />
+                                </NavLink>
+                              }
+                            />
+                            <TooltipContent
+                              side="right"
+                              sideOffset={14}
+                              className="font-semibold text-xs py-1.5 px-3 z-50 shadow-xl border border-slate-200 dark:border-white/[0.12] bg-slate-900 text-white dark:bg-[#09090B] dark:text-white"
+                            >
+                              <div className="flex items-center gap-2">
+                                <span>{tooltipLabel}</span>
+                                <NavCountBadge count={alertCount} variant="tooltip" tone={badgeTone} />
+                              </div>
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+
+                        {/* Mobile drawer rendering (active-only 10px rounded rectangle with 44px touch target) */}
+                        <div className="md:hidden">
+                          <NavLink
+                            to={item.path}
+                            aria-current={active ? 'page' : undefined}
+                            className={cn(
+                              "relative flex items-center justify-between gap-2.5 px-3 py-2 text-[13px] transition-colors duration-150 ease-out group min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60",
+                              active
+                                ? "rounded-[10px] border bg-violet-50/95 text-violet-950 font-semibold border-violet-200/75 dark:bg-[#16161D] dark:text-white dark:border-[rgba(139,92,246,0.35)]"
+                                : "bg-transparent text-slate-600 font-medium hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white"
+                            )}
+                            onClick={() => setIsSidebarOpen(false)}
+                          >
+                            {active && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-violet-600 dark:bg-[#8B5CF6]"
+                              />
+                            )}
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <item.icon
+                                strokeWidth={1.75}
+                                className={cn(
+                                  "h-[18px] w-[18px] shrink-0 transition-colors",
+                                  active
+                                    ? "text-violet-600 dark:text-[#A78BFA]"
+                                    : "text-slate-400 dark:text-[#A1A1AA] group-hover:text-slate-800 dark:group-hover:text-white"
+                                )}
+                              />
+                              <span className="truncate">{item.name}</span>
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
+                              {item.path.includes('new') && (
+                                <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-violet-600 dark:text-[#A78BFA] opacity-95" : "opacity-55 group-hover:opacity-95")} />
+                              )}
+                            </div>
+                          </NavLink>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  // Normal expanded rendering (Desktop Expanded + Mobile Drawer)
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        "relative flex items-center justify-between gap-2.5 px-3 py-2 text-[13px] transition-colors duration-150 ease-out group min-h-[44px] md:min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60",
+                        active
+                          ? "rounded-[10px] border bg-violet-50/95 text-violet-950 font-semibold border-violet-200/75 dark:bg-[#16161D] dark:text-white dark:border-[rgba(139,92,246,0.35)]"
+                          : "bg-transparent text-slate-600 font-medium hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white"
+                      )}
+                      onClick={() => setIsSidebarOpen(false)}
+                    >
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-violet-600 dark:bg-[#8B5CF6]"
+                        />
+                      )}
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <item.icon
+                          strokeWidth={1.75}
+                          className={cn(
+                            "h-[18px] w-[18px] shrink-0 transition-colors",
+                            active
+                              ? "text-violet-600 dark:text-[#A78BFA]"
+                              : "text-slate-400 dark:text-[#A1A1AA] group-hover:text-slate-800 dark:group-hover:text-white"
+                          )}
+                        />
+                        <span className="truncate">{item.name}</span>
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
+                        {item.path.includes('new') && (
+                          <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-violet-600 dark:text-[#A78BFA] opacity-95" : "opacity-55 group-hover:opacity-95")} />
+                        )}
+                      </div>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
-          {/* Sidebar User Profile Bottom Box */}
-          <div className={cn(
-            "shrink-0 border-t border-slate-100 dark:border-slate-800",
-            isCollapsed ? "p-2" : "p-3 sm:p-4"
-          )}>
+          {/* Anchored Bottom Profile & Logout Area */}
+          <div className="shrink-0 border-t border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#000000]">
             {isCollapsed ? (
-              <div className="hidden md:flex flex-col items-center gap-2 py-1">
+              <div className="hidden md:flex flex-col items-center gap-1.5 py-2.5 px-2">
                 {/* User Avatar with Tooltip */}
                 <Tooltip>
                   <TooltipTrigger
@@ -657,23 +774,27 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         onClick={() => navigate('/dashboard/settings')}
-                        className="focus:outline-none cursor-pointer group"
+                        className="bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60 cursor-pointer group"
                         aria-label={`Account Settings: ${user?.name || 'Staff'}`}
                       >
-                        <Avatar className="h-10 w-10 border border-slate-200 dark:border-slate-700 shadow-xs font-bold overflow-hidden rounded-xl transition-transform group-hover:scale-105">
+                        <Avatar className="h-9 w-9 border border-slate-200 dark:border-white/15 font-semibold overflow-hidden rounded-[10px] transition-transform duration-150 group-hover:scale-105">
                           {user?.profileImage ? (
                             <AvatarImage src={user.profileImage} className="object-cover" />
                           ) : null}
-                          <AvatarFallback className="bg-slate-950 dark:bg-white text-white dark:text-slate-950 text-xs font-black">
+                          <AvatarFallback className="bg-violet-600/90 text-white text-xs font-semibold">
                             {user?.name ? user.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase() : 'U'}
                           </AvatarFallback>
                         </Avatar>
                       </button>
                     }
                   />
-                  <TooltipContent side="right" sideOffset={14} className="font-medium text-xs py-1.5 px-3 z-50">
-                    <div className="font-bold text-slate-900 dark:text-white">{user?.name || 'Staff'}</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">{roleInfo.label} • Settings</div>
+                  <TooltipContent
+                    side="right"
+                    sideOffset={14}
+                    className="font-medium text-xs py-1.5 px-3 z-50 shadow-xl border border-slate-200 dark:border-white/[0.12] bg-slate-900 text-white dark:bg-[#09090B] dark:text-white"
+                  >
+                    <div className="font-semibold text-white">{user?.name || 'Staff'}</div>
+                    <div className="text-[10px] text-slate-300 dark:text-[#A1A1AA]">{roleInfo.label} • Settings</div>
                   </TooltipContent>
                 </Tooltip>
 
@@ -681,52 +802,64 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Button 
-                        variant="ghost" 
+                      <Button
+                        variant="ghost"
                         size="icon"
-                        className="h-9 w-9 rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 cursor-pointer"
+                        className="h-10 w-11 rounded-none bg-transparent hover:bg-transparent dark:hover:bg-transparent text-slate-500 dark:text-[#A1A1AA] hover:text-rose-600 dark:hover:text-rose-400 shrink-0 cursor-pointer transition-colors"
                         onClick={handleLogout}
                         aria-label="Log Out"
                       >
-                        <LogOut className="h-4 w-4 shrink-0" />
+                        <LogOut className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
                       </Button>
                     }
                   />
-                  <TooltipContent side="right" sideOffset={14} className="font-semibold text-xs py-1 px-2.5 z-50">
+                  <TooltipContent
+                    side="right"
+                    sideOffset={14}
+                    className="font-semibold text-xs py-1 px-2.5 z-50 shadow-xl border border-slate-200 dark:border-white/[0.12] bg-slate-900 text-white dark:bg-[#09090B] dark:text-white"
+                  >
                     Log Out
                   </TooltipContent>
                 </Tooltip>
               </div>
             ) : null}
 
-            {/* Expanded User Profile Details (and for Mobile) */}
-            <div className={cn(
-              "bg-slate-50/80 dark:bg-slate-800/60 rounded-xl p-3 border border-slate-200/60 dark:border-slate-700/60 shadow-2xs",
-              isCollapsed && "md:hidden"
-            )}>
-              <div className="flex items-center gap-2.5 mb-2.5 min-w-0">
-                <Avatar className="h-9 w-9 border border-white dark:border-slate-700 shadow-xs font-bold overflow-hidden rounded-lg shrink-0">
+            {/* Compact Profile & Logout Area (Expanded Desktop & Mobile Drawer) */}
+            <div className={cn("p-2.5 space-y-1", isCollapsed && "md:hidden")}>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSidebarOpen(false);
+                  navigate('/dashboard/settings');
+                }}
+                aria-label={`Account Settings: ${user?.name || 'Staff'}`}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[44px] bg-transparent hover:bg-transparent transition-colors text-left cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60"
+              >
+                <Avatar className="h-8 w-8 border border-slate-200/80 dark:border-white/15 font-semibold overflow-hidden rounded-[10px] shrink-0">
                   {user?.profileImage ? (
                     <AvatarImage src={user.profileImage} className="object-cover" />
                   ) : null}
-                  <AvatarFallback className="bg-slate-950 dark:bg-white text-white dark:text-slate-950 text-[11px] font-black">
+                  <AvatarFallback className="bg-violet-600/90 text-white text-[11px] font-semibold">
                     {user?.name ? user.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase() : 'U'}
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate tracking-tight">{user?.name || 'Staff User'}</p>
-                  <Badge variant="outline" className={cn("text-[9px] font-bold px-1.5 py-0 rounded-md truncate max-w-full inline-flex items-center gap-1", roleInfo.badgeClass)}>
-                    <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", roleInfo.dotClass)} />
-                    <span className="truncate">{roleInfo.label}</span>
-                  </Badge>
+                  <p className="text-[13px] font-semibold text-slate-900 dark:text-white truncate leading-tight">
+                    {user?.name || 'Staff User'}
+                  </p>
+                  <p className="text-[10px] font-medium text-slate-500 dark:text-[#A1A1AA] truncate mt-0.5 uppercase tracking-[0.06em]">
+                    {roleInfo.label}
+                  </p>
                 </div>
-              </div>
-              <Button 
-                variant="ghost" 
-                className="w-full justify-start h-9 min-h-[36px] rounded-lg text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs gap-2 px-2.5 cursor-pointer"
+                <ChevronRight className="h-3.5 w-3.5 text-slate-400 dark:text-[#71717A] group-hover:text-slate-800 dark:group-hover:text-white shrink-0 transition-colors" />
+              </button>
+
+              <Button
+                variant="ghost"
+                className="w-full justify-start h-10 min-h-[44px] md:min-h-[38px] rounded-none bg-transparent hover:bg-transparent dark:hover:bg-transparent text-slate-500 dark:text-[#A1A1AA] hover:text-rose-600 dark:hover:text-rose-400 font-medium text-[13px] gap-2.5 px-2.5 cursor-pointer transition-colors"
                 onClick={handleLogout}
               >
-                <LogOut className="h-3.5 w-3.5 shrink-0" />
+                <LogOut className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
                 <span>Log Out</span>
               </Button>
             </div>
@@ -743,12 +876,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           
           {/* Left: Mobile Drawer Trigger + Dynamic Active Module Title & Optional Breadcrumb */}
           <div className="flex items-center min-w-0 gap-2 sm:gap-3 flex-1">
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="md:hidden rounded-xl h-9 w-9 bg-slate-50/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer shadow-2xs" 
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden rounded-xl h-11 w-11 min-h-[44px] min-w-[44px] bg-slate-50/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer shadow-2xs"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Open navigation menu"
+              aria-expanded={isSidebarOpen}
+              aria-controls="dashboard-sidebar-nav"
             >
               <Menu className="h-5 w-5" />
             </Button>
