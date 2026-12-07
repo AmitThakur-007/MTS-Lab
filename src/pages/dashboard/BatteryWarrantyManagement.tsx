@@ -88,7 +88,7 @@ import {
 import { cn } from '@/lib/utils';
 import { motion } from 'motion/react';
 import { Pagination } from '@/components/common/Pagination';
-import { BATTERY_WARRANTIES_PER_PAGE } from '@/lib/pagination';
+import { BATTERY_WARRANTIES_PER_PAGE, clampPage } from '@/lib/pagination';
 import { formatDeviceName } from '@/lib/device';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
@@ -126,6 +126,7 @@ export default function BatteryWarrantyManagement() {
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Pagination & Search/Filters
   const [currentPage, setCurrentPage] = useState(1);
@@ -191,6 +192,7 @@ export default function BatteryWarrantyManagement() {
     const requestedPage = Math.max(1, pageOverride ?? currentPage);
     const activeSearch = (searchOverride !== undefined ? searchOverride : appliedSearch).trim();
 
+    setFetchError(null);
     if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -279,7 +281,9 @@ export default function BatteryWarrantyManagement() {
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
       console.error('Error fetching battery warranties:', err);
-      toast.error(err.message || 'Failed to load battery warranties');
+      const message = err?.message || 'Failed to load battery warranties. Please try again.';
+      setFetchError(message);
+      toast.error(message);
     } finally {
       if (seq === fetchSeqRef.current) {
         if (!silent) setLoading(false);
@@ -344,8 +348,8 @@ export default function BatteryWarrantyManagement() {
   };
 
   const handlePageChange = (nextPage: number) => {
-    const totalPages = Math.max(1, Math.ceil(totalRecords / BATTERY_WARRANTIES_PER_PAGE));
-    const bounded = Math.min(Math.max(1, nextPage), totalPages);
+    if (loading || refreshing) return;
+    const bounded = clampPage(nextPage, totalRecords, BATTERY_WARRANTIES_PER_PAGE);
     if (bounded === currentPage) return;
     setSelectedWarrantyIds([]);
     setCurrentPage(bounded);
@@ -1468,11 +1472,36 @@ export default function BatteryWarrantyManagement() {
               Official warranty logs with automatic expiration tracking and claim histories
             </CardDescription>
           </div>
+          {loading && warranties.length > 0 && (
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300 shrink-0" role="status" aria-live="polite">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Loading page...</span>
+            </div>
+          )}
         </CardHeader>
 
         <CardContent className="p-0">
-          {loading ? (
+          {loading && warranties.length === 0 ? (
             <BatteryWarrantyRecordsSkeleton isSuperAdmin={isSuperAdmin} />
+          ) : fetchError && warranties.length === 0 ? (
+            <div className="p-10 sm:p-14 flex flex-col items-center justify-center text-center gap-3" role="alert">
+              <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/80 flex items-center justify-center text-rose-600 dark:text-rose-400">
+                <AlertTriangle className="w-7 h-7" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Unable to Load Battery Warranties</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md">
+                {fetchError}
+              </p>
+              <Button
+                type="button"
+                onClick={() => fetchWarranties(false, currentPage)}
+                size="sm"
+                className="mt-1 rounded-xl bg-slate-900 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 text-xs font-bold gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Retry
+              </Button>
+            </div>
           ) : warranties.length === 0 ? (
             <div className="p-12 sm:p-16 flex flex-col items-center justify-center text-center gap-3">
               <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500">
@@ -1494,7 +1523,28 @@ export default function BatteryWarrantyManagement() {
               </Button>
             </div>
           ) : (
-            <>
+            <div aria-busy={loading} className={cn("transition-opacity duration-150", loading && "opacity-60 pointer-events-none")}>
+              {fetchError && (
+                <div
+                  role="alert"
+                  className="mx-3 sm:mx-4 mt-3 sm:mt-4 p-3 rounded-xl border border-rose-200 dark:border-rose-800/80 bg-rose-50 dark:bg-rose-950/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                >
+                  <div className="flex items-center gap-2 text-rose-800 dark:text-rose-200 font-semibold">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <span>{fetchError}</span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => fetchWarranties(false, currentPage)}
+                    className="h-8 px-3 rounded-lg border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 font-bold text-xs gap-1.5 self-start sm:self-auto cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Retry
+                  </Button>
+                </div>
+              )}
               {/* Mobile & Portrait Tablet Card Layout (< lg): 1 col phone, 2 col tablet */}
               <div className="lg:hidden p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50/50 dark:bg-slate-950/30">
                 {isSuperAdmin && (
@@ -2025,20 +2075,21 @@ export default function BatteryWarrantyManagement() {
                   </tbody>
                 </table>
               </div>
-            </>
+            </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Responsive 20-record Pagination Control */}
-      {!loading && totalRecords > 0 && (
+      {/* Responsive 35-record Pagination Control */}
+      {totalRecords > 0 && (
         <Pagination
           currentPage={currentPage}
           totalItems={totalRecords}
           pageSize={BATTERY_WARRANTIES_PER_PAGE}
           onPageChange={handlePageChange}
-          itemLabel="record"
-          itemsLabel="records"
+          disabled={loading || refreshing}
+          itemLabel="warranty"
+          itemsLabel="warranties"
           hideNavigationOnSinglePage
           className="mt-4"
         />

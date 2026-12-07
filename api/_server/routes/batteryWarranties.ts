@@ -17,6 +17,7 @@ import {
   normalizeDeviceBrandOrDefault,
 } from '../../../src/lib/deviceBrands';
 import { formatDeviceName } from '../../../src/lib/device';
+import { BATTERY_WARRANTIES_PER_PAGE } from '../../../src/lib/pagination';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -173,11 +174,12 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
     const { todayStr, yesterdayStr } = getAuthoritativeNepalDates();
     const activeDateFilter = String(dateFilter || datePreset || 'ALL').toUpperCase();
 
-    // 1. Fetch all warranty records
+    // 1. Fetch all warranty records with deterministic secondary sort key
     const { data: rawWarranties, error } = await supabaseAdmin
       .from('BatteryWarranty')
       .select('*')
-      .order('createdAt', { ascending: false });
+      .order('createdAt', { ascending: false })
+      .order('id', { ascending: false });
 
     if (error) {
       console.error('[BATTERY WARRANTIES ERROR]', error);
@@ -351,15 +353,29 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       });
     }
 
+    // Enforce deterministic sort order across pages (primary: createdAt DESC, tie-breaker: id DESC)
+    filtered.sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (timeB !== timeA) return timeB - timeA;
+      const idA = String(a.id || '');
+      const idB = String(b.id || '');
+      if (idA === idB) return 0;
+      return idB > idA ? 1 : -1;
+    });
+
     const hasPaginationParams = page !== undefined || limit !== undefined;
 
     if (hasPaginationParams) {
       const requestedPage = Number.parseInt(String(page ?? '1'), 10);
-      const requestedLimit = Number.parseInt(String(limit ?? '20'), 10);
+      const requestedLimit = Number.parseInt(
+        String(limit ?? BATTERY_WARRANTIES_PER_PAGE),
+        10
+      );
       const safeLimit =
         Number.isFinite(requestedLimit) && requestedLimit > 0
           ? Math.min(requestedLimit, 100)
-          : 20;
+          : BATTERY_WARRANTIES_PER_PAGE;
       const totalFiltered = filtered.length;
       const totalPages = Math.max(1, Math.ceil(totalFiltered / safeLimit));
       const safePage =

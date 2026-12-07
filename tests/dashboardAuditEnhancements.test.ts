@@ -120,7 +120,7 @@ test('System-Wide Dashboard Responsive Layout, Icon, Dark Mode & Pagination Audi
 
     // Preserved legacy custom limits
     assert.match(readSrc('src/pages/dashboard/CourierManagement.tsx'), /COURIERS_PER_PAGE/, 'CourierManagement preserves COURIERS_PER_PAGE (30)');
-    assert.match(readSrc('src/pages/dashboard/BatteryWarrantyManagement.tsx'), /BATTERY_WARRANTIES_PER_PAGE/, 'BatteryWarrantyManagement preserves BATTERY_WARRANTIES_PER_PAGE (20)');
+    assert.match(readSrc('src/pages/dashboard/BatteryWarrantyManagement.tsx'), /BATTERY_WARRANTIES_PER_PAGE/, 'BatteryWarrantyManagement enforces BATTERY_WARRANTIES_PER_PAGE (35)');
     assert.match(readSrc('src/pages/dashboard/SmsReports.tsx'), /SMS_REPORT_PAGE_SIZE\s*=\s*20/, 'SmsReports preserves 20-record page size');
     assert.match(readSrc('src/components/revenue/RepairProfitabilityTable.tsx'), /limit:\s*15[\s\S]*pageSize=\{15\}/, 'RepairProfitabilityTable preserves 15-record page size');
   });

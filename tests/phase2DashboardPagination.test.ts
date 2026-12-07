@@ -51,7 +51,7 @@ test('Phase 2 System-Wide Dashboard Pagination & Optimization Suite', async (t) 
     assert.ok(DEFAULT_DASHBOARD_PAGE_SIZE >= 35, 'Default page size for newly paginated modules must be >= 35');
     assert.strictEqual(REPAIRS_PER_PAGE, 40, 'Repairs default must stay 40');
     assert.strictEqual(COURIERS_PER_PAGE, 30, 'Couriers default must stay 30');
-    assert.strictEqual(BATTERY_WARRANTIES_PER_PAGE, 20, 'Battery Warranty default must stay 20');
+    assert.strictEqual(BATTERY_WARRANTIES_PER_PAGE, 35, 'Battery Warranty default must be 35');
   });
 
   await t.test('2. clampPage and paginateArray handle invalid page numbers, deletions, and exact 35-record boundaries without duplicates or omissions', () => {
