@@ -93,9 +93,12 @@ export default function TechnicianManager() {
       }
     });
 
+    const timer = window.setTimeout(measure, 320);
+
     observer.observe(el);
     window.addEventListener('resize', measure);
     return () => {
+      window.clearTimeout(timer);
       observer.disconnect();
       window.removeEventListener('resize', measure);
     };
@@ -131,13 +134,15 @@ export default function TechnicianManager() {
   const [selectedRepairForPriority, setSelectedRepairForPriority] = useState<RepairItem | null>(null);
 
   const fetchSeqRef = useRef(0);
+  const hasLoadedRef = useRef(false);
 
   // Fetch Data Function
   const fetchData = useCallback(async (silent = false) => {
     if (!isAuthorized) return;
     const reqSeq = ++fetchSeqRef.current;
+    const isInitialLoad = !hasLoadedRef.current && !silent;
     try {
-      if (!silent) {
+      if (isInitialLoad) {
         setLoading(true);
       } else {
         setRefreshing(true);
@@ -164,6 +169,7 @@ export default function TechnicianManager() {
       if (overviewRes) {
         setSummary(overviewRes.summary || null);
         setTechnicians(overviewRes.technicians || []);
+        hasLoadedRef.current = true;
       }
 
       setTransfers(transfersRes?.transfers || []);
@@ -174,6 +180,7 @@ export default function TechnicianManager() {
       setError(err?.message || 'Failed to load technician management data.');
     } finally {
       if (reqSeq === fetchSeqRef.current) {
+        hasLoadedRef.current = true;
         setLoading(false);
         setRefreshing(false);
       }
@@ -427,12 +434,12 @@ export default function TechnicianManager() {
 
       {/* Error Alert if any */}
       {error && (
-        <div className="p-4 rounded-xl border border-destructive/30 bg-destructive/10 text-destructive text-sm flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span className="truncate">{error}</span>
+        <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" />
+            <span className="break-words">{error}</span>
           </div>
-          <Button variant="outline" size="sm" onClick={() => fetchData(false)} className="shrink-0">
+          <Button variant="outline" size="sm" onClick={() => fetchData(false)} className="shrink-0 cursor-pointer">
             Retry
           </Button>
         </div>
@@ -535,6 +542,7 @@ export default function TechnicianManager() {
             summary={summary}
             technicians={technicians}
             loading={loading}
+            refreshing={refreshing}
             onSelectTechnicianQueue={() => setActiveTab('workload')}
             onOpenAssignModal={handleOpenAssignModal}
             onOpenPriorityModal={handleOpenPriorityModal}

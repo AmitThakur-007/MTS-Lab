@@ -4611,3 +4611,237 @@ export function StaffManagementTableSkeleton({
     </div>
   );
 }
+
+/**
+ * Technician Manager — Technician Overview & Staff Workload Directory Skeleton
+ * Mirrors the exact 10 KPI stat cards, filter bar, responsive card layout (< desktop / narrow sidebar),
+ * 10-column table-fixed desktop directory, and anchored pagination footer.
+ */
+export function TechnicianDirectorySkeleton({
+  rows = 6,
+  isCollapsed = false,
+  hasDesktopTableRoom = true,
+  includeKpiCards = true,
+  includeToolbar = true,
+  className,
+}: {
+  rows?: number;
+  isCollapsed?: boolean;
+  hasDesktopTableRoom?: boolean;
+  includeKpiCards?: boolean;
+  includeToolbar?: boolean;
+  className?: string;
+}) {
+  const mobileCardVisibility = hasDesktopTableRoom
+    ? 'block lg:hidden p-3.5 sm:p-4'
+    : 'block p-3.5 sm:p-4';
+
+  const desktopTableVisibility = hasDesktopTableRoom
+    ? 'hidden lg:block w-full min-w-0'
+    : 'hidden';
+
+  const nameWidths = ['w-28', 'w-32', 'w-24', 'w-36'];
+  const emailWidths = ['w-36', 'w-40', 'w-32', 'w-44'];
+
+  return (
+    <div
+      role="status"
+      aria-label="Loading technician workload directory"
+      data-testid="technician-directory-skeleton"
+      data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
+      data-desktop-table={hasDesktopTableRoom ? 'true' : 'false'}
+      className={cn('space-y-6 w-full min-w-0', className)}
+    >
+      <span className="sr-only">Loading technician workload directory...</span>
+
+      {/* 1. Ten Summary Metric Cards Skeleton (2 cols mobile, 3 cols tablet, 5 cols desktop) */}
+      {includeKpiCards && (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 lg:gap-4 min-w-0">
+          {Array.from({ length: 10 }).map((_, idx) => (
+            <Card
+              key={idx}
+              className={cn(
+                'mts-surface-card h-full rounded-2xl shadow-xs min-w-0',
+                idx === 9
+                  ? 'border-rose-200/80 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/20'
+                  : 'border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95'
+              )}
+            >
+              <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between space-y-2">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <Skeleton className="h-3 w-20 max-w-full" />
+                  <Skeleton className="w-8 h-8 rounded-xl shrink-0" />
+                </div>
+                <div className="flex items-baseline gap-1.5 pt-1">
+                  <Skeleton className="h-7 sm:h-8 w-12" />
+                  <Skeleton className="h-3 w-10" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* 2. Search & Workload Filter Chips Toolbar Skeleton */}
+      {includeToolbar && (
+        <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs min-w-0">
+          <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 min-w-0">
+            <Skeleton className="h-10 flex-1 xl:max-w-sm rounded-xl" />
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <Skeleton className="h-9 w-28 rounded-xl" />
+              <Skeleton className="h-9 w-28 rounded-xl" />
+              <Skeleton className="h-9 w-24 rounded-xl" />
+              <Skeleton className="h-9 w-24 rounded-xl" />
+              <Skeleton className="h-9 w-28 rounded-xl" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Directory Card Shell */}
+      <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0">
+        {/* Directory Header Skeleton */}
+        <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Skeleton className="w-4 h-4 rounded shrink-0" />
+              <Skeleton className="h-4 sm:h-5 w-56 max-w-full" />
+              <Skeleton className="h-3.5 w-24" />
+            </div>
+            <Skeleton className="h-3 w-80 max-w-full" />
+          </div>
+          <Skeleton className="h-8 w-20 rounded-xl shrink-0" />
+        </div>
+
+        {/* Mobile & Tablet Card Skeletons (< desktop or narrow expanded-sidebar container) */}
+        <div className={mobileCardVisibility}>
+          <div className="grid grid-cols-1 @[640px]:grid-cols-2 gap-3">
+            {Array.from({ length: Math.min(rows, 4) }).map((_, idx) => (
+              <div
+                key={idx}
+                className="mts-surface-secondary rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 sm:p-4 space-y-3 min-w-0"
+              >
+                {/* Top: Avatar, Identity, Role & Workload Status */}
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <Skeleton className={cn('h-4 max-w-full', nameWidths[idx % nameWidths.length])} />
+                      <Skeleton className={cn('h-3 max-w-full', emailWidths[idx % emailWidths.length])} />
+                      <Skeleton className="h-4 w-24 rounded-md" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-5 w-20 rounded-lg shrink-0" />
+                </div>
+
+                {/* Middle: Active Jobs Capacity Bar */}
+                <div className="space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-3 w-20" />
+                    <Skeleton className="h-3.5 w-16" />
+                  </div>
+                  <Skeleton className="h-2 w-full rounded-full" />
+                </div>
+
+                {/* Bottom: 3x2 Stat Grid */}
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                  {Array.from({ length: 6 }).map((__, statIdx) => (
+                    <div
+                      key={statIdx}
+                      className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 flex flex-col items-center gap-1.5 min-w-0"
+                    >
+                      <Skeleton className="h-2.5 w-14 max-w-full" />
+                      <Skeleton className="h-4 w-6" />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Action Button */}
+                <div className="pt-1">
+                  <Skeleton className="w-full h-10.5 rounded-xl" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Desktop 10-Column Fixed Table Skeleton */}
+        <div className={desktopTableVisibility}>
+          <table className="w-full min-w-0 lg:min-w-0 table-fixed text-left border-collapse text-xs">
+            <colgroup>
+              <col className="w-[19.5%]" />
+              <col className="w-[11%]" />
+              <col className="w-[12.5%]" />
+              <col className="w-[8%]" />
+              <col className="w-[7.5%]" />
+              <col className="w-[7.5%]" />
+              <col className="w-[8%]" />
+              <col className="w-[8.5%]" />
+              <col className="w-[7.5%]" />
+              <col className="w-[10%]" />
+            </colgroup>
+            <thead>
+              <tr className="mts-table-header-row bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800">
+                <th className="py-3 pl-3 pr-2"><Skeleton className="h-3 w-20 max-w-full" /></th>
+                <th className="py-3 px-1.5"><Skeleton className="h-3 w-12 max-w-full" /></th>
+                <th className="py-3 px-1.5"><Skeleton className="h-3 w-20 mx-auto max-w-full" /></th>
+                <th className="py-3 px-1"><Skeleton className="h-3 w-12 mx-auto max-w-full" /></th>
+                <th className="py-3 px-1"><Skeleton className="h-3 w-12 mx-auto max-w-full" /></th>
+                <th className="py-3 px-1"><Skeleton className="h-3 w-12 mx-auto max-w-full" /></th>
+                <th className="py-3 px-1"><Skeleton className="h-3 w-12 mx-auto max-w-full" /></th>
+                <th className="py-3 px-1"><Skeleton className="h-3 w-14 mx-auto max-w-full" /></th>
+                <th className="py-3 px-1"><Skeleton className="h-3 w-12 mx-auto max-w-full" /></th>
+                <th className="py-3 pl-1.5 pr-3 text-right"><Skeleton className="h-3 w-12 ml-auto max-w-full" /></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {Array.from({ length: rows }).map((_, rowIdx) => (
+                <tr key={rowIdx}>
+                  <td className="py-3 pl-3 pr-2 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Skeleton className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl shrink-0" />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <Skeleton className={cn('h-3.5 max-w-full', nameWidths[rowIdx % nameWidths.length])} />
+                        <Skeleton className={cn('h-2.5 max-w-full', emailWidths[rowIdx % emailWidths.length])} />
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-3 px-1.5 min-w-0">
+                    <Skeleton className="h-5 w-20 max-w-full rounded-lg" />
+                  </td>
+                  <td className="py-3 px-1.5 min-w-0">
+                    <Skeleton className="h-5 w-20 max-w-full rounded-lg mx-auto" />
+                  </td>
+                  <td className="py-3 px-1">
+                    <div className="flex flex-col items-center gap-1">
+                      <Skeleton className="h-4 w-6" />
+                      <Skeleton className="h-1.5 w-12 max-w-full rounded-full" />
+                    </div>
+                  </td>
+                  <td className="py-3 px-1"><Skeleton className="h-4 w-6 mx-auto" /></td>
+                  <td className="py-3 px-1"><Skeleton className="h-5 w-7 rounded-md mx-auto" /></td>
+                  <td className="py-3 px-1"><Skeleton className="h-4 w-6 mx-auto" /></td>
+                  <td className="py-3 px-1"><Skeleton className="h-4 w-6 mx-auto" /></td>
+                  <td className="py-3 px-1"><Skeleton className="h-5 w-8 rounded-md mx-auto" /></td>
+                  <td className="py-3 pl-1.5 pr-3 text-right">
+                    <Skeleton className="h-8 w-16 rounded-xl ml-auto max-w-full" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Directory Anchored Pagination Footer Skeleton */}
+        <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/95 px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+          <Skeleton className="h-3.5 w-44 max-w-full" />
+          <div className="flex items-center gap-2 shrink-0">
+            <Skeleton className="h-8 w-20 rounded-xl" />
+            <Skeleton className="h-8 w-28 rounded-xl" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+

@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Eye,
   Activity,
+  RefreshCw,
   X
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -36,6 +37,7 @@ import { TechnicianSummary, TechnicianPerformance } from './types';
 import { getWorkloadMeta, WORKLOAD_FILTER_CHIPS } from './workloadUtils';
 import { STATUS_STYLES, getPriorityMeta } from '@/pages/technician/types';
 import { Pagination } from '@/components/common/Pagination';
+import { TechnicianDirectorySkeleton } from '@/components/common/SkeletonLoaders';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName } from '@/lib/device';
@@ -44,6 +46,7 @@ interface TechnicianOverviewTabProps {
   summary: TechnicianSummary | null;
   technicians: TechnicianPerformance[];
   loading: boolean;
+  refreshing?: boolean;
   onSelectTechnicianQueue?: (technicianId: string) => void;
   onOpenAssignModal?: (repair: any) => void;
   onOpenPriorityModal?: (repair: any) => void;
@@ -58,12 +61,22 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
   summary,
   technicians,
   loading,
+  refreshing = false,
   onOpenAssignModal,
   onOpenPriorityModal,
   onNavigateToTransfers,
   onRefresh,
+  containerWidth = 1200,
 }) => {
   const { isCollapsed } = useDashboardSidebar();
+  const hasDesktopTableRoom = containerWidth >= 880;
+  const isCompactDesktop = isCollapsed ? containerWidth < 1040 : containerWidth < 1160;
+  const mobileCardVisibility = hasDesktopTableRoom
+    ? 'block lg:hidden p-3.5 sm:p-4'
+    : 'block p-3.5 sm:p-4';
+  const desktopTableVisibility = hasDesktopTableRoom
+    ? 'hidden lg:block w-full min-w-0 mts-table-scroll overflow-x-visible!'
+    : 'hidden w-full min-w-0 mts-table-scroll overflow-x-visible!';
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'NORMAL' | 'HEAVY' | 'OVERLOADED'>('ALL');
   const [selectedTechForModal, setSelectedTechForModal] = useState<TechnicianPerformance | null>(null);
@@ -172,6 +185,15 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
     setPageSize(nextSize);
     setTechPage(1);
   };
+
+  if (loading) {
+    return (
+      <TechnicianDirectorySkeleton
+        isCollapsed={isCollapsed}
+        hasDesktopTableRoom={hasDesktopTableRoom}
+      />
+    );
+  }
 
   return (
     <TooltipProvider delay={150}>
@@ -476,15 +498,17 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={onRefresh}
-                className="mts-btn-secondary rounded-xl text-xs font-bold border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+                disabled={refreshing}
+                className="mts-btn-secondary rounded-xl text-xs font-bold border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 shrink-0 cursor-pointer gap-1.5 min-h-[34px]"
               >
-                Refresh
+                <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${refreshing ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
               </Button>
             )}
           </div>
 
-          {/* Mobile & Tablet Card Layout (< 1024px) */}
-          <div className="block lg:hidden p-3.5 sm:p-4">
+          {/* Mobile & Tablet Card Layout (< 1024px or narrow expanded-sidebar container) */}
+          <div className={mobileCardVisibility}>
             {filteredTechnicians.length === 0 ? (
               <div className="py-10 text-center text-slate-400">
                 <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
@@ -615,33 +639,33 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
             )}
           </div>
 
-          {/* Desktop Table View (1024px+): Zero Horizontal Scroll, Proportional table-fixed Layout */}
-          <div className="hidden lg:block w-full min-w-0 mts-table-scroll">
+          {/* Desktop Table View (container >= 880px on lg+): Zero Horizontal Scroll, Proportional table-fixed Layout */}
+          <div className={desktopTableVisibility}>
             <table className="w-full min-w-0 lg:min-w-0 table-fixed text-left border-collapse text-xs">
               <colgroup>
-                <col className="w-[22%]" />
+                <col className="w-[19.5%]" />
+                <col className="w-[11%]" />
                 <col className="w-[12.5%]" />
-                <col className="w-[13%]" />
                 <col className="w-[8%]" />
                 <col className="w-[7.5%]" />
-                <col className="w-[7%]" />
-                <col className="w-[7%]" />
-                <col className="w-[8.5%]" />
-                <col className="w-[7%]" />
                 <col className="w-[7.5%]" />
+                <col className="w-[8%]" />
+                <col className="w-[8.5%]" />
+                <col className="w-[7.5%]" />
+                <col className="w-[10%]" />
               </colgroup>
               <thead>
                 <tr className="mts-table-header-row bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-tight xl:tracking-wider">
-                  <th className={`py-3 ${isCollapsed ? 'px-3' : 'px-2 xl:px-3'}`}>Technician</th>
-                  <th className={`py-3 ${isCollapsed ? 'px-2.5' : 'px-2'}`}>Role</th>
-                  <th className={`py-3 text-center ${isCollapsed ? 'px-2.5' : 'px-2'}`}>Workload Status</th>
-                  <th className="py-3 px-1.5 xl:px-2 text-center leading-tight">Active Jobs</th>
-                  <th className="py-3 px-1.5 xl:px-2 text-center leading-tight">Pending / Diag</th>
-                  <th className="py-3 px-1.5 xl:px-2 text-center leading-tight">In Progress</th>
-                  <th className="py-3 px-1.5 xl:px-2 text-center leading-tight">Waiting Parts</th>
-                  <th className="py-3 px-1.5 xl:px-2 text-center leading-tight">Completed</th>
-                  <th className="py-3 px-1.5 xl:px-2 text-center leading-tight">Urgent / High</th>
-                  <th className={`py-3 text-right ${isCollapsed ? 'px-3' : 'px-2 xl:px-3'}`}>Actions</th>
+                  <th className={`py-3 ${isCompactDesktop ? 'pl-3 pr-1.5' : 'pl-3.5 xl:pl-4 pr-2'} text-left whitespace-normal break-words`}>Technician</th>
+                  <th className="py-3 px-1.5 text-left whitespace-normal break-words">Role</th>
+                  <th className="py-3 px-1.5 text-center leading-tight whitespace-normal break-words">Workload Status</th>
+                  <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">Active Jobs</th>
+                  <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">Pending / Diag</th>
+                  <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">In Progress</th>
+                  <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">Waiting Parts</th>
+                  <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">Completed</th>
+                  <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">Urgent / High</th>
+                  <th className={`py-3 ${isCompactDesktop ? 'pl-1 pr-3' : 'pl-1.5 pr-3.5 xl:pr-4'} text-right whitespace-nowrap`}>Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -665,8 +689,8 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                         className="mts-table-body-row hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                       >
                         {/* 1. Technician: Avatar + Name + Truncated Email with Tooltip */}
-                        <td className={`py-3 ${isCollapsed ? 'px-3' : 'px-2 xl:px-3'} min-w-0`}>
-                          <div className="flex items-center gap-2.5 min-w-0">
+                        <td className={`py-3 ${isCompactDesktop ? 'pl-3 pr-1.5' : 'pl-3.5 xl:pl-4 pr-2'} min-w-0`}>
+                          <div className="flex items-center gap-2 xl:gap-2.5 min-w-0">
                             <Avatar className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0 shadow-2xs">
                               {tech.profileImage ? (
                                 <AvatarImage src={tech.profileImage} alt={tech.name} className="object-cover" />
@@ -676,7 +700,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                               </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0 flex-1">
-                              <span className="font-extrabold text-slate-900 dark:text-white truncate block" title={tech.name}>
+                              <span className="font-extrabold text-slate-900 dark:text-white leading-snug break-words block" title={tech.name}>
                                 {tech.name}
                               </span>
                               <Tooltip>
@@ -684,14 +708,14 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                                   render={
                                     <span
                                       tabIndex={0}
-                                      className="text-[11px] text-slate-500 dark:text-slate-400 truncate block focus:outline-none focus-visible:underline"
+                                      className="text-[11px] text-slate-500 dark:text-slate-400 truncate block max-w-full focus:outline-none focus-visible:underline"
                                       title={tech.email}
                                     >
                                       {tech.email}
                                     </span>
                                   }
                                 />
-                                <TooltipContent side="top" className="text-xs font-medium">
+                                <TooltipContent side="top" className="text-xs font-medium break-all">
                                   {tech.email}
                                   {tech.phoneNumber ? ` · ${tech.phoneNumber}` : ''}
                                 </TooltipContent>
@@ -701,31 +725,31 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                         </td>
 
                         {/* 2. Role */}
-                        <td className={`py-3 ${isCollapsed ? 'px-2.5' : 'px-2'} min-w-0`}>
+                        <td className="py-3 px-1.5 min-w-0">
                           <Badge
                             variant="outline"
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border inline-flex max-w-full truncate ${roleBadge.class}`}
+                            className={`text-[10px] font-bold px-1.5 xl:px-2 py-0.5 rounded-lg border inline-flex items-center max-w-full whitespace-normal text-left leading-tight break-words ${roleBadge.class}`}
                             title={roleBadge.label}
                           >
-                            <span className="truncate">{roleBadge.label}</span>
+                            <span>{roleBadge.label}</span>
                           </Badge>
                         </td>
 
                         {/* 3. Workload Status with Meaningful Lucide Icon */}
-                        <td className={`py-3 ${isCollapsed ? 'px-2.5' : 'px-2'} text-center min-w-0`}>
+                        <td className="py-3 px-1.5 text-center min-w-0">
                           <Badge
                             variant="outline"
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border inline-flex items-center gap-1 max-w-full ${workloadMeta.badgeClass}`}
+                            className={`text-[10px] font-bold px-1.5 xl:px-2 py-0.5 rounded-lg border inline-flex items-center justify-center gap-1 max-w-full whitespace-nowrap ${workloadMeta.badgeClass}`}
                             title={`${workloadMeta.label} (${workloadMeta.rangeLabel})`}
                           >
-                            <WorkloadIcon className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">{workloadMeta.shortLabel}</span>
+                            <WorkloadIcon className="w-3 h-3 xl:w-3.5 xl:h-3.5 shrink-0" />
+                            <span>{workloadMeta.shortLabel}</span>
                           </Badge>
                         </td>
 
                         {/* 4. Active Jobs & Capacity Bar */}
-                        <td className="py-3 px-1.5 xl:px-2 text-center">
-                          <div className="inline-flex flex-col items-center w-full max-w-[64px] mx-auto">
+                        <td className="py-3 px-1 text-center">
+                          <div className="inline-flex flex-col items-center w-full max-w-[58px] mx-auto">
                             <span className="font-extrabold text-sm text-slate-900 dark:text-white tabular-nums">
                               {tech.activeRepairsCount}
                             </span>
@@ -739,29 +763,29 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                         </td>
 
                         {/* 5. Pending / Diagnosing */}
-                        <td className="py-3 px-1.5 xl:px-2 text-center font-bold text-slate-700 dark:text-slate-300 tabular-nums">
+                        <td className="py-3 px-1 text-center font-bold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
                           {tech.pendingCount}
                         </td>
 
                         {/* 6. In Progress */}
-                        <td className="py-3 px-1.5 xl:px-2 text-center tabular-nums">
+                        <td className="py-3 px-1 text-center tabular-nums whitespace-nowrap">
                           <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/80">
                             {tech.inProgressCount}
                           </span>
                         </td>
 
                         {/* 7. Waiting for Parts */}
-                        <td className="py-3 px-1.5 xl:px-2 text-center font-semibold text-slate-600 dark:text-slate-400 tabular-nums">
+                        <td className="py-3 px-1 text-center font-semibold text-slate-600 dark:text-slate-400 tabular-nums whitespace-nowrap">
                           {tech.waitingForPartsCount}
                         </td>
 
                         {/* 8. Completed */}
-                        <td className="py-3 px-1.5 xl:px-2 text-center font-semibold text-teal-600 dark:text-teal-400 tabular-nums">
+                        <td className="py-3 px-1 text-center font-semibold text-teal-600 dark:text-teal-400 tabular-nums whitespace-nowrap">
                           {tech.completedCount}
                         </td>
 
                         {/* 9. Urgent / High */}
-                        <td className="py-3 px-1.5 xl:px-2 text-center tabular-nums">
+                        <td className="py-3 px-1 text-center tabular-nums whitespace-nowrap">
                           {tech.highPriorityCount > 0 ? (
                             <span className="px-1.5 py-0.5 rounded-md font-extrabold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 inline-flex items-center justify-center gap-1">
                               <Flame className="w-3 h-3 shrink-0" />
@@ -773,17 +797,17 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                         </td>
 
                         {/* 10. Actions */}
-                        <td className={`py-3 ${isCollapsed ? 'px-3' : 'px-2 xl:px-3'} text-right`}>
+                        <td className={`py-3 ${isCompactDesktop ? 'pl-1 pr-3' : 'pl-1.5 pr-3.5 xl:pr-4'} text-right`}>
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => setSelectedTechForModal(tech)}
                             aria-label={`View workload queue for ${tech.name}`}
                             title={`View Workload Queue (${tech.activeRepairsCount})`}
-                            className="h-8 rounded-xl px-2 xl:px-2.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 cursor-pointer shrink-0"
+                            className="h-8 min-h-[32px] rounded-xl px-2 xl:px-2.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 cursor-pointer inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
                           >
-                            <Eye className="w-3.5 h-3.5 shrink-0 xl:mr-1" />
-                            <span className="hidden xl:inline">View</span>
+                            <Eye className="w-3.5 h-3.5 shrink-0" />
+                            <span>View</span>
                           </Button>
                         </td>
                       </tr>
