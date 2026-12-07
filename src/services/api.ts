@@ -161,19 +161,35 @@ async function request<T = any>(endpoint: string, options: any = {}): Promise<T>
   try {
     res = await fetch(`${API_BASE}${endpoint}`, fetchOptions);
   } catch (netErr: any) {
+    if (netErr?.name === 'AbortError') {
+      const abortErr = new Error('Request timed out. Please check your connection and try again.') as any;
+      abortErr.name = 'AbortError';
+      abortErr.errorCode = 'TIMEOUT';
+      throw abortErr;
+    }
     // If request is GET or idempotent and fails due to temporary connection reset or server restart, retry once after 350ms
     const isRetryable = !options.method || options.method === 'GET' || options.method === 'HEAD';
-    if (isRetryable) {
+    if (isRetryable && !options.signal?.aborted) {
       await new Promise((resolve) => setTimeout(resolve, 350));
       try {
         res = await fetch(`${API_BASE}${endpoint}`, fetchOptions);
       } catch (retryErr: any) {
+        if (retryErr?.name === 'AbortError') {
+          const abortErr = new Error('Request timed out. Please check your connection and try again.') as any;
+          abortErr.name = 'AbortError';
+          abortErr.errorCode = 'TIMEOUT';
+          throw abortErr;
+        }
         console.warn("[NETWORK NOTICE] Request to", endpoint, "failed after retry:", retryErr?.message || retryErr);
-        throw new Error("Unable to connect to the API server. Please check your internet connection or verify the server is online.");
+        const connErr = new Error("Unable to connect to the API server. Please check your internet connection or verify the server is online.") as any;
+        connErr.errorCode = 'NETWORK_ERROR';
+        throw connErr;
       }
     } else {
       console.warn("[NETWORK NOTICE] Request to", endpoint, "failed:", netErr?.message || netErr);
-      throw new Error("Unable to connect to the API server. Please check your internet connection or verify the server is online.");
+      const connErr = new Error("Unable to connect to the API server. Please check your internet connection or verify the server is online.") as any;
+      connErr.errorCode = 'NETWORK_ERROR';
+      throw connErr;
     }
   }
 
@@ -243,19 +259,36 @@ async function request<T = any>(endpoint: string, options: any = {}): Promise<T>
     try {
       errorData = rawText ? JSON.parse(rawText) : {};
     } catch {
-      // Server or reverse proxy returned plain text (e.g. "Rate exceeded.", "Bad Gateway")
+      const looksLikeInternalOrHtml =
+        /FUNCTION_INVOCATION_FAILED|ERR_MODULE_NOT_FOUND|<!doctype|<html|bom1::|iad1::|sfo1::|ECONNREFUSED|ETIMEDOUT|PGRST/i.test(
+          rawText
+        );
       errorData = {
-        message: rawText && rawText.length < 300 ? rawText : `Server returned status ${res.status}: ${res.statusText}`
+        message: looksLikeInternalOrHtml
+          ? res.status >= 500
+            ? 'Service temporarily unavailable. Please try again shortly.'
+            : `Request failed with status ${res.status}.`
+          : rawText && rawText.length < 300
+          ? rawText
+          : `Server returned status ${res.status}: ${res.statusText}`,
       };
     }
 
-    let errorMessage = errorData.message || errorData.error || rawText || `Request failed with status ${res.status}`;
+    let errorMessage = errorData.message || errorData.error || `Request failed with status ${res.status}`;
+    if (
+      /FUNCTION_INVOCATION_FAILED|ERR_MODULE_NOT_FOUND|<!doctype|<html|bom1::|PGRST\d/i.test(
+        String(errorMessage)
+      )
+    ) {
+      errorMessage = 'Service temporarily unavailable. Please try again shortly.';
+    }
     if (res.status === 429 || (typeof errorMessage === 'string' && errorMessage.toLowerCase().includes('rate'))) {
       errorMessage = 'Rate limit exceeded. Please wait a moment before trying again.';
     }
 
     const errObj = new Error(errorMessage) as any;
     errObj.status = errorData.status || res.status;
+    errObj.errorCode = errorData.code;
     errObj.requestCount = errorData.requestCount;
     errObj.requestLimitReached = errorData.requestLimitReached;
     errObj.code = res.status;
@@ -298,6 +331,7 @@ export interface ApiGetOptions {
   params?: Record<string, any>;
   ttl?: number;
   forceFresh?: boolean;
+  signal?: AbortSignal;
 }
 
 function invalidateMatchingCache(pattern?: string | RegExp) {
@@ -425,12 +459,12 @@ export const api = {
       }
     }
 
-    // 2. In-flight request deduplication: reuse running promise for identical concurrent queries
-    if (inFlightRequests.has(url)) {
+    // 2. In-flight request deduplication: reuse running promise when no custom AbortSignal is supplied
+    if (!options?.signal && inFlightRequests.has(url)) {
       return inFlightRequests.get(url)!;
     }
 
-    const promise = request<T>(url)
+    const promise = request<T>(url, options?.signal ? { signal: options.signal } : {})
       .then((data) => {
         if (data !== null && data !== undefined) {
           queryCache.set(url, { data, timestamp: Date.now() });
@@ -438,10 +472,14 @@ export const api = {
         return data;
       })
       .finally(() => {
-        inFlightRequests.delete(url);
+        if (!options?.signal) {
+          inFlightRequests.delete(url);
+        }
       });
 
-    inFlightRequests.set(url, promise);
+    if (!options?.signal) {
+      inFlightRequests.set(url, promise);
+    }
     return promise;
   },
 

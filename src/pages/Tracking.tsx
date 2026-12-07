@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -22,7 +22,8 @@ import {
   AlertTriangle,
   Inbox,
   ClipboardCheck,
-  PackageCheck
+  PackageCheck,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,22 +36,14 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { formatDeviceName } from '@/lib/device';
 import { useRealtimeSync } from '@/services/realtime';
-
-function formatNepalDateOnly(dateStr?: string | null): string {
-  if (!dateStr) return '';
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return '';
-    return new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Kathmandu',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }).format(d);
-  } catch {
-    return '';
-  }
-}
+import {
+  validateTrackingFormInputs,
+  toCustomerFriendlyTrackingError,
+  formatNepalDateOnly,
+  formatNepalDateTime,
+  sortChronologicalLogs,
+  CUSTOMER_TRACKING_MESSAGES,
+} from '@/lib/trackingHelpers';
 
 const statusConfig: Record<
   string,
@@ -436,67 +429,134 @@ export default function Tracking() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [loading, setLoading] = useState(false);
   const [trackingData, setTrackingData] = useState<any>(null);
+  const [errorState, setErrorState] = useState<{ title: string; message: string; retryable: boolean } | null>(null);
   const [selectedDeviceIndex, setSelectedDeviceIndex] = useState(0);
   const [copied, setCopied] = useState(false);
 
-  const executeTracking = useCallback(async (repNo: string, phone: string) => {
-    const cleanRepNo = (repNo || '').trim().replace(/^#+/, '').trim();
-    const cleanPhone = (phone || '').trim().replace(/\D/g, '');
+  const inFlightRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-    if (!cleanRepNo && !cleanPhone) {
-      toast.error('Please enter your Repair Number or Phone Number.');
-      return;
-    }
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (cleanRepNo) params.set('repairNumber', cleanRepNo);
-      if (cleanPhone) params.set('phone', cleanPhone);
-
-      const res: any = await api.get(`/track?${params.toString()}`);
-      let normalizedData: any = null;
-
-      if (Array.isArray(res)) {
-        if (res.length === 0) {
-          toast.info('No repair records found matching your tracking information.');
-          setTrackingData(null);
-          return;
-        }
-        normalizedData = res.length === 1 ? res[0] : { devices: res, customer: { name: res[0]?.customerName } };
-      } else if (res?.repairs && Array.isArray(res.repairs)) {
-        if (res.repairs.length === 0) {
-          toast.info(res?.message || 'No repair records found matching your tracking information.');
-          setTrackingData(null);
-          return;
-        }
-        normalizedData =
-          res.repairs.length === 1
-            ? res.repairs[0]
-            : { devices: res.repairs, customer: { name: res.repairs[0]?.customerName } };
-      } else if (res?.repair) {
-        normalizedData = res.repair;
-      } else if (res && !res.error) {
-        normalizedData = res;
-      }
-
-      if (!normalizedData || (normalizedData.devices && normalizedData.devices.length === 0)) {
-        toast.info('No active repair records found matching your tracking information.');
+  const executeTracking = useCallback(
+    async (repNo: string, phone: string, options?: { silent?: boolean }) => {
+      const validation = validateTrackingFormInputs(repNo, phone);
+      if (!validation.valid) {
+        const msg = validation.errorMessage || CUSTOMER_TRACKING_MESSAGES.INVALID_INPUT;
+        setErrorState({
+          title: !repNo.trim() || !phone.trim() ? 'Missing Details' : 'Check Your Details',
+          message: msg,
+          retryable: false,
+        });
         setTrackingData(null);
+        if (!options?.silent) {
+          toast.error(msg);
+        }
         return;
       }
 
-      setTrackingData(normalizedData);
-      setSelectedDeviceIndex(0);
-      toast.success('Live repair records retrieved successfully.');
-    } catch (err: any) {
-      console.error('[TRACK REPAIR ERROR]', err);
-      toast.error(err?.message || 'We couldn’t find a repair record matching the information provided.');
-      setTrackingData(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      // Prevent duplicate concurrent manual submissions
+      if (inFlightRef.current && !options?.silent) {
+        return;
+      }
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+      const requestSeq = ++requestSeqRef.current;
+      inFlightRef.current = true;
+      setLoading(true);
+      if (!options?.silent) {
+        setErrorState(null);
+      }
+
+      try {
+        const params = new URLSearchParams();
+        params.set('repairNumber', validation.cleanRepairNumber);
+        params.set('phone', validation.cleanPhone);
+
+        const res: any = await api.get(`/track?${params.toString()}`, {
+          forceFresh: true,
+          signal: controller.signal,
+        });
+
+        if (requestSeq !== requestSeqRef.current) return;
+
+        let normalizedData: any = null;
+
+        if (Array.isArray(res)) {
+          if (res.length === 0) {
+            setTrackingData(null);
+            setErrorState({
+              title: 'No Matching Repair Found',
+              message: CUSTOMER_TRACKING_MESSAGES.NOT_FOUND,
+              retryable: false,
+            });
+            return;
+          }
+          normalizedData = res.length === 1 ? res[0] : { devices: res, customer: { name: res[0]?.customerName } };
+        } else if (res?.repairs && Array.isArray(res.repairs)) {
+          if (res.repairs.length === 0) {
+            setTrackingData(null);
+            setErrorState({
+              title: 'No Matching Repair Found',
+              message: CUSTOMER_TRACKING_MESSAGES.NOT_FOUND,
+              retryable: false,
+            });
+            return;
+          }
+          normalizedData =
+            res.repairs.length === 1
+              ? res.repairs[0]
+              : { devices: res.repairs, customer: { name: res.repairs[0]?.customerName } };
+        } else if (res?.repair) {
+          normalizedData = res.repair;
+        } else if (res && res.success !== false && !res.error && res.repairNumber) {
+          normalizedData = res;
+        }
+
+        if (!normalizedData || (normalizedData.devices && normalizedData.devices.length === 0)) {
+          setTrackingData(null);
+          setErrorState({
+            title: 'No Matching Repair Found',
+            message: CUSTOMER_TRACKING_MESSAGES.NOT_FOUND,
+            retryable: false,
+          });
+          return;
+        }
+
+        setErrorState(null);
+        setTrackingData(normalizedData);
+        setSelectedDeviceIndex(0);
+        if (!options?.silent) {
+          toast.success('Live repair records retrieved successfully.');
+        }
+      } catch (err: any) {
+        if (requestSeq !== requestSeqRef.current) return;
+        console.error('[TRACK REPAIR ERROR]', err?.status || err?.code || 'ERR');
+        const friendly = toCustomerFriendlyTrackingError(err);
+        setErrorState(friendly);
+        if (!options?.silent) {
+          setTrackingData(null);
+          toast.error(friendly.message);
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        if (requestSeq === requestSeqRef.current) {
+          inFlightRef.current = false;
+          setLoading(false);
+        }
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     const urlRepairNo =
@@ -505,13 +565,12 @@ export default function Tracking() {
       searchParams.get('ticket')?.trim();
     const urlPhone = searchParams.get('phone')?.trim();
 
-    if (urlRepairNo) {
-      setRepairNumber(urlRepairNo);
-      if (urlPhone) setPhoneNumber(urlPhone);
-      executeTracking(urlRepairNo, urlPhone || '');
-    } else if (urlPhone) {
-      setPhoneNumber(urlPhone);
-      executeTracking('', urlPhone);
+    if (urlRepairNo) setRepairNumber(urlRepairNo);
+    if (urlPhone) setPhoneNumber(urlPhone);
+
+    // Automatically track only when BOTH repair number and phone number are provided in URL
+    if (urlRepairNo && urlPhone) {
+      executeTracking(urlRepairNo, urlPhone);
     }
   }, [searchParams, executeTracking]);
 
@@ -524,10 +583,10 @@ export default function Tracking() {
     TRACKING_REALTIME_ENTITIES,
     useCallback(
       (event: any) => {
-        if (trackingData) {
+        if (trackingData && repairNumber.trim() && phoneNumber.trim()) {
           const activeRep = trackingData.devices?.[selectedDeviceIndex] || trackingData;
-          if (!event.id || event.id === activeRep.id || event.data?.id === activeRep.id) {
-            executeTracking(repairNumber, phoneNumber);
+          if (!event?.data?.repairNumber || event.data.repairNumber === activeRep?.repairNumber) {
+            executeTracking(repairNumber, phoneNumber, { silent: true });
           }
         }
       },
@@ -544,6 +603,9 @@ export default function Tracking() {
   const currentStatusRaw = (activeRepair?.status || 'RECEIVED').toUpperCase();
   const currentStatus = statusConfig[currentStatusRaw] || statusConfig.RECEIVED;
   const isPending = currentStatusRaw === 'PENDING';
+  const isCancelled = currentStatusRaw.includes('CANCEL');
+  const isCannotRepair = currentStatusRaw.includes('CANNOT');
+  const isClosedTerminal = isCancelled || isCannotRepair;
   const isRepaired = [
     'REPAIRED',
     'READY_FOR_PICKUP',
@@ -568,6 +630,10 @@ export default function Tracking() {
   const getStageStatus = (stageIdx: number): 'completed' | 'current' | 'upcoming' => {
     if (isDelivered) {
       return 'completed';
+    }
+
+    if (isClosedTerminal) {
+      return stageIdx === 0 ? 'completed' : 'upcoming';
     }
 
     if (isRepaired) {
@@ -609,6 +675,7 @@ export default function Tracking() {
   const getStageSubtext = (stageIdx: number, status: 'completed' | 'current' | 'upcoming'): string => {
     if (status === 'completed') return 'Completed';
     if (status === 'current') return 'Active';
+    if (isClosedTerminal) return 'Closed';
     if (stageIdx === 5) {
       if (currentStatusRaw === 'READY_FOR_PICKUP') return 'Ready for Pickup';
       if (currentStatusRaw === 'READY_FOR_DELIVERY') return 'Ready for Delivery';
@@ -621,6 +688,7 @@ export default function Tracking() {
   // Calculate percentage for progress connector line
   const progressPercentage = (() => {
     if (isDelivered) return 100;
+    if (isClosedTerminal) return 0;
     if (isRepaired) return 80;
     if (
       currentStatusRaw === 'TESTING' ||
@@ -647,11 +715,11 @@ export default function Tracking() {
   })();
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-slate-900 selection:text-white">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-slate-900 selection:text-white overflow-x-hidden">
       <Navbar />
 
       <main className="flex-1 pt-24 sm:pt-28 md:pt-32 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
+        <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8 min-w-0">
           {/* Header Banner */}
           <div className="text-center space-y-2 max-w-xl mx-auto">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-bold uppercase tracking-wider">
@@ -667,46 +735,121 @@ export default function Tracking() {
           {/* Search Card */}
           <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md bg-white dark:bg-slate-900 overflow-hidden max-w-2xl mx-auto">
             <CardContent className="p-5 sm:p-7">
-              <form onSubmit={handleTrackSubmit} className="space-y-4">
+              <form onSubmit={handleTrackSubmit} className="space-y-4" noValidate>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <Hash className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                  <div className="space-y-1.5 min-w-0">
+                    <label
+                      htmlFor="tracking-repair-number-input"
+                      className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
+                    >
+                      <Hash className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                       <span>Repair Number</span>
                     </label>
                     <Input
-                      placeholder="Enter repair number"
+                      id="tracking-repair-number-input"
+                      placeholder="e.g. MTS-2026-4201"
                       value={repairNumber}
-                      onChange={(e) => setRepairNumber(e.target.value)}
+                      onChange={(e) => {
+                        setRepairNumber(e.target.value);
+                        if (errorState) setErrorState(null);
+                      }}
+                      autoComplete="off"
                       className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-base md:text-sm pl-3.5 focus-visible:ring-slate-900 dark:focus-visible:ring-blue-500"
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                      <span>Phone Number</span>
+                  <div className="space-y-1.5 min-w-0">
+                    <label
+                      htmlFor="tracking-phone-number-input"
+                      className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                      <span>Registered Phone Number</span>
                     </label>
                     <Input
-                      placeholder="Enter phone number"
+                      id="tracking-phone-number-input"
+                      type="tel"
+                      inputMode="tel"
+                      placeholder="e.g. 98XXXXXXXX or +977..."
                       value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value)}
+                      onChange={(e) => {
+                        setPhoneNumber(e.target.value);
+                        if (errorState) setErrorState(null);
+                      }}
+                      autoComplete="tel"
                       className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-base md:text-sm pl-3.5 focus-visible:ring-slate-900 dark:focus-visible:ring-blue-500"
                     />
                   </div>
                 </div>
 
                 <Button
+                  id="track-repair-submit-btn"
                   type="submit"
                   disabled={loading}
-                  className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-950 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm cursor-pointer transition-colors"
+                  className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-950 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm cursor-pointer transition-colors disabled:opacity-70"
                 >
-                  {loading ? <RotateCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4 mr-1.5" />}
+                  {loading ? <RotateCw className="w-4 h-4 animate-spin mr-1.5" /> : <Search className="w-4 h-4 mr-1.5" />}
                   <span>{loading ? 'Searching Records...' : 'Track Repair'}</span>
                 </Button>
               </form>
+
+              {/* Inline Customer-Safe Error Banner with Retry */}
+              {errorState && !loading && (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-xl border border-rose-200 dark:border-rose-800/80 bg-rose-50/90 dark:bg-rose-950/40 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-xs sm:text-sm font-bold text-rose-950 dark:text-rose-100">
+                        {errorState.title}
+                      </p>
+                      <p className="text-xs text-rose-800 dark:text-rose-200 leading-relaxed break-words">
+                        {errorState.message}
+                      </p>
+                    </div>
+                  </div>
+                  {errorState.retryable && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => executeTracking(repairNumber, phoneNumber)}
+                      className="shrink-0 h-9 rounded-lg border-rose-300 dark:border-rose-700 bg-white dark:bg-rose-950/60 text-rose-900 dark:text-rose-100 hover:bg-rose-100 dark:hover:bg-rose-900/60 font-bold text-xs cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                      Try Again
+                    </Button>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
+
+          {/* Loading Skeleton */}
+          {loading && !trackingData && (
+            <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading repair tracking details">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="h-5 w-32 rounded-full bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-7 w-52 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                  </div>
+                  <div className="h-8 w-36 rounded-xl bg-slate-200 dark:bg-slate-800" />
+                </div>
+                <div className="h-12 w-full rounded-xl bg-slate-100 dark:bg-slate-800/80" />
+                <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 pt-2">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div key={idx} className="flex flex-col items-center gap-2">
+                      <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800" />
+                      <div className="h-3 w-16 rounded bg-slate-200 dark:bg-slate-800" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Results Section */}
           <AnimatePresence mode="wait">
@@ -714,14 +857,15 @@ export default function Tracking() {
               <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
                 {/* Multi-Device Selector Pills (if customer has multiple devices) */}
                 {trackingData?.devices && trackingData.devices.length > 1 && (
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  <div className="flex items-center gap-2 flex-wrap pb-1">
                     <span className="text-xs font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap">Your Devices:</span>
                     {trackingData.devices.map((dev: any, idx: number) => (
                       <button
-                        key={dev.id || idx}
+                        type="button"
+                        key={dev.repairNumber || idx}
                         onClick={() => setSelectedDeviceIndex(idx)}
                         className={cn(
-                          'px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border',
+                          'px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border max-w-full truncate',
                           selectedDeviceIndex === idx
                             ? 'bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-600 shadow-xs'
                             : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -799,6 +943,30 @@ export default function Tracking() {
                             <span>Delivered on: {formatNepalDateOnly(activeRepair.deliveredAt || activeRepair.updatedAt)}</span>
                           </div>
                         )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Closed Terminal Status Banner (Cancelled / Cannot Repair) */}
+                {isClosedTerminal && (
+                  <div className="bg-rose-50/90 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800/80 rounded-2xl p-5 sm:p-6 text-rose-950 dark:text-rose-100 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-start gap-3.5">
+                      <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                        <AlertCircle className="w-5 h-5" />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-base sm:text-lg font-black text-rose-950 dark:text-rose-100">
+                            {isCancelled ? 'Service Ticket Cancelled' : 'Device Cannot Be Repaired'}
+                          </h3>
+                          <Badge className="bg-rose-600 text-white text-[10px] font-extrabold uppercase px-2 py-0.5">
+                            Closed
+                          </Badge>
+                        </div>
+                        <p className="text-xs sm:text-sm text-rose-900 dark:text-rose-200 font-medium leading-relaxed">
+                          {currentStatus.desc} Please contact MTS Lab reception for collection or assistance.
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -1112,25 +1280,17 @@ export default function Tracking() {
 
                   <CardContent className="p-4 sm:p-6">
                     {(() => {
-                      let repairLogs = activeRepair?.logs || trackingData?.logs || activeRepair?.repairLogs || [];
-
-                      // Deduplicate consecutive identical status updates to prevent repetitive clutter
-                      if (Array.isArray(repairLogs) && repairLogs.length > 1) {
-                        repairLogs = repairLogs.filter((log: any, index: number, arr: any[]) => {
-                          if (index === 0) return true;
-                          const prevStatus = (arr[index - 1].status || '').toUpperCase().trim();
-                          const currStatus = (log.status || '').toUpperCase().trim();
-                          return prevStatus !== currStatus;
-                        });
-                      }
+                      const rawLogs = activeRepair?.logs || trackingData?.logs || activeRepair?.repairLogs || [];
+                      let repairLogs: any[] = sortChronologicalLogs(rawLogs);
 
                       if (!Array.isArray(repairLogs) || repairLogs.length === 0) {
                         repairLogs = [
                           {
-                            id: `fallback-${activeRepair?.id || 'ticket'}`,
+                            id: `fallback-${activeRepair?.repairNumber || 'ticket'}`,
                             action: 'STATUS_UPDATED',
                             status: activeRepair?.status || 'RECEIVED',
                             notes: `Device registered in system with status: ${activeRepair?.status || 'RECEIVED'}.`,
+                            createdAt: activeRepair?.createdAt,
                           },
                         ];
                       }
@@ -1147,7 +1307,8 @@ export default function Tracking() {
                             const itemTitle = log.title || friendlyInfo.title;
                             const itemDesc = log.notes || log.message || friendlyInfo.desc;
                             const itemStatusText = log.statusText || friendlyInfo.statusText;
-                            const isLatest = idx === 0;
+                            const isLatest = idx === repairLogs.length - 1;
+                            const nepalTimestamp = log.nepalTime || formatNepalDateTime(log.createdAt);
 
                             return (
                               <div key={log.id || idx} className="relative flex items-start group">
@@ -1158,6 +1319,8 @@ export default function Tracking() {
                                       ? 'bg-emerald-600 text-white'
                                       : isLatest && itemStatusText === 'Active'
                                       ? 'bg-slate-900 dark:bg-blue-600 text-white ring-2 ring-slate-200 dark:ring-blue-900/50'
+                                      : itemStatusText === 'Closed'
+                                      ? 'bg-rose-600 text-white'
                                       : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
                                   )}
                                 >
@@ -1173,26 +1336,33 @@ export default function Tracking() {
                                   )}
                                 </div>
 
-                                <div className="ml-2 sm:ml-3 flex-1 bg-slate-50/80 dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl p-3.5 sm:p-4 border border-slate-200/70 dark:border-slate-700/70 transition-colors">
-                                  <div className="flex items-center justify-between gap-2 mb-1">
+                                <div className="ml-2 sm:ml-3 flex-1 min-w-0 bg-slate-50/80 dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl p-3.5 sm:p-4 border border-slate-200/70 dark:border-slate-700/70 transition-colors">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                                     <span className="text-xs font-bold text-slate-900 dark:text-white">{itemTitle}</span>
-                                    <Badge
-                                      variant="outline"
-                                      className={cn(
-                                        'text-[10px] uppercase px-2 py-0.5 font-extrabold',
-                                        itemStatusText === 'Completed'
-                                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                          : itemStatusText === 'Active'
-                                          ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
-                                          : itemStatusText === 'Closed'
-                                          ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                                          : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      {nepalTimestamp && (
+                                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                          {nepalTimestamp}
+                                        </span>
                                       )}
-                                    >
-                                      {itemStatusText}
-                                    </Badge>
+                                      <Badge
+                                        variant="outline"
+                                        className={cn(
+                                          'text-[10px] uppercase px-2 py-0.5 font-extrabold',
+                                          itemStatusText === 'Completed'
+                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                            : itemStatusText === 'Active'
+                                            ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
+                                            : itemStatusText === 'Closed'
+                                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                            : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                        )}
+                                      >
+                                        {itemStatusText}
+                                      </Badge>
+                                    </div>
                                   </div>
-                                  <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
+                                  <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed break-words">
                                     {itemDesc}
                                   </p>
                                 </div>
@@ -1209,19 +1379,21 @@ export default function Tracking() {
           </AnimatePresence>
 
           {/* Support Banner */}
-          <div className="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
-            <div>
-              <h3 className="text-sm sm:text-base font-extrabold text-white">Need Assistance With Your Repair?</h3>
+          <div className="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-white">Need Help With Your Repair?</h3>
               <p className="text-xs text-slate-300 mt-0.5">
-                Reach out to our customer service desk for live updates and dispatch tracking.
+                Call MTS Reception on 015364307 for live updates and collection assistance.
               </p>
             </div>
             <a
+              id="call-mts-reception-button"
               href="tel:015364307"
+              aria-label="Call MTS Reception at 015364307"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs shadow-xs transition-colors shrink-0"
             >
               <Phone className="w-3.5 h-3.5" />
-              <span>Contact Service Desk</span>
+              <span>Call MTS Reception (015364307)</span>
             </a>
           </div>
         </div>
