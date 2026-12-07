@@ -18,11 +18,19 @@ import {
   AlertTriangle,
   ArrowUpDown,
   RotateCcw,
+  Eye,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
@@ -38,6 +46,57 @@ import { useDashboardSidebar } from '@/context/SidebarContext';
 
 const SMS_REPORT_PAGE_SIZE = 20;
 const AUTHORIZED_SMS_REPORT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] as const;
+
+function formatAuditChannel(channel?: string): { label: string; isWhatsapp: boolean } {
+  const upper = String(channel || 'SMS').toUpperCase();
+  if (upper === 'WHATSAPP') return { label: 'WhatsApp', isWhatsapp: true };
+  if (upper === 'WINDOWS_PHONE_LINK') return { label: 'Phone Link', isWhatsapp: false };
+  if (upper === 'SMS_PROTOCOL') return { label: 'SMS', isWhatsapp: false };
+  return {
+    label: upper
+      .replace(/_/g, ' ')
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase()),
+    isWhatsapp: false,
+  };
+}
+
+function formatAuditStatus(status?: string): {
+  label: string;
+  tone: 'confirmed' | 'failed' | 'pending' | 'neutral';
+  raw: string;
+} {
+  const raw = String(status || 'UNKNOWN').toUpperCase();
+  if (raw === 'STAFF_CONFIRMED_SENT') return { label: 'Confirmed Sent', tone: 'confirmed', raw };
+  if (raw === 'CARRIER_CONFIRMED_DELIVERED' || raw === 'DELIVERED') {
+    return { label: 'Delivered', tone: 'confirmed', raw };
+  }
+  if (raw === 'SENT') return { label: 'Sent', tone: 'confirmed', raw };
+  if (raw === 'READ') return { label: 'Read', tone: 'confirmed', raw };
+  if (raw === 'FAILED') return { label: 'Failed', tone: 'failed', raw };
+  if (raw === 'PENDING') return { label: 'Pending', tone: 'pending', raw };
+  if (raw === 'OPENED') return { label: 'Awaiting Conf.', tone: 'pending', raw };
+  if (raw === 'NOT_SENT') return { label: 'Not Sent', tone: 'neutral', raw };
+  return {
+    label: raw
+      .replace(/_/g, ' ')
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase()),
+    tone: 'neutral',
+    raw,
+  };
+}
+
+function formatAuditTimestamp(createdAt?: string): { date: string; time: string; full: string } {
+  if (!createdAt) return { date: '—', time: '', full: '—' };
+  const parsed = new Date(createdAt);
+  if (Number.isNaN(parsed.getTime())) return { date: '—', time: '', full: '—' };
+  return {
+    date: parsed.toLocaleDateString([], { year: '2-digit', month: 'numeric', day: 'numeric' }),
+    time: parsed.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+    full: parsed.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+  };
+}
 
 interface PaginationState {
   page: number;
@@ -182,6 +241,7 @@ export default function SmsReports() {
 
   // Full Notification Audit Log state
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyRefreshing, setHistoryRefreshing] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyList, setHistoryList] = useState<any[]>([]);
   const [historyPagination, setHistoryPagination] = useState<PaginationState>(DEFAULT_PAGINATION);
@@ -192,12 +252,14 @@ export default function SmsReports() {
   const [historyChannelFilter, setHistoryChannelFilter] = useState('ALL');
   const [activeKpiKey, setActiveKpiKey] = useState<string | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
+  const [selectedAuditLog, setSelectedAuditLog] = useState<any | null>(null);
 
   // Sequence guards to prevent out-of-order async updates across rapid clicks
   const statsSeqRef = useRef(0);
   const staffSeqRef = useRef(0);
   const dailySeqRef = useRef(0);
   const historySeqRef = useRef(0);
+  const historyHasLoadedRef = useRef(false);
 
   const buildDateParams = useCallback(
     (preset = filterPreset, customRange = appliedCustomRange): Record<string, string> => {
@@ -433,8 +495,14 @@ export default function SmsReports() {
       const activeStatus = opts?.statusOverride !== undefined ? opts.statusOverride : historyStatusFilter;
       const activeChannel = opts?.channelOverride !== undefined ? opts.channelOverride : historyChannelFilter;
 
+      const isBackgroundRefresh = Boolean(opts?.forceFresh && historyHasLoadedRef.current);
+
       try {
-        setHistoryLoading(true);
+        if (isBackgroundRefresh) {
+          setHistoryRefreshing(true);
+        } else {
+          setHistoryLoading(true);
+        }
         setHistoryError(null);
 
         const params: Record<string, string | number> = {
@@ -460,7 +528,9 @@ export default function SmsReports() {
             totalRecords: res.totalRecords ?? res.total ?? 0,
             totalPages: res.totalPages || Math.max(1, Math.ceil((res.total || 0) / SMS_REPORT_PAGE_SIZE)),
           };
-          setHistoryList((res.items || []).slice(0, SMS_REPORT_PAGE_SIZE));
+          const nextItems = (res.items || []).slice(0, SMS_REPORT_PAGE_SIZE);
+          setHistoryList(nextItems);
+          historyHasLoadedRef.current = nextItems.length > 0;
           setHistoryPagination(nextPag);
           if (nextPag.page !== targetPage) {
             setHistoryPage(nextPag.page);
@@ -473,6 +543,7 @@ export default function SmsReports() {
       } finally {
         if (seq === historySeqRef.current) {
           setHistoryLoading(false);
+          setHistoryRefreshing(false);
         }
       }
     },
@@ -677,10 +748,10 @@ export default function SmsReports() {
     );
   }
 
-  const isAnyRefreshing = statsLoading || staffPageLoading || dailyPageLoading || historyLoading;
+  const isAnyRefreshing = statsLoading || staffPageLoading || dailyPageLoading || historyLoading || historyRefreshing;
 
   return (
-    <div className="w-full max-w-full min-w-0 space-y-6 pb-12 overflow-x-clip">
+    <div className="w-full max-w-full min-w-0 box-border space-y-6 pb-12 overflow-x-clip">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
@@ -864,19 +935,19 @@ export default function SmsReports() {
                   : 'border-slate-700 dark:border-slate-700 hover:border-cyan-400 dark:hover:border-cyan-400 hover:shadow-lg'
               )}
             >
-              <CardContent className="p-3.5 sm:p-4">
+              <CardContent className="p-3.5 sm:p-4 min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-300 block truncate">
                   Total SMS Sent
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-white mt-1 tabular-nums">
                   {stats.totalSmsSent}
                 </div>
-                <div className="text-[10px] text-cyan-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-800">
-                  <span className="flex items-center gap-1">
-                    <Smartphone className="w-3 h-3" />
-                    <span>SMS channel total</span>
+                <div className="text-[10px] text-cyan-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-slate-800 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <Smartphone className="w-3 h-3 shrink-0" />
+                    <span className="truncate">SMS channel</span>
                   </span>
-                  <span className={cn('transition-opacity', activeKpiKey === 'sms_total' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                  <span className={cn('shrink-0 transition-opacity', activeKpiKey === 'sms_total' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                     {activeKpiKey === 'sms_total' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
@@ -896,19 +967,19 @@ export default function SmsReports() {
                   : 'border-slate-200 dark:border-slate-700/80 hover:border-emerald-500 dark:hover:border-emerald-400 hover:shadow-sm'
               )}
             >
-              <CardContent className="p-3.5 sm:p-4">
+              <CardContent className="p-3.5 sm:p-4 min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
                   Staff-Confirmed
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
                   {stats.staffConfirmedSms}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                    <span>Verified by staff</span>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
+                    <span className="truncate">Verified by staff</span>
                   </span>
-                  <span className={cn('text-emerald-600 dark:text-emerald-400 transition-opacity', activeKpiKey === 'sms_staff_confirmed' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                  <span className={cn('text-emerald-600 dark:text-emerald-400 shrink-0 transition-opacity', activeKpiKey === 'sms_staff_confirmed' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                     {activeKpiKey === 'sms_staff_confirmed' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
@@ -928,19 +999,19 @@ export default function SmsReports() {
                   : 'border-slate-200 dark:border-slate-700/80 hover:border-cyan-500 dark:hover:border-cyan-400 hover:shadow-sm'
               )}
             >
-              <CardContent className="p-3.5 sm:p-4">
+              <CardContent className="p-3.5 sm:p-4 min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
                   Carrier Delivered
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-cyan-600 dark:text-cyan-400 mt-1 tabular-nums">
                   {stats.carrierConfirmedDelivered}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 text-cyan-500" />
-                    <span>Network receipt</span>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <ShieldCheck className="w-3 h-3 text-cyan-500 shrink-0" />
+                    <span className="truncate">Network receipt</span>
                   </span>
-                  <span className={cn('text-cyan-600 dark:text-cyan-400 transition-opacity', activeKpiKey === 'sms_carrier_delivered' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                  <span className={cn('text-cyan-600 dark:text-cyan-400 shrink-0 transition-opacity', activeKpiKey === 'sms_carrier_delivered' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                     {activeKpiKey === 'sms_carrier_delivered' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
@@ -960,19 +1031,19 @@ export default function SmsReports() {
                   : 'border-slate-200 dark:border-slate-700/80 hover:border-rose-500 dark:hover:border-rose-400 hover:shadow-sm'
               )}
             >
-              <CardContent className="p-3.5 sm:p-4">
+              <CardContent className="p-3.5 sm:p-4 min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
                   Failed SMS
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
                   {stats.failedSms}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="flex items-center gap-1">
-                    <XCircle className="w-3 h-3 text-rose-500" />
-                    <span>Reported failed</span>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <XCircle className="w-3 h-3 text-rose-500 shrink-0" />
+                    <span className="truncate">Reported failed</span>
                   </span>
-                  <span className={cn('text-rose-600 dark:text-rose-400 transition-opacity', activeKpiKey === 'sms_failed' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                  <span className={cn('text-rose-600 dark:text-rose-400 shrink-0 transition-opacity', activeKpiKey === 'sms_failed' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                     {activeKpiKey === 'sms_failed' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
@@ -992,19 +1063,19 @@ export default function SmsReports() {
                   : 'border-slate-200 dark:border-slate-700/80 hover:border-amber-500 dark:hover:border-amber-400 hover:shadow-sm'
               )}
             >
-              <CardContent className="p-3.5 sm:p-4">
+              <CardContent className="p-3.5 sm:p-4 min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
                   Pending SMS
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
                   {stats.pendingSms}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-amber-500" />
-                    <span>Awaiting dispatch</span>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                    <span className="truncate">Awaiting dispatch</span>
                   </span>
-                  <span className={cn('text-amber-600 dark:text-amber-400 transition-opacity', activeKpiKey === 'sms_pending' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                  <span className={cn('text-amber-600 dark:text-amber-400 shrink-0 transition-opacity', activeKpiKey === 'sms_pending' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                     {activeKpiKey === 'sms_pending' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
@@ -1024,19 +1095,19 @@ export default function SmsReports() {
                   : 'border-slate-200 dark:border-slate-700/80 hover:border-slate-400 dark:hover:border-slate-500 hover:shadow-sm'
               )}
             >
-              <CardContent className="p-3.5 sm:p-4">
+              <CardContent className="p-3.5 sm:p-4 min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
                   Not Sent / Skipped
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-slate-700 dark:text-slate-300 mt-1 tabular-nums">
                   {stats.notSentSms}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-slate-400" />
-                    <span>Staff skipped</span>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span className="truncate">Staff skipped</span>
                   </span>
-                  <span className={cn('transition-opacity', activeKpiKey === 'sms_not_sent' ? 'opacity-100 font-bold text-slate-700 dark:text-slate-200' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                  <span className={cn('shrink-0 transition-opacity', activeKpiKey === 'sms_not_sent' ? 'opacity-100 font-bold text-slate-700 dark:text-slate-200' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                     {activeKpiKey === 'sms_not_sent' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
@@ -1074,19 +1145,19 @@ export default function SmsReports() {
                   : 'border-emerald-300 dark:border-emerald-700/80 hover:border-emerald-500 dark:hover:border-emerald-400 hover:shadow-sm'
               )}
             >
-              <CardContent className="p-3.5 sm:p-4">
+              <CardContent className="p-3.5 sm:p-4 min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 block truncate">
                   WhatsApp Sent
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
                   {stats.whatsappSent}
                 </div>
-                <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-emerald-200/80 dark:border-emerald-800/70">
-                  <span className="flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>Verified dispatch</span>
+                <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-emerald-200/80 dark:border-emerald-800/70 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <CheckCircle2 className="w-3 h-3 shrink-0" />
+                    <span className="truncate">Verified dispatch</span>
                   </span>
-                  <span className={cn('transition-opacity', activeKpiKey === 'wa_sent' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                  <span className={cn('shrink-0 transition-opacity', activeKpiKey === 'wa_sent' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                     {activeKpiKey === 'wa_sent' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
@@ -1106,19 +1177,19 @@ export default function SmsReports() {
                   : 'border-slate-200 dark:border-slate-700/80 hover:border-amber-500 dark:hover:border-amber-400 hover:shadow-sm'
               )}
             >
-              <CardContent className="p-3.5 sm:p-4">
+              <CardContent className="p-3.5 sm:p-4 min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
                   WhatsApp Pending
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
                   {stats.whatsappPending}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-amber-500" />
-                    <span>Awaiting confirm</span>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                    <span className="truncate">Awaiting confirm</span>
                   </span>
-                  <span className={cn('text-amber-600 dark:text-amber-400 transition-opacity', activeKpiKey === 'wa_pending' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                  <span className={cn('text-amber-600 dark:text-amber-400 shrink-0 transition-opacity', activeKpiKey === 'wa_pending' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                     {activeKpiKey === 'wa_pending' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
@@ -1138,19 +1209,19 @@ export default function SmsReports() {
                   : 'border-slate-200 dark:border-slate-700/80 hover:border-rose-500 dark:hover:border-rose-400 hover:shadow-sm'
               )}
             >
-              <CardContent className="p-3.5 sm:p-4">
+              <CardContent className="p-3.5 sm:p-4 min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
                   WhatsApp Failed
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
                   {stats.whatsappFailed}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="flex items-center gap-1">
-                    <XCircle className="w-3 h-3 text-rose-500" />
-                    <span>Dispatch failed</span>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <XCircle className="w-3 h-3 text-rose-500 shrink-0" />
+                    <span className="truncate">Dispatch failed</span>
                   </span>
-                  <span className={cn('text-rose-600 dark:text-rose-400 transition-opacity', activeKpiKey === 'wa_failed' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                  <span className={cn('text-rose-600 dark:text-rose-400 shrink-0 transition-opacity', activeKpiKey === 'wa_failed' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                     {activeKpiKey === 'wa_failed' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
@@ -1170,19 +1241,19 @@ export default function SmsReports() {
                   : 'border-slate-200 dark:border-slate-700/80 hover:border-cyan-500 dark:hover:border-cyan-400 hover:shadow-sm'
               )}
             >
-              <CardContent className="p-3.5 sm:p-4">
+              <CardContent className="p-3.5 sm:p-4 min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 block truncate">
                   WhatsApp Delivered
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-cyan-600 dark:text-cyan-400 mt-1 tabular-nums">
                   {stats.whatsappDelivered}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-                  <span className="flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 text-cyan-500" />
-                    <span>Double tick receipt</span>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-800 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <ShieldCheck className="w-3 h-3 text-cyan-500 shrink-0" />
+                    <span className="truncate">Double tick receipt</span>
                   </span>
-                  <span className={cn('text-cyan-600 dark:text-cyan-400 transition-opacity', activeKpiKey === 'wa_delivered' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
+                  <span className={cn('text-cyan-600 dark:text-cyan-400 shrink-0 transition-opacity', activeKpiKey === 'wa_delivered' ? 'opacity-100 font-bold' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                     {activeKpiKey === 'wa_delivered' ? 'Active' : 'Filter ↓'}
                   </span>
                 </div>
@@ -1314,7 +1385,7 @@ export default function SmsReports() {
         </CardHeader>
         <CardContent className="space-y-4">
           {statsLoading || staffPageLoading ? (
-            <SmsReportContainerSkeleton rows={5} columns={7} />
+            <SmsReportContainerSkeleton rows={5} columns={7} variant="staff-activity" isCollapsed={isCollapsed} />
           ) : staffError ? (
             <div
               role="alert"
@@ -1344,11 +1415,11 @@ export default function SmsReports() {
                 {stats.staffActivity.map((staff) => (
                   <div
                     key={staff.staffId}
-                    className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5"
+                    className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5 min-w-0"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold text-slate-900 dark:text-slate-100 break-words">
                           {staff.staffName}
                         </div>
                         <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -1386,9 +1457,68 @@ export default function SmsReports() {
                 ))}
               </div>
 
-              {/* Tablet / Desktop table layout */}
-              <div className="hidden md:block mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80">
-                <table className="w-full min-w-[680px] lg:min-w-0 text-left text-xs">
+              {/* Tablet / Compact Desktop grouped table layout (zero horizontal sliding) */}
+              <div className={cn('hidden md:block', isCollapsed ? 'lg:hidden' : 'xl:hidden', 'rounded-xl border border-slate-200 dark:border-slate-700/80 overflow-hidden')}>
+                <table className="w-full table-fixed min-w-0 text-left text-xs border-collapse">
+                  <colgroup>
+                    <col className="w-[34%]" />
+                    <col className="w-[15%]" />
+                    <col className="w-[15%]" />
+                    <col className="w-[20%]" />
+                    <col className="w-[16%]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <th className="py-2.5 px-2.5">Staff &amp; Role</th>
+                      <th className="py-2.5 px-2 text-center">SMS</th>
+                      <th className="py-2.5 px-2 text-center">WA</th>
+                      <th className="py-2.5 px-2 text-center">Fail / Pend</th>
+                      <th className="py-2.5 px-2.5 text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800 tabular-nums">
+                    {stats.staffActivity.map((staff) => (
+                      <tr key={staff.staffId} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="py-2.5 px-2.5 min-w-0">
+                          <div className="font-bold text-slate-900 dark:text-slate-100 truncate" title={staff.staffName}>
+                            {staff.staffName}
+                          </div>
+                          <span className="inline-block mt-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">
+                            {staff.staffRole.replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 text-center font-bold text-emerald-700 dark:text-emerald-400">
+                          {staff.smsSent}
+                        </td>
+                        <td className="py-2.5 px-2 text-center font-bold text-teal-700 dark:text-teal-400">
+                          {staff.whatsappSent}
+                        </td>
+                        <td className="py-2.5 px-2 text-center font-semibold">
+                          <span className="text-rose-700 dark:text-rose-400">{staff.failed}</span>
+                          <span className="mx-1 text-slate-300 dark:text-slate-700">/</span>
+                          <span className="text-amber-700 dark:text-amber-400">{staff.pending}</span>
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right font-black text-slate-900 dark:text-slate-100 font-mono">
+                          {staff.totalActions}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Desktop full 7-column table layout */}
+              <div className={cn('hidden', isCollapsed ? 'lg:block' : 'xl:block', 'mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80 min-w-0 w-full')}>
+                <table className={cn('w-full table-fixed text-left text-xs border-collapse', isCollapsed ? 'lg:min-w-0' : 'xl:min-w-0')}>
+                  <colgroup>
+                    <col className="w-[22%]" />
+                    <col className="w-[16%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[13%]" />
+                  </colgroup>
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-3">Staff Member</th>
@@ -1406,13 +1536,13 @@ export default function SmsReports() {
                         key={staff.staffId}
                         className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100">
+                        <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100 truncate" title={staff.staffName}>
                           {staff.staffName}
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-2.5 px-3 min-w-0">
                           <Badge
                             variant="outline"
-                            className="text-[10px] border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60"
+                            className="text-[10px] max-w-full truncate border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60"
                           >
                             {staff.staffRole}
                           </Badge>
@@ -1491,7 +1621,7 @@ export default function SmsReports() {
         </CardHeader>
         <CardContent className="space-y-4">
           {statsLoading || dailyPageLoading ? (
-            <SmsReportContainerSkeleton rows={5} columns={5} />
+            <SmsReportContainerSkeleton rows={5} columns={5} variant="daily-volume" isCollapsed={isCollapsed} />
           ) : dailyError ? (
             <div
               role="alert"
@@ -1552,16 +1682,23 @@ export default function SmsReports() {
                 })}
               </div>
 
-              {/* Tablet / Desktop table layout */}
-              <div className="hidden md:block mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80">
-                <table className="w-full min-w-[580px] lg:min-w-0 text-left text-xs">
+              {/* Tablet / Desktop fluid table layout (zero horizontal sliding) */}
+              <div className="hidden md:block mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80 min-w-0 w-full">
+                <table className="w-full table-fixed min-w-0 text-left text-xs border-collapse">
+                  <colgroup>
+                    <col className="w-[26%]" />
+                    <col className="w-[18%]" />
+                    <col className="w-[20%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[22%]" />
+                  </colgroup>
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                      <th className="py-2.5 px-3">Date (NPT)</th>
-                      <th className="py-2.5 px-3 text-center">SMS Sent</th>
-                      <th className="py-2.5 px-3 text-center">WhatsApp Sent</th>
-                      <th className="py-2.5 px-3 text-center">Failed</th>
-                      <th className="py-2.5 px-3 text-right">Total Daily Sent</th>
+                      <th className="py-2.5 px-2.5 lg:px-3">Date (NPT)</th>
+                      <th className="py-2.5 px-2 lg:px-3 text-center">SMS Sent</th>
+                      <th className="py-2.5 px-2 lg:px-3 text-center">WhatsApp</th>
+                      <th className="py-2.5 px-2 lg:px-3 text-center">Failed</th>
+                      <th className="py-2.5 px-2.5 lg:px-3 text-right">Total Sent</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800 tabular-nums">
@@ -1572,19 +1709,19 @@ export default function SmsReports() {
                           key={day.date}
                           className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                         >
-                          <td className="py-2.5 px-3 font-mono font-medium text-slate-800 dark:text-slate-200">
+                          <td className="py-2.5 px-2.5 lg:px-3 font-mono font-medium text-slate-800 dark:text-slate-200 truncate">
                             {day.date}
                           </td>
-                          <td className="py-2.5 px-3 text-center font-bold text-cyan-700 dark:text-cyan-400">
+                          <td className="py-2.5 px-2 lg:px-3 text-center font-bold text-cyan-700 dark:text-cyan-400">
                             {day.smsSent}
                           </td>
-                          <td className="py-2.5 px-3 text-center font-bold text-emerald-700 dark:text-emerald-400">
+                          <td className="py-2.5 px-2 lg:px-3 text-center font-bold text-emerald-700 dark:text-emerald-400">
                             {day.whatsappSent}
                           </td>
-                          <td className="py-2.5 px-3 text-center font-semibold text-rose-700 dark:text-rose-400">
+                          <td className="py-2.5 px-2 lg:px-3 text-center font-semibold text-rose-700 dark:text-rose-400">
                             {day.failed}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-black font-mono text-slate-900 dark:text-slate-100">
+                          <td className="py-2.5 px-2.5 lg:px-3 text-right font-black font-mono text-slate-900 dark:text-slate-100">
                             {totalDaily}
                           </td>
                         </tr>
@@ -1611,22 +1748,32 @@ export default function SmsReports() {
       {/* Container 3: Full Notification Audit Log (Paginated Max 20/page) */}
       <Card
         id="audit-log-section"
-        className="border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-xs"
+        className="border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-xs min-w-0"
       >
-        <CardHeader className="pb-3 border-b border-slate-200/70 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
+        <CardHeader
+          className={cn(
+            'pb-3 border-b border-slate-200/70 dark:border-slate-800 flex flex-col justify-between gap-3 min-w-0',
+            isCollapsed ? 'lg:flex-row lg:items-center' : 'xl:flex-row xl:items-center'
+          )}
+        >
+          <div className="min-w-0">
             <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <FileText className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-              <span>Full Notification Audit Log ({historyPagination.totalRecords})</span>
+              <FileText className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
+              <span className="break-words">Full Notification Audit Log ({historyPagination.totalRecords})</span>
             </CardTitle>
             <CardDescription className="text-xs text-slate-600 dark:text-slate-400">
               Complete historical record of customer alerts within the selected period.
             </CardDescription>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto">
-            <div className="relative flex-1 sm:flex-initial min-w-[160px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div
+            className={cn(
+              'flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full min-w-0',
+              isCollapsed ? 'lg:w-auto lg:flex-nowrap' : 'xl:w-auto xl:flex-nowrap'
+            )}
+          >
+            <div className="relative w-full sm:flex-1 sm:min-w-[200px] lg:w-56 xl:w-64 min-w-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" />
               <Input
                 placeholder="Search ticket, customer, staff..."
                 value={historySearchInput}
@@ -1638,43 +1785,45 @@ export default function SmsReports() {
                   }
                 }}
                 aria-label="Search notification audit log"
-                className="h-9 sm:h-8 text-xs pl-8 w-full sm:w-52 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-slate-900 dark:text-slate-100 focus-visible:border-cyan-500 focus-visible:ring-cyan-500/30"
+                className="h-9 sm:h-8 text-xs pl-8 pr-3 w-full bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-slate-900 dark:text-slate-100 focus-visible:border-cyan-500 focus-visible:ring-cyan-500/30"
               />
             </div>
 
-            <select
-              value={historyStatusFilter}
-              onChange={(e) => {
-                setActiveKpiKey(null);
-                setHistoryStatusFilter(e.target.value);
-                setHistoryPage(1);
-              }}
-              aria-label="Filter notification logs by status"
-              className="h-9 sm:h-8 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-slate-400 dark:hover:border-slate-600 px-2.5 text-slate-700 dark:text-slate-200 focus-visible:outline-none focus-visible:border-cyan-500 focus-visible:ring-2 focus-visible:ring-cyan-500/30"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="STAFF_CONFIRMED_SENT">Confirmed Sent</option>
-              <option value="PENDING">Pending</option>
-              <option value="FAILED">Failed</option>
-              <option value="NOT_SENT">Not Sent / Skipped</option>
-            </select>
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto min-w-0">
+              <select
+                value={historyStatusFilter}
+                onChange={(e) => {
+                  setActiveKpiKey(null);
+                  setHistoryStatusFilter(e.target.value);
+                  setHistoryPage(1);
+                }}
+                aria-label="Filter notification logs by status"
+                className="h-9 sm:h-8 w-full sm:w-auto min-w-0 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-slate-400 dark:hover:border-slate-600 pl-2.5 pr-7 text-slate-700 dark:text-slate-200 truncate focus-visible:outline-none focus-visible:border-cyan-500 focus-visible:ring-2 focus-visible:ring-cyan-500/30"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="STAFF_CONFIRMED_SENT">Confirmed Sent</option>
+                <option value="PENDING">Pending</option>
+                <option value="FAILED">Failed</option>
+                <option value="NOT_SENT">Not Sent / Skipped</option>
+              </select>
 
-            <select
-              value={historyChannelFilter}
-              onChange={(e) => {
-                setActiveKpiKey(null);
-                setHistoryChannelFilter(e.target.value);
-                setHistoryPage(1);
-              }}
-              aria-label="Filter notification logs by channel"
-              className="h-9 sm:h-8 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-slate-400 dark:hover:border-slate-600 px-2.5 text-slate-700 dark:text-slate-200 focus-visible:outline-none focus-visible:border-cyan-500 focus-visible:ring-2 focus-visible:ring-cyan-500/30"
-            >
-              <option value="ALL">All Channels</option>
-              <option value="SMS_ONLY">All SMS Channels</option>
-              <option value="WINDOWS_PHONE_LINK">Phone Link</option>
-              <option value="SMS_PROTOCOL">SMS Protocol</option>
-              <option value="WHATSAPP">WhatsApp</option>
-            </select>
+              <select
+                value={historyChannelFilter}
+                onChange={(e) => {
+                  setActiveKpiKey(null);
+                  setHistoryChannelFilter(e.target.value);
+                  setHistoryPage(1);
+                }}
+                aria-label="Filter notification logs by channel"
+                className="h-9 sm:h-8 w-full sm:w-auto min-w-0 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-slate-400 dark:hover:border-slate-600 pl-2.5 pr-7 text-slate-700 dark:text-slate-200 truncate focus-visible:outline-none focus-visible:border-cyan-500 focus-visible:ring-2 focus-visible:ring-cyan-500/30"
+              >
+                <option value="ALL">All Channels</option>
+                <option value="SMS_ONLY">All SMS Channels</option>
+                <option value="WINDOWS_PHONE_LINK">Phone Link</option>
+                <option value="SMS_PROTOCOL">SMS Protocol</option>
+                <option value="WHATSAPP">WhatsApp</option>
+              </select>
+            </div>
 
             {hasActiveAuditFilters && (
               <Button
@@ -1682,17 +1831,17 @@ export default function SmsReports() {
                 variant="outline"
                 size="sm"
                 onClick={handleResetAuditFilters}
-                className="h-9 sm:h-8 text-xs border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="h-9 sm:h-8 w-full sm:w-auto shrink-0 whitespace-nowrap text-xs border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <RotateCcw className="w-3 h-3 mr-1" />
+                <RotateCcw className="w-3 h-3 mr-1 shrink-0" />
                 Clear
               </Button>
             )}
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 min-w-0">
           {historyLoading ? (
-            <SmsReportContainerSkeleton rows={6} columns={8} />
+            <SmsReportContainerSkeleton rows={6} columns={8} variant="audit-log" isCollapsed={isCollapsed} />
           ) : historyError ? (
             <div
               role="alert"
@@ -1728,170 +1877,350 @@ export default function SmsReports() {
               )}
             </div>
           ) : (
-            <>
-              {/* Mobile stacked audit cards */}
-              <div className="md:hidden space-y-2.5">
+            <div className={cn('space-y-4 min-w-0 transition-opacity duration-150', historyRefreshing && 'opacity-75')}>
+              {/* MOBILE (< md): Stacked Audit Record Cards */}
+              <div className="md:hidden space-y-2.5 min-w-0">
                 {historyList.map((log) => {
-                  const isConfirmed =
-                    log.status === 'STAFF_CONFIRMED_SENT' ||
-                    log.status === 'SENT' ||
-                    log.status === 'DELIVERED' ||
-                    log.status === 'READ' ||
-                    log.status === 'CARRIER_CONFIRMED_DELIVERED';
-                  const isFailed = log.status === 'FAILED';
-                  const isWa = log.channel === 'WHATSAPP';
+                  const statusMeta = formatAuditStatus(log.status);
+                  const channelMeta = formatAuditChannel(log.channel);
+                  const ts = formatAuditTimestamp(log.createdAt);
+                  const phoneStr = log.customerPhoneNormalized || log.customerPhoneRaw || '—';
 
                   return (
                     <div
                       key={log.id}
-                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 space-y-2"
+                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5 min-w-0"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-bold text-slate-900 dark:text-white tabular-nums">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono text-xs font-bold text-slate-900 dark:text-white tabular-nums break-all">
                               #{log.repairNumber || '—'}
                             </span>
                             <Badge
                               variant="outline"
                               className={cn(
-                                'text-[10px]',
-                                isWa
+                                'text-[10px] font-semibold',
+                                channelMeta.isWhatsapp
                                   ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70'
                                   : 'text-slate-700 bg-white border-slate-300 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700'
                               )}
                             >
-                              {isWa ? 'WhatsApp' : log.channel?.replace(/_/g, ' ') || 'SMS'}
+                              {channelMeta.label}
                             </Badge>
                           </div>
-                          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1 truncate">
+                          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 break-words leading-snug">
                             {log.customerName || 'Customer'}
                           </div>
-                          <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400 tabular-nums">
-                            {log.customerPhoneNormalized || log.customerPhoneRaw || '—'}
-                          </div>
                         </div>
+
                         <Badge
                           variant="outline"
+                          title={statusMeta.raw}
                           className={cn(
-                            'text-[10px] font-bold shrink-0',
-                            isConfirmed
+                            'text-[10px] font-bold shrink-0 max-w-[130px] truncate',
+                            statusMeta.tone === 'confirmed'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
-                              : isFailed
+                              : statusMeta.tone === 'failed'
                               ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
+                              : statusMeta.tone === 'pending'
+                              ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
                               : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                           )}
                         >
-                          {String(log.status || 'UNKNOWN').replace(/_/g, ' ')}
+                          {statusMeta.label}
                         </Badge>
                       </div>
 
                       {log.messageContent && (
-                        <p className="text-xs text-slate-600 dark:text-slate-300 italic line-clamp-2 bg-white dark:bg-slate-900/90 p-2 rounded-lg border border-slate-200 dark:border-slate-800">
-                          &ldquo;{log.messageContent}&rdquo;
-                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAuditLog(log)}
+                          className="w-full text-left p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 hover:border-cyan-400 dark:hover:border-cyan-500/70 transition-colors cursor-pointer space-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+                        >
+                          <p className="text-xs text-slate-700 dark:text-slate-300 italic line-clamp-2 break-words">
+                            &ldquo;{log.messageContent}&rdquo;
+                          </p>
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-cyan-700 dark:text-cyan-400">
+                            <Eye className="w-3 h-3 shrink-0" />
+                            <span>View full message</span>
+                          </span>
+                        </button>
                       )}
 
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/70 dark:border-slate-800/80">
-                        <span className="truncate">Staff: {log.senderStaffName || 'System'}</span>
-                        <span className="font-mono tabular-nums shrink-0">
-                          {log.createdAt
-                            ? new Date(log.createdAt).toLocaleString([], {
-                                dateStyle: 'short',
-                                timeStyle: 'short',
-                              })
-                            : '—'}
-                        </span>
+                      <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800 text-[11px] min-w-0">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                            Phone
+                          </span>
+                          <span className="font-mono font-medium text-slate-800 dark:text-slate-200 tabular-nums break-all">
+                            {phoneStr}
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                            Channel
+                          </span>
+                          <span className="font-medium text-slate-800 dark:text-slate-200 break-words">
+                            {channelMeta.label}
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                            Staff
+                          </span>
+                          <span className="font-medium text-slate-800 dark:text-slate-200 break-words">
+                            {log.senderStaffName || 'System'}
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                            Timestamp
+                          </span>
+                          <span className="font-mono text-slate-700 dark:text-slate-300 tabular-nums">
+                            {ts.date}{ts.time ? ` · ${ts.time}` : ''}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
                 })}
               </div>
 
-              {/* Tablet / Desktop table layout */}
-              <div className="hidden md:block mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80">
-                <table className={cn('w-full text-left text-xs', isCollapsed ? 'min-w-[780px] lg:min-w-0' : 'min-w-[840px] xl:min-w-0')}>
+              {/* TABLET & NARROW DESKTOP (md to <lg collapsed / md to <xl expanded): Compact Grouped Table, Zero Horizontal Scroll */}
+              <div
+                className={cn(
+                  'hidden md:block',
+                  isCollapsed ? 'lg:hidden' : 'xl:hidden',
+                  'rounded-xl border border-slate-200 dark:border-slate-700/80 overflow-hidden bg-white dark:bg-slate-900 min-w-0 w-full'
+                )}
+              >
+                <table className="w-full table-fixed min-w-0 text-left text-xs border-collapse">
+                  <colgroup>
+                    <col className="w-[23%]" />
+                    <col className="w-[26%]" />
+                    <col className="w-[30%]" />
+                    <col className="w-[21%]" />
+                  </colgroup>
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                      <th className="py-2.5 px-3">Ticket #</th>
-                      <th className="py-2.5 px-3">Customer</th>
-                      <th className="py-2.5 px-3">Phone</th>
-                      <th className="py-2.5 px-3">Channel</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3">Staff</th>
-                      <th className="py-2.5 px-3">Message Preview</th>
-                      <th className="py-2.5 px-3 text-right">Timestamp</th>
+                    <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <th className="py-2.5 px-2.5">Ticket # &amp; Status</th>
+                      <th className="py-2.5 px-2.5">Customer &amp; Channel</th>
+                      <th className="py-2.5 px-2.5">Message Preview</th>
+                      <th className="py-2.5 px-2.5 text-right">Staff &amp; Sent</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800 tabular-nums">
                     {historyList.map((log) => {
-                      const isConfirmed =
-                        log.status === 'STAFF_CONFIRMED_SENT' ||
-                        log.status === 'SENT' ||
-                        log.status === 'DELIVERED' ||
-                        log.status === 'READ' ||
-                        log.status === 'CARRIER_CONFIRMED_DELIVERED';
-                      const isFailed = log.status === 'FAILED';
-                      const isWa = log.channel === 'WHATSAPP';
+                      const statusMeta = formatAuditStatus(log.status);
+                      const channelMeta = formatAuditChannel(log.channel);
+                      const ts = formatAuditTimestamp(log.createdAt);
+                      const phoneStr = log.customerPhoneNormalized || log.customerPhoneRaw || '—';
 
                       return (
                         <tr
                           key={log.id}
-                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors align-top"
                         >
-                          <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                            #{log.repairNumber || '—'}
+                          <td className="py-2.5 px-2.5 min-w-0 space-y-1.5">
+                            <div className="font-mono font-bold text-slate-900 dark:text-slate-100 truncate" title={`#${log.repairNumber || '—'}`}>
+                              #{log.repairNumber || '—'}
+                            </div>
+                            <Badge
+                              variant="outline"
+                              title={statusMeta.raw}
+                              className={cn(
+                                'text-[10px] font-bold max-w-full truncate inline-flex',
+                                statusMeta.tone === 'confirmed'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
+                                  : statusMeta.tone === 'failed'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
+                                  : statusMeta.tone === 'pending'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
+                                  : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                              )}
+                            >
+                              {statusMeta.label}
+                            </Badge>
                           </td>
-                          <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[140px]" title={log.customerName || 'Customer'}>
-                            {log.customerName || 'Customer'}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                            {log.customerPhoneNormalized || log.customerPhoneRaw || '—'}
-                          </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
+
+                          <td className="py-2.5 px-2.5 min-w-0 space-y-1">
+                            <div className="font-semibold text-slate-900 dark:text-slate-100 truncate" title={log.customerName || 'Customer'}>
+                              {log.customerName || 'Customer'}
+                            </div>
+                            <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400 truncate" title={phoneStr}>
+                              <span className="text-slate-400 dark:text-slate-500 font-sans mr-1">Ph:</span>
+                              {phoneStr}
+                            </div>
                             <Badge
                               variant="outline"
                               className={cn(
-                                'text-[10px]',
-                                isWa
+                                'text-[10px] max-w-full truncate inline-flex',
+                                channelMeta.isWhatsapp
                                   ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70'
                                   : 'text-slate-700 bg-slate-50 border-slate-200 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700'
                               )}
                             >
-                              {isWa ? 'WhatsApp' : log.channel?.replace(/_/g, ' ') || 'SMS'}
+                              {channelMeta.label}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
+
+                          <td className="py-2.5 px-2.5 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAuditLog(log)}
+                              title="Click to inspect complete message"
+                              className="w-full text-left group/msg cursor-pointer rounded-lg p-1 -m-1 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+                            >
+                              <p className="text-slate-700 dark:text-slate-300 italic line-clamp-2 break-words leading-snug">
+                                &ldquo;{log.messageContent || '—'}&rdquo;
+                              </p>
+                              <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-cyan-700 dark:text-cyan-400">
+                                <Eye className="w-3 h-3 shrink-0" />
+                                <span>View full</span>
+                              </span>
+                            </button>
+                          </td>
+
+                          <td className="py-2.5 px-2.5 min-w-0 text-right space-y-1">
+                            <div className="text-slate-800 dark:text-slate-200 font-medium truncate" title={log.senderStaffName || 'System'}>
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500 mr-1">By:</span>
+                              {log.senderStaffName || 'System'}
+                            </div>
+                            <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono leading-tight">
+                              <div>{ts.date}</div>
+                              {ts.time && <div className="text-[10px] text-slate-500 dark:text-slate-400">{ts.time}</div>}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* DESKTOP (lg+ when sidebar collapsed, xl+ when sidebar expanded): Full 8-Column Fluid Table */}
+              <div
+                className={cn(
+                  'hidden',
+                  isCollapsed ? 'lg:block' : 'xl:block',
+                  'mts-table-scroll rounded-xl border border-slate-200 dark:border-slate-700/80 min-w-0 w-full'
+                )}
+              >
+                <table className={cn('w-full table-fixed text-left text-xs border-collapse', isCollapsed ? 'lg:min-w-0' : 'xl:min-w-0')}>
+                  <colgroup>
+                    <col className="w-[11%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[11%]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-950/70 text-[10px] xl:text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <th className="py-2.5 px-2.5">Ticket #</th>
+                      <th className="py-2.5 px-2.5">Customer</th>
+                      <th className="py-2.5 px-2.5">Phone</th>
+                      <th className="py-2.5 px-2.5">Channel</th>
+                      <th className="py-2.5 px-2.5">Status</th>
+                      <th className="py-2.5 px-2.5">Staff</th>
+                      <th className="py-2.5 px-2.5">Message Preview</th>
+                      <th className="py-2.5 px-2.5 text-right">Timestamp</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800 tabular-nums">
+                    {historyList.map((log) => {
+                      const statusMeta = formatAuditStatus(log.status);
+                      const channelMeta = formatAuditChannel(log.channel);
+                      const ts = formatAuditTimestamp(log.createdAt);
+                      const phoneStr = log.customerPhoneNormalized || log.customerPhoneRaw || '—';
+
+                      return (
+                        <tr
+                          key={log.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors align-middle"
+                        >
+                          <td
+                            className="py-2.5 px-2.5 font-mono font-bold text-slate-900 dark:text-slate-100 truncate"
+                            title={`#${log.repairNumber || '—'}`}
+                          >
+                            #{log.repairNumber || '—'}
+                          </td>
+                          <td
+                            className="py-2.5 px-2.5 font-semibold text-slate-800 dark:text-slate-200 truncate"
+                            title={log.customerName || 'Customer'}
+                          >
+                            {log.customerName || 'Customer'}
+                          </td>
+                          <td
+                            className="py-2.5 px-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 truncate"
+                            title={phoneStr}
+                          >
+                            {phoneStr}
+                          </td>
+                          <td className="py-2.5 px-2.5 min-w-0">
                             <Badge
                               variant="outline"
+                              title={log.channel || 'SMS'}
                               className={cn(
-                                'text-[10px] font-bold',
-                                isConfirmed
+                                'text-[10px] max-w-full truncate inline-flex',
+                                channelMeta.isWhatsapp
+                                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70'
+                                  : 'text-slate-700 bg-slate-50 border-slate-200 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700'
+                              )}
+                            >
+                              {channelMeta.label}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 px-2.5 min-w-0">
+                            <Badge
+                              variant="outline"
+                              title={statusMeta.raw}
+                              className={cn(
+                                'text-[10px] font-bold max-w-full truncate inline-flex',
+                                statusMeta.tone === 'confirmed'
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
-                                  : isFailed
+                                  : statusMeta.tone === 'failed'
                                   ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
+                                  : statusMeta.tone === 'pending'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
                                   : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                               )}
                             >
-                              {String(log.status || 'UNKNOWN').replace(/_/g, ' ')}
+                              {statusMeta.label}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 truncate max-w-[130px]" title={log.senderStaffName || 'System'}>
+                          <td
+                            className="py-2.5 px-2.5 text-slate-700 dark:text-slate-300 truncate"
+                            title={log.senderStaffName || 'System'}
+                          >
                             {log.senderStaffName || 'System'}
                           </td>
-                          <td
-                            title={log.messageContent || ''}
-                            className="py-2.5 px-3 max-w-[240px] truncate text-slate-600 dark:text-slate-400 italic"
-                          >
-                            &ldquo;{log.messageContent || ''}&rdquo;
+                          <td className="py-2.5 px-2.5 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAuditLog(log)}
+                              title={log.messageContent || 'View full message'}
+                              className="w-full text-left flex items-start gap-1.5 group/preview cursor-pointer rounded-md p-1 -m-1 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0"
+                            >
+                              <span className="flex-1 min-w-0 line-clamp-2 break-words text-slate-600 dark:text-slate-300 italic leading-snug">
+                                &ldquo;{log.messageContent || '—'}&rdquo;
+                              </span>
+                              <Eye className="w-3.5 h-3.5 text-slate-400 group-hover/preview:text-cyan-600 dark:group-hover/preview:text-cyan-400 shrink-0 mt-0.5 transition-colors" />
+                            </button>
                           </td>
-                          <td className="py-2.5 px-3 text-right text-slate-500 dark:text-slate-400 text-[11px] font-mono whitespace-nowrap">
-                            {log.createdAt
-                              ? new Date(log.createdAt).toLocaleString([], {
-                                  dateStyle: 'short',
-                                  timeStyle: 'short',
-                                })
-                              : '—'}
+                          <td
+                            className="py-2.5 px-2.5 text-right text-slate-600 dark:text-slate-400 text-[11px] font-mono leading-tight"
+                            title={ts.full}
+                          >
+                            <div className="truncate">{ts.date}</div>
+                            {ts.time && (
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                {ts.time}
+                              </div>
+                            )}
                           </td>
                         </tr>
                       );
@@ -1907,12 +2236,115 @@ export default function SmsReports() {
                 onPageChange={handleHistoryPageChange}
                 itemLabel="record"
                 itemsLabel="records"
-                disabled={historyLoading}
+                disabled={historyLoading || historyRefreshing}
               />
-            </>
+            </div>
           )}
         </CardContent>
       </Card>
+
+      {/* Complete Notification Message Inspection Modal */}
+      <Dialog open={Boolean(selectedAuditLog)} onOpenChange={(open) => !open && setSelectedAuditLog(null)}>
+        <DialogContent className="sm:max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          {selectedAuditLog && (() => {
+            const statusMeta = formatAuditStatus(selectedAuditLog.status);
+            const channelMeta = formatAuditChannel(selectedAuditLog.channel);
+            const ts = formatAuditTimestamp(selectedAuditLog.createdAt);
+            const phoneStr = selectedAuditLog.customerPhoneNormalized || selectedAuditLog.customerPhoneRaw || '—';
+
+            return (
+              <>
+                <DialogHeader className="pr-8">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-sm font-black text-slate-900 dark:text-white">
+                      #{selectedAuditLog.repairNumber || '—'}
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[10px]',
+                        channelMeta.isWhatsapp
+                          ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70'
+                          : 'text-slate-700 bg-slate-50 border-slate-200 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700'
+                      )}
+                    >
+                      {channelMeta.label}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[10px] font-bold',
+                        statusMeta.tone === 'confirmed'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
+                          : statusMeta.tone === 'failed'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
+                          : statusMeta.tone === 'pending'
+                          ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
+                          : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                      )}
+                    >
+                      {statusMeta.label}
+                    </Badge>
+                  </div>
+                  <DialogTitle className="text-base font-extrabold text-slate-900 dark:text-white pt-1">
+                    Notification Audit Record
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+                    Sent {ts.full}
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-4 min-w-0">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 text-xs">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                        Customer
+                      </span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100 break-words">
+                        {selectedAuditLog.customerName || 'Customer'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                        Phone
+                      </span>
+                      <span className="font-mono text-slate-800 dark:text-slate-200 tabular-nums break-all">
+                        {phoneStr}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                        Dispatched By
+                      </span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200 break-words">
+                        {selectedAuditLog.senderStaffName || 'System'}
+                        {selectedAuditLog.senderStaffRole ? ` (${String(selectedAuditLog.senderStaffRole).replace(/_/g, ' ')})` : ''}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                        Timestamp
+                      </span>
+                      <span className="font-mono text-slate-700 dark:text-slate-300 tabular-nums">
+                        {ts.full}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                      Full Message Content
+                    </span>
+                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
+                      {selectedAuditLog.messageContent || 'No message body recorded.'}
+                    </div>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

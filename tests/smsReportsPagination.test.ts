@@ -271,5 +271,42 @@ test('SMS Reports Pagination & Multi-Container Suite', async (t) => {
     assert.ok(paginationSrc.includes('border-slate-300 dark:border-slate-700') && paginationSrc.includes('dark:border-cyan-400'), 'Pagination buttons must keep visible borders in normal and active states');
     assert.ok(skeletonSrc.includes('border-slate-200 dark:border-slate-700/80'), 'Skeleton containers must mirror loaded container borders');
   });
-});
 
+  await t.test('8. SmsReports Audit Log uses sidebar-aware Desktop 8-col, Tablet 4-col, Mobile cards, zero horizontal overflow, and matched skeletons', () => {
+    const smsSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/dashboard/SmsReports.tsx'), 'utf8');
+    const skeletonSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/common/SkeletonLoaders.tsx'), 'utf8');
+
+    // Zero hardcoded horizontal min-widths that cause tablet/laptop sliding
+    assert.ok(!smsSrc.includes('min-w-[840px]'), 'Audit log table must not force 840px horizontal overflow');
+    assert.ok(!smsSrc.includes('min-w-[780px]'), 'Audit log table must not force 780px horizontal overflow');
+    assert.ok(!smsSrc.includes('min-w-[680px]'), 'Staff activity table must not force 680px horizontal overflow');
+    assert.ok(!smsSrc.includes('min-w-[580px]'), 'Daily volume table must not force 580px horizontal overflow');
+
+    // Sidebar-aware breakpoints + table-fixed
+    assert.ok(
+      smsSrc.includes("isCollapsed ? 'lg:hidden' : 'xl:hidden'") &&
+        smsSrc.includes("isCollapsed ? 'lg:block' : 'xl:block'") &&
+        smsSrc.includes('table-fixed'),
+      'Audit log and staff tables must adapt to sidebar collapse state and use table-fixed'
+    );
+
+    // Concise audit status/channel helpers, full message modal, and smooth background refresh
+    assert.ok(smsSrc.includes('formatAuditStatus') && smsSrc.includes('formatAuditChannel'), 'Concise status/channel formatters must exist');
+    assert.ok(smsSrc.includes('selectedAuditLog') && smsSrc.includes('Full Message Content'), 'Full notification message modal must be available');
+    assert.ok(smsSrc.includes('historyRefreshing'), 'Background refresh must avoid blanking existing records');
+
+    // Layout-matched skeletons
+    assert.ok(
+      smsSrc.includes('variant="staff-activity"') &&
+        smsSrc.includes('variant="daily-volume"') &&
+        smsSrc.includes('variant="audit-log"') &&
+        smsSrc.includes('isCollapsed={isCollapsed}'),
+      'All 3 report containers must pass variant and sidebar state to SmsReportContainerSkeleton'
+    );
+    assert.ok(
+      skeletonSrc.includes('sms-report-skeleton-${resolvedVariant}') &&
+        skeletonSrc.includes("grid-cols-1 min-[380px]:grid-cols-2"),
+      'SmsReportContainerSkeleton and SmsKpiCardsSkeleton must match exact responsive breakpoints'
+    );
+  });
+});
