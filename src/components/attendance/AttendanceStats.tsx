@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { AttendanceStatsSkeleton } from '@/components/common/SkeletonLoaders';
 
 interface AttendanceStatsProps {
   stats: {
@@ -27,18 +28,18 @@ interface AttendanceStatsProps {
 }
 
 export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoading }) => {
+  if (isLoading) {
+    return <AttendanceStatsSkeleton />;
+  }
+
   const {
     totalStaff = 0,
     presentCount = 0,
     absentCount = 0,
     lateCount = 0,
-    halfDayCount = 0,
     notMarkedCount = 0,
-    pendingCount = 0,
     attendanceRate = 0,
   } = stats || {};
-
-  const totalMarked = presentCount + absentCount + lateCount + halfDayCount;
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 w-full min-w-0">
@@ -52,8 +53,8 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
             <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
               Total Staff
             </div>
-            <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
-              {isLoading ? '—' : totalStaff}
+            <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
+              {totalStaff}
             </div>
           </div>
         </CardContent>
@@ -69,8 +70,8 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
             <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400 truncate">
               Present
             </div>
-            <div className="text-lg sm:text-xl font-black text-emerald-950 dark:text-emerald-100 tracking-tight">
-              {isLoading ? '—' : presentCount}
+            <div className="text-lg sm:text-xl font-black text-emerald-950 dark:text-emerald-100 tracking-tight tabular-nums">
+              {presentCount}
             </div>
           </div>
         </CardContent>
@@ -86,8 +87,8 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
             <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400 truncate">
               Late
             </div>
-            <div className="text-lg sm:text-xl font-black text-amber-950 dark:text-amber-100 tracking-tight">
-              {isLoading ? '—' : lateCount}
+            <div className="text-lg sm:text-xl font-black text-amber-950 dark:text-amber-100 tracking-tight tabular-nums">
+              {lateCount}
             </div>
           </div>
         </CardContent>
@@ -103,8 +104,8 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
             <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-rose-800 dark:text-rose-400 truncate">
               Absent
             </div>
-            <div className="text-lg sm:text-xl font-black text-rose-950 dark:text-rose-100 tracking-tight">
-              {isLoading ? '—' : absentCount}
+            <div className="text-lg sm:text-xl font-black text-rose-950 dark:text-rose-100 tracking-tight tabular-nums">
+              {absentCount}
             </div>
           </div>
         </CardContent>
@@ -120,8 +121,8 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
             <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 truncate">
               Unmarked
             </div>
-            <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
-              {isLoading ? '—' : notMarkedCount}
+            <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
+              {notMarkedCount}
             </div>
           </div>
         </CardContent>
@@ -157,7 +158,7 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
             </div>
             <div
               className={cn(
-                'text-lg sm:text-xl font-black tracking-tight',
+                'text-lg sm:text-xl font-black tracking-tight tabular-nums',
                 attendanceRate >= 80
                   ? 'text-emerald-950 dark:text-emerald-100'
                   : attendanceRate >= 60
@@ -165,7 +166,7 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
                   : 'text-rose-950 dark:text-rose-100'
               )}
             >
-              {isLoading ? '—' : `${attendanceRate}%`}
+              {`${attendanceRate}%`}
             </div>
           </div>
         </CardContent>
@@ -173,3 +174,4 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
     </div>
   );
 };
+

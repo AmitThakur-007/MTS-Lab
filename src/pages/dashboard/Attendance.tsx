@@ -1,18 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   UserCheck,
   Users,
-  Clock,
   Calendar,
-  Layers,
   History,
-  FileSpreadsheet,
-  CheckCircle2,
-  Lock,
-  RefreshCw,
 } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
@@ -21,7 +13,8 @@ import { useDashboardCache } from '@/store/dashboardCache';
 import { useRealtimeSync } from '@/services/realtime';
 import { api } from '@/services/api';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { normalizeRole, isManagementRole, isSuperAdminRole } from '@/lib/roles';
+import { DestructiveConfirmDialog } from '@/components/common/DestructiveConfirmDialog';
 
 // Subcomponents
 import { AttendanceHeader } from '@/components/attendance/AttendanceHeader';
@@ -39,11 +32,11 @@ import {
 
 export default function Attendance() {
   const { user } = useAuthStore();
-  const role = user?.role || 'STAFF';
-  const isAdminOrSuperAdmin = role === 'SUPER_ADMIN' || role === 'ADMIN';
-  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const role = normalizeRole(user?.role) || 'STAFF';
+  const isSuperAdmin = isSuperAdminRole(role);
+  const isAdminOrSuperAdmin = isSuperAdmin || role === 'ADMIN';
   const isManager = role === 'MANAGER';
-  const isManagement = isAdminOrSuperAdmin || isManager;
+  const isManagement = isManagementRole(role);
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<'roster' | 'monthly' | 'history' | 'personal'>('roster');
@@ -107,13 +100,10 @@ export default function Attendance() {
   const [isPurgeModalOpen, setIsPurgeModalOpen] = useState(false);
   const [isPurging, setIsPurging] = useState(false);
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [isCheckingIn, setIsCheckingIn] = useState(false);
+  const [deletingRecord, setDeletingRecord] = useState<{ id: string; label: string } | null>(null);
 
-  // Realtime hook
-  useRealtimeSync(['attendance'], () => {
-    refreshAllData(true);
-  });
+  const [isLoading, setIsLoading] = useState(true);
+  const hasLoadedInitialRef = useRef(false);
 
   // 1. Fetch Server Time and NPT status
   const fetchServerTime = useCallback(async () => {
@@ -226,7 +216,9 @@ export default function Attendance() {
 
   // Refresh all (with silent background support & SWR cache persistence)
   const refreshAllData = useCallback(async (isBackground = false) => {
-    if (!isBackground) setIsLoading(true);
+    if (!isBackground && !hasLoadedInitialRef.current) {
+      setIsLoading(true);
+    }
     try {
       await Promise.all([
         fetchServerTime(),
@@ -235,8 +227,9 @@ export default function Attendance() {
         isManagement ? fetchHistory() : Promise.resolve(),
         fetchPersonalData(),
       ]);
+      hasLoadedInitialRef.current = true;
     } finally {
-      if (!isBackground) setIsLoading(false);
+      setIsLoading(false);
     }
   }, [
     fetchServerTime,
@@ -249,6 +242,11 @@ export default function Attendance() {
     fetchPersonalData,
   ]);
 
+  // Realtime hook
+  useRealtimeSync(['attendance'], () => {
+    refreshAllData(true);
+  });
+
   // Initial load with SWR cache check: render instantly if cached, revalidate in background
   useEffect(() => {
     const cached = useDashboardCache.getState().attendance;
@@ -259,11 +257,12 @@ export default function Attendance() {
       if (cached.monthlyReport && cached.monthlyReport.length > 0) setMonthlyReport(cached.monthlyReport);
       if (cached.historyRecords && cached.historyRecords.length > 0) setHistoryRecords(cached.historyRecords);
       if (cached.auditLogs && cached.auditLogs.length > 0) setAuditLogs(cached.auditLogs);
+      hasLoadedInitialRef.current = true;
       setIsLoading(false);
       // Quiet background revalidation
       refreshAllData(true);
     } else {
-      refreshAllData(false);
+      refreshAllData(hasLoadedInitialRef.current);
     }
   }, [refreshAllData, user?.id]);
 
@@ -316,27 +315,6 @@ export default function Attendance() {
     }
   };
 
-  // Handle Self Check-In
-  const handleSelfCheckIn = async () => {
-    setIsCheckingIn(true);
-    try {
-      await api.post('/attendance/mark', {
-        type: 'CHECK_IN',
-        notes: 'Self-service digital check-in',
-      });
-      toast.success('Check-in confirmed successfully!');
-      await fetchPersonalData();
-      if (isManagement) {
-        await fetchRoster(selectedDate);
-      }
-    } catch (err: any) {
-      console.error('[SELF CHECK-IN ERROR]', err);
-      toast.error(err?.response?.data?.error || err?.message || 'Failed to check in.');
-    } finally {
-      setIsCheckingIn(false);
-    }
-  };
-
   // Handle Save Edit Record
   const handleSaveRecord = async (payload: {
     userId: string;
@@ -351,13 +329,13 @@ export default function Attendance() {
         userId: payload.userId,
         date: payload.date,
         status: payload.status,
-        time: payload.checkInTime,
+        checkInTime: payload.checkInTime,
         notes: payload.notes,
-        reason: payload.reason,
+        correctionReason: payload.reason,
       });
 
       toast.success('Attendance record updated.');
-      await refreshAllData();
+      await refreshAllData(true);
     } catch (err: any) {
       console.error('[SAVE RECORD ERROR]', err);
       toast.error(err?.response?.data?.error || err?.message || 'Failed to update record.');
@@ -439,9 +417,13 @@ export default function Attendance() {
         .filter((r) => r.status !== 'PRESENT')
         .filter((r) => (isManager ? (r.userId || r.id) !== user?.id : true));
 
-      const userIds = activeStaff.map((s) => s.userId || s.id);
+      const items = activeStaff.map((s) => ({
+        userId: s.userId || s.id,
+        status: 'PRESENT',
+        notes: `Bulk confirmation by ${user?.name || 'Management'}`,
+      }));
 
-      if (userIds.length === 0) {
+      if (items.length === 0) {
         toast.info('All eligible staff members are already marked as Present.');
         setIsBulkModalOpen(false);
         return;
@@ -449,12 +431,10 @@ export default function Attendance() {
 
       await api.post('/attendance/bulk-mark', {
         date: selectedDate,
-        status: 'PRESENT',
-        userIds,
-        notes: `Bulk confirmation by ${user?.name || 'Management'}`,
+        items,
       });
 
-      toast.success(`Successfully marked ${userIds.length} staff member${userIds.length > 1 ? 's' : ''} as Present.`);
+      toast.success(`Successfully marked ${items.length} staff member${items.length > 1 ? 's' : ''} as Present.`);
       setIsBulkModalOpen(false);
       await fetchRoster(selectedDate);
     } catch (err: any) {
@@ -465,17 +445,28 @@ export default function Attendance() {
     }
   };
 
-  // Handle Delete Record (Admin/Super Admin)
-  const handleDeleteRecord = async (recordId: string) => {
-    if (!window.confirm('Are you sure you want to remove this attendance record?')) return;
+  // Request Delete Record via in-app confirmation modal
+  const handleRequestDeleteRecord = (recordId: string) => {
+    const rec = historyRecords.find((r) => r.id === recordId);
+    const label = rec
+      ? `${rec.user?.name || 'Staff Member'} (${rec.date})`
+      : `Record #${recordId.slice(0, 8)}`;
+    setDeletingRecord({ id: recordId, label });
+  };
+
+  // Confirm Delete Record (Super Admin)
+  const handleConfirmDeleteRecord = async () => {
+    if (!deletingRecord) return;
     try {
-      await api.delete(`/attendance/${recordId}`);
+      await api.delete(`/attendance/${deletingRecord.id}`);
       toast.success('Attendance record deleted.');
+      setDeletingRecord(null);
       await fetchHistory();
       await fetchRoster(selectedDate);
     } catch (err: any) {
       console.error('[DELETE RECORD ERROR]', err);
       toast.error(err?.response?.data?.error || err?.message || 'Failed to delete record.');
+      throw err;
     }
   };
 
@@ -488,7 +479,7 @@ export default function Attendance() {
       toast.success(`${purgingStaff.staffName} and all associated records permanently deleted.`);
       setIsPurgeModalOpen(false);
       setPurgingStaff(null);
-      await refreshAllData();
+      await refreshAllData(true);
     } catch (err: any) {
       console.error('[PURGE STAFF ERROR]', err);
       toast.error(err?.response?.data?.error || err?.message || 'Failed to purge staff.');
@@ -520,6 +511,7 @@ export default function Attendance() {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        URL.revokeObjectURL(url);
         toast.success(`Exported ${data.rows.length} attendance rows to CSV.`);
       } else {
         toast.info('No records to export for the selected month.');
@@ -533,7 +525,7 @@ export default function Attendance() {
   // If user is Staff (Non-Management), render dedicated Personal View directly
   if (!isManagement) {
     return (
-      <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 min-w-0">
+      <div className="w-full min-w-0 max-w-full space-y-4 sm:space-y-6 overflow-x-clip">
         <AttendanceHeader
           role={role}
           serverTime={serverTime}
@@ -543,7 +535,7 @@ export default function Attendance() {
           secondsUntilOpen={secondsUntilOpen}
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
-          onRefresh={refreshAllData}
+          onRefresh={() => refreshAllData(true)}
           onExport={handleExportCSV}
           onOpenBulkModal={() => {}}
           isLoading={isLoading}
@@ -562,13 +554,14 @@ export default function Attendance() {
           dailyLogs={myDailyLogs}
           selectedMonth={selectedMonth}
           onMonthChange={setSelectedMonth}
+          isLoading={isLoading}
         />
       </div>
     );
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 min-w-0">
+    <div className="w-full min-w-0 max-w-full space-y-4 sm:space-y-6 overflow-x-clip">
       {/* 1. Header with NPT Time & Quick Controls */}
       <AttendanceHeader
         role={role}
@@ -582,7 +575,7 @@ export default function Attendance() {
           setSelectedDate(date);
           fetchRoster(date);
         }}
-        onRefresh={refreshAllData}
+        onRefresh={() => refreshAllData(true)}
         onExport={handleExportCSV}
         onOpenBulkModal={() => setIsBulkModalOpen(true)}
         isLoading={isLoading}
@@ -594,23 +587,23 @@ export default function Attendance() {
       {/* 2. Executive KPI Cards */}
       <AttendanceStats stats={stats} isLoading={isLoading} />
 
-      {/* 3. Navigation Tabs */}
-      <div className="mts-surface-secondary w-full overflow-x-auto p-1.5 bg-slate-100/80 dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 scrollbar-none">
-        <div className="flex items-center gap-1.5 min-w-max">
+      {/* 3. Responsive Navigation Tabs (Zero horizontal overflow) */}
+      <div className="mts-surface-secondary w-full min-w-0 p-1.5 bg-slate-100/80 dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 min-w-0">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => setActiveTab('roster')}
             className={cn(
-              'h-9 px-3.5 sm:px-4 rounded-xl text-xs font-bold gap-2 transition-all shrink-0 whitespace-nowrap',
+              'h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-bold gap-1.5 sm:gap-2 transition-all min-w-0 justify-center cursor-pointer',
               activeTab === 'roster'
                 ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-400 shadow-2xs font-black'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             )}
           >
             <Users className="w-4 h-4 shrink-0" />
-            <span>Today's Roster & Marking</span>
-            <Badge className="bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 text-[10px] font-mono font-bold px-1.5 py-0 shrink-0">
+            <span className="truncate">Today&apos;s Roster</span>
+            <Badge className="bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 text-[10px] font-mono tabular-nums font-bold px-1.5 py-0 shrink-0">
               {roster.length}
             </Badge>
           </Button>
@@ -623,14 +616,14 @@ export default function Attendance() {
               fetchMonthlyReport(selectedMonth);
             }}
             className={cn(
-              'h-9 px-3.5 sm:px-4 rounded-xl text-xs font-bold gap-2 transition-all shrink-0 whitespace-nowrap',
+              'h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-bold gap-1.5 sm:gap-2 transition-all min-w-0 justify-center cursor-pointer',
               activeTab === 'monthly'
                 ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-400 shadow-2xs font-black'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             )}
           >
             <Calendar className="w-4 h-4 shrink-0" />
-            <span>Monthly Matrix & Analytics</span>
+            <span className="truncate">Monthly Matrix</span>
           </Button>
 
           <Button
@@ -641,14 +634,14 @@ export default function Attendance() {
               fetchHistory();
             }}
             className={cn(
-              'h-9 px-3.5 sm:px-4 rounded-xl text-xs font-bold gap-2 transition-all shrink-0 whitespace-nowrap',
+              'h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-bold gap-1.5 sm:gap-2 transition-all min-w-0 justify-center cursor-pointer',
               activeTab === 'history'
                 ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-400 shadow-2xs font-black'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             )}
           >
             <History className="w-4 h-4 shrink-0" />
-            <span>Attendance Logs & Audit</span>
+            <span className="truncate">{isAdminOrSuperAdmin ? 'Logs & Audit' : 'Attendance Logs'}</span>
           </Button>
 
           <Button
@@ -659,14 +652,14 @@ export default function Attendance() {
               fetchPersonalData();
             }}
             className={cn(
-              'h-9 px-3.5 sm:px-4 rounded-xl text-xs font-bold gap-2 transition-all shrink-0 whitespace-nowrap',
+              'h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-bold gap-1.5 sm:gap-2 transition-all min-w-0 justify-center cursor-pointer',
               activeTab === 'personal'
                 ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-400 shadow-2xs font-black'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             )}
           >
             <UserCheck className="w-4 h-4 shrink-0" />
-            <span>My Personal Attendance</span>
+            <span className="truncate">My Attendance</span>
           </Button>
         </div>
       </div>
@@ -721,7 +714,7 @@ export default function Attendance() {
             setEditingRecord(rec);
             setIsEditModalOpen(true);
           }}
-          onDeleteRecord={handleDeleteRecord}
+          onDeleteRecord={handleRequestDeleteRecord}
           onRefresh={fetchHistory}
         />
       )}
@@ -737,11 +730,11 @@ export default function Attendance() {
           dailyLogs={myDailyLogs}
           selectedMonth={selectedMonth}
           onMonthChange={setSelectedMonth}
+          isLoading={isLoading}
         />
       )}
 
       {/* 5. Interactive Modals */}
-      {/* Edit Record Modal */}
       <EditRecordModal
         isOpen={isEditModalOpen}
         onClose={() => {
@@ -752,7 +745,6 @@ export default function Attendance() {
         onSave={handleSaveRecord}
       />
 
-      {/* Staff Monthly Calendar Modal */}
       {selectedStaffHistory && (
         <StaffHistoryModal
           isOpen={isStaffHistoryOpen}
@@ -770,7 +762,6 @@ export default function Attendance() {
         />
       )}
 
-      {/* Bulk Mark All Modal */}
       <BulkMarkModal
         isOpen={isBulkModalOpen}
         onClose={() => setIsBulkModalOpen(false)}
@@ -780,7 +771,6 @@ export default function Attendance() {
         isSubmitting={isBulkSubmitting}
       />
 
-      {/* Purge Staff Modal (Super Admin) */}
       {purgingStaff && (
         <PurgeStaffModal
           isOpen={isPurgeModalOpen}
@@ -794,6 +784,20 @@ export default function Attendance() {
           isSubmitting={isPurging}
         />
       )}
+
+      <DestructiveConfirmDialog
+        open={Boolean(deletingRecord)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingRecord(null);
+        }}
+        title="Delete Attendance Record"
+        description="This action permanently removes the selected attendance entry and logs the deletion in the audit trail."
+        itemName={deletingRecord?.label}
+        onConfirm={handleConfirmDeleteRecord}
+        confirmButtonText="Delete Record"
+        destructiveActionLabel="Super Admin Attendance Action"
+      />
     </div>
   );
 }
+

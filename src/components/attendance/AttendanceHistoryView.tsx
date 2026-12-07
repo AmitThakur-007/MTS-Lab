@@ -1,24 +1,15 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
-  Filter,
-  Calendar,
   Clock,
-  UserCheck,
-  UserX,
   Edit3,
   Trash2,
-  Download,
   History,
   ShieldCheck,
   CheckCircle2,
   XCircle,
-  AlertCircle,
   HelpCircle,
-  Eye,
-  FileText,
 } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -30,12 +21,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { StaffRosterItem } from './TodayRosterView';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
-import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { AttendanceHistoryTableSkeleton } from '@/components/common/SkeletonLoaders';
 
 export interface AttendanceHistoryRecord {
   id: string;
@@ -94,7 +86,6 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
   isSuperAdmin,
   onOpenEditModal,
   onDeleteRecord,
-  onRefresh,
 }) => {
   const { isCollapsed } = useDashboardSidebar();
   const [searchQuery, setSearchQuery] = useState('');
@@ -106,8 +97,11 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
   const [recordsPage, setRecordsPage] = useState(1);
   const [auditPage, setAuditPage] = useState(1);
 
+  const showActions = isAdminOrSuperAdmin || isSuperAdmin;
+
   // Filter records
   const filteredRecords = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return records.filter((r) => {
       const userName = (r.user?.name || r.markedByName || '').toLowerCase();
       const userEmail = (r.user?.email || '').toLowerCase();
@@ -115,10 +109,11 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
       const dateStr = r.date || '';
 
       const matchesSearch =
-        userName.includes(searchQuery.toLowerCase()) ||
-        userEmail.includes(searchQuery.toLowerCase()) ||
-        notes.includes(searchQuery.toLowerCase()) ||
-        dateStr.includes(searchQuery);
+        !q ||
+        userName.includes(q) ||
+        userEmail.includes(q) ||
+        notes.includes(q) ||
+        dateStr.includes(q);
 
       const matchesUser = selectedUser === 'ALL' || r.userId === selectedUser;
       const matchesStatus = selectedStatus === 'ALL' || r.status === selectedStatus;
@@ -141,6 +136,9 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
     setAuditPage((prev) => clampPage(prev, auditLogs.length, DEFAULT_DASHBOARD_PAGE_SIZE));
   }, [auditLogs.length]);
 
+  // Guard audit mode if user lacks permission
+  const isAuditView = showAuditLogs && isAdminOrSuperAdmin;
+
   const paginatedRecords = useMemo(
     () => paginateArray(filteredRecords, recordsPage, DEFAULT_DASHBOARD_PAGE_SIZE),
     [filteredRecords, recordsPage]
@@ -155,83 +153,129 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
     switch (status) {
       case 'PRESENT':
         return (
-          <Badge className="bg-emerald-500/10 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          <Badge className="bg-emerald-500/10 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-800/70 text-[11px] font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <CheckCircle2 className="w-3 h-3 shrink-0" />
             PRESENT
           </Badge>
         );
       case 'LATE':
         return (
-          <Badge className="bg-amber-500/10 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-500/20 dark:border-amber-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
-            <Clock className="w-3.5 h-3.5 shrink-0" />
+          <Badge className="bg-amber-500/10 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-500/20 dark:border-amber-800/70 text-[11px] font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <Clock className="w-3 h-3 shrink-0" />
             LATE
           </Badge>
         );
       case 'HALF_DAY':
         return (
-          <Badge className="bg-sky-500/10 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-500/20 dark:border-sky-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
-            <Clock className="w-3.5 h-3.5 shrink-0" />
+          <Badge className="bg-sky-500/10 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-500/20 dark:border-sky-800/70 text-[11px] font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <Clock className="w-3 h-3 shrink-0" />
             HALF DAY
           </Badge>
         );
       case 'ABSENT':
         return (
-          <Badge className="bg-rose-500/10 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-500/20 dark:border-rose-800/70 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
-            <XCircle className="w-3.5 h-3.5 shrink-0" />
+          <Badge className="bg-rose-500/10 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-500/20 dark:border-rose-800/70 text-[11px] font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <XCircle className="w-3 h-3 shrink-0" />
             ABSENT
           </Badge>
         );
       default:
         return (
-          <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
-            <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+          <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[11px] font-bold gap-1 px-2 py-0.5 whitespace-nowrap shrink-0">
+            <HelpCircle className="w-3 h-3 shrink-0" />
             {status}
           </Badge>
         );
     }
   };
 
+  const renderRecordActions = (rec: AttendanceHistoryRecord, staffName: string, compact = false) => {
+    if (!showActions) return null;
+    return (
+      <div className="inline-flex items-center justify-end gap-1 shrink-0">
+        {isAdminOrSuperAdmin && (
+          <Tooltip>
+            <TooltipTrigger render={<span className="inline-flex shrink-0" />}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenEditModal(rec)}
+                aria-label={`Edit attendance record for ${staffName}`}
+                className={cn(
+                  compact ? 'h-7 w-7' : 'h-8 w-8',
+                  'p-0 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg shrink-0 cursor-pointer'
+                )}
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">Edit / Correct Record</TooltipContent>
+          </Tooltip>
+        )}
+        {isSuperAdmin && (
+          <Tooltip>
+            <TooltipTrigger render={<span className="inline-flex shrink-0" />}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onDeleteRecord(rec.id)}
+                aria-label={`Delete attendance entry for ${staffName}`}
+                className={cn(
+                  compact ? 'h-7 w-7' : 'h-8 w-8',
+                  'p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg shrink-0 cursor-pointer'
+                )}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">Delete this Attendance Entry</TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 w-full min-w-0 max-w-full">
       {/* Header and View Mode Switcher */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs w-full min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-800 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
             <History className="w-4 h-4" />
           </div>
-          <div>
-            <div className="text-sm font-bold text-slate-900 dark:text-white">
-              {showAuditLogs ? 'Security & Audit Changelog' : 'Complete Attendance Logs'}
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+              {isAuditView ? 'Security & Audit Changelog' : 'Complete Attendance Logs'}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400">
-              {showAuditLogs
+              {isAuditView
                 ? 'Immutable record of all creations, manual edits, and status corrections'
                 : 'Historical record of all staff attendances with date filters and search'}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {isAdminOrSuperAdmin && (
+        {isAdminOrSuperAdmin && (
+          <div className="flex items-center gap-2 shrink-0">
             <Button
-              variant={showAuditLogs ? 'default' : 'outline'}
+              variant={isAuditView ? 'default' : 'outline'}
               size="sm"
               onClick={() => setShowAuditLogs(!showAuditLogs)}
               className={cn(
-                'h-9 px-3 text-xs font-bold rounded-xl gap-1.5 transition-all cursor-pointer',
-                showAuditLogs
+                'h-9 px-3 text-xs font-bold rounded-xl gap-1.5 transition-all cursor-pointer w-full sm:w-auto justify-center',
+                isAuditView
                   ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100'
                   : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
               )}
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{showAuditLogs ? 'View Attendance Records' : 'Audit Trail'}</span>
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAuditView ? 'View Attendance Records' : 'Audit Trail'}</span>
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
-      {!showAuditLogs ? (
+      {!isAuditView ? (
         <>
           {/* Filter Toolbar */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3 bg-white dark:bg-slate-900 p-3 sm:p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs w-full min-w-0">
@@ -242,6 +286,7 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
                 placeholder="Search by staff name, email, notes..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search attendance history"
                 className="pl-9 h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl w-full"
               />
             </div>
@@ -249,7 +294,10 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
             {/* Staff Filter */}
             <div className="min-w-0">
               <Select value={selectedUser} onValueChange={setSelectedUser}>
-                <SelectTrigger className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-xl w-full">
+                <SelectTrigger
+                  aria-label="Filter history by staff member"
+                  className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-xl w-full"
+                >
                   <SelectValue placeholder="All Staff Members" />
                 </SelectTrigger>
                 <SelectContent>
@@ -266,7 +314,10 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
             {/* Status Filter */}
             <div className="min-w-0">
               <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                <SelectTrigger className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl w-full">
+                <SelectTrigger
+                  aria-label="Filter history by attendance status"
+                  className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl w-full"
+                >
                   <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>
                 <SelectContent>
@@ -285,17 +336,15 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                placeholder="From Date"
                 aria-label="Filter from date"
-                className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-2 flex-1 min-w-0"
+                className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-2 flex-1 min-w-0 tabular-nums"
               />
               <Input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                placeholder="To Date"
                 aria-label="Filter to date"
-                className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-2 flex-1 min-w-0"
+                className="h-9 text-xs bg-slate-50/50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-2 flex-1 min-w-0 tabular-nums"
               />
               {(startDate || endDate || selectedUser !== 'ALL' || selectedStatus !== 'ALL' || searchQuery) && (
                 <Button
@@ -309,7 +358,6 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
                     setEndDate('');
                   }}
                   className="h-9 px-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl shrink-0 cursor-pointer"
-                  title="Clear All Filters"
                 >
                   Clear
                 </Button>
@@ -320,58 +368,95 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
           {/* Records Table */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden w-full min-w-0">
             {isLoading ? (
-              <div className="p-4">
-                <TableSkeleton rows={6} columns={6} />
-              </div>
+              <AttendanceHistoryTableSkeleton
+                rows={6}
+                variant="records"
+                isCollapsed={isCollapsed}
+                isAdminOrSuperAdmin={isAdminOrSuperAdmin}
+                isSuperAdmin={isSuperAdmin}
+              />
             ) : filteredRecords.length === 0 ? (
-              <div className="p-12 text-center text-slate-400 font-medium">
+              <div className="p-10 sm:p-12 text-center text-slate-400 font-medium text-sm">
                 No matching attendance history records found.
               </div>
             ) : (
               <>
-                {/* Desktop & Tablet Table */}
-                <div className="hidden md:block mts-table-scroll">
-                  <table className={cn(
-                    "w-full text-left border-collapse",
-                    isCollapsed ? "min-w-[760px] lg:min-w-0" : "min-w-[820px] xl:min-w-0"
-                  )}>
+                {/* Desktop Table */}
+                <div
+                  className={cn(
+                    'hidden mts-table-scroll w-full',
+                    isCollapsed ? 'lg:block' : 'xl:block'
+                  )}
+                >
+                  <table
+                    className={cn(
+                      'w-full table-fixed text-left border-collapse min-w-0',
+                      isCollapsed ? 'lg:min-w-0' : 'xl:min-w-0'
+                    )}
+                  >
+                    <colgroup>
+                      {showActions ? (
+                        <>
+                          <col className="w-[13%]" />
+                          <col className="w-[23%]" />
+                          <col className="w-[15%]" />
+                          <col className="w-[17%]" />
+                          <col className="w-[21%]" />
+                          <col className="w-[11%]" />
+                        </>
+                      ) : (
+                        <>
+                          <col className="w-[14%]" />
+                          <col className="w-[26%]" />
+                          <col className="w-[16%]" />
+                          <col className="w-[19%]" />
+                          <col className="w-[25%]" />
+                        </>
+                      )}
+                    </colgroup>
                     <thead>
                       <tr className="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 select-none">
-                        <th className="py-3.5 pl-4 pr-3 w-[14%] min-w-0">Date</th>
-                        <th className="py-3.5 px-3 w-[24%] min-w-0">Staff Member</th>
-                        <th className="py-3.5 px-3 w-[16%] min-w-0">Status</th>
-                        <th className="py-3.5 px-3 w-[18%] min-w-0">Time & Method</th>
-                        <th className="py-3.5 px-3 w-[18%] min-w-0">Recorded By / Notes</th>
-                        <th className="py-3.5 pl-3 pr-4 w-[10%] min-w-0 text-right">Actions</th>
+                        <th className="py-3.5 pl-4 pr-3 min-w-0">Date</th>
+                        <th className="py-3.5 px-3 min-w-0">Staff Member</th>
+                        <th className="py-3.5 px-3 min-w-0">Status</th>
+                        <th className="py-3.5 px-3 min-w-0">Time &amp; Method</th>
+                        <th className="py-3.5 px-3 min-w-0">Recorded By / Notes</th>
+                        {showActions && (
+                          <th className="py-3.5 pl-3 pr-4 min-w-0 text-right">Actions</th>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                       {paginatedRecords.data.map((rec) => {
                         const staffUser = rec.user;
+                        const staffName = staffUser?.name || 'Staff Member';
                         return (
                           <tr
                             key={rec.id}
                             className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors group"
                           >
                             {/* Date */}
-                            <td className="py-3.5 pl-5 pr-3 align-middle font-mono font-bold text-slate-800 dark:text-slate-200">
+                            <td className="py-3.5 pl-4 pr-3 align-middle font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200 min-w-0 truncate">
                               {rec.date}
                             </td>
 
                             {/* Staff Member */}
-                            <td className="py-3.5 px-3 align-middle">
+                            <td className="py-3.5 px-3 align-middle min-w-0">
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <Avatar className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-slate-200 dark:border-slate-700 shrink-0">
                                   <AvatarImage src={staffUser?.avatarUrl} />
                                   <AvatarFallback className="text-[10px] font-black text-indigo-700 dark:text-indigo-300">
-                                    {(staffUser?.name || 'Staff').slice(0, 2).toUpperCase()}
+                                    {staffName.slice(0, 2).toUpperCase()}
                                   </AvatarFallback>
                                 </Avatar>
                                 <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate max-w-[160px]" title={staffUser?.name}>
-                                    {staffUser?.name || 'Staff Member'}
-                                  </div>
-                                  <div className="text-[10px] text-slate-400 truncate max-w-[160px]">
+                                  <Tooltip>
+                                    <TooltipTrigger render={<div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate" />}>
+                                      {staffName}
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top">{staffName}</TooltipContent>
+                                  </Tooltip>
+                                  <div className="text-[10px] text-slate-400 truncate">
                                     {staffUser?.role || 'Staff'}
                                   </div>
                                 </div>
@@ -379,66 +464,49 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
                             </td>
 
                             {/* Status */}
-                            <td className="py-3.5 px-3 align-middle">
+                            <td className="py-3.5 px-3 align-middle min-w-0">
                               {getStatusBadge(rec.status)}
                             </td>
 
                             {/* Time & Method */}
-                            <td className="py-3.5 px-3 align-middle">
-                              <div className="flex flex-col gap-0.5">
-                                <div className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                            <td className="py-3.5 px-3 align-middle min-w-0">
+                              <div className="flex flex-col gap-0.5 min-w-0">
+                                <div className="text-xs font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1 min-w-0">
                                   <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                  <span>{rec.checkInTime || '—'}</span>
+                                  <span className="truncate">{rec.checkInTime || '—'}</span>
                                 </div>
-                                <div className="text-[10px] text-slate-400 uppercase font-semibold">
+                                <div className="text-[10px] text-slate-400 uppercase font-semibold truncate">
                                   {rec.method || 'VERIFIED'}
                                 </div>
                               </div>
                             </td>
 
                             {/* Recorded By & Notes */}
-                            <td className="py-3.5 px-3 align-middle">
+                            <td className="py-3.5 px-3 align-middle min-w-0">
                               <div className="flex flex-col gap-0.5 min-w-0">
-                                <div className="text-xs text-slate-700 dark:text-slate-300 font-medium truncate max-w-[130px]" title={rec.markedByName || 'System Auto'}>
-                                  {rec.markedByName || 'System Auto'}
-                                </div>
+                                <Tooltip>
+                                  <TooltipTrigger render={<div className="text-xs text-slate-700 dark:text-slate-300 font-medium truncate" />}>
+                                    {rec.markedByName || 'System Auto'}
+                                  </TooltipTrigger>
+                                  <TooltipContent side="top">{rec.markedByName || 'System Auto'}</TooltipContent>
+                                </Tooltip>
                                 {rec.notes && (
-                                  <div className="text-[10px] text-slate-500 italic truncate max-w-[130px]" title={rec.notes}>
-                                    "{rec.notes}"
-                                  </div>
+                                  <Tooltip>
+                                    <TooltipTrigger render={<div className="text-[10px] text-slate-500 italic truncate" />}>
+                                      &ldquo;{rec.notes}&rdquo;
+                                    </TooltipTrigger>
+                                    <TooltipContent side="bottom">{rec.notes}</TooltipContent>
+                                  </Tooltip>
                                 )}
                               </div>
                             </td>
 
                             {/* Actions */}
-                            <td className="py-3.5 pl-3 pr-5 align-middle text-right">
-                              <div className="inline-flex items-center justify-end gap-1 shrink-0">
-                                {isAdminOrSuperAdmin && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => onOpenEditModal(rec)}
-                                    className="h-8 w-8 p-0 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg shrink-0"
-                                    title="Edit / Correct Record"
-                                    aria-label="Edit record"
-                                  >
-                                    <Edit3 className="w-3.5 h-3.5" />
-                                  </Button>
-                                )}
-                                {isSuperAdmin && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => onDeleteRecord(rec.id)}
-                                    className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg shrink-0"
-                                    title="Delete this Attendance Entry"
-                                    aria-label="Delete entry"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </Button>
-                                )}
-                              </div>
-                            </td>
+                            {showActions && (
+                              <td className="py-3.5 pl-3 pr-4 align-middle text-right min-w-0">
+                                {renderRecordActions(rec, staffName, false)}
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
@@ -446,70 +514,112 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
                   </table>
                 </div>
 
-                {/* Mobile Cards */}
-                <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+                {/* Tablet Compact Row View */}
+                <div
+                  className={cn(
+                    'hidden md:block mts-table-scroll divide-y divide-slate-100 dark:divide-slate-800',
+                    isCollapsed ? 'lg:hidden' : 'xl:hidden'
+                  )}
+                >
                   {paginatedRecords.data.map((rec) => {
                     const staffUser = rec.user;
+                    const staffName = staffUser?.name || 'Staff Member';
                     return (
-                      <div key={rec.id} className="p-4 space-y-2.5 bg-white dark:bg-slate-900">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        key={rec.id}
+                        className="p-3.5 sm:p-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors space-y-2 min-w-0"
+                      >
+                        <div className="flex items-center justify-between gap-3 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <Avatar className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-slate-200 dark:border-slate-700 shrink-0">
                               <AvatarImage src={staffUser?.avatarUrl} />
                               <AvatarFallback className="text-[10px] font-black text-indigo-700 dark:text-indigo-300">
-                                {(staffUser?.name || 'Staff').slice(0, 2).toUpperCase()}
+                                {staffName.slice(0, 2).toUpperCase()}
                               </AvatarFallback>
                             </Avatar>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                                {staffUser?.name || 'Staff Member'}
+                                {staffName}
                               </div>
-                              <div className="text-[10px] text-slate-400">
-                                {staffUser?.role || 'Staff'} • <span className="font-mono font-bold text-slate-600 dark:text-slate-300">{rec.date}</span>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                {staffUser?.role || 'Staff'} •{' '}
+                                <span className="font-mono tabular-nums font-bold text-slate-700 dark:text-slate-300">
+                                  {rec.date}
+                                </span>
                               </div>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
-                            {isAdminOrSuperAdmin && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => onOpenEditModal(rec)}
-                                className="h-7 w-7 p-0 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded-lg"
-                                title="Edit Record"
-                                aria-label="Edit record"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </Button>
-                            )}
-                            {isSuperAdmin && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => onDeleteRecord(rec.id)}
-                                className="h-7 w-7 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
-                                title="Delete Entry"
-                                aria-label="Delete entry"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
-                            )}
+                          <div className="flex items-center gap-2 shrink-0">
+                            {getStatusBadge(rec.status)}
+                            {renderRecordActions(rec, staffName, true)}
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pl-10 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
+                          <div className="flex items-center gap-2 font-mono tabular-nums">
+                            <span className="flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
+                              <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                              {rec.checkInTime || '—'}
+                            </span>
+                            <span className="text-[10px] uppercase font-sans font-semibold text-slate-400">
+                              • {rec.method || 'VERIFIED'}
+                            </span>
+                          </div>
+                          <div className="truncate max-w-full">
+                            By <span className="font-medium text-slate-700 dark:text-slate-300">{rec.markedByName || 'System Auto'}</span>
+                            {rec.notes && <span className="italic ml-1.5 text-slate-400">&ldquo;{rec.notes}&rdquo;</span>}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Mobile Cards */}
+                <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+                  {paginatedRecords.data.map((rec) => {
+                    const staffUser = rec.user;
+                    const staffName = staffUser?.name || 'Staff Member';
+                    return (
+                      <div key={rec.id} className="p-3.5 sm:p-4 space-y-2.5 bg-white dark:bg-slate-900 min-w-0">
+                        <div className="flex items-start justify-between gap-2 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <Avatar className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-slate-200 dark:border-slate-700 shrink-0">
+                              <AvatarImage src={staffUser?.avatarUrl} />
+                              <AvatarFallback className="text-[10px] font-black text-indigo-700 dark:text-indigo-300">
+                                {staffName.slice(0, 2).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {staffName}
+                              </div>
+                              <div className="text-[10px] text-slate-400 truncate">
+                                {staffUser?.role || 'Staff'} • <span className="font-mono tabular-nums font-bold text-slate-600 dark:text-slate-300">{rec.date}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {renderRecordActions(rec, staffName, true)}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700 min-w-0">
                           {getStatusBadge(rec.status)}
-                          <div className="text-xs font-mono font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-slate-400" />
-                            {rec.checkInTime || '—'}
+                          <div className="text-xs font-mono tabular-nums font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1 shrink-0">
+                            <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                            <span>{rec.checkInTime || '—'}</span>
                           </div>
                         </div>
 
                         {(rec.markedByName || rec.notes) && (
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
-                            {rec.markedByName && <div>Recorded by: <span className="font-medium text-slate-700 dark:text-slate-300">{rec.markedByName}</span></div>}
-                            {rec.notes && <div className="italic text-slate-400">"{rec.notes}"</div>}
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5 min-w-0">
+                            {rec.markedByName && (
+                              <div className="truncate">
+                                Recorded by: <span className="font-medium text-slate-700 dark:text-slate-300">{rec.markedByName}</span>
+                              </div>
+                            )}
+                            {rec.notes && <div className="italic text-slate-400 break-words">&ldquo;{rec.notes}&rdquo;</div>}
                           </div>
                         )}
                       </div>
@@ -535,57 +645,119 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
           )}
         </>
       ) : (
-        /* Audit Trail Table */
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden">
-          {auditLogs.length === 0 ? (
-            <div className="p-12 text-center text-slate-400 font-medium">
+        /* Audit Trail Table / Responsive Cards */
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden w-full min-w-0">
+          {isLoading ? (
+            <AttendanceHistoryTableSkeleton
+              rows={5}
+              variant="audit"
+              isCollapsed={isCollapsed}
+              isAdminOrSuperAdmin={isAdminOrSuperAdmin}
+              isSuperAdmin={isSuperAdmin}
+            />
+          ) : auditLogs.length === 0 ? (
+            <div className="p-10 sm:p-12 text-center text-slate-400 font-medium text-sm">
               No audit log entries recorded yet.
             </div>
           ) : (
-            <div className="mts-table-scroll">
-              <table className="w-full text-left border-collapse min-w-[660px] lg:min-w-0">
-                <thead>
-                  <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px] font-bold uppercase tracking-wider select-none border-b dark:border-slate-800">
-                    <th className="py-3.5 pl-5 pr-3 w-[25%]">Timestamp (NPT)</th>
-                    <th className="py-3.5 px-3 w-[20%]">Action</th>
-                    <th className="py-3.5 px-3 w-[25%]">Modified By</th>
-                    <th className="py-3.5 pl-3 pr-5 w-[30%]">Audit Details / Changes</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                  {paginatedAuditLogs.data.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
-                      <td className="py-3.5 pl-5 pr-3 align-top font-mono font-medium text-slate-600 dark:text-slate-300">
-                        <div>{log.timeNPT || log.timestamp}</div>
-                        <div className="text-[10px] text-slate-400">Target Date: {log.targetDate}</div>
-                      </td>
-
-                      <td className="py-3.5 px-3 align-top">
-                        <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
-                          {log.action}
-                        </Badge>
-                      </td>
-
-                      <td className="py-3.5 px-3 align-top">
-                        <div className="font-bold text-slate-900 dark:text-slate-100">{log.performedByName}</div>
-                        <div className="text-[10px] text-slate-400 font-semibold">{log.performedByRole}</div>
-                      </td>
-
-                      <td className="py-3.5 pl-3 pr-5 align-top">
-                        <div className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-2 rounded-lg border border-slate-200/60 dark:border-slate-700 overflow-x-auto max-h-24">
-                          {JSON.stringify(log.details)}
-                        </div>
-                      </td>
+            <>
+              {/* Desktop Audit Table */}
+              <div
+                className={cn(
+                  'hidden mts-table-scroll w-full',
+                  isCollapsed ? 'lg:block' : 'xl:block'
+                )}
+              >
+                <table
+                  className={cn(
+                    'w-full table-fixed text-left border-collapse min-w-0',
+                    isCollapsed ? 'lg:min-w-0' : 'xl:min-w-0'
+                  )}
+                >
+                  <colgroup>
+                    <col className="w-[24%]" />
+                    <col className="w-[18%]" />
+                    <col className="w-[22%]" />
+                    <col className="w-[36%]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px] font-bold uppercase tracking-wider select-none border-b dark:border-slate-800">
+                      <th className="py-3.5 pl-4 pr-3 min-w-0">Timestamp (NPT)</th>
+                      <th className="py-3.5 px-3 min-w-0">Action</th>
+                      <th className="py-3.5 px-3 min-w-0">Modified By</th>
+                      <th className="py-3.5 pl-3 pr-4 min-w-0">Audit Details / Changes</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                    {paginatedAuditLogs.data.map((log) => (
+                      <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
+                        <td className="py-3.5 pl-4 pr-3 align-top font-mono tabular-nums font-medium text-slate-600 dark:text-slate-300 min-w-0">
+                          <div className="truncate">{log.timeNPT || log.timestamp}</div>
+                          <div className="text-[10px] text-slate-400">Target Date: {log.targetDate}</div>
+                        </td>
+
+                        <td className="py-3.5 px-3 align-top min-w-0">
+                          <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[10px] font-bold max-w-full truncate">
+                            {log.action}
+                          </Badge>
+                        </td>
+
+                        <td className="py-3.5 px-3 align-top min-w-0">
+                          <div className="font-bold text-slate-900 dark:text-slate-100 truncate">{log.performedByName}</div>
+                          <div className="text-[10px] text-slate-400 font-semibold truncate">{log.performedByRole}</div>
+                        </td>
+
+                        <td className="py-3.5 pl-3 pr-4 align-top min-w-0">
+                          <div className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-2 rounded-lg border border-slate-200/60 dark:border-slate-700 break-words max-h-24 overflow-y-auto">
+                            {JSON.stringify(log.details)}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Tablet & Mobile Audit Cards */}
+              <div
+                className={cn(
+                  'mts-table-scroll divide-y divide-slate-100 dark:divide-slate-800',
+                  isCollapsed ? 'lg:hidden' : 'xl:hidden'
+                )}
+              >
+                {paginatedAuditLogs.data.map((log) => (
+                  <div key={log.id} className="p-3.5 sm:p-4 space-y-2 bg-white dark:bg-slate-900 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                      <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
+                        {log.action}
+                      </Badge>
+                      <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        {log.timeNPT || log.timestamp}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs min-w-0">
+                      <div>
+                        <span className="font-bold text-slate-900 dark:text-slate-100">{log.performedByName}</span>{' '}
+                        <span className="text-[10px] text-slate-400 font-semibold">({log.performedByRole})</span>
+                      </div>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                        Target: {log.targetDate}
+                      </span>
+                    </div>
+
+                    <div className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-2 rounded-lg border border-slate-200/60 dark:border-slate-700 break-all max-h-24 overflow-y-auto">
+                      {JSON.stringify(log.details)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </div>
       )}
 
-      {showAuditLogs && auditLogs.length > 0 && (
+      {isAuditView && !isLoading && auditLogs.length > 0 && (
         <Pagination
           currentPage={paginatedAuditLogs.meta.page}
           totalItems={paginatedAuditLogs.meta.total}
@@ -601,3 +773,4 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
     </div>
   );
 };
+

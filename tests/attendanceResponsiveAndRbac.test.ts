@@ -496,9 +496,21 @@ test('Attendance Dashboard Responsive Layout, Role-Based UI, Overflow & Skeleton
     );
     assert.match(rosterSkSuper, /data-testid="attendance-roster-skeleton"/);
     assert.match(rosterSkSuper, /data-sidebar-collapsed="true"/);
-    assert.match(rosterSkSuper, /hidden xl:block/);
-    assert.match(rosterSkSuper, /hidden md:block xl:hidden/);
+    assert.match(rosterSkSuper, /hidden lg:block/);
+    assert.match(rosterSkSuper, /hidden md:block lg:hidden/);
     assert.match(rosterSkSuper, /md:hidden/);
+
+    const rosterSkExpanded = renderWithProviders(
+      React.createElement(AttendanceRosterTableSkeleton, {
+        rows: 3,
+        isCollapsed: false,
+        isSuperAdmin: false,
+        showQuickActions: true,
+      })
+    );
+    assert.match(rosterSkExpanded, /data-sidebar-collapsed="false"/);
+    assert.match(rosterSkExpanded, /hidden xl:block/);
+    assert.match(rosterSkExpanded, /hidden md:block xl:hidden/);
 
     const historySkManager = renderWithProviders(
       React.createElement(AttendanceHistoryTableSkeleton, {
