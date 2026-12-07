@@ -290,30 +290,242 @@ export function FormSkeleton({ fields = 6 }: { fields?: number }) {
 }
 
 /**
- * Customer Profile Header & Details Skeleton
+ * Customer Profile — Repair History Cards Skeleton (reused during initial load & filter/page transitions)
+ */
+export function CustomerProfileRepairListSkeleton({ count = 3 }: { count?: number }) {
+  const titleWidths = ['w-44', 'w-36', 'w-48', 'w-40'];
+  const descWidths = ['w-56', 'w-48', 'w-64', 'w-52'];
+
+  return (
+    <div
+      role="status"
+      aria-label="Loading repair history"
+      data-testid="customer-profile-repairs-skeleton"
+      className="space-y-3 min-w-0"
+    >
+      <span className="sr-only">Loading repair history...</span>
+      {Array.from({ length: count }).map((_, i) => (
+        <div
+          key={i}
+          className="mts-surface-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden"
+        >
+          <div className="p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+              {/* Device Icon */}
+              <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+
+              {/* Content */}
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-1.5 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Skeleton className="h-3.5 w-24" />
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                    </div>
+                    <Skeleton className={cn('h-4 max-w-full', titleWidths[i % titleWidths.length])} />
+                    <Skeleton className={cn('h-3 max-w-full', descWidths[i % descWidths.length])} />
+                  </div>
+                  <Skeleton className="w-4 h-4 rounded shrink-0 mt-1" />
+                </div>
+
+                {/* Meta row */}
+                <div className="pt-1 flex items-center gap-3 flex-wrap">
+                  <Skeleton className="h-3 w-20" />
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-3 w-16" />
+                </div>
+
+                {/* Optional Warranty / Courier badge row */}
+                {i === 0 && (
+                  <div className="pt-0.5 flex flex-wrap gap-1.5">
+                    <Skeleton className="h-6 w-44 max-w-full rounded-lg" />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Customer Profile Header, Left Info/Notifications & Right Repair History 1:1 Skeleton
  */
 export function CustomerProfileSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="mts-surface-card p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Skeleton className="w-16 h-16 rounded-2xl" />
-          <div className="space-y-2">
-            <Skeleton className="h-6 w-44" />
-            <Skeleton className="h-3.5 w-32" />
+    <div
+      role="status"
+      aria-label="Loading customer profile"
+      data-testid="customer-profile-skeleton"
+      className="w-full max-w-full min-w-0 box-border pb-16 space-y-5 sm:space-y-6 overflow-x-clip"
+    >
+      <span className="sr-only">Loading customer profile...</span>
+
+      {/* Top Navigation Bar */}
+      <div className="flex items-center gap-2 sm:gap-3 pt-2 flex-wrap min-w-0">
+        <Skeleton className="h-10 w-10 rounded-full shrink-0" />
+        <div className="flex items-center gap-2 min-w-0">
+          <Skeleton className="h-3.5 w-16" />
+          <Skeleton className="h-3 w-3 rounded-full shrink-0" />
+          <Skeleton className="h-3.5 w-28 sm:w-36" />
+        </div>
+        <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
+          <Skeleton className="h-9 w-24 rounded-xl" />
+          <Skeleton className="h-9 w-28 sm:w-36 rounded-xl" />
+        </div>
+      </div>
+
+      {/* Main 2-Column Responsive Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] xl:grid-cols-[360px_1fr] gap-5 sm:gap-6 min-w-0">
+        {/* LEFT COLUMN — Profile Card + Notifications Card */}
+        <div className="space-y-4 min-w-0">
+          {/* Profile Card */}
+          <div className="mts-surface-card rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+            {/* Dark Hero Header (uses bright subtle opacity skeletons visible over slate-950 in both themes) */}
+            <div className="bg-slate-950 p-5 sm:p-6 border-b border-slate-900 dark:border-slate-800">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-4 min-w-0 flex-1">
+                  <Skeleton className="w-14 h-14 rounded-2xl shrink-0 bg-white/15" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-5 w-36 max-w-full bg-white/20" />
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Skeleton className="h-3.5 w-20 bg-white/15" />
+                      <Skeleton className="h-4 w-24 rounded-full bg-white/15" />
+                    </div>
+                  </div>
+                </div>
+                <Skeleton className="h-9 w-9 rounded-xl shrink-0 bg-white/10" />
+              </div>
+            </div>
+
+            {/* Contact, Stats, Dates & New Repair Action */}
+            <div className="p-5 sm:p-6 space-y-4">
+              <div className="space-y-3">
+                {[
+                  { labelW: 'w-12', valueW: 'w-28' },
+                  { labelW: 'w-10', valueW: 'w-40' },
+                  { labelW: 'w-16', valueW: 'w-44' },
+                ].map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-3 min-w-0">
+                    <Skeleton className="w-8 h-8 rounded-lg shrink-0" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <Skeleton className={cn('h-2.5', item.labelW)} />
+                      <Skeleton className={cn('h-4 max-w-full', item.valueW)} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="h-px w-full bg-slate-100 dark:bg-slate-800" />
+
+              {/* 2x2 Stats Grid */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="mts-surface-secondary p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 flex flex-col items-center gap-1.5">
+                  <Skeleton className="h-7 w-10" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+                <div className="p-3 bg-amber-50/70 dark:bg-amber-950/30 rounded-2xl border border-amber-100 dark:border-amber-900/50 flex flex-col items-center gap-1.5">
+                  <Skeleton className="h-7 w-8" />
+                  <Skeleton className="h-3 w-12" />
+                </div>
+                <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-2xl border border-emerald-100 dark:border-emerald-900/50 flex flex-col items-center gap-1.5">
+                  <Skeleton className="h-7 w-10" />
+                  <Skeleton className="h-3 w-16" />
+                </div>
+                <div className="p-3 bg-rose-50/70 dark:bg-rose-950/30 rounded-2xl border border-rose-100 dark:border-rose-900/50 flex flex-col items-center gap-1.5">
+                  <Skeleton className="h-7 w-8" />
+                  <Skeleton className="h-3 w-16" />
+                </div>
+              </div>
+
+              {/* Last Visit & Customer Since */}
+              <div className="mts-surface-secondary flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="h-3.5 w-24" />
+              </div>
+              <div className="mts-surface-secondary flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
+                <Skeleton className="h-3.5 w-28" />
+                <Skeleton className="h-3.5 w-24" />
+              </div>
+
+              {/* + New Repair CTA */}
+              <Skeleton className="w-full h-11 rounded-2xl" />
+            </div>
+          </div>
+
+          {/* Customer Notifications Card Skeleton */}
+          <div className="mts-surface-card rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900">
+            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2.5">
+              <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <Skeleton className="h-4 w-40 max-w-full" />
+                <Skeleton className="h-3 w-44 max-w-full" />
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4">
+              <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
+                {[0, 1].map(idx => (
+                  <div
+                    key={idx}
+                    className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1.5"
+                  >
+                    <Skeleton className="h-2.5 w-20" />
+                    <Skeleton className="h-5 w-20 rounded-md" />
+                    <Skeleton className="h-2.5 w-16" />
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2">
+                <Skeleton className="h-2.5 w-36" />
+                <div className="mts-surface-secondary p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5">
+                  <div className="flex justify-between gap-2">
+                    <Skeleton className="h-3 w-20" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="h-2.5 w-28" />
+                </div>
+              </div>
+
+              <Skeleton className="w-full h-9 rounded-xl" />
+            </div>
           </div>
         </div>
-        <div className="flex gap-2">
-          <Skeleton className="h-9 w-24 rounded-xl" />
-          <Skeleton className="h-9 w-28 rounded-xl" />
+
+        {/* RIGHT COLUMN — Repair History Header, Filters, Cards & Pagination */}
+        <div className="space-y-4 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <Skeleton className="w-5 h-5 rounded shrink-0" />
+                <Skeleton className="h-6 w-36" />
+              </div>
+              <Skeleton className="h-3 w-32" />
+            </div>
+
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+              <Skeleton className="h-9 w-full sm:w-36 rounded-xl" />
+              <Skeleton className="h-9 w-full sm:w-36 rounded-xl" />
+            </div>
+          </div>
+
+          <CustomerProfileRepairListSkeleton count={4} />
+
+          {/* Matching Pagination Footer Skeleton */}
+          <div className="mts-surface-card p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <Skeleton className="h-3.5 w-44 max-w-full" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-8 w-16 rounded-lg" />
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-8 w-16 rounded-lg" />
+            </div>
+          </div>
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <StatCardSkeleton />
-        <StatCardSkeleton />
-        <StatCardSkeleton />
-      </div>
-      <TableSkeleton rows={5} columns={5} />
     </div>
   );
 }

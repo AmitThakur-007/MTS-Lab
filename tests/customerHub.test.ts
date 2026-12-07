@@ -272,3 +272,48 @@ test('CustomerHub Responsive Layout: enforces fluid fixed tables, mobile auto-ca
   assert.match(hub, /statsLoading \? \(\s*<Skeleton/, 'KPI summary cards show inline Skeleton placeholders during statsLoading');
 });
 
+// =========================================================================
+// TEST SUITE 7: Customer Profile 1:1 Skeleton, Non-Destructive Refresh & Dark/Light Mode
+// =========================================================================
+test('CustomerProfile: enforces 1:1 layout skeleton, non-destructive background refresh, error UI, and Light/Dark theme consistency', () => {
+  const profilePath = path.join(projectRoot, 'src/pages/dashboard/CustomerProfile.tsx');
+  const skeletonPath = path.join(projectRoot, 'src/components/common/SkeletonLoaders.tsx');
+  const profile = fs.readFileSync(profilePath, 'utf8');
+  const skeletons = fs.readFileSync(skeletonPath, 'utf8');
+
+  // Initial load renders 1:1 CustomerProfileSkeleton instead of centered spinner
+  assert.match(
+    profile,
+    /if\s*\(\s*loading\s*\)\s*\{\s*return\s*<CustomerProfileSkeleton\s*\/>\s*;\s*\}/,
+    'Initial CustomerProfile loading renders CustomerProfileSkeleton'
+  );
+  assert.ok(!profile.includes('Loading Customer Profile...'), 'Centered spinner fallback is removed');
+
+  // Repairs reload reuses CustomerProfileRepairListSkeleton (no inline duplicate pulse markup)
+  assert.match(
+    profile,
+    /repairsLoading\s*\?\s*\(\s*<CustomerProfileRepairListSkeleton/,
+    'Repair history reload renders shared CustomerProfileRepairListSkeleton'
+  );
+
+  // SkeletonLoaders exports both CustomerProfileSkeleton & CustomerProfileRepairListSkeleton
+  assert.ok(skeletons.includes('export function CustomerProfileSkeleton'), 'SkeletonLoaders exports CustomerProfileSkeleton');
+  assert.ok(skeletons.includes('export function CustomerProfileRepairListSkeleton'), 'SkeletonLoaders exports CustomerProfileRepairListSkeleton');
+  assert.match(skeletons, /grid-cols-1 lg:grid-cols-\[340px_1fr\] xl:grid-cols-\[360px_1fr\]/, 'CustomerProfileSkeleton matches 2-column responsive layout');
+  assert.match(skeletons, /bg-slate-950[\s\S]*bg-white\/15/, 'Dark hero header skeleton uses visible translucent placeholders in both themes');
+  assert.match(skeletons, /motion-reduce:animate-none/, 'Base Skeleton respects prefers-reduced-motion');
+
+  // Non-destructive background refresh & dedicated error/not-found UI
+  assert.match(profile, /useRealtimeSync\([^)]*\)\s*=>\s*\{[\s\S]*fetchCustomer\(true\)[\s\S]*fetchRepairs\([^)]*true\)/, 'Realtime sync uses background refresh without blanking page');
+  assert.match(profile, /<DashboardRefreshButton[\s\S]*fetchCustomer\(true\)[\s\S]*fetchRepairs\([^)]*true\)/, 'DashboardRefreshButton uses background refresh');
+  assert.match(profile, /if\s*\(\s*errorState\s*\|\|\s*!customer\s*\)/, 'Dedicated Light/Dark error or missing-customer UI is rendered');
+  assert.ok(profile.includes('Customer record not found'), 'Missing customer state displays clear recovery action');
+
+  // Responsive containment & Dark/Light theme tokens
+  assert.match(profile, /w-full max-w-full min-w-0 box-border[\s\S]*overflow-x-clip/, 'Root uses fluid width, min-w-0, and overflow-x-clip');
+  assert.doesNotMatch(profile, /overflow-x-hidden/, 'CustomerProfile does not clip columns with overflow-x-hidden');
+  assert.doesNotMatch(profile, /\bxs:/, 'CustomerProfile does not use undefined xs: Tailwind prefix');
+  assert.ok(profile.includes('mts-surface-card') && profile.includes('dark:bg-slate-900'), 'CustomerProfile uses MTS LAB surface cards and dark backgrounds');
+  assert.ok(profile.includes('mts-input-surface') && profile.includes('mts-btn-primary'), 'CustomerProfile uses theme-aware input and primary CTA tokens');
+});
+

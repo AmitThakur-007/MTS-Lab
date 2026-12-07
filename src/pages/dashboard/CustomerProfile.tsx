@@ -61,6 +61,7 @@ import { cn } from '@/lib/utils';
 import { formatNPR } from '@/lib/format';
 import { useRealtimeSync } from '@/services/realtime';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
+import { CustomerProfileSkeleton, CustomerProfileRepairListSkeleton } from '@/components/common/SkeletonLoaders';
 import { motion, AnimatePresence } from 'motion/react';
 
 const NEPAL_DISTRICTS = [
@@ -110,12 +111,15 @@ export default function CustomerProfile() {
   const [pagination, setPagination] = useState<any>({ total: 0, page: 1, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [repairsLoading, setRepairsLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorState, setErrorState] = useState<{ type: 'not_found' | 'error'; message: string } | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [notifPage, setNotifPage] = useState(1);
   const repairsSeqRef = useRef(0);
+  const customerRef = useRef<any>(null);
 
   // Edit Customer Dialog
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -152,11 +156,14 @@ export default function CustomerProfile() {
     }
   };
 
-  const fetchCustomer = useCallback(async () => {
+  const fetchCustomer = useCallback(async (isBackground = false) => {
     if (!id) return;
+    if (isBackground) setRefreshing(true);
     try {
       const data = await api.get(`/customers/${id}`);
+      customerRef.current = data;
       setCustomer(data);
+      setErrorState(null);
       setEditForm({
         name: data.name || '',
         phone: data.phone || '',
@@ -169,15 +176,31 @@ export default function CustomerProfile() {
         notes: data.notes || '',
       });
     } catch (err: any) {
-      toast.error(err.message || 'Failed to load customer');
-      navigate('/dashboard/customers');
+      const message = err?.message || 'Failed to load customer';
+      const isNotFound = err?.response?.status === 404 || err?.status === 404 || /not found/i.test(message);
+      if (isBackground && customerRef.current) {
+        toast.error(message);
+      } else {
+        customerRef.current = null;
+        setCustomer(null);
+        setErrorState({
+          type: isNotFound ? 'not_found' : 'error',
+          message,
+        });
+      }
+    } finally {
+      if (isBackground) setRefreshing(false);
     }
   }, [id]);
 
-  const fetchRepairs = useCallback(async (page = 1, status = statusFilter, dateRange = dateFilter) => {
+  const fetchRepairs = useCallback(async (page = 1, status = statusFilter, dateRange = dateFilter, isBackground = false) => {
     if (!id) return;
     const seq = ++repairsSeqRef.current;
-    setRepairsLoading(true);
+    if (isBackground) {
+      setRefreshing(true);
+    } else {
+      setRepairsLoading(true);
+    }
     try {
       const params = new URLSearchParams();
       params.set('page', String(page));
@@ -220,18 +243,27 @@ export default function CustomerProfile() {
       toast.error(err.message || 'Failed to load repair history');
     } finally {
       if (seq === repairsSeqRef.current) {
-        setRepairsLoading(false);
+        if (isBackground) {
+          setRefreshing(false);
+        } else {
+          setRepairsLoading(false);
+        }
       }
     }
   }, [id, statusFilter, dateFilter]);
 
   useEffect(() => {
+    let active = true;
     const load = async () => {
       setLoading(true);
-      await Promise.all([fetchCustomer(), fetchRepairs(1)]);
-      setLoading(false);
+      setErrorState(null);
+      await Promise.all([fetchCustomer(false), fetchRepairs(1, statusFilter, dateFilter, false)]);
+      if (active) setLoading(false);
     };
     load();
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   // Auto-open the edit dialog when navigated from the Customer Hub "Edit" action
@@ -243,8 +275,8 @@ export default function CustomerProfile() {
   }, [location.state, canEdit, customer, loading, openEdit]);
 
   useRealtimeSync(['repair', 'customer'], () => {
-    fetchCustomer();
-    fetchRepairs(currentPage, statusFilter, dateFilter);
+    fetchCustomer(true);
+    fetchRepairs(currentPage, statusFilter, dateFilter, true);
   });
 
   useEffect(() => {
@@ -382,15 +414,77 @@ export default function CustomerProfile() {
   };
 
   if (loading) {
+    return <CustomerProfileSkeleton />;
+  }
+
+  if (errorState || !customer) {
+    const isNotFound = errorState?.type === 'not_found' || !errorState;
     return (
-      <div className="h-full flex flex-col items-center justify-center gap-4">
-        <Loader2 className="h-12 w-12 text-slate-300 animate-spin" />
-        <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">Loading Customer Profile...</p>
+      <div className="w-full max-w-full min-w-0 box-border pb-16 space-y-6 overflow-x-clip">
+        <div className="flex items-center gap-2 sm:gap-3 pt-2">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => navigate('/dashboard/customers')}
+            className="mts-btn-secondary rounded-full h-10 w-10 border-slate-200 dark:border-slate-800 shrink-0 cursor-pointer"
+            aria-label="Back to customers"
+          >
+            <ChevronLeft className="h-4 w-4 shrink-0" />
+          </Button>
+          <Link
+            to="/dashboard/customers"
+            className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+          >
+            Back to Customer Hub
+          </Link>
+        </div>
+
+        <Card className="mts-surface-card rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm max-w-lg mx-auto">
+          <CardContent className="p-6 sm:p-8 text-center space-y-4">
+            <div className={cn(
+              'w-12 h-12 rounded-2xl mx-auto flex items-center justify-center',
+              isNotFound
+                ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                : 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400'
+            )}>
+              <AlertTriangle className="w-6 h-6 shrink-0" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                {isNotFound ? 'Customer record not found' : 'Unable to load customer profile'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 break-words">
+                {errorState?.message || 'This customer record may have been permanently removed or the ID is invalid.'}
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-2.5 flex-wrap pt-2">
+              <Button
+                variant="outline"
+                onClick={() => navigate('/dashboard/customers')}
+                className="mts-btn-secondary rounded-xl h-9 px-4 text-xs font-bold cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5 mr-1 shrink-0" />
+                Customer Hub
+              </Button>
+              {!isNotFound && (
+                <Button
+                  onClick={async () => {
+                    setLoading(true);
+                    await Promise.all([fetchCustomer(false), fetchRepairs(1, statusFilter, dateFilter, false)]);
+                    setLoading(false);
+                  }}
+                  className="mts-btn-primary rounded-xl h-9 px-4 text-xs font-bold cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 mr-1.5 shrink-0" />
+                  Retry
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }
-
-  if (!customer) return null;
 
   const isReturning = (customer.totalRepairs || 0) >= 2;
   const lastVisitStr = customer.latestRepair?.createdAt
@@ -398,10 +492,10 @@ export default function CustomerProfile() {
     : 'Never';
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-8 pb-24 space-y-6 min-w-0">
+    <div className="w-full max-w-full min-w-0 box-border pb-16 space-y-5 sm:space-y-6 overflow-x-clip">
 
       {/* Top Nav */}
-      <div className="flex items-center gap-2 sm:gap-3 pt-2 flex-wrap">
+      <div className="flex items-center gap-2 sm:gap-3 pt-2 flex-wrap min-w-0">
         <Button
           variant="outline"
           size="icon"
@@ -411,12 +505,12 @@ export default function CustomerProfile() {
         >
           <ChevronLeft className="h-4 w-4 shrink-0" />
         </Button>
-        <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium flex-wrap min-w-0">
+        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium flex-wrap min-w-0">
           <Link to="/dashboard/customers" className="hover:text-slate-700 dark:hover:text-slate-200 transition-colors whitespace-nowrap">Customers</Link>
           <ChevronRight className="h-3 w-3 shrink-0" />
-          <span className="text-slate-700 dark:text-slate-200 font-bold truncate max-w-[160px] min-[420px]:max-w-[220px] sm:max-w-xs" title={customer.name}>{customer.name}</span>
+          <span className="text-slate-800 dark:text-slate-100 font-bold truncate max-w-[160px] min-[420px]:max-w-[220px] sm:max-w-xs" title={customer.name}>{customer.name}</span>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
           {canEdit && !customer.archived && (
             <Button
               variant="outline"
@@ -439,7 +533,13 @@ export default function CustomerProfile() {
             </Button>
           )}
           <DashboardRefreshButton
-            onRefresh={async () => { await fetchCustomer(); await fetchRepairs(currentPage, statusFilter, dateFilter); }}
+            isRefreshing={refreshing}
+            onRefresh={async () => {
+              await Promise.all([
+                fetchCustomer(true),
+                fetchRepairs(currentPage, statusFilter, dateFilter, true),
+              ]);
+            }}
             size="sm"
             label="Refresh"
             variant="outline"
@@ -448,14 +548,14 @@ export default function CustomerProfile() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] xl:grid-cols-[360px_1fr] gap-5 sm:gap-6 min-w-0">
 
         {/* LEFT — Customer Profile Card */}
         <div className="space-y-4 min-w-0">
           {/* Profile Card */}
           <Card className="mts-surface-card rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             {/* Dark header */}
-            <div className="bg-slate-950 text-white p-5 sm:p-7">
+            <div className="bg-slate-950 text-white p-5 sm:p-6 border-b border-slate-900 dark:border-slate-800">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="w-14 h-14 rounded-2xl bg-white/10 text-white flex items-center justify-center font-black text-2xl shrink-0 border border-white/10">
@@ -464,10 +564,15 @@ export default function CustomerProfile() {
                   <div className="min-w-0 flex-1">
                     <h2 className="text-lg sm:text-xl font-extrabold tracking-tight break-words" title={customer.name}>{customer.name}</h2>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className="text-xs font-mono text-white/60">{customer.customerId}</span>
+                      <span className="text-xs font-mono text-slate-300/80">{customer.customerId}</span>
                       {isReturning && (
                         <Badge className="text-[9px] px-1.5 py-0.5 bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 font-bold">
                           Returning Customer
+                        </Badge>
+                      )}
+                      {customer.archived && (
+                        <Badge className="text-[9px] px-1.5 py-0.5 bg-rose-500/25 text-rose-200 border border-rose-400/30 font-bold">
+                          Archived
                         </Badge>
                       )}
                     </div>
@@ -480,7 +585,7 @@ export default function CustomerProfile() {
                     onClick={openEdit}
                     aria-label="Edit customer profile"
                     title="Edit customer profile"
-                    className="h-9 w-9 rounded-xl text-white/60 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+                    className="h-9 w-9 rounded-xl text-white/70 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
                   >
                     <Edit3 className="h-4 w-4 shrink-0" />
                   </Button>
@@ -496,17 +601,17 @@ export default function CustomerProfile() {
                     <Phone className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Phone</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Phone</p>
                     <p className="text-sm font-bold text-slate-900 dark:text-white font-mono tabular-nums">{customer.phone}</p>
                   </div>
                 </div>
                 {customer.alternativePhone && (
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                      <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      <Phone className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Alt. Phone</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Alt. Phone</p>
                       <p className="text-sm font-bold text-slate-700 dark:text-slate-200 font-mono tabular-nums">{customer.alternativePhone}</p>
                     </div>
                   </div>
@@ -517,7 +622,7 @@ export default function CustomerProfile() {
                       <Mail className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Email</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Email</p>
                       <p className="text-sm font-bold text-slate-700 dark:text-slate-200 break-all">{customer.email}</p>
                     </div>
                   </div>
@@ -528,12 +633,12 @@ export default function CustomerProfile() {
                       <MapPin className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Location</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Location</p>
                       <p className="text-sm font-bold text-slate-700 dark:text-slate-200 break-words">
                         {[customer.address, customer.municipality, customer.district].filter(Boolean).join(', ')}
                       </p>
                       {customer.landmark && (
-                        <p className="text-[11px] text-slate-400 mt-0.5 break-words">Near: {customer.landmark}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 break-words">Near: {customer.landmark}</p>
                       )}
                     </div>
                   </div>
@@ -544,26 +649,26 @@ export default function CustomerProfile() {
 
               {/* Stats */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="mts-surface-secondary p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 text-center">
+                <div className="mts-surface-secondary p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 text-center min-w-0 overflow-hidden">
                   <p className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">{customer.totalRepairs || 0}</p>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-wide leading-tight mt-0.5">Total Repairs</p>
+                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide leading-tight mt-0.5 truncate">Total Repairs</p>
                 </div>
-                <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-2xl border border-amber-100 dark:border-amber-900/60 text-center">
+                <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-2xl border border-amber-100 dark:border-amber-900/60 text-center min-w-0 overflow-hidden">
                   <p className="text-2xl font-black text-amber-700 dark:text-amber-300 tabular-nums">{customer.activeRepairsCount || 0}</p>
-                  <p className="text-xs font-bold text-amber-500 dark:text-amber-400 uppercase tracking-wide leading-tight mt-0.5">Active</p>
+                  <p className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wide leading-tight mt-0.5 truncate">Active</p>
                 </div>
-                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-100 dark:border-emerald-900/60 text-center">
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-100 dark:border-emerald-900/60 text-center min-w-0 overflow-hidden">
                   <p className="text-2xl font-black text-emerald-700 dark:text-emerald-300 tabular-nums">{customer.completedRepairs || 0}</p>
-                  <p className="text-xs font-bold text-emerald-500 dark:text-emerald-400 uppercase tracking-wide leading-tight mt-0.5">Completed</p>
+                  <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide leading-tight mt-0.5 truncate">Completed</p>
                 </div>
-                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-2xl border border-rose-100 dark:border-rose-900/60 text-center">
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-2xl border border-rose-100 dark:border-rose-900/60 text-center min-w-0 overflow-hidden">
                   <p className="text-2xl font-black text-rose-600 dark:text-rose-300 tabular-nums">{customer.cancelledRepairs || 0}</p>
-                  <p className="text-xs font-bold text-rose-400 uppercase tracking-wide leading-tight mt-0.5">Cancelled</p>
+                  <p className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wide leading-tight mt-0.5 truncate">Cancelled</p>
                 </div>
               </div>
 
               {/* Last Visit */}
-              <div className="mts-surface-secondary flex items-center justify-between text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
+              <div className="mts-surface-secondary flex items-center justify-between gap-2 flex-wrap text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800 min-w-0">
                 <span className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   Last Visit
@@ -571,7 +676,7 @@ export default function CustomerProfile() {
                 <span className="font-bold text-slate-800 dark:text-slate-200">{lastVisitStr}</span>
               </div>
 
-              <div className="mts-surface-secondary flex items-center justify-between text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
+              <div className="mts-surface-secondary flex items-center justify-between gap-2 flex-wrap text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800 min-w-0">
                 <span className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 shrink-0" />
                   Customer Since
@@ -596,41 +701,41 @@ export default function CustomerProfile() {
 
           {/* Customer Notification Tracking Card (SMS & WhatsApp) */}
           <Card className="mts-surface-card rounded-3xl border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900">
-            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold">
-                  <MessageSquare className="w-4 h-4" />
+            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold shrink-0">
+                  <MessageSquare className="w-4 h-4 shrink-0" />
                 </div>
-                <div>
-                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">Customer Notifications</h4>
-                  <p className="text-[11px] text-slate-400 font-medium">SMS & WhatsApp Dispatch Tracking</p>
+                <div className="min-w-0">
+                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">Customer Notifications</h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">SMS &amp; WhatsApp Dispatch Tracking</p>
                 </div>
               </div>
             </div>
 
             <CardContent className="p-4 sm:p-5 space-y-4">
               {/* Separate Status Badges */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
                 {/* SMS Status */}
-                <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">SMS Status</span>
+                <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 min-w-0 overflow-hidden">
+                  <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider block">SMS Status</span>
                   {customer.notificationSummary?.smsStatus === 'SENT' ? (
-                    <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                      <span>Sent</span>
+                    <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="truncate">Sent</span>
                     </Badge>
                   ) : customer.notificationSummary?.smsStatus === 'OPENED' ? (
-                    <Badge variant="outline" className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1">
-                      <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400" />
-                      <span>Awaiting Conf.</span>
+                    <Badge variant="outline" className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
+                      <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+                      <span className="truncate">Awaiting Conf.</span>
                     </Badge>
                   ) : customer.notificationSummary?.smsStatus === 'FAILED' ? (
-                    <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 font-bold text-[10px] py-0.5 px-1.5">
-                      <span>Failed</span>
+                    <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 font-bold text-[10px] py-0.5 px-1.5 max-w-full">
+                      <span className="truncate">Failed</span>
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5">
-                      <span>Not Sent</span>
+                    <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5 max-w-full">
+                      <span className="truncate">Not Sent</span>
                     </Badge>
                   )}
                   <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
@@ -639,25 +744,25 @@ export default function CustomerProfile() {
                 </div>
 
                 {/* WhatsApp Status */}
-                <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">WhatsApp Status</span>
+                <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 min-w-0 overflow-hidden">
+                  <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider block">WhatsApp Status</span>
                   {customer.notificationSummary?.whatsappStatus === 'SENT' ? (
-                    <Badge variant="outline" className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400" />
-                      <span>Sent</span>
+                    <Badge variant="outline" className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
+                      <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400 shrink-0" />
+                      <span className="truncate">Sent</span>
                     </Badge>
                   ) : customer.notificationSummary?.whatsappStatus === 'OPENED' ? (
-                    <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1">
-                      <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                      <span>Awaiting Conf.</span>
+                    <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
+                      <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <span className="truncate">Awaiting Conf.</span>
                     </Badge>
                   ) : customer.notificationSummary?.whatsappStatus === 'FAILED' ? (
-                    <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 font-bold text-[10px] py-0.5 px-1.5">
-                      <span>Failed</span>
+                    <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 font-bold text-[10px] py-0.5 px-1.5 max-w-full">
+                      <span className="truncate">Failed</span>
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5">
-                      <span>Not Sent</span>
+                    <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5 max-w-full">
+                      <span className="truncate">Not Sent</span>
                     </Badge>
                   )}
                   <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
@@ -668,7 +773,7 @@ export default function CustomerProfile() {
 
               {/* Last Notification Date */}
               {customer.notificationSummary?.lastContactedAt && (
-                <div className="mts-surface-secondary text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/40">
+                <div className="mts-surface-secondary text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-1.5 flex-wrap p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/40">
                   <span>Last Message Sent:</span>
                   <strong className="text-slate-800 dark:text-slate-200">
                     {format(parseISO(customer.notificationSummary.lastContactedAt), 'dd MMM yyyy, h:mm a')}
@@ -678,12 +783,12 @@ export default function CustomerProfile() {
 
               {/* Notification History List */}
               <div className="space-y-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
                   Communication History ({notificationHistory.length})
                 </span>
 
                 {notificationHistory.length === 0 ? (
-                  <p className="text-xs text-slate-400 italic text-center py-2">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 italic text-center py-2">
                     No SMS or WhatsApp messages dispatched to this customer yet.
                   </p>
                 ) : (
@@ -692,23 +797,23 @@ export default function CustomerProfile() {
                       {paginatedNotifHistory.map((item: any) => (
                         <div
                           key={item.id}
-                          className="mts-surface-secondary p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs space-y-1"
+                          className="mts-surface-secondary p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs space-y-1 min-w-0"
                         >
                           <div className="flex items-center justify-between gap-1 flex-wrap">
                             <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100 flex items-center gap-1">
                               {item.channel === 'WHATSAPP' ? 'WhatsApp' : 'SMS'}
-                              <span className="text-slate-400 font-normal">#{item.repairNumber || 'N/A'}</span>
+                              <span className="text-slate-500 dark:text-slate-400 font-normal">#{item.repairNumber || 'N/A'}</span>
                             </span>
-                            <span className="text-[9px] font-mono text-slate-400">
+                            <span className="text-[9px] font-mono text-slate-500 dark:text-slate-400">
                               {item.createdAt ? format(parseISO(item.createdAt), 'dd MMM, h:mm a') : ''}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 italic">
-                            "{item.messageContent}"
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 italic break-words">
+                            &ldquo;{item.messageContent}&rdquo;
                           </p>
-                          <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
-                            <span>By: {item.senderStaffName || 'Staff'}</span>
-                            <span className="font-semibold text-slate-700 dark:text-slate-300">
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 pt-0.5 flex-wrap">
+                            <span className="truncate">By: {item.senderStaffName || 'Staff'}</span>
+                            <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">
                               {item.status?.replace(/_/g, ' ')}
                             </span>
                           </div>
@@ -753,24 +858,24 @@ export default function CustomerProfile() {
         <div className="space-y-4 min-w-0">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <h3 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <History className="w-5 h-5 text-slate-400 shrink-0" />
-                Repair History
+                <span>Repair History</span>
               </h3>
-              <p className="text-xs text-slate-400 font-medium mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
                 {pagination.total || 0} total repair{(pagination.total || 0) !== 1 ? 's' : ''} on record
               </p>
             </div>
 
             {/* Filters */}
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
               <Select value={statusFilter} onValueChange={handleStatusFilterChange}>
-                <SelectTrigger className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 w-36 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">
-                  <Filter className="w-3 h-3 mr-1.5" />
+                <SelectTrigger className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 w-full sm:w-36 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">
+                  <Filter className="w-3 h-3 mr-1.5 shrink-0" />
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl">
+                <SelectContent className="rounded-xl dark:border-slate-800">
                   <SelectItem value="ALL" className="text-xs font-bold">All Repairs</SelectItem>
                   <SelectItem value="ACTIVE" className="text-xs font-bold text-amber-600 dark:text-amber-400">Active</SelectItem>
                   <SelectItem value="COMPLETED" className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Completed</SelectItem>
@@ -779,11 +884,11 @@ export default function CustomerProfile() {
               </Select>
 
               <Select value={dateFilter} onValueChange={handleDateFilterChange}>
-                <SelectTrigger className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 w-36 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">
-                  <Calendar className="w-3 h-3 mr-1.5" />
+                <SelectTrigger className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 w-full sm:w-36 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">
+                  <Calendar className="w-3 h-3 mr-1.5 shrink-0" />
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl">
+                <SelectContent className="rounded-xl dark:border-slate-800">
                   <SelectItem value="ALL" className="text-xs font-bold">All Time</SelectItem>
                   <SelectItem value="TODAY" className="text-xs font-bold">Today</SelectItem>
                   <SelectItem value="THIS_MONTH" className="text-xs font-bold">This Month</SelectItem>
@@ -796,34 +901,12 @@ export default function CustomerProfile() {
 
           {/* Repairs List */}
           {repairsLoading ? (
-            <div className="space-y-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="mts-surface-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden animate-pulse">
-                  <div className="p-4 sm:p-5">
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0" />
-                      <div className="flex-1 min-w-0 space-y-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <div className="h-3 w-20 bg-slate-100 dark:bg-slate-800 rounded" />
-                          <div className="h-4 w-16 bg-slate-100 dark:bg-slate-800 rounded-full" />
-                        </div>
-                        <div className="h-4 w-40 bg-slate-100 dark:bg-slate-800 rounded" />
-                        <div className="h-3 w-32 bg-slate-100 dark:bg-slate-800 rounded" />
-                        <div className="flex gap-3 pt-1">
-                          <div className="h-3 w-20 bg-slate-100 dark:bg-slate-800 rounded" />
-                          <div className="h-3 w-16 bg-slate-100 dark:bg-slate-800 rounded" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <CustomerProfileRepairListSkeleton count={3} />
           ) : repairs.length === 0 ? (
-            <div className="mts-surface-secondary flex flex-col items-center justify-center py-16 gap-3 bg-slate-50 dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800">
-              <Smartphone className="h-10 w-10 text-slate-200 dark:text-slate-700" />
-              <p className="text-sm font-bold text-slate-400">No repairs found</p>
-              <p className="text-xs text-slate-400">
+            <div className="mts-surface-secondary flex flex-col items-center justify-center py-14 px-4 text-center gap-3 bg-slate-50 dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800">
+              <Smartphone className="h-10 w-10 text-slate-300 dark:text-slate-600 shrink-0" />
+              <p className="text-sm font-bold text-slate-600 dark:text-slate-300">No repairs found</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {statusFilter !== 'ALL' || dateFilter !== 'ALL' ? 'Try changing the filters above.' : 'No repairs registered yet for this customer.'}
               </p>
             </div>
@@ -834,7 +917,7 @@ export default function CustomerProfile() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="space-y-3"
+                className={cn('space-y-3 transition-opacity duration-200', refreshing && 'opacity-75')}
               >
                 {repairs.map((repair, idx) => (
                   <motion.div
@@ -860,13 +943,13 @@ export default function CustomerProfile() {
 
                         {/* Content */}
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2 flex-wrap">
-                            <div className="min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-mono font-black text-xs text-slate-600 dark:text-slate-300">{repair.repairNumber}</span>
                                 <RepairStatusBadge status={repair.status} />
                                 {repair.priority === 'URGENT' && (
-                                  <Badge className="text-[9px] px-1.5 py-0.5 bg-rose-600 text-white font-bold animate-pulse">URGENT</Badge>
+                                  <Badge className="text-[9px] px-1.5 py-0.5 bg-rose-600 text-white font-bold motion-safe:animate-pulse">URGENT</Badge>
                                 )}
                                 {repair.priority === 'HIGH' && (
                                   <Badge className="text-[9px] px-1.5 py-0.5 bg-amber-500 text-white font-bold">HIGH</Badge>
@@ -883,24 +966,24 @@ export default function CustomerProfile() {
                           </div>
 
                           {/* Meta row */}
-                          <div className="mt-3 flex items-center gap-3 flex-wrap text-[11px] text-slate-400 font-medium">
+                          <div className="mt-3 flex items-center gap-3 flex-wrap text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                             <span className="flex items-center gap-1">
                               <Calendar className="w-3 h-3 shrink-0" />
                               {repair.createdAt ? format(parseISO(repair.createdAt), 'dd MMM yyyy') : '—'}
                             </span>
                             {repair.technician && (
-                              <span className="flex items-center gap-1">
+                              <span className="flex items-center gap-1 min-w-0 max-w-[160px]">
                                 <User className="w-3 h-3 shrink-0" />
-                                {repair.technician.name}
+                                <span className="truncate">{repair.technician.name}</span>
                               </span>
                             )}
                             {repair.estimatedCost && (
-                              <span className="font-bold text-slate-600 dark:text-slate-300 tabular-nums">
+                              <span className="font-bold text-slate-700 dark:text-slate-200 tabular-nums">
                                 {formatNPR(repair.estimatedCost)}
                               </span>
                             )}
                             {repair.imeiNumber && (
-                              <span className="font-mono text-[10px]">IMEI: {repair.imeiNumber}</span>
+                              <span className="font-mono text-[10px] break-all">IMEI: {repair.imeiNumber}</span>
                             )}
                           </div>
 
@@ -1272,8 +1355,8 @@ export default function CustomerProfile() {
           onOpenChange={setIsSmsModalOpen}
           repair={selectedRepairForSms}
           onSuccess={() => {
-            fetchCustomer();
-            fetchRepairs(currentPage, statusFilter, dateFilter);
+            fetchCustomer(true);
+            fetchRepairs(currentPage, statusFilter, dateFilter, true);
           }}
         />
       )}
