@@ -22,16 +22,12 @@ import { Badge } from '@/components/ui/badge';
 import {
   Clock,
   CheckCircle2,
-  XCircle,
   AlertTriangle,
-  Calendar,
   User,
   ShieldAlert,
   Loader2,
-  HelpCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { StaffRosterItem } from './TodayRosterView';
 
 // 1. Edit / Correct Record Modal
 interface EditRecordModalProps {
@@ -71,7 +67,7 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!record) return;
+    if (!record || isSubmitting) return;
     setIsSubmitting(true);
     try {
       await onSave({
@@ -91,22 +87,21 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
   if (!record) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="mts-modal-surface sm:max-w-md rounded-2xl">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
+      <DialogContent className="mts-modal-surface max-w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl">
         <DialogHeader>
-          <DialogTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Clock className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-            Edit / Correct Attendance Record
+          <DialogTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 pr-6">
+            <Clock className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span>Edit / Correct Attendance Record</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
             Authoritative update for{' '}
             <strong className="text-slate-800 dark:text-slate-200">{record.name || record.user?.name || 'Staff Member'}</strong>{' '}
-            on <strong className="text-slate-800 dark:text-slate-200">{record.date}</strong>.
+            on <strong className="text-slate-800 dark:text-slate-200 font-mono">{record.date}</strong>.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
-          {/* Status Selector */}
           <div className="space-y-1.5">
             <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Attendance Status</Label>
             <Select value={status} onValueChange={setStatus}>
@@ -122,7 +117,6 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
             </Select>
           </div>
 
-          {/* Check-In Time */}
           <div className="space-y-1.5">
             <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Check-In Time (NPT)</Label>
             <Input
@@ -134,7 +128,6 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
             />
           </div>
 
-          {/* Notes / Remarks */}
           <div className="space-y-1.5">
             <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Internal Notes (Optional)</Label>
             <Input
@@ -145,7 +138,6 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
             />
           </div>
 
-          {/* Correction Reason */}
           <div className="space-y-1.5">
             <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Correction Reason (For Audit Log)</Label>
             <Textarea
@@ -157,13 +149,14 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
             />
           </div>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-2 gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onClose}
-              className="mts-btn-secondary h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold dark:text-slate-200 dark:hover:bg-slate-800"
+              disabled={isSubmitting}
+              className="mts-btn-secondary h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
             >
               Cancel
             </Button>
@@ -171,7 +164,7 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
               type="submit"
               size="sm"
               disabled={isSubmitting}
-              className="mts-btn-primary h-9 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold gap-1.5"
+              className="mts-btn-primary h-9 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
@@ -209,7 +202,6 @@ export const StaffHistoryModal: React.FC<StaffHistoryModalProps> = ({
   isOpen,
   onClose,
   staffName,
-  userId,
   dailyLogs,
   stats,
   isLoading,
@@ -218,13 +210,13 @@ export const StaffHistoryModal: React.FC<StaffHistoryModalProps> = ({
 }) => {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="mts-modal-surface sm:max-w-2xl max-h-[85vh] flex flex-col rounded-3xl p-0 overflow-hidden">
-        <DialogHeader className="mts-surface-secondary p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <DialogTitle className="text-lg font-black text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <User className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                {staffName} — Monthly Attendance
+      <DialogContent className="mts-modal-surface max-w-[calc(100vw-1.5rem)] sm:max-w-2xl max-h-[85vh] flex flex-col rounded-2xl sm:rounded-3xl p-0 overflow-hidden">
+        <DialogHeader className="mts-surface-secondary p-4 sm:p-6 pr-10 sm:pr-12 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
+            <div className="min-w-0">
+              <DialogTitle className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 flex items-center gap-2 min-w-0">
+                <User className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <span className="truncate">{staffName} — Monthly Attendance</span>
               </DialogTitle>
               <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Complete daily breakdown for {selectedMonth}.
@@ -233,33 +225,34 @@ export const StaffHistoryModal: React.FC<StaffHistoryModalProps> = ({
 
             <input
               type="month"
+              aria-label="Select month"
               value={selectedMonth}
               onChange={(e) => onMonthChange(e.target.value)}
-              className="mts-input-surface h-8 px-2 text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg shadow-2xs"
+              className="mts-input-surface h-8 px-2.5 text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg shadow-2xs w-full sm:w-auto shrink-0"
             />
           </div>
         </DialogHeader>
 
         {/* Quick KPI Bar */}
-        <div className="mts-modal-surface grid grid-cols-3 gap-3 p-4 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 text-center">
-          <div className="p-2 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-100 dark:border-emerald-800">
-            <div className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase">Days Present</div>
-            <div className="text-lg font-black text-emerald-950 dark:text-emerald-100">{stats.presentCount}</div>
+        <div className="mts-modal-surface grid grid-cols-3 gap-2 sm:gap-3 p-3 sm:p-4 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 text-center">
+          <div className="p-2 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-100 dark:border-emerald-800 min-w-0">
+            <div className="text-[9px] sm:text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase truncate">Days Present</div>
+            <div className="text-base sm:text-lg font-black text-emerald-950 dark:text-emerald-100 tabular-nums">{stats.presentCount}</div>
           </div>
-          <div className="p-2 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-100 dark:border-rose-800">
-            <div className="text-[10px] font-bold text-rose-800 dark:text-rose-300 uppercase">Days Absent</div>
-            <div className="text-lg font-black text-rose-950 dark:text-rose-100">{stats.absentCount}</div>
+          <div className="p-2 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-100 dark:border-rose-800 min-w-0">
+            <div className="text-[9px] sm:text-[10px] font-bold text-rose-800 dark:text-rose-300 uppercase truncate">Days Absent</div>
+            <div className="text-base sm:text-lg font-black text-rose-950 dark:text-rose-100 tabular-nums">{stats.absentCount}</div>
           </div>
-          <div className="p-2 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-100 dark:border-indigo-800">
-            <div className="text-[10px] font-bold text-indigo-800 dark:text-indigo-300 uppercase">Monthly Rate</div>
-            <div className="text-lg font-black text-indigo-950 dark:text-indigo-100">
+          <div className="p-2 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-100 dark:border-indigo-800 min-w-0">
+            <div className="text-[9px] sm:text-[10px] font-bold text-indigo-800 dark:text-indigo-300 uppercase truncate">Monthly Rate</div>
+            <div className="text-base sm:text-lg font-black text-indigo-950 dark:text-indigo-100 tabular-nums">
               {stats.attendanceRate !== null ? `${stats.attendanceRate}%` : '100%'}
             </div>
           </div>
         </div>
 
         {/* Log List */}
-        <div className="flex-1 overflow-y-auto p-4 divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 divide-y divide-slate-100 dark:divide-slate-800">
           {isLoading ? (
             <div className="p-8 text-center text-slate-400 text-xs font-medium">
               <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-600 dark:text-indigo-400" />
@@ -273,28 +266,28 @@ export const StaffHistoryModal: React.FC<StaffHistoryModalProps> = ({
             dailyLogs.map((log) => {
               const isSat = log.dayOfWeek === 'Sat';
               return (
-                <div key={log.date} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2.5">
+                <div key={log.date} className="py-2.5 flex items-center justify-between gap-3 text-xs min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <span
                       className={cn(
-                        'w-8 h-8 rounded-lg flex flex-col items-center justify-center font-mono font-bold text-[10px]',
+                        'w-8 h-8 rounded-lg flex flex-col items-center justify-center font-mono font-bold text-[10px] shrink-0',
                         isSat ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                       )}
                     >
                       <span>{log.dayOfWeek}</span>
                       <span>{log.date.split('-')[2]}</span>
                     </span>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100">{log.date}</div>
+                    <div className="min-w-0">
+                      <div className="font-bold font-mono tabular-nums text-slate-800 dark:text-slate-100">{log.date}</div>
                       {log.record?.formattedCheckInTime && (
-                        <div className="text-[10px] text-slate-400 font-mono">
+                        <div className="text-[10px] text-slate-400 font-mono truncate">
                           Check-in: {log.record.formattedCheckInTime}
                         </div>
                       )}
                     </div>
                   </div>
 
-                  <div>
+                  <div className="shrink-0">
                     {log.status === 'PRESENT' && (
                       <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold">
                         PRESENT
@@ -336,7 +329,7 @@ export const StaffHistoryModal: React.FC<StaffHistoryModalProps> = ({
             variant="outline"
             size="sm"
             onClick={onClose}
-            className="mts-btn-secondary h-9 px-4 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold dark:text-slate-200 dark:hover:bg-slate-800"
+            className="mts-btn-secondary h-9 px-4 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
           >
             Close
           </Button>
@@ -365,37 +358,38 @@ export const BulkMarkModal: React.FC<BulkMarkModalProps> = ({
   isSubmitting,
 }) => {
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="mts-modal-surface sm:max-w-md rounded-2xl">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
+      <DialogContent className="mts-modal-surface max-w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl">
         <DialogHeader>
-          <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-            Mark All Staff Present
+          <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 pr-6">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>Mark All Staff Present</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
-            This will record attendance as <strong className="text-emerald-700 dark:text-emerald-400">PRESENT</strong> for all{' '}
+            This will record attendance as <strong className="text-emerald-700 dark:text-emerald-400">PRESENT</strong> for eligible{' '}
             <strong className="text-slate-800 dark:text-slate-200">{totalStaff} active staff members</strong> for{' '}
-            <strong className="text-slate-800 dark:text-slate-200">{targetDate}</strong>.
+            <strong className="text-slate-800 dark:text-slate-200 font-mono">{targetDate}</strong>.
           </DialogDescription>
         </DialogHeader>
 
         <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs text-emerald-800 dark:text-emerald-300 space-y-1">
           <div className="font-bold flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            Instant Batch Attendance Confirmation
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>Instant Batch Attendance Confirmation</span>
           </div>
           <p className="text-[11px] leading-relaxed text-emerald-700 dark:text-emerald-400">
-            Existing records for today will be updated to PRESENT. Individual exceptions (Late/Absent) can still be adjusted individually afterwards.
+            Existing unmarked records for today will be updated to PRESENT. Individual exceptions (Late/Absent) can still be adjusted individually afterwards.
           </p>
         </div>
 
-        <DialogFooter className="pt-2">
+        <DialogFooter className="pt-2 gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={onClose}
-            className="mts-btn-secondary h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold dark:text-slate-200 dark:hover:bg-slate-800"
+            disabled={isSubmitting}
+            className="mts-btn-secondary h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
           >
             Cancel
           </Button>
@@ -404,7 +398,7 @@ export const BulkMarkModal: React.FC<BulkMarkModalProps> = ({
             size="sm"
             onClick={onConfirm}
             disabled={isSubmitting}
-            className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold gap-1.5"
+            className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
           >
             {isSubmitting ? (
               <>
@@ -434,17 +428,16 @@ export const PurgeStaffModal: React.FC<PurgeStaffModalProps> = ({
   isOpen,
   onClose,
   staffName,
-  userId,
   onConfirm,
   isSubmitting,
 }) => {
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="mts-modal-surface sm:max-w-md rounded-2xl border-rose-200 dark:border-rose-900">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
+      <DialogContent className="mts-modal-surface max-w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl border-rose-200 dark:border-rose-900">
         <DialogHeader>
-          <DialogTitle className="text-base font-bold text-rose-900 dark:text-rose-200 flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400" />
-            Permanent Staff Removal (Super Admin)
+          <DialogTitle className="text-base font-bold text-rose-900 dark:text-rose-200 flex items-center gap-2 pr-6">
+            <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
+            <span>Permanent Staff Removal (Super Admin)</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
             Permanently delete <strong className="text-slate-800 dark:text-slate-200">{staffName}</strong> and all associated attendance history records.
@@ -453,21 +446,22 @@ export const PurgeStaffModal: React.FC<PurgeStaffModalProps> = ({
 
         <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-800 dark:text-rose-300 space-y-1">
           <div className="font-bold flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-            Irreversible Action
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            <span>Irreversible Action</span>
           </div>
           <p className="text-[11px] leading-relaxed text-rose-700 dark:text-rose-400">
             This operation completely cleanses the employee from Staff rosters and all historical attendance databases.
           </p>
         </div>
 
-        <DialogFooter className="pt-2">
+        <DialogFooter className="pt-2 gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={onClose}
-            className="mts-btn-secondary h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold dark:text-slate-200 dark:hover:bg-slate-800"
+            disabled={isSubmitting}
+            className="mts-btn-secondary h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
           >
             Cancel
           </Button>
@@ -476,7 +470,7 @@ export const PurgeStaffModal: React.FC<PurgeStaffModalProps> = ({
             size="sm"
             onClick={onConfirm}
             disabled={isSubmitting}
-            className="h-9 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-1.5"
+            className="h-9 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
           >
             {isSubmitting ? (
               <>
