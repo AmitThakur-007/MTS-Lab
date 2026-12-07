@@ -225,3 +225,50 @@ test('CustomerHub Component: provides data table, overview stats, bulk selection
   assert.ok(content.includes('dark:text-slate-100') || content.includes('dark:text-white'), 'CustomerHub must support dark mode typography');
   assert.ok(content.includes('dark:border-slate-800'), 'CustomerHub must support dark mode borders');
 });
+
+// =========================================================================
+// TEST SUITE 6: Responsive Layout, Containment, View Sync & 1:1 Skeleton
+// =========================================================================
+test('CustomerHub Responsive Layout: enforces fluid fixed tables, mobile auto-cards, filter wrapping, and 1:1 skeleton', () => {
+  const hubPath = path.join(projectRoot, 'src/pages/dashboard/CustomerHub.tsx');
+  const skeletonPath = path.join(projectRoot, 'src/components/common/SkeletonLoaders.tsx');
+  const hub = fs.readFileSync(hubPath, 'utf8');
+  const skeletons = fs.readFileSync(skeletonPath, 'utf8');
+
+  // Root container containment & box-sizing (no redundant inner px-6 double-padding or overflow-x-hidden clipping)
+  assert.match(hub, /w-full max-w-full min-w-0 box-border/, 'Root wrapper enforces fluid 100% width, min-w-0, and border-box');
+  assert.match(hub, /overflow-x-clip/, 'Root wrapper uses overflow-x-clip rather than overflow-x-hidden');
+  assert.doesNotMatch(hub, /overflow-x-hidden/, 'CustomerHub must not hide columns with overflow-x-hidden');
+
+  // Desktop 10-column fluid table keeping all 9 data columns visible simultaneously
+  assert.match(hub, /xl:table-fixed xl:min-w-0/, 'Desktop table uses fluid xl:table-fixed without forcing horizontal overflow');
+  for (const colLabel of [
+    'Customer ID',
+    'Customer Name',
+    'Phone &amp; Contacts',
+    'Location',
+    'Repairs',
+    'Notifications',
+    'Registered',
+    'Last Activity',
+    'Actions',
+  ]) {
+    assert.ok(hub.includes(colLabel), `Desktop table preserves column header: ${colLabel}`);
+  }
+
+  // Tablet intermediate 7-column compact table & Mobile automatic card sync
+  assert.match(hub, /hidden md:block xl:hidden[\s\S]*table-fixed/, 'Tablet breakpoint renders compact 7-column fixed table');
+  assert.match(hub, /matchMedia\('\(max-width: 767px\)'\)/, 'CustomerHub synchronizes mobile < 768px viewMode automatically to stacked cards');
+  assert.match(hub, /grid-cols-1 md:grid-cols-2 xl:grid-cols-3/, 'Card view scales cleanly from 1-col mobile to 2-col tablet and 3-col desktop');
+
+  // Filter chips wrap cleanly on sm+ and scroll strictly internally on narrow mobile
+  assert.match(hub, /flex items-center gap-1\.5 overflow-x-auto sm:flex-wrap sm:overflow-visible/, 'Quick filter chips wrap on sm+ without pushing page horizontally');
+
+  // Layout-matched 1:1 Skeleton Loader
+  assert.ok(hub.includes('CustomerHubRecordsSkeleton'), 'CustomerHub renders dedicated CustomerHubRecordsSkeleton during initial load');
+  assert.ok(skeletons.includes('export function CustomerHubRecordsSkeleton'), 'SkeletonLoaders exports CustomerHubRecordsSkeleton');
+  assert.match(skeletons, /hidden md:block xl:hidden/, 'CustomerHubRecordsSkeleton mirrors tablet 7-column layout');
+  assert.match(skeletons, /hidden xl:block/, 'CustomerHubRecordsSkeleton mirrors desktop 10-column layout');
+  assert.match(hub, /statsLoading \? \(\s*<Skeleton/, 'KPI summary cards show inline Skeleton placeholders during statsLoading');
+});
+

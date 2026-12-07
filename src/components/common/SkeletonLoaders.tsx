@@ -2483,3 +2483,286 @@ export function SmsMetricModalSkeleton({ rows = 6 }: { rows?: number }) {
     </div>
   );
 }
+
+/**
+ * Customer Hub — 1:1 Structural Dual-Theme Skeleton
+ * Mirrors exact Desktop 10-column table (>=1280px), Tablet 7-column compact table (768-1279px),
+ * Mobile/Card grid view, and Pagination footer of CustomerHub.tsx.
+ */
+export interface CustomerHubRecordsSkeletonProps {
+  rows?: number;
+  viewMode?: 'table' | 'cards';
+  isCollapsed?: boolean;
+}
+
+export function CustomerHubRecordsSkeleton({
+  rows = 7,
+  viewMode = 'table',
+  isCollapsed = false,
+}: CustomerHubRecordsSkeletonProps) {
+  const nameWidths = ['w-24', 'w-28', 'w-20', 'w-32', 'w-24', 'w-28', 'w-20'];
+  const emailWidths = ['w-28', 'w-24', 'w-32', 'w-20', 'w-28', 'w-24', 'w-28'];
+  const locationWidths = ['w-20', 'w-16', 'w-24', 'w-20', 'w-16', 'w-24', 'w-20'];
+
+  const cardsSkeletonGrid = (
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 min-w-0">
+      {Array.from({ length: Math.min(rows, 6) }).map((_, idx) => (
+        <div
+          key={idx}
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3.5 min-w-0 overflow-hidden"
+        >
+          <div className="space-y-3 min-w-0">
+            {/* Identity Header */}
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <Skeleton className="w-4 h-4 rounded shrink-0" />
+                <Skeleton className="w-9 h-9 rounded-full shrink-0" />
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <Skeleton className="h-3 w-20 max-w-full" />
+                  <Skeleton className={cn('h-4 max-w-full', nameWidths[idx % nameWidths.length])} />
+                </div>
+              </div>
+              <Skeleton className="h-5 w-20 rounded-full shrink-0" />
+            </div>
+
+            {/* Contact, Location, Reg & Last Activity */}
+            <div className="space-y-2 pt-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Skeleton className="w-3.5 h-3.5 rounded shrink-0" />
+                  <Skeleton className="h-3.5 w-24" />
+                </div>
+                <Skeleton className="w-6 h-6 rounded shrink-0" />
+              </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <Skeleton className="w-3.5 h-3.5 rounded shrink-0" />
+                <Skeleton className="h-3.5 w-40 max-w-full" />
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Skeleton className="w-3.5 h-3.5 rounded shrink-0" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Skeleton className="w-3 h-3 rounded-full shrink-0" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+              </div>
+
+              {/* Notification Badges */}
+              <div className="pt-1.5 flex items-center gap-1.5 flex-wrap">
+                <Skeleton className="h-5 w-24 rounded-md" />
+                <Skeleton className="h-5 w-28 rounded-md" />
+              </div>
+            </div>
+          </div>
+
+          {/* Card Footer Actions */}
+          <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+            <Skeleton className="h-9 flex-1 rounded-xl" />
+            <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
+            <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <div
+      role="status"
+      aria-label="Loading customer records"
+      data-testid="customer-hub-skeleton"
+      data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
+      className="space-y-4 w-full max-w-full min-w-0"
+    >
+      <span className="sr-only">Loading customer records...</span>
+
+      {viewMode === 'cards' ? (
+        cardsSkeletonGrid
+      ) : (
+        <>
+          {/* Mobile (< 768px): Stacked Customer Card Skeletons (matches mobile auto-cards) */}
+          <div className="md:hidden">
+            {cardsSkeletonGrid}
+          </div>
+
+          {/* Tablet (768px–1279px): Compact 7-Column Responsive Table Skeleton */}
+          <div className="hidden md:block xl:hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0 w-full">
+            <div className="mts-table-scroll">
+              <table className="w-full table-fixed text-left border-collapse">
+                <colgroup>
+                  <col className="w-[5%]" />
+                  <col className="w-[22.5%]" />
+                  <col className="w-[19.5%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[16%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[15%]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
+                    <th className="py-3 px-2 text-center"><Skeleton className="h-4 w-4 rounded mx-auto" /></th>
+                    <th className="py-3 px-2.5"><Skeleton className="h-3 w-20" /></th>
+                    <th className="py-3 px-2.5"><Skeleton className="h-3 w-24" /></th>
+                    <th className="py-3 px-1.5 text-center"><Skeleton className="h-3 w-12 mx-auto" /></th>
+                    <th className="py-3 px-2"><Skeleton className="h-3 w-20" /></th>
+                    <th className="py-3 px-2"><Skeleton className="h-3 w-20" /></th>
+                    <th className="py-3 px-2 text-right"><Skeleton className="h-3 w-14 ml-auto" /></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {Array.from({ length: rows }).map((_, rowIdx) => (
+                    <tr key={rowIdx}>
+                      <td className="py-3.5 px-2 text-center"><Skeleton className="h-4 w-4 rounded mx-auto" /></td>
+                      <td className="py-3.5 px-2.5 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Skeleton className="w-7 h-7 rounded-full shrink-0" />
+                          <div className="space-y-1.5 min-w-0 flex-1">
+                            <Skeleton className={cn('h-3.5 max-w-full', nameWidths[rowIdx % nameWidths.length])} />
+                            <Skeleton className="h-2.5 w-20 max-w-full" />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-2.5 min-w-0 space-y-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Skeleton className="h-3.5 w-20 max-w-full" />
+                          <Skeleton className="h-4 w-4 rounded shrink-0" />
+                        </div>
+                        <Skeleton className={cn('h-2.5 max-w-full', locationWidths[rowIdx % locationWidths.length])} />
+                      </td>
+                      <td className="py-3.5 px-1.5 text-center">
+                        <Skeleton className="h-5 w-14 rounded-full mx-auto max-w-full" />
+                      </td>
+                      <td className="py-3.5 px-2 min-w-0">
+                        <div className="flex flex-col items-start gap-1">
+                          <Skeleton className="h-4 w-20 max-w-full rounded-md" />
+                          <Skeleton className="h-4 w-24 max-w-full rounded-md" />
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-2 min-w-0 space-y-1.5">
+                        <Skeleton className="h-3 w-16 max-w-full" />
+                        <Skeleton className="h-2.5 w-20 max-w-full" />
+                      </td>
+                      <td className="py-3.5 px-2 text-right">
+                        <div className="flex items-center justify-end gap-0.5">
+                          <Skeleton className="h-7 w-7 rounded-lg shrink-0" />
+                          <Skeleton className="h-7 w-7 rounded-lg shrink-0" />
+                          <Skeleton className="h-7 w-7 rounded-lg shrink-0" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Desktop & Laptop (>= 1280px): Full 10-Column Fixed Table Skeleton */}
+          <div className="hidden xl:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0 w-full">
+            <div className="mts-table-scroll">
+              <table className="w-full table-fixed text-left border-collapse">
+                <colgroup>
+                  <col className="w-[3.5%]" />
+                  <col className="w-[9.5%]" />
+                  <col className="w-[15.5%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[10.5%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[8.5%]" />
+                  <col className="w-[8.5%]" />
+                  <col className="w-[11%]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
+                    <th className="py-3.5 px-1.5 text-center"><Skeleton className="h-4 w-4 rounded mx-auto" /></th>
+                    <th className="py-3.5 px-2"><Skeleton className="h-3 w-16 max-w-full" /></th>
+                    <th className="py-3.5 px-2"><Skeleton className="h-3 w-24 max-w-full" /></th>
+                    <th className="py-3.5 px-2"><Skeleton className="h-3 w-24 max-w-full" /></th>
+                    <th className="py-3.5 px-2"><Skeleton className="h-3 w-16 max-w-full" /></th>
+                    <th className="py-3.5 px-1.5 text-center"><Skeleton className="h-3 w-12 mx-auto max-w-full" /></th>
+                    <th className="py-3.5 px-2"><Skeleton className="h-3 w-20 max-w-full" /></th>
+                    <th className="py-3.5 px-2"><Skeleton className="h-3 w-16 max-w-full" /></th>
+                    <th className="py-3.5 px-2"><Skeleton className="h-3 w-16 max-w-full" /></th>
+                    <th className="py-3.5 px-2 text-right"><Skeleton className="h-3 w-14 ml-auto max-w-full" /></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {Array.from({ length: rows }).map((_, rowIdx) => (
+                    <tr key={rowIdx}>
+                      <td className="py-3.5 px-1.5 text-center">
+                        <Skeleton className="h-4 w-4 rounded mx-auto" />
+                      </td>
+                      <td className="py-3.5 px-2 min-w-0">
+                        <Skeleton className="h-3.5 w-20 max-w-full" />
+                      </td>
+                      <td className="py-3.5 px-2 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Skeleton className="w-7 h-7 rounded-full shrink-0" />
+                          <div className="space-y-1.5 min-w-0 flex-1">
+                            <Skeleton className={cn('h-3.5 max-w-full', nameWidths[rowIdx % nameWidths.length])} />
+                            <Skeleton className={cn('h-2.5 max-w-full', emailWidths[rowIdx % emailWidths.length])} />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-2 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Skeleton className="h-3.5 w-20 max-w-full" />
+                          <Skeleton className="h-4 w-4 rounded shrink-0" />
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-2 min-w-0 space-y-1.5">
+                        <Skeleton className={cn('h-3.5 max-w-full', locationWidths[rowIdx % locationWidths.length])} />
+                        <Skeleton className="h-2.5 w-16 max-w-full" />
+                      </td>
+                      <td className="py-3.5 px-1.5 text-center">
+                        <Skeleton className="h-5 w-14 rounded-full mx-auto max-w-full" />
+                      </td>
+                      <td className="py-3.5 px-2 min-w-0">
+                        <div className="flex flex-col items-start gap-1">
+                          <Skeleton className="h-5 w-20 max-w-full rounded-md" />
+                          <Skeleton className="h-5 w-24 max-w-full rounded-md" />
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-2 min-w-0">
+                        <Skeleton className="h-3.5 w-16 max-w-full" />
+                      </td>
+                      <td className="py-3.5 px-2 min-w-0">
+                        <Skeleton className="h-3.5 w-20 max-w-full" />
+                      </td>
+                      <td className="py-3.5 px-2 text-right">
+                        <div className="flex items-center justify-end gap-0.5 2xl:gap-1">
+                          <Skeleton className="h-7 w-7 2xl:h-8 2xl:w-8 rounded-lg shrink-0" />
+                          <Skeleton className="h-7 w-7 2xl:h-8 2xl:w-8 rounded-lg shrink-0" />
+                          <Skeleton className="h-7 w-7 2xl:h-8 2xl:w-8 rounded-lg shrink-0" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Matching Pagination Footer Skeleton */}
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+        <Skeleton className="h-3.5 w-48 max-w-full" />
+        <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5">
+            <Skeleton className="h-3 w-14" />
+            <Skeleton className="h-8 w-[72px] rounded-lg" />
+          </div>
+          <div className="flex items-center gap-1">
+            <Skeleton className="h-8 w-16 rounded-lg" />
+            <Skeleton className="h-4 w-20 mx-1" />
+            <Skeleton className="h-8 w-16 rounded-lg" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+

@@ -65,7 +65,9 @@ import { cn } from '@/lib/utils';
 import { useRealtimeSync } from '@/services/realtime';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { motion, AnimatePresence } from 'motion/react';
-import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { CustomerHubRecordsSkeleton } from '@/components/common/SkeletonLoaders';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
 const NEPAL_DISTRICTS = [
@@ -97,6 +99,7 @@ export default function CustomerHub() {
   // Core Data State
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [statsLoading, setStatsLoading] = useState(true);
   const [stats, setStats] = useState<CustomerStats>({
     totalCustomers: 0,
@@ -121,7 +124,31 @@ export default function CustomerHub() {
   const [limit, setLimit] = useState(25);
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'cards' : 'table'
+  );
+  const desktopPreferredViewRef = useRef<'table' | 'cards'>('table');
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const syncViewportView = (isMobileViewport: boolean) => {
+      setViewMode(isMobileViewport ? 'cards' : desktopPreferredViewRef.current);
+    };
+    syncViewportView(mq.matches);
+    const handleMediaChange = (e: MediaQueryListEvent) => {
+      syncViewportView(e.matches);
+    };
+    mq.addEventListener('change', handleMediaChange);
+    return () => mq.removeEventListener('change', handleMediaChange);
+  }, []);
+
+  const handleViewModeChange = useCallback((nextMode: 'table' | 'cards') => {
+    if (typeof window === 'undefined' || window.innerWidth >= 768) {
+      desktopPreferredViewRef.current = nextMode;
+    }
+    setViewMode(nextMode);
+  }, []);
 
   // Multi-Selection State for Bulk Actions
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -196,7 +223,11 @@ export default function CustomerHub() {
       notifFilter = notificationFilter
     ) => {
       const seq = ++fetchSeqRef.current;
-      if (!isBackground) setLoading(true);
+      if (isBackground) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
       try {
         const params = new URLSearchParams();
         if (query) params.set('search', query);
@@ -242,7 +273,13 @@ export default function CustomerHub() {
         if (seq !== fetchSeqRef.current) return;
         toast.error(err.message || 'Failed to load customers');
       } finally {
-        if (!isBackground && seq === fetchSeqRef.current) setLoading(false);
+        if (seq === fetchSeqRef.current) {
+          if (isBackground) {
+            setRefreshing(false);
+          } else {
+            setLoading(false);
+          }
+        }
       }
     },
     [searchQuery, districtFilter, statusFilter, timeFilter, notificationFilter, sortBy, sortOrder, page, limit, user?.id]
@@ -530,44 +567,277 @@ export default function CustomerHub() {
     return { selectedList, withRepairsCount, zeroRepairsCount };
   }, [customers, selectedIds]);
 
+  const formatDateShort = (dateStr?: string | null) => {
+    if (!dateStr) return '—';
+    try {
+      return format(parseISO(dateStr), 'MMM dd, yyyy');
+    } catch {
+      return '—';
+    }
+  };
+
+  const formatDateExact = (dateStr?: string | null) => {
+    if (!dateStr) return 'No date recorded';
+    try {
+      return format(parseISO(dateStr), 'MMM dd, yyyy • HH:mm');
+    } catch {
+      return String(dateStr);
+    }
+  };
+
+  const formatRelativeTime = (dateStr?: string | null) => {
+    if (!dateStr) return '—';
+    try {
+      return formatDistanceToNow(parseISO(dateStr), { addSuffix: true });
+    } catch {
+      return '—';
+    }
+  };
+
+  const getFullLocationLabel = (c: any) => {
+    const parts = [c.address, c.municipality, c.district || 'Kathmandu', c.landmark ? `Near ${c.landmark}` : '']
+      .map(part => (typeof part === 'string' ? part.trim() : ''))
+      .filter(Boolean);
+    return Array.from(new Set(parts)).join(', ');
+  };
+
+  const renderNotificationBadges = (c: any, compactTable = false) => {
+    const smsFull =
+      c.smsStatus === 'SENT'
+        ? 'SMS: Sent'
+        : c.smsStatus === 'OPENED'
+        ? 'SMS: Awaiting Confirmation'
+        : c.smsStatus === 'FAILED'
+        ? 'SMS: Failed'
+        : 'SMS: Not Sent';
+
+    const waFull =
+      c.whatsappStatus === 'SENT'
+        ? 'WhatsApp: Sent'
+        : c.whatsappStatus === 'OPENED'
+        ? 'WhatsApp: Awaiting Confirmation'
+        : c.whatsappStatus === 'FAILED'
+        ? 'WhatsApp: Failed'
+        : 'WhatsApp: Not Sent';
+
+    return (
+      <div
+        className={cn(
+          'min-w-0 max-w-full',
+          compactTable ? 'flex flex-col items-start gap-1' : 'flex items-center gap-1.5 flex-wrap'
+        )}
+      >
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span className="inline-flex max-w-full min-w-0">
+                {c.smsStatus === 'SENT' ? (
+                  <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span className="truncate">SMS: Sent</span>
+                  </Badge>
+                ) : c.smsStatus === 'OPENED' ? (
+                  <Badge variant="outline" className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+                    <span className="truncate">
+                      SMS: <span className="hidden 2xl:inline">Awaiting Conf.</span>
+                      <span className="2xl:hidden">Awaiting</span>
+                    </span>
+                  </Badge>
+                ) : c.smsStatus === 'FAILED' ? (
+                  <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
+                    <span className="truncate">SMS: Failed</span>
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5 max-w-full overflow-hidden">
+                    <span className="truncate">SMS: Not Sent</span>
+                  </Badge>
+                )}
+              </span>
+            }
+          />
+          <TooltipContent>{smsFull}</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span className="inline-flex max-w-full min-w-0">
+                {c.whatsappStatus === 'SENT' ? (
+                  <Badge variant="outline" className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400 shrink-0" />
+                    <span className="truncate">
+                      <span className="hidden 2xl:inline">WhatsApp</span>
+                      <span className="2xl:hidden">WA</span>: Sent
+                    </span>
+                  </Badge>
+                ) : c.whatsappStatus === 'OPENED' ? (
+                  <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span className="truncate">
+                      <span className="hidden 2xl:inline">WhatsApp: Awaiting Conf.</span>
+                      <span className="2xl:hidden">WA: Awaiting</span>
+                    </span>
+                  </Badge>
+                ) : c.whatsappStatus === 'FAILED' ? (
+                  <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
+                    <span className="truncate">
+                      <span className="hidden 2xl:inline">WhatsApp</span>
+                      <span className="2xl:hidden">WA</span>: Failed
+                    </span>
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5 max-w-full overflow-hidden">
+                    <span className="truncate">
+                      <span className="hidden 2xl:inline">WhatsApp</span>
+                      <span className="2xl:hidden">WA</span>: Not Sent
+                    </span>
+                  </Badge>
+                )}
+              </span>
+            }
+          />
+          <TooltipContent>{waFull}</TooltipContent>
+        </Tooltip>
+      </div>
+    );
+  };
+
+  const renderCustomerActions = (c: any, compact = true) => {
+    const isArchived = !!c.archived;
+    const btnSizeClass = compact ? 'h-7 w-7 2xl:h-8 2xl:w-8' : 'h-8 w-8';
+
+    return (
+      <div className="inline-flex items-center justify-end gap-0.5 2xl:gap-1 shrink-0">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => navigate(`/dashboard/customers/${c.id}`)}
+                className={cn(btnSizeClass, 'rounded-lg text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer shrink-0')}
+                aria-label={`View profile for ${c.name || c.customerId}`}
+              >
+                <Eye className="w-4 h-4 shrink-0" />
+              </Button>
+            }
+          />
+          <TooltipContent>View Profile &amp; Repairs</TooltipContent>
+        </Tooltip>
+
+        {isAdminOrManager && (
+          <>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleOpenEdit(c)}
+                    className={cn(btnSizeClass, 'rounded-lg text-slate-500 hover:text-amber-600 cursor-pointer shrink-0')}
+                    aria-label={`Edit ${c.name || c.customerId}`}
+                  >
+                    <Edit3 className="w-4 h-4 shrink-0" />
+                  </Button>
+                }
+              />
+              <TooltipContent>Edit Customer</TooltipContent>
+            </Tooltip>
+
+            {isArchived ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleRestore(c)}
+                      className={cn(btnSizeClass, 'rounded-lg text-emerald-600 hover:text-emerald-700 cursor-pointer shrink-0')}
+                      aria-label={`Restore ${c.name || c.customerId}`}
+                    >
+                      <RotateCcw className="w-4 h-4 shrink-0" />
+                    </Button>
+                  }
+                />
+                <TooltipContent>Restore Customer</TooltipContent>
+              </Tooltip>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleOpenDelete(c)}
+                      className={cn(btnSizeClass, 'rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer shrink-0')}
+                      aria-label={`Delete or archive ${c.name || c.customerId}`}
+                    >
+                      <Trash2 className="w-4 h-4 shrink-0" />
+                    </Button>
+                  }
+                />
+                <TooltipContent>Delete / Archive Customer</TooltipContent>
+              </Tooltip>
+            )}
+          </>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50/60 dark:bg-slate-950 px-3 sm:px-6 py-4 sm:py-6 space-y-6">
-      
+    <div className="w-full max-w-full min-w-0 box-border space-y-5 sm:space-y-6 pb-8 overflow-x-clip">
+
       {/* Top Header & Quick Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-xl bg-slate-900 text-white dark:bg-slate-800 dark:text-blue-400 shadow-xs">
-              <Users className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                Customer Hub
-                <Badge variant="outline" className="text-xs font-semibold px-2 py-0.5 rounded-full border-slate-300 dark:border-slate-700">
-                  {stats.totalCustomers} Active
-                </Badge>
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                Centralized customer registry, repair histories, Nepal contact verification & audit-protected records.
-              </p>
-            </div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 min-w-0">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="p-2.5 rounded-xl bg-slate-900 text-white dark:bg-slate-800 dark:text-blue-400 shadow-xs shrink-0">
+            <Users className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+              <span>Customer Hub</span>
+              <Badge variant="outline" className="text-xs font-semibold px-2 py-0.5 rounded-full border-slate-300 dark:border-slate-700 shrink-0">
+                {stats.totalCustomers} Active
+              </Badge>
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 break-words">
+              Centralized customer registry, repair histories, Nepal contact verification &amp; audit-protected records.
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap shrink-0">
           <DashboardRefreshButton
-            onRefresh={() => {
-              fetchStats();
-              fetchCustomers();
+            isRefreshing={refreshing}
+            onRefresh={async () => {
+              await Promise.all([
+                fetchStats(),
+                fetchCustomers(
+                  searchQuery,
+                  districtFilter,
+                  statusFilter,
+                  timeFilter,
+                  sortBy,
+                  sortOrder,
+                  page,
+                  limit,
+                  customers.length > 0,
+                  notificationFilter
+                ),
+              ]);
             }}
           />
 
           {isAdminOrManager && (
             <Button
               onClick={handleOpenAdd}
-              className="h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-blue-600 dark:hover:bg-blue-700 font-semibold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center gap-2"
+              className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-blue-600 dark:hover:bg-blue-700 font-semibold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center gap-2 shrink-0"
             >
-              <UserPlus className="w-4 h-4" />
+              <UserPlus className="w-4 h-4 shrink-0" />
               <span>Add Customer</span>
             </Button>
           )}
@@ -580,28 +850,32 @@ export default function CustomerHub() {
         <div
           onClick={() => handleStatClick('ALL')}
           className={cn(
-            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md",
+            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
             statusFilter === 'ACTIVE' && timeFilter === 'ALL'
               ? "border-blue-500 ring-2 ring-blue-500/10 dark:border-blue-500"
               : "border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
           )}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
               Total Customers
             </span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <Users className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4 shrink-0" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {statsLoading ? '...' : stats.totalCustomers}
-            </span>
+          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+            {statsLoading ? (
+              <Skeleton className="h-8 w-14 my-0.5" />
+            ) : (
+              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                {stats.totalCustomers}
+              </span>
+            )}
             <span className="text-xs text-slate-400">registered</span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{stats.returningCustomers}</span> returning clients
+          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 flex-wrap">
+            <span className="text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">{stats.returningCustomers}</span> returning clients
           </div>
         </div>
 
@@ -609,27 +883,31 @@ export default function CustomerHub() {
         <div
           onClick={() => handleStatClick('TODAY')}
           className={cn(
-            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md",
+            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
             timeFilter === 'TODAY'
               ? "border-emerald-500 ring-2 ring-emerald-500/10 dark:border-emerald-500"
               : "border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
           )}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
               Added Today
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <Calendar className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <Calendar className="w-4 h-4 shrink-0" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {statsLoading ? '...' : stats.addedToday}
-            </span>
+          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+            {statsLoading ? (
+              <Skeleton className="h-8 w-12 my-0.5" />
+            ) : (
+              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                {stats.addedToday}
+              </span>
+            )}
             <span className="text-xs text-slate-400">new today</span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
             Intake since 00:00 UTC
           </div>
         </div>
@@ -638,27 +916,31 @@ export default function CustomerHub() {
         <div
           onClick={() => handleStatClick('THIS_MONTH')}
           className={cn(
-            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md",
+            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
             timeFilter === 'THIS_MONTH'
               ? "border-purple-500 ring-2 ring-purple-500/10 dark:border-purple-500"
               : "border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
           )}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
               Added This Month
             </span>
-            <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-              <Clock className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4 shrink-0" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {statsLoading ? '...' : stats.addedThisMonth}
-            </span>
+          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+            {statsLoading ? (
+              <Skeleton className="h-8 w-14 my-0.5" />
+            ) : (
+              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                {stats.addedThisMonth}
+              </span>
+            )}
             <span className="text-xs text-slate-400">this month</span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
             Active month customer intake
           </div>
         </div>
@@ -667,49 +949,54 @@ export default function CustomerHub() {
         <div
           onClick={() => handleStatClick('WITH_REPAIRS')}
           className={cn(
-            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md",
+            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
             timeFilter === 'WITH_REPAIRS'
               ? "border-amber-500 ring-2 ring-amber-500/10 dark:border-amber-500"
               : "border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
           )}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
               With Repair History
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <History className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <History className="w-4 h-4 shrink-0" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {statsLoading ? '...' : stats.withRepairs}
-            </span>
+          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+            {statsLoading ? (
+              <Skeleton className="h-8 w-14 my-0.5" />
+            ) : (
+              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                {stats.withRepairs}
+              </span>
+            )}
             <span className="text-xs text-slate-400">clients</span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
             {stats.withoutRepairs} registered with 0 repairs
           </div>
         </div>
       </div>
 
       {/* Filter & Control Bar */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3.5">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-          
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3.5 min-w-0 max-w-full">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 min-w-0">
+
           {/* Search Input */}
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 shrink-0 pointer-events-none" />
             <Input
               type="text"
               placeholder="Search by name, phone (98XXXXXXXX or +977), CUS-ID, or email..."
               value={searchQuery}
               onChange={handleSearchChange}
-              className="pl-10 pr-9 h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-xs sm:text-sm font-medium focus:bg-white dark:focus:bg-slate-900 transition-colors"
+              className="w-full pl-10 pr-9 h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-xs sm:text-sm font-medium focus:bg-white dark:focus:bg-slate-900 transition-colors"
             />
             {searchQuery && (
               <button
                 onClick={handleClearSearch}
+                aria-label="Clear search"
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -717,18 +1004,18 @@ export default function CustomerHub() {
             )}
           </div>
 
-          {/* District & Status Filters */}
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap min-w-0">
+          {/* District, Status, Notification, Sort & View Controls */}
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 min-w-0 w-full xl:w-auto">
             <Select
               value={districtFilter}
               onValueChange={val => {
                 setDistrictFilter(val);
                 setPage(1);
-                fetchCustomers(searchQuery, val, statusFilter, timeFilter, sortBy, sortOrder, 1, limit);
+                fetchCustomers(searchQuery, val, statusFilter, timeFilter, sortBy, sortOrder, 1, limit, false, notificationFilter);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[140px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
-                <MapPin className="w-3.5 h-3.5 mr-1 text-slate-400" />
+              <SelectTrigger className="w-full sm:w-[138px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
+                <MapPin className="w-3.5 h-3.5 mr-1 text-slate-400 shrink-0" />
                 <SelectValue placeholder="District" />
               </SelectTrigger>
               <SelectContent className="rounded-xl max-h-56">
@@ -766,7 +1053,7 @@ export default function CustomerHub() {
                 fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, 1, limit, false, val);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[155px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
+              <SelectTrigger className="w-full sm:w-[152px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
                 <SelectValue placeholder="Notification" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -784,11 +1071,11 @@ export default function CustomerHub() {
               onValueChange={val => {
                 setSortBy(val);
                 setPage(1);
-                fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, val, sortOrder, 1, limit);
+                fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, val, sortOrder, 1, limit, false, notificationFilter);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[145px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
-                <ArrowUpDown className="w-3.5 h-3.5 mr-1 text-slate-400" />
+              <SelectTrigger className="w-full sm:w-[144px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
+                <ArrowUpDown className="w-3.5 h-3.5 mr-1 text-slate-400 shrink-0" />
                 <SelectValue placeholder="Sort By" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -799,54 +1086,62 @@ export default function CustomerHub() {
               </SelectContent>
             </Select>
 
-            {/* Sort Order Toggle */}
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => {
-                const nextOrder = sortOrder === 'asc' ? 'desc' : 'asc';
-                setSortOrder(nextOrder);
-                setPage(1);
-                fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, nextOrder, 1, limit);
-              }}
-              className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-800 cursor-pointer"
-              title={sortOrder === 'asc' ? 'Ascending (Click for Descending)' : 'Descending (Click for Ascending)'}
-            >
-              <span className="text-xs font-bold">{sortOrder === 'asc' ? '↑' : '↓'}</span>
-            </Button>
+            {/* Sort Order & View Mode Controls */}
+            <div className="min-[380px]:col-span-2 sm:col-span-1 flex items-center justify-between sm:justify-start gap-2 shrink-0">
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => {
+                  const nextOrder = sortOrder === 'asc' ? 'desc' : 'asc';
+                  setSortOrder(nextOrder);
+                  setPage(1);
+                  fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, nextOrder, 1, limit, false, notificationFilter);
+                }}
+                className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-800 cursor-pointer shrink-0"
+                title={sortOrder === 'asc' ? 'Ascending (Click for Descending)' : 'Descending (Click for Ascending)'}
+                aria-label={sortOrder === 'asc' ? 'Sort ascending' : 'Sort descending'}
+              >
+                <span className="text-xs font-bold">{sortOrder === 'asc' ? '↑' : '↓'}</span>
+              </Button>
 
-            {/* View Mode Toggle */}
-            <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-50 dark:bg-slate-950">
-              <button
-                onClick={() => setViewMode('table')}
-                className={cn(
-                  "p-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer",
-                  viewMode === 'table'
-                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
-                )}
-                title="Table View"
-              >
-                <TableIcon className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('cards')}
-                className={cn(
-                  "p-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer",
-                  viewMode === 'cards'
-                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
-                )}
-                title="Grid View"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
+              <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-50 dark:bg-slate-950 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleViewModeChange('table')}
+                  className={cn(
+                    "p-2 sm:p-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center justify-center",
+                    viewMode === 'table'
+                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                  )}
+                  title="Table View"
+                  aria-label="Table View"
+                  aria-pressed={viewMode === 'table'}
+                >
+                  <TableIcon className="w-4 h-4 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleViewModeChange('cards')}
+                  className={cn(
+                    "p-2 sm:p-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center justify-center",
+                    viewMode === 'cards'
+                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                  )}
+                  title="Grid View"
+                  aria-label="Card Grid View"
+                  aria-pressed={viewMode === 'cards'}
+                >
+                  <LayoutGrid className="w-4 h-4 shrink-0" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Quick Filter Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+        <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible w-full max-w-full min-w-0 pb-1 text-xs">
           {[
             { id: 'ALL', label: 'All Records' },
             { id: 'TODAY', label: 'Added Today' },
@@ -857,13 +1152,14 @@ export default function CustomerHub() {
           ].map(tab => (
             <button
               key={tab.id}
+              type="button"
               onClick={() => {
                 setTimeFilter(tab.id as any);
                 setPage(1);
-                fetchCustomers(searchQuery, districtFilter, statusFilter, tab.id as any, sortBy, sortOrder, 1, limit);
+                fetchCustomers(searchQuery, districtFilter, statusFilter, tab.id as any, sortBy, sortOrder, 1, limit, false, notificationFilter);
               }}
               className={cn(
-                "px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-all cursor-pointer",
+                "px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 min-h-[34px] sm:min-h-0",
                 timeFilter === tab.id
                   ? "bg-slate-900 text-white dark:bg-blue-600 dark:text-white shadow-xs"
                   : "bg-slate-100 hover:bg-slate-200/80 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -884,30 +1180,30 @@ export default function CustomerHub() {
             exit={{ opacity: 0, y: 12 }}
             className="sticky top-4 z-30 p-3.5 rounded-2xl bg-slate-950 text-white dark:bg-blue-950 border border-slate-800 dark:border-blue-800 shadow-xl flex flex-wrap items-center justify-between gap-3"
           >
-            <div className="flex items-center gap-3">
-              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 font-bold text-xs">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 font-bold text-xs shrink-0">
                 {selectedIds.size}
               </span>
-              <span className="text-xs sm:text-sm font-semibold">
+              <span className="text-xs sm:text-sm font-semibold truncate">
                 {selectedIds.size} customer{selectedIds.size !== 1 ? 's' : ''} selected
               </span>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={clearSelection}
-                className="h-8 text-xs text-slate-400 hover:text-white cursor-pointer"
+                className="h-8 text-xs text-slate-400 hover:text-white cursor-pointer shrink-0"
               >
                 Clear Selection
               </Button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <Button
                 size="sm"
                 onClick={() => setIsBulkDeleteOpen(true)}
                 className="h-8 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 <span>Bulk Archive / Delete</span>
               </Button>
             </div>
@@ -915,20 +1211,22 @@ export default function CustomerHub() {
         )}
       </AnimatePresence>
 
-      {/* Main Content Area: Table View or Cards View */}
+      {/* Main Content Area: Skeleton, Empty, Table View, or Cards View */}
       {loading ? (
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <TableSkeleton rows={7} columns={6} />
-        </div>
+        <CustomerHubRecordsSkeleton
+          rows={Math.min(limit, 7)}
+          viewMode={viewMode}
+          isCollapsed={isCollapsed}
+        />
       ) : customers.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
+        <div className="p-8 sm:p-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
             <Users className="w-6 h-6" />
           </div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
             {searchQuery ? 'No customers found matching search' : 'No customers in registry yet'}
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto break-words">
             {searchQuery
               ? `No records found for "${searchQuery}". Try searching by a different name, phone, or customer ID.`
               : 'Add your first customer to track smartphone repairs, warranties, and contact details.'}
@@ -943,414 +1241,669 @@ export default function CustomerHub() {
           )}
         </div>
       ) : viewMode === 'table' ? (
-        /* TABLE VIEW */
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0">
-          <div className="mts-table-scroll">
-            <table className={cn(
-              "w-full text-left border-collapse",
-              isCollapsed ? "min-w-[780px] lg:min-w-0" : "min-w-[840px] xl:min-w-0"
-            )}>
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <th className="py-3.5 px-3 w-11 text-center">
-                    <button
-                      onClick={handleSelectAllOnPage}
-                      className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                      title="Select all on current page"
-                      aria-label="Select all customers on current page"
-                    >
-                      {selectedIds.size === customers.length && customers.length > 0 ? (
-                        <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                      ) : (
-                        <Square className="w-4 h-4 shrink-0" />
-                      )}
-                    </button>
-                  </th>
-                  <th className="py-3.5 px-4">Customer ID</th>
-                  <th className="py-3.5 px-4">Customer Name</th>
-                  <th className="py-3.5 px-4">Phone & Contacts</th>
-                  <th className="py-3.5 px-4">Location</th>
-                  <th className="py-3.5 px-4 text-center">Repairs</th>
-                  <th className="py-3.5 px-4">Notifications</th>
-                  <th className="py-3.5 px-4">Registered</th>
-                  <th className="py-3.5 px-4">Last Activity</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs text-slate-700 dark:text-slate-300">
-                {customers.map((c: any) => {
-                  const isSelected = selectedIds.has(c.id);
-                  const isArchived = !!c.archived;
-                  const totalRepairs = c.totalRepairs || 0;
+        <div className={cn('space-y-4 min-w-0 w-full transition-opacity', refreshing && 'opacity-75')}>
+          {/* DESKTOP & LAPTOP TABLE VIEW (>= 1280px): Full 10-column fluid table-fixed layout */}
+          <div className="hidden xl:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0 w-full">
+            <div className="mts-table-scroll">
+              <table className="w-full xl:table-fixed xl:min-w-0 lg:min-w-0 text-left border-collapse">
+                <colgroup>
+                  <col className="w-[3.5%]" />
+                  <col className="w-[9.5%]" />
+                  <col className="w-[15.5%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[10.5%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[8.5%]" />
+                  <col className="w-[8.5%]" />
+                  <col className="w-[11%]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[10px] 2xl:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="py-3.5 px-1.5 text-center">
+                      <button
+                        type="button"
+                        onClick={handleSelectAllOnPage}
+                        className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
+                        title="Select all on current page"
+                        aria-label="Select all customers on current page"
+                      >
+                        {selectedIds.size === customers.length && customers.length > 0 ? (
+                          <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                        ) : (
+                          <Square className="w-4 h-4 shrink-0" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="py-3.5 px-2 truncate" title="Customer ID">Customer ID</th>
+                    <th className="py-3.5 px-2 truncate" title="Customer Name">Customer Name</th>
+                    <th className="py-3.5 px-2 truncate" title="Phone & Contacts">Phone &amp; Contacts</th>
+                    <th className="py-3.5 px-2 truncate" title="Location">Location</th>
+                    <th className="py-3.5 px-1.5 text-center truncate" title="Repairs">Repairs</th>
+                    <th className="py-3.5 px-2 truncate" title="Notifications">Notifications</th>
+                    <th className="py-3.5 px-2 truncate" title="Registered">Registered</th>
+                    <th className="py-3.5 px-2 truncate" title="Last Activity">Last Activity</th>
+                    <th className="py-3.5 px-2 text-right truncate" title="Actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs text-slate-700 dark:text-slate-300">
+                  {customers.map((c: any) => {
+                    const isSelected = selectedIds.has(c.id);
+                    const isArchived = !!c.archived;
+                    const totalRepairs = c.totalRepairs || 0;
+                    const fullLocation = getFullLocationLabel(c);
+                    const registeredShort = formatDateShort(c.createdAt);
+                    const registeredExact = formatDateExact(c.createdAt);
+                    const activityRel = formatRelativeTime(c.updatedAt);
+                    const activityExact = formatDateExact(c.updatedAt);
 
-                  return (
-                    <tr
-                      key={c.id}
-                      className={cn(
-                        "transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40",
-                        isSelected && "bg-blue-50/50 dark:bg-blue-950/20",
-                        isArchived && "opacity-75 bg-slate-50/40 dark:bg-slate-950/30"
-                      )}
-                    >
-                      {/* Checkbox */}
-                      <td className="py-3.5 px-3 text-center">
-                        <button
-                          onClick={() => toggleSelectCustomer(c.id)}
-                          className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                          aria-label={`Select customer ${c.name || c.customerId}`}
-                        >
-                          {isSelected ? (
-                            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                          ) : (
-                            <Square className="w-4 h-4 shrink-0" />
-                          )}
-                        </button>
-                      </td>
+                    return (
+                      <tr
+                        key={c.id}
+                        className={cn(
+                          "transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40",
+                          isSelected && "bg-blue-50/50 dark:bg-blue-950/20",
+                          isArchived && "opacity-75 bg-slate-50/40 dark:bg-slate-950/30"
+                        )}
+                      >
+                        {/* Checkbox */}
+                        <td className="py-3.5 px-1.5 text-center align-middle">
+                          <button
+                            type="button"
+                            onClick={() => toggleSelectCustomer(c.id)}
+                            className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
+                            aria-label={`Select customer ${c.name || c.customerId}`}
+                          >
+                            {isSelected ? (
+                              <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                            ) : (
+                              <Square className="w-4 h-4 shrink-0" />
+                            )}
+                          </button>
+                        </td>
 
-                      {/* Customer ID */}
-                      <td className="py-3.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                        <button
-                          onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                          className="hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer inline-flex items-center gap-1"
-                        >
-                          {c.customerId || 'CUS-???'}
-                          <ExternalLink className="w-3 h-3 text-slate-400 opacity-60 shrink-0" />
-                        </button>
-                      </td>
+                        {/* Customer ID */}
+                        <td className="py-3.5 px-2 min-w-0 align-middle">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/dashboard/customers/${c.id}`)}
+                                  className="font-mono font-bold text-[11px] 2xl:text-xs text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer inline-flex items-center gap-1 max-w-full min-w-0"
+                                >
+                                  <span className="truncate">{c.customerId || 'CUS-???'}</span>
+                                  <ExternalLink className="w-3 h-3 text-slate-400 opacity-60 shrink-0" />
+                                </button>
+                              }
+                            />
+                            <TooltipContent>Open profile {c.customerId || ''}</TooltipContent>
+                          </Tooltip>
+                        </td>
 
-                      {/* Name & Badge */}
-                      <td className="py-3.5 px-3 min-w-0 max-w-[200px]">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
-                            {c.name ? c.name.charAt(0).toUpperCase() : 'C'}
+                        {/* Customer Name & Email */}
+                        <td className="py-3.5 px-2 min-w-0 align-middle">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
+                              {c.name ? c.name.charAt(0).toUpperCase() : 'C'}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <span
+                                      onClick={() => navigate(`/dashboard/customers/${c.id}`)}
+                                      className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer block truncate"
+                                    >
+                                      {c.name}
+                                    </span>
+                                  }
+                                />
+                                <TooltipContent>{c.name}</TooltipContent>
+                              </Tooltip>
+                              {isArchived && (
+                                <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded-sm bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[10px] font-bold uppercase">
+                                  Archived
+                                </span>
+                              )}
+                              {c.email && (
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <p className="text-[11px] text-slate-400 truncate max-w-full">
+                                        {c.email}
+                                      </p>
+                                    }
+                                  />
+                                  <TooltipContent>{c.email}</TooltipContent>
+                                </Tooltip>
+                              )}
+                            </div>
                           </div>
+                        </td>
+
+                        {/* Phone & Contacts */}
+                        <td className="py-3.5 px-2 min-w-0 font-medium align-middle">
+                          <div className="flex items-center gap-1 min-w-0">
+                            <span className="tabular-nums truncate min-w-0 text-[11px] 2xl:text-xs" title={c.phone}>
+                              {c.phone}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(c.phone, 'Phone number')}
+                              className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                              title="Copy phone"
+                              aria-label={`Copy phone ${c.phone}`}
+                            >
+                              <Copy className="w-3 h-3 shrink-0" />
+                            </button>
+                          </div>
+                          {c.alternativePhone && (
+                            <span className="text-[10px] text-slate-400 block tabular-nums truncate" title={`Alt: ${c.alternativePhone}`}>
+                              Alt: {c.alternativePhone}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Location */}
+                        <td className="py-3.5 px-2 min-w-0 align-middle">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <div className="min-w-0">
+                                  <span className="font-semibold text-slate-800 dark:text-slate-200 block truncate">
+                                    {c.district || 'Kathmandu'}
+                                  </span>
+                                  {(c.municipality || c.address) && (
+                                    <span className="text-[11px] text-slate-400 block truncate">
+                                      {c.municipality || c.address}
+                                    </span>
+                                  )}
+                                </div>
+                              }
+                            />
+                            <TooltipContent>{fullLocation || 'Kathmandu'}</TooltipContent>
+                          </Tooltip>
+                        </td>
+
+                        {/* Repairs */}
+                        <td className="py-3.5 px-1.5 text-center align-middle">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/dashboard/customers/${c.id}`)}
+                            className="cursor-pointer max-w-full inline-flex"
+                          >
+                            <Badge
+                              variant="secondary"
+                              className={cn(
+                                "text-[10px] 2xl:text-xs font-bold px-1.5 2xl:px-2 py-0.5 rounded-full cursor-pointer transition-colors max-w-full truncate",
+                                totalRepairs > 0
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100"
+                                  : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
+                              )}
+                            >
+                              {totalRepairs} repair{totalRepairs !== 1 ? 's' : ''}
+                            </Badge>
+                          </button>
+                        </td>
+
+                        {/* Notifications */}
+                        <td className="py-3.5 px-2 min-w-0 align-middle">
+                          {renderNotificationBadges(c, true)}
+                        </td>
+
+                        {/* Registered */}
+                        <td className="py-3.5 px-2 min-w-0 text-[11px] text-slate-500 dark:text-slate-400 align-middle">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={<span className="block truncate tabular-nums">{registeredShort}</span>}
+                            />
+                            <TooltipContent>Registered: {registeredExact}</TooltipContent>
+                          </Tooltip>
+                        </td>
+
+                        {/* Last Activity */}
+                        <td className="py-3.5 px-2 min-w-0 text-[11px] text-slate-500 dark:text-slate-400 align-middle">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={<span className="block truncate">{activityRel}</span>}
+                            />
+                            <TooltipContent>Last activity: {activityExact}</TooltipContent>
+                          </Tooltip>
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-3.5 px-1.5 text-right align-middle">
+                          {renderCustomerActions(c, true)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* TABLET COMPACT TABLE VIEW (768px–1279px): Prioritized 7-column responsive table */}
+          <div className="hidden md:block xl:hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0 w-full">
+            <div className="mts-table-scroll">
+              <table className="w-full table-fixed text-left border-collapse">
+                <colgroup>
+                  <col className="w-[5%]" />
+                  <col className="w-[22.5%]" />
+                  <col className="w-[19.5%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[16%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[15%]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="py-3 px-2 text-center">
+                      <button
+                        type="button"
+                        onClick={handleSelectAllOnPage}
+                        className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
+                        title="Select all on current page"
+                        aria-label="Select all customers on current page"
+                      >
+                        {selectedIds.size === customers.length && customers.length > 0 ? (
+                          <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                        ) : (
+                          <Square className="w-4 h-4 shrink-0" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="py-3 px-2.5 truncate">Customer</th>
+                    <th className="py-3 px-2.5 truncate">Contact &amp; Location</th>
+                    <th className="py-3 px-1.5 text-center truncate">Repairs</th>
+                    <th className="py-3 px-2 truncate">Notifications</th>
+                    <th className="py-3 px-2 truncate">Registered</th>
+                    <th className="py-3 px-2 text-right truncate">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs text-slate-700 dark:text-slate-300">
+                  {customers.map((c: any) => {
+                    const isSelected = selectedIds.has(c.id);
+                    const isArchived = !!c.archived;
+                    const totalRepairs = c.totalRepairs || 0;
+                    const fullLocation = getFullLocationLabel(c);
+
+                    return (
+                      <tr
+                        key={c.id}
+                        className={cn(
+                          "transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40",
+                          isSelected && "bg-blue-50/50 dark:bg-blue-950/20",
+                          isArchived && "opacity-75 bg-slate-50/40 dark:bg-slate-950/30"
+                        )}
+                      >
+                        <td className="py-3.5 px-2 text-center align-middle">
+                          <button
+                            type="button"
+                            onClick={() => toggleSelectCustomer(c.id)}
+                            className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
+                            aria-label={`Select customer ${c.name || c.customerId}`}
+                          >
+                            {isSelected ? (
+                              <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                            ) : (
+                              <Square className="w-4 h-4 shrink-0" />
+                            )}
+                          </button>
+                        </td>
+
+                        {/* Customer: Avatar + Name + CUS-ID + Email */}
+                        <td className="py-3.5 px-2.5 min-w-0 align-middle">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
+                              {c.name ? c.name.charAt(0).toUpperCase() : 'C'}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/dashboard/customers/${c.id}`)}
+                                className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer block truncate max-w-full text-left"
+                                title={c.name}
+                              >
+                                {c.name}
+                              </button>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-mono text-[10px] font-bold text-blue-600 dark:text-blue-400 truncate">
+                                  {c.customerId || 'CUS-???'}
+                                </span>
+                                {isArchived && (
+                                  <span className="px-1 rounded-sm bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[9px] font-bold uppercase shrink-0">
+                                    Arch
+                                  </span>
+                                )}
+                              </div>
+                              {c.email && (
+                                <p className="text-[10px] text-slate-400 truncate" title={c.email}>
+                                  {c.email}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Contact & Location */}
+                        <td className="py-3.5 px-2.5 min-w-0 align-middle">
+                          <div className="flex items-center gap-1 min-w-0">
+                            <span className="font-medium tabular-nums truncate text-[11px]" title={c.phone}>
+                              {c.phone}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(c.phone, 'Phone number')}
+                              className="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                              title="Copy phone"
+                              aria-label={`Copy phone ${c.phone}`}
+                            >
+                              <Copy className="w-3 h-3 shrink-0" />
+                            </button>
+                          </div>
+                          {c.alternativePhone && (
+                            <span className="text-[10px] text-slate-400 block tabular-nums truncate">
+                              Alt: {c.alternativePhone}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate mt-0.5" title={fullLocation}>
+                            {c.district || 'Kathmandu'}{c.municipality ? `, ${c.municipality}` : ''}
+                          </span>
+                        </td>
+
+                        {/* Repairs */}
+                        <td className="py-3.5 px-1.5 text-center align-middle">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/dashboard/customers/${c.id}`)}
+                            className="cursor-pointer max-w-full inline-flex"
+                          >
+                            <Badge
+                              variant="secondary"
+                              className={cn(
+                                "text-[10px] font-bold px-1.5 py-0.5 rounded-full max-w-full truncate",
+                                totalRepairs > 0
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+                                  : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
+                              )}
+                            >
+                              {totalRepairs} repair{totalRepairs !== 1 ? 's' : ''}
+                            </Badge>
+                          </button>
+                        </td>
+
+                        {/* Notifications */}
+                        <td className="py-3.5 px-2 min-w-0 align-middle">
+                          {renderNotificationBadges(c, true)}
+                        </td>
+
+                        {/* Registered & Activity */}
+                        <td className="py-3.5 px-2 min-w-0 align-middle">
+                          <span className="text-[11px] text-slate-600 dark:text-slate-300 block truncate tabular-nums" title={`Registered: ${formatDateExact(c.createdAt)}`}>
+                            {formatDateShort(c.createdAt)}
+                          </span>
+                          <span className="text-[10px] text-slate-400 block truncate" title={`Last activity: ${formatDateExact(c.updatedAt)}`}>
+                            {formatRelativeTime(c.updatedAt)}
+                          </span>
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-3.5 px-2 text-right align-middle">
+                          {renderCustomerActions(c, true)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* MOBILE COMPACT TABLE VIEW (< 768px when user switches manually to Table mode) */}
+          <div className="md:hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0 w-full">
+            <div className="mts-table-scroll">
+              <table className="w-full table-fixed text-left border-collapse">
+                <colgroup>
+                  <col className="w-[45%]" />
+                  <col className="w-[29%]" />
+                  <col className="w-[26%]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="py-3 px-2.5 truncate">Customer</th>
+                    <th className="py-3 px-2 truncate">Status</th>
+                    <th className="py-3 px-2 text-right truncate">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs text-slate-700 dark:text-slate-300">
+                  {customers.map((c: any) => {
+                    const totalRepairs = c.totalRepairs || 0;
+                    const isArchived = !!c.archived;
+                    return (
+                      <tr key={c.id} className={cn(isArchived && 'opacity-75 bg-slate-50/40 dark:bg-slate-950/30')}>
+                        <td className="py-3 px-2.5 min-w-0 align-middle">
                           <div className="min-w-0">
-                            <span
+                            <button
+                              type="button"
                               onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                              className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer block truncate"
-                              title={c.name}
+                              className="font-bold text-slate-900 dark:text-slate-100 block truncate max-w-full text-left"
                             >
                               {c.name}
+                            </button>
+                            <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400 block truncate">
+                              {c.customerId || 'CUS-???'}
                             </span>
-                            {isArchived && (
-                              <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded-sm bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[10px] font-bold uppercase">
-                                Archived
-                              </span>
-                            )}
-                            {c.email && (
-                              <p className="text-[11px] text-slate-400 truncate max-w-[160px]" title={c.email}>{c.email}</p>
-                            )}
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums block truncate">
+                              {c.phone}
+                            </span>
                           </div>
-                        </div>
-                      </td>
-
-                      {/* Phone */}
-                      <td className="py-3.5 px-3 font-medium whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span className="tabular-nums">{c.phone}</span>
-                          <button
-                            onClick={() => copyToClipboard(c.phone, 'Phone number')}
-                            className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
-                            title="Copy phone"
-                            aria-label={`Copy phone ${c.phone}`}
-                          >
-                            <Copy className="w-3 h-3 shrink-0" />
-                          </button>
-                        </div>
-                        {c.alternativePhone && (
-                          <span className="text-[10px] text-slate-400 block tabular-nums">Alt: {c.alternativePhone}</span>
-                        )}
-                      </td>
-
-                      {/* Location */}
-                      <td className="py-3.5 px-3 min-w-0 max-w-[160px]">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 block truncate" title={c.district || 'Kathmandu'}>
-                          {c.district || 'Kathmandu'}
-                        </span>
-                        {c.municipality && (
-                          <span className="text-[11px] text-slate-400 block truncate max-w-[140px]" title={c.municipality}>
-                            {c.municipality}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Total Repairs Badge */}
-                      <td className="py-3.5 px-4 text-center">
-                        <button
-                          onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                          className="cursor-pointer"
-                        >
+                        </td>
+                        <td className="py-3 px-2 min-w-0 align-middle space-y-1">
                           <Badge
                             variant="secondary"
                             className={cn(
-                              "text-xs font-bold px-2 py-0.5 rounded-full cursor-pointer transition-colors",
+                              "text-[10px] font-bold px-1.5 py-0.5 rounded-full max-w-full truncate",
                               totalRepairs > 0
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100"
-                                : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
                             )}
                           >
                             {totalRepairs} repair{totalRepairs !== 1 ? 's' : ''}
                           </Badge>
-                        </button>
-                      </td>
-
-                      {/* Notification Status (SMS & WhatsApp) */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="flex flex-col items-start gap-1">
-                          {c.smsStatus === 'SENT' ? (
-                            <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                              <span>SMS: Sent</span>
-                            </Badge>
-                          ) : c.smsStatus === 'OPENED' ? (
-                            <Badge variant="outline" className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                              <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400" />
-                              <span>SMS: Awaiting Conf.</span>
-                            </Badge>
-                          ) : c.smsStatus === 'FAILED' ? (
-                            <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                              <AlertTriangle className="w-3 h-3 text-rose-600" />
-                              <span>SMS: Failed</span>
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 font-bold text-[10px] py-0.5 px-2">
-                              <span>SMS: Not Sent</span>
-                            </Badge>
-                          )}
-
-                          {c.whatsappStatus === 'SENT' ? (
-                            <Badge variant="outline" className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                              <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400" />
-                              <span>WhatsApp: Sent</span>
-                            </Badge>
-                          ) : c.whatsappStatus === 'OPENED' ? (
-                            <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                              <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                              <span>WhatsApp: Awaiting Conf.</span>
-                            </Badge>
-                          ) : c.whatsappStatus === 'FAILED' ? (
-                            <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700 font-bold text-[10px] py-0.5 px-2 gap-1 shadow-2xs">
-                              <AlertTriangle className="w-3 h-3 text-rose-600" />
-                              <span>WhatsApp: Failed</span>
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 font-bold text-[10px] py-0.5 px-2">
-                              <span>WhatsApp: Not Sent</span>
-                            </Badge>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Registered Date */}
-                      <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">
-                        {c.createdAt ? format(parseISO(c.createdAt), 'MMM dd, yyyy') : '—'}
-                      </td>
-
-                      {/* Last Activity */}
-                      <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">
-                        {c.updatedAt ? formatDistanceToNow(parseISO(c.updatedAt), { addSuffix: true }) : '—'}
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                            className="h-8 w-8 rounded-lg text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer shrink-0"
-                            title="View Profile & Repairs"
-                            aria-label={`View profile for ${c.name}`}
-                          >
-                            <Eye className="w-4 h-4 shrink-0" />
-                          </Button>
-
-                          {isAdminOrManager && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleOpenEdit(c)}
-                                className="h-8 w-8 rounded-lg text-slate-500 hover:text-amber-600 cursor-pointer shrink-0"
-                                title="Edit Customer"
-                                aria-label={`Edit ${c.name}`}
-                              >
-                                <Edit3 className="w-4 h-4 shrink-0" />
-                              </Button>
-
-                              {isArchived ? (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleRestore(c)}
-                                  className="h-8 w-8 rounded-lg text-emerald-600 hover:text-emerald-700 cursor-pointer shrink-0"
-                                  title="Restore Customer"
-                                  aria-label={`Restore ${c.name}`}
-                                >
-                                  <RotateCcw className="w-4 h-4 shrink-0" />
-                                </Button>
-                              ) : (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleOpenDelete(c)}
-                                  className="h-8 w-8 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
-                                  title="Delete / Archive Customer"
-                                  aria-label={`Delete or archive ${c.name}`}
-                                >
-                                  <Trash2 className="w-4 h-4 shrink-0" />
-                                </Button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          <span className="text-[10px] text-slate-400 block truncate">
+                            {c.district || 'Kathmandu'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-1.5 text-right align-middle">
+                          {renderCustomerActions(c, true)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       ) : (
-        /* GRID CARDS VIEW */
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        /* GRID / MOBILE CARDS VIEW */
+        <div className={cn('grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 min-w-0 w-full transition-opacity', refreshing && 'opacity-75')}>
           {customers.map((c: any) => {
             const isSelected = selectedIds.has(c.id);
             const isArchived = !!c.archived;
             const totalRepairs = c.totalRepairs || 0;
+            const fullLocation = getFullLocationLabel(c);
 
             return (
               <div
                 key={c.id}
                 className={cn(
-                  "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all shadow-xs hover:shadow-md flex flex-col justify-between space-y-3.5",
+                  "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all shadow-xs hover:shadow-md flex flex-col justify-between space-y-3.5 min-w-0 overflow-hidden",
                   isSelected
                     ? "border-blue-500 ring-2 ring-blue-500/10 dark:border-blue-500"
-                    : "border-slate-200/80 dark:border-slate-800"
+                    : "border-slate-200/80 dark:border-slate-800",
+                  isArchived && "opacity-80 bg-slate-50/40 dark:bg-slate-950/30"
                 )}
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
+                <div className="min-w-0 space-y-3">
+                  {/* Identity Header */}
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <button
+                        type="button"
                         onClick={() => toggleSelectCustomer(c.id)}
-                        className="cursor-pointer text-slate-400 hover:text-slate-600"
+                        className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0"
+                        aria-label={`Select customer ${c.name || c.customerId}`}
                       >
                         {isSelected ? (
-                          <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                          <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                         ) : (
-                          <Square className="w-4 h-4" />
+                          <Square className="w-4 h-4 shrink-0" />
                         )}
                       </button>
-                      <div>
-                        <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">
-                          {c.customerId}
+                      <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-xs text-slate-700 dark:text-slate-300 shrink-0">
+                        {c.name ? c.name.charAt(0).toUpperCase() : 'C'}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 block truncate">
+                          {c.customerId || 'CUS-???'}
                         </span>
                         <h4
                           onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                          className="font-bold text-sm text-slate-900 dark:text-slate-100 hover:text-blue-600 cursor-pointer"
+                          className="font-bold text-sm text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer truncate"
+                          title={c.name}
                         >
                           {c.name}
                         </h4>
+                        {c.email && (
+                          <p className="text-[11px] text-slate-400 truncate" title={c.email}>
+                            {c.email}
+                          </p>
+                        )}
                       </div>
                     </div>
-                    {isArchived ? (
-                      <Badge variant="outline" className="text-[10px] bg-rose-50 text-rose-700 border-rose-200">
-                        Archived
-                      </Badge>
-                    ) : (
+
+                    <div className="flex flex-col items-end gap-1 shrink-0">
                       <Badge
                         variant="secondary"
                         className={cn(
-                          "text-[10px] font-bold px-2 py-0.5 rounded-full",
+                          "text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0",
                           totalRepairs > 0
                             ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300"
-                            : "bg-slate-100 text-slate-500"
+                            : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
                         )}
                       >
                         {totalRepairs} repair{totalRepairs !== 1 ? 's' : ''}
                       </Badge>
-                    )}
+                      {isArchived && (
+                        <Badge variant="outline" className="text-[9px] uppercase font-bold bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 shrink-0">
+                          Archived
+                        </Badge>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="mt-3 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
-                    <div className="flex items-center gap-2">
-                      <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{c.phone}</span>
+                  {/* Contact, Location, Activity & Notification Details */}
+                  <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 min-w-0">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <div className="min-w-0">
+                          <span className="font-medium text-slate-800 dark:text-slate-200 tabular-nums block truncate">
+                            {c.phone}
+                          </span>
+                          {c.alternativePhone && (
+                            <span className="text-[10px] text-slate-400 tabular-nums block truncate">
+                              Alt: {c.alternativePhone}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(c.phone, 'Phone number')}
+                        className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                        title="Copy phone"
+                        aria-label={`Copy phone ${c.phone}`}
+                      >
+                        <Copy className="w-3.5 h-3.5 shrink-0" />
+                      </button>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate">{c.district || 'Kathmandu'}{c.municipality ? `, ${c.municipality}` : ''}</span>
+
+                    <div className="flex items-start gap-2 min-w-0">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                      <span className="break-words line-clamp-2 min-w-0" title={fullLocation}>
+                        {fullLocation || 'Kathmandu'}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>Reg: {c.createdAt ? format(parseISO(c.createdAt), 'MMM dd, yyyy') : '—'}</span>
+
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">Reg: {formatDateShort(c.createdAt)}</span>
+                      </div>
+                      <div className="flex items-center gap-1 min-w-0">
+                        <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span className="truncate">{formatRelativeTime(c.updatedAt)}</span>
+                      </div>
                     </div>
 
                     {/* Notification Status Badges */}
-                    <div className="pt-1.5 flex items-center gap-1.5 flex-wrap">
-                      {c.smsStatus === 'SENT' ? (
-                        <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 font-bold text-[9px] py-0 px-1.5">
-                          SMS: Sent
-                        </Badge>
-                      ) : c.smsStatus === 'OPENED' ? (
-                        <Badge variant="outline" className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 font-bold text-[9px] py-0 px-1.5">
-                          SMS: Awaiting Conf.
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold text-[9px] py-0 px-1.5">
-                          SMS: Not Sent
-                        </Badge>
-                      )}
-
-                      {c.whatsappStatus === 'SENT' ? (
-                        <Badge variant="outline" className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 font-bold text-[9px] py-0 px-1.5">
-                          WA: Sent
-                        </Badge>
-                      ) : c.whatsappStatus === 'OPENED' ? (
-                        <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 font-bold text-[9px] py-0 px-1.5">
-                          WA: Awaiting Conf.
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold text-[9px] py-0 px-1.5">
-                          WA: Not Sent
-                        </Badge>
-                      )}
+                    <div className="pt-1">
+                      {renderNotificationBadges(c, false)}
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                {/* Card Footer Actions */}
+                <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                    className="h-8 rounded-xl text-xs font-semibold flex-1 cursor-pointer"
+                    className="h-9 rounded-xl text-xs font-semibold flex-1 min-w-0 cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5 mr-1" /> View Profile
+                    <Eye className="w-3.5 h-3.5 mr-1.5 shrink-0" />
+                    <span className="truncate">View Profile</span>
                   </Button>
                   {isAdminOrManager && (
                     <Button
                       variant="ghost"
                       size="icon"
                       onClick={() => handleOpenEdit(c)}
-                      className="h-8 w-8 rounded-xl text-slate-500 hover:text-amber-600 cursor-pointer"
-                      title="Edit"
+                      className="h-9 w-9 rounded-xl text-slate-500 hover:text-amber-600 cursor-pointer shrink-0"
+                      title="Edit Customer"
+                      aria-label={`Edit ${c.name || c.customerId}`}
                     >
-                      <Edit3 className="w-3.5 h-3.5" />
+                      <Edit3 className="w-4 h-4 shrink-0" />
                     </Button>
                   )}
-                  {isAdminOrManager && !isArchived && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleOpenDelete(c)}
-                      className="h-8 w-8 rounded-xl text-slate-400 hover:text-rose-600 cursor-pointer"
-                      title="Delete / Archive"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                  {isAdminOrManager && (
+                    isArchived ? (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleRestore(c)}
+                        className="h-9 w-9 rounded-xl text-emerald-600 hover:text-emerald-700 cursor-pointer shrink-0"
+                        title="Restore Customer"
+                        aria-label={`Restore ${c.name || c.customerId}`}
+                      >
+                        <RotateCcw className="w-4 h-4 shrink-0" />
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleOpenDelete(c)}
+                        className="h-9 w-9 rounded-xl text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                        title="Delete / Archive Customer"
+                        aria-label={`Delete or archive ${c.name || c.customerId}`}
+                      >
+                        <Trash2 className="w-4 h-4 shrink-0" />
+                      </Button>
+                    )
                   )}
                 </div>
               </div>
@@ -1361,8 +1914,8 @@ export default function CustomerHub() {
 
       {/* Pagination Controls */}
       {!loading && customers.length > 0 && (
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 min-w-0 max-w-full">
+          <div className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
             Showing <span className="font-semibold text-slate-900 dark:text-slate-100">{(page - 1) * limit + 1}</span> to{' '}
             <span className="font-semibold text-slate-900 dark:text-slate-100">
               {Math.min(page * limit, totalCount)}
@@ -1370,19 +1923,19 @@ export default function CustomerHub() {
             of <span className="font-semibold text-slate-900 dark:text-slate-100">{totalCount}</span> customers
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-slate-400">Per page:</span>
+              <span className="text-xs text-slate-400 whitespace-nowrap">Per page:</span>
               <Select
                 value={String(limit)}
                 onValueChange={val => {
                   const newLimit = parseInt(val, 10);
                   setLimit(newLimit);
                   setPage(1);
-                  fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, 1, newLimit);
+                  fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, 1, newLimit, false, notificationFilter);
                 }}
               >
-                <SelectTrigger className="w-[75px] h-8 rounded-lg text-xs font-semibold">
+                <SelectTrigger className="w-[72px] h-8 rounded-lg text-xs font-semibold">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-lg">
@@ -1402,14 +1955,14 @@ export default function CustomerHub() {
                 onClick={() => {
                   const nextP = Math.max(1, page - 1);
                   setPage(nextP);
-                  fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, nextP, limit);
+                  fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, nextP, limit, false, notificationFilter);
                 }}
                 className="h-8 px-2.5 rounded-lg text-xs font-semibold cursor-pointer"
               >
-                <ChevronLeft className="w-3.5 h-3.5 mr-1" /> Prev
+                <ChevronLeft className="w-3.5 h-3.5 mr-1 shrink-0" /> Prev
               </Button>
 
-              <div className="px-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+              <div className="px-2 text-xs font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                 Page {page} of {totalPages}
               </div>
 
@@ -1420,11 +1973,11 @@ export default function CustomerHub() {
                 onClick={() => {
                   const nextP = Math.min(totalPages, page + 1);
                   setPage(nextP);
-                  fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, nextP, limit);
+                  fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, nextP, limit, false, notificationFilter);
                 }}
                 className="h-8 px-2.5 rounded-lg text-xs font-semibold cursor-pointer"
               >
-                Next <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                Next <ChevronRight className="w-3.5 h-3.5 ml-1 shrink-0" />
               </Button>
             </div>
           </div>
