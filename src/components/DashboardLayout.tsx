@@ -958,10 +958,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <Search className="w-4 h-4 shrink-0" />
             </button>
 
-            {/* Help & Keyboard Shortcuts Trigger Button */}
+            {/* Help & Keyboard Shortcuts Trigger Button (moved inside Account Menu below sm to keep 375px-430px titles readable) */}
             <button
               onClick={() => setIsShortcutsOpen(true)}
-              className="hidden min-[380px]:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shadow-2xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              className="hidden sm:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shadow-2xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               title="Workspace Help & Shortcuts (Cmd + /)"
               aria-label="Workspace Help and Shortcuts"
             >
@@ -1022,7 +1022,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               </DropdownMenuTrigger>
 
               <DropdownMenuContent
-                className="w-56 rounded-2xl p-2 mts-popover-shadow border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)]"
+                className="w-56 max-w-[calc(100vw-24px)] rounded-2xl p-2 mts-popover-shadow border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)]"
                 align="end"
                 sideOffset={8}
               >
@@ -1267,7 +1267,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               </DropdownMenuTrigger>
 
               <DropdownMenuContent 
-                className="w-64 rounded-2xl p-2 mts-popover-shadow border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)]" 
+                className="w-64 max-w-[calc(100vw-24px)] rounded-2xl p-2 mts-popover-shadow border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)]" 
                 align="end"
                 sideOffset={8}
               >

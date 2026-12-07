@@ -4235,6 +4235,197 @@ export function PersonalAttendanceSkeleton({ className }: { className?: string }
   );
 }
 
+/**
+ * Super Admin Console — Audit Surveillance Table & Card Skeleton
+ * Matches `< xl` responsive cards (`1-col` mobile, `2-col` tablet) and
+ * `>= xl` 7-column (+ Super Admin checkbox) fixed desktop table with zero CLS.
+ */
+export function SuperAdminAuditTableSkeleton({
+  rows = 6,
+  isSuperAdmin = false,
+  isCollapsed = false,
+  className,
+}: {
+  rows?: number;
+  isSuperAdmin?: boolean;
+  isCollapsed?: boolean;
+  className?: string;
+}) {
+  const edgePad = isCollapsed ? 'px-2.5 2xl:px-3.5' : 'px-2 xl:px-2.5 2xl:px-3';
+  const cellPad = isCollapsed ? 'px-2 2xl:px-3' : 'px-1.5 xl:px-2 2xl:px-2.5';
+
+  return (
+    <div
+      role="status"
+      aria-label="Loading security and activity audit logs"
+      data-testid="superadmin-audit-skeleton"
+      data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
+      data-super-admin={isSuperAdmin ? 'true' : 'false'}
+      className={cn(
+        'border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden min-w-0 w-full bg-white dark:bg-slate-900',
+        className
+      )}
+    >
+      <span className="sr-only">Loading security and activity audit logs...</span>
+
+      {/* Mobile & Tablet (< 1280px): 1-col / 2-col Card Grid Skeleton */}
+      <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
+        {Array.from({ length: Math.min(rows, 6) }).map((_, idx) => (
+          <div
+            key={idx}
+            className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-3.5 sm:p-4 space-y-3 min-w-0"
+          >
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                {isSuperAdmin && <Skeleton className="h-4 w-4 rounded shrink-0" />}
+                <Skeleton className="h-6 w-36 max-w-full rounded-full" />
+              </div>
+              <Skeleton className="h-3.5 w-28 shrink-0" />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/60">
+              <div className="space-y-1.5 min-w-0">
+                <Skeleton className="h-2.5 w-16" />
+                <Skeleton className="h-3.5 w-28 max-w-full" />
+                <Skeleton className="h-3 w-40 max-w-full" />
+                <Skeleton className="h-4 w-20 rounded-md" />
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <Skeleton className="h-2.5 w-16" />
+                <Skeleton className="h-5 w-16 rounded-md" />
+                <Skeleton className="h-3 w-32 max-w-full" />
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/60 space-y-1.5">
+              <Skeleton className="h-2.5 w-12" />
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-3 w-4/5" />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/60">
+              <div className="space-y-1 min-w-0">
+                <Skeleton className="h-2.5 w-14" />
+                <Skeleton className="h-3 w-28 max-w-full" />
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Skeleton className="h-9 w-9 rounded-xl" />
+                {isSuperAdmin && <Skeleton className="h-9 w-9 rounded-xl" />}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Laptop & Desktop (>= 1280px): 7-Column Fixed Table Skeleton */}
+      <div className="hidden xl:block w-full min-w-0">
+        <table className="w-full table-fixed text-left text-xs border-collapse min-w-0">
+          <colgroup>
+            {isSuperAdmin ? (
+              <>
+                <col className="w-[4%]" />
+                <col className="w-[11%]" />
+                <col className="w-[14%]" />
+                <col className="w-[17%]" />
+                <col className="w-[12%]" />
+                <col className="w-[21.5%]" />
+                <col className="w-[11%]" />
+                <col className="w-[9.5%]" />
+              </>
+            ) : (
+              <>
+                <col className="w-[11.5%]" />
+                <col className="w-[14.5%]" />
+                <col className="w-[17.5%]" />
+                <col className="w-[12.5%]" />
+                <col className="w-[23%]" />
+                <col className="w-[11.5%]" />
+                <col className="w-[9.5%]" />
+              </>
+            )}
+          </colgroup>
+          <thead>
+            <tr className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800">
+              {isSuperAdmin && (
+                <th className="py-3.5 px-2 text-center">
+                  <Skeleton className="h-4 w-4 rounded mx-auto" />
+                </th>
+              )}
+              <th className={cn('py-3.5', edgePad)}><Skeleton className="h-3 w-16 max-w-full" /></th>
+              <th className={cn('py-3.5', cellPad)}><Skeleton className="h-3 w-14 max-w-full" /></th>
+              <th className={cn('py-3.5', cellPad)}><Skeleton className="h-3 w-20 max-w-full" /></th>
+              <th className={cn('py-3.5', cellPad)}><Skeleton className="h-3 w-16 max-w-full" /></th>
+              <th className={cn('py-3.5', cellPad)}><Skeleton className="h-3 w-16 max-w-full" /></th>
+              <th className={cn('py-3.5', cellPad)}><Skeleton className="h-3 w-16 max-w-full" /></th>
+              <th className={cn('py-3.5 text-center', edgePad)}><Skeleton className="h-3 w-12 mx-auto max-w-full" /></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {Array.from({ length: rows }).map((_, rowIdx) => (
+              <tr key={rowIdx}>
+                {isSuperAdmin && (
+                  <td className="py-3.5 px-2 text-center align-top">
+                    <Skeleton className="h-4 w-4 rounded mx-auto mt-0.5" />
+                  </td>
+                )}
+                <td className={cn('py-3.5 align-top', edgePad)}>
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-3 w-20 max-w-full" />
+                    <Skeleton className="h-2.5 w-14 max-w-full" />
+                  </div>
+                </td>
+                <td className={cn('py-3.5 align-top', cellPad)}>
+                  <Skeleton className="h-6 w-28 max-w-full rounded-xl" />
+                </td>
+                <td className={cn('py-3.5 align-top', cellPad)}>
+                  <div className="space-y-1.5 min-w-0">
+                    <Skeleton className="h-3.5 w-24 max-w-full" />
+                    <Skeleton className="h-2.5 w-32 max-w-full" />
+                    <Skeleton className="h-4 w-20 max-w-full rounded-md" />
+                  </div>
+                </td>
+                <td className={cn('py-3.5 align-top', cellPad)}>
+                  <div className="space-y-1.5 min-w-0">
+                    <Skeleton className="h-5 w-16 max-w-full rounded-md" />
+                    <Skeleton className="h-2.5 w-20 max-w-full" />
+                  </div>
+                </td>
+                <td className={cn('py-3.5 align-top', cellPad)}>
+                  <div className="space-y-1.5 min-w-0">
+                    <Skeleton className="h-3 w-full" />
+                    <Skeleton className="h-3 w-4/5" />
+                  </div>
+                </td>
+                <td className={cn('py-3.5 align-top', cellPad)}>
+                  <div className="space-y-1.5 min-w-0">
+                    <Skeleton className="h-3 w-20 max-w-full" />
+                    <Skeleton className="h-2.5 w-14 max-w-full" />
+                  </div>
+                </td>
+                <td className={cn('py-3.5 text-center align-top', edgePad)}>
+                  <div className="flex items-center justify-center gap-1">
+                    <Skeleton className="h-8 w-8 rounded-lg" />
+                    {isSuperAdmin && <Skeleton className="h-8 w-8 rounded-lg" />}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination Footer Skeleton */}
+      <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 sm:p-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-3">
+        <Skeleton className="h-3.5 w-44 max-w-full" />
+        <div className="flex items-center gap-2 shrink-0">
+          <Skeleton className="h-9 w-24 rounded-xl" />
+          <Skeleton className="h-9 w-20 rounded-xl" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 
 
 
