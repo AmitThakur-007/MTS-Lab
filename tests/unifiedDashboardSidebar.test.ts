@@ -154,7 +154,7 @@ test('Unified Dashboard Sidebar & Layout Architecture Verification', async (t) =
     assert.match(layoutContent, /document\.body\.style\.overflow = 'hidden'/, 'Locks body scroll while mobile drawer is open');
     assert.match(layoutContent, /env\(safe-area-inset-top\)/, 'Applies safe-area top inset for notched devices');
     assert.match(layoutContent, /env\(safe-area-inset-left\)/, 'Applies safe-area left inset for mobile drawer');
-    assert.match(layoutContent, /dark:bg-slate-900/, 'Supports Dark Mode surface styling on sidebar and header');
-    assert.match(layoutContent, /dark:bg-slate-950/, 'Supports Dark Mode surface styling on shell background and main');
+    assert.match(layoutContent, /bg-\[var\(--sidebar-background\)\][\s\S]*bg-\[var\(--surface-primary\)\]/, 'Supports semantic Dark/Light theme styling on sidebar and header');
+    assert.match(layoutContent, /bg-\[var\(--app-background\)\][\s\S]*bg-\[var\(--workspace-background\)\]/, 'Supports semantic Dark/Light theme styling on shell background and main');
   });
 });

@@ -524,7 +524,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex flex-col items-center justify-start sm:justify-start sm:pt-14 md:pt-20 sm:px-4 bg-slate-950/75 dark:bg-slate-950/85 backdrop-blur-xs animate-in fade-in duration-150 overflow-hidden"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-start sm:justify-start sm:pt-14 md:pt-20 sm:px-4 bg-[var(--overlay-scrim)] backdrop-blur-xs animate-in fade-in duration-150 overflow-hidden"
       onClick={handleBackdropClick}
       role="dialog"
       aria-modal="true"
@@ -532,18 +532,18 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     >
       <div 
         className={cn(
-          "w-full bg-white dark:bg-slate-900 shadow-2xl flex flex-col transition-all",
+          "w-full bg-[var(--modal-surface)] text-[var(--text-primary)] mts-popover-shadow flex flex-col transition-all",
           // Mobile smartphones: full screen, edge-to-edge, dynamic viewport height
           "h-full max-h-[100dvh] rounded-none border-0",
           // Tablets, iPads, Laptops, Desktops: centered modal with balanced max-width and max-height
-          "sm:h-auto sm:max-h-[82vh] sm:max-w-2xl md:max-w-3xl sm:rounded-3xl sm:border sm:border-slate-200 dark:sm:border-slate-800"
+          "sm:h-auto sm:max-h-[82vh] sm:max-w-2xl md:max-w-3xl sm:rounded-3xl sm:border sm:border-[var(--border-default)]"
         )}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Header Bar */}
-        <div className="pt-[max(env(safe-area-inset-top,0px),0.75rem)] pb-3 px-3 sm:py-3.5 sm:px-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 sm:gap-3 bg-slate-50/90 dark:bg-slate-950/60 shrink-0">
+        <div className="pt-[max(env(safe-area-inset-top,0px),0.75rem)] pb-3 px-3 sm:py-3.5 sm:px-4 border-b border-[var(--border-default)] flex items-center gap-2 sm:gap-3 bg-[var(--surface-secondary)] shrink-0">
           {/* Search Icon Badge */}
-          <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[var(--surface-primary)] border border-[var(--border-default)] text-[var(--text-muted)] flex items-center justify-center shrink-0">
             <Search className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
           </div>
 
@@ -557,7 +557,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             }}
             onKeyDown={handleKeyDown}
             placeholder="Type a command, search repairs, customers, or modules..."
-            className="flex-1 min-w-0 bg-transparent border-0 outline-none text-slate-900 dark:text-white placeholder:text-slate-400 text-sm sm:text-base font-medium"
+            className="flex-1 min-w-0 bg-transparent border-0 outline-none text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm sm:text-base font-medium"
             autoComplete="off"
             autoCorrect="off"
             spellCheck="false"
@@ -573,7 +573,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 setSelectedIndex(0);
                 inputRef.current?.focus();
               }}
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer"
               title="Clear search text"
               aria-label="Clear search text"
             >
@@ -583,7 +583,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
           {/* Live async search loading indicator */}
           {isSearching && (
-            <Loader2 className="w-4 h-4 text-cyan-500 animate-spin shrink-0" />
+            <Loader2 className="w-4 h-4 text-[var(--accent-primary)] animate-spin shrink-0" />
           )}
 
           {/* Visible, Clickable Back / Cancel Button */}
@@ -593,15 +593,15 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             id="command-palette-back-button"
             className={cn(
               "flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer select-none",
-              "bg-slate-200/80 hover:bg-slate-300 active:bg-slate-400 dark:bg-slate-800 dark:hover:bg-slate-700 dark:active:bg-slate-600",
-              "text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white",
-              "border border-slate-300/80 dark:border-slate-700 shadow-2xs hover:shadow-xs",
-              "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-500"
+              "bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)]",
+              "text-[var(--btn-secondary-text)]",
+              "border border-[var(--border-default)] shadow-2xs hover:shadow-xs",
+              "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             )}
             title="Back to dashboard (Esc)"
             aria-label="Back to dashboard"
           >
-            <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-600 dark:text-slate-300" />
+            <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--text-secondary)]" />
             <span>Back</span>
           </button>
 
@@ -609,7 +609,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           <button
             type="button"
             onClick={handleClose}
-            className="hidden md:inline-flex items-center px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/90 dark:hover:bg-slate-700 text-[10px] font-mono text-slate-500 dark:text-slate-400 font-bold border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer select-none"
+            className="hidden md:inline-flex items-center px-2 py-1 rounded-lg bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-[10px] font-mono text-[var(--text-muted)] font-bold border border-[var(--border-default)] transition-colors cursor-pointer select-none"
             title="Close (Esc)"
             aria-label="Close with Escape key"
           >
@@ -620,14 +620,14 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         {/* Results List */}
         <div 
           ref={listRef}
-          className="p-2 sm:p-3 overflow-y-auto space-y-1 divide-y divide-slate-100 dark:divide-slate-800/40 flex-1 min-h-0 overscroll-contain"
+          className="p-2 sm:p-3 overflow-y-auto space-y-1 divide-y divide-[var(--border-subtle)] flex-1 min-h-0 overscroll-contain"
         >
           {filteredItems.length === 0 ? (
-            <div className="p-8 sm:p-12 text-center text-slate-400 dark:text-slate-500 text-xs sm:text-sm flex flex-col items-center justify-center">
-              <Command className="w-8 h-8 mb-2 opacity-30 text-slate-400" />
+            <div className="p-8 sm:p-12 text-center text-[var(--text-muted)] text-xs sm:text-sm flex flex-col items-center justify-center">
+              <Command className="w-8 h-8 mb-2 opacity-30 text-[var(--text-muted)]" />
               <p className="font-medium">No matching commands, repairs or customers found.</p>
               {query && (
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+                <p className="text-[11px] text-[var(--text-muted)] mt-1">
                   Try searching with a device model, customer name, ticket ID, or module.
                 </p>
               )}
@@ -646,8 +646,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                   className={cn(
                     'flex items-center justify-between p-2.5 sm:p-3 rounded-2xl cursor-pointer transition-colors group select-none min-h-[44px]',
                     isSelected 
-                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950 font-bold shadow-xs' 
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-slate-800/50'
+                      ? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border border-[var(--nav-active-border)] font-bold shadow-xs' 
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] border border-transparent'
                   )}
                   role="button"
                   tabIndex={0}
@@ -657,8 +657,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                       className={cn(
                         'w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors',
                         isSelected
-                          ? 'bg-slate-800 text-cyan-400 dark:bg-slate-100 dark:text-slate-950'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                          ? 'bg-[var(--accent-primary)] text-white'
+                          : 'bg-[var(--surface-secondary)] text-[var(--text-muted)]'
                       )}
                     >
                       <Icon className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
@@ -673,8 +673,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                           className={cn(
                             'text-[9px] uppercase tracking-wider font-mono font-bold px-1.5 py-0.5 rounded-md shrink-0',
                             isSelected
-                              ? 'bg-slate-800 text-slate-200 dark:bg-slate-200 dark:text-slate-800'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                              ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)]'
+                              : 'bg-[var(--surface-secondary)] text-[var(--text-muted)]'
                           )}
                         >
                           {item.category}
@@ -685,8 +685,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                           className={cn(
                             'text-[11px] truncate mt-0.5',
                             isSelected
-                              ? 'text-slate-300 dark:text-slate-600'
-                              : 'text-slate-500 dark:text-slate-400'
+                              ? 'text-[var(--text-secondary)]'
+                              : 'text-[var(--text-muted)]'
                           )}
                         >
                           {item.subtitle}
@@ -697,7 +697,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
                   <ArrowRight
                     className={cn(
-                      'w-4 h-4 shrink-0 transition-transform ml-1',
+                      'w-4 h-4 shrink-0 transition-transform ml-1 text-[var(--accent-primary)] dark:text-[var(--accent-light)]',
                       isSelected ? 'translate-x-0.5 opacity-100' : 'opacity-0'
                     )}
                   />
@@ -708,22 +708,22 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         </div>
 
         {/* Footer shortcuts helper */}
-        <div className="p-2.5 sm:p-3 pb-[max(env(safe-area-inset-bottom,0px),0.625rem)] border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono shrink-0 select-none">
+        <div className="p-2.5 sm:p-3 pb-[max(env(safe-area-inset-bottom,0px),0.625rem)] border-t border-[var(--border-default)] bg-[var(--surface-secondary)] flex items-center justify-between text-[11px] text-[var(--text-muted)] font-mono shrink-0 select-none">
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="hidden sm:inline">↑↓ Navigate</span>
             <span className="hidden sm:inline">↵ Select</span>
             <span className="hidden sm:inline">ESC Close</span>
             <span className="sm:hidden">Tap to select</span>
-            <span className="sm:hidden text-slate-300 dark:text-slate-700">·</span>
+            <span className="sm:hidden text-[var(--border-default)]">·</span>
             <button
               type="button"
               onClick={handleClose}
-              className="sm:hidden font-semibold text-cyan-600 dark:text-cyan-400 underline underline-offset-2 cursor-pointer"
+              className="sm:hidden font-semibold text-[var(--accent-primary)] dark:text-[var(--accent-light)] underline underline-offset-2 cursor-pointer"
             >
               Cancel
             </button>
           </div>
-          <span className="hidden min-[420px]:inline font-sans text-slate-400 text-[10px] sm:text-[11px]">
+          <span className="hidden min-[420px]:inline font-sans text-[var(--text-muted)] text-[10px] sm:text-[11px]">
             MTS LAB Command Center
           </span>
         </div>

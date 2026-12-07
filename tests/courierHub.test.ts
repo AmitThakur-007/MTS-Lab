@@ -351,8 +351,8 @@ test('Courier Hub Responsive Refactor: enforces 9-col fit at 1280px+, 768-1279px
   assert.ok(sidebarSrc.includes('window.innerWidth >= 1024 && window.innerWidth < 1280'));
   assert.ok(sidebarSrc.includes('window.innerWidth >= 1280'));
 
-  // 2. DashboardLayout light canvas (#F8FAFC) + ultrawide 1920px+ max-w-[1800px]
-  assert.ok(layoutSrc.includes('bg-[#F8FAFC] dark:bg-slate-950'));
+  // 2. DashboardLayout semantic workspace canvas + ultrawide 1920px+ max-w-[1800px]
+  assert.ok(layoutSrc.includes('bg-[var(--workspace-background)]'));
   assert.ok(layoutSrc.includes('min-[1920px]:max-w-[1800px]'));
 
   // 3. KPI grid 2 / 3 / 6 columns (and matched skeleton)

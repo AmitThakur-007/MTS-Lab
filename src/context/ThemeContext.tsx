@@ -315,6 +315,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const isDark = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
     root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    root.setAttribute('data-theme-id', effectiveTheme);
+    root.style.colorScheme = isDark ? 'dark' : 'light';
+
+    const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute(
+        'content',
+        effectiveTheme === 'night' ? '#05070C' : isDark ? '#0B0D13' : '#FFFFFF'
+      );
+    }
 
     switch (effectiveTheme) {
       case 'light':

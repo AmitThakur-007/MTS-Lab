@@ -7,7 +7,7 @@
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Geist Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -39,6 +39,24 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-app-background: var(--app-background);
+    --color-sidebar-background: var(--sidebar-background);
+    --color-workspace-background: var(--workspace-background);
+    --color-surface-primary: var(--surface-primary);
+    --color-surface-secondary: var(--surface-secondary);
+    --color-surface-elevated: var(--surface-elevated);
+    --color-surface-hover: var(--surface-hover);
+    --color-border-default: var(--border-default);
+    --color-border-subtle: var(--border-subtle);
+    --color-text-primary: var(--text-primary);
+    --color-text-secondary: var(--text-secondary);
+    --color-text-muted: var(--text-muted);
+    --color-text-disabled: var(--text-disabled);
+    --color-accent-primary: var(--accent-primary);
+    --color-accent-secondary: var(--accent-secondary);
+    --color-accent-light: var(--accent-light);
+    --color-accent-hover: var(--accent-hover);
+    --color-accent-subtle: var(--accent-subtle);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -48,278 +66,536 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* ==========================================================================
+   MTS LAB — Phase 1 Centralized Semantic Design System (Light Baseline)
+   ========================================================================== */
 :root {
-    --background: #ffffff;
-    --foreground: #09090b;
-    --card: #ffffff;
-    --card-foreground: #09090b;
-    --popover: #ffffff;
-    --popover-foreground: #09090b;
-    --primary: #18181b;
-    --primary-foreground: #fafafa;
-    --secondary: #f4f4f5;
-    --secondary-foreground: #18181b;
-    --muted: #f4f4f5;
-    --muted-foreground: #71717a;
-    --accent: #f4f4f5;
-    --accent-foreground: #18181b;
-    --destructive: #ef4444;
-    --border: #e4e4e7;
-    --input: #e4e4e7;
-    --ring: #a1a1aa;
-    --chart-1: #e2e8f0;
-    --chart-2: #94a3b8;
-    --chart-3: #64748b;
-    --chart-4: #475569;
-    --chart-5: #334155;
-    --radius: 0.625rem;
-    --sidebar: #fafafa;
-    --sidebar-foreground: #18181b;
-    --sidebar-primary: #18181b;
-    --sidebar-primary-foreground: #fafafa;
-    --sidebar-accent: #f4f4f5;
-    --sidebar-accent-foreground: #18181b;
-    --sidebar-border: #e4e4e7;
-    --sidebar-ring: #a1a1aa;
-}
+    color-scheme: light;
 
-.dark {
-    --background: #09090b;
-    --foreground: #fafafa;
-    --card: #18181b;
-    --card-foreground: #fafafa;
-    --popover: #18181b;
-    --popover-foreground: #fafafa;
-    --primary: #fafafa;
-    --primary-foreground: #18181b;
-    --secondary: #27272a;
-    --secondary-foreground: #fafafa;
-    --muted: #27272a;
-    --muted-foreground: #a1a1aa;
-    --accent: #27272a;
-    --accent-foreground: #fafafa;
-    --destructive: #7f1d1d;
-    --border: rgba(255, 255, 255, 0.1);
-    --input: rgba(255, 255, 255, 0.15);
-    --ring: #71717a;
-    --chart-1: #e2e8f0;
-    --chart-2: #94a3b8;
-    --chart-3: #64748b;
-    --chart-4: #475569;
-    --chart-5: #334155;
-    --sidebar: #18181b;
-    --sidebar-foreground: #fafafa;
-    --sidebar-primary: #6366f1;
-    --sidebar-primary-foreground: #fafafa;
-    --sidebar-accent: #27272a;
-    --sidebar-accent-foreground: #fafafa;
-    --sidebar-border: rgba(255, 255, 255, 0.1);
-    --sidebar-ring: #71717a;
+    /* Shell & Surface Hierarchy (Light Mode) */
+    --app-background: #FFFFFF;
+    --sidebar-background: #FFFFFF;
+    --workspace-background: #F4F6FA;
+    --surface-primary: #FFFFFF;
+    --surface-secondary: #F8FAFC;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #F8FAFC;
+
+    /* Borders & Hairline Dividers */
+    --border-default: rgba(15, 23, 42, 0.08);
+    --border-subtle: rgba(15, 23, 42, 0.06);
+
+    /* Typography Hierarchy */
+    --text-primary: #0F172A;
+    --text-secondary: #526074;
+    --text-muted: #64748B;
+    --text-disabled: #94A3B8;
+
+    /* Brand Accent System (Electric Indigo / Violet) */
+    --accent-primary: #8B5CF6;
+    --accent-secondary: #6366F1;
+    --accent-light: #A78BFA;
+    --accent-hover: #7C3AED;
+    --accent-subtle: rgba(139, 92, 246, 0.10);
+    --accent-border: rgba(139, 92, 246, 0.28);
+    --focus-ring: rgba(139, 92, 246, 0.45);
+
+    /* Semantic Status Colors */
+    --status-success: #059669;
+    --status-success-bg: #ECFDF5;
+    --status-success-border: rgba(5, 150, 105, 0.22);
+    --status-warning: #D97706;
+    --status-warning-bg: #FFFBEB;
+    --status-warning-border: rgba(217, 119, 6, 0.22);
+    --status-danger: #DC2626;
+    --status-danger-bg: #FEF2F2;
+    --status-danger-border: rgba(220, 38, 38, 0.22);
+    --status-info: #4F46E5;
+    --status-info-bg: #EEF2FF;
+    --status-info-border: rgba(79, 70, 229, 0.22);
+
+    /* Interactive Button & Navigation States */
+    --nav-active-bg: rgba(139, 92, 246, 0.09);
+    --nav-active-border: rgba(139, 92, 246, 0.24);
+    --nav-active-text: #5B21B6;
+    --nav-active-icon: #7C3AED;
+    --nav-hover-bg: #F8FAFC;
+    --btn-secondary-bg: #F8FAFC;
+    --btn-secondary-hover: #F1F5F9;
+    --btn-secondary-border: rgba(15, 23, 42, 0.10);
+
+    /* Modal & Overlay Surfaces */
+    --modal-surface: #FFFFFF;
+    --overlay-scrim: rgba(15, 23, 42, 0.55);
+    --shadow-shell: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -12px rgba(15, 23, 42, 0.07);
+    --shadow-popover: 0 12px 32px -8px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+
+    /* Shadcn / Tailwind Bridge Tokens */
+    --background: #F4F6FA;
+    --foreground: #0F172A;
+    --card: #FFFFFF;
+    --card-foreground: #0F172A;
+    --popover: #FFFFFF;
+    --popover-foreground: #0F172A;
+    --primary: #0F172A;
+    --primary-foreground: #FFFFFF;
+    --secondary: #F8FAFC;
+    --secondary-foreground: #0F172A;
+    --muted: #F1F5F9;
+    --muted-foreground: #64748B;
+    --accent: #F8FAFC;
+    --accent-foreground: #0F172A;
+    --destructive: #DC2626;
+    --border: rgba(15, 23, 42, 0.08);
+    --input: rgba(15, 23, 42, 0.12);
+    --ring: #8B5CF6;
+    --chart-1: #8B5CF6;
+    --chart-2: #6366F1;
+    --chart-3: #10B981;
+    --chart-4: #F59E0B;
+    --chart-5: #64748B;
+    --radius: 0.625rem;
+    --sidebar: #FFFFFF;
+    --sidebar-foreground: #0F172A;
+    --sidebar-primary: #8B5CF6;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #F8FAFC;
+    --sidebar-accent-foreground: #0F172A;
+    --sidebar-border: rgba(15, 23, 42, 0.08);
+    --sidebar-ring: #8B5CF6;
 }
 
 /* ==========================================================================
-   MTS Lab — Global 8 Theme Design Tokens (Super Admin Controlled)
+   Dark Mode — Deep Technical Slate-Charcoal Palette
+   ========================================================================== */
+.dark {
+    color-scheme: dark;
+
+    /* Shell & Surface Hierarchy (Dark Mode) */
+    --app-background: #0B0D13;
+    --sidebar-background: #0B0D13;
+    --workspace-background: #10131C;
+    --surface-primary: #161A26;
+    --surface-secondary: #1C2130;
+    --surface-elevated: #1C2130;
+    --surface-hover: #1C2130;
+
+    /* Borders & Hairline Dividers */
+    --border-default: rgba(255, 255, 255, 0.08);
+    --border-subtle: rgba(255, 255, 255, 0.07);
+
+    /* Typography Hierarchy */
+    --text-primary: #F3F5F8;
+    --text-secondary: #9AA3B2;
+    --text-muted: #7D8797;
+    --text-disabled: #5F6878;
+
+    /* Brand Accent System (Consistent Electric Indigo / Violet) */
+    --accent-primary: #8B5CF6;
+    --accent-secondary: #6366F1;
+    --accent-light: #A78BFA;
+    --accent-hover: #7C3AED;
+    --accent-subtle: rgba(139, 92, 246, 0.14);
+    --accent-border: rgba(139, 92, 246, 0.35);
+    --focus-ring: rgba(139, 92, 246, 0.55);
+
+    /* Semantic Status Colors */
+    --status-success: #34D399;
+    --status-success-bg: rgba(16, 185, 129, 0.14);
+    --status-success-border: rgba(52, 211, 153, 0.28);
+    --status-warning: #FBBF24;
+    --status-warning-bg: rgba(245, 158, 11, 0.14);
+    --status-warning-border: rgba(251, 191, 36, 0.28);
+    --status-danger: #F87171;
+    --status-danger-bg: rgba(239, 68, 68, 0.14);
+    --status-danger-border: rgba(248, 113, 113, 0.28);
+    --status-info: #A78BFA;
+    --status-info-bg: rgba(139, 92, 246, 0.16);
+    --status-info-border: rgba(167, 139, 250, 0.32);
+
+    /* Interactive Button & Navigation States */
+    --nav-active-bg: #161A26;
+    --nav-active-border: rgba(139, 92, 246, 0.35);
+    --nav-active-text: #F3F5F8;
+    --nav-active-icon: #A78BFA;
+    --nav-hover-bg: #1C2130;
+    --btn-secondary-bg: #1C2130;
+    --btn-secondary-hover: #242A3D;
+    --btn-secondary-border: rgba(255, 255, 255, 0.09);
+
+    /* Modal & Overlay Surfaces */
+    --modal-surface: #161A26;
+    --overlay-scrim: rgba(4, 6, 12, 0.72);
+    --shadow-shell: none;
+    --shadow-popover: 0 20px 44px -10px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.07);
+
+    /* Shadcn / Tailwind Bridge Tokens */
+    --background: #10131C;
+    --foreground: #F3F5F8;
+    --card: #161A26;
+    --card-foreground: #F3F5F8;
+    --popover: #161A26;
+    --popover-foreground: #F3F5F8;
+    --primary: #F3F5F8;
+    --primary-foreground: #0B0D13;
+    --secondary: #1C2130;
+    --secondary-foreground: #F3F5F8;
+    --muted: #1C2130;
+    --muted-foreground: #9AA3B2;
+    --accent: #1C2130;
+    --accent-foreground: #F3F5F8;
+    --destructive: #991B1B;
+    --border: rgba(255, 255, 255, 0.08);
+    --input: rgba(255, 255, 255, 0.14);
+    --ring: #8B5CF6;
+    --chart-1: #A78BFA;
+    --chart-2: #818CF8;
+    --chart-3: #34D399;
+    --chart-4: #FBBF24;
+    --chart-5: #9AA3B2;
+    --sidebar: #0B0D13;
+    --sidebar-foreground: #F3F5F8;
+    --sidebar-primary: #8B5CF6;
+    --sidebar-primary-foreground: #F3F5F8;
+    --sidebar-accent: #1C2130;
+    --sidebar-accent-foreground: #F3F5F8;
+    --sidebar-border: rgba(255, 255, 255, 0.08);
+    --sidebar-ring: #8B5CF6;
+}
+
+/* ==========================================================================
+   MTS Lab — Global Theme Modes (Super Admin + User Preferences)
    ========================================================================== */
 .theme-light {
-    --background: #ffffff;
-    --foreground: #09090b;
-    --card: #ffffff;
-    --card-foreground: #09090b;
-    --popover: #ffffff;
-    --popover-foreground: #09090b;
-    --primary: #18181b;
-    --primary-foreground: #fafafa;
-    --secondary: #f4f4f5;
-    --secondary-foreground: #18181b;
-    --muted: #f4f4f5;
-    --muted-foreground: #71717a;
-    --accent: #f4f4f5;
-    --accent-foreground: #18181b;
-    --destructive: #ef4444;
-    --border: #e4e4e7;
-    --input: #e4e4e7;
-    --ring: #a1a1aa;
-    --sidebar: #fafafa;
-    --sidebar-foreground: #18181b;
-    --sidebar-primary: #18181b;
-    --sidebar-primary-foreground: #fafafa;
-    --sidebar-accent: #f4f4f5;
-    --sidebar-accent-foreground: #18181b;
-    --sidebar-border: #e4e4e7;
-    --sidebar-ring: #a1a1aa;
+    color-scheme: light;
+    --app-background: #FFFFFF;
+    --sidebar-background: #FFFFFF;
+    --workspace-background: #F4F6FA;
+    --surface-primary: #FFFFFF;
+    --surface-secondary: #F8FAFC;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #F8FAFC;
+    --border-default: rgba(15, 23, 42, 0.08);
+    --border-subtle: rgba(15, 23, 42, 0.06);
+    --text-primary: #0F172A;
+    --text-secondary: #526074;
+    --text-muted: #64748B;
+    --text-disabled: #94A3B8;
+    --background: #F4F6FA;
+    --foreground: #0F172A;
+    --card: #FFFFFF;
+    --card-foreground: #0F172A;
+    --popover: #FFFFFF;
+    --popover-foreground: #0F172A;
+    --primary: #0F172A;
+    --primary-foreground: #FFFFFF;
+    --secondary: #F8FAFC;
+    --secondary-foreground: #0F172A;
+    --muted: #F1F5F9;
+    --muted-foreground: #64748B;
+    --accent: #F8FAFC;
+    --accent-foreground: #0F172A;
+    --destructive: #DC2626;
+    --border: rgba(15, 23, 42, 0.08);
+    --input: rgba(15, 23, 42, 0.12);
+    --ring: #8B5CF6;
+    --sidebar: #FFFFFF;
+    --sidebar-foreground: #0F172A;
+    --sidebar-primary: #8B5CF6;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #F8FAFC;
+    --sidebar-accent-foreground: #0F172A;
+    --sidebar-border: rgba(15, 23, 42, 0.08);
+    --sidebar-ring: #8B5CF6;
 }
 
 .theme-neutral-default {
-    --background: #f8fafc;
-    --foreground: #0f172a;
-    --card: #ffffff;
-    --card-foreground: #0f172a;
-    --popover: #ffffff;
-    --popover-foreground: #0f172a;
-    --primary: #0f172a;
-    --primary-foreground: #ffffff;
-    --secondary: #f1f5f9;
-    --secondary-foreground: #0f172a;
-    --muted: #f1f5f9;
-    --muted-foreground: #64748b;
-    --accent: #f1f5f9;
-    --accent-foreground: #0f172a;
-    --destructive: #ef4444;
-    --border: #e2e8f0;
-    --input: #e2e8f0;
-    --ring: #0f172a;
-    --sidebar: #ffffff;
-    --sidebar-foreground: #0f172a;
-    --sidebar-primary: #0f172a;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f1f5f9;
-    --sidebar-accent-foreground: #0f172a;
-    --sidebar-border: #e2e8f0;
-    --sidebar-ring: #0f172a;
+    color-scheme: light;
+    --app-background: #FFFFFF;
+    --sidebar-background: #FFFFFF;
+    --workspace-background: #F4F6FA;
+    --surface-primary: #FFFFFF;
+    --surface-secondary: #F8FAFC;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #F8FAFC;
+    --border-default: rgba(15, 23, 42, 0.08);
+    --border-subtle: rgba(15, 23, 42, 0.06);
+    --text-primary: #0F172A;
+    --text-secondary: #526074;
+    --text-muted: #64748B;
+    --text-disabled: #94A3B8;
+    --background: #F4F6FA;
+    --foreground: #0F172A;
+    --card: #FFFFFF;
+    --card-foreground: #0F172A;
+    --popover: #FFFFFF;
+    --popover-foreground: #0F172A;
+    --primary: #0F172A;
+    --primary-foreground: #FFFFFF;
+    --secondary: #F8FAFC;
+    --secondary-foreground: #0F172A;
+    --muted: #F1F5F9;
+    --muted-foreground: #64748B;
+    --accent: #F8FAFC;
+    --accent-foreground: #0F172A;
+    --destructive: #DC2626;
+    --border: rgba(15, 23, 42, 0.08);
+    --input: rgba(15, 23, 42, 0.12);
+    --ring: #8B5CF6;
+    --sidebar: #FFFFFF;
+    --sidebar-foreground: #0F172A;
+    --sidebar-primary: #8B5CF6;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #F8FAFC;
+    --sidebar-accent-foreground: #0F172A;
+    --sidebar-border: rgba(15, 23, 42, 0.08);
+    --sidebar-ring: #8B5CF6;
 }
 
 .theme-night {
-    --background: #05070c;
-    --foreground: #f8fafc;
-    --card: #0b0f19;
-    --card-foreground: #f8fafc;
-    --popover: #0b0f19;
-    --popover-foreground: #f8fafc;
-    --primary: #38bdf8;
+    color-scheme: dark;
+    --app-background: #05070C;
+    --sidebar-background: #070A11;
+    --workspace-background: #090C14;
+    --surface-primary: #0E131F;
+    --surface-secondary: #141B2B;
+    --surface-elevated: #161E30;
+    --surface-hover: #141B2B;
+    --border-default: rgba(255, 255, 255, 0.08);
+    --border-subtle: rgba(255, 255, 255, 0.06);
+    --text-primary: #F3F5F8;
+    --text-secondary: #9AA3B2;
+    --text-muted: #7D8797;
+    --text-disabled: #5F6878;
+    --accent-primary: #8B5CF6;
+    --accent-secondary: #6366F1;
+    --accent-light: #A78BFA;
+    --accent-hover: #7C3AED;
+    --nav-active-bg: #121826;
+    --nav-active-border: rgba(139, 92, 246, 0.40);
+    --nav-active-text: #F3F5F8;
+    --nav-active-icon: #A78BFA;
+    --nav-hover-bg: #141B2B;
+    --btn-secondary-bg: #141B2B;
+    --btn-secondary-hover: #1B2438;
+    --modal-surface: #0E131F;
+    --background: #090C14;
+    --foreground: #F3F5F8;
+    --card: #0E131F;
+    --card-foreground: #F3F5F8;
+    --popover: #0E131F;
+    --popover-foreground: #F3F5F8;
+    --primary: #38BDF8;
     --primary-foreground: #020617;
-    --secondary: #111827;
-    --secondary-foreground: #f8fafc;
-    --muted: #111827;
-    --muted-foreground: #94a3b8;
-    --accent: #111827;
-    --accent-foreground: #f8fafc;
-    --destructive: #ef4444;
+    --secondary: #141B2B;
+    --secondary-foreground: #F3F5F8;
+    --muted: #141B2B;
+    --muted-foreground: #9AA3B2;
+    --accent: #141B2B;
+    --accent-foreground: #F3F5F8;
+    --destructive: #EF4444;
     --border: rgba(255, 255, 255, 0.08);
     --input: rgba(255, 255, 255, 0.12);
-    --ring: #38bdf8;
-    --sidebar: #070a12;
-    --sidebar-foreground: #f8fafc;
-    --sidebar-primary: #38bdf8;
-    --sidebar-primary-foreground: #020617;
-    --sidebar-accent: #111827;
-    --sidebar-accent-foreground: #f8fafc;
+    --ring: #8B5CF6;
+    --sidebar: #070A11;
+    --sidebar-foreground: #F3F5F8;
+    --sidebar-primary: #8B5CF6;
+    --sidebar-primary-foreground: #F3F5F8;
+    --sidebar-accent: #141B2B;
+    --sidebar-accent-foreground: #F3F5F8;
     --sidebar-border: rgba(255, 255, 255, 0.08);
-    --sidebar-ring: #38bdf8;
+    --sidebar-ring: #8B5CF6;
 }
 
 .theme-festival-dashain {
-    --background: #fcf9f4;
-    --foreground: #1c1917;
-    --card: #ffffff;
-    --card-foreground: #1c1917;
-    --popover: #ffffff;
-    --popover-foreground: #1c1917;
-    --primary: #991b1b;
-    --primary-foreground: #ffffff;
-    --secondary: #fef2f2;
-    --secondary-foreground: #991b1b;
-    --muted: #fbf5eb;
-    --muted-foreground: #78716c;
-    --accent: #fef3c7;
-    --accent-foreground: #92400e;
-    --destructive: #b91c1c;
-    --border: #ebd9c3;
-    --input: #ebd9c3;
-    --ring: #b91c1c;
-    --sidebar: #fcf6ee;
-    --sidebar-foreground: #1c1917;
-    --sidebar-primary: #991b1b;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #fbf0df;
-    --sidebar-accent-foreground: #991b1b;
-    --sidebar-border: #ebd9c3;
-    --sidebar-ring: #b91c1c;
+    --app-background: #FCF6EE;
+    --sidebar-background: #FCF6EE;
+    --workspace-background: #FCF9F4;
+    --surface-primary: #FFFFFF;
+    --surface-secondary: #FBF5EB;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #FBF0DF;
+    --border-default: #EBD9C3;
+    --border-subtle: rgba(153, 27, 27, 0.08);
+    --text-primary: #1C1917;
+    --text-secondary: #57534E;
+    --text-muted: #78716C;
+    --text-disabled: #A8A29E;
+    --nav-active-bg: #FBF0DF;
+    --nav-active-border: rgba(153, 27, 27, 0.28);
+    --nav-active-text: #7F1D1D;
+    --nav-active-icon: #991B1B;
+    --nav-hover-bg: #FBF5EB;
+    --modal-surface: #FFFFFF;
+    --background: #FCF9F4;
+    --foreground: #1C1917;
+    --card: #FFFFFF;
+    --card-foreground: #1C1917;
+    --popover: #FFFFFF;
+    --popover-foreground: #1C1917;
+    --primary: #991B1B;
+    --primary-foreground: #FFFFFF;
+    --secondary: #FEF2F2;
+    --secondary-foreground: #991B1B;
+    --muted: #FBF5EB;
+    --muted-foreground: #78716C;
+    --accent: #FEF3C7;
+    --accent-foreground: #92400E;
+    --destructive: #B91C1C;
+    --border: #EBD9C3;
+    --input: #EBD9C3;
+    --ring: #B91C1C;
+    --sidebar: #FCF6EE;
+    --sidebar-foreground: #1C1917;
+    --sidebar-primary: #991B1B;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #FBF0DF;
+    --sidebar-accent-foreground: #991B1B;
+    --sidebar-border: #EBD9C3;
+    --sidebar-ring: #B91C1C;
 }
 
 .theme-festival-tihar {
-    --background: #0b0f17;
-    --foreground: #f8fafc;
-    --card: #131b26;
-    --card-foreground: #f8fafc;
-    --popover: #131b26;
-    --popover-foreground: #f8fafc;
-    --primary: #f59e0b;
-    --primary-foreground: #09090b;
-    --secondary: #1e293b;
-    --secondary-foreground: #f8fafc;
-    --muted: #1e293b;
-    --muted-foreground: #94a3b8;
-    --accent: #2b2314;
-    --accent-foreground: #fbbf24;
-    --destructive: #ef4444;
+    --app-background: #0B0F17;
+    --sidebar-background: #0F1622;
+    --workspace-background: #0B0F17;
+    --surface-primary: #131B26;
+    --surface-secondary: #1B2534;
+    --surface-elevated: #1E293B;
+    --surface-hover: #1B2534;
+    --border-default: rgba(245, 158, 11, 0.22);
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --text-primary: #F8FAFC;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+    --text-disabled: #64748B;
+    --nav-active-bg: #1E293B;
+    --nav-active-border: rgba(245, 158, 11, 0.42);
+    --nav-active-text: #FDE68A;
+    --nav-active-icon: #FBBF24;
+    --nav-hover-bg: #172030;
+    --modal-surface: #131B26;
+    --background: #0B0F17;
+    --foreground: #F8FAFC;
+    --card: #131B26;
+    --card-foreground: #F8FAFC;
+    --popover: #131B26;
+    --popover-foreground: #F8FAFC;
+    --primary: #F59E0B;
+    --primary-foreground: #09090B;
+    --secondary: #1E293B;
+    --secondary-foreground: #F8FAFC;
+    --muted: #1E293B;
+    --muted-foreground: #94A3B8;
+    --accent: #2B2314;
+    --accent-foreground: #FBBF24;
+    --destructive: #EF4444;
     --border: #334155;
     --input: #334155;
-    --ring: #f59e0b;
-    --sidebar: #0f1622;
-    --sidebar-foreground: #f8fafc;
-    --sidebar-primary: #f59e0b;
-    --sidebar-primary-foreground: #09090b;
-    --sidebar-accent: #1e293b;
-    --sidebar-accent-foreground: #fbbf24;
+    --ring: #F59E0B;
+    --sidebar: #0F1622;
+    --sidebar-foreground: #F8FAFC;
+    --sidebar-primary: #F59E0B;
+    --sidebar-primary-foreground: #09090B;
+    --sidebar-accent: #1E293B;
+    --sidebar-accent-foreground: #FBBF24;
     --sidebar-border: #334155;
-    --sidebar-ring: #f59e0b;
+    --sidebar-ring: #F59E0B;
 }
 
 .theme-festival-holi {
-    --background: #fdfafb;
-    --foreground: #1c1917;
-    --card: #ffffff;
-    --card-foreground: #1c1917;
-    --popover: #ffffff;
-    --popover-foreground: #1c1917;
-    --primary: #be185d;
-    --primary-foreground: #ffffff;
-    --secondary: #fdf2f8;
-    --secondary-foreground: #be185d;
-    --muted: #f5f5f4;
-    --muted-foreground: #78716c;
-    --accent: #fdf2f8;
-    --accent-foreground: #9d174d;
-    --destructive: #e11d48;
-    --border: #f2e1ea;
-    --input: #f2e1ea;
-    --ring: #be185d;
-    --sidebar: #fdf6fa;
-    --sidebar-foreground: #1c1917;
-    --sidebar-primary: #be185d;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #fae8f3;
-    --sidebar-accent-foreground: #be185d;
-    --sidebar-border: #f2e1ea;
-    --sidebar-ring: #be185d;
+    --app-background: #FDF6FA;
+    --sidebar-background: #FDF6FA;
+    --workspace-background: #FDFAFB;
+    --surface-primary: #FFFFFF;
+    --surface-secondary: #FDF2F8;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #FAE8F3;
+    --border-default: #F2E1EA;
+    --border-subtle: rgba(190, 24, 93, 0.08);
+    --text-primary: #1C1917;
+    --text-secondary: #57534E;
+    --text-muted: #78716C;
+    --text-disabled: #A8A29E;
+    --nav-active-bg: #FAE8F3;
+    --nav-active-border: rgba(190, 24, 93, 0.28);
+    --nav-active-text: #831843;
+    --nav-active-icon: #BE185D;
+    --nav-hover-bg: #FDF2F8;
+    --modal-surface: #FFFFFF;
+    --background: #FDFAFB;
+    --foreground: #1C1917;
+    --card: #FFFFFF;
+    --card-foreground: #1C1917;
+    --popover: #FFFFFF;
+    --popover-foreground: #1C1917;
+    --primary: #BE185D;
+    --primary-foreground: #FFFFFF;
+    --secondary: #FDF2F8;
+    --secondary-foreground: #BE185D;
+    --muted: #F5F5F4;
+    --muted-foreground: #78716C;
+    --accent: #FDF2F8;
+    --accent-foreground: #9D174D;
+    --destructive: #E11D48;
+    --border: #F2E1EA;
+    --input: #F2E1EA;
+    --ring: #BE185D;
+    --sidebar: #FDF6FA;
+    --sidebar-foreground: #1C1917;
+    --sidebar-primary: #BE185D;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #FAE8F3;
+    --sidebar-accent-foreground: #BE185D;
+    --sidebar-border: #F2E1EA;
+    --sidebar-ring: #BE185D;
 }
 
 .theme-festival-nepali-new-year {
-    --background: #fcfbf7;
-    --foreground: #1c1917;
-    --card: #ffffff;
-    --card-foreground: #1c1917;
-    --popover: #ffffff;
-    --popover-foreground: #1c1917;
+    --app-background: #F7FAF5;
+    --sidebar-background: #F7FAF5;
+    --workspace-background: #FCFBF7;
+    --surface-primary: #FFFFFF;
+    --surface-secondary: #F0FDF4;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #EBF5EA;
+    --border-default: #E2E8DF;
+    --border-subtle: rgba(4, 120, 87, 0.08);
+    --text-primary: #1C1917;
+    --text-secondary: #57534E;
+    --text-muted: #78716C;
+    --text-disabled: #A8A29E;
+    --nav-active-bg: #EBF5EA;
+    --nav-active-border: rgba(4, 120, 87, 0.28);
+    --nav-active-text: #064E3B;
+    --nav-active-icon: #047857;
+    --nav-hover-bg: #F0FDF4;
+    --modal-surface: #FFFFFF;
+    --background: #FCFBF7;
+    --foreground: #1C1917;
+    --card: #FFFFFF;
+    --card-foreground: #1C1917;
+    --popover: #FFFFFF;
+    --popover-foreground: #1C1917;
     --primary: #047857;
-    --primary-foreground: #ffffff;
-    --secondary: #f0fdf4;
+    --primary-foreground: #FFFFFF;
+    --secondary: #F0FDF4;
     --secondary-foreground: #047857;
-    --muted: #fbf7ee;
-    --muted-foreground: #78716c;
-    --accent: #fef3c7;
-    --accent-foreground: #b45309;
-    --destructive: #b91c1c;
-    --border: #e2e8df;
-    --input: #e2e8df;
+    --muted: #FBF7EE;
+    --muted-foreground: #78716C;
+    --accent: #FEF3C7;
+    --accent-foreground: #B45309;
+    --destructive: #B91C1C;
+    --border: #E2E8DF;
+    --input: #E2E8DF;
     --ring: #047857;
-    --sidebar: #f7faf5;
-    --sidebar-foreground: #1c1917;
+    --sidebar: #F7FAF5;
+    --sidebar-foreground: #1C1917;
     --sidebar-primary: #047857;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #ebf5ea;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #EBF5EA;
     --sidebar-accent-foreground: #047857;
-    --sidebar-border: #e2e8df;
+    --sidebar-border: #E2E8DF;
     --sidebar-ring: #047857;
 }
 
@@ -330,7 +606,10 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    background-color: var(--app-background);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     max-width: 100%;
@@ -345,21 +624,14 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ==========================================================================
    MTS Lab — iOS Safari & Mobile Viewport Auto-Zoom Prevention
-   ==========================================================================
-   iOS Safari, Chrome for iOS, Edge for iOS, and all WebKit-based mobile
-   browsers automatically trigger an unwanted viewport zoom when an interactive
-   form control is focused IF its computed font-size is below 16px.
-
-   The following rules enforce an authoritative minimum 16px (1rem) computed
-   font size on all text-entry controls on mobile screen widths (< 768px),
-   touch devices, and iOS touch viewports, permanently eliminating unwanted
-   auto-zoom while:
-   1. Preserving normal user-controlled pinch-to-zoom accessibility.
-   2. Preserving compact desktop typography (>= 768px on fine pointer devices).
-   3. Leaving non-text-entry controls (checkboxes, radios, range sliders, buttons)
-      untouched.
    ========================================================================== */
 @media screen and (max-width: 767px),
        screen and (max-width: 1024px) and (pointer: coarse),
@@ -407,12 +679,7 @@
 }
 
 /* ==========================================================================
-   MTS Lab — Complete Dark Mode Support for All User Roles & Components
-   ==========================================================================
-   Authoritative styling ensuring cards, tables, forms, labels, buttons,
-   icons, dropdowns, and modal dialogs maintain high-contrast readability
-   and dark laboratory aesthetics across Super Admin, Admin, Manager,
-   Head Technician, Technician, Receptionist, Accountant, and Customer portals.
+   MTS Lab — Token-Aligned Dark Mode Support for All Roles & Components
    ========================================================================== */
 .dark {
   color-scheme: dark;
@@ -421,14 +688,14 @@
   input:not([class*="dark:bg-"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="hidden"]):not(.keep-white),
   textarea:not([class*="dark:bg-"]):not(.keep-white),
   select:not([class*="dark:bg-"]):not(.keep-white) {
-    background-color: #0f172a;
-    border-color: rgba(255, 255, 255, 0.15);
-    color: #f8fafc;
+    background-color: var(--surface-secondary);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: var(--text-primary);
   }
 
   input::placeholder,
   textarea::placeholder {
-    color: #94a3b8;
+    color: var(--text-muted);
   }
 
   /* Popovers, menus, selects and dialog containers */
@@ -437,47 +704,47 @@
   [data-slot="dropdown-menu-content"],
   [data-slot="select-content"],
   [data-slot="popover-content"] {
-    background-color: #0f172a;
-    border-color: rgba(255, 255, 255, 0.12);
-    color: #f8fafc;
+    background-color: var(--modal-surface);
+    border-color: var(--border-default);
+    color: var(--text-primary);
   }
 
   [data-slot="dialog-content"],
   [data-slot="alert-dialog-content"] {
-    background-color: #0f172a;
-    border-color: rgba(255, 255, 255, 0.12);
-    color: #f8fafc;
+    background-color: var(--modal-surface);
+    border-color: var(--border-default);
+    color: var(--text-primary);
   }
 
-  /* Unthemed white backgrounds transform to deep slate cards (excluding printable documents and canvas) */
+  /* Unthemed white backgrounds transform to tokenized primary surface */
   .bg-white:not([class*="dark:bg-"]):not([class*="dark:from-"]):not(.keep-white):not(.service-slip-root):not(.service-slip-root *) {
-    background-color: #0f172a;
+    background-color: var(--surface-primary);
   }
 
-  /* Unthemed slate-50 / gray-50 / zinc-50 light backgrounds transform to elevated dark surface */
+  /* Unthemed slate-50 / gray-50 / zinc-50 light backgrounds transform to secondary surface */
   .bg-slate-50:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
   [class*="bg-slate-50/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
   .bg-gray-50:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
   [class*="bg-gray-50/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
   .bg-zinc-50:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
   [class*="bg-zinc-50/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *) {
-    background-color: #1e293b;
+    background-color: var(--surface-secondary);
   }
 
   .bg-slate-100:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
   [class*="bg-slate-100/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
   .bg-gray-100:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *) {
-    background-color: #1e293b;
+    background-color: var(--surface-secondary);
   }
 
-  /* Light borders become subtle, high-contrast dark borders */
+  /* Light borders become subtle dark hairline borders */
   .border-slate-200:not([class*="dark:border-"]):not(.service-slip-root *),
   [class*="border-slate-200/"]:not([class*="dark:border-"]):not(.service-slip-root *),
   .border-slate-100:not([class*="dark:border-"]):not(.service-slip-root *),
   [class*="border-slate-100/"]:not([class*="dark:border-"]):not(.service-slip-root *),
   .border-gray-200:not([class*="dark:border-"]):not(.service-slip-root *),
   .border-gray-100:not([class*="dark:border-"]):not(.service-slip-root *) {
-    border-color: rgba(255, 255, 255, 0.1);
+    border-color: var(--border-default);
   }
 
   /* Dividers in tables and lists */
@@ -485,7 +752,7 @@
   .divide-slate-200:not([class*="dark:divide-"]):not(.service-slip-root *) > :not([hidden]) ~ :not([hidden]),
   .divide-gray-100:not([class*="dark:divide-"]):not(.service-slip-root *) > :not([hidden]) ~ :not([hidden]),
   .divide-gray-200:not([class*="dark:divide-"]):not(.service-slip-root *) > :not([hidden]) ~ :not([hidden]) {
-    border-color: rgba(255, 255, 255, 0.08);
+    border-color: var(--border-subtle);
   }
 
   /* High-contrast text adaptations */
@@ -494,65 +761,65 @@
   .text-gray-900:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
   .text-gray-800:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
   .text-black:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *) {
-    color: #f8fafc;
+    color: var(--text-primary);
   }
 
   .text-slate-700:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
   .text-slate-600:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
   .text-gray-700:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
   .text-gray-600:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *) {
-    color: #cbd5e1;
+    color: var(--text-secondary);
   }
 
   .text-slate-500:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
   .text-gray-500:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *) {
-    color: #94a3b8;
+    color: var(--text-muted);
   }
 
   /* Table head and row defaults */
   table thead tr:not([class*="dark:bg-"]) {
-    background-color: #1e293b;
-    color: #94a3b8;
+    background-color: var(--surface-secondary);
+    color: var(--text-secondary);
   }
 
   table tbody tr:hover:not([class*="dark:hover:bg-"]) {
-    background-color: rgba(30, 41, 59, 0.6);
+    background-color: var(--surface-hover);
   }
 
   .hover\:bg-slate-50:not([class*="dark:hover:bg-"]):hover:not(.service-slip-root *) {
-    background-color: rgba(30, 41, 59, 0.7);
+    background-color: var(--surface-hover);
   }
 
   .hover\:bg-slate-100:not([class*="dark:hover:bg-"]):hover:not(.service-slip-root *) {
-    background-color: #334155;
+    background-color: var(--surface-hover);
   }
 
   .hover\:bg-white:not([class*="dark:hover:bg-"]):hover:not(.service-slip-root *) {
-    background-color: #1e293b;
+    background-color: var(--surface-secondary);
   }
 
   /* Active states & focus background adaptations */
   .focus\:bg-white:not([class*="dark:focus:bg-"]):focus {
-    background-color: #1e293b;
-    color: #f8fafc;
+    background-color: var(--surface-secondary);
+    color: var(--text-primary);
   }
 
   [data-state="active"].data-\[state\=active\]\:bg-white:not([class*="dark:data-\[state\=active\]:bg-"]),
   .data-\[state\=active\]\:bg-white[data-state="active"]:not([class*="dark:data-\[state\=active\]:bg-"]) {
-    background-color: #334155;
-    color: #f8fafc;
+    background-color: var(--surface-secondary);
+    color: var(--text-primary);
   }
 
   /* Dark mode borders for 300 / 400 */
   .border-slate-300:not([class*="dark:border-"]):not(.service-slip-root *),
   .border-slate-400:not([class*="dark:border-"]):not(.service-slip-root *) {
-    border-color: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.14);
   }
 
   /* Native select dropdown and option styling in dark mode */
   select option {
-    background-color: #0f172a;
-    color: #f8fafc;
+    background-color: var(--surface-primary);
+    color: var(--text-primary);
   }
 }
 
@@ -901,6 +1168,14 @@
 .dark .mts-sidebar-scroll:hover::-webkit-scrollbar-thumb,
 .dark .mts-sidebar-scroll:focus-within::-webkit-scrollbar-thumb {
   background-color: rgba(167, 139, 250, 0.26);
+}
+
+.mts-shell-card {
+  box-shadow: var(--shadow-shell);
+}
+
+.mts-popover-shadow {
+  box-shadow: var(--shadow-popover);
 }
 
 /* ==========================================================================

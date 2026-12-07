@@ -68,10 +68,10 @@ test('CommandPalette Component — Responsive Design, Back/Cancel Button & Histo
   });
 
   await t.test('7. Dark Mode & Light Mode Theme Adaptability', () => {
-    assert.match(content, /bg-white dark:bg-slate-900/, 'Adapts modal background');
-    assert.match(content, /border-slate-200 dark:border-slate-800/, 'Adapts borders');
-    assert.match(content, /text-slate-900 dark:text-white/, 'Adapts text colors');
-    assert.match(content, /dark:hover:bg-slate-700/, 'Adapts button hover states');
+    assert.match(content, /bg-\[var\(--modal-surface\)\]/, 'Adapts modal background via semantic token');
+    assert.match(content, /border-\[var\(--border-default\)\]/, 'Adapts borders via semantic token');
+    assert.match(content, /text-\[var\(--text-primary\)\]/, 'Adapts text colors via semantic token');
+    assert.match(content, /hover:bg-\[var\(--surface-hover\)\]/, 'Adapts button hover states via semantic token');
   });
 
   await t.test('8. Body Scroll Locking & Focus Restoration', () => {

@@ -29,10 +29,10 @@ test('2. OverviewHeader New Repair button has high contrast in Dark Mode & prope
     'OverviewHeader must NOT have "bg-primary text-white" which turns invisible in dark mode'
   );
 
-  // Must have high-contrast styling in dark mode
+  // Must have high-contrast styling in dark & light modes
   assert.ok(
-    content.includes('dark:bg-indigo-600') || content.includes('dark:hover:bg-indigo-500'),
-    'OverviewHeader New Repair button must have crisp, high-contrast dark mode styles'
+    content.includes('bg-[var(--accent-primary)]') && content.includes('hover:bg-[var(--accent-hover)]') && content.includes('text-white'),
+    'OverviewHeader New Repair button must have crisp, high-contrast electric violet CTA styles'
   );
 
   // Must navigate to /dashboard/repairs/new

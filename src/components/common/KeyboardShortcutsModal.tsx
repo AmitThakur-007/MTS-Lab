@@ -95,17 +95,17 @@ export function KeyboardShortcutsModal({ open, onOpenChange }: KeyboardShortcuts
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg p-0 overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
-        <div className="bg-slate-900 text-white p-5 sm:p-6 border-b border-slate-800 flex items-center justify-between gap-3">
+      <DialogContent className="sm:max-w-lg p-0 overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)] mts-popover-shadow">
+        <div className="bg-[var(--sidebar-background)] text-[var(--text-primary)] p-5 sm:p-6 border-b border-[var(--border-default)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-cyan-400 shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-primary)] dark:text-[var(--accent-light)] shrink-0">
               {activeTab === 'guide' ? <HelpCircle className="w-5 h-5" /> : <Keyboard className="w-5 h-5" />}
             </div>
             <div className="min-w-0">
-              <DialogTitle className="text-base sm:text-lg font-black tracking-tight text-white">
+              <DialogTitle className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)]">
                 Workspace Help &amp; Shortcuts
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-400 mt-0.5 truncate">
+              <DialogDescription className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
                 {roleLabel} workspace guide &amp; quick controls
               </DialogDescription>
             </div>
@@ -113,15 +113,15 @@ export function KeyboardShortcutsModal({ open, onOpenChange }: KeyboardShortcuts
         </div>
 
         {/* Switcher tabs */}
-        <div className="px-4 sm:px-5 pt-3.5 pb-1 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
+        <div className="px-4 sm:px-5 pt-3.5 pb-1 flex items-center gap-2 border-b border-[var(--border-default)] bg-[var(--surface-secondary)]">
           <button
             type="button"
             onClick={() => setActiveTab('guide')}
             className={cn(
               'px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer mb-2',
               activeTab === 'guide'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                ? 'bg-[var(--accent-primary)] text-white'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
             )}
           >
             Role Quick Guide
@@ -132,8 +132,8 @@ export function KeyboardShortcutsModal({ open, onOpenChange }: KeyboardShortcuts
             className={cn(
               'px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer mb-2',
               activeTab === 'shortcuts'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                ? 'bg-[var(--accent-primary)] text-white'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
             )}
           >
             Keyboard Shortcuts
@@ -148,38 +148,38 @@ export function KeyboardShortcutsModal({ open, onOpenChange }: KeyboardShortcuts
                   key={item.title}
                   type="button"
                   onClick={() => handleGoTo(item.path)}
-                  className="w-full text-left p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 transition-colors flex items-center justify-between gap-3 cursor-pointer group"
+                  className="w-full text-left p-3 rounded-2xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] transition-colors flex items-center justify-between gap-3 cursor-pointer group"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                    <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">
                       {item.title}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
                       {item.desc}
                     </p>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-500 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary)] dark:group-hover:text-[var(--accent-light)] shrink-0 transition-transform group-hover:translate-x-0.5" />
                 </button>
               ))}
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="p-3.5 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div className="flex items-start gap-2.5">
-                <LifeBuoy className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                <LifeBuoy className="w-4 h-4 text-[var(--accent-primary)] dark:text-[var(--accent-light)] shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold text-slate-900 dark:text-white">MTS Lab Support Desk</p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400">New Road, Pakosadak, Kathmandu</p>
+                  <p className="font-bold text-[var(--text-primary)]">MTS Lab Support Desk</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">New Road, Pakosadak, Kathmandu</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3 font-semibold text-slate-700 dark:text-slate-300 text-[11px]">
+              <div className="flex items-center gap-3 font-semibold text-[var(--text-secondary)] text-[11px]">
                 <span className="inline-flex items-center gap-1 tabular-nums">
-                  <Phone className="w-3.5 h-3.5 text-indigo-500" />
+                  <Phone className="w-3.5 h-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
                   9869276668
                 </span>
                 <button
                   type="button"
                   onClick={() => handleGoTo('/dashboard/settings')}
-                  className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[var(--accent-primary)] dark:text-[var(--accent-light)] hover:underline font-bold cursor-pointer"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Settings
@@ -192,12 +192,12 @@ export function KeyboardShortcutsModal({ open, onOpenChange }: KeyboardShortcuts
             {shortcuts.map((sc, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs"
+                className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)] text-xs"
               >
-                <span className="text-slate-700 dark:text-slate-300 font-medium">
+                <span className="text-[var(--text-secondary)] font-medium">
                   {sc.description}
                 </span>
-                <kbd className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px] font-bold text-slate-900 dark:text-white shadow-2xs whitespace-nowrap ml-2">
+                <kbd className="px-2 py-1 rounded-lg bg-[var(--surface-primary)] border border-[var(--border-default)] font-mono text-[11px] font-bold text-[var(--text-primary)] shadow-2xs whitespace-nowrap ml-2">
                   {sc.key}
                 </kbd>
               </div>
@@ -205,8 +205,8 @@ export function KeyboardShortcutsModal({ open, onOpenChange }: KeyboardShortcuts
           </div>
         )}
 
-        <div className="p-3 bg-slate-50 dark:bg-slate-950 border-t border-slate-100 dark:border-slate-800 text-center text-[11px] text-slate-500 dark:text-slate-400">
-          Press <kbd className="font-mono font-bold px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">ESC</kbd> or <kbd className="font-mono font-bold px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">⌘/</kbd> to dismiss.
+        <div className="p-3 bg-[var(--surface-secondary)] border-t border-[var(--border-default)] text-center text-[11px] text-[var(--text-muted)]">
+          Press <kbd className="font-mono font-bold px-1 py-0.5 rounded bg-[var(--surface-primary)] border border-[var(--border-default)] text-[var(--text-secondary)]">ESC</kbd> or <kbd className="font-mono font-bold px-1 py-0.5 rounded bg-[var(--surface-primary)] border border-[var(--border-default)] text-[var(--text-secondary)]">⌘/</kbd> to dismiss.
         </div>
       </DialogContent>
     </Dialog>

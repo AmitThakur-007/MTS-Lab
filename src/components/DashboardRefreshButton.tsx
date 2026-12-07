@@ -161,9 +161,9 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
         disabled={isRefreshing}
         onClick={handleRefresh}
         className={cn(
-          "rounded-2xl font-bold tracking-tight transition-all active:scale-95 shadow-xs flex items-center gap-1.5 sm:gap-2 select-none shrink-0",
-          size === 'sm' ? "h-9 sm:h-10 px-3 text-xs" : size === 'lg' ? "h-12 sm:h-14 px-5 sm:px-6 text-sm sm:text-base" : "h-10 sm:h-11 md:h-12 px-3.5 sm:px-4 md:px-5 text-xs md:text-sm",
-          variant === 'outline' && "bg-white hover:bg-slate-50 border-slate-200 text-slate-800 hover:text-slate-900 dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:hover:text-white shadow-xs",
+          "rounded-xl font-semibold tracking-tight transition-all active:scale-95 shadow-xs flex items-center gap-1.5 sm:gap-2 select-none shrink-0 cursor-pointer",
+          size === 'sm' ? "h-9 px-3 text-xs" : size === 'lg' ? "h-12 sm:h-14 px-5 sm:px-6 text-sm sm:text-base" : "h-9 sm:h-10 px-3.5 text-xs sm:text-sm",
+          variant === 'outline' && "bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] border-[var(--border-default)] text-[var(--btn-secondary-text)] shadow-xs",
           isRefreshing && "opacity-80 cursor-not-allowed"
         )}
         title="Fetch latest database state across all users and branches"
@@ -171,9 +171,9 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
         <RefreshCw 
           className={cn(
             "shrink-0 transition-transform duration-500",
-            size === 'sm' ? "h-3.5 w-3.5" : "h-4 w-4 md:h-4.5 md:w-4.5",
-            isRefreshing && "animate-spin text-indigo-600 dark:text-indigo-400",
-            justSynced && !isRefreshing && "text-emerald-600 dark:text-emerald-400"
+            size === 'sm' ? "h-3.5 w-3.5" : "h-4 w-4",
+            isRefreshing && "animate-spin text-[var(--accent-primary)] dark:text-[var(--accent-light)]",
+            justSynced && !isRefreshing && "text-[var(--status-success)]"
           )} 
         />
         
@@ -181,7 +181,7 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
 
         {/* Small Timestamp Badge */}
         {showLastUpdated && lastUpdated && (
-          <span className="hidden lg:inline-block text-[10px] font-medium font-mono text-slate-400 dark:text-slate-400 border-l border-slate-200 dark:border-slate-700 pl-2 ml-0.5 tracking-tight">
+          <span className="hidden lg:inline-block text-[10px] font-medium font-mono text-[var(--text-muted)] border-l border-[var(--border-default)] pl-2 ml-0.5 tracking-tight">
             {formattedTime}
           </span>
         )}

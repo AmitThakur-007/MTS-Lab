@@ -95,14 +95,14 @@ const THEME_OPTIONS: {
     label: 'Crisp Light',
     description: 'Bright high-clarity workspace surface for daytime lab lighting.',
     icon: Sun,
-    swatch: 'from-white to-slate-200',
+    swatch: 'from-[#FFFFFF] to-[#F4F6FA]',
   },
   {
     id: 'dark',
     label: 'Studio Dark',
     description: 'Low-glare dark workspace surface for bench diagnostics.',
     icon: Moon,
-    swatch: 'from-slate-800 to-slate-950',
+    swatch: 'from-[#161A26] to-[#0B0D13]',
   },
   {
     id: 'night',
@@ -918,24 +918,24 @@ export default function Settings() {
                         className={cn(
                           'text-left p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-3 min-h-[116px]',
                           isSelected
-                            ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/30 ring-1 ring-indigo-600 dark:ring-indigo-400'
-                            : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-subtle)] ring-1 ring-[var(--accent-primary)]'
+                            : 'border-[var(--border-default)] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] hover:border-[var(--accent-border)]'
                         )}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 shrink-0">
+                            <div className="p-2 rounded-lg bg-[var(--surface-primary)] border border-[var(--border-default)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shrink-0">
                               <Icon className="h-4 w-4" />
                             </div>
-                            <span className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                            <span className="font-semibold text-sm text-[var(--text-primary)] truncate">
                               {option.label}
                             </span>
                           </div>
                           <span
-                            className={`w-6 h-6 rounded-full bg-gradient-to-br ${option.swatch} border border-slate-300 dark:border-slate-600 shrink-0`}
+                            className={`w-6 h-6 rounded-full bg-gradient-to-br ${option.swatch} border border-[var(--border-default)] shrink-0`}
                           />
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                           {option.description}
                         </p>
                       </button>

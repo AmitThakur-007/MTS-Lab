@@ -278,6 +278,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           dotClass: 'bg-violet-500',
           icon: Package
         };
+      case 'CUSTOMER':
+        return {
+          label: 'Customer',
+          workspace: 'Customer Repair Portal',
+          badgeClass: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
+          dotClass: 'bg-sky-500',
+          icon: UserCheck
+        };
       case 'USER':
         return {
           label: 'User',
@@ -454,12 +462,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   }, [navItems]);
 
   return (
-    <div className="flex h-dvh min-h-screen w-full max-w-full bg-[#f8f9fa] dark:bg-slate-950 overflow-x-clip overflow-y-hidden font-sans transition-colors">
+    <div className="flex h-dvh min-h-screen w-full max-w-full bg-[var(--app-background)] text-[var(--text-primary)] overflow-x-clip overflow-y-hidden font-sans transition-colors">
       {/* Mobile Sidebar Overlay */}
       {isSidebarOpen && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-xs md:hidden transition-opacity duration-200"
+          className="fixed inset-0 z-40 bg-[var(--overlay-scrim)] backdrop-blur-xs md:hidden transition-opacity duration-200"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
@@ -469,23 +477,23 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         id="dashboard-sidebar-nav"
         aria-label="Primary dashboard sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 bg-white dark:bg-[#000000] text-slate-800 dark:text-white border-r border-slate-200/85 dark:border-white/[0.08] transform transition-[width,transform] duration-200 ease-out motion-reduce:transition-none md:relative md:translate-x-0 shadow-2xl md:shadow-none flex flex-col shrink-0 select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:pr-0",
+          "fixed inset-y-0 left-0 z-50 bg-[var(--sidebar-background)] text-[var(--text-primary)] border-r border-[var(--border-default)] transform transition-[width,transform] duration-200 ease-out motion-reduce:transition-none md:relative md:translate-x-0 shadow-2xl md:shadow-none flex flex-col shrink-0 select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:pr-0",
           isSidebarOpen ? "translate-x-0" : "-translate-x-full",
           isCollapsed ? "w-[min(288px,85vw)] md:w-[72px]" : "w-[min(288px,85vw)] md:w-[248px] lg:w-[264px]"
         )}
       >
-        <div className="flex flex-col h-full min-h-0 bg-white dark:bg-[#000000]">
+        <div className="flex flex-col h-full min-h-0 bg-[var(--sidebar-background)]">
 
           {/* Sidebar Header: Brand + Desktop Collapse Toggle + Mobile Close */}
           <div className={cn(
-            "flex items-center h-16 sm:h-[70px] border-b border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#000000] shrink-0 transition-[padding] duration-200 ease-out",
+            "flex items-center h-16 sm:h-[70px] border-b border-[var(--border-default)] bg-[var(--sidebar-background)] shrink-0 transition-[padding] duration-200 ease-out",
             isCollapsed ? "px-4 md:px-0 md:justify-center" : "justify-between px-4"
           )}>
             {/* Expanded Desktop & Mobile view */}
             <div className={cn("flex items-center justify-between gap-2 w-full", isCollapsed && "md:hidden")}>
               <NavLink
                 to={isTechnicianRole ? '/technician/overview' : '/dashboard'}
-                className="flex items-center gap-2.5 min-w-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60"
+                className="flex items-center gap-2.5 min-w-0 group rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 title="MTS Lab Dashboard"
                 onClick={() => setIsSidebarOpen(false)}
               >
@@ -496,10 +504,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 imgClassName="w-8 h-8 drop-shadow-sm group-hover:scale-105 transition-transform duration-150"
               />
                 <div className="min-w-0">
-                  <span className="font-extrabold tracking-tight text-slate-900 dark:text-white block truncate text-[15px] leading-tight">
-                    MTS<span className="text-violet-600 dark:text-[#A78BFA] font-bold ml-1">LAB</span>
+                  <span className="font-extrabold tracking-tight text-[var(--text-primary)] block truncate text-[15px] leading-tight">
+                    MTS<span className="text-[var(--accent-primary)] dark:text-[var(--accent-light)] font-bold ml-1">LAB</span>
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-500 dark:text-[#71717A] uppercase tracking-[0.12em] block mt-0.5 truncate">
+                  <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.12em] block mt-0.5 truncate">
                     Repair Systems
                   </span>
                 </div>
@@ -510,7 +518,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="hidden md:flex h-8 w-8 rounded-none bg-transparent hover:bg-transparent dark:hover:bg-transparent text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white shrink-0 cursor-pointer transition-colors"
+                  className="hidden md:flex h-8 w-8 rounded-lg bg-transparent hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                   onClick={toggleSidebarCollapse}
                   aria-label="Collapse sidebar navigation"
                   title="Collapse sidebar (Ctrl+[)"
@@ -522,7 +530,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="md:hidden h-11 w-11 min-h-[44px] min-w-[44px] rounded-none bg-transparent hover:bg-transparent dark:hover:bg-transparent text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white shrink-0 cursor-pointer transition-colors"
+                  className="md:hidden h-11 w-11 min-h-[44px] min-w-[44px] rounded-xl bg-transparent hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                   onClick={() => setIsSidebarOpen(false)}
                   aria-label="Close sidebar"
                 >
@@ -539,7 +547,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     render={
                       <NavLink
                         to={isTechnicianRole ? '/technician/overview' : '/dashboard'}
-                        className="cursor-pointer group flex items-center justify-center w-11 h-11 bg-transparent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60"
+                        className="cursor-pointer group flex items-center justify-center w-11 h-11 rounded-xl bg-transparent hover:bg-[var(--surface-hover)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                         aria-label="MTS Lab Repair Systems"
                       >
                         <BrandLogo
@@ -554,7 +562,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <TooltipContent
                     side="right"
                     sideOffset={14}
-                    className="font-semibold text-xs py-1.5 px-3 z-50 shadow-xl border border-slate-200 dark:border-white/[0.12] bg-slate-900 text-white dark:bg-[#09090B] dark:text-white"
+                    className="font-semibold text-xs py-1.5 px-3 z-50 mts-popover-shadow border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)]"
                   >
                     MTS Lab Repair Systems
                   </TooltipContent>
@@ -565,14 +573,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
           {/* Collapsed Desktop Rail Expand Trigger */}
           {isCollapsed && (
-            <div className="hidden md:flex items-center justify-center pt-2 pb-1.5 border-b border-slate-100 dark:border-white/[0.06] bg-white dark:bg-[#000000] shrink-0">
+            <div className="hidden md:flex items-center justify-center pt-2 pb-1.5 border-b border-[var(--border-subtle)] bg-[var(--sidebar-background)] shrink-0">
               <Tooltip>
                 <TooltipTrigger
                   render={
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-9 w-11 rounded-none bg-transparent hover:bg-transparent dark:hover:bg-transparent text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white shrink-0 cursor-pointer transition-colors"
+                      className="h-9 w-11 rounded-lg bg-transparent hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                       onClick={toggleSidebarCollapse}
                       aria-label="Expand sidebar navigation"
                     >
@@ -583,7 +591,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 <TooltipContent
                   side="right"
                   sideOffset={14}
-                  className="font-semibold text-xs py-1.5 px-3 z-50 shadow-xl border border-slate-200 dark:border-white/[0.12] bg-slate-900 text-white dark:bg-[#09090B] dark:text-white"
+                  className="font-semibold text-xs py-1.5 px-3 z-50 mts-popover-shadow border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)]"
                 >
                   Expand sidebar (Ctrl+[)
                 </TooltipContent>
@@ -591,12 +599,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-          {/* Sidebar Navigation — Pure Black Surface with Active-Only Rounded Rectangular Highlight */}
+          {/* Sidebar Navigation — Tokenized Surface with Subtle Hover & Active Rounded Highlight */}
           <nav
             ref={sidebarNavRef}
             aria-label="Dashboard navigation sections"
             className={cn(
-              "flex-1 min-h-0 mts-sidebar-scroll bg-white dark:bg-[#000000] py-3",
+              "flex-1 min-h-0 mts-sidebar-scroll bg-[var(--sidebar-background)] py-3",
               isCollapsed ? "px-2 space-y-2.5" : "px-2.5 space-y-4"
             )}
           >
@@ -604,7 +612,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <div key={section.group} className="space-y-1">
                 {/* Group Heading in Expanded & Mobile Modes */}
                 <div className={cn("px-3 pb-1", isCollapsed && "md:hidden")}>
-                  <p className="text-[10px] font-semibold text-slate-400 dark:text-[#71717A] uppercase tracking-[0.08em]">
+                  <p className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.08em]">
                     {section.group}
                   </p>
                 </div>
@@ -613,7 +621,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 {isCollapsed && sectionIdx > 0 && (
                   <div
                     aria-hidden="true"
-                    className="hidden md:block h-px w-6 mx-auto my-2 bg-slate-200/80 dark:bg-white/[0.08]"
+                    className="hidden md:block h-px w-6 mx-auto my-2 bg-[var(--border-default)]"
                   />
                 )}
 
@@ -636,17 +644,17 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                   to={item.path}
                                   aria-current={active ? 'page' : undefined}
                                   className={cn(
-                                    "relative flex items-center justify-center w-11 h-10 mx-auto transition-colors duration-150 ease-out cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60",
+                                    "relative flex items-center justify-center w-11 h-10 mx-auto rounded-[10px] transition-colors duration-150 ease-out cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                                     active
-                                      ? "rounded-[10px] border bg-violet-50/95 text-violet-700 border-violet-200/75 dark:bg-[#16161D] dark:text-white dark:border-[rgba(139,92,246,0.35)] font-semibold"
-                                      : "bg-transparent text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white"
+                                      ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-[var(--nav-active-border)] font-semibold"
+                                      : "bg-transparent text-[var(--text-secondary)] hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
                                   )}
                                   aria-label={tooltipLabel}
                                 >
                                   {active && (
                                     <span
                                       aria-hidden="true"
-                                      className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-violet-600 dark:bg-[#8B5CF6]"
+                                      className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
                                     />
                                   )}
                                   <item.icon
@@ -654,8 +662,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                     className={cn(
                                       "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
                                       active
-                                        ? "text-violet-600 dark:text-[#A78BFA]"
-                                        : "text-slate-400 dark:text-[#A1A1AA] group-hover:text-slate-800 dark:group-hover:text-white"
+                                        ? "text-[var(--nav-active-icon)]"
+                                        : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
                                     )}
                                   />
                                   <NavCountBadge count={alertCount} variant="collapsed" tone={badgeTone} />
@@ -665,7 +673,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                             <TooltipContent
                               side="right"
                               sideOffset={14}
-                              className="font-semibold text-xs py-1.5 px-3 z-50 shadow-xl border border-slate-200 dark:border-white/[0.12] bg-slate-900 text-white dark:bg-[#09090B] dark:text-white"
+                              className="font-semibold text-xs py-1.5 px-3 z-50 mts-popover-shadow border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)]"
                             >
                               <div className="flex items-center gap-2">
                                 <span>{tooltipLabel}</span>
@@ -675,23 +683,23 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           </Tooltip>
                         </div>
 
-                        {/* Mobile drawer rendering (active-only 10px rounded rectangle with 44px touch target) */}
+                        {/* Mobile drawer rendering (active 10px rounded rectangle with 44px touch target) */}
                         <div className="md:hidden">
                           <NavLink
                             to={item.path}
                             aria-current={active ? 'page' : undefined}
                             className={cn(
-                              "relative flex items-center justify-between gap-2.5 px-3 py-2 text-[13px] transition-colors duration-150 ease-out group min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60",
+                              "relative flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors duration-150 ease-out group min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                               active
-                                ? "rounded-[10px] border bg-violet-50/95 text-violet-950 font-semibold border-violet-200/75 dark:bg-[#16161D] dark:text-white dark:border-[rgba(139,92,246,0.35)]"
-                                : "bg-transparent text-slate-600 font-medium hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white"
+                                ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
+                                : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
                             )}
                             onClick={() => setIsSidebarOpen(false)}
                           >
                             {active && (
                               <span
                                 aria-hidden="true"
-                                className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-violet-600 dark:bg-[#8B5CF6]"
+                                className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
                               />
                             )}
                             <span className="flex items-center gap-2.5 min-w-0">
@@ -700,8 +708,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                 className={cn(
                                   "h-[18px] w-[18px] shrink-0 transition-colors",
                                   active
-                                    ? "text-violet-600 dark:text-[#A78BFA]"
-                                    : "text-slate-400 dark:text-[#A1A1AA] group-hover:text-slate-800 dark:group-hover:text-white"
+                                    ? "text-[var(--nav-active-icon)]"
+                                    : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
                                 )}
                               />
                               <span className="truncate">{item.name}</span>
@@ -709,7 +717,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                             <div className="flex items-center gap-1.5 shrink-0">
                               <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
                               {item.path.includes('new') && (
-                                <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-violet-600 dark:text-[#A78BFA] opacity-95" : "opacity-55 group-hover:opacity-95")} />
+                                <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-[var(--nav-active-icon)] opacity-95" : "text-[var(--text-muted)] opacity-65 group-hover:opacity-100")} />
                               )}
                             </div>
                           </NavLink>
@@ -725,17 +733,17 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       to={item.path}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        "relative flex items-center justify-between gap-2.5 px-3 py-2 text-[13px] transition-colors duration-150 ease-out group min-h-[44px] md:min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60",
+                        "relative flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors duration-150 ease-out group min-h-[44px] md:min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                         active
-                          ? "rounded-[10px] border bg-violet-50/95 text-violet-950 font-semibold border-violet-200/75 dark:bg-[#16161D] dark:text-white dark:border-[rgba(139,92,246,0.35)]"
-                          : "bg-transparent text-slate-600 font-medium hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white"
+                          ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
+                          : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
                       )}
                       onClick={() => setIsSidebarOpen(false)}
                     >
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-violet-600 dark:bg-[#8B5CF6]"
+                          className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
                         />
                       )}
                       <span className="flex items-center gap-2.5 min-w-0">
@@ -744,8 +752,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           className={cn(
                             "h-[18px] w-[18px] shrink-0 transition-colors",
                             active
-                              ? "text-violet-600 dark:text-[#A78BFA]"
-                              : "text-slate-400 dark:text-[#A1A1AA] group-hover:text-slate-800 dark:group-hover:text-white"
+                              ? "text-[var(--nav-active-icon)]"
+                              : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
                           )}
                         />
                         <span className="truncate">{item.name}</span>
@@ -753,7 +761,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
                         {item.path.includes('new') && (
-                          <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-violet-600 dark:text-[#A78BFA] opacity-95" : "opacity-55 group-hover:opacity-95")} />
+                          <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-[var(--nav-active-icon)] opacity-95" : "text-[var(--text-muted)] opacity-65 group-hover:opacity-100")} />
                         )}
                       </div>
                     </NavLink>
@@ -764,7 +772,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           </nav>
 
           {/* Anchored Bottom Profile & Logout Area */}
-          <div className="shrink-0 border-t border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#000000]">
+          <div className="shrink-0 border-t border-[var(--border-default)] bg-[var(--sidebar-background)]">
             {isCollapsed ? (
               <div className="hidden md:flex flex-col items-center gap-1.5 py-2.5 px-2">
                 {/* User Avatar with Tooltip */}
@@ -774,14 +782,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         onClick={() => navigate('/dashboard/settings')}
-                        className="bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60 cursor-pointer group"
+                        className="rounded-[10px] bg-transparent hover:bg-[var(--surface-hover)] p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer group transition-colors"
                         aria-label={`Account Settings: ${user?.name || 'Staff'}`}
                       >
-                        <Avatar className="h-9 w-9 border border-slate-200 dark:border-white/15 font-semibold overflow-hidden rounded-[10px] transition-transform duration-150 group-hover:scale-105">
+                        <Avatar className="h-9 w-9 border border-[var(--border-default)] font-semibold overflow-hidden rounded-[10px] transition-transform duration-150 group-hover:scale-105">
                           {user?.profileImage ? (
                             <AvatarImage src={user.profileImage} className="object-cover" />
                           ) : null}
-                          <AvatarFallback className="bg-violet-600/90 text-white text-xs font-semibold">
+                          <AvatarFallback className="bg-[var(--accent-primary)] text-white text-xs font-semibold">
                             {user?.name ? user.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase() : 'U'}
                           </AvatarFallback>
                         </Avatar>
@@ -791,10 +799,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <TooltipContent
                     side="right"
                     sideOffset={14}
-                    className="font-medium text-xs py-1.5 px-3 z-50 shadow-xl border border-slate-200 dark:border-white/[0.12] bg-slate-900 text-white dark:bg-[#09090B] dark:text-white"
+                    className="font-medium text-xs py-1.5 px-3 z-50 mts-popover-shadow border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)]"
                   >
-                    <div className="font-semibold text-white">{user?.name || 'Staff'}</div>
-                    <div className="text-[10px] text-slate-300 dark:text-[#A1A1AA]">{roleInfo.label} • Settings</div>
+                    <div className="font-semibold text-[var(--text-primary)]">{user?.name || 'Staff'}</div>
+                    <div className="text-[10px] text-[var(--text-muted)]">{roleInfo.label} • Settings</div>
                   </TooltipContent>
                 </Tooltip>
 
@@ -805,7 +813,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-10 w-11 rounded-none bg-transparent hover:bg-transparent dark:hover:bg-transparent text-slate-500 dark:text-[#A1A1AA] hover:text-rose-600 dark:hover:text-rose-400 shrink-0 cursor-pointer transition-colors"
+                        className="h-10 w-11 rounded-[10px] bg-transparent hover:bg-[var(--status-danger-bg)] text-[var(--text-secondary)] hover:text-[var(--status-danger)] shrink-0 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                         onClick={handleLogout}
                         aria-label="Log Out"
                       >
@@ -816,7 +824,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <TooltipContent
                     side="right"
                     sideOffset={14}
-                    className="font-semibold text-xs py-1 px-2.5 z-50 shadow-xl border border-slate-200 dark:border-white/[0.12] bg-slate-900 text-white dark:bg-[#09090B] dark:text-white"
+                    className="font-semibold text-xs py-1 px-2.5 z-50 mts-popover-shadow border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)]"
                   >
                     Log Out
                   </TooltipContent>
@@ -833,30 +841,30 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   navigate('/dashboard/settings');
                 }}
                 aria-label={`Account Settings: ${user?.name || 'Staff'}`}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[44px] bg-transparent hover:bg-transparent transition-colors text-left cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/60"
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[44px] rounded-[10px] bg-transparent hover:bg-[var(--surface-hover)] transition-colors text-left cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
-                <Avatar className="h-8 w-8 border border-slate-200/80 dark:border-white/15 font-semibold overflow-hidden rounded-[10px] shrink-0">
+                <Avatar className="h-8 w-8 border border-[var(--border-default)] font-semibold overflow-hidden rounded-[10px] shrink-0">
                   {user?.profileImage ? (
                     <AvatarImage src={user.profileImage} className="object-cover" />
                   ) : null}
-                  <AvatarFallback className="bg-violet-600/90 text-white text-[11px] font-semibold">
+                  <AvatarFallback className="bg-[var(--accent-primary)] text-white text-[11px] font-semibold">
                     {user?.name ? user.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase() : 'U'}
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-semibold text-slate-900 dark:text-white truncate leading-tight">
+                  <p className="text-[13px] font-semibold text-[var(--text-primary)] truncate leading-tight">
                     {user?.name || 'Staff User'}
                   </p>
-                  <p className="text-[10px] font-medium text-slate-500 dark:text-[#A1A1AA] truncate mt-0.5 uppercase tracking-[0.06em]">
+                  <p className="text-[10px] font-medium text-[var(--text-secondary)] truncate mt-0.5 uppercase tracking-[0.06em]">
                     {roleInfo.label}
                   </p>
                 </div>
-                <ChevronRight className="h-3.5 w-3.5 text-slate-400 dark:text-[#71717A] group-hover:text-slate-800 dark:group-hover:text-white shrink-0 transition-colors" />
+                <ChevronRight className="h-3.5 w-3.5 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] shrink-0 transition-colors" />
               </button>
 
               <Button
                 variant="ghost"
-                className="w-full justify-start h-10 min-h-[44px] md:min-h-[38px] rounded-none bg-transparent hover:bg-transparent dark:hover:bg-transparent text-slate-500 dark:text-[#A1A1AA] hover:text-rose-600 dark:hover:text-rose-400 font-medium text-[13px] gap-2.5 px-2.5 cursor-pointer transition-colors"
+                className="w-full justify-start h-10 min-h-[44px] md:min-h-[38px] rounded-[10px] bg-transparent hover:bg-[var(--status-danger-bg)] text-[var(--text-secondary)] hover:text-[var(--status-danger)] font-medium text-[13px] gap-2.5 px-2.5 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 onClick={handleLogout}
               >
                 <LogOut className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
@@ -868,10 +876,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Layout Area — flex-1 smoothly adapts when sidebar collapses/expands */}
-      <main className="flex-1 flex flex-col min-w-0 max-w-full bg-[#F8FAFC] dark:bg-slate-950 md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:shadow-md md:border border-slate-200/70 dark:border-slate-800/80 overflow-x-clip overflow-y-hidden relative transition-colors">
+      <main className="flex-1 flex flex-col min-w-0 max-w-full bg-[var(--workspace-background)] md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:mts-shell-card md:border border-[var(--border-default)] overflow-x-clip overflow-y-hidden relative transition-colors">
         
         {/* Clean, Responsive Shared Dashboard Header */}
-        <header className="pt-[env(safe-area-inset-top)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
+        <header className="pt-[env(safe-area-inset-top)] bg-[var(--surface-primary)]/95 backdrop-blur-md border-b border-[var(--border-default)] shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
           <div className="h-16 sm:h-[70px] flex items-center justify-between px-3 sm:px-5 lg:px-7 gap-2 sm:gap-4 w-full min-w-0">
           
           {/* Left: Mobile Drawer Trigger + Dynamic Active Module Title & Optional Breadcrumb */}
@@ -879,7 +887,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden rounded-xl h-11 w-11 min-h-[44px] min-w-[44px] bg-slate-50/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer shadow-2xs"
+              className="md:hidden rounded-xl h-11 w-11 min-h-[44px] min-w-[44px] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={isSidebarOpen}
@@ -889,35 +897,35 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </Button>
             
             {/* Compact Mobile Logo Mark */}
-            <NavLink to={isTechnicianRole ? '/technician/overview' : '/dashboard'} className="md:hidden flex items-center gap-1.5 font-black text-slate-900 dark:text-white tracking-tight text-sm select-none shrink-0" aria-label="MTS Lab Dashboard">
+            <NavLink to={isTechnicianRole ? '/technician/overview' : '/dashboard'} className="md:hidden flex items-center gap-1.5 font-black text-[var(--text-primary)] tracking-tight text-sm select-none shrink-0" aria-label="MTS Lab Dashboard">
               <BrandLogo
                 variant="icon"
                 size="xs"
                 linkTo={null}
                 imgClassName="w-7 h-7 drop-shadow-sm shrink-0"
               />
-              <span className="hidden min-[360px]:inline text-slate-300 dark:text-slate-700 font-normal" aria-hidden="true">/</span>
+              <span className="hidden min-[360px]:inline text-[var(--border-default)] font-normal" aria-hidden="true">/</span>
             </NavLink>
 
             {/* Synchronized Page Title & Nested Route Breadcrumb */}
             <div className="min-w-0 flex flex-col justify-center">
               {activeRouteMeta.parentTitle && activeRouteMeta.parentPath && (
-                <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 leading-none mb-0.5 min-w-0">
+                <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1 text-[11px] font-semibold text-[var(--text-muted)] leading-none mb-0.5 min-w-0">
                   <Link
                     to={activeRouteMeta.parentPath}
-                    className="hover:text-slate-900 dark:hover:text-white transition-colors truncate"
+                    className="hover:text-[var(--text-primary)] transition-colors truncate"
                   >
                     {activeRouteMeta.parentTitle}
                   </Link>
                   <ChevronRight className="w-3 h-3 shrink-0 opacity-60" />
-                  <span className="text-slate-700 dark:text-slate-300 truncate">
+                  <span className="text-[var(--text-secondary)] truncate">
                     {activeRouteMeta.title}
                   </span>
                 </nav>
               )}
               <h1
                 data-testid="dashboard-header-title"
-                className="font-extrabold tracking-tight text-slate-900 dark:text-white text-sm sm:text-base lg:text-lg leading-tight truncate"
+                className="font-extrabold tracking-tight text-[var(--text-primary)] text-sm sm:text-base lg:text-lg leading-tight truncate"
               >
                 {activeRouteMeta.title}
               </h1>
@@ -929,13 +937,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             {/* Quick Command Palette Trigger (Cmd+K) */}
             <button
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="hidden sm:flex items-center gap-2 h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 border border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer shadow-2xs shrink-0"
+              className="hidden sm:flex items-center gap-2 h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all cursor-pointer shadow-2xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               title="Search or press Cmd+K / Ctrl+K"
               aria-label="Open Command Palette"
             >
-              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
               <span className="hidden lg:inline">Quick Search...</span>
-              <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-slate-600 dark:text-slate-300">
+              <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-md text-[var(--text-secondary)]">
                 ⌘K
               </kbd>
             </button>
@@ -943,7 +951,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             {/* Mobile Command Palette Icon */}
             <button
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="sm:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80 cursor-pointer shadow-2xs shrink-0"
+              className="sm:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-default)] cursor-pointer shadow-2xs shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               title="Open Command Palette (Cmd+K)"
               aria-label="Search"
             >
@@ -953,7 +961,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             {/* Help & Keyboard Shortcuts Trigger Button */}
             <button
               onClick={() => setIsShortcutsOpen(true)}
-              className="hidden min-[380px]:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer shadow-2xs shrink-0"
+              className="hidden min-[380px]:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shadow-2xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               title="Workspace Help & Shortcuts (Cmd + /)"
               aria-label="Workspace Help and Shortcuts"
             >
@@ -1001,31 +1009,31 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Select Color Theme"
-                className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 active:bg-slate-200 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0"
+                className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 title={isFestivalEnforced ? "Festival Theme active (Super Admin Enforced)" : "Choose Theme"}
               >
                 {isFestivalEnforced ? (
                   <Palette className="h-4 w-4 text-amber-500" />
                 ) : (effectiveTheme === 'dark' || effectiveTheme === 'night') ? (
-                  <Moon className="h-4 w-4 text-indigo-400" />
+                  <Moon className="h-4 w-4 text-[var(--accent-light)]" />
                 ) : (
                   <Sun className="h-4 w-4 text-amber-500" />
                 )}
               </DropdownMenuTrigger>
 
               <DropdownMenuContent
-                className="w-56 rounded-2xl p-2 shadow-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+                className="w-56 rounded-2xl p-2 mts-popover-shadow border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)]"
                 align="end"
                 sideOffset={8}
               >
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="px-2 py-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <DropdownMenuLabel className="px-2 py-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
                     Theme Settings
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
 
                 {isFestivalEnforced && (
-                  <div className="p-2 mb-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300 font-medium leading-relaxed">
+                  <div className="p-2 mb-1.5 rounded-xl bg-[var(--status-warning-bg)] border border-amber-500/30 text-[11px] text-[var(--status-warning)] font-medium leading-relaxed">
                     <strong>{globalTheme.activeFestival.toUpperCase()} Mode</strong> is currently active across all staff workstations.
                   </div>
                 )}
@@ -1034,73 +1042,73 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <DropdownMenuItem
                     onClick={() => setUserPreference('global')}
                     className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer",
-                      userPreference === 'global' && "bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white"
+                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'global' && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
                     )}
                   >
-                    <Palette className="h-4 w-4 text-slate-500" />
+                    <Palette className="h-4 w-4 text-[var(--text-muted)]" />
                     <span className="flex-1">Follow Global (Default)</span>
-                    {userPreference === 'global' && <Check className="h-3.5 w-3.5 text-slate-900 dark:text-white" />}
+                    {userPreference === 'global' && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
                     onClick={() => setUserPreference('neutral-default')}
                     className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer",
-                      userPreference === 'neutral-default' && !isFestivalEnforced && "bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white"
+                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'neutral-default' && !isFestivalEnforced && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
                     )}
                   >
-                    <Sun className="h-4 w-4 text-slate-600" />
+                    <Sun className="h-4 w-4 text-[var(--text-secondary)]" />
                     <span className="flex-1">Neutral Default</span>
-                    {userPreference === 'neutral-default' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-slate-900 dark:text-white" />}
+                    {userPreference === 'neutral-default' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
                     onClick={() => setUserPreference('light')}
                     className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer",
-                      userPreference === 'light' && !isFestivalEnforced && "bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white"
+                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'light' && !isFestivalEnforced && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
                     )}
                   >
                     <Sun className="h-4 w-4 text-amber-500" />
                     <span className="flex-1">Light Mode</span>
-                    {userPreference === 'light' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-slate-900 dark:text-white" />}
+                    {userPreference === 'light' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
                     onClick={() => setUserPreference('dark')}
                     className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer",
-                      userPreference === 'dark' && !isFestivalEnforced && "bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white"
+                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'dark' && !isFestivalEnforced && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
                     )}
                   >
-                    <Moon className="h-4 w-4 text-indigo-500" />
+                    <Moon className="h-4 w-4 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
                     <span className="flex-1">Dark Mode</span>
-                    {userPreference === 'dark' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-slate-900 dark:text-white" />}
+                    {userPreference === 'dark' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
                     onClick={() => setUserPreference('system')}
                     className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer",
-                      userPreference === 'system' && !isFestivalEnforced && "bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white"
+                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'system' && !isFestivalEnforced && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
                     )}
                   >
-                    <Laptop className="h-4 w-4 text-slate-500" />
+                    <Laptop className="h-4 w-4 text-[var(--text-muted)]" />
                     <span className="flex-1">System (Auto)</span>
-                    {userPreference === 'system' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-slate-900 dark:text-white" />}
+                    {userPreference === 'system' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
                     onClick={() => setUserPreference('night')}
                     className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer",
-                      userPreference === 'night' && !isFestivalEnforced && "bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white"
+                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'night' && !isFestivalEnforced && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
                     )}
                   >
                     <Moon className="h-4 w-4 text-sky-400" />
                     <span className="flex-1">Night Mode (OLED)</span>
-                    {userPreference === 'night' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-slate-900 dark:text-white" />}
+                    {userPreference === 'night' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
 
@@ -1109,7 +1117,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       onClick={() => navigate('/dashboard/theme-controller')}
-                      className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
+                      className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2 text-[var(--accent-primary)] dark:text-[var(--accent-light)] hover:bg-[var(--accent-subtle)] cursor-pointer"
                     >
                       <Palette className="h-3.5 w-3.5" />
                       <span>Theme Controller Hub</span>
@@ -1123,28 +1131,28 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={`View notifications (${unreadCount} unread)`}
-                className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 active:bg-slate-200 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0"
+                className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
-                <Bell className="h-4 w-4 text-slate-700 dark:text-slate-300 shrink-0" />
+                <Bell className="h-4 w-4 text-[var(--text-secondary)] shrink-0" />
                 <NavCountBadge count={unreadCount} variant="bell" maxDisplay={99} />
               </DropdownMenuTrigger>
               
               <DropdownMenuContent 
-                className="w-[calc(100vw-24px)] max-w-sm sm:w-96 rounded-2xl p-0 shadow-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden" 
+                className="w-[calc(100vw-24px)] max-w-sm sm:w-96 rounded-2xl p-0 mts-popover-shadow border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)] overflow-hidden" 
                 align="end"
                 sideOffset={8}
               >
-                <div className="flex items-center justify-between p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between p-3.5 sm:p-4 bg-[var(--surface-secondary)] border-b border-[var(--border-default)]">
                   <div className="min-w-0">
-                    <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <h4 className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
                       <span>Notifications</span>
                       {unreadCount > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-[var(--status-danger-bg)] text-[var(--status-danger)]">
                           {unreadCount}
                         </span>
                       )}
                     </h4>
-                    <p className="text-[11px] font-medium text-slate-400">
+                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
                       {unreadCount === 0 ? 'No new unread alerts' : `${unreadCount} unread update${unreadCount > 1 ? 's' : ''}`}
                     </p>
                   </div>
@@ -1153,7 +1161,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       variant="ghost" 
                       size="sm" 
                       onClick={handleMarkAllRead}
-                      className="h-7 px-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 flex items-center gap-1 cursor-pointer shrink-0"
+                      className="h-7 px-2 text-xs font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)] hover:bg-[var(--accent-subtle)] flex items-center gap-1 cursor-pointer shrink-0"
                     >
                       <CheckCheck className="h-3.5 w-3.5 shrink-0" />
                       <span>Mark read</span>
@@ -1161,12 +1169,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   )}
                 </div>
 
-                <div className="max-h-80 overflow-y-auto divide-y divide-slate-50 dark:divide-slate-800">
+                <div className="max-h-80 overflow-y-auto divide-y divide-[var(--border-subtle)]">
                   {!Array.isArray(notifications) || notifications.length === 0 ? (
-                    <div className="p-8 text-center text-slate-400">
-                      <CircleCheck className="w-8 h-8 mx-auto text-emerald-500 mb-2 opacity-80" />
-                      <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300">All caught up!</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">No notifications recorded in your queue.</p>
+                    <div className="p-8 text-center text-[var(--text-muted)]">
+                      <CircleCheck className="w-8 h-8 mx-auto text-[var(--status-success)] mb-2 opacity-80" />
+                      <p className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">All caught up!</p>
+                      <p className="text-[11px] text-[var(--text-muted)] mt-0.5">No notifications recorded in your queue.</p>
                     </div>
                   ) : (
                     notifications.map((n) => {
@@ -1176,19 +1184,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           key={n.id}
                           onClick={() => handleNotificationClick(n)}
                           className={cn(
-                            "p-3 sm:p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition-colors flex items-start gap-2.5 sm:gap-3",
-                            isUnread && "bg-indigo-50/40 dark:bg-indigo-950/30"
+                            "p-3 sm:p-3.5 hover:bg-[var(--surface-hover)] cursor-pointer transition-colors flex items-start gap-2.5 sm:gap-3",
+                            isUnread && "bg-[var(--accent-subtle)]"
                           )}
                         >
                           <div className={cn(
                             "w-2 h-2 rounded-full shrink-0 mt-1.5",
-                            isUnread ? "bg-indigo-600" : "bg-transparent"
+                            isUnread ? "bg-[var(--accent-primary)]" : "bg-transparent"
                           )} />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-1 mb-0.5">
-                              <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">{n.title}</p>
+                              <p className="text-xs font-extrabold text-[var(--text-primary)] truncate">{n.title}</p>
                               {n.createdAt && (
-                                <span className="text-[10px] text-slate-400 font-medium shrink-0">
+                                <span className="text-[10px] text-[var(--text-muted)] font-medium shrink-0">
                                   {format(new Date(n.createdAt), 'dd MMM • HH:mm')}
                                 </span>
                               )}
@@ -1196,15 +1204,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                             {n.priority && (
                               <span className={cn(
                                 "inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded-md mb-1",
-                                n.priority === 'URGENT' && "bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300",
-                                n.priority === 'HIGH' && "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300",
+                                n.priority === 'URGENT' && "bg-[var(--status-danger-bg)] text-[var(--status-danger)]",
+                                n.priority === 'HIGH' && "bg-[var(--status-warning-bg)] text-[var(--status-warning)]",
                                 n.priority === 'MEDIUM' && "bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300",
-                                n.priority === 'NORMAL' && "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                                n.priority === 'NORMAL' && "bg-[var(--surface-secondary)] text-[var(--text-muted)]"
                               )}>
                                 {n.priority === 'URGENT' ? '🔴' : n.priority === 'HIGH' ? '🟠' : n.priority === 'MEDIUM' ? '🟡' : '⚪'} {n.priority}
                               </span>
                             )}
-                            <p className="text-xs text-slate-600 dark:text-slate-400 font-medium line-clamp-2">{n.message}</p>
+                            <p className="text-xs text-[var(--text-secondary)] font-medium line-clamp-2">{n.message}</p>
                           </div>
                         </div>
                       );
@@ -1213,11 +1221,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </div>
 
                 {isSuperAdmin && (
-                  <div className="p-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                  <div className="p-2 border-t border-[var(--border-default)] bg-[var(--surface-secondary)]">
                     <Button 
                       variant="ghost" 
                       onClick={() => navigate('/dashboard/super-admin')}
-                      className="w-full h-8 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      className="w-full h-8 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                     >
                       <span>Super Admin Hub</span>
                       <ChevronRight className="w-3.5 h-3.5 ml-1" />
@@ -1231,35 +1239,35 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="User Account Menu"
-                className="outline-none flex items-center gap-2 h-9 lg:h-10 p-1 sm:px-2 lg:pr-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700/90 active:bg-slate-200 border border-slate-200/80 dark:border-slate-700/80 transition-all cursor-pointer shadow-2xs group shrink-0"
+                className="outline-none flex items-center gap-2 h-9 lg:h-10 p-1 sm:px-2 lg:pr-2.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] transition-all cursor-pointer shadow-2xs group shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
                 <div className="relative">
-                  <Avatar className="h-7 w-7 lg:h-7.5 lg:w-7.5 border border-white dark:border-slate-700 shadow-xs font-bold overflow-hidden rounded-lg shrink-0">
+                  <Avatar className="h-7 w-7 lg:h-7.5 lg:w-7.5 border border-[var(--border-default)] shadow-xs font-bold overflow-hidden rounded-lg shrink-0">
                     {user?.profileImage ? (
                       <AvatarImage src={user.profileImage} className="object-cover" />
                     ) : null}
-                    <AvatarFallback className="bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-extrabold text-[10px] sm:text-xs">
+                    <AvatarFallback className="bg-[var(--accent-primary)] text-white font-extrabold text-[10px] sm:text-xs">
                       {user?.name ? user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'U'}
                     </AvatarFallback>
                   </Avatar>
-                  <span className={cn("absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-800 shrink-0", roleInfo.dotClass)} />
+                  <span className={cn("absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--surface-primary)] shrink-0", roleInfo.dotClass)} />
                 </div>
                 
                 {/* Name and Role on Desktop */}
                 <div className="hidden sm:flex flex-col items-start text-left min-w-0 max-w-[105px] lg:max-w-[140px] xl:max-w-[160px]">
-                  <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate w-full leading-tight">
+                  <span className="text-xs font-extrabold text-[var(--text-primary)] truncate w-full leading-tight">
                     {user?.name || 'Staff User'}
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate w-full leading-none mt-0.5">
+                  <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider truncate w-full leading-none mt-0.5">
                     {roleInfo.label}
                   </span>
                 </div>
 
-                <ChevronDown className="hidden sm:inline h-3.5 w-3.5 text-slate-400 group-hover:text-slate-600 transition-colors shrink-0" />
+                <ChevronDown className="hidden sm:inline h-3.5 w-3.5 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors shrink-0" />
               </DropdownMenuTrigger>
 
               <DropdownMenuContent 
-                className="w-64 rounded-2xl p-2 shadow-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" 
+                className="w-64 rounded-2xl p-2 mts-popover-shadow border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)]" 
                 align="end"
                 sideOffset={8}
               >
@@ -1267,12 +1275,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <DropdownMenuLabel className="p-2.5">
                     <div className="flex flex-col space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">{user?.name || 'Staff User'}</p>
+                        <p className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] truncate">{user?.name || 'Staff User'}</p>
                         <Badge variant="outline" className={cn("text-[9px] font-bold px-1.5 py-0 rounded-md shrink-0", roleInfo.badgeClass)}>
                           {roleInfo.label}
                         </Badge>
                       </div>
-                      <p className="text-xs font-medium text-slate-400 truncate" title={user?.email || ''}>
+                      <p className="text-xs font-medium text-[var(--text-muted)] truncate" title={user?.email || ''}>
                         {user?.email || 'No email provided'}
                       </p>
                     </div>
@@ -1284,27 +1292,27 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 <DropdownMenuGroup className="p-1 space-y-0.5">
                   <DropdownMenuItem 
                     onClick={() => navigate('/dashboard/settings')} 
-                    className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
                   >
-                    <Settings className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                    <Settings className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
                     <span>Account Settings</span>
                   </DropdownMenuItem>
                   
                   {hasAnyRole(normalizedRole, ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'TECHNICIAN', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT', 'RECEPTIONIST', 'ACCOUNTANT']) && (
                     <DropdownMenuItem 
                       onClick={() => navigate('/dashboard/attendance')} 
-                      className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                      className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
                     >
-                      <UserCheck className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                      <UserCheck className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
                       <span>Attendance Hub</span>
                     </DropdownMenuItem>
                   )}
 
                   <DropdownMenuItem 
                     onClick={() => setIsShortcutsOpen(true)} 
-                    className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
                   >
-                    <HelpCircle className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                    <HelpCircle className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
                     <span>Help &amp; Shortcuts</span>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
@@ -1313,7 +1321,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
                 <DropdownMenuItem 
                   onClick={handleLogout} 
-                  className="rounded-xl h-9 px-2.5 font-bold text-xs text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/40 focus:text-rose-700 gap-2.5 cursor-pointer"
+                  className="rounded-xl h-9 px-2.5 font-bold text-xs text-[var(--status-danger)] focus:bg-[var(--status-danger-bg)] focus:text-[var(--status-danger)] gap-2.5 cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5 shrink-0" />
                   <span>Log Out System</span>

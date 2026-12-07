@@ -43,24 +43,23 @@ test('Dashboard Sidebar — Pure Black Dark Mode (#000000), Active-Only Rounded 
     );
   });
 
-  await t.test('3. CRITICAL: Active-Only Rounded Rectangle Highlight (10px) & Zero Inactive Containers or Grey Boxes', () => {
+  await t.test('3. CRITICAL: Active Rounded Rectangle Highlight (10px), Subtle Hover & Zero Heavy Containers', () => {
     assert.match(
       navContent,
-      /active\s*\?\s*"rounded-\[10px\] border bg-violet-50\/95/,
+      /rounded-\[10px\][\s\S]*?active\s*\?\s*"border bg-\[var\(--nav-active-bg\)\]/,
       'Applies rounded-[10px] border container exclusively on the active navigation item'
     );
     assert.match(
       navContent,
-      /:\s*"bg-transparent text-slate-600 font-medium hover:text-slate-950 dark:text-\[#A1A1AA\] dark:hover:text-white"/,
-      'Inactive expanded/mobile items sit directly on pure black without rounded boxes, borders, or hover backgrounds'
+      /:\s*"bg-transparent text-\[var\(--text-secondary\)\] font-medium hover:bg-\[var\(--nav-hover-bg\)\] hover:text-\[var\(--text-primary\)\]"/,
+      'Inactive expanded/mobile items use transparent resting state with subtle semantic hover surface'
     );
     assert.match(
       navContent,
-      /:\s*"bg-transparent text-slate-500 hover:text-slate-900 dark:text-\[#A1A1AA\] dark:hover:text-white"/,
-      'Inactive collapsed items sit directly on pure black without rounded boxes, borders, or hover backgrounds'
+      /:\s*"bg-transparent text-\[var\(--text-secondary\)\] hover:bg-\[var\(--nav-hover-bg\)\] hover:text-\[var\(--text-primary\)\]"/,
+      'Inactive collapsed items use transparent resting state with subtle semantic hover surface'
     );
-    assert.doesNotMatch(asideContent, /#141418|#050507|#17151F|dark:hover:bg-(?!transparent)/, 'Sidebar contains zero grey or slate hover/panel backgrounds');
-    assert.doesNotMatch(navContent, /hover:bg-/, 'Navigation links never render background boxes on hover');
+    assert.doesNotMatch(asideContent, /#141418|#050507|#17151F/, 'Sidebar avoids legacy ad-hoc dark hexes in favor of semantic tokens');
     assert.doesNotMatch(navContent, /rounded-full/, 'Nav items do not use capsule rounded-full pills');
     assert.doesNotMatch(navContent, /shadow-xs|shadow-2xs|shadow-md|shadow-lg/, 'Nav items omit heavy shadows');
   });
@@ -138,41 +137,43 @@ test('Dashboard Sidebar — Pure Black Dark Mode (#000000), Active-Only Rounded 
     assert.match(layoutContent, /\.filter\(\(section\) => section\.items\.length > 0\)/, 'Omits empty section groups dynamically per role');
   });
 
-  await t.test('8. Pure-Black Dark Mode (#000000), Active #16161D + #8B5CF6 Accent & Light Mode Compatibility', () => {
-    assert.match(asideContent, /bg-white dark:bg-\[#000000\]/, 'Applies crisp light surface and pure-black dark surface (#000000)');
-    assert.match(asideContent, /dark:border-white\/\[0\.08\]/, 'Applies subtle 8% hairline divider in dark mode');
-    assert.match(asideContent, /dark:text-\[#71717A\]/, 'Applies #71717A muted zinc section heading color in dark mode');
+  await t.test('8. Semantic Dark (#0B0D13) & Light (#FFFFFF) Tokens, Active #8B5CF6 Accent & Scroll Compatibility', () => {
+    assert.match(asideContent, /bg-\[var\(--sidebar-background\)\]/, 'Applies centralized semantic sidebar surface token');
+    assert.match(asideContent, /border-\[var\(--border-default\)\]/, 'Applies centralized semantic border divider');
+    assert.match(asideContent, /text-\[var\(--text-muted\)\]/, 'Applies semantic muted text token for section headings');
     assert.match(layoutContent, /isLinkActive\(item\)/, 'Evaluates active state with isLinkActive');
     assert.match(navContent, /aria-current=\{active \? 'page' : undefined\}/, 'Sets aria-current="page" on active link');
     assert.match(
       navContent,
-      /dark:bg-\[#16161D\] dark:text-white dark:border-\[rgba\(139,92,246,0\.35\)\]/,
-      'Applies #16161D dark active rounded surface with white text and subtle violet border'
+      /bg-\[var\(--nav-active-bg\)\] text-\[var\(--nav-active-text\)\]/,
+      'Applies semantic active nav surface and high-contrast text tokens'
     );
     assert.match(
       navContent,
-      /w-\[3px\] rounded-r-full bg-violet-600 dark:bg-\[#8B5CF6\]/,
+      /w-\[3px\] rounded-r-full bg-\[var\(--accent-primary\)\]/,
       'Renders crisp 3px vertical violet accent bar on active nav items'
     );
     assert.match(
       navContent,
-      /text-violet-600 dark:text-\[#A78BFA\]/,
-      'Highlights active icon with soft lavender violet accent'
+      /text-\[var\(--nav-active-icon\)\]/,
+      'Highlights active icon with semantic active accent token'
     );
+    assert.match(cssContent, /--sidebar-background:\s*#0B0D13/, 'Defines #0B0D13 dark sidebar background token in index.css');
+    assert.match(cssContent, /--accent-primary:\s*#8B5CF6/, 'Defines #8B5CF6 electric violet accent token in index.css');
     assert.match(layoutContent, /scrollIntoView\(\{ block: 'nearest', behavior: 'smooth' \}\)/, 'Scrolls active navigation item cleanly into view');
     assert.match(cssContent, /\.mts-sidebar-scroll/, 'Defines refined thin sidebar scrollbar utility in CSS');
   });
 
-  await t.test('9. Compact Anchored Bottom Profile & Logout Footer on Pure Black Without Grey Cards or Fake Status Dots', () => {
+  await t.test('9. Compact Anchored Bottom Profile & Logout Footer Without Bulky Cards or Fake Status Dots', () => {
     const footerStart = asideContent.indexOf('Anchored Bottom Profile & Logout Area');
     assert.ok(footerStart !== -1, 'Sidebar footer section exists');
     const footerContent = asideContent.slice(footerStart);
 
-    assert.match(footerContent, /bg-white dark:bg-\[#000000\]/, 'Sidebar footer sits directly on pure black in dark mode');
+    assert.match(footerContent, /bg-\[var\(--sidebar-background\)\]/, 'Sidebar footer shares centralized sidebar surface token');
     assert.match(footerContent, /<Avatar className="h-9 w-9/, 'Renders compact avatar in collapsed mode');
     assert.match(footerContent, /Account Settings: \$\{user\?\.name \|\| 'Staff'\}/, 'Provides accessible account settings label');
     assert.match(footerContent, /aria-label="Log Out"/, 'Provides logout button in collapsed mode');
-    assert.match(footerContent, /dark:hover:text-rose-400/, 'Logout button uses restrained red hover treatment without grey box background');
+    assert.match(footerContent, /hover:text-\[var\(--status-danger\)\]/, 'Logout button uses restrained danger hover token');
     assert.doesNotMatch(asideContent, /roleInfo\.dotClass/, 'Sidebar footer omits decorative status dots');
     assert.doesNotMatch(footerContent, /rounded-xl p-2 border/, 'Sidebar footer omits bulky floating card wrapper');
   });

@@ -62,9 +62,9 @@ test('Dashboard Header Redesign — Minimal Header Without Role & Workspace Labe
     });
   });
 
-  await t.test('6. Responsive alignment, Dark/Light mode classes, and zero horizontal overflow prevention', () => {
+  await t.test('6. Responsive alignment, Dark/Light mode tokens, and zero horizontal overflow prevention', () => {
     assert.match(headerContent, /h-16 sm:h-\[70px\]/, 'Uses consistent responsive header height');
-    assert.match(headerContent, /dark:bg-slate-900\/95/, 'Supports Dark Mode header surface');
+    assert.match(headerContent, /bg-\[var\(--surface-primary\)\]/, 'Supports semantic Light/Dark header surface');
     assert.match(headerContent, /h-9 (?:w-9 )?lg:h-10/, 'Harmonizes button heights across controls');
     assert.match(leftHeaderContent, /hidden min-\[360px\]:inline/, 'Prevents overflow on narrow 320px smartphones');
   });

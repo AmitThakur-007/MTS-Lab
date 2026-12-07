@@ -80,7 +80,7 @@ export default function ThemeToggle({
     return (
       <div
         className={cn(
-          "inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs",
+          "inline-flex items-center p-1 rounded-xl bg-[var(--surface-secondary)] dark:bg-[#1C2130] border border-[var(--border-default)] shadow-2xs",
           className
         )}
         role="group"
@@ -94,8 +94,8 @@ export default function ThemeToggle({
           className={cn(
             "flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
             userPreference === 'light'
-              ? "bg-white text-slate-900 shadow-xs font-bold"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
+              ? "bg-[var(--surface-primary)] text-[var(--text-primary)] shadow-xs font-bold"
+              : "text-[var(--text-secondary)] dark:text-[#9AA3B2] hover:text-[var(--text-primary)] dark:hover:text-[#F3F5F8]"
           )}
         >
           <Sun className="h-3.5 w-3.5 text-amber-500" />
@@ -110,11 +110,11 @@ export default function ThemeToggle({
           className={cn(
             "flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
             userPreference === 'dark'
-              ? "bg-slate-900 dark:bg-cyan-500 text-white dark:text-slate-950 shadow-xs font-bold"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
+              ? "bg-[var(--accent-primary)] text-white shadow-xs font-bold"
+              : "text-[var(--text-secondary)] dark:text-[#9AA3B2] hover:text-[var(--text-primary)] dark:hover:text-[#F3F5F8]"
           )}
         >
-          <Moon className="h-3.5 w-3.5 text-cyan-400 dark:text-slate-950" />
+          <Moon className={cn("h-3.5 w-3.5", userPreference === 'dark' ? "text-white" : "text-violet-500 dark:text-[#A78BFA]")} />
           <span>Dark</span>
         </button>
 
@@ -126,11 +126,11 @@ export default function ThemeToggle({
           className={cn(
             "flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
             userPreference === 'system'
-              ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-bold"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
+              ? "bg-[var(--surface-primary)] dark:bg-[#161A26] text-[var(--text-primary)] dark:text-[#F3F5F8] shadow-xs font-bold"
+              : "text-[var(--text-secondary)] dark:text-[#9AA3B2] hover:text-[var(--text-primary)] dark:hover:text-[#F3F5F8]"
           )}
         >
-          <Laptop className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+          <Laptop className="h-3.5 w-3.5 text-[var(--text-muted)] dark:text-[#9AA3B2]" />
           <span>Auto</span>
         </button>
       </div>
@@ -152,17 +152,17 @@ export default function ThemeToggle({
         aria-haspopup="true"
         aria-expanded={isOpen}
         className={cn(
-          "rounded-full inline-flex items-center justify-center transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2",
+          "rounded-full inline-flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2",
           buttonSizeClasses,
           isHeroOverlay
-            ? "bg-[#0b101b]/80 hover:bg-slate-800 text-white border border-blue-500/30 backdrop-blur-xl shadow-xs"
-            : "text-slate-700 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 dark:hover:border-slate-500 shadow-2xs"
+            ? "bg-[#0B0D13]/85 hover:bg-[#1C2130] text-[#F3F5F8] border border-violet-500/30 backdrop-blur-xl shadow-xs"
+            : "text-[var(--text-primary)] dark:text-[#F3F5F8] bg-[var(--surface-secondary)] dark:bg-[#1C2130] hover:bg-[var(--surface-hover)] dark:hover:bg-[#242A3D] border border-[var(--border-default)] shadow-2xs"
         )}
       >
         {userPreference === 'system' ? (
-          <Laptop className={cn(iconSizes, "text-indigo-500 dark:text-cyan-400")} />
+          <Laptop className={cn(iconSizes, "text-indigo-500 dark:text-[#A78BFA]")} />
         ) : isDarkMode ? (
-          <Moon className={cn(iconSizes, "text-cyan-400")} />
+          <Moon className={cn(iconSizes, "text-violet-500 dark:text-[#A78BFA]")} />
         ) : (
           <Sun className={cn(iconSizes, "text-amber-500")} />
         )}
@@ -176,9 +176,9 @@ export default function ThemeToggle({
         <div
           role="menu"
           aria-orientation="vertical"
-          className="absolute right-0 mt-2 w-40 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-50 text-xs font-semibold focus:outline-none animate-in fade-in zoom-in-95 duration-150"
+          className="absolute right-0 mt-2 w-44 rounded-2xl bg-[var(--modal-surface)] dark:bg-[#161A26] border border-[var(--border-default)] shadow-xl py-1.5 z-50 text-xs font-semibold focus:outline-none animate-in fade-in zoom-in-95 duration-150"
         >
-          <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+          <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-subtle)]">
             Appearance
           </div>
 
@@ -187,15 +187,15 @@ export default function ThemeToggle({
             role="menuitem"
             onClick={() => handleSelectPreference('light')}
             className={cn(
-              "w-full px-3 py-2 text-left flex items-center justify-between transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/80 cursor-pointer",
-              userPreference === 'light' ? "text-cyan-600 dark:text-cyan-400 font-bold" : "text-slate-700 dark:text-slate-300"
+              "w-full px-3 py-2 text-left flex items-center justify-between transition-colors hover:bg-[var(--surface-hover)] cursor-pointer",
+              userPreference === 'light' ? "text-[var(--accent-hover)] dark:text-[#A78BFA] font-bold" : "text-[var(--text-secondary)] dark:text-[#9AA3B2]"
             )}
           >
             <div className="flex items-center gap-2">
               <Sun className="h-4 w-4 text-amber-500" />
               <span>Light Mode</span>
             </div>
-            {userPreference === 'light' && <Check className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />}
+            {userPreference === 'light' && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[#A78BFA]" />}
           </button>
 
           <button
@@ -203,15 +203,15 @@ export default function ThemeToggle({
             role="menuitem"
             onClick={() => handleSelectPreference('dark')}
             className={cn(
-              "w-full px-3 py-2 text-left flex items-center justify-between transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/80 cursor-pointer",
-              userPreference === 'dark' ? "text-cyan-600 dark:text-cyan-400 font-bold" : "text-slate-700 dark:text-slate-300"
+              "w-full px-3 py-2 text-left flex items-center justify-between transition-colors hover:bg-[var(--surface-hover)] cursor-pointer",
+              userPreference === 'dark' ? "text-[var(--accent-hover)] dark:text-[#A78BFA] font-bold" : "text-[var(--text-secondary)] dark:text-[#9AA3B2]"
             )}
           >
             <div className="flex items-center gap-2">
-              <Moon className="h-4 w-4 text-cyan-400" />
+              <Moon className="h-4 w-4 text-[#A78BFA]" />
               <span>Dark Mode</span>
             </div>
-            {userPreference === 'dark' && <Check className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />}
+            {userPreference === 'dark' && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[#A78BFA]" />}
           </button>
 
           <button
@@ -219,15 +219,15 @@ export default function ThemeToggle({
             role="menuitem"
             onClick={() => handleSelectPreference('system')}
             className={cn(
-              "w-full px-3 py-2 text-left flex items-center justify-between transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/80 cursor-pointer",
-              userPreference === 'system' ? "text-cyan-600 dark:text-cyan-400 font-bold" : "text-slate-700 dark:text-slate-300"
+              "w-full px-3 py-2 text-left flex items-center justify-between transition-colors hover:bg-[var(--surface-hover)] cursor-pointer",
+              userPreference === 'system' ? "text-[var(--accent-hover)] dark:text-[#A78BFA] font-bold" : "text-[var(--text-secondary)] dark:text-[#9AA3B2]"
             )}
           >
             <div className="flex items-center gap-2">
-              <Laptop className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+              <Laptop className="h-4 w-4 text-indigo-500 dark:text-[#A78BFA]" />
               <span>Match System</span>
             </div>
-            {userPreference === 'system' && <Check className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />}
+            {userPreference === 'system' && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[#A78BFA]" />}
           </button>
         </div>
       )}

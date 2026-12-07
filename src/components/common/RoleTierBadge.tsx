@@ -118,6 +118,16 @@ export function getRoleTierDetails(role?: string): RoleTierInfo {
         icon: Package,
         description: 'Parts inventory, catalog stock and procurement tracking',
       };
+    case 'CUSTOMER':
+      return {
+        tierNumber: 7,
+        tierName: 'Customer Portal',
+        roleLabel: 'Customer',
+        badgeClass: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
+        dotClass: 'bg-sky-500',
+        icon: User,
+        description: 'Customer repair tracking and warranty portal',
+      };
     case 'USER':
       return {
         tierNumber: 7,
@@ -167,7 +177,7 @@ export function RoleTierBadge({
         <span>{info.roleLabel}</span>
       </Badge>
       {showTierNumber && (
-        <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 whitespace-nowrap">
+        <span className="text-[10px] font-semibold text-[var(--text-muted)] whitespace-nowrap">
           T{info.tierNumber}
         </span>
       )}
