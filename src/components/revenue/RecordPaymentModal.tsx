@@ -140,8 +140,8 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               )}
             </div>
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono font-bold text-sm">
-                Rs.
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono font-bold text-xs">
+                NPR
               </span>
               <Input
                 type="number"
@@ -150,7 +150,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 placeholder="0.00"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="mts-input-surface pl-11 h-11 text-base font-mono font-bold rounded-xl border-slate-200 dark:border-slate-700 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-500"
+                className="mts-input-surface pl-13 h-11 text-base font-mono font-bold rounded-xl border-slate-200 dark:border-slate-700 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-500"
               />
             </div>
           </div>

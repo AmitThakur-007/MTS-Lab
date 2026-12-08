@@ -179,7 +179,7 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
                       <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(val) => `Rs.${val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}`} />
+                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(val) => `${val < 0 ? '-' : ''}NPR ${Math.abs(val) >= 1000 ? `${(Math.abs(val) / 1000).toFixed(0)}k` : Math.abs(val)}`} />
                       <Tooltip content={<CustomTooltip />} />
                       <Legend wrapperStyle={{ fontSize: 12, paddingTop: 10 }} />
                       <Area type="monotone" dataKey="revenue" name="Gross Revenue" stroke={grossRevColor} strokeWidth={2.5} fill="url(#gradRev)" />
@@ -190,7 +190,7 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
                     <BarChart data={trend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
                       <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(val) => `Rs.${val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}`} />
+                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(val) => `${val < 0 ? '-' : ''}NPR ${Math.abs(val) >= 1000 ? `${(Math.abs(val) / 1000).toFixed(0)}k` : Math.abs(val)}`} />
                       <Tooltip content={<CustomTooltip />} />
                       <Legend wrapperStyle={{ fontSize: 12, paddingTop: 10 }} />
                       <Bar dataKey="revenue" name="Gross Revenue" fill={grossRevColor} radius={[6, 6, 0, 0]} maxBarSize={30} />

@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 import { formatDeviceName } from '../lib/device';
 import { formatNepalDateTime } from '../lib/nepalDate';
+import { formatNPR } from '../lib/format';
 
 // Extending jsPDF with autotable type
 interface jsPDFWithAutoTable extends jsPDF {
@@ -87,7 +88,7 @@ export const generateRepairReport = (data: any[], title: string, options: Repair
       { content: String(repair.status || '').replace(/_/g, ' '), styles: { fontStyle: 'bold' } },
     ];
     if (!hideFinancials) {
-      row.push(`Est: Rs ${est.toLocaleString()}\nPaid: Rs ${paid.toLocaleString()}\n${repair.paymentStatus || 'UNPAID'}`);
+      row.push(`Est: ${formatNPR(est)}\nPaid: ${formatNPR(paid)}\n${repair.paymentStatus || 'UNPAID'}`);
     }
     return row;
   });
@@ -165,9 +166,9 @@ export const generateRepairReport = (data: any[], title: string, options: Repair
       doc.text('Financial Summary (NPR)', pageWidth - summaryBoxW - 8, finalY + 8);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
-      doc.text(`Estimated Total: Rs ${totalCost.toLocaleString()}`, pageWidth - summaryBoxW - 8, finalY + 14);
-      doc.text(`Collected Paid: Rs ${totalPaid.toLocaleString()}`, pageWidth - summaryBoxW - 8, finalY + 20);
-      doc.text(`Outstanding Due: Rs ${outstanding.toLocaleString()}`, pageWidth - summaryBoxW - 8, finalY + 25.5);
+      doc.text(`Estimated Total: ${formatNPR(totalCost)}`, pageWidth - summaryBoxW - 8, finalY + 14);
+      doc.text(`Collected Paid: ${formatNPR(totalPaid)}`, pageWidth - summaryBoxW - 8, finalY + 20);
+      doc.text(`Outstanding Due: ${formatNPR(outstanding)}`, pageWidth - summaryBoxW - 8, finalY + 25.5);
     }
   }
 
@@ -221,14 +222,16 @@ export const generateFinancialPLReport = (
   doc.text('1. EXECUTIVE FINANCIAL SUMMARY', 20, 58);
 
   const summaryRows = [
-    ['Gross Revenue (Actual Collections)', `Rs. ${(summary?.grossRevenue || 0).toLocaleString()}`],
-    ['Total Quoted / Estimated Billing', `Rs. ${(summary?.estimatedBilled || 0).toLocaleString()}`],
-    ['Outstanding Receivables (Pending Balance)', `Rs. ${(summary?.outstandingReceivables || 0).toLocaleString()}`],
-    ['Parts & Inventory Cost (COGS)', `Rs. ${(summary?.totalPartsCost || 0).toLocaleString()}`],
-    ['Workshop Damage & Loss Deductions', `Rs. ${(summary?.totalDamageLoss || 0).toLocaleString()}`],
-    ['Net Profit (After Parts & Losses)', `Rs. ${(summary?.netProfit || 0).toLocaleString()}`],
+    ['Gross Revenue (Actual Collections)', formatNPR(summary?.grossRevenue || 0)],
+    ['Total Quoted / Estimated Billing', formatNPR(summary?.estimatedBilled || 0)],
+    ['Outstanding Receivables (Pending Balance)', formatNPR(summary?.outstandingReceivables || 0)],
+    ['Parts & Inventory Cost (COGS)', formatNPR(summary?.totalPartsCost || 0)],
+    ['Workshop Damage & Loss Deductions', formatNPR(summary?.totalDamageLoss || 0)],
+    ['Gross Profit (Before Fixed Overhead)', formatNPR(summary?.grossProfit || 0)],
+    ['Monthly Fixed Overhead (Operating Expenses)', formatNPR(summary?.operatingExpenses || 0)],
+    ['Net Operating Profit', formatNPR(summary?.netProfit || 0)],
     ['Profit Margin', `${summary?.profitMargin || 0}%`],
-    ['Average Ticket Value', `Rs. ${(summary?.averageTicket || 0).toLocaleString()}`],
+    ['Average Ticket Value', formatNPR(summary?.averageTicket || 0)],
     ['Total Repair Jobs in Period', `${summary?.totalRepairsCount || 0} (${summary?.completedRepairsCount || 0} Delivered/Ready)`],
   ];
 
@@ -258,9 +261,9 @@ export const generateFinancialPLReport = (
   const categoryRows = (categoryBreakdown || []).map((c) => [
     c.category,
     `${c.count} jobs`,
-    `Rs. ${(c.revenue || 0).toLocaleString()}`,
-    `Rs. ${(c.cost || 0).toLocaleString()}`,
-    `Rs. ${(c.profit || 0).toLocaleString()}`,
+    formatNPR(c.revenue || 0),
+    formatNPR(c.cost || 0),
+    formatNPR(c.profit || 0),
     `${c.margin || 0}%`,
   ]);
 
@@ -298,8 +301,8 @@ export const generateFinancialPLReport = (
     t.name,
     t.role?.replace(/_/g, ' ') || 'Staff',
     `${t.completedCount || 0} completed`,
-    `Rs. ${(t.revenue || 0).toLocaleString()}`,
-    `Rs. ${(t.profit || 0).toLocaleString()}`,
+    formatNPR(t.revenue || 0),
+    formatNPR(t.profit || 0),
   ]);
 
   runAutoTable(doc, {
@@ -366,11 +369,11 @@ export const generateRepairProfitabilityReport = (repairs: any[], title: string)
   const tableRows = repairs.map((r) => [
     r.repairNumber || 'N/A',
     `${r.customerName}\n${formatDeviceName(r.deviceBrand, r.deviceModel).fullName}`,
-    `Rs. ${(r.estimatedCost || 0).toLocaleString()}`,
-    `Rs. ${(r.totalPaid || 0).toLocaleString()}`,
-    `Rs. ${(r.partsCost || 0).toLocaleString()}`,
-    `Rs. ${(r.damageCost || 0).toLocaleString()}`,
-    `Rs. ${(r.grossProfit || 0).toLocaleString()}`,
+    formatNPR(r.estimatedCost || 0),
+    formatNPR(r.totalPaid || 0),
+    formatNPR(r.partsCost || 0),
+    formatNPR(r.damageCost || 0),
+    formatNPR(r.grossProfit || 0),
     `${r.profitMargin || 0}%`,
     r.paymentStatus || 'UNPAID',
   ]);
@@ -434,3 +437,138 @@ export const exportToCSV = (filename: string, headers: string[], rows: (string |
   URL.revokeObjectURL(url);
 };
 
+/**
+ * Generate Phase 2 Structured Management Financial Reports PDF (NPR)
+ */
+export const generatePhase2PortfolioReportPDF = (reportData: any) => {
+  const doc = new jsPDF() as jsPDFWithAutoTable;
+  const timestamp = formatNepalDateTime(new Date());
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const period = reportData?.reportingMonth || 'Current Month';
+
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, pageWidth, 42, 'F');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(22);
+  doc.setFont('helvetica', 'bold');
+  doc.text('MTS LAB', 18, 20);
+
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(148, 163, 184);
+  doc.text('MANAGEMENT FINANCIAL STATEMENTS & UNIT ECONOMICS REPORT', 18, 28);
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`Accounting Period: ${period}`, pageWidth - 18, 18, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(148, 163, 184);
+  doc.text(`Generated (NPT): ${timestamp}`, pageWidth - 18, 25, { align: 'right' });
+  doc.text('Currency: Nepalese Rupee (NPR)', pageWidth - 18, 32, { align: 'right' });
+
+  const profSummary = reportData?.profitabilityReport?.companySummary || {};
+  const alloc = reportData?.allocationReport || {};
+  const rev = reportData?.revenueReport || {};
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.text('1. REVENUE, OVERHEAD & PROFITABILITY SUMMARY', 18, 54);
+
+  runAutoTable(doc, {
+    startY: 59,
+    head: [['METRIC', 'AMOUNT / VALUE']],
+    body: [
+      ['Repair Ledger Actual Revenue (NPT)', formatNPR(rev.repairActualRevenue || 0)],
+      ['Portfolio Actual Line Revenue', formatNPR(rev.actualPortfolioRevenue || 0)],
+      ['Portfolio Projected Line Revenue', formatNPR(rev.projectedPortfolioRevenue || 0)],
+      ['Total Portfolio Direct Costs', formatNPR(profSummary.totalDirectCosts || 0)],
+      ['Total Contribution Margin', formatNPR(profSummary.totalContribution || 0)],
+      ['Total Active Fixed Overhead', formatNPR(alloc.totalOverhead || 0)],
+      ['Allocated Overhead / Unallocated Pool', `${formatNPR(alloc.allocatedOverhead || 0)} / ${formatNPR(alloc.unallocatedOverhead || 0)}`],
+      ['Allocation Method', String(alloc.method || 'REVENUE_WEIGHTED').replace(/_/g, ' ')],
+      ['Company Operating Profit / Loss', formatNPR(profSummary.companyOperatingProfit || 0)],
+    ],
+    theme: 'grid',
+    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontSize: 8, fontStyle: 'bold', cellPadding: 2.5 },
+    bodyStyles: { fontSize: 8, cellPadding: 2.5, textColor: [51, 65, 85] },
+    columnStyles: { 0: { cellWidth: 105, fontStyle: 'bold' }, 1: { cellWidth: 68, halign: 'right' } },
+    margin: { left: 18, right: 18 },
+  });
+
+  let nextY = ((doc as any).lastAutoTable?.finalY || 120) + 10;
+  if (nextY > 225) {
+    doc.addPage();
+    nextY = 20;
+  }
+
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text('2. PRODUCT / SERVICE PROFITABILITY & ALLOCATION', 18, nextY);
+
+  const productRows = (reportData?.profitabilityReport?.lines || []).map((l: any) => [
+    `${l.name}\n(${l.volumeClassification})`,
+    String(l.monthlyVolume || 0),
+    formatNPR(l.monthlyRevenue || 0),
+    formatNPR(l.monthlyDirectCosts || 0),
+    formatNPR(l.allocatedOverhead || 0),
+    formatNPR(l.allocatedNetProfit || 0),
+    l.netProfitMarginPct !== null && l.netProfitMarginPct !== undefined
+      ? `${Number(l.netProfitMarginPct).toFixed(1)}%`
+      : 'N/A',
+  ]);
+
+  runAutoTable(doc, {
+    startY: nextY + 5,
+    head: [['PRODUCT / SERVICE', 'UNITS', 'REVENUE', 'DIRECT COST', 'ALLOC. OH', 'NET PROFIT', 'MARGIN']],
+    body: productRows.length > 0 ? productRows : [['No active lines configured', '-', '-', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.5 },
+    bodyStyles: { fontSize: 7.5, cellPadding: 2.5, textColor: [51, 65, 85] },
+    margin: { left: 18, right: 18 },
+  });
+
+  nextY = ((doc as any).lastAutoTable?.finalY || 180) + 10;
+  if (nextY > 225) {
+    doc.addPage();
+    nextY = 20;
+  }
+
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text('3. FIXED OVERHEAD SCHEDULE', 18, nextY);
+
+  const overheadRows = (reportData?.fixedOverheadReport?.items || []).map((item: any) => [
+    item.name,
+    item.category,
+    `${item.expenseType} · ${item.frequency}`,
+    formatNPR(item.amount || 0),
+    formatNPR(item.monthlyEquivalent || 0),
+  ]);
+
+  runAutoTable(doc, {
+    startY: nextY + 5,
+    head: [['EXPENSE', 'CATEGORY', 'CLASSIFICATION', 'RECORDED', 'MONTHLY EQUIV.']],
+    body: overheadRows.length > 0 ? overheadRows : [['No active overhead items', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.5 },
+    bodyStyles: { fontSize: 7.5, cellPadding: 2.5, textColor: [51, 65, 85] },
+    margin: { left: 18, right: 18 },
+    didDrawPage: (d) => {
+      const pageCount = (doc as any).internal.getNumberOfPages();
+      doc.setFontSize(7.5);
+      doc.setTextColor(148, 163, 184);
+      doc.text(
+        `Page ${d.pageNumber} of ${pageCount} | MTS Lab Financial Reports (${period})`,
+        d.settings.margin.left,
+        doc.internal.pageSize.getHeight() - 8
+      );
+    },
+  });
+
+  doc.save(`MTS_LAB_MANAGEMENT_REPORTS_${period}.pdf`);
+};

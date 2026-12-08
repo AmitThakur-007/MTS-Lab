@@ -51,6 +51,7 @@ interface RepairProfitabilityTableProps {
   timeframe: string;
   startDate?: string;
   endDate?: string;
+  reportingMonth?: string;
   onDataChanged?: () => void;
   userRole?: string;
 }
@@ -59,6 +60,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
   timeframe,
   startDate,
   endDate,
+  reportingMonth,
   onDataChanged,
   userRole,
 }) => {
@@ -99,6 +101,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
         timeframe,
         startDate,
         endDate,
+        reportingMonth,
         paymentStatus: paymentStatusFilter,
         status: statusFilter,
         brand: brandFilter,
@@ -132,7 +135,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
 
   useEffect(() => {
     fetchRepairs();
-  }, [page, search, paymentStatusFilter, statusFilter, brandFilter, sortBy, sortOrder, timeframe, startDate, endDate]);
+  }, [page, search, paymentStatusFilter, statusFilter, brandFilter, sortBy, sortOrder, timeframe, startDate, endDate, reportingMonth]);
 
   const handleExportCSV = () => {
     if (repairs.length === 0) {

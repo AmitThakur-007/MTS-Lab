@@ -8,7 +8,13 @@ import {
   Receipt,
   PieChart,
   AlertTriangle,
-  Award
+  Award,
+  Package,
+  Building2,
+  Scale,
+  Target,
+  FileBarChart2,
+  TrendingUp
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -44,6 +50,13 @@ import RevenueSummaryCards from '@/components/revenue/RevenueSummaryCards';
 import RevenueCharts from '@/components/revenue/RevenueCharts';
 import RepairProfitabilityTable from '@/components/revenue/RepairProfitabilityTable';
 import FinancialTransactionsJournal from '@/components/revenue/FinancialTransactionsJournal';
+import UnitEconomicsManager from '@/components/revenue/UnitEconomicsManager';
+import FixedOverheadManager from '@/components/revenue/FixedOverheadManager';
+import OverheadAllocationStudio from '@/components/revenue/OverheadAllocationStudio';
+import ProductProfitabilityTable from '@/components/revenue/ProductProfitabilityTable';
+import BreakEvenForecastingStudio from '@/components/revenue/BreakEvenForecastingStudio';
+import FinancialReportsHub from '@/components/revenue/FinancialReportsHub';
+import { hasAnyRole } from '@/lib/roles';
 import { useDashboardCache } from '@/store/dashboardCache';
 import { RevenueOverviewSkeleton } from '@/components/common/SkeletonLoaders';
 
@@ -55,7 +68,30 @@ export default function Revenue() {
   const [timeframe, setTimeframe] = useState<string>('THIS_MONTH');
   const [customStartDate, setCustomStartDate] = useState<string>('');
   const [customEndDate, setCustomEndDate] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'repairs' | 'journal' | 'intelligence'>('repairs');
+  const [activeTab, setActiveTab] = useState<
+    | 'repairs'
+    | 'journal'
+    | 'intelligence'
+    | 'profitability'
+    | 'unit-economics'
+    | 'overhead'
+    | 'breakeven'
+    | 'allocation'
+    | 'reports'
+  >('repairs');
+  const [reportingMonth, setReportingMonth] = useState<string>(() => {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kathmandu',
+      year: 'numeric',
+      month: '2-digit',
+    });
+    const parts = formatter.formatToParts(new Date());
+    const y = parts.find((p) => p.type === 'year')?.value || '2026';
+    const m = parts.find((p) => p.type === 'month')?.value || '01';
+    return `${y}-${m}`;
+  });
+  const [foundationRefreshSignal, setFoundationRefreshSignal] = useState(0);
+  const canManageFinancialFoundation = hasAnyRole(user?.role, ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT']);
 
   // Filter States
   const [technicianFilter] = useState<string>('ALL');
@@ -73,6 +109,7 @@ export default function Revenue() {
         timeframe,
         technicianId: technicianFilter,
         deviceBrand: brandFilter,
+        reportingMonth,
       };
 
       if (timeframe === 'CUSTOM') {
@@ -97,7 +134,7 @@ export default function Revenue() {
 
   useEffect(() => {
     fetchOverview();
-  }, [timeframe, customStartDate, customEndDate, technicianFilter, brandFilter]);
+  }, [timeframe, customStartDate, customEndDate, reportingMonth, technicianFilter, brandFilter, foundationRefreshSignal]);
 
   // Real-Time Synchronization across workshop bench and reception devices
   useRealtimeSync(['repair', 'payment', 'revenue', 'damage'], () => {
@@ -110,7 +147,8 @@ export default function Revenue() {
       case 'YESTERDAY': return 'Yesterday';
       case 'THIS_WEEK': return 'This Week';
       case 'THIS_MONTH': return 'This Month';
-      case 'LAST_MONTH': return 'Last Month';
+      case 'LAST_MONTH': return 'Previous Month';
+      case 'SELECTED_MONTH': return `Month: ${reportingMonth}`;
       case 'THIS_YEAR': return 'This Year (2026)';
       case 'CUSTOM': return `${customStartDate || 'Start'} to ${customEndDate || 'End'}`;
       case 'ALL': return 'All Time';
@@ -151,7 +189,8 @@ export default function Revenue() {
       ['Parts & Inventory Cost (COGS)', s.totalPartsCost, 'Consumed components'],
       ['Workshop Damage Deductions', s.totalDamageLoss, 'Repair incident write-offs'],
       ['Gross Operating Profit', s.grossProfit, 'Gross Revenue minus parts & damage'],
-      ['Net Operating Profit', s.netProfit, 'Net bottom-line profit'],
+      ['Monthly Fixed Overhead', s.operatingExpenses || 0, 'Active recurring operating overhead'],
+      ['Net Operating Profit', s.netProfit, 'Net bottom-line profit after overhead'],
       ['Profit Margin (%)', `${s.profitMargin}%`, 'Overall workshop efficiency'],
       ['Average Ticket Value', s.averageTicket, 'Average collected per repair'],
       ['Total Repairs Count', s.totalRepairsCount, 'All jobs recorded'],
@@ -173,6 +212,7 @@ export default function Revenue() {
     totalSettlementCollected: 0,
     totalPartsCost: 0,
     totalDamageLoss: 0,
+    operatingExpenses: 0,
     grossProfit: 0,
     netProfit: 0,
     profitMargin: 0,
@@ -213,7 +253,7 @@ export default function Revenue() {
 
           {/* Timeframe Dropdown */}
           <Select value={timeframe} onValueChange={(val) => setTimeframe(val)}>
-            <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 w-full min-[420px]:w-auto min-w-[150px] max-w-full shadow-xs">
+            <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 w-full min-[420px]:w-auto min-w-[165px] max-w-full shadow-xs">
               <CalendarIcon className="w-3.5 h-3.5 mr-1.5 text-slate-500 dark:text-slate-400 shrink-0" />
               <SelectValue placeholder="Period" />
             </SelectTrigger>
@@ -222,12 +262,23 @@ export default function Revenue() {
               <SelectItem value="YESTERDAY" className="text-xs font-bold">Yesterday</SelectItem>
               <SelectItem value="THIS_WEEK" className="text-xs font-bold">This Week</SelectItem>
               <SelectItem value="THIS_MONTH" className="text-xs font-bold">This Month</SelectItem>
-              <SelectItem value="LAST_MONTH" className="text-xs font-bold">Last Month</SelectItem>
+              <SelectItem value="LAST_MONTH" className="text-xs font-bold">Previous Month</SelectItem>
+              <SelectItem value="SELECTED_MONTH" className="text-xs font-bold">Selected Accounting Month</SelectItem>
               <SelectItem value="THIS_YEAR" className="text-xs font-bold">This Year (2026)</SelectItem>
-              <SelectItem value="CUSTOM" className="text-xs font-bold">Custom Range</SelectItem>
+              <SelectItem value="CUSTOM" className="text-xs font-bold">Custom Date Range</SelectItem>
               <SelectItem value="ALL" className="text-xs font-bold">All Time</SelectItem>
             </SelectContent>
           </Select>
+
+          {timeframe === 'SELECTED_MONTH' && (
+            <Input
+              type="month"
+              aria-label="Selected Accounting Month"
+              value={reportingMonth}
+              onChange={(e) => e.target.value && setReportingMonth(e.target.value)}
+              className="mts-input-surface h-10 w-full min-[420px]:w-40 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+            />
+          )}
 
           {/* Export Menu */}
           <DropdownMenu>
@@ -304,6 +355,7 @@ export default function Revenue() {
         <>
           <RevenueSummaryCards
             summary={summary}
+            comparison={overviewData?.comparison}
             timeframeLabel={getTimeframeLabel(timeframe)}
           />
 
@@ -356,6 +408,82 @@ export default function Revenue() {
             <PieChart className="w-4 h-4 text-amber-500 shrink-0" />
             <span>Loss &amp; Margin Intelligence</span>
           </button>
+          {canManageFinancialFoundation && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab('profitability')}
+                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
+                  activeTab === 'profitability'
+                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <TrendingUp className="w-4 h-4 shrink-0" />
+                <span className="truncate">Product Profitability</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('unit-economics')}
+                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
+                  activeTab === 'unit-economics'
+                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Package className="w-4 h-4 shrink-0" />
+                <span className="truncate">Unit Economics</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('overhead')}
+                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
+                  activeTab === 'overhead'
+                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Building2 className="w-4 h-4 shrink-0" />
+                <span className="truncate">Fixed Overhead</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('breakeven')}
+                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
+                  activeTab === 'breakeven'
+                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Target className="w-4 h-4 shrink-0" />
+                <span className="truncate">Break-Even &amp; Pricing</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('allocation')}
+                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
+                  activeTab === 'allocation'
+                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Scale className="w-4 h-4 shrink-0" />
+                <span className="truncate">Allocation &amp; P&amp;L</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('reports')}
+                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
+                  activeTab === 'reports'
+                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <FileBarChart2 className="w-4 h-4 shrink-0" />
+                <span className="truncate">Financial Reports</span>
+              </button>
+            </>
+          )}
         </div>
 
         {/* Tab 1: Repair Profitability Table */}
@@ -364,6 +492,7 @@ export default function Revenue() {
             timeframe={timeframe}
             startDate={customStartDate}
             endDate={customEndDate}
+            reportingMonth={reportingMonth}
             onDataChanged={fetchOverview}
             userRole={user?.role}
           />
@@ -431,6 +560,67 @@ export default function Revenue() {
               </div>
             </Card>
           </div>
+        )}
+
+        {/* Tab 4: Product / Service Profitability Table & Breakdown */}
+        {activeTab === 'profitability' && canManageFinancialFoundation && (
+          <ProductProfitabilityTable
+            reportingMonth={reportingMonth}
+            onReportingMonthChange={setReportingMonth}
+            canEdit={canManageFinancialFoundation}
+            refreshSignal={foundationRefreshSignal}
+            onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
+          />
+        )}
+
+        {/* Tab 5: Product / Service Unit Economics & Calculator */}
+        {activeTab === 'unit-economics' && canManageFinancialFoundation && (
+          <UnitEconomicsManager
+            reportingMonth={reportingMonth}
+            onReportingMonthChange={setReportingMonth}
+            canEdit={canManageFinancialFoundation}
+            onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
+          />
+        )}
+
+        {/* Tab 6: Monthly Fixed Overhead Management */}
+        {activeTab === 'overhead' && canManageFinancialFoundation && (
+          <FixedOverheadManager
+            accountingPeriod={reportingMonth}
+            onAccountingPeriodChange={setReportingMonth}
+            canEdit={canManageFinancialFoundation}
+            onDataChanged={() => {
+              setFoundationRefreshSignal((s) => s + 1);
+              fetchOverview();
+            }}
+          />
+        )}
+
+        {/* Tab 7: Break-Even, Sensitivity & Target Pricing Studio */}
+        {activeTab === 'breakeven' && canManageFinancialFoundation && (
+          <BreakEvenForecastingStudio
+            reportingMonth={reportingMonth}
+            onReportingMonthChange={setReportingMonth}
+            refreshSignal={foundationRefreshSignal}
+          />
+        )}
+
+        {/* Tab 8: Multi-Product Overhead Allocation & P&L */}
+        {activeTab === 'allocation' && canManageFinancialFoundation && (
+          <OverheadAllocationStudio
+            reportingMonth={reportingMonth}
+            onReportingMonthChange={setReportingMonth}
+            refreshSignal={foundationRefreshSignal}
+          />
+        )}
+
+        {/* Tab 9: Structured Financial Reports Hub */}
+        {activeTab === 'reports' && canManageFinancialFoundation && (
+          <FinancialReportsHub
+            reportingMonth={reportingMonth}
+            onReportingMonthChange={setReportingMonth}
+            refreshSignal={foundationRefreshSignal}
+          />
         )}
       </div>
     </div>

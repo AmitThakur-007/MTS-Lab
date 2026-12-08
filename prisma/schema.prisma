@@ -736,3 +736,145 @@ model RepairRelatedDamageAudit {
   @@index([createdAt])
 }
 
+// ============================================================================
+// PHASE 1 FINANCIAL FOUNDATION MODELS (DECIMAL / NUMERIC PRECISION)
+// ============================================================================
+
+model UnitEconomicsRecord {
+  id                     String                   @id @default(uuid())
+  name                   String
+  sku                    String?
+  category               String
+  sourceType             String?                  // REPAIR_SERVICE, PRODUCT, INVENTORY_ITEM, CUSTOM
+  sourceId               String?
+  directCostMode         String                   @default("CONSOLIDATED") // CONSOLIDATED, ITEMIZED
+  sparePartCost          Decimal                  @default(0) @db.Decimal(14, 2)
+  inboundTransportCost   Decimal                  @default(0) @db.Decimal(14, 2)
+  customsImportCost      Decimal                  @default(0) @db.Decimal(14, 2)
+  packagingCost          Decimal                  @default(0) @db.Decimal(14, 2)
+  adhesiveOcaCost        Decimal                  @default(0) @db.Decimal(14, 2)
+  consumablesCost        Decimal                  @default(0) @db.Decimal(14, 2)
+  otherDirectCost        Decimal                  @default(0) @db.Decimal(14, 2)
+  extraCostComponents    Json?
+  directCostPerUnit      Decimal                  @default(0) @db.Decimal(14, 2)
+  sellingPricePerUnit    Decimal                  @default(0) @db.Decimal(14, 2)
+  monthlyVolume          Int                      @default(0)
+  reportingMonth         String                   // Format: "YYYY-MM"
+  volumeClassification   String                   @default("ACTUAL") // ACTUAL, PROJECTED
+  description            String?
+  isActive               Boolean                  @default(true)
+  createdById            String?
+  updatedById            String?
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  allocationItems        OverheadAllocationItem[]
+
+  @@index([reportingMonth])
+  @@index([category])
+  @@index([isActive])
+  @@index([sourceType, sourceId])
+}
+
+model FixedOverheadExpense {
+  id                String   @id @default(uuid())
+  name              String
+  category          String
+  amount            Decimal  @db.Decimal(14, 2)
+  frequency         String   @default("MONTHLY") // MONTHLY, ANNUAL
+  monthlyEquivalent Decimal  @db.Decimal(14, 2)
+  expenseType       String   @default("ACTUAL") // ACTUAL, BUDGETED
+  accountingPeriod  String   // Format: "YYYY-MM"
+  effectiveDate     String   // Format: "YYYY-MM-DD"
+  description       String?
+  status            String   @default("ACTIVE") // ACTIVE, INACTIVE, ARCHIVED
+  createdById       String?
+  updatedById       String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([accountingPeriod])
+  @@index([category])
+  @@index([status])
+  @@index([expenseType])
+}
+
+model OverheadAllocationConfig {
+  id                    String                   @id @default(uuid())
+  reportingMonth        String                   // Format: "YYYY-MM"
+  method                String                   // SINGLE_PRODUCT, CUSTOM_PERCENTAGE, REVENUE_WEIGHTED, VOLUME_WEIGHTED
+  targetUnitEconomicsId String?
+  expenseTypeScope      String                   @default("ALL") // ALL, ACTUAL, BUDGETED
+  volumeScope           String                   @default("ALL") // ALL, ACTUAL, PROJECTED
+  totalOverheadPool     Decimal                  @default(0) @db.Decimal(14, 2)
+  allocatedOverhead     Decimal                  @default(0) @db.Decimal(14, 2)
+  unallocatedOverhead   Decimal                  @default(0) @db.Decimal(14, 2)
+  notes                 String?
+  isActive              Boolean                  @default(true)
+  updatedById           String?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+  items                 OverheadAllocationItem[]
+
+  @@index([reportingMonth])
+  @@index([isActive])
+}
+
+model OverheadAllocationItem {
+  id                   String                   @id @default(uuid())
+  allocationConfigId   String
+  unitEconomicsId      String
+  allocationPercentage Decimal                  @default(0) @db.Decimal(7, 4)
+  allocationShare      Decimal                  @default(0) @db.Decimal(9, 6)
+  allocatedOverhead    Decimal                  @default(0) @db.Decimal(14, 2)
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+  allocationConfig     OverheadAllocationConfig @relation(fields: [allocationConfigId], references: [id], onDelete: Cascade)
+  unitEconomics        UnitEconomicsRecord      @relation(fields: [unitEconomicsId], references: [id], onDelete: Cascade)
+
+  @@unique([allocationConfigId, unitEconomicsId])
+  @@index([allocationConfigId])
+  @@index([unitEconomicsId])
+}
+
+model FinancialPeriodSnapshot {
+  id                     String   @id @default(uuid())
+  reportingMonth         String
+  label                  String
+  allocationMethod       String
+  expenseTypeScope       String   @default("ALL")
+  volumeScope            String   @default("ALL")
+  totalFixedOverhead     Decimal  @db.Decimal(14, 2)
+  allocatedOverhead      Decimal  @db.Decimal(14, 2)
+  unallocatedOverhead    Decimal  @db.Decimal(14, 2)
+  totalRevenue           Decimal  @db.Decimal(14, 2)
+  totalDirectCosts       Decimal  @db.Decimal(14, 2)
+  totalContribution      Decimal  @db.Decimal(14, 2)
+  companyOperatingProfit Decimal  @db.Decimal(14, 2)
+  assumptionsJson        Json
+  resultsJson            Json
+  createdById            String?
+  createdByName          String?
+  createdAt              DateTime @default(now())
+
+  @@index([reportingMonth])
+  @@index([createdAt])
+}
+
+model FinancialAuditEvent {
+  id              String   @id @default(uuid())
+  entityType      String   // UNIT_ECONOMICS, FIXED_OVERHEAD, ALLOCATION_CONFIG, SNAPSHOT, PAYMENT
+  entityId        String
+  action          String   // CREATED, UPDATED, STATUS_CHANGED, ARCHIVED, ALLOCATION_SAVED, SNAPSHOT_CREATED
+  performedById   String?
+  performedByName String?
+  performedByRole String?
+  previousData    Json?
+  newData         Json?
+  reason          String?
+  createdAt       DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+

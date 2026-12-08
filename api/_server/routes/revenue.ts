@@ -5,9 +5,19 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize, normalizeRole } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
 import { broadcastServerChange } from '../services/realtimeSync';
-import { getDamageOverviewMetrics, queryDamageRecords, initializeDamageStorage } from '../services/damageStorage';
+import { initializeDamageStorage, queryDamageRecords } from '../services/damageStorage';
+import { financialStorage, getCurrentNepalMonth } from '../services/financialStorage';
 import { matchesBrandFilter, matchesDeviceSearchQuery, normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
 import { formatDeviceName } from '../../../src/lib/device';
+import { formatNPR, roundFinancial } from '../../../src/lib/format';
+import {
+  AllocationMethod,
+  ExpenseType,
+  OverheadStatus,
+  VolumeClassification,
+  isValidReportingMonth,
+  summarizePortfolioKPIs,
+} from '../../../src/lib/financialEngine';
 
 const router = Router();
 
@@ -18,7 +28,12 @@ const REVENUE_VIEW_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT', 'LE
 /**
  * Calculates authoritative Nepal (NPT / UTC+05:45) calendar dates & date ranges.
  */
-export function getNepalDateRange(timeframe: string, customStart?: string, customEnd?: string) {
+export function getNepalDateRange(
+  timeframe: string,
+  customStart?: string,
+  customEnd?: string,
+  reportingMonth?: string
+) {
   const now = new Date();
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kathmandu',
@@ -38,60 +53,116 @@ export function getNepalDateRange(timeframe: string, customStart?: string, custo
   const todayStr = `${y}-${m}-${d}`;
   const currentMonthStr = `${y}-${m}`;
 
-  // Yesterday
-  const yDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const yParts = formatter.formatToParts(yDate);
-  const yy = yParts.find((p) => p.type === 'year')?.value || '2026';
-  const ym = yParts.find((p) => p.type === 'month')?.value || '01';
-  const yd = yParts.find((p) => p.type === 'day')?.value || '01';
-  const yesterdayStr = `${yy}-${ym}-${yd}`;
+  const shiftDays = (baseDate: Date, deltaDays: number) => {
+    const dt = new Date(baseDate.getTime() + deltaDays * 24 * 60 * 60 * 1000);
+    const p = formatter.formatToParts(dt);
+    const sy = p.find((x) => x.type === 'year')?.value || y;
+    const sm = p.find((x) => x.type === 'month')?.value || m;
+    const sd = p.find((x) => x.type === 'day')?.value || d;
+    return `${sy}-${sm}-${sd}`;
+  };
 
-  // Start of week (Sunday or 7 days back)
-  const dayOfWeek = now.getDay(); // 0 is Sunday
-  const startOfWeekDate = new Date(now.getTime() - dayOfWeek * 24 * 60 * 60 * 1000);
-  const wParts = formatter.formatToParts(startOfWeekDate);
-  const wy = wParts.find((p) => p.type === 'year')?.value || y;
-  const wm = wParts.find((p) => p.type === 'month')?.value || m;
-  const wd = wParts.find((p) => p.type === 'day')?.value || d;
-  const startOfWeekStr = `${wy}-${wm}-${wd}`;
+  const getPreviousMonthStr = (ymStr: string) => {
+    const [yrStr, moStr] = ymStr.split('-');
+    const yr = parseInt(yrStr, 10);
+    const mo = parseInt(moStr, 10);
+    const prevMo = mo === 1 ? 12 : mo - 1;
+    const prevYr = mo === 1 ? yr - 1 : yr;
+    return {
+      ym: `${prevYr}-${String(prevMo).padStart(2, '0')}`,
+      year: prevYr,
+      month: prevMo,
+    };
+  };
 
-  // Last Month
+  const yesterdayStr = shiftDays(now, -1);
+  const twoDaysAgoStr = shiftDays(now, -2);
+
+  // Start of week (Sunday)
+  const dayOfWeek = now.getDay();
+  const startOfWeekStr = shiftDays(now, -dayOfWeek);
+  const prevWeekStartStr = shiftDays(now, -dayOfWeek - 7);
+  const prevWeekEndStr = shiftDays(now, -dayOfWeek - 1);
+
   const currentMonthNum = parseInt(m, 10);
   const currentYearNum = parseInt(y, 10);
   const lastMonthNum = currentMonthNum === 1 ? 12 : currentMonthNum - 1;
   const lastMonthYear = currentMonthNum === 1 ? currentYearNum - 1 : currentYearNum;
   const lastMonthStr = `${lastMonthYear}-${String(lastMonthNum).padStart(2, '0')}`;
 
-  let startDate = `${y}-01-01`;
+  let startDate = `${currentMonthStr}-01`;
   let endDate = todayStr;
+  let previousStartDate: string | null = null;
+  let previousEndDate: string | null = null;
+  let previousLabel: string | null = null;
 
   switch (timeframe?.toUpperCase()) {
     case 'TODAY':
       startDate = todayStr;
       endDate = todayStr;
+      previousStartDate = yesterdayStr;
+      previousEndDate = yesterdayStr;
+      previousLabel = 'Yesterday';
       break;
     case 'YESTERDAY':
       startDate = yesterdayStr;
       endDate = yesterdayStr;
+      previousStartDate = twoDaysAgoStr;
+      previousEndDate = twoDaysAgoStr;
+      previousLabel = 'Day Before Yesterday';
       break;
     case 'THIS_WEEK':
       startDate = startOfWeekStr;
       endDate = todayStr;
+      previousStartDate = prevWeekStartStr;
+      previousEndDate = prevWeekEndStr;
+      previousLabel = 'Previous Week';
       break;
-    case 'THIS_MONTH':
+    case 'THIS_MONTH': {
       startDate = `${currentMonthStr}-01`;
       endDate = todayStr;
+      const daysInPrev = new Date(lastMonthYear, lastMonthNum, 0).getDate();
+      previousStartDate = `${lastMonthStr}-01`;
+      previousEndDate = `${lastMonthStr}-${String(daysInPrev).padStart(2, '0')}`;
+      previousLabel = `Previous Month (${lastMonthStr})`;
       break;
+    }
     case 'LAST_MONTH': {
       const daysInLastMonth = new Date(lastMonthYear, lastMonthNum, 0).getDate();
       startDate = `${lastMonthStr}-01`;
       endDate = `${lastMonthStr}-${String(daysInLastMonth).padStart(2, '0')}`;
+      const prior = getPreviousMonthStr(lastMonthStr);
+      const daysInPrior = new Date(prior.year, prior.month, 0).getDate();
+      previousStartDate = `${prior.ym}-01`;
+      previousEndDate = `${prior.ym}-${String(daysInPrior).padStart(2, '0')}`;
+      previousLabel = `Prior Month (${prior.ym})`;
       break;
     }
-    case 'THIS_YEAR':
+    case 'SELECTED_MONTH': {
+      const targetMonth =
+        reportingMonth && isValidReportingMonth(reportingMonth) ? reportingMonth.trim() : currentMonthStr;
+      const [selYStr, selMStr] = targetMonth.split('-');
+      const selY = parseInt(selYStr, 10);
+      const selM = parseInt(selMStr, 10);
+      const daysInSel = new Date(selY, selM, 0).getDate();
+      startDate = `${targetMonth}-01`;
+      endDate = `${targetMonth}-${String(daysInSel).padStart(2, '0')}`;
+      const prior = getPreviousMonthStr(targetMonth);
+      const daysInPrior = new Date(prior.year, prior.month, 0).getDate();
+      previousStartDate = `${prior.ym}-01`;
+      previousEndDate = `${prior.ym}-${String(daysInPrior).padStart(2, '0')}`;
+      previousLabel = `Prior Month (${prior.ym})`;
+      break;
+    }
+    case 'THIS_YEAR': {
       startDate = `${y}-01-01`;
       endDate = todayStr;
+      const prevY = currentYearNum - 1;
+      previousStartDate = `${prevY}-01-01`;
+      previousEndDate = `${prevY}-12-31`;
+      previousLabel = `${prevY}`;
       break;
+    }
     case 'CUSTOM':
       if (customStart) startDate = customStart;
       if (customEnd) endDate = customEnd;
@@ -112,6 +183,9 @@ export function getNepalDateRange(timeframe: string, customStart?: string, custo
     currentMonthStr,
     startDate,
     endDate,
+    previousStartDate,
+    previousEndDate,
+    previousLabel,
     year: y,
     month: m,
   };
@@ -175,7 +249,11 @@ export function classifyRepairCategory(problem: string = '', deviceBrand: string
 /**
  * Safely parse partsUsed and extract parts cost
  */
-export function extractPartsCost(partsUsed: any, estimatedCost: number = 0): { partsCost: number; partsSummary: string } {
+export function extractPartsCost(
+  partsUsed: any,
+  _estimatedCost: number = 0,
+  inventoryMap?: Map<string, { purchasePrice?: number | null }>
+): { partsCost: number; partsSummary: string } {
   if (!partsUsed) {
     return { partsCost: 0, partsSummary: '' };
   }
@@ -183,38 +261,53 @@ export function extractPartsCost(partsUsed: any, estimatedCost: number = 0): { p
   let cost = 0;
   let summary = '';
 
+  const resolvePartCost = (p: any): number => {
+    const inlineCost = Number(p?.purchasePrice ?? p?.cost ?? p?.price ?? 0);
+    if (Number.isFinite(inlineCost) && inlineCost > 0) return inlineCost;
+    const invId = p?.inventoryItemId || p?.itemId || p?.id;
+    if (invId && inventoryMap?.has(String(invId))) {
+      const invCost = Number(inventoryMap.get(String(invId))?.purchasePrice ?? 0);
+      if (Number.isFinite(invCost) && invCost > 0) return invCost;
+    }
+    return 0;
+  };
+
   if (typeof partsUsed === 'string') {
     try {
       const parsed = JSON.parse(partsUsed);
       if (Array.isArray(parsed)) {
         parsed.forEach((p: any) => {
-          const itemCost = Number(p.purchasePrice || p.cost || p.price || 0);
-          const qty = Number(p.quantity || 1);
+          const itemCost = resolvePartCost(p);
+          const qty = Math.max(0, Number(p?.quantity ?? 1) || 0);
           cost += itemCost * qty;
-          summary += summary ? `, ${p.name || p.brand || 'Part'}` : (p.name || p.brand || 'Part');
+          const label = p?.name || p?.brand || 'Part';
+          summary += summary ? `, ${label}` : label;
         });
       } else if (typeof parsed === 'object' && parsed !== null) {
-        cost = Number(parsed.cost || parsed.purchasePrice || 0);
+        cost = resolvePartCost(parsed);
         summary = parsed.name || 'Component';
       }
     } catch {
-      // String is not JSON, check for numeric hints or use standard benchmark
       summary = partsUsed.trim();
-      const match = partsUsed.match(/cost:?\s*Rs\.?\s*(\d+(\.\d+)?)/i) || partsUsed.match(/(\d+)\s*(npr|rs)/i);
+      const match = partsUsed.match(/cost:?\s*(?:Rs\.?|NPR)\s*(\d+(\.\d+)?)/i) || partsUsed.match(/(\d+(?:\.\d+)?)\s*(npr|rs)/i);
       if (match && match[1]) {
-        cost = parseFloat(match[1]);
+        const parsedCost = parseFloat(match[1]);
+        if (Number.isFinite(parsedCost) && parsedCost >= 0) {
+          cost = parsedCost;
+        }
       }
     }
   } else if (Array.isArray(partsUsed)) {
     partsUsed.forEach((p: any) => {
-      const itemCost = Number(p.purchasePrice || p.cost || p.price || 0);
-      const qty = Number(p.quantity || 1);
+      const itemCost = resolvePartCost(p);
+      const qty = Math.max(0, Number(p?.quantity ?? 1) || 0);
       cost += itemCost * qty;
-      summary += summary ? `, ${p.name || 'Part'}` : (p.name || 'Part');
+      const label = p?.name || p?.brand || 'Part';
+      summary += summary ? `, ${label}` : label;
     });
   }
 
-  return { partsCost: Math.round(cost * 100) / 100, partsSummary: summary };
+  return { partsCost: roundFinancial(cost, 2), partsSummary: summary };
 }
 
 // ============================================================================
@@ -235,13 +328,22 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
     const timeframe = (req.query.timeframe as string) || 'THIS_MONTH';
     const customStart = req.query.startDate as string;
     const customEnd = req.query.endDate as string;
+    const reportingMonthParam = req.query.reportingMonth as string | undefined;
     const branchFilter = req.query.branchId as string;
     const technicianFilter = req.query.technicianId as string;
     const brandFilter = req.query.deviceBrand as string;
     const statusFilter = req.query.status as string;
     const paymentStatusFilter = req.query.paymentStatus as string;
 
-    const { startDate, endDate, todayStr, currentMonthStr } = getNepalDateRange(timeframe, customStart, customEnd);
+    const {
+      startDate,
+      endDate,
+      previousStartDate,
+      previousEndDate,
+      previousLabel,
+      todayStr,
+      currentMonthStr,
+    } = getNepalDateRange(timeframe, customStart, customEnd, reportingMonthParam);
 
     // 1. Fetch All Repairs with full financial and technician details
     let query = supabaseAdmin
@@ -412,8 +514,8 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
         courierOutTotal += Number(r.courierOutCharge || 0);
       }
 
-      // Parts Cost Calculation
-      const { partsCost } = extractPartsCost(r.partsUsed, est);
+      // Parts Cost Calculation (with InventoryItem purchasePrice fallback)
+      const { partsCost } = extractPartsCost(r.partsUsed, est, inventoryMap);
       totalPartsCost += partsCost;
 
       // Status Counters
@@ -530,31 +632,203 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
       });
     }
 
+    // Operating Expenses from Authoritative Monthly Fixed Overhead (ACTIVE ACTUAL entries)
+    const tfUpper = (timeframe || 'THIS_MONTH').toUpperCase();
+    const targetPeriodMonth =
+      tfUpper === 'LAST_MONTH' || tfUpper === 'SELECTED_MONTH'
+        ? startDate.slice(0, 7)
+        : tfUpper === 'CUSTOM' && startDate && endDate && startDate.slice(0, 7) === endDate.slice(0, 7)
+        ? startDate.slice(0, 7)
+        : reportingMonthParam && isValidReportingMonth(reportingMonthParam)
+        ? reportingMonthParam.trim()
+        : currentMonthStr;
+
+    const { summary: periodOverheadSummary } = await financialStorage.listFixedOverhead({
+      accountingPeriod: targetPeriodMonth,
+      status: 'ACTIVE',
+    });
+
+    let operatingExpenses = 0;
+    const isMonthlyOrLongerScope =
+      tfUpper === 'THIS_MONTH' ||
+      tfUpper === 'LAST_MONTH' ||
+      tfUpper === 'SELECTED_MONTH' ||
+      tfUpper === 'THIS_YEAR' ||
+      tfUpper === 'ALL' ||
+      (tfUpper === 'CUSTOM' && Boolean(startDate && endDate));
+
+    if (tfUpper === 'THIS_MONTH' || tfUpper === 'LAST_MONTH' || tfUpper === 'SELECTED_MONTH') {
+      operatingExpenses = roundFinancial(periodOverheadSummary.actualMonthlyOverhead, 2);
+    } else if (tfUpper === 'CUSTOM' && startDate && endDate) {
+      if (startDate.slice(0, 7) === endDate.slice(0, 7)) {
+        operatingExpenses = roundFinancial(periodOverheadSummary.actualMonthlyOverhead, 2);
+      } else {
+        const { expenses: allActiveActual } = await financialStorage.listFixedOverhead({
+          status: 'ACTIVE',
+          expenseType: 'ACTUAL',
+        });
+        const startMonth = startDate.slice(0, 7);
+        const endMonth = endDate.slice(0, 7);
+        operatingExpenses = roundFinancial(
+          allActiveActual
+            .filter((e) => e.accountingPeriod >= startMonth && e.accountingPeriod <= endMonth)
+            .reduce((sum, e) => sum + e.monthlyEquivalent, 0),
+          2
+        );
+      }
+    } else if (tfUpper === 'THIS_YEAR' || tfUpper === 'ALL') {
+      const { expenses: allActiveActual } = await financialStorage.listFixedOverhead({
+        status: 'ACTIVE',
+        expenseType: 'ACTUAL',
+      });
+      const startMonth = startDate.slice(0, 7);
+      const endMonth = endDate.slice(0, 7);
+      operatingExpenses = roundFinancial(
+        allActiveActual
+          .filter((e) => e.accountingPeriod >= startMonth && e.accountingPeriod <= endMonth)
+          .reduce((sum, e) => sum + e.monthlyEquivalent, 0),
+        2
+      );
+    }
+
     // Profit Calculations
-    const grossProfit = Math.round((grossRevenue - totalPartsCost - totalDamageLoss) * 100) / 100;
-    const operatingExpenses = 0; // extensible for custom overhead
-    const netProfit = Math.round((grossProfit - operatingExpenses) * 100) / 100;
-    const profitMargin = grossRevenue > 0 ? Math.round(((netProfit / grossRevenue) * 100) * 10) / 10 : 0;
-    const averageTicket = filteredRepairs.length > 0 ? Math.round(grossRevenue / filteredRepairs.length) : 0;
+    grossRevenue = roundFinancial(grossRevenue, 2);
+    estimatedBilled = roundFinancial(estimatedBilled, 2);
+    outstandingReceivables = roundFinancial(outstandingReceivables, 2);
+    totalAdvanceCollected = roundFinancial(totalAdvanceCollected, 2);
+    totalSettlementCollected = roundFinancial(totalSettlementCollected, 2);
+    totalPartsCost = roundFinancial(totalPartsCost, 2);
+    totalDamageLoss = roundFinancial(totalDamageLoss, 2);
+
+    const totalDirectCostsAll = roundFinancial(totalPartsCost + totalDamageLoss, 2);
+    const grossProfit = roundFinancial(grossRevenue - totalDirectCostsAll, 2);
+    const netProfit = roundFinancial(grossProfit - operatingExpenses, 2);
+    const grossMarginPct = grossRevenue > 0 ? roundFinancial((grossProfit / grossRevenue) * 100, 2) : null;
+    const profitMargin = grossRevenue > 0 ? roundFinancial((netProfit / grossRevenue) * 100, 1) : 0;
+    const netMarginPct = grossRevenue > 0 ? roundFinancial((netProfit / grossRevenue) * 100, 2) : null;
+    const averageTicket = filteredRepairs.length > 0 ? roundFinancial(grossRevenue / filteredRepairs.length, 2) : 0;
+
+    // Real Previous-Period Historical Comparison (never fabricated)
+    let comparison: any = {
+      available: false,
+      previousLabel: previousLabel || null,
+      previousRange: previousStartDate && previousEndDate ? { startDate: previousStartDate, endDate: previousEndDate } : null,
+      revenuePctChange: null,
+      directCostPctChange: null,
+      grossProfitPctChange: null,
+      netProfitPctChange: null,
+      previousRevenue: 0,
+      previousDirectCosts: 0,
+      previousGrossProfit: 0,
+      previousNetProfit: 0,
+      previousRepairsCount: 0,
+    };
+
+    if (previousStartDate && previousEndDate) {
+      const prevRepairs = allRepairs.filter((r) => {
+        const createdNepalDate = toNepalDate(r.createdAt);
+        if (!createdNepalDate || createdNepalDate < previousStartDate || createdNepalDate > previousEndDate) {
+          return false;
+        }
+        if (brandFilter && brandFilter !== 'ALL' && !matchesBrandFilter(r.deviceBrand, brandFilter)) {
+          return false;
+        }
+        if (statusFilter && statusFilter !== 'ALL' && r.status !== statusFilter) {
+          return false;
+        }
+        if (paymentStatusFilter && paymentStatusFilter !== 'ALL' && r.paymentStatus !== paymentStatusFilter) {
+          return false;
+        }
+        return true;
+      });
+
+      let prevRev = 0;
+      let prevParts = 0;
+      prevRepairs.forEach((r) => {
+        const paid = Math.max(0, Number(r.totalPaid || 0));
+        const est = Math.max(0, Number(r.estimatedCost || 0));
+        prevRev += paid;
+        prevParts += extractPartsCost(r.partsUsed, est, inventoryMap).partsCost;
+      });
+
+      const prevDamageRes = await queryDamageRecords({
+        includeArchived: false,
+        startDate: previousStartDate,
+        endDate: previousEndDate,
+        limit: 1000,
+      });
+      const prevDamages: any[] = Array.isArray(prevDamageRes) ? prevDamageRes : (prevDamageRes?.records || []);
+      const prevDmgCost = prevDamages.reduce((s: number, d: any) => s + Number(d.estimatedCost || 0), 0);
+
+      let prevOverhead = 0;
+      if (tfUpper === 'THIS_MONTH' || tfUpper === 'LAST_MONTH' || tfUpper === 'SELECTED_MONTH') {
+        const { summary: prevOhSummary } = await financialStorage.listFixedOverhead({
+          accountingPeriod: previousStartDate.slice(0, 7),
+          status: 'ACTIVE',
+        });
+        prevOverhead = roundFinancial(prevOhSummary.actualMonthlyOverhead, 2);
+      }
+
+      const prevDirect = roundFinancial(prevParts + prevDmgCost, 2);
+      const prevGross = roundFinancial(prevRev - prevDirect, 2);
+      const prevNet = roundFinancial(prevGross - prevOverhead, 2);
+      const hasPriorActivity = prevRepairs.length > 0 || prevRev > 0 || prevOverhead > 0;
+
+      const calcDelta = (curr: number, prev: number) =>
+        Math.abs(prev) > 0.001 ? roundFinancial(((curr - prev) / Math.abs(prev)) * 100, 1) : null;
+
+      comparison = {
+        available: hasPriorActivity,
+        previousLabel,
+        previousRange: { startDate: previousStartDate, endDate: previousEndDate },
+        revenuePctChange: hasPriorActivity ? calcDelta(grossRevenue, prevRev) : null,
+        directCostPctChange: hasPriorActivity ? calcDelta(totalDirectCostsAll, prevDirect) : null,
+        grossProfitPctChange: hasPriorActivity ? calcDelta(grossProfit, prevGross) : null,
+        netProfitPctChange: hasPriorActivity ? calcDelta(netProfit, prevNet) : null,
+        previousRevenue: roundFinancial(prevRev, 2),
+        previousDirectCosts: prevDirect,
+        previousGrossProfit: prevGross,
+        previousNetProfit: prevNet,
+        previousRepairsCount: prevRepairs.length,
+      };
+    }
+
+    // Phase 1 Portfolio Summary (Unit Economics + Overhead Allocation KPIs for targetPeriodMonth)
+    const allocationWorkspace = await financialStorage.getAllocationWorkspace({
+      reportingMonth: targetPeriodMonth,
+    });
+    const portfolioSummary = summarizePortfolioKPIs(allocationWorkspace.calculation);
 
     // Convert Breakdown Maps to sorted Arrays
     const categoryBreakdown = Array.from(categoryStatsMap.values())
       .sort((a, b) => b.revenue - a.revenue)
       .map((c) => ({
         ...c,
+        revenue: roundFinancial(c.revenue, 2),
+        cost: roundFinancial(c.cost, 2),
+        profit: roundFinancial(c.profit, 2),
         percentage: grossRevenue > 0 ? Math.round((c.revenue / grossRevenue) * 100) : 0,
-        margin: c.revenue > 0 ? Math.round(((c.profit / c.revenue) * 100) * 10) / 10 : 0,
+        margin: c.revenue > 0 ? roundFinancial((c.profit / c.revenue) * 100, 1) : 0,
       }));
 
     const brandBreakdown = Array.from(brandStatsMap.values())
       .sort((a, b) => b.revenue - a.revenue)
       .map((b) => ({
         ...b,
+        revenue: roundFinancial(b.revenue, 2),
+        cost: roundFinancial(b.cost, 2),
+        profit: roundFinancial(b.profit, 2),
         percentage: grossRevenue > 0 ? Math.round((b.revenue / grossRevenue) * 100) : 0,
       }));
 
     const technicianPerformance = Array.from(technicianStatsMap.values())
-      .sort((a, b) => b.revenue - a.revenue);
+      .sort((a, b) => b.revenue - a.revenue)
+      .map((t) => ({
+        ...t,
+        revenue: roundFinancial(t.revenue, 2),
+        cost: roundFinancial(t.cost, 2),
+        profit: roundFinancial(t.profit, 2),
+      }));
 
     // Strategic Insights
     const mostProfitableCategory = categoryBreakdown.length > 0 ? categoryBreakdown[0] : null;
@@ -564,6 +838,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
     return res.json({
       success: true,
       timeframe,
+      reportingMonth: targetPeriodMonth,
       dateRange: { startDate, endDate },
       role: userRole,
       summary: {
@@ -574,18 +849,35 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
         totalSettlementCollected,
         totalPartsCost,
         totalDamageLoss,
+        totalDirectCosts: totalDirectCostsAll,
+        operatingExpenses,
         grossProfit,
+        grossMarginPct,
         netProfit,
         profitMargin,
+        netMarginPct,
         averageTicket,
+        isMonthlyOrLongerScope,
         totalRepairsCount: filteredRepairs.length,
         completedRepairsCount,
         paidRepairsCount,
         partialRepairsCount,
         unpaidRepairsCount,
-        courierInTotal,
-        courierOutTotal,
+        courierInTotal: roundFinancial(courierInTotal, 2),
+        courierOutTotal: roundFinancial(courierOutTotal, 2),
+        fixedOverheadReference: {
+          accountingPeriod: targetPeriodMonth,
+          actualMonthlyOverhead: roundFinancial(periodOverheadSummary.actualMonthlyOverhead, 2),
+          budgetedMonthlyOverhead: roundFinancial(periodOverheadSummary.budgetedMonthlyOverhead, 2),
+          totalMonthlyOverhead: roundFinancial(periodOverheadSummary.totalMonthlyOverhead, 2),
+        },
+        portfolioSummary: {
+          ...portfolioSummary,
+          allocationMethod: allocationWorkspace.calculation.method,
+          isReconciled: allocationWorkspace.calculation.isReconciled,
+        },
       },
+      comparison,
       trend,
       categoryBreakdown,
       brandBreakdown,
@@ -595,6 +887,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
         lowestProfitCategory,
         topPerformingTechnician,
         damageLossImpact: totalDamageLoss,
+        operatingExpensesImpact: operatingExpenses,
         partsCostRatio: grossRevenue > 0 ? Math.round((totalPartsCost / grossRevenue) * 100) : 0,
       },
     });
@@ -625,6 +918,7 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
     const timeframe = (req.query.timeframe as string) || 'ALL';
     const customStart = req.query.startDate as string;
     const customEnd = req.query.endDate as string;
+    const reportingMonthParam = req.query.reportingMonth as string | undefined;
     const statusFilter = req.query.status as string;
     const paymentStatusFilter = req.query.paymentStatus as string;
     const brandFilter = req.query.brand as string;
@@ -632,7 +926,7 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
     const sortBy = (req.query.sortBy as string) || 'createdAt';
     const sortOrder = (req.query.sortOrder as string) === 'asc' ? 'asc' : 'desc';
 
-    const { startDate, endDate } = getNepalDateRange(timeframe, customStart, customEnd);
+    const { startDate, endDate } = getNepalDateRange(timeframe, customStart, customEnd, reportingMonthParam);
 
     // Query repairs from Supabase
     let query = supabaseAdmin
@@ -688,6 +982,13 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
     const staffMap = new Map<string, any>();
     (usersData || []).forEach((u) => staffMap.set(u.id, u));
 
+    // Fetch Inventory Items for parts purchasePrice fallback
+    const { data: inventoryItems } = await supabaseAdmin
+      .from('InventoryItem')
+      .select('id, purchasePrice');
+    const inventoryMap = new Map<string, any>();
+    (inventoryItems || []).forEach((item) => inventoryMap.set(item.id, item));
+
     // Fetch Damage Records for repair-level damage deduction
     await initializeDamageStorage();
     const damageResult = await queryDamageRecords({ includeArchived: false, limit: 2000 });
@@ -704,12 +1005,12 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
       const paid = Math.max(0, Number(r.totalPaid || 0));
       const est = Math.max(0, Number(r.estimatedCost || 0));
       const adv = Math.max(0, Number(r.advancePaid || 0));
-      const balanceDue = Math.max(0, est - paid);
-      const { partsCost, partsSummary } = extractPartsCost(r.partsUsed, est);
-      const damageCost = damageByRepair.get(r.id) || damageByRepair.get(r.repairNumber) || 0;
-      const totalDirectCost = partsCost + damageCost;
-      const grossProfit = Math.round((paid - totalDirectCost) * 100) / 100;
-      const profitMargin = paid > 0 ? Math.round(((grossProfit / paid) * 100) * 10) / 10 : 0;
+      const balanceDue = roundFinancial(Math.max(0, est - paid), 2);
+      const { partsCost, partsSummary } = extractPartsCost(r.partsUsed, est, inventoryMap);
+      const damageCost = roundFinancial(damageByRepair.get(r.id) || damageByRepair.get(r.repairNumber) || 0, 2);
+      const totalDirectCost = roundFinancial(partsCost + damageCost, 2);
+      const grossProfit = roundFinancial(paid - totalDirectCost, 2);
+      const profitMargin = paid > 0 ? roundFinancial((grossProfit / paid) * 100, 1) : 0;
       const technician = r.technicianId ? staffMap.get(r.technicianId)?.name || 'Former Staff' : 'Unassigned';
 
       return {
@@ -845,10 +1146,11 @@ router.post('/payments', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAG
       return res.status(400).json({ error: 'Repair ID is required.' });
     }
 
-    const payAmount = parseFloat(amount);
-    if (isNaN(payAmount) || payAmount <= 0) {
-      return res.status(400).json({ error: 'Payment amount must be a positive number.' });
+    const rawPayAmount = Number(amount);
+    if (!Number.isFinite(rawPayAmount) || rawPayAmount <= 0) {
+      return res.status(400).json({ error: 'Payment amount must be a finite positive number.' });
     }
+    const payAmount = roundFinancial(rawPayAmount, 2);
 
     // 1. Fetch current repair
     const { data: repair, error: fetchErr } = await supabaseAdmin
@@ -863,10 +1165,11 @@ router.post('/payments', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAG
 
     const currentTotalPaid = Number(repair.totalPaid || 0);
     const currentEstCost = Number(repair.estimatedCost || 0);
-    const newTotalPaid = Math.round((currentTotalPaid + payAmount) * 100) / 100;
-    const newPaymentStatus = newTotalPaid >= currentEstCost && currentEstCost > 0 ? 'PAID' : (newTotalPaid > 0 ? 'PARTIAL' : 'UNPAID');
+    const newTotalPaid = roundFinancial(currentTotalPaid + payAmount, 2);
+    const newPaymentStatus =
+      newTotalPaid >= currentEstCost && currentEstCost > 0 ? 'PAID' : newTotalPaid > 0 ? 'PARTIAL' : 'UNPAID';
 
-    // 2. Insert into Payment table
+    // 2. Insert into Payment table (atomic step 1: abort if payment ledger insert fails)
     const paymentId = uuidv4();
     const { error: payInsertErr } = await supabaseAdmin
       .from('Payment')
@@ -880,10 +1183,11 @@ router.post('/payments', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAG
       });
 
     if (payInsertErr) {
-      console.warn('[PAYMENT INSERT WARN]', payInsertErr);
+      console.error('[PAYMENT INSERT ERROR]', payInsertErr);
+      return res.status(500).json({ error: 'Failed to persist payment ledger entry: ' + payInsertErr.message });
     }
 
-    // 3. Update Repair table
+    // 3. Update Repair table (rollback Payment row if Repair update fails)
     const updatePayload: any = {
       totalPaid: newTotalPaid,
       paymentStatus: newPaymentStatus,
@@ -900,6 +1204,7 @@ router.post('/payments', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAG
       .eq('id', repairId);
 
     if (repairUpdateErr) {
+      await supabaseAdmin.from('Payment').delete().eq('id', paymentId);
       return res.status(500).json({ error: 'Failed to update repair payment status: ' + repairUpdateErr.message });
     }
 
@@ -928,7 +1233,7 @@ router.post('/payments', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAG
 
     return res.json({
       success: true,
-      message: `Payment of Rs. ${payAmount.toLocaleString()} recorded successfully for ${repair.repairNumber}.`,
+      message: `Payment of ${formatNPR(payAmount)} recorded successfully for ${repair.repairNumber}.`,
       payment: {
         id: paymentId,
         repairId,
@@ -977,12 +1282,19 @@ router.get('/transactions', authenticate, async (req: AuthRequest, res: Response
     const repairMap = new Map<string, any>();
     (repairs || []).forEach(r => repairMap.set(r.id, r));
 
-    // Construct unified ledger
+    // Construct unified ledger & track Payment totals per repairId so intake advances are never dropped
     const ledger: any[] = [];
+    const recordedPaymentTotalsByRepair = new Map<string, number>();
 
-    // Payments
     (payments || []).forEach(p => {
       const rep = repairMap.get(p.repairId);
+      const amt = roundFinancial(Number(p.amount || 0), 2);
+      if (p.repairId) {
+        recordedPaymentTotalsByRepair.set(
+          p.repairId,
+          (recordedPaymentTotalsByRepair.get(p.repairId) || 0) + amt
+        );
+      }
       ledger.push({
         id: p.id,
         date: p.createdAt,
@@ -992,26 +1304,29 @@ router.get('/transactions', authenticate, async (req: AuthRequest, res: Response
         customerName: rep ? rep.customerName : 'Walk-in Customer',
         customerPhone: rep ? rep.customerPhone : '',
         description: `Customer payment for ${rep ? formatDeviceName(rep.deviceBrand, rep.deviceModel).fullName : 'Repair Service'}`,
-        amount: Number(p.amount || 0),
+        amount: amt,
         method: p.method || 'CASH',
         reference: p.reference || 'N/A',
         status: 'COMPLETED',
       });
     });
 
-    // If explicit Payment rows are few, add repair advance / intake transactions to complete ledger
+    // Reconcile intake advance / direct counter collections not represented in Payment rows
     (repairs || []).forEach(r => {
-      if (Number(r.totalPaid || 0) > 0 && !ledger.some(l => l.repairNumber === r.repairNumber)) {
+      const totalPaid = roundFinancial(Number(r.totalPaid || 0), 2);
+      const recordedPaymentsSum = roundFinancial(recordedPaymentTotalsByRepair.get(r.id) || 0, 2);
+      const unloggedCollection = roundFinancial(totalPaid - recordedPaymentsSum, 2);
+      if (unloggedCollection > 0.01) {
         ledger.push({
           id: `tx-${r.id}`,
           date: r.createdAt,
           nepalDate: toNepalDate(r.createdAt),
-          type: 'INTAKE_COLLECTION',
+          type: recordedPaymentsSum > 0 ? 'INTAKE_ADVANCE' : 'INTAKE_COLLECTION',
           repairNumber: r.repairNumber,
           customerName: r.customerName,
           customerPhone: r.customerPhone,
-          description: `Repair collection for ${formatDeviceName(r.deviceBrand, r.deviceModel).fullName}`,
-          amount: Number(r.totalPaid || 0),
+          description: `${recordedPaymentsSum > 0 ? 'Intake advance' : 'Repair collection'} for ${formatDeviceName(r.deviceBrand, r.deviceModel).fullName}`,
+          amount: unloggedCollection,
           method: 'CASH / DIRECT',
           reference: r.repairNumber,
           status: 'COMPLETED',
@@ -1057,6 +1372,457 @@ router.get('/transactions', authenticate, async (req: AuthRequest, res: Response
   } catch (err: any) {
     console.error('[TRANSACTIONS ERROR]', err);
     return res.status(500).json({ error: 'Failed to retrieve transaction journal.' });
+  }
+});
+
+// ============================================================================
+// PHASE 1 FINANCIAL FOUNDATION ENDPOINTS
+// Strictly protected by REVENUE_ANALYTICS_ROLES (SUPER_ADMIN, ADMIN, MANAGER, ACCOUNTANT)
+// ============================================================================
+
+function getActor(req: AuthRequest) {
+  return {
+    id: req.user?.id || null,
+    name: req.user?.name || req.user?.email || 'Staff',
+    role: req.user?.role || null,
+  };
+}
+
+// 5. GET /api/revenue/catalog-sources — Existing RepairPrice, Product & InventoryItem catalog bridge
+router.get('/catalog-sources', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (_req: AuthRequest, res: Response) => {
+  try {
+    const [repairPricesRes, productsRes, inventoryRes] = await Promise.all([
+      supabaseAdmin
+        .from('RepairPrice')
+        .select('id, brand, model, category, serviceName, problem, price, status')
+        .eq('status', 'ACTIVE')
+        .limit(400),
+      supabaseAdmin
+        .from('Product')
+        .select('id, name, category, price, discountPrice, stockQuantity')
+        .limit(300),
+      supabaseAdmin
+        .from('InventoryItem')
+        .select('id, name, brand, model, sku, category, purchasePrice, sellingPrice, status')
+        .eq('status', 'ACTIVE')
+        .limit(400),
+    ]);
+
+    return res.json({
+      success: true,
+      repairServices: Array.isArray(repairPricesRes.data) ? repairPricesRes.data : [],
+      products: Array.isArray(productsRes.data) ? productsRes.data : [],
+      inventoryItems: Array.isArray(inventoryRes.data) ? inventoryRes.data : [],
+    });
+  } catch (err: any) {
+    console.error('[CATALOG SOURCES ERROR]', err);
+    return res.status(500).json({ error: 'Failed to load existing catalog items.' });
+  }
+});
+
+// 6. UNIT ECONOMICS ROUTES
+router.get('/unit-economics', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const reportingMonth = (req.query.reportingMonth as string) || getCurrentNepalMonth();
+    const category = (req.query.category as string) || 'ALL';
+    const volumeClassification = ((req.query.volumeClassification as string) || 'ALL') as 'ALL' | VolumeClassification;
+    const includeInactive = req.query.includeInactive === 'true';
+
+    const items = await financialStorage.listUnitEconomics({
+      reportingMonth,
+      category,
+      volumeClassification,
+      includeInactive,
+    });
+
+    return res.json({ success: true, reportingMonth, items });
+  } catch (err: any) {
+    return res.status(400).json({ error: err.message || 'Failed to fetch unit economics records.' });
+  }
+});
+
+router.post('/unit-economics', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const created = await financialStorage.createUnitEconomics(req.body, getActor(req));
+    return res.status(201).json({ success: true, item: created });
+  } catch (err: any) {
+    return res.status(400).json({ error: err.message || 'Failed to create unit economics record.' });
+  }
+});
+
+router.put('/unit-economics/:id', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const updated = await financialStorage.updateUnitEconomics(req.params.id, req.body, getActor(req));
+    return res.json({ success: true, item: updated });
+  } catch (err: any) {
+    const status = String(err.message || '').includes('not found') ? 404 : 400;
+    return res.status(status).json({ error: err.message || 'Failed to update unit economics record.' });
+  }
+});
+
+router.delete('/unit-economics/:id', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const archived = await financialStorage.archiveUnitEconomics(req.params.id, getActor(req));
+    return res.json({ success: true, item: archived });
+  } catch (err: any) {
+    const status = String(err.message || '').includes('not found') ? 404 : 400;
+    return res.status(status).json({ error: err.message || 'Failed to archive unit economics record.' });
+  }
+});
+
+// 7. MONTHLY FIXED OVERHEAD ROUTES
+router.get('/overhead', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const accountingPeriod = (req.query.accountingPeriod as string) || getCurrentNepalMonth();
+    const category = (req.query.category as string) || 'ALL';
+    const status = ((req.query.status as string) || 'ALL') as 'ALL' | OverheadStatus;
+    const expenseType = ((req.query.expenseType as string) || 'ALL') as 'ALL' | ExpenseType;
+
+    const result = await financialStorage.listFixedOverhead({
+      accountingPeriod,
+      category,
+      status,
+      expenseType,
+    });
+
+    return res.json({ success: true, accountingPeriod, ...result });
+  } catch (err: any) {
+    return res.status(400).json({ error: err.message || 'Failed to fetch monthly fixed overhead.' });
+  }
+});
+
+router.post('/overhead', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const created = await financialStorage.createFixedOverhead(req.body, getActor(req));
+    return res.status(201).json({ success: true, item: created });
+  } catch (err: any) {
+    const status = String(err.message || '').includes('Duplicate') ? 409 : 400;
+    return res.status(status).json({ error: err.message || 'Failed to create overhead expense.' });
+  }
+});
+
+router.put('/overhead/:id', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const updated = await financialStorage.updateFixedOverhead(req.params.id, req.body, getActor(req));
+    return res.json({ success: true, item: updated });
+  } catch (err: any) {
+    const msg = String(err.message || '');
+    const status = msg.includes('not found') ? 404 : msg.includes('Duplicate') ? 409 : 400;
+    return res.status(status).json({ error: msg || 'Failed to update overhead expense.' });
+  }
+});
+
+router.patch('/overhead/:id/status', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const nextStatus = req.body?.status as OverheadStatus;
+    if (!['ACTIVE', 'INACTIVE', 'ARCHIVED'].includes(nextStatus)) {
+      return res.status(400).json({ error: 'Invalid overhead status. Expected ACTIVE, INACTIVE, or ARCHIVED.' });
+    }
+    const updated = await financialStorage.updateFixedOverhead(req.params.id, { status: nextStatus }, getActor(req));
+    return res.json({ success: true, item: updated });
+  } catch (err: any) {
+    const msg = String(err.message || '');
+    const status = msg.includes('not found') ? 404 : msg.includes('Duplicate') ? 409 : 400;
+    return res.status(status).json({ error: msg || 'Failed to update overhead status.' });
+  }
+});
+
+// 8. MULTI-PRODUCT OVERHEAD ALLOCATION ENGINE ROUTES
+router.get('/allocation', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const reportingMonth = (req.query.reportingMonth as string) || getCurrentNepalMonth();
+    const expenseTypeScope = req.query.expenseTypeScope as 'ALL' | ExpenseType | undefined;
+    const volumeScope = req.query.volumeScope as 'ALL' | VolumeClassification | undefined;
+
+    const workspace = await financialStorage.getAllocationWorkspace({
+      reportingMonth,
+      expenseTypeScope,
+      volumeScope,
+    });
+
+    return res.json({ success: true, ...workspace });
+  } catch (err: any) {
+    return res.status(400).json({ error: err.message || 'Failed to load overhead allocation workspace.' });
+  }
+});
+
+router.put('/allocation', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const {
+      reportingMonth,
+      method,
+      targetUnitEconomicsId,
+      customPercentages,
+      expenseTypeScope,
+      volumeScope,
+      notes,
+    } = req.body || {};
+
+    if (!['SINGLE_PRODUCT', 'CUSTOM_PERCENTAGE', 'REVENUE_WEIGHTED', 'VOLUME_WEIGHTED'].includes(method)) {
+      return res.status(400).json({ error: 'Invalid overhead allocation method.' });
+    }
+
+    const result = await financialStorage.saveAllocationConfig(
+      {
+        reportingMonth: reportingMonth || getCurrentNepalMonth(),
+        method: method as AllocationMethod,
+        targetUnitEconomicsId,
+        customPercentages,
+        expenseTypeScope,
+        volumeScope,
+        notes,
+      },
+      getActor(req)
+    );
+
+    return res.json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(400).json({ error: err.message || 'Failed to save overhead allocation.' });
+  }
+});
+
+// 9. HISTORICAL SNAPSHOTS & FINANCIAL AUDIT LOG ROUTES
+router.get('/snapshots', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const reportingMonth = (req.query.reportingMonth as string) || 'ALL';
+    const snapshots = await financialStorage.listSnapshots(reportingMonth);
+    return res.json({ success: true, snapshots });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || 'Failed to list historical snapshots.' });
+  }
+});
+
+router.post('/snapshots', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const { reportingMonth, label, expenseTypeScope, volumeScope } = req.body || {};
+    const snapshot = await financialStorage.createFinancialSnapshot(
+      {
+        reportingMonth: reportingMonth || getCurrentNepalMonth(),
+        label,
+        expenseTypeScope,
+        volumeScope,
+      },
+      getActor(req)
+    );
+    return res.status(201).json({ success: true, snapshot });
+  } catch (err: any) {
+    return res.status(400).json({ error: err.message || 'Failed to create financial snapshot.' });
+  }
+});
+
+router.get('/audit-logs', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const limit = parseInt(String(req.query.limit || '100'), 10) || 100;
+    const events = await financialStorage.listFinancialAuditEvents(limit);
+    return res.json({ success: true, events });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || 'Failed to load financial audit trail.' });
+  }
+});
+
+// 10. PHASE 2 STRUCTURED FINANCIAL REPORTS ENDPOINT
+router.get('/reports', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const reportingMonthRaw = String(req.query.reportingMonth || getCurrentNepalMonth()).trim();
+    const reportingMonth = isValidReportingMonth(reportingMonthRaw) ? reportingMonthRaw : getCurrentNepalMonth();
+
+    const [yrStr, moStr] = reportingMonth.split('-');
+    const yr = parseInt(yrStr, 10);
+    const mo = parseInt(moStr, 10);
+    const prevMo = mo === 1 ? 12 : mo - 1;
+    const prevYr = mo === 1 ? yr - 1 : yr;
+    const previousMonth = `${prevYr}-${String(prevMo).padStart(2, '0')}`;
+
+    const [currentWorkspace, previousWorkspace, allOverheadData, allUnitEconomics] = await Promise.all([
+      financialStorage.getAllocationWorkspace({ reportingMonth }),
+      financialStorage.getAllocationWorkspace({ reportingMonth: previousMonth }),
+      financialStorage.listFixedOverhead({ status: 'ALL' }),
+      financialStorage.listUnitEconomics({ reportingMonth: 'ALL', includeInactive: false }),
+    ]);
+
+    // Repair ledger actuals for reportingMonth (Asia/Kathmandu dates)
+    const { startDate, endDate } = getNepalDateRange('SELECTED_MONTH', undefined, undefined, reportingMonth);
+    const { data: repairsInDb } = await supabaseAdmin
+      .from('Repair')
+      .select('id, totalPaid, estimatedCost, partsUsed, problemDescription, deviceBrand, createdAt, status');
+    const { data: inventoryItems } = await supabaseAdmin
+      .from('InventoryItem')
+      .select('id, purchasePrice');
+    const inventoryMap = new Map<string, any>();
+    (inventoryItems || []).forEach((it: any) => inventoryMap.set(it.id, it));
+
+    const monthRepairs = (repairsInDb || []).filter((r: any) => {
+      const d = toNepalDate(r.createdAt);
+      return d && d >= startDate && d <= endDate;
+    });
+    const repairActualRevenue = roundFinancial(
+      monthRepairs.reduce((s: number, r: any) => s + Math.max(0, Number(r.totalPaid || 0)), 0),
+      2
+    );
+    const repairPartsCost = roundFinancial(
+      monthRepairs.reduce(
+        (s: number, r: any) => s + extractPartsCost(r.partsUsed, Number(r.estimatedCost || 0), inventoryMap).partsCost,
+        0
+      ),
+      2
+    );
+
+    const calc = currentWorkspace.calculation;
+    const prevCalc = previousWorkspace.calculation;
+
+    // 1. Revenue Report (Strict separation of Actual vs Projected)
+    const actualLines = calc.lines.filter((l) => l.volumeClassification === 'ACTUAL');
+    const projectedLines = calc.lines.filter((l) => l.volumeClassification === 'PROJECTED');
+    const actualPortfolioRevenue = roundFinancial(actualLines.reduce((s, l) => s + l.monthlyRevenue, 0), 2);
+    const projectedPortfolioRevenue = roundFinancial(projectedLines.reduce((s, l) => s + l.monthlyRevenue, 0), 2);
+
+    const periodTrendMap = new Map<string, { reportingMonth: string; actualRevenue: number; projectedRevenue: number; totalRevenue: number; directCosts: number; totalUnits: number }>();
+    for (const line of allUnitEconomics) {
+      const m = line.reportingMonth;
+      const entry = periodTrendMap.get(m) || {
+        reportingMonth: m,
+        actualRevenue: 0,
+        projectedRevenue: 0,
+        totalRevenue: 0,
+        directCosts: 0,
+        totalUnits: 0,
+      };
+      const rev = line.sellingPricePerUnit * line.monthlyVolume;
+      const dc = line.directCostPerUnit * line.monthlyVolume;
+      if (line.volumeClassification === 'PROJECTED') {
+        entry.projectedRevenue += rev;
+      } else {
+        entry.actualRevenue += rev;
+      }
+      entry.totalRevenue += rev;
+      entry.directCosts += dc;
+      entry.totalUnits += line.monthlyVolume;
+      periodTrendMap.set(m, entry);
+    }
+
+    // 2. Direct Cost Report
+    const directCostLines = currentWorkspace.unitEconomicsLines.map((raw) => {
+      const calculatedLine = calc.lines.find((l) => l.id === raw.id);
+      const prevLine = prevCalc.lines.find((l) => l.name === raw.name || (raw.sku && l.sku === raw.sku));
+      return {
+        id: raw.id,
+        name: raw.name,
+        sku: raw.sku || null,
+        category: raw.category,
+        volumeClassification: raw.volumeClassification,
+        directCostMode: raw.directCostMode,
+        directCostPerUnit: raw.directCostPerUnit,
+        monthlyVolume: raw.monthlyVolume,
+        totalDirectCost: calculatedLine ? calculatedLine.monthlyDirectCosts : raw.directCostPerUnit * raw.monthlyVolume,
+        components: {
+          sparePartCost: raw.sparePartCost,
+          inboundTransportCost: raw.inboundTransportCost,
+          customsImportCost: raw.customsImportCost,
+          packagingCost: raw.packagingCost,
+          adhesiveOcaCost: raw.adhesiveOcaCost,
+          consumablesCost: raw.consumablesCost,
+          otherDirectCost: raw.otherDirectCost,
+          extraCostComponents: raw.extraCostComponents || [],
+        },
+        previousPeriodDirectCostPerUnit: prevLine ? prevLine.directCostPerUnit : null,
+        previousPeriodTotalDirectCost: prevLine ? prevLine.monthlyDirectCosts : null,
+      };
+    });
+
+    // 3. Fixed Overhead Report (Category breakdown, Monthly vs Annual treatment, Multi-month history)
+    const overheadHistoryMap = new Map<string, { accountingPeriod: string; actualMonthly: number; budgetedMonthly: number; totalMonthly: number; activeItems: number }>();
+    for (const exp of allOverheadData.expenses) {
+      if (exp.status !== 'ACTIVE') continue;
+      const bucket = overheadHistoryMap.get(exp.accountingPeriod) || {
+        accountingPeriod: exp.accountingPeriod,
+        actualMonthly: 0,
+        budgetedMonthly: 0,
+        totalMonthly: 0,
+        activeItems: 0,
+      };
+      if (exp.expenseType === 'ACTUAL') {
+        bucket.actualMonthly += exp.monthlyEquivalent;
+      } else {
+        bucket.budgetedMonthly += exp.monthlyEquivalent;
+      }
+      bucket.totalMonthly += exp.monthlyEquivalent;
+      bucket.activeItems += 1;
+      overheadHistoryMap.set(exp.accountingPeriod, bucket);
+    }
+
+    const monthlyOverheadItems = currentWorkspace.overheadSummary.items.map((item) => ({
+      ...item,
+      conversionFormula: item.frequency === 'ANNUAL' ? 'Annual Amount / 12' : 'Direct Monthly',
+    }));
+
+    // 4. Allocation Report
+    const allocationReport = {
+      method: calc.method,
+      totalOverhead: calc.totalOverhead,
+      allocatedOverhead: calc.allocatedOverhead,
+      unallocatedOverhead: calc.unallocatedOverhead,
+      reconciledTotal: calc.reconciledTotal,
+      isReconciled: calc.isReconciled,
+      totalPercentageAssigned: calc.totalPercentageAssigned,
+      expenseTypeScope: currentWorkspace.expenseTypeScope,
+      volumeScope: currentWorkspace.volumeScope,
+      lines: calc.lines.map((l) => ({
+        id: l.id,
+        name: l.name,
+        sku: l.sku,
+        volumeClassification: l.volumeClassification,
+        allocationPercentage: l.allocationPercentage,
+        allocatedOverhead: l.allocatedOverhead,
+        allocatedOverheadPerUnit: l.allocatedOverheadPerUnit,
+      })),
+    };
+
+    // 5. Profitability Report
+    const profitabilityReport = {
+      companySummary: calc.companySummary,
+      previousCompanySummary: prevCalc.lines.length > 0 || prevCalc.totalOverhead > 0 ? prevCalc.companySummary : null,
+      lines: calc.lines,
+    };
+
+    return res.json({
+      success: true,
+      reportingMonth,
+      previousMonth,
+      revenueReport: {
+        repairActualRevenue,
+        repairTicketsCount: monthRepairs.length,
+        actualPortfolioRevenue,
+        projectedPortfolioRevenue,
+        totalPortfolioRevenue: roundFinancial(calc.companySummary.totalRevenue, 2),
+        byProduct: calc.lines.map((l) => ({
+          id: l.id,
+          name: l.name,
+          sku: l.sku,
+          category: l.category,
+          volumeClassification: l.volumeClassification,
+          units: l.monthlyVolume,
+          sellingPricePerUnit: l.sellingPricePerUnit,
+          revenue: l.monthlyRevenue,
+        })),
+        byPeriod: Array.from(periodTrendMap.values()).sort((a, b) => a.reportingMonth.localeCompare(b.reportingMonth)),
+      },
+      directCostReport: {
+        repairPartsCost,
+        totalPortfolioDirectCosts: roundFinancial(calc.companySummary.totalDirectCosts, 2),
+        previousPeriodDirectCosts: prevCalc.lines.length > 0 ? roundFinancial(prevCalc.companySummary.totalDirectCosts, 2) : null,
+        lines: directCostLines,
+      },
+      fixedOverheadReport: {
+        summary: currentWorkspace.overheadSummary,
+        items: monthlyOverheadItems,
+        history: Array.from(overheadHistoryMap.values()).sort((a, b) => b.accountingPeriod.localeCompare(a.accountingPeriod)),
+      },
+      allocationReport,
+      profitabilityReport,
+    });
+  } catch (err: any) {
+    console.error('[REVENUE REPORTS ERROR]', err);
+    return res.status(500).json({ error: err.message || 'Failed to generate structured financial reports.' });
   }
 });
 

@@ -1,8 +1,8 @@
 // api/_server/app.ts
 import express from "express";
 import cookieParser from "cookie-parser";
-import path12 from "path";
-import fs12 from "fs";
+import path13 from "path";
+import fs13 from "fs";
 
 // api/_server/routes/auth.ts
 import { Router } from "express";
@@ -20053,10 +20053,1236 @@ var dashboard_default = router15;
 
 // api/_server/routes/revenue.ts
 import { Router as Router16 } from "express";
+import { v4 as uuidv419 } from "uuid";
+
+// api/_server/services/financialStorage.ts
+import fs6 from "fs";
+import path6 from "path";
 import { v4 as uuidv418 } from "uuid";
+
+// src/lib/format.ts
+function roundFinancial(value, decimals = 2) {
+  if (!Number.isFinite(value)) return 0;
+  const factor = Math.pow(10, decimals);
+  const sign = value < 0 ? -1 : 1;
+  const absRounded = Math.round((Math.abs(value) + 1e-12) * factor) / factor;
+  const result = sign * absRounded;
+  return Object.is(result, -0) ? 0 : result;
+}
+var formatNPR = (amount, options = {}) => {
+  const decimals = typeof options.decimals === "number" && options.decimals >= 0 ? options.decimals : 2;
+  const parsed = typeof amount === "string" ? parseFloat(amount) : Number(amount);
+  if (amount === null || amount === void 0 || amount === "" || !Number.isFinite(parsed)) {
+    const zeroFormatted = 0 .toLocaleString("en-US", {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    });
+    return `NPR ${zeroFormatted}`;
+  }
+  const rounded = roundFinancial(parsed, decimals);
+  const isNegative = rounded < 0;
+  const absFormatted = Math.abs(rounded).toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  });
+  return isNegative ? `-NPR ${absFormatted}` : `NPR ${absFormatted}`;
+};
+
+// src/lib/financialEngine.ts
+var EPSILON = 1e-9;
+function assertFiniteNonNegative(value, fieldName) {
+  const num = typeof value === "string" && value.trim() !== "" ? Number(value) : Number(value);
+  if (!Number.isFinite(num)) {
+    throw new Error(`${fieldName} must be a finite number.`);
+  }
+  if (num < 0) {
+    throw new Error(`${fieldName} cannot be negative.`);
+  }
+  return num;
+}
+function assertFiniteNonNegativeInt(value, fieldName) {
+  const num = assertFiniteNonNegative(value, fieldName);
+  if (!Number.isInteger(num)) {
+    throw new Error(`${fieldName} must be a whole integer.`);
+  }
+  return num;
+}
+function isValidReportingMonth(month) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test((month || "").trim());
+}
+function calculateDirectCostPerUnit(input) {
+  const mode = input.directCostMode === "ITEMIZED" ? "ITEMIZED" : "CONSOLIDATED";
+  if (mode === "CONSOLIDATED") {
+    return assertFiniteNonNegative(input.directCostPerUnit ?? 0, "Direct cost per unit");
+  }
+  const baseComponents = [
+    assertFiniteNonNegative(input.sparePartCost ?? 0, "Spare part cost"),
+    assertFiniteNonNegative(input.inboundTransportCost ?? 0, "Inbound transport cost"),
+    assertFiniteNonNegative(input.customsImportCost ?? 0, "Customs/import cost"),
+    assertFiniteNonNegative(input.packagingCost ?? 0, "Packaging cost"),
+    assertFiniteNonNegative(input.adhesiveOcaCost ?? 0, "Adhesive and OCA cost"),
+    assertFiniteNonNegative(input.consumablesCost ?? 0, "Consumables cost"),
+    assertFiniteNonNegative(input.otherDirectCost ?? 0, "Other direct cost")
+  ];
+  let total = baseComponents.reduce((sum, val) => sum + val, 0);
+  if (Array.isArray(input.extraCostComponents)) {
+    for (const item of input.extraCostComponents) {
+      if (!item) continue;
+      total += assertFiniteNonNegative(item.amount ?? 0, `Direct cost component "${item.label || "extra"}"`);
+    }
+  }
+  return total;
+}
+function convertToMonthlyOverhead(amount, frequency) {
+  const validAmount = assertFiniteNonNegative(amount, "Overhead expense amount");
+  if (frequency === "ANNUAL") {
+    return validAmount / 12;
+  }
+  if (frequency === "MONTHLY") {
+    return validAmount;
+  }
+  throw new Error(`Unsupported expense frequency: ${String(frequency)}`);
+}
+function summarizeMonthlyOverhead(expenses, options = {}) {
+  const { accountingPeriod, expenseTypeFilter = "ALL", includeInactive = false } = options;
+  const filtered = expenses.filter((exp) => {
+    if (!includeInactive && exp.status !== "ACTIVE") return false;
+    if (accountingPeriod && exp.accountingPeriod !== accountingPeriod) return false;
+    if (expenseTypeFilter !== "ALL" && exp.expenseType !== expenseTypeFilter) return false;
+    return true;
+  });
+  let totalMonthlyOverhead = 0;
+  let actualMonthlyOverhead = 0;
+  let budgetedMonthlyOverhead = 0;
+  const catMap = /* @__PURE__ */ new Map();
+  const enrichedItems = filtered.map((exp) => {
+    const monthlyEquivalent = convertToMonthlyOverhead(exp.amount, exp.frequency);
+    if (exp.status === "ACTIVE") {
+      totalMonthlyOverhead += monthlyEquivalent;
+      if (exp.expenseType === "ACTUAL") {
+        actualMonthlyOverhead += monthlyEquivalent;
+      } else {
+        budgetedMonthlyOverhead += monthlyEquivalent;
+      }
+      const category = (exp.category || "Other Fixed Expenses").trim() || "Other Fixed Expenses";
+      const existing = catMap.get(category) || {
+        category,
+        monthlyTotal: 0,
+        actualMonthlyTotal: 0,
+        budgetedMonthlyTotal: 0,
+        itemCount: 0
+      };
+      existing.monthlyTotal += monthlyEquivalent;
+      if (exp.expenseType === "ACTUAL") {
+        existing.actualMonthlyTotal += monthlyEquivalent;
+      } else {
+        existing.budgetedMonthlyTotal += monthlyEquivalent;
+      }
+      existing.itemCount += 1;
+      catMap.set(category, existing);
+    }
+    return {
+      ...exp,
+      monthlyEquivalent
+    };
+  });
+  return {
+    totalMonthlyOverhead,
+    actualMonthlyOverhead,
+    budgetedMonthlyOverhead,
+    activeCount: filtered.filter((e) => e.status === "ACTIVE").length,
+    categoryTotals: Array.from(catMap.values()).sort((a, b) => b.monthlyTotal - a.monthlyTotal),
+    items: enrichedItems
+  };
+}
+function calculateContributionPerUnit(sellingPrice, directCost) {
+  const p = assertFiniteNonNegative(sellingPrice, "Selling price");
+  const c = assertFiniteNonNegative(directCost, "Direct cost");
+  return p - c;
+}
+function calculateGrossMarginPct(sellingPrice, directCost) {
+  const p = assertFiniteNonNegative(sellingPrice, "Selling price");
+  const c = assertFiniteNonNegative(directCost, "Direct cost");
+  if (p <= 0) return null;
+  return (p - c) / p * 100;
+}
+function calculateMarkupPct(sellingPrice, directCost) {
+  const p = assertFiniteNonNegative(sellingPrice, "Selling price");
+  const c = assertFiniteNonNegative(directCost, "Direct cost");
+  if (c <= 0) return null;
+  return (p - c) / c * 100;
+}
+function calculateAllocatedOverheadPerUnit(allocatedOverhead, quantity) {
+  const f = assertFiniteNonNegative(allocatedOverhead, "Allocated overhead");
+  const q = assertFiniteNonNegative(quantity, "Sales volume");
+  if (q <= 0) return null;
+  return f / q;
+}
+function calculateAllInCostPerUnit(directCost, allocatedOverhead, quantity) {
+  const c = assertFiniteNonNegative(directCost, "Direct cost");
+  const overheadPerUnit = calculateAllocatedOverheadPerUnit(allocatedOverhead, quantity);
+  if (overheadPerUnit === null) return null;
+  return c + overheadPerUnit;
+}
+function calculateBreakEvenUnits(allocatedOverhead, sellingPrice, directCost) {
+  const f = assertFiniteNonNegative(allocatedOverhead, "Allocated overhead");
+  const p = assertFiniteNonNegative(sellingPrice, "Selling price");
+  const c = assertFiniteNonNegative(directCost, "Direct cost");
+  const contribution = p - c;
+  if (contribution <= 0) {
+    return {
+      units: null,
+      reachable: false,
+      note: "Break-even is unreachable when selling price is less than or equal to direct cost per unit."
+    };
+  }
+  if (f === 0) {
+    return {
+      units: 0,
+      reachable: true,
+      note: null
+    };
+  }
+  const raw = f / contribution;
+  const nearestInt = Math.round(raw);
+  const units = Math.abs(raw - nearestInt) < 1e-11 ? nearestInt : Math.ceil(raw);
+  return {
+    units,
+    reachable: true,
+    note: null
+  };
+}
+function calculateProductUnitEconomics(params) {
+  const c = assertFiniteNonNegative(params.directCostPerUnit, "Direct cost per unit");
+  const p = assertFiniteNonNegative(params.sellingPricePerUnit, "Selling price per unit");
+  const q = assertFiniteNonNegative(params.monthlyVolume, "Monthly volume");
+  const f_i = assertFiniteNonNegative(params.allocatedOverhead, "Allocated overhead");
+  const share = assertFiniteNonNegative(params.allocationShare, "Allocation share");
+  const contributionPerUnit = calculateContributionPerUnit(p, c);
+  const grossMarginPct = calculateGrossMarginPct(p, c);
+  const markupPct = calculateMarkupPct(p, c);
+  const allocatedOverheadPerUnit = calculateAllocatedOverheadPerUnit(f_i, q);
+  const allInCostPerUnit = calculateAllInCostPerUnit(c, f_i, q);
+  const breakEven = calculateBreakEvenUnits(f_i, p, c);
+  const monthlyRevenue = p * q;
+  const monthlyDirectCosts = c * q;
+  const monthlyContribution = contributionPerUnit * q;
+  const allocatedNetProfit = monthlyContribution - f_i;
+  const netProfitMarginPct = monthlyRevenue > 0 ? allocatedNetProfit / monthlyRevenue * 100 : null;
+  const netProfitPerUnit = q > 0 ? contributionPerUnit - f_i / q : null;
+  return {
+    id: params.id,
+    name: params.name,
+    sku: params.sku ?? null,
+    category: params.category,
+    reportingMonth: params.reportingMonth,
+    volumeClassification: params.volumeClassification,
+    directCostPerUnit: c,
+    sellingPricePerUnit: p,
+    monthlyVolume: q,
+    allocationShare: share,
+    allocationPercentage: share * 100,
+    allocatedOverhead: f_i,
+    contributionPerUnit,
+    grossMarginPct,
+    markupPct,
+    allocatedOverheadPerUnit,
+    allInCostPerUnit,
+    breakEvenUnits: breakEven.units,
+    breakEvenReachable: breakEven.reachable,
+    breakEvenNote: breakEven.note,
+    monthlyRevenue,
+    monthlyDirectCosts,
+    monthlyContribution,
+    allocatedNetProfit,
+    netProfitMarginPct,
+    netProfitPerUnit
+  };
+}
+function allocateOverheadAndCalculate(lines, totalOverheadInput, config2) {
+  const totalOverhead = assertFiniteNonNegative(totalOverheadInput, "Total monthly fixed overhead");
+  const method = config2.method;
+  const activeLines = lines.filter((l) => l.isActive !== false);
+  const prepared = activeLines.map((line) => {
+    const c = calculateDirectCostPerUnit(line);
+    const p = assertFiniteNonNegative(line.sellingPricePerUnit, `Selling price for "${line.name}"`);
+    const q = assertFiniteNonNegative(line.monthlyVolume, `Monthly volume for "${line.name}"`);
+    return {
+      line,
+      c,
+      p,
+      q,
+      revenue: p * q
+    };
+  });
+  const shares = /* @__PURE__ */ new Map();
+  if (prepared.length === 0) {
+    return {
+      method,
+      totalOverhead,
+      allocatedOverhead: 0,
+      unallocatedOverhead: totalOverhead,
+      reconciledTotal: totalOverhead,
+      isReconciled: true,
+      totalPercentageAssigned: 0,
+      lines: [],
+      companySummary: {
+        totalRevenue: 0,
+        totalDirectCosts: 0,
+        totalContribution: 0,
+        totalFixedOverhead: totalOverhead,
+        allocatedOverhead: 0,
+        unallocatedOverhead: totalOverhead,
+        companyOperatingProfit: -totalOverhead,
+        companyOperatingMarginPct: null,
+        totalUnits: 0
+      }
+    };
+  }
+  if (method === "SINGLE_PRODUCT") {
+    const targetId = config2.targetUnitEconomicsId;
+    if (!targetId) {
+      throw new Error("Single-product allocation requires selecting a target product or service line.");
+    }
+    const targetExists = prepared.some((item) => item.line.id === targetId);
+    if (!targetExists) {
+      throw new Error("Selected target product or service line was not found among active lines.");
+    }
+    for (const item of prepared) {
+      shares.set(item.line.id, item.line.id === targetId ? 1 : 0);
+    }
+  } else if (method === "CUSTOM_PERCENTAGE") {
+    const pctMap = config2.customPercentages || {};
+    let totalPct = 0;
+    for (const item of prepared) {
+      const rawPct = pctMap[item.line.id] ?? 0;
+      const pct = Number(rawPct);
+      if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+        throw new Error(`Allocation percentage for "${item.line.name}" must be between 0% and 100%.`);
+      }
+      totalPct += pct;
+      shares.set(item.line.id, pct / 100);
+    }
+    if (totalPct > 100 + EPSILON) {
+      throw new Error(
+        `Total custom allocation percentage (${totalPct.toFixed(2)}%) cannot exceed 100%.`
+      );
+    }
+  } else if (method === "REVENUE_WEIGHTED") {
+    const totalRevenue2 = prepared.reduce((sum, item) => sum + item.revenue, 0);
+    for (const item of prepared) {
+      const share = totalRevenue2 > 0 ? item.revenue / totalRevenue2 : 0;
+      shares.set(item.line.id, share);
+    }
+  } else if (method === "VOLUME_WEIGHTED") {
+    const totalUnits2 = prepared.reduce((sum, item) => sum + item.q, 0);
+    for (const item of prepared) {
+      const share = totalUnits2 > 0 ? item.q / totalUnits2 : 0;
+      shares.set(item.line.id, share);
+    }
+  } else {
+    throw new Error(`Unsupported allocation method: ${String(method)}`);
+  }
+  let allocatedOverhead = 0;
+  let totalShare = 0;
+  const computedLines = prepared.map((item) => {
+    const share = shares.get(item.line.id) ?? 0;
+    totalShare += share;
+    const f_i = totalOverhead * share;
+    allocatedOverhead += f_i;
+    return calculateProductUnitEconomics({
+      id: item.line.id,
+      name: item.line.name,
+      sku: item.line.sku ?? null,
+      category: item.line.category,
+      reportingMonth: item.line.reportingMonth,
+      volumeClassification: item.line.volumeClassification,
+      directCostPerUnit: item.c,
+      sellingPricePerUnit: item.p,
+      monthlyVolume: item.q,
+      allocationShare: share,
+      allocatedOverhead: f_i
+    });
+  });
+  let unallocatedOverhead = totalOverhead - allocatedOverhead;
+  if (Math.abs(unallocatedOverhead) < EPSILON) {
+    unallocatedOverhead = 0;
+  } else if (unallocatedOverhead < 0) {
+    unallocatedOverhead = 0;
+  }
+  const reconciledTotal = allocatedOverhead + unallocatedOverhead;
+  const isReconciled = Math.abs(reconciledTotal - totalOverhead) <= 1e-6;
+  const totalRevenue = computedLines.reduce((sum, l) => sum + l.monthlyRevenue, 0);
+  const totalDirectCosts = computedLines.reduce((sum, l) => sum + l.monthlyDirectCosts, 0);
+  const totalContribution = computedLines.reduce((sum, l) => sum + l.monthlyContribution, 0);
+  const totalUnits = computedLines.reduce((sum, l) => sum + l.monthlyVolume, 0);
+  const companyOperatingProfit = totalContribution - totalOverhead;
+  const companyOperatingMarginPct = totalRevenue > 0 ? companyOperatingProfit / totalRevenue * 100 : null;
+  return {
+    method,
+    totalOverhead,
+    allocatedOverhead,
+    unallocatedOverhead,
+    reconciledTotal,
+    isReconciled,
+    totalPercentageAssigned: totalShare * 100,
+    lines: computedLines,
+    companySummary: {
+      totalRevenue,
+      totalDirectCosts,
+      totalContribution,
+      totalFixedOverhead: totalOverhead,
+      allocatedOverhead,
+      unallocatedOverhead,
+      companyOperatingProfit,
+      companyOperatingMarginPct,
+      totalUnits
+    }
+  };
+}
+function summarizePortfolioKPIs(allocation) {
+  const { lines, companySummary } = allocation;
+  const totalUnits = companySummary.totalUnits;
+  const totalRevenue = companySummary.totalRevenue;
+  const totalDirectCosts = companySummary.totalDirectCosts;
+  const totalContribution = companySummary.totalContribution;
+  const totalFixedOverhead = companySummary.totalFixedOverhead;
+  const companyOperatingProfit = companySummary.companyOperatingProfit;
+  const actualLineCount = lines.filter((l) => l.volumeClassification === "ACTUAL").length;
+  const projectedLineCount = lines.filter((l) => l.volumeClassification === "PROJECTED").length;
+  const averageSellingPrice = totalUnits > 0 ? totalRevenue / totalUnits : null;
+  const weightedDirectCostPerUnit = totalUnits > 0 ? totalDirectCosts / totalUnits : null;
+  const allInCostPerUnit = totalUnits > 0 ? (totalDirectCosts + totalFixedOverhead) / totalUnits : null;
+  const grossMarginPct = totalRevenue > 0 ? totalContribution / totalRevenue * 100 : null;
+  const netOperatingMarginPct = totalRevenue > 0 ? companyOperatingProfit / totalRevenue * 100 : null;
+  let portfolioBreakEvenUnits = null;
+  let portfolioBreakEvenReachable = false;
+  let portfolioBreakEvenNote = null;
+  if (lines.length === 0) {
+    portfolioBreakEvenNote = "Configure at least one active product/service unit economics line.";
+  } else if (totalUnits <= 0 || averageSellingPrice === null || weightedDirectCostPerUnit === null) {
+    portfolioBreakEvenNote = "Sales volume must be greater than 0 to compute portfolio weighted price and break-even units.";
+  } else {
+    const be = calculateBreakEvenUnits(
+      totalFixedOverhead,
+      averageSellingPrice,
+      weightedDirectCostPerUnit
+    );
+    portfolioBreakEvenUnits = be.units;
+    portfolioBreakEvenReachable = be.reachable;
+    portfolioBreakEvenNote = be.note;
+  }
+  return {
+    lineCount: lines.length,
+    actualLineCount,
+    projectedLineCount,
+    totalUnits,
+    totalRevenue,
+    totalDirectCosts,
+    totalContribution,
+    totalFixedOverhead,
+    allocatedOverhead: allocation.allocatedOverhead,
+    unallocatedOverhead: allocation.unallocatedOverhead,
+    companyOperatingProfit,
+    grossMarginPct,
+    netOperatingMarginPct,
+    averageSellingPrice,
+    weightedDirectCostPerUnit,
+    allInCostPerUnit,
+    portfolioBreakEvenUnits,
+    portfolioBreakEvenReachable,
+    portfolioBreakEvenNote
+  };
+}
+
+// api/_server/services/financialStorage.ts
+var DEFAULT_DATA_FILE = path6.join(process.cwd(), "data", "finance_foundation.json");
+function getCurrentNepalMonth() {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kathmandu",
+    year: "numeric",
+    month: "2-digit"
+  });
+  const parts = formatter.formatToParts(/* @__PURE__ */ new Date());
+  const y = parts.find((p) => p.type === "year")?.value || "2026";
+  const m = parts.find((p) => p.type === "month")?.value || "01";
+  return `${y}-${m}`;
+}
+function getCurrentNepalDate() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kathmandu",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(/* @__PURE__ */ new Date());
+}
+function createFinancialStorage(options = {}) {
+  const storageFilePath = options.filePath || DEFAULT_DATA_FILE;
+  const disableSupabase = Boolean(options.disableSupabase);
+  let initialized = false;
+  let store = {
+    unitEconomics: [],
+    overheadExpenses: [],
+    allocationConfigs: [],
+    snapshots: [],
+    auditEvents: []
+  };
+  function ensureDir() {
+    const dir = path6.dirname(storageFilePath);
+    if (!fs6.existsSync(dir)) {
+      fs6.mkdirSync(dir, { recursive: true });
+    }
+  }
+  function loadLocal() {
+    try {
+      if (fs6.existsSync(storageFilePath)) {
+        const raw = fs6.readFileSync(storageFilePath, "utf-8");
+        const parsed = JSON.parse(raw);
+        return {
+          unitEconomics: Array.isArray(parsed.unitEconomics) ? parsed.unitEconomics : [],
+          overheadExpenses: Array.isArray(parsed.overheadExpenses) ? parsed.overheadExpenses : [],
+          allocationConfigs: Array.isArray(parsed.allocationConfigs) ? parsed.allocationConfigs : [],
+          snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : [],
+          auditEvents: Array.isArray(parsed.auditEvents) ? parsed.auditEvents : []
+        };
+      }
+    } catch (err) {
+      console.warn("[FINANCIAL STORAGE READ WARN]", err?.message || err);
+    }
+    return {
+      unitEconomics: [],
+      overheadExpenses: [],
+      allocationConfigs: [],
+      snapshots: [],
+      auditEvents: []
+    };
+  }
+  function persistLocal() {
+    if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) return;
+    try {
+      ensureDir();
+      const tempPath = `${storageFilePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+      fs6.writeFileSync(tempPath, JSON.stringify(store, null, 2), "utf-8");
+      fs6.renameSync(tempPath, storageFilePath);
+    } catch (err) {
+      console.warn("[FINANCIAL STORAGE WRITE WARN]", err?.message || err);
+    }
+  }
+  function normalizeUnitEconomicsRow(row) {
+    return {
+      id: String(row.id),
+      name: String(row.name || "").trim(),
+      sku: row.sku ? String(row.sku).trim() : null,
+      category: String(row.category || "Smartphone Repair Service").trim(),
+      sourceType: row.sourceType || null,
+      sourceId: row.sourceId || null,
+      directCostMode: row.directCostMode === "ITEMIZED" ? "ITEMIZED" : "CONSOLIDATED",
+      sparePartCost: Number(row.sparePartCost || 0),
+      inboundTransportCost: Number(row.inboundTransportCost || 0),
+      customsImportCost: Number(row.customsImportCost || 0),
+      packagingCost: Number(row.packagingCost || 0),
+      adhesiveOcaCost: Number(row.adhesiveOcaCost || 0),
+      consumablesCost: Number(row.consumablesCost || 0),
+      otherDirectCost: Number(row.otherDirectCost || 0),
+      extraCostComponents: Array.isArray(row.extraCostComponents) ? row.extraCostComponents : [],
+      directCostPerUnit: Number(row.directCostPerUnit || 0),
+      sellingPricePerUnit: Number(row.sellingPricePerUnit || 0),
+      monthlyVolume: Number(row.monthlyVolume || 0),
+      reportingMonth: String(row.reportingMonth || getCurrentNepalMonth()),
+      volumeClassification: row.volumeClassification === "PROJECTED" ? "PROJECTED" : "ACTUAL",
+      description: row.description ? String(row.description) : null,
+      isActive: row.isActive !== false,
+      createdById: row.createdById || null,
+      updatedById: row.updatedById || null,
+      createdAt: row.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: row.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+    };
+  }
+  function normalizeOverheadRow(row) {
+    const frequency = row.frequency === "ANNUAL" ? "ANNUAL" : "MONTHLY";
+    const amount = Number(row.amount || 0);
+    return {
+      id: String(row.id),
+      name: String(row.name || "").trim(),
+      category: String(row.category || "Other Fixed Expenses").trim(),
+      amount,
+      frequency,
+      monthlyEquivalent: row.monthlyEquivalent !== void 0 && row.monthlyEquivalent !== null ? Number(row.monthlyEquivalent) : roundFinancial(convertToMonthlyOverhead(amount, frequency), 2),
+      expenseType: row.expenseType === "BUDGETED" ? "BUDGETED" : "ACTUAL",
+      accountingPeriod: String(row.accountingPeriod || getCurrentNepalMonth()),
+      effectiveDate: String(row.effectiveDate || getCurrentNepalDate()),
+      description: row.description ? String(row.description) : null,
+      status: ["ACTIVE", "INACTIVE", "ARCHIVED"].includes(String(row.status)) ? String(row.status) : "ACTIVE",
+      createdById: row.createdById || null,
+      updatedById: row.updatedById || null,
+      createdAt: row.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: row.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+    };
+  }
+  async function init() {
+    if (initialized) return;
+    store = loadLocal();
+    if (!disableSupabase) {
+      try {
+        const [ueRes, ohRes, cfgRes, itemRes, snapRes, audRes] = await Promise.all([
+          supabaseAdmin.from("UnitEconomicsRecord").select("*").order("createdAt", { ascending: false }),
+          supabaseAdmin.from("FixedOverheadExpense").select("*").order("createdAt", { ascending: false }),
+          supabaseAdmin.from("OverheadAllocationConfig").select("*").order("updatedAt", { ascending: false }),
+          supabaseAdmin.from("OverheadAllocationItem").select("*"),
+          supabaseAdmin.from("FinancialPeriodSnapshot").select("*").order("createdAt", { ascending: false }).limit(200),
+          supabaseAdmin.from("FinancialAuditEvent").select("*").order("createdAt", { ascending: false }).limit(300)
+        ]);
+        if (!ueRes.error && Array.isArray(ueRes.data) && ueRes.data.length > 0) {
+          store.unitEconomics = ueRes.data.map(normalizeUnitEconomicsRow);
+        }
+        if (!ohRes.error && Array.isArray(ohRes.data) && ohRes.data.length > 0) {
+          store.overheadExpenses = ohRes.data.map(normalizeOverheadRow);
+        }
+        if (!cfgRes.error && Array.isArray(cfgRes.data) && cfgRes.data.length > 0) {
+          const allItems = !itemRes.error && Array.isArray(itemRes.data) ? itemRes.data : [];
+          store.allocationConfigs = cfgRes.data.map((cfg) => ({
+            id: cfg.id,
+            reportingMonth: cfg.reportingMonth,
+            method: cfg.method,
+            targetUnitEconomicsId: cfg.targetUnitEconomicsId || null,
+            expenseTypeScope: cfg.expenseTypeScope || "ALL",
+            volumeScope: cfg.volumeScope || "ALL",
+            totalOverheadPool: Number(cfg.totalOverheadPool || 0),
+            allocatedOverhead: Number(cfg.allocatedOverhead || 0),
+            unallocatedOverhead: Number(cfg.unallocatedOverhead || 0),
+            notes: cfg.notes || null,
+            isActive: cfg.isActive !== false,
+            updatedById: cfg.updatedById || null,
+            createdAt: cfg.createdAt,
+            updatedAt: cfg.updatedAt,
+            items: allItems.filter((it) => it.allocationConfigId === cfg.id).map((it) => ({
+              id: it.id,
+              allocationConfigId: it.allocationConfigId,
+              unitEconomicsId: it.unitEconomicsId,
+              allocationPercentage: Number(it.allocationPercentage || 0),
+              allocationShare: Number(it.allocationShare || 0),
+              allocatedOverhead: Number(it.allocatedOverhead || 0),
+              createdAt: it.createdAt,
+              updatedAt: it.updatedAt
+            }))
+          }));
+        }
+        if (!snapRes.error && Array.isArray(snapRes.data) && snapRes.data.length > 0) {
+          store.snapshots = snapRes.data.map((s) => ({
+            ...s,
+            totalFixedOverhead: Number(s.totalFixedOverhead || 0),
+            allocatedOverhead: Number(s.allocatedOverhead || 0),
+            unallocatedOverhead: Number(s.unallocatedOverhead || 0),
+            totalRevenue: Number(s.totalRevenue || 0),
+            totalDirectCosts: Number(s.totalDirectCosts || 0),
+            totalContribution: Number(s.totalContribution || 0),
+            companyOperatingProfit: Number(s.companyOperatingProfit || 0)
+          }));
+        }
+        if (!audRes.error && Array.isArray(audRes.data) && audRes.data.length > 0) {
+          store.auditEvents = audRes.data;
+        }
+        persistLocal();
+      } catch (err) {
+        console.warn("[SUPABASE FINANCIAL SYNC WARN - USING LOCAL CACHE]", err?.message || err);
+      }
+    }
+    initialized = true;
+  }
+  async function recordFinancialAudit(event, actor) {
+    const entry = {
+      id: uuidv418(),
+      entityType: event.entityType,
+      entityId: event.entityId,
+      action: event.action,
+      performedById: actor?.id || event.performedById || null,
+      performedByName: actor?.name || event.performedByName || null,
+      performedByRole: actor?.role || event.performedByRole || null,
+      previousData: event.previousData ?? null,
+      newData: event.newData ?? null,
+      reason: event.reason || null,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    store.auditEvents.unshift(entry);
+    if (store.auditEvents.length > 500) {
+      store.auditEvents = store.auditEvents.slice(0, 500);
+    }
+    persistLocal();
+    if (!disableSupabase) {
+      try {
+        await supabaseAdmin.from("FinancialAuditEvent").insert([entry]);
+        await logAudit({
+          userId: actor?.id || null,
+          userName: actor?.name || null,
+          userRole: actor?.role || null,
+          action: `FINANCE_${event.entityType}_${event.action}`,
+          resource: event.entityType,
+          resourceId: event.entityId,
+          previousValue: event.previousData,
+          newValue: event.newData,
+          details: { reason: event.reason || null }
+        });
+      } catch {
+      }
+    }
+  }
+  async function listUnitEconomics(filters = {}) {
+    await init();
+    return store.unitEconomics.filter((item) => {
+      if (!filters.includeInactive && !item.isActive) return false;
+      if (filters.reportingMonth && filters.reportingMonth !== "ALL" && item.reportingMonth !== filters.reportingMonth) {
+        return false;
+      }
+      if (filters.category && filters.category !== "ALL" && item.category !== filters.category) {
+        return false;
+      }
+      if (filters.volumeClassification && filters.volumeClassification !== "ALL" && item.volumeClassification !== filters.volumeClassification) {
+        return false;
+      }
+      return true;
+    });
+  }
+  function buildValidatedUnitEconomicsPayload(input) {
+    const name = String(input.name || "").trim();
+    if (!name) throw new Error("Product or service name is required.");
+    const category = String(input.category || "").trim();
+    if (!category) throw new Error("Category is required.");
+    const reportingMonth = String(input.reportingMonth || getCurrentNepalMonth()).trim();
+    if (!isValidReportingMonth(reportingMonth)) {
+      throw new Error("Reporting month must use YYYY-MM format (e.g. 2026-12).");
+    }
+    const volumeClassification = input.volumeClassification === "PROJECTED" ? "PROJECTED" : "ACTUAL";
+    const directCostMode = input.directCostMode === "ITEMIZED" ? "ITEMIZED" : "CONSOLIDATED";
+    const sparePartCost = roundFinancial(assertFiniteNonNegative(input.sparePartCost ?? 0, "Spare part cost"), 2);
+    const inboundTransportCost = roundFinancial(
+      assertFiniteNonNegative(input.inboundTransportCost ?? 0, "Inbound transport cost"),
+      2
+    );
+    const customsImportCost = roundFinancial(
+      assertFiniteNonNegative(input.customsImportCost ?? 0, "Customs/import cost"),
+      2
+    );
+    const packagingCost = roundFinancial(assertFiniteNonNegative(input.packagingCost ?? 0, "Packaging cost"), 2);
+    const adhesiveOcaCost = roundFinancial(assertFiniteNonNegative(input.adhesiveOcaCost ?? 0, "Adhesive & OCA cost"), 2);
+    const consumablesCost = roundFinancial(assertFiniteNonNegative(input.consumablesCost ?? 0, "Consumables cost"), 2);
+    const otherDirectCost = roundFinancial(assertFiniteNonNegative(input.otherDirectCost ?? 0, "Other direct cost"), 2);
+    const extraCostComponents = Array.isArray(input.extraCostComponents) ? input.extraCostComponents.filter((item) => item && String(item.label || "").trim()).map((item) => ({
+      label: String(item.label).trim(),
+      amount: roundFinancial(assertFiniteNonNegative(item.amount ?? 0, `Extra cost "${item.label}"`), 2)
+    })) : [];
+    const directCostPerUnit = roundFinancial(
+      calculateDirectCostPerUnit({
+        directCostMode,
+        directCostPerUnit: input.directCostPerUnit ?? 0,
+        sparePartCost,
+        inboundTransportCost,
+        customsImportCost,
+        packagingCost,
+        adhesiveOcaCost,
+        consumablesCost,
+        otherDirectCost,
+        extraCostComponents
+      }),
+      2
+    );
+    const sellingPricePerUnit = roundFinancial(
+      assertFiniteNonNegative(input.sellingPricePerUnit ?? 0, "Selling price per unit"),
+      2
+    );
+    const monthlyVolume = assertFiniteNonNegativeInt(input.monthlyVolume ?? 0, "Monthly sales volume");
+    return {
+      name,
+      sku: input.sku ? String(input.sku).trim() : null,
+      category,
+      sourceType: input.sourceType || "CUSTOM",
+      sourceId: input.sourceId ? String(input.sourceId).trim() : null,
+      directCostMode,
+      sparePartCost,
+      inboundTransportCost,
+      customsImportCost,
+      packagingCost,
+      adhesiveOcaCost,
+      consumablesCost,
+      otherDirectCost,
+      extraCostComponents,
+      directCostPerUnit,
+      sellingPricePerUnit,
+      monthlyVolume,
+      reportingMonth,
+      volumeClassification,
+      description: input.description ? String(input.description).trim() : null,
+      isActive: input.isActive !== false
+    };
+  }
+  async function createUnitEconomics(input, actor) {
+    await init();
+    const validated = buildValidatedUnitEconomicsPayload(input);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const record = {
+      id: uuidv418(),
+      ...validated,
+      createdById: actor?.id || null,
+      updatedById: actor?.id || null,
+      createdAt: now,
+      updatedAt: now
+    };
+    if (!disableSupabase) {
+      const { error } = await supabaseAdmin.from("UnitEconomicsRecord").insert([record]);
+      if (error && !String(error.message || "").includes("does not exist") && !String(error.code || "").includes("PGRST")) {
+        console.warn("[SUPABASE UNIT ECONOMICS INSERT WARN]", error.message);
+      }
+    }
+    store.unitEconomics.unshift(record);
+    persistLocal();
+    await recordFinancialAudit(
+      {
+        entityType: "UNIT_ECONOMICS",
+        entityId: record.id,
+        action: "CREATED",
+        newData: record
+      },
+      actor
+    );
+    await broadcastServerChange("revenue", "UPDATE", record.id, record);
+    return record;
+  }
+  async function updateUnitEconomics(id, updates, actor) {
+    await init();
+    const idx = store.unitEconomics.findIndex((item) => item.id === id);
+    if (idx === -1) {
+      throw new Error("Unit economics record not found.");
+    }
+    const existing = store.unitEconomics[idx];
+    const merged = {
+      ...existing,
+      ...updates
+    };
+    const validated = buildValidatedUnitEconomicsPayload(merged);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const updated = {
+      ...existing,
+      ...validated,
+      updatedById: actor?.id || existing.updatedById || null,
+      updatedAt: now
+    };
+    if (!disableSupabase) {
+      const { error } = await supabaseAdmin.from("UnitEconomicsRecord").update(updated).eq("id", id);
+      if (error && !String(error.message || "").includes("does not exist") && !String(error.code || "").includes("PGRST")) {
+        console.warn("[SUPABASE UNIT ECONOMICS UPDATE WARN]", error.message);
+      }
+    }
+    store.unitEconomics[idx] = updated;
+    persistLocal();
+    await recordFinancialAudit(
+      {
+        entityType: "UNIT_ECONOMICS",
+        entityId: id,
+        action: "UPDATED",
+        previousData: existing,
+        newData: updated
+      },
+      actor
+    );
+    await broadcastServerChange("revenue", "UPDATE", id, updated);
+    return updated;
+  }
+  async function archiveUnitEconomics(id, actor) {
+    const existing = store.unitEconomics.find((item) => item.id === id);
+    if (!existing) throw new Error("Unit economics record not found.");
+    return updateUnitEconomics(id, { isActive: false }, actor);
+  }
+  async function listFixedOverhead(filters = {}) {
+    await init();
+    const expenses = store.overheadExpenses.filter((exp) => {
+      if (filters.accountingPeriod && filters.accountingPeriod !== "ALL" && exp.accountingPeriod !== filters.accountingPeriod) {
+        return false;
+      }
+      if (filters.category && filters.category !== "ALL" && exp.category !== filters.category) {
+        return false;
+      }
+      if (filters.status && filters.status !== "ALL" && exp.status !== filters.status) {
+        return false;
+      }
+      if (filters.expenseType && filters.expenseType !== "ALL" && exp.expenseType !== filters.expenseType) {
+        return false;
+      }
+      return true;
+    });
+    const summary = summarizeMonthlyOverhead(store.overheadExpenses, {
+      accountingPeriod: filters.accountingPeriod && filters.accountingPeriod !== "ALL" ? filters.accountingPeriod : void 0,
+      expenseTypeFilter: filters.expenseType || "ALL",
+      includeInactive: filters.status === "INACTIVE" || filters.status === "ARCHIVED"
+    });
+    return { expenses, summary };
+  }
+  function buildValidatedOverheadPayload(input) {
+    const name = String(input.name || "").trim();
+    if (!name) throw new Error("Expense name is required.");
+    const category = String(input.category || "").trim();
+    if (!category) throw new Error("Expense category is required.");
+    const amount = roundFinancial(assertFiniteNonNegative(input.amount ?? 0, "Overhead amount"), 2);
+    if (amount <= 0) {
+      throw new Error("Overhead amount must be greater than 0.");
+    }
+    const frequency = input.frequency === "ANNUAL" ? "ANNUAL" : "MONTHLY";
+    const monthlyEquivalent = roundFinancial(convertToMonthlyOverhead(amount, frequency), 2);
+    const expenseType = input.expenseType === "BUDGETED" ? "BUDGETED" : "ACTUAL";
+    const accountingPeriod = String(input.accountingPeriod || getCurrentNepalMonth()).trim();
+    if (!isValidReportingMonth(accountingPeriod)) {
+      throw new Error("Accounting period must use YYYY-MM format (e.g. 2026-12).");
+    }
+    const effectiveDate = String(input.effectiveDate || `${accountingPeriod}-01`).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) {
+      throw new Error("Effective date must use YYYY-MM-DD format.");
+    }
+    const status = ["ACTIVE", "INACTIVE", "ARCHIVED"].includes(String(input.status || "ACTIVE")) ? String(input.status || "ACTIVE") : "ACTIVE";
+    return {
+      name,
+      category,
+      amount,
+      frequency,
+      monthlyEquivalent,
+      expenseType,
+      accountingPeriod,
+      effectiveDate,
+      description: input.description ? String(input.description).trim() : null,
+      status
+    };
+  }
+  function assertNoDuplicateActiveOverhead(candidate, excludeId) {
+    if (candidate.status !== "ACTIVE") return;
+    const duplicate = store.overheadExpenses.find(
+      (exp) => exp.id !== excludeId && exp.status === "ACTIVE" && exp.accountingPeriod === candidate.accountingPeriod && exp.expenseType === candidate.expenseType && exp.name.trim().toLowerCase() === candidate.name.trim().toLowerCase() && exp.category.trim().toLowerCase() === candidate.category.trim().toLowerCase()
+    );
+    if (duplicate) {
+      throw new Error(
+        `Duplicate active overhead entry: "${candidate.name}" (${candidate.category}, ${candidate.expenseType}) already exists for ${candidate.accountingPeriod}.`
+      );
+    }
+  }
+  async function createFixedOverhead(input, actor) {
+    await init();
+    const validated = buildValidatedOverheadPayload(input);
+    assertNoDuplicateActiveOverhead(validated);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const record = {
+      id: uuidv418(),
+      ...validated,
+      createdById: actor?.id || null,
+      updatedById: actor?.id || null,
+      createdAt: now,
+      updatedAt: now
+    };
+    if (!disableSupabase) {
+      const { error } = await supabaseAdmin.from("FixedOverheadExpense").insert([record]);
+      if (error && !String(error.message || "").includes("does not exist") && !String(error.code || "").includes("PGRST")) {
+        console.warn("[SUPABASE OVERHEAD INSERT WARN]", error.message);
+      }
+    }
+    store.overheadExpenses.unshift(record);
+    persistLocal();
+    await recordFinancialAudit(
+      {
+        entityType: "FIXED_OVERHEAD",
+        entityId: record.id,
+        action: "CREATED",
+        newData: record
+      },
+      actor
+    );
+    await broadcastServerChange("revenue", "UPDATE", record.id, record);
+    return record;
+  }
+  async function updateFixedOverhead(id, updates, actor) {
+    await init();
+    const idx = store.overheadExpenses.findIndex((item) => item.id === id);
+    if (idx === -1) {
+      throw new Error("Fixed overhead expense record not found.");
+    }
+    const existing = store.overheadExpenses[idx];
+    const validated = buildValidatedOverheadPayload({ ...existing, ...updates });
+    assertNoDuplicateActiveOverhead(validated, id);
+    const updated = {
+      ...existing,
+      ...validated,
+      updatedById: actor?.id || existing.updatedById || null,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    if (!disableSupabase) {
+      const { error } = await supabaseAdmin.from("FixedOverheadExpense").update(updated).eq("id", id);
+      if (error && !String(error.message || "").includes("does not exist") && !String(error.code || "").includes("PGRST")) {
+        console.warn("[SUPABASE OVERHEAD UPDATE WARN]", error.message);
+      }
+    }
+    store.overheadExpenses[idx] = updated;
+    persistLocal();
+    await recordFinancialAudit(
+      {
+        entityType: "FIXED_OVERHEAD",
+        entityId: id,
+        action: updates.status && updates.status !== existing.status ? "STATUS_CHANGED" : "UPDATED",
+        previousData: existing,
+        newData: updated
+      },
+      actor
+    );
+    await broadcastServerChange("revenue", "UPDATE", id, updated);
+    return updated;
+  }
+  async function getAllocationWorkspace(params = {}) {
+    await init();
+    const reportingMonth = params.reportingMonth && isValidReportingMonth(params.reportingMonth) ? params.reportingMonth : getCurrentNepalMonth();
+    const savedConfig = store.allocationConfigs.find((c) => c.reportingMonth === reportingMonth && c.isActive) || null;
+    const expenseTypeScope = params.expenseTypeScope || savedConfig?.expenseTypeScope || "ALL";
+    const volumeScope = params.volumeScope || savedConfig?.volumeScope || "ALL";
+    const { summary: overheadSummary } = await listFixedOverhead({
+      accountingPeriod: reportingMonth,
+      status: "ACTIVE",
+      expenseType: expenseTypeScope
+    });
+    const unitEconomicsLines = await listUnitEconomics({
+      reportingMonth,
+      volumeClassification: volumeScope,
+      includeInactive: false
+    });
+    const customPercentages = {};
+    if (savedConfig?.items) {
+      for (const item of savedConfig.items) {
+        customPercentages[item.unitEconomicsId] = item.allocationPercentage;
+      }
+    }
+    let configInput;
+    if (savedConfig) {
+      if (savedConfig.method === "SINGLE_PRODUCT" && (!savedConfig.targetUnitEconomicsId || !unitEconomicsLines.some((l) => l.id === savedConfig.targetUnitEconomicsId))) {
+        configInput = {
+          method: "CUSTOM_PERCENTAGE",
+          customPercentages: {}
+        };
+      } else {
+        configInput = {
+          method: savedConfig.method,
+          targetUnitEconomicsId: savedConfig.targetUnitEconomicsId,
+          customPercentages
+        };
+      }
+    } else {
+      const hasRevenue = unitEconomicsLines.some((l) => l.sellingPricePerUnit * l.monthlyVolume > 0);
+      configInput = hasRevenue ? { method: "REVENUE_WEIGHTED" } : { method: "CUSTOM_PERCENTAGE", customPercentages: {} };
+    }
+    const calculation = allocateOverheadAndCalculate(
+      unitEconomicsLines,
+      overheadSummary.totalMonthlyOverhead,
+      configInput
+    );
+    return {
+      reportingMonth,
+      expenseTypeScope,
+      volumeScope,
+      overheadSummary,
+      unitEconomicsLines,
+      savedConfig,
+      calculation
+    };
+  }
+  async function saveAllocationConfig(input, actor) {
+    await init();
+    const reportingMonth = String(input.reportingMonth || getCurrentNepalMonth()).trim();
+    if (!isValidReportingMonth(reportingMonth)) {
+      throw new Error("Reporting month must use YYYY-MM format.");
+    }
+    const expenseTypeScope = input.expenseTypeScope || "ALL";
+    const volumeScope = input.volumeScope || "ALL";
+    const { summary: overheadSummary } = await listFixedOverhead({
+      accountingPeriod: reportingMonth,
+      status: "ACTIVE",
+      expenseType: expenseTypeScope
+    });
+    const unitEconomicsLines = await listUnitEconomics({
+      reportingMonth,
+      volumeClassification: volumeScope,
+      includeInactive: false
+    });
+    const calculation = allocateOverheadAndCalculate(unitEconomicsLines, overheadSummary.totalMonthlyOverhead, {
+      method: input.method,
+      targetUnitEconomicsId: input.targetUnitEconomicsId || null,
+      customPercentages: input.customPercentages || {}
+    });
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const configId = uuidv418();
+    const previousConfigs = store.allocationConfigs.map((c) => ({ ...c, items: [...c.items] }));
+    const newItems = calculation.lines.map((line) => ({
+      id: uuidv418(),
+      allocationConfigId: configId,
+      unitEconomicsId: line.id,
+      allocationPercentage: roundFinancial(line.allocationPercentage, 4),
+      allocationShare: roundFinancial(line.allocationShare, 6),
+      allocatedOverhead: roundFinancial(line.allocatedOverhead, 2),
+      createdAt: now,
+      updatedAt: now
+    }));
+    const newConfig = {
+      id: configId,
+      reportingMonth,
+      method: input.method,
+      targetUnitEconomicsId: input.targetUnitEconomicsId || null,
+      expenseTypeScope,
+      volumeScope,
+      totalOverheadPool: roundFinancial(calculation.totalOverhead, 2),
+      allocatedOverhead: roundFinancial(calculation.allocatedOverhead, 2),
+      unallocatedOverhead: roundFinancial(calculation.unallocatedOverhead, 2),
+      notes: input.notes ? String(input.notes).trim() : null,
+      isActive: true,
+      updatedById: actor?.id || null,
+      createdAt: now,
+      updatedAt: now,
+      items: newItems
+    };
+    const previousActive = store.allocationConfigs.find((c) => c.reportingMonth === reportingMonth && c.isActive) || null;
+    try {
+      store.allocationConfigs = store.allocationConfigs.map(
+        (c) => c.reportingMonth === reportingMonth && c.isActive ? { ...c, isActive: false, updatedAt: now } : c
+      );
+      store.allocationConfigs.unshift(newConfig);
+      if (!disableSupabase) {
+        await supabaseAdmin.from("OverheadAllocationConfig").update({ isActive: false, updatedAt: now }).eq("reportingMonth", reportingMonth).eq("isActive", true);
+        const cfgDbRow = { ...newConfig };
+        delete cfgDbRow.items;
+        const { error: cfgErr } = await supabaseAdmin.from("OverheadAllocationConfig").insert([cfgDbRow]);
+        if (cfgErr && !String(cfgErr.message || "").includes("does not exist") && !String(cfgErr.code || "").includes("PGRST")) {
+          throw new Error(cfgErr.message);
+        }
+        if (newItems.length > 0 && !cfgErr) {
+          const { error: itemErr } = await supabaseAdmin.from("OverheadAllocationItem").insert(newItems);
+          if (itemErr) {
+            await supabaseAdmin.from("OverheadAllocationConfig").delete().eq("id", configId);
+            throw new Error(itemErr.message);
+          }
+        }
+      }
+      persistLocal();
+    } catch (err) {
+      store.allocationConfigs = previousConfigs;
+      throw err;
+    }
+    await recordFinancialAudit(
+      {
+        entityType: "ALLOCATION_CONFIG",
+        entityId: configId,
+        action: "ALLOCATION_SAVED",
+        previousData: previousActive,
+        newData: newConfig
+      },
+      actor
+    );
+    await broadcastServerChange("revenue", "UPDATE", configId, newConfig);
+    return { config: newConfig, calculation };
+  }
+  async function createFinancialSnapshot(input, actor) {
+    await init();
+    const workspace = await getAllocationWorkspace({
+      reportingMonth: input.reportingMonth,
+      expenseTypeScope: input.expenseTypeScope,
+      volumeScope: input.volumeScope
+    });
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const label = String(input.label || "").trim() || `${workspace.reportingMonth} Snapshot (${workspace.calculation.method.replace(/_/g, " ")})`;
+    const snapshotConfig = workspace.savedConfig || {
+      id: "ephemeral-preview",
+      reportingMonth: workspace.reportingMonth,
+      method: workspace.calculation.method,
+      targetUnitEconomicsId: null,
+      expenseTypeScope: workspace.expenseTypeScope,
+      volumeScope: workspace.volumeScope,
+      totalOverheadPool: roundFinancial(workspace.calculation.totalOverhead, 2),
+      allocatedOverhead: roundFinancial(workspace.calculation.allocatedOverhead, 2),
+      unallocatedOverhead: roundFinancial(workspace.calculation.unallocatedOverhead, 2),
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+      items: []
+    };
+    const snapshot = {
+      id: uuidv418(),
+      reportingMonth: workspace.reportingMonth,
+      label,
+      allocationMethod: workspace.calculation.method,
+      expenseTypeScope: workspace.expenseTypeScope,
+      volumeScope: workspace.volumeScope,
+      totalFixedOverhead: roundFinancial(workspace.calculation.totalOverhead, 2),
+      allocatedOverhead: roundFinancial(workspace.calculation.allocatedOverhead, 2),
+      unallocatedOverhead: roundFinancial(workspace.calculation.unallocatedOverhead, 2),
+      totalRevenue: roundFinancial(workspace.calculation.companySummary.totalRevenue, 2),
+      totalDirectCosts: roundFinancial(workspace.calculation.companySummary.totalDirectCosts, 2),
+      totalContribution: roundFinancial(workspace.calculation.companySummary.totalContribution, 2),
+      companyOperatingProfit: roundFinancial(workspace.calculation.companySummary.companyOperatingProfit, 2),
+      assumptionsJson: {
+        config: snapshotConfig,
+        unitEconomicsLines: workspace.unitEconomicsLines,
+        overheadExpenses: workspace.overheadSummary.items
+      },
+      resultsJson: workspace.calculation,
+      createdById: actor?.id || null,
+      createdByName: actor?.name || null,
+      createdAt: now
+    };
+    if (!disableSupabase) {
+      const { error } = await supabaseAdmin.from("FinancialPeriodSnapshot").insert([snapshot]);
+      if (error && !String(error.message || "").includes("does not exist") && !String(error.code || "").includes("PGRST")) {
+        console.warn("[SUPABASE SNAPSHOT INSERT WARN]", error.message);
+      }
+    }
+    store.snapshots.unshift(snapshot);
+    persistLocal();
+    await recordFinancialAudit(
+      {
+        entityType: "SNAPSHOT",
+        entityId: snapshot.id,
+        action: "SNAPSHOT_CREATED",
+        newData: {
+          reportingMonth: snapshot.reportingMonth,
+          label: snapshot.label,
+          allocationMethod: snapshot.allocationMethod,
+          companyOperatingProfit: snapshot.companyOperatingProfit
+        }
+      },
+      actor
+    );
+    return snapshot;
+  }
+  async function listSnapshots(reportingMonth) {
+    await init();
+    if (!reportingMonth || reportingMonth === "ALL") {
+      return store.snapshots;
+    }
+    return store.snapshots.filter((s) => s.reportingMonth === reportingMonth);
+  }
+  async function listFinancialAuditEvents(limit = 100) {
+    await init();
+    return store.auditEvents.slice(0, Math.min(300, Math.max(1, limit)));
+  }
+  return {
+    init,
+    listUnitEconomics,
+    createUnitEconomics,
+    updateUnitEconomics,
+    archiveUnitEconomics,
+    listFixedOverhead,
+    createFixedOverhead,
+    updateFixedOverhead,
+    getAllocationWorkspace,
+    saveAllocationConfig,
+    createFinancialSnapshot,
+    listSnapshots,
+    listFinancialAuditEvents
+  };
+}
+var financialStorage = createFinancialStorage();
+
+// api/_server/routes/revenue.ts
 var router16 = Router16();
+var REVENUE_ANALYTICS_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT"];
 var REVENUE_VIEW_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT", "LEAD_TECHNICIAN"];
-function getNepalDateRange(timeframe, customStart, customEnd) {
+function getNepalDateRange(timeframe, customStart, customEnd, reportingMonth) {
   const now = /* @__PURE__ */ new Date();
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kathmandu",
@@ -20074,53 +21300,108 @@ function getNepalDateRange(timeframe, customStart, customEnd) {
   const d = parts.find((p) => p.type === "day")?.value || "01";
   const todayStr = `${y}-${m}-${d}`;
   const currentMonthStr = `${y}-${m}`;
-  const yDate = new Date(now.getTime() - 24 * 60 * 60 * 1e3);
-  const yParts = formatter.formatToParts(yDate);
-  const yy = yParts.find((p) => p.type === "year")?.value || "2026";
-  const ym = yParts.find((p) => p.type === "month")?.value || "01";
-  const yd = yParts.find((p) => p.type === "day")?.value || "01";
-  const yesterdayStr = `${yy}-${ym}-${yd}`;
+  const shiftDays = (baseDate, deltaDays) => {
+    const dt = new Date(baseDate.getTime() + deltaDays * 24 * 60 * 60 * 1e3);
+    const p = formatter.formatToParts(dt);
+    const sy = p.find((x) => x.type === "year")?.value || y;
+    const sm = p.find((x) => x.type === "month")?.value || m;
+    const sd = p.find((x) => x.type === "day")?.value || d;
+    return `${sy}-${sm}-${sd}`;
+  };
+  const getPreviousMonthStr = (ymStr) => {
+    const [yrStr, moStr] = ymStr.split("-");
+    const yr = parseInt(yrStr, 10);
+    const mo = parseInt(moStr, 10);
+    const prevMo = mo === 1 ? 12 : mo - 1;
+    const prevYr = mo === 1 ? yr - 1 : yr;
+    return {
+      ym: `${prevYr}-${String(prevMo).padStart(2, "0")}`,
+      year: prevYr,
+      month: prevMo
+    };
+  };
+  const yesterdayStr = shiftDays(now, -1);
+  const twoDaysAgoStr = shiftDays(now, -2);
   const dayOfWeek = now.getDay();
-  const startOfWeekDate = new Date(now.getTime() - dayOfWeek * 24 * 60 * 60 * 1e3);
-  const wParts = formatter.formatToParts(startOfWeekDate);
-  const wy = wParts.find((p) => p.type === "year")?.value || y;
-  const wm = wParts.find((p) => p.type === "month")?.value || m;
-  const wd = wParts.find((p) => p.type === "day")?.value || d;
-  const startOfWeekStr = `${wy}-${wm}-${wd}`;
+  const startOfWeekStr = shiftDays(now, -dayOfWeek);
+  const prevWeekStartStr = shiftDays(now, -dayOfWeek - 7);
+  const prevWeekEndStr = shiftDays(now, -dayOfWeek - 1);
   const currentMonthNum = parseInt(m, 10);
   const currentYearNum = parseInt(y, 10);
   const lastMonthNum = currentMonthNum === 1 ? 12 : currentMonthNum - 1;
   const lastMonthYear = currentMonthNum === 1 ? currentYearNum - 1 : currentYearNum;
   const lastMonthStr = `${lastMonthYear}-${String(lastMonthNum).padStart(2, "0")}`;
-  let startDate = `${y}-01-01`;
+  let startDate = `${currentMonthStr}-01`;
   let endDate = todayStr;
+  let previousStartDate = null;
+  let previousEndDate = null;
+  let previousLabel = null;
   switch (timeframe?.toUpperCase()) {
     case "TODAY":
       startDate = todayStr;
       endDate = todayStr;
+      previousStartDate = yesterdayStr;
+      previousEndDate = yesterdayStr;
+      previousLabel = "Yesterday";
       break;
     case "YESTERDAY":
       startDate = yesterdayStr;
       endDate = yesterdayStr;
+      previousStartDate = twoDaysAgoStr;
+      previousEndDate = twoDaysAgoStr;
+      previousLabel = "Day Before Yesterday";
       break;
     case "THIS_WEEK":
       startDate = startOfWeekStr;
       endDate = todayStr;
+      previousStartDate = prevWeekStartStr;
+      previousEndDate = prevWeekEndStr;
+      previousLabel = "Previous Week";
       break;
-    case "THIS_MONTH":
+    case "THIS_MONTH": {
       startDate = `${currentMonthStr}-01`;
       endDate = todayStr;
+      const daysInPrev = new Date(lastMonthYear, lastMonthNum, 0).getDate();
+      previousStartDate = `${lastMonthStr}-01`;
+      previousEndDate = `${lastMonthStr}-${String(daysInPrev).padStart(2, "0")}`;
+      previousLabel = `Previous Month (${lastMonthStr})`;
       break;
+    }
     case "LAST_MONTH": {
       const daysInLastMonth = new Date(lastMonthYear, lastMonthNum, 0).getDate();
       startDate = `${lastMonthStr}-01`;
       endDate = `${lastMonthStr}-${String(daysInLastMonth).padStart(2, "0")}`;
+      const prior = getPreviousMonthStr(lastMonthStr);
+      const daysInPrior = new Date(prior.year, prior.month, 0).getDate();
+      previousStartDate = `${prior.ym}-01`;
+      previousEndDate = `${prior.ym}-${String(daysInPrior).padStart(2, "0")}`;
+      previousLabel = `Prior Month (${prior.ym})`;
       break;
     }
-    case "THIS_YEAR":
+    case "SELECTED_MONTH": {
+      const targetMonth = reportingMonth && isValidReportingMonth(reportingMonth) ? reportingMonth.trim() : currentMonthStr;
+      const [selYStr, selMStr] = targetMonth.split("-");
+      const selY = parseInt(selYStr, 10);
+      const selM = parseInt(selMStr, 10);
+      const daysInSel = new Date(selY, selM, 0).getDate();
+      startDate = `${targetMonth}-01`;
+      endDate = `${targetMonth}-${String(daysInSel).padStart(2, "0")}`;
+      const prior = getPreviousMonthStr(targetMonth);
+      const daysInPrior = new Date(prior.year, prior.month, 0).getDate();
+      previousStartDate = `${prior.ym}-01`;
+      previousEndDate = `${prior.ym}-${String(daysInPrior).padStart(2, "0")}`;
+      previousLabel = `Prior Month (${prior.ym})`;
+      break;
+    }
+    case "THIS_YEAR": {
       startDate = `${y}-01-01`;
       endDate = todayStr;
+      const prevY = currentYearNum - 1;
+      previousStartDate = `${prevY}-01-01`;
+      previousEndDate = `${prevY}-12-31`;
+      previousLabel = `${prevY}`;
       break;
+    }
     case "CUSTOM":
       if (customStart) startDate = customStart;
       if (customEnd) endDate = customEnd;
@@ -20140,6 +21421,9 @@ function getNepalDateRange(timeframe, customStart, customEnd) {
     currentMonthStr,
     startDate,
     endDate,
+    previousStartDate,
+    previousEndDate,
+    previousLabel,
     year: y,
     month: m
   };
@@ -20191,42 +21475,57 @@ function classifyRepairCategory(problem = "", deviceBrand = "") {
   }
   return "Other Specialized Repair";
 }
-function extractPartsCost(partsUsed, estimatedCost = 0) {
+function extractPartsCost(partsUsed, _estimatedCost = 0, inventoryMap) {
   if (!partsUsed) {
     return { partsCost: 0, partsSummary: "" };
   }
   let cost = 0;
   let summary = "";
+  const resolvePartCost = (p) => {
+    const inlineCost = Number(p?.purchasePrice ?? p?.cost ?? p?.price ?? 0);
+    if (Number.isFinite(inlineCost) && inlineCost > 0) return inlineCost;
+    const invId = p?.inventoryItemId || p?.itemId || p?.id;
+    if (invId && inventoryMap?.has(String(invId))) {
+      const invCost = Number(inventoryMap.get(String(invId))?.purchasePrice ?? 0);
+      if (Number.isFinite(invCost) && invCost > 0) return invCost;
+    }
+    return 0;
+  };
   if (typeof partsUsed === "string") {
     try {
       const parsed = JSON.parse(partsUsed);
       if (Array.isArray(parsed)) {
         parsed.forEach((p) => {
-          const itemCost = Number(p.purchasePrice || p.cost || p.price || 0);
-          const qty = Number(p.quantity || 1);
+          const itemCost = resolvePartCost(p);
+          const qty = Math.max(0, Number(p?.quantity ?? 1) || 0);
           cost += itemCost * qty;
-          summary += summary ? `, ${p.name || p.brand || "Part"}` : p.name || p.brand || "Part";
+          const label = p?.name || p?.brand || "Part";
+          summary += summary ? `, ${label}` : label;
         });
       } else if (typeof parsed === "object" && parsed !== null) {
-        cost = Number(parsed.cost || parsed.purchasePrice || 0);
+        cost = resolvePartCost(parsed);
         summary = parsed.name || "Component";
       }
     } catch {
       summary = partsUsed.trim();
-      const match = partsUsed.match(/cost:?\s*Rs\.?\s*(\d+(\.\d+)?)/i) || partsUsed.match(/(\d+)\s*(npr|rs)/i);
+      const match = partsUsed.match(/cost:?\s*(?:Rs\.?|NPR)\s*(\d+(\.\d+)?)/i) || partsUsed.match(/(\d+(?:\.\d+)?)\s*(npr|rs)/i);
       if (match && match[1]) {
-        cost = parseFloat(match[1]);
+        const parsedCost = parseFloat(match[1]);
+        if (Number.isFinite(parsedCost) && parsedCost >= 0) {
+          cost = parsedCost;
+        }
       }
     }
   } else if (Array.isArray(partsUsed)) {
     partsUsed.forEach((p) => {
-      const itemCost = Number(p.purchasePrice || p.cost || p.price || 0);
-      const qty = Number(p.quantity || 1);
+      const itemCost = resolvePartCost(p);
+      const qty = Math.max(0, Number(p?.quantity ?? 1) || 0);
       cost += itemCost * qty;
-      summary += summary ? `, ${p.name || "Part"}` : p.name || "Part";
+      const label = p?.name || p?.brand || "Part";
+      summary += summary ? `, ${label}` : label;
     });
   }
-  return { partsCost: Math.round(cost * 100) / 100, partsSummary: summary };
+  return { partsCost: roundFinancial(cost, 2), partsSummary: summary };
 }
 router16.get("/overview", authenticate, async (req, res) => {
   try {
@@ -20241,12 +21540,21 @@ router16.get("/overview", authenticate, async (req, res) => {
     const timeframe = req.query.timeframe || "THIS_MONTH";
     const customStart = req.query.startDate;
     const customEnd = req.query.endDate;
+    const reportingMonthParam = req.query.reportingMonth;
     const branchFilter = req.query.branchId;
     const technicianFilter = req.query.technicianId;
     const brandFilter = req.query.deviceBrand;
     const statusFilter = req.query.status;
     const paymentStatusFilter = req.query.paymentStatus;
-    const { startDate, endDate, todayStr, currentMonthStr } = getNepalDateRange(timeframe, customStart, customEnd);
+    const {
+      startDate,
+      endDate,
+      previousStartDate,
+      previousEndDate,
+      previousLabel,
+      todayStr,
+      currentMonthStr
+    } = getNepalDateRange(timeframe, customStart, customEnd, reportingMonthParam);
     let query = supabaseAdmin.from("Repair").select(`
         id,
         repairNumber,
@@ -20370,7 +21678,7 @@ router16.get("/overview", authenticate, async (req, res) => {
       if (r.isCourierOut && r.courierOutPaymentStatus === "PAID") {
         courierOutTotal += Number(r.courierOutCharge || 0);
       }
-      const { partsCost } = extractPartsCost(r.partsUsed, est);
+      const { partsCost } = extractPartsCost(r.partsUsed, est, inventoryMap);
       totalPartsCost += partsCost;
       if (status === "DELIVERED" || status === "READY_FOR_PICKUP" || status === "REPAIRED") {
         completedRepairsCount++;
@@ -20468,27 +21776,164 @@ router16.get("/overview", authenticate, async (req, res) => {
         count: 0
       });
     }
-    const grossProfit = Math.round((grossRevenue - totalPartsCost - totalDamageLoss) * 100) / 100;
-    const operatingExpenses = 0;
-    const netProfit = Math.round((grossProfit - operatingExpenses) * 100) / 100;
-    const profitMargin = grossRevenue > 0 ? Math.round(netProfit / grossRevenue * 100 * 10) / 10 : 0;
-    const averageTicket = filteredRepairs.length > 0 ? Math.round(grossRevenue / filteredRepairs.length) : 0;
+    const tfUpper = (timeframe || "THIS_MONTH").toUpperCase();
+    const targetPeriodMonth = tfUpper === "LAST_MONTH" || tfUpper === "SELECTED_MONTH" ? startDate.slice(0, 7) : tfUpper === "CUSTOM" && startDate && endDate && startDate.slice(0, 7) === endDate.slice(0, 7) ? startDate.slice(0, 7) : reportingMonthParam && isValidReportingMonth(reportingMonthParam) ? reportingMonthParam.trim() : currentMonthStr;
+    const { summary: periodOverheadSummary } = await financialStorage.listFixedOverhead({
+      accountingPeriod: targetPeriodMonth,
+      status: "ACTIVE"
+    });
+    let operatingExpenses = 0;
+    const isMonthlyOrLongerScope = tfUpper === "THIS_MONTH" || tfUpper === "LAST_MONTH" || tfUpper === "SELECTED_MONTH" || tfUpper === "THIS_YEAR" || tfUpper === "ALL" || tfUpper === "CUSTOM" && Boolean(startDate && endDate);
+    if (tfUpper === "THIS_MONTH" || tfUpper === "LAST_MONTH" || tfUpper === "SELECTED_MONTH") {
+      operatingExpenses = roundFinancial(periodOverheadSummary.actualMonthlyOverhead, 2);
+    } else if (tfUpper === "CUSTOM" && startDate && endDate) {
+      if (startDate.slice(0, 7) === endDate.slice(0, 7)) {
+        operatingExpenses = roundFinancial(periodOverheadSummary.actualMonthlyOverhead, 2);
+      } else {
+        const { expenses: allActiveActual } = await financialStorage.listFixedOverhead({
+          status: "ACTIVE",
+          expenseType: "ACTUAL"
+        });
+        const startMonth = startDate.slice(0, 7);
+        const endMonth = endDate.slice(0, 7);
+        operatingExpenses = roundFinancial(
+          allActiveActual.filter((e) => e.accountingPeriod >= startMonth && e.accountingPeriod <= endMonth).reduce((sum, e) => sum + e.monthlyEquivalent, 0),
+          2
+        );
+      }
+    } else if (tfUpper === "THIS_YEAR" || tfUpper === "ALL") {
+      const { expenses: allActiveActual } = await financialStorage.listFixedOverhead({
+        status: "ACTIVE",
+        expenseType: "ACTUAL"
+      });
+      const startMonth = startDate.slice(0, 7);
+      const endMonth = endDate.slice(0, 7);
+      operatingExpenses = roundFinancial(
+        allActiveActual.filter((e) => e.accountingPeriod >= startMonth && e.accountingPeriod <= endMonth).reduce((sum, e) => sum + e.monthlyEquivalent, 0),
+        2
+      );
+    }
+    grossRevenue = roundFinancial(grossRevenue, 2);
+    estimatedBilled = roundFinancial(estimatedBilled, 2);
+    outstandingReceivables = roundFinancial(outstandingReceivables, 2);
+    totalAdvanceCollected = roundFinancial(totalAdvanceCollected, 2);
+    totalSettlementCollected = roundFinancial(totalSettlementCollected, 2);
+    totalPartsCost = roundFinancial(totalPartsCost, 2);
+    totalDamageLoss = roundFinancial(totalDamageLoss, 2);
+    const totalDirectCostsAll = roundFinancial(totalPartsCost + totalDamageLoss, 2);
+    const grossProfit = roundFinancial(grossRevenue - totalDirectCostsAll, 2);
+    const netProfit = roundFinancial(grossProfit - operatingExpenses, 2);
+    const grossMarginPct = grossRevenue > 0 ? roundFinancial(grossProfit / grossRevenue * 100, 2) : null;
+    const profitMargin = grossRevenue > 0 ? roundFinancial(netProfit / grossRevenue * 100, 1) : 0;
+    const netMarginPct = grossRevenue > 0 ? roundFinancial(netProfit / grossRevenue * 100, 2) : null;
+    const averageTicket = filteredRepairs.length > 0 ? roundFinancial(grossRevenue / filteredRepairs.length, 2) : 0;
+    let comparison = {
+      available: false,
+      previousLabel: previousLabel || null,
+      previousRange: previousStartDate && previousEndDate ? { startDate: previousStartDate, endDate: previousEndDate } : null,
+      revenuePctChange: null,
+      directCostPctChange: null,
+      grossProfitPctChange: null,
+      netProfitPctChange: null,
+      previousRevenue: 0,
+      previousDirectCosts: 0,
+      previousGrossProfit: 0,
+      previousNetProfit: 0,
+      previousRepairsCount: 0
+    };
+    if (previousStartDate && previousEndDate) {
+      const prevRepairs = allRepairs.filter((r) => {
+        const createdNepalDate = toNepalDate(r.createdAt);
+        if (!createdNepalDate || createdNepalDate < previousStartDate || createdNepalDate > previousEndDate) {
+          return false;
+        }
+        if (brandFilter && brandFilter !== "ALL" && !matchesBrandFilter(r.deviceBrand, brandFilter)) {
+          return false;
+        }
+        if (statusFilter && statusFilter !== "ALL" && r.status !== statusFilter) {
+          return false;
+        }
+        if (paymentStatusFilter && paymentStatusFilter !== "ALL" && r.paymentStatus !== paymentStatusFilter) {
+          return false;
+        }
+        return true;
+      });
+      let prevRev = 0;
+      let prevParts = 0;
+      prevRepairs.forEach((r) => {
+        const paid = Math.max(0, Number(r.totalPaid || 0));
+        const est = Math.max(0, Number(r.estimatedCost || 0));
+        prevRev += paid;
+        prevParts += extractPartsCost(r.partsUsed, est, inventoryMap).partsCost;
+      });
+      const prevDamageRes = await queryDamageRecords({
+        includeArchived: false,
+        startDate: previousStartDate,
+        endDate: previousEndDate,
+        limit: 1e3
+      });
+      const prevDamages = Array.isArray(prevDamageRes) ? prevDamageRes : prevDamageRes?.records || [];
+      const prevDmgCost = prevDamages.reduce((s, d) => s + Number(d.estimatedCost || 0), 0);
+      let prevOverhead = 0;
+      if (tfUpper === "THIS_MONTH" || tfUpper === "LAST_MONTH" || tfUpper === "SELECTED_MONTH") {
+        const { summary: prevOhSummary } = await financialStorage.listFixedOverhead({
+          accountingPeriod: previousStartDate.slice(0, 7),
+          status: "ACTIVE"
+        });
+        prevOverhead = roundFinancial(prevOhSummary.actualMonthlyOverhead, 2);
+      }
+      const prevDirect = roundFinancial(prevParts + prevDmgCost, 2);
+      const prevGross = roundFinancial(prevRev - prevDirect, 2);
+      const prevNet = roundFinancial(prevGross - prevOverhead, 2);
+      const hasPriorActivity = prevRepairs.length > 0 || prevRev > 0 || prevOverhead > 0;
+      const calcDelta = (curr, prev) => Math.abs(prev) > 1e-3 ? roundFinancial((curr - prev) / Math.abs(prev) * 100, 1) : null;
+      comparison = {
+        available: hasPriorActivity,
+        previousLabel,
+        previousRange: { startDate: previousStartDate, endDate: previousEndDate },
+        revenuePctChange: hasPriorActivity ? calcDelta(grossRevenue, prevRev) : null,
+        directCostPctChange: hasPriorActivity ? calcDelta(totalDirectCostsAll, prevDirect) : null,
+        grossProfitPctChange: hasPriorActivity ? calcDelta(grossProfit, prevGross) : null,
+        netProfitPctChange: hasPriorActivity ? calcDelta(netProfit, prevNet) : null,
+        previousRevenue: roundFinancial(prevRev, 2),
+        previousDirectCosts: prevDirect,
+        previousGrossProfit: prevGross,
+        previousNetProfit: prevNet,
+        previousRepairsCount: prevRepairs.length
+      };
+    }
+    const allocationWorkspace = await financialStorage.getAllocationWorkspace({
+      reportingMonth: targetPeriodMonth
+    });
+    const portfolioSummary = summarizePortfolioKPIs(allocationWorkspace.calculation);
     const categoryBreakdown = Array.from(categoryStatsMap.values()).sort((a, b) => b.revenue - a.revenue).map((c) => ({
       ...c,
+      revenue: roundFinancial(c.revenue, 2),
+      cost: roundFinancial(c.cost, 2),
+      profit: roundFinancial(c.profit, 2),
       percentage: grossRevenue > 0 ? Math.round(c.revenue / grossRevenue * 100) : 0,
-      margin: c.revenue > 0 ? Math.round(c.profit / c.revenue * 100 * 10) / 10 : 0
+      margin: c.revenue > 0 ? roundFinancial(c.profit / c.revenue * 100, 1) : 0
     }));
     const brandBreakdown = Array.from(brandStatsMap.values()).sort((a, b) => b.revenue - a.revenue).map((b) => ({
       ...b,
+      revenue: roundFinancial(b.revenue, 2),
+      cost: roundFinancial(b.cost, 2),
+      profit: roundFinancial(b.profit, 2),
       percentage: grossRevenue > 0 ? Math.round(b.revenue / grossRevenue * 100) : 0
     }));
-    const technicianPerformance = Array.from(technicianStatsMap.values()).sort((a, b) => b.revenue - a.revenue);
+    const technicianPerformance = Array.from(technicianStatsMap.values()).sort((a, b) => b.revenue - a.revenue).map((t) => ({
+      ...t,
+      revenue: roundFinancial(t.revenue, 2),
+      cost: roundFinancial(t.cost, 2),
+      profit: roundFinancial(t.profit, 2)
+    }));
     const mostProfitableCategory = categoryBreakdown.length > 0 ? categoryBreakdown[0] : null;
     const lowestProfitCategory = categoryBreakdown.length > 1 ? categoryBreakdown[categoryBreakdown.length - 1] : null;
     const topPerformingTechnician = technicianPerformance.length > 0 ? technicianPerformance[0] : null;
     return res.json({
       success: true,
       timeframe,
+      reportingMonth: targetPeriodMonth,
       dateRange: { startDate, endDate },
       role: userRole,
       summary: {
@@ -20499,18 +21944,35 @@ router16.get("/overview", authenticate, async (req, res) => {
         totalSettlementCollected,
         totalPartsCost,
         totalDamageLoss,
+        totalDirectCosts: totalDirectCostsAll,
+        operatingExpenses,
         grossProfit,
+        grossMarginPct,
         netProfit,
         profitMargin,
+        netMarginPct,
         averageTicket,
+        isMonthlyOrLongerScope,
         totalRepairsCount: filteredRepairs.length,
         completedRepairsCount,
         paidRepairsCount,
         partialRepairsCount,
         unpaidRepairsCount,
-        courierInTotal,
-        courierOutTotal
+        courierInTotal: roundFinancial(courierInTotal, 2),
+        courierOutTotal: roundFinancial(courierOutTotal, 2),
+        fixedOverheadReference: {
+          accountingPeriod: targetPeriodMonth,
+          actualMonthlyOverhead: roundFinancial(periodOverheadSummary.actualMonthlyOverhead, 2),
+          budgetedMonthlyOverhead: roundFinancial(periodOverheadSummary.budgetedMonthlyOverhead, 2),
+          totalMonthlyOverhead: roundFinancial(periodOverheadSummary.totalMonthlyOverhead, 2)
+        },
+        portfolioSummary: {
+          ...portfolioSummary,
+          allocationMethod: allocationWorkspace.calculation.method,
+          isReconciled: allocationWorkspace.calculation.isReconciled
+        }
       },
+      comparison,
       trend,
       categoryBreakdown,
       brandBreakdown,
@@ -20520,6 +21982,7 @@ router16.get("/overview", authenticate, async (req, res) => {
         lowestProfitCategory,
         topPerformingTechnician,
         damageLossImpact: totalDamageLoss,
+        operatingExpensesImpact: operatingExpenses,
         partsCostRatio: grossRevenue > 0 ? Math.round(totalPartsCost / grossRevenue * 100) : 0
       }
     });
@@ -20544,13 +22007,14 @@ router16.get("/repairs", authenticate, async (req, res) => {
     const timeframe = req.query.timeframe || "ALL";
     const customStart = req.query.startDate;
     const customEnd = req.query.endDate;
+    const reportingMonthParam = req.query.reportingMonth;
     const statusFilter = req.query.status;
     const paymentStatusFilter = req.query.paymentStatus;
     const brandFilter = req.query.brand;
     const techFilter = req.query.technicianId;
     const sortBy = req.query.sortBy || "createdAt";
     const sortOrder = req.query.sortOrder === "asc" ? "asc" : "desc";
-    const { startDate, endDate } = getNepalDateRange(timeframe, customStart, customEnd);
+    const { startDate, endDate } = getNepalDateRange(timeframe, customStart, customEnd, reportingMonthParam);
     let query = supabaseAdmin.from("Repair").select(`
         id,
         repairNumber,
@@ -20593,6 +22057,9 @@ router16.get("/repairs", authenticate, async (req, res) => {
     const { data: usersData } = await supabaseAdmin.from("User").select("id, name, email, role");
     const staffMap = /* @__PURE__ */ new Map();
     (usersData || []).forEach((u) => staffMap.set(u.id, u));
+    const { data: inventoryItems } = await supabaseAdmin.from("InventoryItem").select("id, purchasePrice");
+    const inventoryMap = /* @__PURE__ */ new Map();
+    (inventoryItems || []).forEach((item) => inventoryMap.set(item.id, item));
     await initializeDamageStorage();
     const damageResult = await queryDamageRecords({ includeArchived: false, limit: 2e3 });
     const damageRecords = Array.isArray(damageResult) ? damageResult : damageResult?.records || [];
@@ -20606,12 +22073,12 @@ router16.get("/repairs", authenticate, async (req, res) => {
       const paid = Math.max(0, Number(r.totalPaid || 0));
       const est = Math.max(0, Number(r.estimatedCost || 0));
       const adv = Math.max(0, Number(r.advancePaid || 0));
-      const balanceDue = Math.max(0, est - paid);
-      const { partsCost, partsSummary } = extractPartsCost(r.partsUsed, est);
-      const damageCost = damageByRepair.get(r.id) || damageByRepair.get(r.repairNumber) || 0;
-      const totalDirectCost = partsCost + damageCost;
-      const grossProfit = Math.round((paid - totalDirectCost) * 100) / 100;
-      const profitMargin = paid > 0 ? Math.round(grossProfit / paid * 100 * 10) / 10 : 0;
+      const balanceDue = roundFinancial(Math.max(0, est - paid), 2);
+      const { partsCost, partsSummary } = extractPartsCost(r.partsUsed, est, inventoryMap);
+      const damageCost = roundFinancial(damageByRepair.get(r.id) || damageByRepair.get(r.repairNumber) || 0, 2);
+      const totalDirectCost = roundFinancial(partsCost + damageCost, 2);
+      const grossProfit = roundFinancial(paid - totalDirectCost, 2);
+      const profitMargin = paid > 0 ? roundFinancial(grossProfit / paid * 100, 1) : 0;
       const technician = r.technicianId ? staffMap.get(r.technicianId)?.name || "Former Staff" : "Unassigned";
       return {
         id: r.id,
@@ -20723,19 +22190,20 @@ router16.post("/payments", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MAN
     if (!repairId) {
       return res.status(400).json({ error: "Repair ID is required." });
     }
-    const payAmount = parseFloat(amount);
-    if (isNaN(payAmount) || payAmount <= 0) {
-      return res.status(400).json({ error: "Payment amount must be a positive number." });
+    const rawPayAmount = Number(amount);
+    if (!Number.isFinite(rawPayAmount) || rawPayAmount <= 0) {
+      return res.status(400).json({ error: "Payment amount must be a finite positive number." });
     }
+    const payAmount = roundFinancial(rawPayAmount, 2);
     const { data: repair, error: fetchErr } = await supabaseAdmin.from("Repair").select("*").eq("id", repairId).single();
     if (fetchErr || !repair) {
       return res.status(404).json({ error: "Repair record not found." });
     }
     const currentTotalPaid = Number(repair.totalPaid || 0);
     const currentEstCost = Number(repair.estimatedCost || 0);
-    const newTotalPaid = Math.round((currentTotalPaid + payAmount) * 100) / 100;
+    const newTotalPaid = roundFinancial(currentTotalPaid + payAmount, 2);
     const newPaymentStatus = newTotalPaid >= currentEstCost && currentEstCost > 0 ? "PAID" : newTotalPaid > 0 ? "PARTIAL" : "UNPAID";
-    const paymentId = uuidv418();
+    const paymentId = uuidv419();
     const { error: payInsertErr } = await supabaseAdmin.from("Payment").insert({
       id: paymentId,
       repairId,
@@ -20745,7 +22213,8 @@ router16.post("/payments", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MAN
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
     });
     if (payInsertErr) {
-      console.warn("[PAYMENT INSERT WARN]", payInsertErr);
+      console.error("[PAYMENT INSERT ERROR]", payInsertErr);
+      return res.status(500).json({ error: "Failed to persist payment ledger entry: " + payInsertErr.message });
     }
     const updatePayload = {
       totalPaid: newTotalPaid,
@@ -20757,6 +22226,7 @@ router16.post("/payments", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MAN
     }
     const { error: repairUpdateErr } = await supabaseAdmin.from("Repair").update(updatePayload).eq("id", repairId);
     if (repairUpdateErr) {
+      await supabaseAdmin.from("Payment").delete().eq("id", paymentId);
       return res.status(500).json({ error: "Failed to update repair payment status: " + repairUpdateErr.message });
     }
     await logAudit({
@@ -20780,7 +22250,7 @@ router16.post("/payments", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MAN
     });
     return res.json({
       success: true,
-      message: `Payment of Rs. ${payAmount.toLocaleString()} recorded successfully for ${repair.repairNumber}.`,
+      message: `Payment of ${formatNPR(payAmount)} recorded successfully for ${repair.repairNumber}.`,
       payment: {
         id: paymentId,
         repairId,
@@ -20810,8 +22280,16 @@ router16.get("/transactions", authenticate, async (req, res) => {
     const repairMap = /* @__PURE__ */ new Map();
     (repairs || []).forEach((r) => repairMap.set(r.id, r));
     const ledger = [];
+    const recordedPaymentTotalsByRepair = /* @__PURE__ */ new Map();
     (payments || []).forEach((p) => {
       const rep = repairMap.get(p.repairId);
+      const amt = roundFinancial(Number(p.amount || 0), 2);
+      if (p.repairId) {
+        recordedPaymentTotalsByRepair.set(
+          p.repairId,
+          (recordedPaymentTotalsByRepair.get(p.repairId) || 0) + amt
+        );
+      }
       ledger.push({
         id: p.id,
         date: p.createdAt,
@@ -20821,24 +22299,27 @@ router16.get("/transactions", authenticate, async (req, res) => {
         customerName: rep ? rep.customerName : "Walk-in Customer",
         customerPhone: rep ? rep.customerPhone : "",
         description: `Customer payment for ${rep ? formatDeviceName(rep.deviceBrand, rep.deviceModel).fullName : "Repair Service"}`,
-        amount: Number(p.amount || 0),
+        amount: amt,
         method: p.method || "CASH",
         reference: p.reference || "N/A",
         status: "COMPLETED"
       });
     });
     (repairs || []).forEach((r) => {
-      if (Number(r.totalPaid || 0) > 0 && !ledger.some((l) => l.repairNumber === r.repairNumber)) {
+      const totalPaid = roundFinancial(Number(r.totalPaid || 0), 2);
+      const recordedPaymentsSum = roundFinancial(recordedPaymentTotalsByRepair.get(r.id) || 0, 2);
+      const unloggedCollection = roundFinancial(totalPaid - recordedPaymentsSum, 2);
+      if (unloggedCollection > 0.01) {
         ledger.push({
           id: `tx-${r.id}`,
           date: r.createdAt,
           nepalDate: toNepalDate(r.createdAt),
-          type: "INTAKE_COLLECTION",
+          type: recordedPaymentsSum > 0 ? "INTAKE_ADVANCE" : "INTAKE_COLLECTION",
           repairNumber: r.repairNumber,
           customerName: r.customerName,
           customerPhone: r.customerPhone,
-          description: `Repair collection for ${formatDeviceName(r.deviceBrand, r.deviceModel).fullName}`,
-          amount: Number(r.totalPaid || 0),
+          description: `${recordedPaymentsSum > 0 ? "Intake advance" : "Repair collection"} for ${formatDeviceName(r.deviceBrand, r.deviceModel).fullName}`,
+          amount: unloggedCollection,
           method: "CASH / DIRECT",
           reference: r.repairNumber,
           status: "COMPLETED"
@@ -20882,20 +22363,400 @@ router16.get("/transactions", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve transaction journal." });
   }
 });
+function getActor(req) {
+  return {
+    id: req.user?.id || null,
+    name: req.user?.name || req.user?.email || "Staff",
+    role: req.user?.role || null
+  };
+}
+router16.get("/catalog-sources", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (_req, res) => {
+  try {
+    const [repairPricesRes, productsRes, inventoryRes] = await Promise.all([
+      supabaseAdmin.from("RepairPrice").select("id, brand, model, category, serviceName, problem, price, status").eq("status", "ACTIVE").limit(400),
+      supabaseAdmin.from("Product").select("id, name, category, price, discountPrice, stockQuantity").limit(300),
+      supabaseAdmin.from("InventoryItem").select("id, name, brand, model, sku, category, purchasePrice, sellingPrice, status").eq("status", "ACTIVE").limit(400)
+    ]);
+    return res.json({
+      success: true,
+      repairServices: Array.isArray(repairPricesRes.data) ? repairPricesRes.data : [],
+      products: Array.isArray(productsRes.data) ? productsRes.data : [],
+      inventoryItems: Array.isArray(inventoryRes.data) ? inventoryRes.data : []
+    });
+  } catch (err) {
+    console.error("[CATALOG SOURCES ERROR]", err);
+    return res.status(500).json({ error: "Failed to load existing catalog items." });
+  }
+});
+router16.get("/unit-economics", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const reportingMonth = req.query.reportingMonth || getCurrentNepalMonth();
+    const category = req.query.category || "ALL";
+    const volumeClassification = req.query.volumeClassification || "ALL";
+    const includeInactive = req.query.includeInactive === "true";
+    const items = await financialStorage.listUnitEconomics({
+      reportingMonth,
+      category,
+      volumeClassification,
+      includeInactive
+    });
+    return res.json({ success: true, reportingMonth, items });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "Failed to fetch unit economics records." });
+  }
+});
+router16.post("/unit-economics", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const created = await financialStorage.createUnitEconomics(req.body, getActor(req));
+    return res.status(201).json({ success: true, item: created });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "Failed to create unit economics record." });
+  }
+});
+router16.put("/unit-economics/:id", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const updated = await financialStorage.updateUnitEconomics(req.params.id, req.body, getActor(req));
+    return res.json({ success: true, item: updated });
+  } catch (err) {
+    const status = String(err.message || "").includes("not found") ? 404 : 400;
+    return res.status(status).json({ error: err.message || "Failed to update unit economics record." });
+  }
+});
+router16.delete("/unit-economics/:id", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const archived = await financialStorage.archiveUnitEconomics(req.params.id, getActor(req));
+    return res.json({ success: true, item: archived });
+  } catch (err) {
+    const status = String(err.message || "").includes("not found") ? 404 : 400;
+    return res.status(status).json({ error: err.message || "Failed to archive unit economics record." });
+  }
+});
+router16.get("/overhead", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const accountingPeriod = req.query.accountingPeriod || getCurrentNepalMonth();
+    const category = req.query.category || "ALL";
+    const status = req.query.status || "ALL";
+    const expenseType = req.query.expenseType || "ALL";
+    const result = await financialStorage.listFixedOverhead({
+      accountingPeriod,
+      category,
+      status,
+      expenseType
+    });
+    return res.json({ success: true, accountingPeriod, ...result });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "Failed to fetch monthly fixed overhead." });
+  }
+});
+router16.post("/overhead", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const created = await financialStorage.createFixedOverhead(req.body, getActor(req));
+    return res.status(201).json({ success: true, item: created });
+  } catch (err) {
+    const status = String(err.message || "").includes("Duplicate") ? 409 : 400;
+    return res.status(status).json({ error: err.message || "Failed to create overhead expense." });
+  }
+});
+router16.put("/overhead/:id", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const updated = await financialStorage.updateFixedOverhead(req.params.id, req.body, getActor(req));
+    return res.json({ success: true, item: updated });
+  } catch (err) {
+    const msg = String(err.message || "");
+    const status = msg.includes("not found") ? 404 : msg.includes("Duplicate") ? 409 : 400;
+    return res.status(status).json({ error: msg || "Failed to update overhead expense." });
+  }
+});
+router16.patch("/overhead/:id/status", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const nextStatus = req.body?.status;
+    if (!["ACTIVE", "INACTIVE", "ARCHIVED"].includes(nextStatus)) {
+      return res.status(400).json({ error: "Invalid overhead status. Expected ACTIVE, INACTIVE, or ARCHIVED." });
+    }
+    const updated = await financialStorage.updateFixedOverhead(req.params.id, { status: nextStatus }, getActor(req));
+    return res.json({ success: true, item: updated });
+  } catch (err) {
+    const msg = String(err.message || "");
+    const status = msg.includes("not found") ? 404 : msg.includes("Duplicate") ? 409 : 400;
+    return res.status(status).json({ error: msg || "Failed to update overhead status." });
+  }
+});
+router16.get("/allocation", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const reportingMonth = req.query.reportingMonth || getCurrentNepalMonth();
+    const expenseTypeScope = req.query.expenseTypeScope;
+    const volumeScope = req.query.volumeScope;
+    const workspace = await financialStorage.getAllocationWorkspace({
+      reportingMonth,
+      expenseTypeScope,
+      volumeScope
+    });
+    return res.json({ success: true, ...workspace });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "Failed to load overhead allocation workspace." });
+  }
+});
+router16.put("/allocation", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const {
+      reportingMonth,
+      method,
+      targetUnitEconomicsId,
+      customPercentages,
+      expenseTypeScope,
+      volumeScope,
+      notes
+    } = req.body || {};
+    if (!["SINGLE_PRODUCT", "CUSTOM_PERCENTAGE", "REVENUE_WEIGHTED", "VOLUME_WEIGHTED"].includes(method)) {
+      return res.status(400).json({ error: "Invalid overhead allocation method." });
+    }
+    const result = await financialStorage.saveAllocationConfig(
+      {
+        reportingMonth: reportingMonth || getCurrentNepalMonth(),
+        method,
+        targetUnitEconomicsId,
+        customPercentages,
+        expenseTypeScope,
+        volumeScope,
+        notes
+      },
+      getActor(req)
+    );
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "Failed to save overhead allocation." });
+  }
+});
+router16.get("/snapshots", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const reportingMonth = req.query.reportingMonth || "ALL";
+    const snapshots = await financialStorage.listSnapshots(reportingMonth);
+    return res.json({ success: true, snapshots });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Failed to list historical snapshots." });
+  }
+});
+router16.post("/snapshots", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const { reportingMonth, label, expenseTypeScope, volumeScope } = req.body || {};
+    const snapshot = await financialStorage.createFinancialSnapshot(
+      {
+        reportingMonth: reportingMonth || getCurrentNepalMonth(),
+        label,
+        expenseTypeScope,
+        volumeScope
+      },
+      getActor(req)
+    );
+    return res.status(201).json({ success: true, snapshot });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "Failed to create financial snapshot." });
+  }
+});
+router16.get("/audit-logs", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const limit = parseInt(String(req.query.limit || "100"), 10) || 100;
+    const events = await financialStorage.listFinancialAuditEvents(limit);
+    return res.json({ success: true, events });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Failed to load financial audit trail." });
+  }
+});
+router16.get("/reports", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+  try {
+    const reportingMonthRaw = String(req.query.reportingMonth || getCurrentNepalMonth()).trim();
+    const reportingMonth = isValidReportingMonth(reportingMonthRaw) ? reportingMonthRaw : getCurrentNepalMonth();
+    const [yrStr, moStr] = reportingMonth.split("-");
+    const yr = parseInt(yrStr, 10);
+    const mo = parseInt(moStr, 10);
+    const prevMo = mo === 1 ? 12 : mo - 1;
+    const prevYr = mo === 1 ? yr - 1 : yr;
+    const previousMonth = `${prevYr}-${String(prevMo).padStart(2, "0")}`;
+    const [currentWorkspace, previousWorkspace, allOverheadData, allUnitEconomics] = await Promise.all([
+      financialStorage.getAllocationWorkspace({ reportingMonth }),
+      financialStorage.getAllocationWorkspace({ reportingMonth: previousMonth }),
+      financialStorage.listFixedOverhead({ status: "ALL" }),
+      financialStorage.listUnitEconomics({ reportingMonth: "ALL", includeInactive: false })
+    ]);
+    const { startDate, endDate } = getNepalDateRange("SELECTED_MONTH", void 0, void 0, reportingMonth);
+    const { data: repairsInDb } = await supabaseAdmin.from("Repair").select("id, totalPaid, estimatedCost, partsUsed, problemDescription, deviceBrand, createdAt, status");
+    const { data: inventoryItems } = await supabaseAdmin.from("InventoryItem").select("id, purchasePrice");
+    const inventoryMap = /* @__PURE__ */ new Map();
+    (inventoryItems || []).forEach((it) => inventoryMap.set(it.id, it));
+    const monthRepairs = (repairsInDb || []).filter((r) => {
+      const d = toNepalDate(r.createdAt);
+      return d && d >= startDate && d <= endDate;
+    });
+    const repairActualRevenue = roundFinancial(
+      monthRepairs.reduce((s, r) => s + Math.max(0, Number(r.totalPaid || 0)), 0),
+      2
+    );
+    const repairPartsCost = roundFinancial(
+      monthRepairs.reduce(
+        (s, r) => s + extractPartsCost(r.partsUsed, Number(r.estimatedCost || 0), inventoryMap).partsCost,
+        0
+      ),
+      2
+    );
+    const calc = currentWorkspace.calculation;
+    const prevCalc = previousWorkspace.calculation;
+    const actualLines = calc.lines.filter((l) => l.volumeClassification === "ACTUAL");
+    const projectedLines = calc.lines.filter((l) => l.volumeClassification === "PROJECTED");
+    const actualPortfolioRevenue = roundFinancial(actualLines.reduce((s, l) => s + l.monthlyRevenue, 0), 2);
+    const projectedPortfolioRevenue = roundFinancial(projectedLines.reduce((s, l) => s + l.monthlyRevenue, 0), 2);
+    const periodTrendMap = /* @__PURE__ */ new Map();
+    for (const line of allUnitEconomics) {
+      const m = line.reportingMonth;
+      const entry = periodTrendMap.get(m) || {
+        reportingMonth: m,
+        actualRevenue: 0,
+        projectedRevenue: 0,
+        totalRevenue: 0,
+        directCosts: 0,
+        totalUnits: 0
+      };
+      const rev = line.sellingPricePerUnit * line.monthlyVolume;
+      const dc = line.directCostPerUnit * line.monthlyVolume;
+      if (line.volumeClassification === "PROJECTED") {
+        entry.projectedRevenue += rev;
+      } else {
+        entry.actualRevenue += rev;
+      }
+      entry.totalRevenue += rev;
+      entry.directCosts += dc;
+      entry.totalUnits += line.monthlyVolume;
+      periodTrendMap.set(m, entry);
+    }
+    const directCostLines = currentWorkspace.unitEconomicsLines.map((raw) => {
+      const calculatedLine = calc.lines.find((l) => l.id === raw.id);
+      const prevLine = prevCalc.lines.find((l) => l.name === raw.name || raw.sku && l.sku === raw.sku);
+      return {
+        id: raw.id,
+        name: raw.name,
+        sku: raw.sku || null,
+        category: raw.category,
+        volumeClassification: raw.volumeClassification,
+        directCostMode: raw.directCostMode,
+        directCostPerUnit: raw.directCostPerUnit,
+        monthlyVolume: raw.monthlyVolume,
+        totalDirectCost: calculatedLine ? calculatedLine.monthlyDirectCosts : raw.directCostPerUnit * raw.monthlyVolume,
+        components: {
+          sparePartCost: raw.sparePartCost,
+          inboundTransportCost: raw.inboundTransportCost,
+          customsImportCost: raw.customsImportCost,
+          packagingCost: raw.packagingCost,
+          adhesiveOcaCost: raw.adhesiveOcaCost,
+          consumablesCost: raw.consumablesCost,
+          otherDirectCost: raw.otherDirectCost,
+          extraCostComponents: raw.extraCostComponents || []
+        },
+        previousPeriodDirectCostPerUnit: prevLine ? prevLine.directCostPerUnit : null,
+        previousPeriodTotalDirectCost: prevLine ? prevLine.monthlyDirectCosts : null
+      };
+    });
+    const overheadHistoryMap = /* @__PURE__ */ new Map();
+    for (const exp of allOverheadData.expenses) {
+      if (exp.status !== "ACTIVE") continue;
+      const bucket = overheadHistoryMap.get(exp.accountingPeriod) || {
+        accountingPeriod: exp.accountingPeriod,
+        actualMonthly: 0,
+        budgetedMonthly: 0,
+        totalMonthly: 0,
+        activeItems: 0
+      };
+      if (exp.expenseType === "ACTUAL") {
+        bucket.actualMonthly += exp.monthlyEquivalent;
+      } else {
+        bucket.budgetedMonthly += exp.monthlyEquivalent;
+      }
+      bucket.totalMonthly += exp.monthlyEquivalent;
+      bucket.activeItems += 1;
+      overheadHistoryMap.set(exp.accountingPeriod, bucket);
+    }
+    const monthlyOverheadItems = currentWorkspace.overheadSummary.items.map((item) => ({
+      ...item,
+      conversionFormula: item.frequency === "ANNUAL" ? "Annual Amount / 12" : "Direct Monthly"
+    }));
+    const allocationReport = {
+      method: calc.method,
+      totalOverhead: calc.totalOverhead,
+      allocatedOverhead: calc.allocatedOverhead,
+      unallocatedOverhead: calc.unallocatedOverhead,
+      reconciledTotal: calc.reconciledTotal,
+      isReconciled: calc.isReconciled,
+      totalPercentageAssigned: calc.totalPercentageAssigned,
+      expenseTypeScope: currentWorkspace.expenseTypeScope,
+      volumeScope: currentWorkspace.volumeScope,
+      lines: calc.lines.map((l) => ({
+        id: l.id,
+        name: l.name,
+        sku: l.sku,
+        volumeClassification: l.volumeClassification,
+        allocationPercentage: l.allocationPercentage,
+        allocatedOverhead: l.allocatedOverhead,
+        allocatedOverheadPerUnit: l.allocatedOverheadPerUnit
+      }))
+    };
+    const profitabilityReport = {
+      companySummary: calc.companySummary,
+      previousCompanySummary: prevCalc.lines.length > 0 || prevCalc.totalOverhead > 0 ? prevCalc.companySummary : null,
+      lines: calc.lines
+    };
+    return res.json({
+      success: true,
+      reportingMonth,
+      previousMonth,
+      revenueReport: {
+        repairActualRevenue,
+        repairTicketsCount: monthRepairs.length,
+        actualPortfolioRevenue,
+        projectedPortfolioRevenue,
+        totalPortfolioRevenue: roundFinancial(calc.companySummary.totalRevenue, 2),
+        byProduct: calc.lines.map((l) => ({
+          id: l.id,
+          name: l.name,
+          sku: l.sku,
+          category: l.category,
+          volumeClassification: l.volumeClassification,
+          units: l.monthlyVolume,
+          sellingPricePerUnit: l.sellingPricePerUnit,
+          revenue: l.monthlyRevenue
+        })),
+        byPeriod: Array.from(periodTrendMap.values()).sort((a, b) => a.reportingMonth.localeCompare(b.reportingMonth))
+      },
+      directCostReport: {
+        repairPartsCost,
+        totalPortfolioDirectCosts: roundFinancial(calc.companySummary.totalDirectCosts, 2),
+        previousPeriodDirectCosts: prevCalc.lines.length > 0 ? roundFinancial(prevCalc.companySummary.totalDirectCosts, 2) : null,
+        lines: directCostLines
+      },
+      fixedOverheadReport: {
+        summary: currentWorkspace.overheadSummary,
+        items: monthlyOverheadItems,
+        history: Array.from(overheadHistoryMap.values()).sort((a, b) => b.accountingPeriod.localeCompare(a.accountingPeriod))
+      },
+      allocationReport,
+      profitabilityReport
+    });
+  } catch (err) {
+    console.error("[REVENUE REPORTS ERROR]", err);
+    return res.status(500).json({ error: err.message || "Failed to generate structured financial reports." });
+  }
+});
 var revenue_default = router16;
 
 // api/_server/routes/superAdmin.ts
 import { Router as Router17 } from "express";
-import path8 from "path";
-import fs8 from "fs";
+import path9 from "path";
+import fs9 from "fs";
 import crypto4 from "crypto";
 import bcrypt3 from "bcryptjs";
 import multer5 from "multer";
-import { v4 as uuidv420 } from "uuid";
+import { v4 as uuidv421 } from "uuid";
 
 // api/_server/services/systemThemeService.ts
-import fs6 from "fs";
-import path6 from "path";
+import fs7 from "fs";
+import path7 from "path";
 var VALID_THEMES = [
   "light",
   "dark",
@@ -20940,12 +22801,12 @@ var cachedConfig = null;
 function getConfigCandidatePaths() {
   const paths = [];
   try {
-    paths.push(path6.join(process.cwd(), "data", "system_theme.json"));
+    paths.push(path7.join(process.cwd(), "data", "system_theme.json"));
   } catch (_) {
   }
   try {
     const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
-    paths.push(path6.join(tmpDir, "system_theme.json"));
+    paths.push(path7.join(tmpDir, "system_theme.json"));
   } catch (_) {
   }
   return paths;
@@ -20954,11 +22815,11 @@ function persistToFile(config2) {
   const candidates = getConfigCandidatePaths();
   for (const filePath of candidates) {
     try {
-      const dir = path6.dirname(filePath);
-      if (!fs6.existsSync(dir)) {
-        fs6.mkdirSync(dir, { recursive: true });
+      const dir = path7.dirname(filePath);
+      if (!fs7.existsSync(dir)) {
+        fs7.mkdirSync(dir, { recursive: true });
       }
-      fs6.writeFileSync(filePath, JSON.stringify(config2, null, 2), "utf-8");
+      fs7.writeFileSync(filePath, JSON.stringify(config2, null, 2), "utf-8");
     } catch (_) {
     }
   }
@@ -20967,8 +22828,8 @@ function readFromFile() {
   const candidates = getConfigCandidatePaths();
   for (const filePath of candidates) {
     try {
-      if (fs6.existsSync(filePath)) {
-        const raw = fs6.readFileSync(filePath, "utf-8");
+      if (fs7.existsSync(filePath)) {
+        const raw = fs7.readFileSync(filePath, "utf-8");
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
           return parsed;
@@ -21133,14 +22994,14 @@ async function updateSystemThemeConfig(updates, user) {
 }
 
 // api/_server/services/protectedAuditStorage.ts
-import path7 from "path";
-import fs7 from "fs";
-import { v4 as uuidv419 } from "uuid";
-var DATA_DIR4 = path7.join(process.cwd(), "data");
-var PROTECTED_AUDIT_FILE = path7.join(DATA_DIR4, "protected_audit_evidence.json");
-if (!fs7.existsSync(DATA_DIR4)) {
+import path8 from "path";
+import fs8 from "fs";
+import { v4 as uuidv420 } from "uuid";
+var DATA_DIR4 = path8.join(process.cwd(), "data");
+var PROTECTED_AUDIT_FILE = path8.join(DATA_DIR4, "protected_audit_evidence.json");
+if (!fs8.existsSync(DATA_DIR4)) {
   try {
-    fs7.mkdirSync(DATA_DIR4, { recursive: true });
+    fs8.mkdirSync(DATA_DIR4, { recursive: true });
   } catch (e) {
     console.warn("[PROTECTED AUDIT DIR INIT WARN]", e);
   }
@@ -21149,8 +23010,8 @@ var evidenceCache = [];
 var isLoaded = false;
 function loadProtectedAuditFile() {
   try {
-    if (fs7.existsSync(PROTECTED_AUDIT_FILE)) {
-      const content = fs7.readFileSync(PROTECTED_AUDIT_FILE, "utf-8");
+    if (fs8.existsSync(PROTECTED_AUDIT_FILE)) {
+      const content = fs8.readFileSync(PROTECTED_AUDIT_FILE, "utf-8");
       return JSON.parse(content);
     }
   } catch (err) {
@@ -21161,8 +23022,8 @@ function loadProtectedAuditFile() {
 function persistProtectedAuditFile(records) {
   try {
     const tempPath = `${PROTECTED_AUDIT_FILE}.tmp.${Date.now()}`;
-    fs7.writeFileSync(tempPath, JSON.stringify(records, null, 2), "utf-8");
-    fs7.renameSync(tempPath, PROTECTED_AUDIT_FILE);
+    fs8.writeFileSync(tempPath, JSON.stringify(records, null, 2), "utf-8");
+    fs8.renameSync(tempPath, PROTECTED_AUDIT_FILE);
   } catch (err) {
     console.error("[PROTECTED AUDIT WRITE ERROR]", err);
   }
@@ -21176,7 +23037,7 @@ function ensureInitialized() {
 async function recordProtectedDeletionAudit(data) {
   ensureInitialized();
   const record = {
-    id: uuidv419(),
+    id: uuidv420(),
     timestamp: (/* @__PURE__ */ new Date()).toISOString(),
     actorId: data.actorId,
     actorEmail: data.actorEmail || null,
@@ -21805,8 +23666,8 @@ router17.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADM
 router17.post(["/applet", "/share/applet", "/"], authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
     const { title, description, permissions, expiresAt, appletName, visibility, sharingTarget, allowFork } = req.body;
-    const shareId = uuidv420();
-    const shareToken = uuidv420().replace(/-/g, "");
+    const shareId = uuidv421();
+    const shareToken = uuidv421().replace(/-/g, "");
     const cleanTitle = title || appletName || "MTS Lab System";
     const cleanVisibility = visibility || "PUBLIC";
     const cleanPermissions = permissions || (cleanVisibility === "PUBLIC" ? ["READ"] : ["TEAM_READ"]);
@@ -21938,48 +23799,48 @@ router17.post(
         });
       }
       const filename = targetConfig.filename;
-      const publicDir = path8.join(process.cwd(), "public", "images", "team");
-      if (!fs8.existsSync(publicDir)) {
-        fs8.mkdirSync(publicDir, { recursive: true });
+      const publicDir = path9.join(process.cwd(), "public", "images", "team");
+      if (!fs9.existsSync(publicDir)) {
+        fs9.mkdirSync(publicDir, { recursive: true });
       }
-      const publicFilePath = path8.join(publicDir, filename);
-      const tempFilename = `.${filename}.${Date.now()}-${uuidv420().substring(0, 8)}.tmp`;
-      const tempFilePath = path8.join(publicDir, tempFilename);
+      const publicFilePath = path9.join(publicDir, filename);
+      const tempFilename = `.${filename}.${Date.now()}-${uuidv421().substring(0, 8)}.tmp`;
+      const tempFilePath = path9.join(publicDir, tempFilename);
       try {
-        fs8.writeFileSync(tempFilePath, fileBuffer);
-        if (!fs8.existsSync(tempFilePath) || fs8.statSync(tempFilePath).size !== fileBuffer.length) {
+        fs9.writeFileSync(tempFilePath, fileBuffer);
+        if (!fs9.existsSync(tempFilePath) || fs9.statSync(tempFilePath).size !== fileBuffer.length) {
           throw new Error("Verification of written temporary image failed.");
         }
-        fs8.renameSync(tempFilePath, publicFilePath);
+        fs9.renameSync(tempFilePath, publicFilePath);
       } catch (writeErr) {
-        if (fs8.existsSync(tempFilePath)) {
+        if (fs9.existsSync(tempFilePath)) {
           try {
-            fs8.unlinkSync(tempFilePath);
+            fs9.unlinkSync(tempFilePath);
           } catch (_) {
           }
         }
         console.error("[LEADERSHIP PHOTO STORAGE ERROR]", writeErr?.message || writeErr);
         return res.status(500).json({ error: "Failed to safely store the new leadership photo." });
       }
-      const distRoot = path8.join(process.cwd(), "dist");
-      if (fs8.existsSync(distRoot)) {
+      const distRoot = path9.join(process.cwd(), "dist");
+      if (fs9.existsSync(distRoot)) {
         try {
-          const distDir = path8.join(distRoot, "images", "team");
-          if (!fs8.existsSync(distDir)) {
-            fs8.mkdirSync(distDir, { recursive: true });
+          const distDir = path9.join(distRoot, "images", "team");
+          if (!fs9.existsSync(distDir)) {
+            fs9.mkdirSync(distDir, { recursive: true });
           }
-          const distFilePath = path8.join(distDir, filename);
-          const distTemp = path8.join(distDir, tempFilename);
-          fs8.writeFileSync(distTemp, fileBuffer);
-          fs8.renameSync(distTemp, distFilePath);
+          const distFilePath = path9.join(distDir, filename);
+          const distTemp = path9.join(distDir, tempFilename);
+          fs9.writeFileSync(distTemp, fileBuffer);
+          fs9.renameSync(distTemp, distFilePath);
         } catch (_) {
         }
       }
-      const assetDir = path8.join(process.cwd(), "src", "assets", "team");
-      if (fs8.existsSync(assetDir)) {
+      const assetDir = path9.join(process.cwd(), "src", "assets", "team");
+      if (fs9.existsSync(assetDir)) {
         try {
-          const assetFilePath = path8.join(assetDir, filename);
-          fs8.writeFileSync(assetFilePath, fileBuffer);
+          const assetFilePath = path9.join(assetDir, filename);
+          fs9.writeFileSync(assetFilePath, fileBuffer);
         } catch (_) {
         }
       }
@@ -22159,7 +24020,7 @@ router17.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]),
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").eq("isUsed", false);
     const code = crypto4.randomInt(1e5, 1e6).toString();
     const codeHash = crypto4.createHash("sha256").update(code).digest("hex");
-    const ticketId = uuidv420();
+    const ticketId = uuidv421();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
       {
@@ -22247,7 +24108,7 @@ router17.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
     const newCode = crypto4.randomInt(1e5, 1e6).toString();
     const newCodeHash = crypto4.createHash("sha256").update(newCode).digest("hex");
-    const newTicket = uuidv420();
+    const newTicket = uuidv421();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("User").update({
       emailChangePending: normalizedNewEmail,
@@ -22377,7 +24238,7 @@ var superAdmin_default = router17;
 
 // api/_server/routes/security.ts
 import { Router as Router18 } from "express";
-import { v4 as uuidv421 } from "uuid";
+import { v4 as uuidv422 } from "uuid";
 var router18 = Router18();
 router18.use(authenticate);
 router18.use(authorize(["SUPER_ADMIN", "ADMIN"]));
@@ -22898,7 +24759,7 @@ var handleApproveAccessRequest = async (req, res) => {
           } else {
             await supabaseAdmin.from("ApprovedDevice").insert([
               {
-                id: uuidv421(),
+                id: uuidv422(),
                 userId: existingUser.id,
                 deviceIdentifier: accessReq.deviceIdentifier,
                 deviceName: accessReq.deviceName || "Workstation",
@@ -23095,7 +24956,7 @@ var handleSystemRepair = async (req, res) => {
         if (!dev) {
           await supabaseAdmin.from("ApprovedDevice").insert([
             {
-              id: uuidv421(),
+              id: uuidv422(),
               userId: usr.id,
               deviceIdentifier: `legacy_${usr.id.substring(0, 8)}`,
               deviceName: "Primary Workstation",
@@ -23140,8 +25001,8 @@ var security_default = router18;
 // api/_server/routes/upload.ts
 import { Router as Router19 } from "express";
 import multer6 from "multer";
-import fs9 from "fs";
-import path9 from "path";
+import fs10 from "fs";
+import path10 from "path";
 import crypto5 from "crypto";
 var router19 = Router19();
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set([
@@ -23177,17 +25038,17 @@ var upload5 = multer6({
   }
 });
 function saveFileLocally(buffer, originalName, mimeType) {
-  const uploadsDir = path9.join(process.cwd(), "uploads");
-  if (!fs9.existsSync(uploadsDir)) {
+  const uploadsDir = path10.join(process.cwd(), "uploads");
+  if (!fs10.existsSync(uploadsDir)) {
     try {
-      fs9.mkdirSync(uploadsDir, { recursive: true });
+      fs10.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
-  const ext = path9.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
+  const ext = path10.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
   const filename = `${Date.now()}-${crypto5.randomBytes(6).toString("hex")}${ext}`;
-  const filePath = path9.join(uploadsDir, filename);
-  fs9.writeFileSync(filePath, buffer);
+  const filePath = path10.join(uploadsDir, filename);
+  fs10.writeFileSync(filePath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -23198,10 +25059,10 @@ function saveFileLocally(buffer, originalName, mimeType) {
   };
 }
 function saveBase64Locally(base64Data) {
-  const uploadsDir = path9.join(process.cwd(), "uploads");
-  if (!fs9.existsSync(uploadsDir)) {
+  const uploadsDir = path10.join(process.cwd(), "uploads");
+  if (!fs10.existsSync(uploadsDir)) {
     try {
-      fs9.mkdirSync(uploadsDir, { recursive: true });
+      fs10.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
@@ -23218,8 +25079,8 @@ function saveBase64Locally(base64Data) {
     buffer = Buffer.from(base64Data, "base64");
   }
   const filename = `${Date.now()}-${crypto5.randomBytes(6).toString("hex")}${ext}`;
-  const filePath = path9.join(uploadsDir, filename);
-  fs9.writeFileSync(filePath, buffer);
+  const filePath = path10.join(uploadsDir, filename);
+  fs10.writeFileSync(filePath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -24274,8 +26135,8 @@ async function executePublicRepairTracking(params) {
 }
 
 // api/_server/routes/public.ts
-import fs10 from "fs";
-import path10 from "path";
+import fs11 from "fs";
+import path11 from "path";
 import crypto6 from "crypto";
 var router21 = Router21();
 var handlePublicSlides = async (req, res) => {
@@ -24364,24 +26225,24 @@ function checkInquiryRateLimit(ip, phone, messageHash) {
 function escapeHtml(str) {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
-var INQUIRIES_FILE = path10.join(process.cwd(), "data", "inquiries.json");
+var INQUIRIES_FILE = path11.join(process.cwd(), "data", "inquiries.json");
 function saveInquiryRecord(inquiry) {
   try {
-    const dataDir = path10.join(process.cwd(), "data");
-    if (!fs10.existsSync(dataDir)) {
-      fs10.mkdirSync(dataDir, { recursive: true });
+    const dataDir = path11.join(process.cwd(), "data");
+    if (!fs11.existsSync(dataDir)) {
+      fs11.mkdirSync(dataDir, { recursive: true });
     }
     let list = [];
-    if (fs10.existsSync(INQUIRIES_FILE)) {
+    if (fs11.existsSync(INQUIRIES_FILE)) {
       try {
-        list = JSON.parse(fs10.readFileSync(INQUIRIES_FILE, "utf8"));
+        list = JSON.parse(fs11.readFileSync(INQUIRIES_FILE, "utf8"));
       } catch {
         list = [];
       }
     }
     list.unshift(inquiry);
     if (list.length > 300) list = list.slice(0, 300);
-    fs10.writeFileSync(INQUIRIES_FILE, JSON.stringify(list, null, 2), "utf8");
+    fs11.writeFileSync(INQUIRIES_FILE, JSON.stringify(list, null, 2), "utf8");
   } catch (err) {
     console.warn("[INQUIRY STORAGE WARN]", err);
   }
@@ -24736,8 +26597,8 @@ var public_default = router21;
 
 // api/_server/routes/seo.ts
 import { Router as Router22 } from "express";
-import fs11 from "fs";
-import path11 from "path";
+import fs12 from "fs";
+import path12 from "path";
 
 // src/lib/seo.ts
 var SITE_URL = "https://www.mobiletechnologystation.com.np";
@@ -25613,17 +27474,17 @@ var FALLBACK_HTML_TEMPLATE = `<!doctype html>
 function getHtmlTemplate() {
   if (process.env.NODE_ENV === "production") {
     try {
-      const prodPath = path11.join(process.cwd(), "dist", "index.html");
-      if (fs11.existsSync(prodPath)) {
-        return fs11.readFileSync(prodPath, "utf8");
+      const prodPath = path12.join(process.cwd(), "dist", "index.html");
+      if (fs12.existsSync(prodPath)) {
+        return fs12.readFileSync(prodPath, "utf8");
       }
     } catch (_) {
     }
   }
   try {
-    const devPath = path11.join(process.cwd(), "index.html");
-    if (fs11.existsSync(devPath)) {
-      return fs11.readFileSync(devPath, "utf8");
+    const devPath = path12.join(process.cwd(), "index.html");
+    if (fs12.existsSync(devPath)) {
+      return fs12.readFileSync(devPath, "utf8");
     }
   } catch (_) {
   }
@@ -25703,9 +27564,9 @@ function getStaticPageLastmod(routePath) {
   const relFile = STATIC_PAGE_FILES[routePath];
   if (relFile) {
     try {
-      const fullPath = path11.join(process.cwd(), relFile);
-      if (fs11.existsSync(fullPath)) {
-        const stat = fs11.statSync(fullPath);
+      const fullPath = path12.join(process.cwd(), relFile);
+      if (fs12.existsSync(fullPath)) {
+        const stat = fs12.statSync(fullPath);
         if (stat.mtime && !isNaN(stat.mtime.getTime())) {
           return stat.mtime.toISOString().split("T")[0];
         }
@@ -25728,16 +27589,16 @@ function getValidW3cDate(val) {
 }
 router22.get("/robots.txt", (req, res) => {
   try {
-    const publicRobots = path11.join(process.cwd(), "public", "robots.txt");
-    if (fs11.existsSync(publicRobots)) {
-      const content = fs11.readFileSync(publicRobots, "utf8");
+    const publicRobots = path12.join(process.cwd(), "public", "robots.txt");
+    if (fs12.existsSync(publicRobots)) {
+      const content = fs12.readFileSync(publicRobots, "utf8");
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400");
       return res.status(200).send(content);
     }
-    const distRobots = path11.join(process.cwd(), "dist", "robots.txt");
-    if (fs11.existsSync(distRobots)) {
-      const content = fs11.readFileSync(distRobots, "utf8");
+    const distRobots = path12.join(process.cwd(), "dist", "robots.txt");
+    if (fs12.existsSync(distRobots)) {
+      const content = fs12.readFileSync(distRobots, "utf8");
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400");
       return res.status(200).send(content);
@@ -26166,7 +28027,7 @@ var seo_default = router22;
 
 // api/_server/routes/sms.ts
 import { Router as Router23 } from "express";
-import { v4 as uuidv422 } from "uuid";
+import { v4 as uuidv423 } from "uuid";
 var router23 = Router23();
 var SMS_SEND_ROLES = ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"];
 var SMS_REPORT_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"];
@@ -26974,7 +28835,7 @@ router23.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, r
     if (!updated) {
       return res.status(404).json({ error: "Notification record could not be updated in the database." });
     }
-    const logId = uuidv422();
+    const logId = uuidv423();
     try {
       const channelLabel = updated.channel === "WHATSAPP" ? "WhatsApp" : updated.channel === "WINDOWS_PHONE_LINK" ? "Windows Phone Link" : updated.channel === "SMS_PROTOCOL" ? "SMS Protocol" : "SMS";
       await supabaseAdmin.from("RepairLog").insert([
@@ -27090,7 +28951,7 @@ var sms_default = router23;
 
 // api/_server/routes/technicianManager.ts
 import { Router as Router24 } from "express";
-import { v4 as uuidv423 } from "uuid";
+import { v4 as uuidv424 } from "uuid";
 var router24 = Router24();
 router24.use(authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]));
 var TECHNICIAN_ROLES = [
@@ -27474,7 +29335,7 @@ router24.post("/assign", async (req, res) => {
       console.error("[ASSIGN TECH ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update technician assignment in database." });
     }
-    const logId = uuidv423();
+    const logId = uuidv424();
     try {
       const logMessage = targetTech ? `Assigned to ${targetTech.name} (${targetTech.role.replace(/_/g, " ")}) by ${req.user.name}${notes ? `. Note: ${notes.trim()}` : ""}` : `Repair unassigned by ${req.user.name}${notes ? `. Note: ${notes.trim()}` : ""}`;
       await supabaseAdmin.from("RepairLog").insert([
@@ -27569,7 +29430,7 @@ router24.post("/priority", async (req, res) => {
       console.error("[UPDATE PRIORITY ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update repair priority in database." });
     }
-    const logId = uuidv423();
+    const logId = uuidv424();
     try {
       const priorityLabel = {
         URGENT: "\u{1F534} URGENT",
@@ -27747,18 +29608,18 @@ function createApp() {
   });
   getSystemThemeConfigAsync().catch(() => {
   });
-  const uploadsDir = path12.join(process.cwd(), "uploads");
-  if (!fs12.existsSync(uploadsDir)) {
+  const uploadsDir = path13.join(process.cwd(), "uploads");
+  if (!fs13.existsSync(uploadsDir)) {
     try {
-      fs12.mkdirSync(uploadsDir, { recursive: true });
+      fs13.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
   app.use("/uploads", express.static(uploadsDir));
-  const publicAssetsImagesDir = path12.join(process.cwd(), "public", "assets", "images");
-  if (!fs12.existsSync(publicAssetsImagesDir)) {
+  const publicAssetsImagesDir = path13.join(process.cwd(), "public", "assets", "images");
+  if (!fs13.existsSync(publicAssetsImagesDir)) {
     try {
-      fs12.mkdirSync(publicAssetsImagesDir, { recursive: true });
+      fs13.mkdirSync(publicAssetsImagesDir, { recursive: true });
     } catch (_) {
     }
   }
