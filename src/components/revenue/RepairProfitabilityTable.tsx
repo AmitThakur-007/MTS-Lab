@@ -42,9 +42,6 @@ import { clampPage } from '@/lib/pagination';
 const PAYMENT_RECORD_ROLES = new Set([
   'SUPER_ADMIN',
   'ADMIN',
-  'MANAGER',
-  'ACCOUNTANT',
-  'RECEPTIONIST',
 ]);
 
 interface RepairProfitabilityTableProps {
@@ -89,7 +86,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
   const [selectedRepairForPayment, setSelectedRepairForPayment] = useState<any | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
-  const canRecordPayment = !userRole || PAYMENT_RECORD_ROLES.has(normalizeRole(userRole));
+  const canRecordPayment = Boolean(userRole) && PAYMENT_RECORD_ROLES.has(normalizeRole(userRole));
 
   const fetchRepairs = async () => {
     const seq = ++fetchSeqRef.current;
@@ -204,9 +201,9 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
 
   const isInitialLoading = loading && !hasLoaded;
   const isBackgroundRefreshing = loading && hasLoaded;
-  const edgePad = isCollapsed ? 'px-2 xl:px-3' : 'px-1.5 xl:px-2.5';
-  const numPad = isCollapsed ? 'px-1.5 xl:px-2.5' : 'px-1 xl:px-2';
-  const badgePad = isCollapsed ? 'px-1 xl:px-2' : 'px-0.5 xl:px-1.5';
+  const edgePad = isCollapsed ? 'px-2 2xl:px-3' : 'px-1.5 2xl:px-2.5';
+  const numPad = isCollapsed ? 'px-1.5 2xl:px-2.5' : 'px-1 2xl:px-2';
+  const badgePad = isCollapsed ? 'px-1 2xl:px-2' : 'px-0.5 2xl:px-1.5';
 
   return (
     <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
@@ -252,8 +249,8 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
         </div>
 
         {/* Responsive Filter & Sort Controls Bar */}
-        <div className="flex flex-col xl:flex-row xl:items-center gap-2.5 pt-4 min-w-0">
-          <div className="relative w-full xl:flex-1 xl:min-w-[200px] min-w-0">
+        <div className="flex flex-col 2xl:flex-row 2xl:items-center gap-2.5 pt-4 min-w-0">
+          <div className="relative w-full 2xl:flex-1 2xl:min-w-[220px] min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none shrink-0" />
             <Input
               aria-label="Search repair profitability ledger"
@@ -280,8 +277,8 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
             )}
           </div>
 
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-4 xl:flex xl:items-center gap-2 min-w-0">
-            <div className="min-w-0 xl:w-[144px] 2xl:w-[158px]">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-4 2xl:flex 2xl:items-center gap-2 min-w-0">
+            <div className="min-w-0 2xl:w-[144px]">
               <Select
                 value={paymentStatusFilter}
                 onValueChange={(val) => {
@@ -301,7 +298,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
               </Select>
             </div>
 
-            <div className="min-w-0 xl:w-[144px] 2xl:w-[158px]">
+            <div className="min-w-0 2xl:w-[144px]">
               <Select
                 value={statusFilter}
                 onValueChange={(val) => {
@@ -324,7 +321,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
               </Select>
             </div>
 
-            <div className="min-w-0 xl:w-[144px] 2xl:w-[158px]">
+            <div className="min-w-0 2xl:w-[144px]">
               <Select
                 value={brandFilter}
                 onValueChange={(val) => {
@@ -346,7 +343,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
               </Select>
             </div>
 
-            <div className="min-w-0 xl:w-[156px] 2xl:w-[172px]">
+            <div className="min-w-0 2xl:w-[158px]">
               <Select
                 value={sortBy}
                 onValueChange={(val) => {
@@ -395,8 +392,8 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
             aria-busy={isBackgroundRefreshing}
             className={`min-w-0 transition-opacity duration-150 ${isBackgroundRefreshing ? 'opacity-65' : 'opacity-100'}`}
           >
-            {/* Portrait Tablet & Mobile Stacked Cards (< lg / 1024px) */}
-            <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
+            {/* Tablet & Mobile Stacked Cards (< xl / 1280px) */}
+            <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
               {repairs.map((r) => {
                 const isFullyPaid = r.paymentStatus === 'PAID';
                 const isPartial = r.paymentStatus === 'PARTIAL';
@@ -570,10 +567,10 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
               })}
             </div>
 
-            {/* Desktop & Landscape Tablet 10-Column Fixed Table (>= lg / 1024px) */}
+            {/* Desktop 10-Column Fixed Table (>= xl / 1280px) */}
             <TooltipProvider>
-              <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
-                <table className="w-full min-w-0 lg:min-w-0 xl:min-w-0 lg:table-fixed text-left border-collapse">
+              <div className="hidden xl:block mts-table-scroll min-w-0 w-full">
+                <table className="w-full min-w-0 xl:min-w-0 xl:table-fixed text-left border-collapse">
                   <colgroup>
                     <col className="w-[11.5%]" />
                     <col className="w-[16%]" />

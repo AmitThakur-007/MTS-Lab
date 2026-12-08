@@ -451,7 +451,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
             <div className="space-y-1.5">
               <Label className="text-xs font-bold">Load Saved Product / Service</Label>
               <Select value={selectedLineId} onValueChange={setSelectedLineId}>
-                <SelectTrigger className="h-9 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -473,7 +473,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                 type="month"
                 value={reportingMonth}
                 onChange={(e) => e.target.value && onReportingMonthChange(e.target.value)}
-                className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
+                className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
               />
             </div>
           </div>
@@ -484,7 +484,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-9 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-9 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
             <div className="space-y-1.5">
@@ -493,7 +493,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
                 placeholder="Optional"
-                className="h-9 font-mono text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-9 font-mono text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
           </div>
@@ -502,7 +502,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
             <div className="space-y-1.5">
               <Label className="text-xs font-bold">Category</Label>
               <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger className="h-9 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -521,7 +521,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                 value={volumeClassification}
                 onValueChange={(v) => setVolumeClassification(v as VolumeClassification)}
               >
-                <SelectTrigger className="h-9 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -540,7 +540,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                 step="0.5"
                 value={targetMarginPct}
                 onChange={(e) => setTargetMarginPct(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
           </div>
@@ -584,7 +584,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                 step="0.01"
                 value={directCostConsolidated}
                 onChange={(e) => setDirectCostConsolidated(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100"
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -599,7 +599,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                       onChange={(e) =>
                         setComponentCosts((prev) => ({ ...prev, [field.key]: e.target.value }))
                       }
-                      className="h-8 font-mono text-xs rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      className="h-8 font-mono text-xs rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100"
                     />
                   </div>
                 ))}
@@ -616,7 +616,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                 step="0.01"
                 value={sellingPrice}
                 onChange={(e) => setSellingPrice(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
             <div className="space-y-1.5">
@@ -627,7 +627,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                 step="1"
                 value={monthlyVolume}
                 onChange={(e) => setMonthlyVolume(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
           </div>
@@ -639,7 +639,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                 value={allocationMethod}
                 onValueChange={(v) => setAllocationMethod(v as AllocationMethod)}
               >
-                <SelectTrigger className="h-9 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -661,7 +661,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                   step="0.01"
                   value={customSharePct}
                   onChange={(e) => setCustomSharePct(e.target.value)}
-                  className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700"
+                  className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
                 />
               </div>
             ) : (

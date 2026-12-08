@@ -5,6 +5,8 @@ import path from 'node:path';
 import {
   resolveDashboardRouteMeta,
   isDashboardNavItemActive,
+  REVENUE_ROLES,
+  REVENUE_SUB_ROUTES,
 } from '../src/lib/dashboardRoutes';
 
 test('1. Dashboard route metadata & left header title synchronization across all modules', () => {
@@ -65,6 +67,37 @@ test('2. Nested routes, query strings, role restrictions, and unknown 404 routes
   assert.equal(restrictedRevenue.isAuthorized, false);
   assert.equal(restrictedRevenue.title, 'Access Restricted');
 
+  // Strict Revenue Hub RBAC: ONLY SUPER_ADMIN and ADMIN are authorized across all 9 sub-routes
+  assert.deepEqual([...REVENUE_ROLES], ['SUPER_ADMIN', 'ADMIN']);
+  assert.equal(REVENUE_SUB_ROUTES.length, 9);
+  for (const role of ['SUPER_ADMIN', 'ADMIN'] as const) {
+    for (const sub of REVENUE_SUB_ROUTES) {
+      const meta = resolveDashboardRouteMeta(sub.path, role);
+      assert.equal(meta.isKnownRoute, true, `${sub.path} is a known route`);
+      assert.equal(meta.isAuthorized, true, `${role} is authorized for ${sub.path}`);
+      assert.equal(meta.title, sub.label, `${sub.path} resolves title ${sub.label}`);
+      assert.equal(isDashboardNavItemActive('/dashboard/revenue', sub.path, role), true);
+    }
+  }
+
+  for (const deniedRole of [
+    'MANAGER',
+    'ACCOUNTANT',
+    'LEAD_TECHNICIAN',
+    'HEAD_TECHNICIAN',
+    'TECHNICIAN',
+    'TECHNICAL_ASSISTANT',
+    'RECEPTIONIST',
+    'INVENTORY_MANAGER',
+    'USER',
+  ]) {
+    for (const targetPath of ['/dashboard/revenue', '/dashboard/revenue/repairs', '/dashboard/revenue/reports']) {
+      const deniedMeta = resolveDashboardRouteMeta(targetPath, deniedRole);
+      assert.equal(deniedMeta.isAuthorized, false, `${deniedRole} must NOT access ${targetPath}`);
+      assert.equal(deniedMeta.title, 'Access Restricted');
+    }
+  }
+
   // Unknown route inside dashboard reports Page Not Found
   const unknown = resolveDashboardRouteMeta('/dashboard/nonexistent-module-xyz', 'SUPER_ADMIN');
   assert.equal(unknown.isKnownRoute, false);
@@ -116,8 +149,17 @@ test('4. Backend RBAC enforcement prevents financial leakage & cross-role IDOR',
 
   assert.match(customersRoute, /authorize\(\['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'\]\)/);
   assert.match(couriersRoute, /router\.use\(authenticate, authorize\(\['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'\]\)\)/);
-  assert.doesNotMatch(revenueRoute, /REVENUE_VIEW_ROLES = \[.*'TECHNICIAN'/);
-  assert.doesNotMatch(revenueRoute, /REVENUE_VIEW_ROLES = \[.*'RECEPTIONIST'/);
+  assert.match(revenueRoute, /const REVENUE_ANALYTICS_ROLES = \['SUPER_ADMIN', 'ADMIN'\];/);
+  assert.match(revenueRoute, /const REVENUE_VIEW_ROLES = \['SUPER_ADMIN', 'ADMIN'\];/);
+  assert.doesNotMatch(revenueRoute, /REVENUE_VIEW_ROLES = \[.*(?:ACCOUNTANT|MANAGER|LEAD_TECHNICIAN|HEAD_TECHNICIAN|TECHNICIAN|RECEPTIONIST)/);
+  assert.doesNotMatch(revenueRoute, /REVENUE_ANALYTICS_ROLES = \[.*(?:ACCOUNTANT|MANAGER|LEAD_TECHNICIAN|HEAD_TECHNICIAN|TECHNICIAN|RECEPTIONIST)/);
+
+  const accountantOverview = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/overview/AccountantOverview.tsx'), 'utf-8');
+  const overviewHeader = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/overview/OverviewHeader.tsx'), 'utf-8');
+  const commandPalette = fs.readFileSync(path.join(process.cwd(), 'src/components/common/CommandPalette.tsx'), 'utf-8');
+  assert.doesNotMatch(accountantOverview, /\/dashboard\/revenue/, 'AccountantOverview must not link to restricted Revenue Hub');
+  assert.doesNotMatch(overviewHeader, /\/dashboard\/revenue/, 'OverviewHeader must not expose Revenue Hub shortcut to non-admins');
+  assert.match(commandPalette, /id: 'nav-revenue'[\s\S]*roles: \['SUPER_ADMIN', 'ADMIN'\]/);
 
   assert.match(authRoute, /router\.patch\('\/profile'/);
   assert.match(authRoute, /router\.post\('\/password-change\/request'/);

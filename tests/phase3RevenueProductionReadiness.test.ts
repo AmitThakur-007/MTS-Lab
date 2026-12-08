@@ -31,6 +31,7 @@ import {
   OverheadAllocationSkeleton,
   FinancialReportsSkeleton,
   FinancialTransactionsJournalSkeleton,
+  LossMarginIntelligenceSkeleton,
 } from '../src/components/common/SkeletonLoaders';
 import { RevenueSummaryCards } from '../src/components/revenue/RevenueSummaryCards';
 
@@ -221,9 +222,17 @@ test('Phase 3 Storage & Backend Security: Strict Validation, Audit Trail, RBAC &
   assert.match(routeSrc, /isOverheadRestricted:\s*!canViewCompanyOverhead/);
   assert.match(routeSrc, /\.\.\.\(canViewCompanyOverhead[\s\S]*fixedOverheadReference:/);
   assert.match(routeSrc, /const allocationWorkspace = canViewCompanyOverhead[\s\S]*:\s*null;/);
+  assert.match(routeSrc, /const REVENUE_ANALYTICS_ROLES = \['SUPER_ADMIN', 'ADMIN'\];/);
+  assert.match(routeSrc, /const REVENUE_VIEW_ROLES = \['SUPER_ADMIN', 'ADMIN'\];/);
+  assert.match(routeSrc, /router\.post\('\/payments',\s*authenticate,\s*authorize\(REVENUE_ANALYTICS_ROLES\)/);
   assert.match(routeSrc, /res\.status\(409\)\.json/);
   assert.match(routeSrc, /financialStorage\.recordPaymentAudit/);
   assert.match(routeSrc, /router\.get\('\/reports',\s*authenticate,\s*authorize\(REVENUE_ANALYTICS_ROLES\)/);
+  assert.match(
+    readSrc('src/components/revenue/RepairProfitabilityTable.tsx'),
+    /const PAYMENT_RECORD_ROLES = new Set\(\[\s*'SUPER_ADMIN',\s*'ADMIN',\s*\]\);/,
+    'RepairProfitabilityTable locks payment recording strictly to SUPER_ADMIN and ADMIN'
+  );
 
   // Lead Technician view restriction check on Summary Cards SSR
   const restrictedHtml = renderToStaticMarkup(
@@ -307,6 +316,10 @@ test('Phase 3 Skeletons, Themes & Responsive Component Contracts', () => {
       element: React.createElement(FinancialTransactionsJournalSkeleton, { rows: 4, isCollapsed: true }),
       checkCollapsed: true,
     },
+    {
+      name: 'LossMarginIntelligenceSkeleton',
+      element: React.createElement(LossMarginIntelligenceSkeleton),
+    },
   ];
 
   for (const item of skeletonEntries) {
@@ -357,10 +370,26 @@ test('Phase 3 Skeletons, Themes & Responsive Component Contracts', () => {
   assert.match(readSrc('src/components/revenue/BreakEvenForecastingStudio.tsx'), /BreakEvenStudioSkeleton/);
   assert.match(readSrc('src/components/revenue/FinancialReportsHub.tsx'), /FinancialReportsSkeleton/);
   assert.match(readSrc('src/components/revenue/FinancialTransactionsJournal.tsx'), /FinancialTransactionsJournalSkeleton/);
+  assert.match(readSrc('src/pages/dashboard/Revenue.tsx'), /LossMarginIntelligenceSkeleton/);
   assert.match(readSrc('src/services/reportService.ts'), /formatNepalDateTime/);
   assert.doesNotMatch(
     readSrc('src/pages/dashboard/Revenue.tsx'),
     /FixedOverheadManager[\s\S]*onDataChanged=\{\(\) => fetchOverview/,
     'Avoid duplicate fetchOverview inside FixedOverheadManager.onDataChanged'
   );
+
+  // Verify heavy Revenue multi-column tables use xl:table-fixed + explicit <colgroup> + mobile/tablet xl:hidden cards
+  for (const tableFile of [
+    'src/components/revenue/ProductProfitabilityTable.tsx',
+    'src/components/revenue/UnitEconomicsManager.tsx',
+    'src/components/revenue/FixedOverheadManager.tsx',
+    'src/components/revenue/OverheadAllocationStudio.tsx',
+    'src/components/revenue/BreakEvenForecastingStudio.tsx',
+    'src/components/revenue/FinancialReportsHub.tsx',
+  ]) {
+    const src = readSrc(tableFile);
+    assert.match(src, /xl:table-fixed/, `${tableFile} uses xl:table-fixed for stable desktop column widths`);
+    assert.match(src, /<colgroup>/, `${tableFile} defines explicit <colgroup> widths`);
+    assert.match(src, /xl:hidden/, `${tableFile} switches to stacked cards below xl`);
+  }
 });

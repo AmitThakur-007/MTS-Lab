@@ -237,8 +237,8 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
         </div>
 
         {/* Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-4">
-          <div className="relative">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2.5 pt-4 min-w-0">
+          <div className="relative sm:col-span-2 xl:col-span-2 min-w-0">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <Input
               value={search}
@@ -247,10 +247,10 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                 setPage(1);
               }}
               placeholder="Search product, SKU, category..."
-              className="h-9 pl-8 text-xs font-medium rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60"
+              className="h-9 pl-8 text-xs font-medium rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
               Month:
             </Label>
@@ -263,7 +263,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   setPage(1);
                 }
               }}
-              className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:[color-scheme:dark]"
+              className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
             />
           </div>
           <Select
@@ -273,7 +273,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
               setPage(1);
             }}
           >
-            <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60">
+            <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
               <SelectValue placeholder="Category" />
             </SelectTrigger>
             <SelectContent className="rounded-xl">
@@ -294,7 +294,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
               setPage(1);
             }}
           >
-            <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60">
+            <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
               <SelectValue placeholder="Classification" />
             </SelectTrigger>
             <SelectContent className="rounded-xl">
@@ -386,8 +386,8 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
           </div>
         ) : (
           <>
-            {/* Mobile Cards */}
-            <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+            {/* Mobile & Tablet Cards (< xl) */}
+            <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
               {paginated.data.map((line) => (
                 <div
                   key={line.id}
@@ -467,26 +467,39 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
               ))}
             </div>
 
-            {/* Desktop Table */}
-            <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
+            {/* Desktop Table (>= xl) */}
+            <div className="hidden xl:block mts-table-scroll min-w-0 w-full">
               <table
-                className={`w-full min-w-0 lg:min-w-0 xl:min-w-0 text-left border-collapse ${
-                  isCollapsed ? 'text-xs' : 'text-[11px] xl:text-xs'
+                className={`w-full min-w-0 xl:min-w-0 xl:table-fixed text-left border-collapse ${
+                  isCollapsed ? 'text-xs' : 'text-[11px] 2xl:text-xs'
                 }`}
               >
+                <colgroup>
+                  <col className="w-[15%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[6%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[9.5%]" />
+                  <col className="w-[9.5%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[11%]" />
+                </colgroup>
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <th className="px-4 py-3">Product / Service</th>
-                    <th className="px-3 py-3">SKU / Ref</th>
-                    <th className="px-3 py-3 text-right">Selling Price</th>
-                    <th className="px-3 py-3 text-right">Direct Cost</th>
-                    <th className="px-3 py-3 text-right">Units Sold</th>
-                    <th className="px-3 py-3 text-right">Revenue</th>
-                    <th className="px-3 py-3 text-right">Gross Profit / Contrib.</th>
-                    <th className="px-3 py-3 text-right">Allocated Overhead</th>
-                    <th className="px-3 py-3 text-right">Net Profit</th>
-                    <th className="px-3 py-3 text-right">Net Margin</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[9.5px] 2xl:text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="px-2.5 2xl:px-4 py-3">Product / Service</th>
+                    <th className="px-2 2xl:px-3 py-3">SKU / Ref</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Selling Price</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Direct Cost</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Units Sold</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Revenue</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Gross Profit / Contrib.</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Allocated Overhead</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Net Profit</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Net Margin</th>
+                    <th className="px-2.5 2xl:px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium text-slate-700 dark:text-slate-300">
@@ -495,11 +508,11 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                       key={line.id}
                       className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                     >
-                      <td className="px-4 py-3">
-                        <div className="font-extrabold text-slate-900 dark:text-white">
+                      <td className="px-2.5 2xl:px-4 py-3 min-w-0">
+                        <div title={line.name} className="font-extrabold text-slate-900 dark:text-white truncate">
                           {line.name}
                         </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                           {line.category} ·{' '}
                           <span
                             className={
@@ -512,32 +525,32 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                           </span>
                         </div>
                       </td>
-                      <td className="px-3 py-3 font-mono text-[11px] whitespace-nowrap">
+                      <td title={line.sku || '—'} className="px-2 2xl:px-3 py-3 font-mono text-[11px] truncate">
                         {line.sku || '—'}
                       </td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatNPR(line.sellingPricePerUnit)}
                       </td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatNPR(line.directCostPerUnit)}
                       </td>
-                      <td className="px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap">
                         {line.monthlyVolume.toLocaleString()}
                       </td>
-                      <td className="px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                         {formatNPR(line.monthlyRevenue)}
                       </td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatNPR(line.monthlyContribution)}
                       </td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
                         <span>{formatNPR(line.allocatedOverhead)}</span>
                         <span className="block text-[10px] text-slate-400">
                           {line.allocationPercentage.toFixed(1)}%
                         </span>
                       </td>
                       <td
-                        className={`px-3 py-3 text-right font-mono font-black tabular-nums whitespace-nowrap ${
+                        className={`px-2 2xl:px-3 py-3 text-right font-mono font-black tabular-nums whitespace-nowrap ${
                           line.allocatedNetProfit >= 0
                             ? 'text-emerald-700 dark:text-emerald-400'
                             : 'text-rose-600 dark:text-rose-400'
@@ -553,7 +566,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                         </span>
                       </td>
                       <td
-                        className={`px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                        className={`px-2 2xl:px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
                           (line.netProfitMarginPct ?? 0) >= 0
                             ? 'text-emerald-700 dark:text-emerald-400'
                             : 'text-rose-600 dark:text-rose-400'
@@ -561,16 +574,19 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                       >
                         {formatPercent(line.netProfitMarginPct)}
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <td className="px-2.5 2xl:px-4 py-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             onClick={() => setDetailLine(line)}
-                            className="h-7 px-2 text-[11px] font-bold rounded-lg cursor-pointer"
+                            aria-label={`View details for ${line.name}`}
+                            className="h-7 px-2 text-[10.5px] 2xl:text-[11px] font-bold rounded-lg cursor-pointer"
                           >
-                            <Eye className="w-3 h-3 mr-1" /> View Details
+                            <Eye className="w-3 h-3 mr-1 shrink-0" />
+                            <span className="hidden 2xl:inline mr-1">View</span>
+                            <span>Details</span>
                           </Button>
                           {canEdit && (
                             <Button
@@ -579,7 +595,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                               variant="ghost"
                               onClick={() => openQuickEdit(rawMap.get(line.id))}
                               aria-label={`Edit ${line.name}`}
-                              className="h-7 w-7 p-0 rounded-lg cursor-pointer"
+                              className="h-7 w-7 p-0 rounded-lg cursor-pointer shrink-0"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </Button>
@@ -640,7 +656,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   required
                   value={editPrice}
                   onChange={(e) => setEditPrice(e.target.value)}
-                  className="h-9 font-mono text-xs font-bold rounded-xl"
+                  className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
                 />
               </div>
               <div className="space-y-1">
@@ -653,7 +669,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   disabled={editingRaw?.directCostMode === 'ITEMIZED'}
                   value={editDirectCost}
                   onChange={(e) => setEditDirectCost(e.target.value)}
-                  className="h-9 font-mono text-xs font-bold rounded-xl disabled:opacity-60"
+                  className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 disabled:opacity-60"
                 />
                 {editingRaw?.directCostMode === 'ITEMIZED' && (
                   <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
@@ -672,7 +688,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   required
                   value={editVolume}
                   onChange={(e) => setEditVolume(e.target.value)}
-                  className="h-9 font-mono text-xs font-bold rounded-xl"
+                  className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
                 />
               </div>
               <div className="space-y-1">
@@ -681,7 +697,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   value={editClassification}
                   onValueChange={(v) => setEditClassification(v as VolumeClassification)}
                 >
-                  <SelectTrigger className="h-9 rounded-xl text-xs font-bold">
+                  <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">

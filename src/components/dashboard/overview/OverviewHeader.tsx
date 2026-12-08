@@ -135,19 +135,6 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
             </Button>
           )}
 
-          {role === 'ACCOUNTANT' && (
-            <Button
-              id="overview-revenue-btn"
-              variant="outline"
-              size="sm"
-              onClick={() => navigate('/dashboard/revenue')}
-              className="mts-btn-secondary h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
-            >
-              <TrendingUp className="w-3.5 h-3.5 mr-1.5 text-cyan-600 dark:text-cyan-400" />
-              <span>Revenue Hub</span>
-            </Button>
-          )}
-
           {role === 'INVENTORY_MANAGER' && (
             <Button
               id="overview-inventory-btn"

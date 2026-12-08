@@ -40,7 +40,14 @@ import {
   MessageSquare,
   UserCog,
   ArrowLeftRight,
-  Search
+  Search,
+  Receipt,
+  PieChart,
+  TrendingUp,
+  Building2,
+  Target,
+  Scale,
+  FileBarChart2
 } from 'lucide-react';
 import { CommandPalette } from '@/components/common/CommandPalette';
 import { KeyboardShortcutsModal } from '@/components/common/KeyboardShortcutsModal';
@@ -71,7 +78,6 @@ import { SidebarProvider, useDashboardSidebar } from '@/context/SidebarContext';
 import {
   normalizeRole,
   isTechnicianRole as checkTechnicianRole,
-  isLeadTechnicianRole,
   isSuperAdminRole,
   hasAnyRole,
   formatRoleLabel,
@@ -79,6 +85,9 @@ import {
 import {
   resolveDashboardRouteMeta,
   isDashboardNavItemActive,
+  REVENUE_ROLES,
+  REVENUE_SUB_ROUTES,
+  RevenueSectionId,
 } from '@/lib/dashboardRoutes';
 
 export { useDashboardSidebar } from '@/context/SidebarContext';
@@ -101,6 +110,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const sidebarNavRef = useRef<HTMLElement | null>(null);
+  const flyoutCloseTimerRef = useRef<number | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -108,6 +118,42 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const isTechnicianRole = checkTechnicianRole(user?.role);
   const isSuperAdmin = isSuperAdminRole(user?.role);
   const isManagerRole = normalizedRole === 'MANAGER';
+
+  const isRevenuePath =
+    location.pathname === '/dashboard/revenue' ||
+    location.pathname.startsWith('/dashboard/revenue/');
+  const [isRevenueMenuOpen, setIsRevenueMenuOpen] = useState<boolean>(isRevenuePath);
+  const [isCollapsedRevenueOpen, setIsCollapsedRevenueOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (isRevenuePath) {
+      setIsRevenueMenuOpen(true);
+    }
+    setIsCollapsedRevenueOpen(false);
+  }, [isRevenuePath, location.pathname]);
+
+  const clearFlyoutTimer = () => {
+    if (flyoutCloseTimerRef.current !== null) {
+      window.clearTimeout(flyoutCloseTimerRef.current);
+      flyoutCloseTimerRef.current = null;
+    }
+  };
+
+  const openCollapsedRevenue = () => {
+    clearFlyoutTimer();
+    setIsCollapsedRevenueOpen(true);
+  };
+
+  const scheduleCloseCollapsedRevenue = () => {
+    clearFlyoutTimer();
+    flyoutCloseTimerRef.current = window.setTimeout(() => {
+      setIsCollapsedRevenueOpen(false);
+    }, 140);
+  };
+
+  useEffect(() => {
+    return () => clearFlyoutTimer();
+  }, []);
 
   const activeRouteMeta = useMemo(
     () => resolveDashboardRouteMeta(location.pathname, user?.role),
@@ -402,15 +448,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           roles: ['TECHNICIAN', 'LEAD_TECHNICIAN', 'HEAD_TECHNICIAN', 'TECHNICAL_ASSISTANT'],
           group: 'WARRANTY & SUPPORT',
         },
-        ...(isLeadTechnicianRole(normalizedRole) ? [
-          {
-            name: 'Revenue Hub',
-            path: '/dashboard/revenue',
-            icon: BarChart3,
-            roles: ['LEAD_TECHNICIAN', 'HEAD_TECHNICIAN'],
-            group: 'OPERATIONS',
-          }
-        ] : []),
         {
           name: 'Settings',
           path: '/dashboard/settings',
@@ -420,6 +457,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         },
       ];
     }
+
+    const revenueIconMap: Record<RevenueSectionId, React.ComponentType<any>> = {
+      repairs: Layers,
+      journal: Receipt,
+      intelligence: PieChart,
+      profitability: TrendingUp,
+      'unit-economics': Package,
+      overhead: Building2,
+      breakeven: Target,
+      allocation: Scale,
+      reports: FileBarChart2,
+    };
 
     return [
       { name: isManagerRole ? 'Manager Hub' : 'Overview', path: '/dashboard', icon: isManagerRole ? Briefcase : LayoutDashboard, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'INVENTORY_MANAGER', 'USER'], group: 'MANAGEMENT CORE' },
@@ -438,7 +487,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       { name: 'Repair-Related Damage', path: '/dashboard/repair-damage', icon: FileWarning, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'WARRANTY & SUPPORT' },
       { name: 'Staff Management', path: '/dashboard/staff', icon: Users, roles: ['SUPER_ADMIN'], group: 'ADMINISTRATION' },
       { name: 'Security & Surveillance', path: '/dashboard/security-surveillance', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'ADMIN'], group: 'ADMINISTRATION' },
-      { name: 'Revenue Hub', path: '/dashboard/revenue', icon: BarChart3, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT'], group: 'OPERATIONS' },
+      {
+        name: 'Revenue Hub',
+        path: '/dashboard/revenue',
+        icon: BarChart3,
+        roles: [...REVENUE_ROLES],
+        group: 'OPERATIONS',
+        children: REVENUE_SUB_ROUTES.map((sub) => ({
+          id: sub.id,
+          name: sub.label,
+          path: sub.path,
+          icon: revenueIconMap[sub.id],
+        })),
+      },
       { name: 'Super Admin', path: '/dashboard/super-admin', icon: ShieldAlert, roles: ['SUPER_ADMIN'], group: 'ADMINISTRATION' },
       { name: 'Theme Controller', path: '/dashboard/theme-controller', icon: Palette, roles: ['SUPER_ADMIN'], group: 'ADMINISTRATION' },
       { name: 'Settings', path: '/dashboard/settings', icon: Settings, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'INVENTORY_MANAGER', 'ACCOUNTANT', 'USER'], group: 'ACCOUNT' },
@@ -643,103 +704,307 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   const badgeTone = item.name === 'Transfers' ? 'amber' : 'crimson';
                   const active = isLinkActive(item);
                   const tooltipLabel = getFeatureTooltip(item);
+                  const hasChildren = Array.isArray(item.children) && item.children.length > 0;
 
-                  // When collapsed on desktop: Display centered feature icons with portaled right tooltips
+                  const renderExpandedSubmenu = () => {
+                    if (!hasChildren) return null;
+                    return (
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => setIsRevenueMenuOpen((prev) => !prev)}
+                          aria-expanded={isRevenueMenuOpen}
+                          aria-controls="revenue-hub-sidebar-submenu"
+                          className={cn(
+                            "relative w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors duration-150 ease-out group min-h-[44px] md:min-h-[40px] cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+                            active
+                              ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
+                              : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                          )}
+                        >
+                          {active && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
+                            />
+                          )}
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <item.icon
+                              strokeWidth={1.75}
+                              className={cn(
+                                "h-[18px] w-[18px] shrink-0 transition-colors",
+                                active
+                                  ? "text-[var(--nav-active-icon)]"
+                                  : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                              )}
+                            />
+                            <span className="truncate">{item.name}</span>
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              "h-4 w-4 shrink-0 transition-transform duration-150",
+                              isRevenueMenuOpen ? "rotate-0" : "-rotate-90",
+                              active ? "text-[var(--nav-active-icon)]" : "text-[var(--text-muted)]"
+                            )}
+                          />
+                        </button>
+
+                        {isRevenueMenuOpen && (
+                          <div
+                            id="revenue-hub-sidebar-submenu"
+                            role="region"
+                            aria-label="Revenue Hub sections"
+                            className="ml-3 pl-2.5 border-l border-[var(--border-default)] space-y-0.5 py-0.5"
+                          >
+                            {item.children.map((child: any) => {
+                              const childActive = isDashboardNavItemActive(
+                                child.path,
+                                location.pathname,
+                                normalizedRole
+                              );
+                              const ChildIcon = child.icon;
+                              return (
+                                <NavLink
+                                  key={child.path}
+                                  to={child.path}
+                                  aria-current={childActive ? 'page' : undefined}
+                                  onClick={() => setIsSidebarOpen(false)}
+                                  className={cn(
+                                    "relative flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-[12px] leading-snug transition-colors duration-150 ease-out group min-h-[40px] md:min-h-[34px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+                                    childActive
+                                      ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
+                                      : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                  )}
+                                >
+                                  {childActive && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
+                                    />
+                                  )}
+                                  <ChildIcon
+                                    strokeWidth={1.75}
+                                    className={cn(
+                                      "h-3.5 w-3.5 shrink-0 transition-colors",
+                                      childActive
+                                        ? "text-[var(--nav-active-icon)]"
+                                        : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                    )}
+                                  />
+                                  <span className="break-words min-w-0">{child.name}</span>
+                                </NavLink>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  };
+
+                  // When collapsed on desktop: Display centered feature icons with portaled right tooltips / flyout
                   if (isCollapsed) {
                     return (
                       <div key={item.path} className="relative">
                         {/* Collapsed desktop item */}
                         <div className="hidden md:block">
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <NavLink
-                                  to={item.path}
-                                  aria-current={active ? 'page' : undefined}
-                                  className={cn(
-                                    "relative flex items-center justify-center w-11 h-10 mx-auto rounded-[10px] transition-colors duration-150 ease-out cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
-                                    active
-                                      ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-[var(--nav-active-border)] font-semibold"
-                                      : "bg-transparent text-[var(--text-secondary)] hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
-                                  )}
-                                  aria-label={tooltipLabel}
-                                >
-                                  {active && (
-                                    <span
-                                      aria-hidden="true"
-                                      className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
-                                    />
-                                  )}
-                                  <item.icon
-                                    strokeWidth={1.75}
-                                    className={cn(
-                                      "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
-                                      active
-                                        ? "text-[var(--nav-active-icon)]"
-                                        : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
-                                    )}
-                                  />
-                                  <NavCountBadge count={alertCount} variant="collapsed" tone={badgeTone} />
-                                </NavLink>
-                              }
-                            />
-                            <TooltipContent
-                              side="right"
-                              sideOffset={14}
-                              className="font-semibold"
+                          {hasChildren ? (
+                            <DropdownMenu
+                              open={isCollapsedRevenueOpen}
+                              onOpenChange={(open) => {
+                                clearFlyoutTimer();
+                                setIsCollapsedRevenueOpen(open);
+                              }}
                             >
-                              <div className="flex items-center gap-2">
-                                <span>{tooltipLabel}</span>
-                                <NavCountBadge count={alertCount} variant="tooltip" tone={badgeTone} />
-                              </div>
-                            </TooltipContent>
-                          </Tooltip>
+                              <DropdownMenuTrigger
+                                render={
+                                  <button
+                                    type="button"
+                                    aria-label={tooltipLabel}
+                                    aria-current={active ? 'page' : undefined}
+                                    onMouseEnter={openCollapsedRevenue}
+                                    onMouseLeave={scheduleCloseCollapsedRevenue}
+                                    className={cn(
+                                      "relative flex items-center justify-center w-11 h-10 mx-auto rounded-[10px] transition-colors duration-150 ease-out cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+                                      active
+                                        ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-[var(--nav-active-border)] font-semibold"
+                                        : "bg-transparent text-[var(--text-secondary)] hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                    )}
+                                  >
+                                    {active && (
+                                      <span
+                                        aria-hidden="true"
+                                        className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
+                                      />
+                                    )}
+                                    <item.icon
+                                      strokeWidth={1.75}
+                                      className={cn(
+                                        "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
+                                        active
+                                          ? "text-[var(--nav-active-icon)]"
+                                          : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                      )}
+                                    />
+                                  </button>
+                                }
+                              />
+                              <DropdownMenuContent
+                                side="right"
+                                sideOffset={14}
+                                align="start"
+                                data-testid="collapsed-revenue-flyout"
+                                onMouseEnter={openCollapsedRevenue}
+                                onMouseLeave={scheduleCloseCollapsedRevenue}
+                                className="w-64 rounded-2xl p-1.5 border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)] mts-popover-shadow"
+                              >
+                                <DropdownMenuGroup>
+                                  <DropdownMenuLabel className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-[0.08em] text-[var(--text-muted)] flex items-center justify-between gap-2">
+                                    <span>Revenue Hub</span>
+                                    <span className="text-[9px] font-semibold normal-case tracking-normal opacity-75">
+                                      9 modules
+                                    </span>
+                                  </DropdownMenuLabel>
+                                </DropdownMenuGroup>
+                                <DropdownMenuSeparator className="my-1 bg-[var(--border-default)]" />
+                                <div className="space-y-0.5 max-h-[70vh] overflow-y-auto">
+                                  {item.children.map((child: any) => {
+                                    const childActive = isDashboardNavItemActive(
+                                      child.path,
+                                      location.pathname,
+                                      normalizedRole
+                                    );
+                                    const ChildIcon = child.icon;
+                                    return (
+                                      <DropdownMenuItem
+                                        key={child.path}
+                                        onClick={() => {
+                                          clearFlyoutTimer();
+                                          setIsCollapsedRevenueOpen(false);
+                                          navigate(child.path);
+                                        }}
+                                        className={cn(
+                                          "relative flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[12.5px] cursor-pointer transition-colors",
+                                          childActive
+                                            ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold"
+                                            : "text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                        )}
+                                      >
+                                        <ChildIcon
+                                          className={cn(
+                                            "h-4 w-4 shrink-0",
+                                            childActive ? "text-[var(--nav-active-icon)]" : "text-[var(--text-muted)]"
+                                          )}
+                                        />
+                                        <span className="flex-1 leading-snug">{child.name}</span>
+                                        {childActive && (
+                                          <Check className="h-3.5 w-3.5 shrink-0 text-[var(--nav-active-icon)]" />
+                                        )}
+                                      </DropdownMenuItem>
+                                    );
+                                  })}
+                                </div>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          ) : (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <NavLink
+                                    to={item.path}
+                                    aria-current={active ? 'page' : undefined}
+                                    className={cn(
+                                      "relative flex items-center justify-center w-11 h-10 mx-auto rounded-[10px] transition-colors duration-150 ease-out cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+                                      active
+                                        ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-[var(--nav-active-border)] font-semibold"
+                                        : "bg-transparent text-[var(--text-secondary)] hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                    )}
+                                    aria-label={tooltipLabel}
+                                  >
+                                    {active && (
+                                      <span
+                                        aria-hidden="true"
+                                        className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
+                                      />
+                                    )}
+                                    <item.icon
+                                      strokeWidth={1.75}
+                                      className={cn(
+                                        "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
+                                        active
+                                          ? "text-[var(--nav-active-icon)]"
+                                          : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                      )}
+                                    />
+                                    <NavCountBadge count={alertCount} variant="collapsed" tone={badgeTone} />
+                                  </NavLink>
+                                }
+                              />
+                              <TooltipContent
+                                side="right"
+                                sideOffset={14}
+                                className="font-semibold"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span>{tooltipLabel}</span>
+                                  <NavCountBadge count={alertCount} variant="tooltip" tone={badgeTone} />
+                                </div>
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
                         </div>
 
                         {/* Mobile drawer rendering (active 10px rounded rectangle with 44px touch target) */}
                         <div className="md:hidden">
-                          <NavLink
-                            to={item.path}
-                            aria-current={active ? 'page' : undefined}
-                            className={cn(
-                              "relative flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors duration-150 ease-out group min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
-                              active
-                                ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
-                                : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
-                            )}
-                            onClick={() => setIsSidebarOpen(false)}
-                          >
-                            {active && (
-                              <span
-                                aria-hidden="true"
-                                className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
-                              />
-                            )}
-                            <span className="flex items-center gap-2.5 min-w-0">
-                              <item.icon
-                                strokeWidth={1.75}
-                                className={cn(
-                                  "h-[18px] w-[18px] shrink-0 transition-colors",
-                                  active
-                                    ? "text-[var(--nav-active-icon)]"
-                                    : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
-                                )}
-                              />
-                              <span className="truncate">{item.name}</span>
-                            </span>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
-                              {item.path.includes('new') && (
-                                <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-[var(--nav-active-icon)] opacity-95" : "text-[var(--text-muted)] opacity-65 group-hover:opacity-100")} />
+                          {hasChildren ? (
+                            renderExpandedSubmenu()
+                          ) : (
+                            <NavLink
+                              to={item.path}
+                              aria-current={active ? 'page' : undefined}
+                              className={cn(
+                                "relative flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors duration-150 ease-out group min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+                                active
+                                  ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
+                                  : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
                               )}
-                            </div>
-                          </NavLink>
+                              onClick={() => setIsSidebarOpen(false)}
+                            >
+                              {active && (
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
+                                />
+                              )}
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <item.icon
+                                  strokeWidth={1.75}
+                                  className={cn(
+                                    "h-[18px] w-[18px] shrink-0 transition-colors",
+                                    active
+                                      ? "text-[var(--nav-active-icon)]"
+                                      : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                  )}
+                                />
+                                <span className="truncate">{item.name}</span>
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
+                                {item.path.includes('new') && (
+                                  <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-[var(--nav-active-icon)] opacity-95" : "text-[var(--text-muted)] opacity-65 group-hover:opacity-100")} />
+                                )}
+                              </div>
+                            </NavLink>
+                          )}
                         </div>
                       </div>
                     );
                   }
 
                   // Normal expanded rendering (Desktop Expanded + Mobile Drawer)
+                  if (hasChildren) {
+                    return <div key={item.path}>{renderExpandedSubmenu()}</div>;
+                  }
+
                   return (
                     <NavLink
                       key={item.path}

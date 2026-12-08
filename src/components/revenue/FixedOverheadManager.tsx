@@ -444,7 +444,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
           </div>
 
           {/* Summary Strip (including Allocated vs Unallocated reconciliation) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 pt-4">
             <div className="p-3 rounded-xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
                 Total Active Overhead (F)
@@ -515,8 +515,8 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
           )}
 
           {/* Filters Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-3">
-            <div className="relative">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-2.5 pt-3 min-w-0">
+            <div className="relative sm:col-span-2 xl:col-span-2 min-w-0">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <Input
                 value={searchQuery}
@@ -537,7 +537,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
               />
             </div>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+              <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -552,7 +552,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
               </SelectContent>
             </Select>
             <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v as 'ALL' | ExpenseType)}>
-              <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+              <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                 <SelectValue placeholder="Expense Type" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -562,7 +562,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
               </SelectContent>
             </Select>
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as 'ALL' | OverheadStatus)}>
-              <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+              <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -612,8 +612,8 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
             </div>
           ) : (
             <>
-              {/* Mobile Cards */}
-              <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+              {/* Mobile & Tablet Cards (< xl) */}
+              <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
                 {filteredExpenses.map((exp) => (
                   <div
                     key={exp.id}
@@ -697,23 +697,33 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 ))}
               </div>
 
-              {/* Desktop Table */}
-              <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
+              {/* Desktop Table (>= xl) */}
+              <div className="hidden xl:block mts-table-scroll min-w-0 w-full">
                 <table
-                  className={`w-full min-w-0 lg:min-w-0 xl:min-w-0 text-left border-collapse ${
-                    isCollapsed ? 'text-xs' : 'text-[11px] xl:text-xs'
+                  className={`w-full min-w-0 xl:min-w-0 xl:table-fixed text-left border-collapse ${
+                    isCollapsed ? 'text-xs' : 'text-[11px] 2xl:text-xs'
                   }`}
                 >
+                  <colgroup>
+                    <col className="w-[23%]" />
+                    <col className="w-[9.5%]" />
+                    <col className="w-[9.5%]" />
+                    <col className="w-[12.5%]" />
+                    <col className="w-[12.5%]" />
+                    <col className="w-[11%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[12%]" />
+                  </colgroup>
                   <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      <th className="px-4 py-3">Expense &amp; Category</th>
-                      <th className="px-3 py-3">Type</th>
-                      <th className="px-3 py-3">Frequency</th>
-                      <th className="px-3 py-3 text-right">Recorded Amount</th>
-                      <th className="px-3 py-3 text-right">Monthly Equivalent</th>
-                      <th className="px-3 py-3">Effective Date</th>
-                      <th className="px-3 py-3 text-center">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
+                      <th className="px-3 2xl:px-4 py-3">Expense &amp; Category</th>
+                      <th className="px-2 2xl:px-3 py-3">Type</th>
+                      <th className="px-2 2xl:px-3 py-3">Frequency</th>
+                      <th className="px-2 2xl:px-3 py-3 text-right">Recorded Amount</th>
+                      <th className="px-2 2xl:px-3 py-3 text-right">Monthly Equivalent</th>
+                      <th className="px-2 2xl:px-3 py-3">Effective Date</th>
+                      <th className="px-2 2xl:px-3 py-3 text-center">Status</th>
+                      <th className="px-3 2xl:px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium text-slate-700 dark:text-slate-300">
@@ -722,11 +732,11 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                         key={exp.id}
                         className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="px-4 py-3">
-                          <div className="font-extrabold text-slate-900 dark:text-white">
+                        <td className="px-3 2xl:px-4 py-3 min-w-0">
+                          <div title={exp.name} className="font-extrabold text-slate-900 dark:text-white truncate">
                             {exp.name}
                           </div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          <div title={`${exp.category} ${exp.description ? `· ${exp.description}` : ''}`} className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                             {exp.category} {exp.description ? `· ${exp.description}` : ''}
                           </div>
                         </td>
@@ -856,7 +866,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 disabled={!canEdit}
                 onValueChange={(v) => setAllocMethod(v as AllocationMethod)}
               >
-                <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -886,7 +896,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                   disabled={!canEdit}
                   onValueChange={setTargetLineId}
                 >
-                  <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60">
+                  <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -922,7 +932,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                       onChange={(e) =>
                         setCustomPercentages((prev) => ({ ...prev, [l.id]: e.target.value }))
                       }
-                      className="h-8 w-20 text-right font-mono text-xs font-bold rounded-lg border-slate-200 dark:border-slate-700"
+                      className="h-8 w-20 text-right font-mono text-xs font-bold rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100"
                     />
                     <span className="text-xs font-bold text-slate-400">%</span>
                   </div>
@@ -968,8 +978,8 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
             </div>
           ) : (
             <>
-              {/* Mobile Cards (< lg) */}
-              <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+              {/* Mobile Cards (< xl) */}
+              <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
                 {allocCalc.lines.map((line) => (
                   <div
                     key={line.id}
@@ -1024,9 +1034,17 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 ))}
               </div>
 
-              {/* Desktop Table (>= lg) */}
-              <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
-                <table className="w-full text-left border-collapse text-xs">
+              {/* Desktop Table (>= xl) */}
+              <div className="hidden xl:block mts-table-scroll min-w-0 w-full">
+                <table className="w-full min-w-0 xl:table-fixed text-left border-collapse text-xs">
+                  <colgroup>
+                    <col className="w-[28%]" />
+                    <col className="w-[11%]" />
+                    <col className="w-[16%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[14%]" />
+                  </colgroup>
                   <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       <th className="px-4 py-2.5">Product / Service</th>
@@ -1043,9 +1061,9 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                         key={line.id}
                         className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="px-4 py-2.5">
-                          <div className="font-bold text-slate-900 dark:text-white">{line.name}</div>
-                          <div className="text-[10px] text-slate-500">
+                        <td className="px-4 py-2.5 min-w-0">
+                          <div title={line.name} className="font-bold text-slate-900 dark:text-white truncate">{line.name}</div>
+                          <div className="text-[10px] text-slate-500 truncate">
                             {line.category} · {line.volumeClassification} ({line.monthlyVolume} units)
                           </div>
                         </td>
@@ -1147,7 +1165,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. New Road Flagship Store Rent"
-                className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
 
@@ -1155,7 +1173,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold">Category *</Label>
                 <Select value={categorySelect} onValueChange={setCategorySelect}>
-                  <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700">
+                  <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -1174,7 +1192,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold">Expense Classification *</Label>
                 <Select value={expenseType} onValueChange={(v) => setExpenseType(v as ExpenseType)}>
-                  <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700">
+                  <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -1197,7 +1215,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                   value={customCategory}
                   onChange={(e) => setCustomCategory(e.target.value)}
                   placeholder="e.g. Equipment Depreciation / Security"
-                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
                 />
               </div>
             )}
@@ -1213,14 +1231,14 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0.00"
-                  className="h-10 font-mono text-sm font-bold rounded-xl border-slate-200 dark:border-slate-700"
+                  className="h-10 font-mono text-sm font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold">Billing Frequency *</Label>
                 <Select value={frequency} onValueChange={(v) => setFrequency(v as ExpenseFrequency)}>
-                  <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700">
+                  <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -1243,7 +1261,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                   required
                   value={formPeriod}
                   onChange={(e) => setFormPeriod(e.target.value)}
-                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
+                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
                 />
               </div>
 
@@ -1254,7 +1272,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                   required
                   value={effectiveDate}
                   onChange={(e) => setEffectiveDate(e.target.value)}
-                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
+                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
                 />
               </div>
             </div>
@@ -1265,7 +1283,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Vendor, invoice ref, or allocation notes"
-                className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
 

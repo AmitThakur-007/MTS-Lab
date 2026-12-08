@@ -463,14 +463,14 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
         </div>
 
         {/* Period & Filters Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-4 min-w-0">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2.5 pt-4 min-w-0">
           <Input
             placeholder="Search name, SKU, or category..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-9 text-xs font-medium rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+            className="sm:col-span-2 xl:col-span-2 h-9 text-xs font-medium rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
           />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Month:</Label>
             <Input
               type="month"
@@ -480,7 +480,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
             />
           </div>
           <Select value={volumeFilter} onValueChange={(v) => setVolumeFilter(v as 'ALL' | VolumeClassification)}>
-            <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+            <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
               <SelectValue placeholder="Volume Type" />
             </SelectTrigger>
             <SelectContent className="rounded-xl shadow-xl">
@@ -489,8 +489,8 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
               <SelectItem value="PROJECTED" className="text-xs font-bold">Projected Volume</SelectItem>
             </SelectContent>
           </Select>
-          <div className="flex items-center sm:justify-end">
-            <div className="bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 truncate">
+          <div className="flex items-center xl:justify-end min-w-0">
+            <div className="bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 truncate max-w-full">
               Contribution: <span className="font-mono font-black text-emerald-700 dark:text-emerald-400 tabular-nums">{formatNPR(totals.contribution)}</span>
             </div>
           </div>
@@ -528,8 +528,8 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
           </div>
         ) : (
           <>
-            {/* Mobile / Tablet Stacked Cards */}
-            <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+            {/* Mobile / Tablet Stacked Cards (< xl) */}
+            <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
               {filteredItems.map((item) => {
                 const c = Number(item.directCostPerUnit || 0);
                 const p = Number(item.sellingPricePerUnit || 0);
@@ -599,20 +599,31 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
               })}
             </div>
 
-            {/* Desktop Table */}
-            <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
-              <table className={`w-full min-w-0 lg:min-w-0 xl:min-w-0 text-left border-collapse ${isCollapsed ? 'text-xs' : 'text-[11px] xl:text-xs'}`}>
+            {/* Desktop Table (>= xl) */}
+            <div className="hidden xl:block mts-table-scroll min-w-0 w-full">
+              <table className={`w-full min-w-0 xl:min-w-0 xl:table-fixed text-left border-collapse ${isCollapsed ? 'text-xs' : 'text-[11px] 2xl:text-xs'}`}>
+                <colgroup>
+                  <col className="w-[21%]" />
+                  <col className="w-[10.5%]" />
+                  <col className="w-[10.5%]" />
+                  <col className="w-[10.5%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[8.5%]" />
+                </colgroup>
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <th className="px-4 py-3">Product / Service</th>
-                    <th className="px-3 py-3 text-right">Direct Cost (C)</th>
-                    <th className="px-3 py-3 text-right">Price (P)</th>
-                    <th className="px-3 py-3 text-right">Contribution</th>
-                    <th className="px-3 py-3 text-right">Gross Margin</th>
-                    <th className="px-3 py-3 text-right">Markup</th>
-                    <th className="px-3 py-3 text-right">Volume (Q)</th>
-                    <th className="px-3 py-3 text-right">Monthly Rev.</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-3 2xl:px-4 py-3">Product / Service</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Direct Cost (C)</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Price (P)</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Contribution</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Gross Margin</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Markup</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Volume (Q)</th>
+                    <th className="px-2 2xl:px-3 py-3 text-right">Monthly Rev.</th>
+                    <th className="px-3 2xl:px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium text-slate-700 dark:text-slate-300">
@@ -626,29 +637,29 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
 
                     return (
                       <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="px-4 py-3">
-                          <div className="font-extrabold text-slate-900 dark:text-white">{item.name}</div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <td className="px-3 2xl:px-4 py-3 min-w-0">
+                          <div title={item.name} className="font-extrabold text-slate-900 dark:text-white truncate">{item.name}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                             <span>{item.category}</span>
-                            {item.sku && <span>· SKU: {item.sku}</span>}
-                            <span>· {item.directCostMode === 'ITEMIZED' ? 'Itemized' : 'Consolidated'}</span>
+                            {item.sku && <span> · SKU: {item.sku}</span>}
+                            <span> · {item.directCostMode === 'ITEMIZED' ? 'Itemized' : 'Consolidated'}</span>
                           </div>
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap">{formatNPR(c)}</td>
-                        <td className="px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">{formatNPR(p)}</td>
-                        <td className={`px-3 py-3 text-right font-mono font-black tabular-nums whitespace-nowrap ${contrib >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                        <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap">{formatNPR(c)}</td>
+                        <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">{formatNPR(p)}</td>
+                        <td className={`px-2 2xl:px-3 py-3 text-right font-mono font-black tabular-nums whitespace-nowrap ${contrib >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                           {formatNPR(contrib)}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">{formatPercent(gm)}</td>
-                        <td className="px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">{formatPercent(markup)}</td>
-                        <td className="px-3 py-3 text-right whitespace-nowrap">
+                        <td className="px-2 2xl:px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">{formatPercent(gm)}</td>
+                        <td className="px-2 2xl:px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">{formatPercent(markup)}</td>
+                        <td className="px-2 2xl:px-3 py-3 text-right whitespace-nowrap">
                           <span className="font-mono font-bold tabular-nums">{q.toLocaleString()}</span>
                           <span className="block text-[9px] uppercase text-slate-400">{item.volumeClassification}</span>
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                        <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                           {formatNPR(p * q)}
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <td className="px-3 2xl:px-4 py-3 text-right whitespace-nowrap">
                           {canEdit && (
                             <div className="flex items-center justify-end gap-1">
                               <Button
@@ -705,7 +716,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                 Link Existing MTS Lab Catalog Item (Optional)
               </Label>
               <Select value={sourceLinkKey} onValueChange={handleCatalogSelection}>
-                <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700">
+                <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                   <SelectValue placeholder="Custom entry or select from catalog" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl max-h-72">
@@ -737,7 +748,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. iPhone 14 Pro OLED Display Replacement"
-                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
                 />
               </div>
               <div className="space-y-1.5">
@@ -746,7 +757,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                   value={sku}
                   onChange={(e) => setSku(e.target.value)}
                   placeholder="e.g. MTS-DSP-IP14P"
-                  className="h-10 text-xs font-mono rounded-xl border-slate-200 dark:border-slate-700"
+                  className="h-10 text-xs font-mono rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -755,7 +766,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold">Category *</Label>
                 <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700">
+                  <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                     <SelectValue placeholder="Category" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -774,13 +785,13 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                   required
                   value={formMonth}
                   onChange={(e) => setFormMonth(e.target.value)}
-                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
+                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold">Volume Classification *</Label>
                 <Select value={volumeClassification} onValueChange={(v) => setVolumeClassification(v as VolumeClassification)}>
-                  <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700">
+                  <SelectTrigger className="h-10 rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -836,7 +847,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                     required
                     value={directCostConsolidated}
                     onChange={(e) => setDirectCostConsolidated(e.target.value)}
-                    className="h-10 font-mono text-sm font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    className="h-10 font-mono text-sm font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100"
                   />
                 </div>
               ) : (
@@ -853,7 +864,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                           onChange={(e) =>
                             setComponentCosts((prev) => ({ ...prev, [field.key]: e.target.value }))
                           }
-                          className="h-9 font-mono text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          className="h-9 font-mono text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100"
                         />
                       </div>
                     ))}
@@ -870,7 +881,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                             prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
                           )
                         }
-                        className="h-9 flex-1 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        className="h-9 flex-1 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100"
                       />
                       <div className="flex items-center gap-2">
                         <Input
@@ -884,7 +895,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                               prev.map((item, i) => (i === idx ? { ...item, amount: e.target.value } : item))
                             )
                           }
-                          className="h-9 flex-1 sm:w-32 font-mono text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          className="h-9 flex-1 sm:w-32 font-mono text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100"
                         />
                         <Button
                           type="button"
@@ -931,7 +942,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                   required
                   value={sellingPricePerUnit}
                   onChange={(e) => setSellingPricePerUnit(e.target.value)}
-                  className="h-10 font-mono text-sm font-bold rounded-xl border-slate-200 dark:border-slate-700"
+                  className="h-10 font-mono text-sm font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
                 />
               </div>
               <div className="space-y-1.5">
@@ -943,7 +954,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                   required
                   value={monthlyVolume}
                   onChange={(e) => setMonthlyVolume(e.target.value)}
-                  className="h-10 font-mono text-sm font-bold rounded-xl border-slate-200 dark:border-slate-700"
+                  className="h-10 font-mono text-sm font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -954,7 +965,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Assumptions, supplier grade, or repair notes"
-                className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
 

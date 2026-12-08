@@ -271,14 +271,14 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
                 type="month"
                 value={reportingMonth}
                 onChange={(e) => e.target.value && onReportingMonthChange(e.target.value)}
-                className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:[color-scheme:dark]"
+                className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
               />
             </div>
 
             <div className="space-y-1">
               <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Allocation Method</Label>
               <Select value={method} onValueChange={(v) => setMethod(v as AllocationMethod)}>
-                <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -293,7 +293,7 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
             <div className="space-y-1">
               <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Overhead Pool Scope</Label>
               <Select value={expenseTypeScope} onValueChange={(v) => setExpenseTypeScope(v as 'ALL' | ExpenseType)}>
-                <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -307,7 +307,7 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
             <div className="space-y-1">
               <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Volume Scope</Label>
               <Select value={volumeScope} onValueChange={(v) => setVolumeScope(v as 'ALL' | VolumeClassification)}>
-                <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -326,7 +326,7 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
                 Assign 100% of Selected Overhead To:
               </Label>
               <Select value={targetLineId || lines[0]?.id} onValueChange={setTargetLineId}>
-                <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 sm:max-w-md">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 sm:max-w-md">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -358,7 +358,7 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
                       onChange={(e) =>
                         setCustomPercentages((prev) => ({ ...prev, [l.id]: e.target.value }))
                       }
-                      className="h-8 w-20 text-right font-mono text-xs font-bold rounded-lg border-slate-200 dark:border-slate-700"
+                      className="h-8 w-20 text-right font-mono text-xs font-bold rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100"
                     />
                     <span className="text-xs font-bold text-slate-400">%</span>
                   </div>
@@ -374,7 +374,7 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
               <span>{liveCalculation.error}</span>
             </div>
           ) : calc ? (
-            <div className="mt-4 grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="mt-4 grid grid-cols-2 xl:grid-cols-5 gap-3">
               <div className="p-3 rounded-xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
                 <span className="text-[10px] font-extrabold uppercase text-slate-400 block">Total Overhead (F)</span>
                 <span className="text-sm sm:text-base font-black font-mono text-slate-900 dark:text-white tabular-nums">
@@ -399,7 +399,7 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
                   {formatNPR(calc.companySummary.totalContribution)}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 col-span-2 lg:col-span-1">
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 col-span-2 xl:col-span-1">
                 <span className="text-[10px] font-extrabold uppercase text-slate-400 flex items-center justify-between">
                   <span>Company Operating Profit</span>
                   {calc.isReconciled && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
@@ -434,13 +434,13 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
                     step="0.5"
                     value={targetMarginPct}
                     onChange={(e) => setTargetMarginPct(e.target.value)}
-                    className="h-8 w-24 font-mono text-xs font-bold rounded-lg border-slate-200 dark:border-slate-700"
+                    className="h-8 w-24 font-mono text-xs font-bold rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
 
-              {/* Mobile / Tablet Cards */}
-              <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+              {/* Mobile / Tablet Cards (< xl) */}
+              <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
                 {calc.lines.map((line) => {
                   const targetPrice =
                     validTargetMargin !== null
@@ -495,21 +495,33 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
                 })}
               </div>
 
-              {/* Desktop Table */}
-              <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
-                <table className={`w-full min-w-0 lg:min-w-0 xl:min-w-0 text-left border-collapse ${isCollapsed ? 'text-xs' : 'text-[11px] xl:text-xs'}`}>
+              {/* Desktop Table (>= xl) */}
+              <div className="hidden xl:block mts-table-scroll min-w-0 w-full">
+                <table className={`w-full min-w-0 xl:min-w-0 xl:table-fixed text-left border-collapse ${isCollapsed ? 'text-xs' : 'text-[11px] 2xl:text-xs'}`}>
+                  <colgroup>
+                    <col className="w-[15%]" />
+                    <col className="w-[7%]" />
+                    <col className="w-[10.5%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[10.5%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[11%]" />
+                  </colgroup>
                   <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      <th className="px-4 py-3">Line Item</th>
-                      <th className="px-3 py-3 text-right">Share %</th>
-                      <th className="px-3 py-3 text-right">Alloc. Overhead (F_i)</th>
-                      <th className="px-3 py-3 text-right">OH / Unit</th>
-                      <th className="px-3 py-3 text-right">All-In Cost / Unit</th>
-                      <th className="px-3 py-3 text-right">Break-Even</th>
-                      <th className="px-3 py-3 text-right">Monthly Contrib.</th>
-                      <th className="px-3 py-3 text-right">Alloc. Net Profit</th>
-                      <th className="px-3 py-3 text-right">Net Margin</th>
-                      <th className="px-4 py-3 text-right">Target Price ({validTargetMargin !== null ? `${parsedTargetMargin}%` : '—'})</th>
+                    <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[9.5px] 2xl:text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="px-2.5 2xl:px-4 py-3">Line Item</th>
+                      <th className="px-2 2xl:px-3 py-3 text-right">Share %</th>
+                      <th className="px-2 2xl:px-3 py-3 text-right">Alloc. Overhead (F_i)</th>
+                      <th className="px-2 2xl:px-3 py-3 text-right">OH / Unit</th>
+                      <th className="px-2 2xl:px-3 py-3 text-right">All-In Cost / Unit</th>
+                      <th className="px-2 2xl:px-3 py-3 text-right">Break-Even</th>
+                      <th className="px-2 2xl:px-3 py-3 text-right">Monthly Contrib.</th>
+                      <th className="px-2 2xl:px-3 py-3 text-right">Alloc. Net Profit</th>
+                      <th className="px-2 2xl:px-3 py-3 text-right">Net Margin</th>
+                      <th className="px-2.5 2xl:px-4 py-3 text-right">Target Price ({validTargetMargin !== null ? `${parsedTargetMargin}%` : '—'})</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium text-slate-700 dark:text-slate-300">
@@ -526,16 +538,16 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
 
                       return (
                         <tr key={line.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="px-4 py-3">
-                            <div className="font-extrabold text-slate-900 dark:text-white">{line.name}</div>
-                            <div className="text-[10px] text-slate-500">
+                          <td className="px-2.5 2xl:px-4 py-3 min-w-0">
+                            <div title={line.name} className="font-extrabold text-slate-900 dark:text-white truncate">{line.name}</div>
+                            <div title={`Q=${line.monthlyVolume} · P=${formatNPR(line.sellingPricePerUnit)} · C=${formatNPR(line.directCostPerUnit)}`} className="text-[10px] text-slate-500 truncate">
                               Q={line.monthlyVolume} · P={formatNPR(line.sellingPricePerUnit)} · C={formatNPR(line.directCostPerUnit)}
                             </div>
                           </td>
-                          <td className="px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap">
+                          <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap">
                             {line.allocationPercentage.toFixed(2)}%
                           </td>
-                          <td className="px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap">
+                          <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap">
                             {formatNPR(line.allocatedOverhead)}
                           </td>
                           <td className="px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
@@ -588,7 +600,7 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
                 placeholder="Snapshot label (optional)"
                 value={snapshotLabel}
                 onChange={(e) => setSnapshotLabel(e.target.value)}
-                className="h-9 w-full sm:w-48 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-9 w-full sm:w-48 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
               <Button
                 type="button"

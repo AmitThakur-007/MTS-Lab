@@ -429,6 +429,14 @@ export default function Dashboard() {
               </RoleGuard>
             }
           />
+          <Route
+            path="revenue/:section"
+            element={
+              <RoleGuard allowedRoles={REVENUE_ROLES}>
+                <Revenue />
+              </RoleGuard>
+            }
+          />
           <Route path="settings" element={<Settings />} />
 
           {/* Super Admin & Security Access */}

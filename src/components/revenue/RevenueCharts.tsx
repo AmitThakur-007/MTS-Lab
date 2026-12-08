@@ -229,14 +229,12 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
             {categoryBreakdown && categoryBreakdown.length > 0 ? (
               categoryBreakdown.map((item, idx) => (
                 <div key={idx} className="space-y-1.5 min-w-0">
-                  <div className="flex items-center justify-between gap-2 text-xs min-w-0">
-                    <UiTooltip content={item.category} side="top">
-                      <span className="font-extrabold text-slate-800 dark:text-slate-200 truncate min-w-0">
-                        {item.category}
-                      </span>
-                    </UiTooltip>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs min-w-0">
+                    <span className="font-extrabold text-slate-800 dark:text-slate-200 leading-snug break-words min-w-0">
+                      {item.category}
+                    </span>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono font-black text-slate-900 dark:text-white tabular-nums">
+                      <span className="font-mono font-black text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                         {formatNPR(item.revenue)}
                       </span>
                       <Badge variant="outline" className="bg-slate-50 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 px-1.5 py-0">
@@ -250,13 +248,11 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
                       style={{ width: `${Math.min(100, Math.max(5, item.percentage))}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
-                    <span>{item.count} tickets</span>
-                    <UiTooltip content={`Margin: ${item.margin}% (Profit: ${formatNPR(item.profit)})`} side="top">
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
-                        Margin: {item.margin}% (Profit: {formatNPR(item.profit)})
-                      </span>
-                    </UiTooltip>
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] text-slate-500 dark:text-slate-400 min-w-0">
+                    <span className="shrink-0">{item.count} tickets</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 break-words">
+                      Margin: {item.margin}% (Profit: {formatNPR(item.profit)})
+                    </span>
                   </div>
                 </div>
               ))
@@ -270,9 +266,9 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
       </div>
 
       {/* 2. Device Brand Mix & Technician Performance Leaderboard */}
-      <div className="grid gap-6 lg:grid-cols-12 min-w-0">
+      <div className="grid gap-6 xl:grid-cols-12 min-w-0">
         {/* Brand Distribution */}
-        <Card className="mts-surface-card lg:col-span-5 min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
+        <Card className="mts-surface-card xl:col-span-5 min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
           <CardHeader className="p-5 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
             <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
               <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -315,7 +311,7 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
         </Card>
 
         {/* Technician Financial Performance */}
-        <Card className="mts-surface-card lg:col-span-7 min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
+        <Card className="mts-surface-card xl:col-span-7 min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
           <CardHeader className="p-5 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
             <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
               <Award className="w-4 h-4 text-amber-500 shrink-0" />
@@ -326,19 +322,19 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0 flex-1 flex flex-col justify-between min-w-0">
-            {/* Mobile Stacked Cards (< md / 768px) */}
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+            {/* Tablet & Mobile Stacked Cards (< xl / 1280px) */}
+            <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-3 md:p-4 divide-slate-100 dark:divide-slate-800">
               {paginatedTechnicians.data.length > 0 ? (
                 paginatedTechnicians.data.map((tech, idx) => (
-                  <div key={tech.id || idx} className="p-4 space-y-2.5 text-xs">
+                  <div key={tech.id || idx} className="p-4 md:rounded-xl md:border md:border-slate-200/80 dark:md:border-slate-800 space-y-2.5 text-xs min-w-0">
                     <div className="flex items-center justify-between gap-2 min-w-0">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-7 h-7 rounded-lg bg-slate-950 dark:bg-slate-800 text-white font-black text-[10px] flex items-center justify-center shrink-0 border border-slate-800 dark:border-slate-700">
                           {tech.name ? tech.name.charAt(0).toUpperCase() : 'T'}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-extrabold text-slate-900 dark:text-white truncate">{tech.name}</p>
-                          <p className="text-[10px] text-slate-400 uppercase font-semibold truncate">{tech.role?.replace(/_/g, ' ')}</p>
+                          <p className="font-extrabold text-slate-900 dark:text-white break-words">{tech.name}</p>
+                          <p className="text-[10px] text-slate-400 uppercase font-semibold break-words">{tech.role?.replace(/_/g, ' ')}</p>
                         </div>
                       </div>
                       <Badge variant="outline" className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-black border-slate-200 dark:border-slate-700 text-[10px] shrink-0">
@@ -346,31 +342,38 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
                       </Badge>
                     </div>
                     <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-[10px] text-slate-400 uppercase font-bold block">Revenue</span>
-                        <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">{formatNPR(tech.revenue)}</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums break-words">{formatNPR(tech.revenue)}</span>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-[10px] text-slate-400 uppercase font-bold block">Parts</span>
-                        <span className="font-mono text-slate-600 dark:text-slate-300 tabular-nums">{formatNPR(tech.cost)}</span>
+                        <span className="font-mono text-slate-600 dark:text-slate-300 tabular-nums break-words">{formatNPR(tech.cost)}</span>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right min-w-0">
                         <span className="text-[10px] text-slate-400 uppercase font-bold block">Net</span>
-                        <span className="font-mono font-black text-emerald-700 dark:text-emerald-400 tabular-nums">{formatNPR(tech.profit)}</span>
+                        <span className="font-mono font-black text-emerald-700 dark:text-emerald-400 tabular-nums break-words">{formatNPR(tech.profit)}</span>
                       </div>
                     </div>
                   </div>
                 ))
               ) : (
-                <div className="py-10 text-center text-slate-400 text-xs">
+                <div className="col-span-full py-10 text-center text-slate-400 text-xs">
                   No technician contributions in this period.
                 </div>
               )}
             </div>
 
-            {/* Tablet & Desktop Table (>= md) */}
-            <div className="hidden md:block mts-table-scroll">
-              <table className="w-full min-w-[520px] lg:min-w-0 text-left border-collapse">
+            {/* Desktop Table (>= xl / 1280px) */}
+            <div className="hidden xl:block mts-table-scroll min-w-0 w-full">
+              <table className="w-full min-w-0 xl:table-fixed text-left border-collapse">
+                <colgroup>
+                  <col className="w-[32%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[18%]" />
+                </colgroup>
                 <thead>
                   <tr className="mts-table-header-row border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-400">
                     <th className="px-4 py-3">Technician</th>

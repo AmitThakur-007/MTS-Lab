@@ -49,6 +49,26 @@ test('Revenue Hub & Repair-Level Profitability Ledger Responsive Layout, Theme &
       /flex flex-wrap items-center gap-2 sm:gap-2\.5 shrink-0/,
       'Revenue top control bar must not lock shrink-0 and clip on narrow widths'
     );
+    assert.match(
+      revenueSrc,
+      /useParams<\{\s*section\?:\s*string\s*\}>/,
+      'Revenue Hub drives active section from URL route param instead of internal horizontal tabs'
+    );
+    assert.match(
+      revenueSrc,
+      /data-testid="revenue-active-section-header"/,
+      'Revenue Hub displays clean active section breadcrumb/header'
+    );
+    assert.match(
+      layoutSrc,
+      /id="revenue-hub-sidebar-submenu"/,
+      'DashboardLayout renders nested Revenue Hub sidebar submenu in expanded/mobile mode'
+    );
+    assert.match(
+      layoutSrc,
+      /data-testid="collapsed-revenue-flyout"/,
+      'DashboardLayout renders portaled flyout submenu for collapsed 72px rail'
+    );
   });
 
   await t.test('2. Removes stray Card top/bottom padding & Badge vertical clipping across Revenue Hub', () => {
@@ -65,16 +85,16 @@ test('Revenue Hub & Repair-Level Profitability Ledger Responsive Layout, Theme &
     assert.match(revenueSrc, /h-auto min-h-5/, 'Revenue page NPT badge overrides fixed h-5 height');
   });
 
-  await t.test('3. Desktop & iPad Landscape (lg+) 10-column Repair-Level Profitability table fits without horizontal table scroll', () => {
+  await t.test('3. Wide Desktop (xl+) 10-column Repair-Level Profitability table fits without horizontal table scroll', () => {
     assert.match(
       ledgerSrc,
-      /className="hidden lg:block mts-table-scroll min-w-0 w-full"/,
-      '10-column table shows at lg+ inside mts-table-scroll'
+      /className="hidden xl:block mts-table-scroll min-w-0 w-full"/,
+      '10-column table shows at xl+ inside mts-table-scroll'
     );
     assert.match(
       ledgerSrc,
-      /className="w-full min-w-0 lg:min-w-0 xl:min-w-0 lg:table-fixed text-left border-collapse"/,
-      'Desktop table uses lg:table-fixed with zero hardcoded overflow min-width'
+      /className="w-full min-w-0 xl:min-w-0 xl:table-fixed text-left border-collapse"/,
+      'Desktop table uses xl:table-fixed with zero hardcoded overflow min-width'
     );
     assert.doesNotMatch(
       ledgerSrc,
@@ -106,14 +126,14 @@ test('Revenue Hub & Repair-Level Profitability Ledger Responsive Layout, Theme &
     assert.match(ledgerSrc, /tabular-nums/, 'Financial numerals use tabular-nums');
     assert.match(ledgerSrc, /formatNPR\(0\)/, 'Zero balance due formats consistently as Rs. 0 rather than bare 0.00');
     assert.match(ledgerSrc, /TooltipProvider[\s\S]*TooltipContent/, 'Desktop action buttons expose accessible tooltips');
-    assert.match(ledgerSrc, /isCollapsed \? 'px-2 xl:px-3' : 'px-1\.5 xl:px-2\.5'/, 'Cell padding adapts smoothly to sidebar collapse state');
+    assert.match(ledgerSrc, /isCollapsed \? 'px-2 2xl:px-3' : 'px-1\.5 2xl:px-2\.5'/, 'Cell padding adapts smoothly to sidebar collapse state');
   });
 
-  await t.test('4. Portrait Tablet & Mobile (< lg) stacked cards expose all financial metrics, complete badges, and RBAC actions', () => {
+  await t.test('4. Tablet & Mobile (< xl) stacked cards expose all financial metrics, complete badges, and RBAC actions', () => {
     assert.match(
       ledgerSrc,
-      /className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0"/,
-      '< lg stacked cards render 1-col on phone and 2-col on portrait tablet'
+      /className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0"/,
+      '< xl stacked cards render 1-col on phone and 2-col on tablet'
     );
     for (const label of [
       'Quoted Bill',
@@ -132,12 +152,12 @@ test('Revenue Hub & Repair-Level Profitability Ledger Responsive Layout, Theme &
   await t.test('5. Filter toolbar stacks cleanly without control collision and exports CSV/PDF safely', () => {
     assert.match(
       ledgerSrc,
-      /flex flex-col xl:flex-row xl:items-center gap-2\.5 pt-4 min-w-0/,
-      'Ledger filter toolbar stacks search over selects below xl to prevent cramped dropdowns'
+      /flex flex-col 2xl:flex-row 2xl:items-center gap-2\.5 pt-4 min-w-0/,
+      'Ledger filter toolbar stacks search over selects below 2xl to prevent cramped dropdowns'
     );
     assert.match(
       ledgerSrc,
-      /grid grid-cols-1 min-\[420px\]:grid-cols-2 sm:grid-cols-4 xl:flex xl:items-center gap-2 min-w-0/,
+      /grid grid-cols-1 min-\[420px\]:grid-cols-2 sm:grid-cols-4 2xl:flex 2xl:items-center gap-2 min-w-0/,
       '4 filter/sort selects arrange cleanly in 1 -> 2 -> 4 columns across breakpoints'
     );
     assert.match(ledgerSrc, /handleExportCSV[\s\S]*exportToCSV/, 'Preserves ledger CSV export');
@@ -157,8 +177,8 @@ test('Revenue Hub & Repair-Level Profitability Ledger Responsive Layout, Theme &
     );
     assert.match(ledgerSkeletonHtml, /role="status"/, 'RevenueLedgerTableSkeleton renders assistive status role');
     assert.match(ledgerSkeletonHtml, /data-sidebar-collapsed="true"/, 'Skeleton reflects sidebar collapse state');
-    assert.match(ledgerSkeletonHtml, /lg:hidden grid grid-cols-1 md:grid-cols-2/, 'Skeleton renders stacked card placeholders below lg');
-    assert.match(ledgerSkeletonHtml, /hidden lg:block mts-table-scroll/, 'Skeleton renders 10-column desktop table placeholder at lg+');
+    assert.match(ledgerSkeletonHtml, /xl:hidden grid grid-cols-1 md:grid-cols-2/, 'Skeleton renders stacked card placeholders below xl');
+    assert.match(ledgerSkeletonHtml, /hidden xl:block mts-table-scroll/, 'Skeleton renders 10-column desktop table placeholder at xl+');
     assert.equal((ledgerSkeletonHtml.match(/<col /g) || []).length, 10, 'Desktop skeleton table renders all 10 col definitions');
     assert.match(ledgerSkeletonHtml, /dark:bg-slate-900/, 'Ledger skeleton supports Dark Mode classes');
 

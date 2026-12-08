@@ -53,9 +53,9 @@ export function KeyboardShortcutsModal({ open, onOpenChange }: KeyboardShortcuts
     }
     if (role === 'ACCOUNTANT') {
       return [
-        { title: 'Revenue & Settlements Hub', desc: 'Verify paid invoices, pending receivables, cash/digital breakdowns, and export statements.', path: '/dashboard/revenue' },
-        { title: 'Staff Attendance Logs', desc: 'Review attendance records and shift histories across workshop staff.', path: '/dashboard/attendance' },
         { title: 'Financial Overview', desc: 'Monitor daily, weekly, and monthly turnover trends directly from Overview.', path: '/dashboard' },
+        { title: 'Staff Attendance Logs', desc: 'Review attendance records and shift histories across workshop staff.', path: '/dashboard/attendance' },
+        { title: 'Account & Theme Preferences', desc: 'Manage your profile details, security credentials, and light/dark appearance.', path: '/dashboard/settings' },
       ];
     }
     if (role === 'RECEPTIONIST') {

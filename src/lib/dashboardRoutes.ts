@@ -78,10 +78,35 @@ export const ATTENDANCE_ROLES = [
 export const REVENUE_ROLES = [
   'SUPER_ADMIN',
   'ADMIN',
-  'MANAGER',
-  'ACCOUNTANT',
-  'HEAD_TECHNICIAN',
-  'LEAD_TECHNICIAN',
+] as const;
+
+export type RevenueSectionId =
+  | 'repairs'
+  | 'journal'
+  | 'intelligence'
+  | 'profitability'
+  | 'unit-economics'
+  | 'overhead'
+  | 'breakeven'
+  | 'allocation'
+  | 'reports';
+
+export interface RevenueSubRouteItem {
+  id: RevenueSectionId;
+  label: string;
+  path: `/dashboard/revenue/${RevenueSectionId}`;
+}
+
+export const REVENUE_SUB_ROUTES: readonly RevenueSubRouteItem[] = [
+  { id: 'repairs', label: 'Repair Profitability Ledger', path: '/dashboard/revenue/repairs' },
+  { id: 'journal', label: 'Transaction Journal', path: '/dashboard/revenue/journal' },
+  { id: 'intelligence', label: 'Loss & Margin Intelligence', path: '/dashboard/revenue/intelligence' },
+  { id: 'profitability', label: 'Product Profitability', path: '/dashboard/revenue/profitability' },
+  { id: 'unit-economics', label: 'Unit Economics', path: '/dashboard/revenue/unit-economics' },
+  { id: 'overhead', label: 'Fixed Overhead', path: '/dashboard/revenue/overhead' },
+  { id: 'breakeven', label: 'Break-Even & Pricing', path: '/dashboard/revenue/breakeven' },
+  { id: 'allocation', label: 'Allocation & P&L', path: '/dashboard/revenue/allocation' },
+  { id: 'reports', label: 'Financial Reports', path: '/dashboard/revenue/reports' },
 ] as const;
 
 export const INVENTORY_ROLES = [
@@ -269,10 +294,22 @@ export const DASHBOARD_ROUTE_TABLE: readonly DashboardRouteMeta[] = [
     exactPaths: ['/dashboard/security-surveillance', '/dashboard/security', '/dashboard/access-requests'],
     isKnownRoute: true,
   },
+  ...REVENUE_SUB_ROUTES.map(
+    (sub): DashboardRouteMeta => ({
+      id: `revenue-${sub.id}`,
+      title: sub.label,
+      parentTitle: 'Revenue Hub',
+      parentPath: '/dashboard/revenue/repairs',
+      navPath: sub.path,
+      allowedRoles: REVENUE_ROLES,
+      exactPaths: [sub.path],
+      isKnownRoute: true,
+    })
+  ),
   {
     id: 'revenue',
     title: 'Revenue Hub',
-    navPath: '/dashboard/revenue',
+    navPath: '/dashboard/revenue/repairs',
     allowedRoles: REVENUE_ROLES,
     exactPaths: ['/dashboard/revenue'],
     isKnownRoute: true,
@@ -391,6 +428,9 @@ export function isDashboardNavItemActive(itemPath: string, pathname: string, use
   }
   if (cleanItem === '/dashboard') {
     return resolved.id === 'overview' || resolved.id === 'manager';
+  }
+  if (cleanItem === '/dashboard/revenue') {
+    return resolved.id === 'revenue' || resolved.id.startsWith('revenue-');
   }
 
   // Strictly match the resolved semantic navPath so sibling/child routes like /dashboard/repairs/new

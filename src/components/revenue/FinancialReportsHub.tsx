@@ -306,7 +306,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                   type="month"
                   value={reportingMonth}
                   onChange={(e) => e.target.value && onReportingMonthChange(e.target.value)}
-                  className="h-9 w-36 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:[color-scheme:dark]"
+                  className="h-9 w-36 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
                 />
               </div>
               <Button
@@ -427,7 +427,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mb-2">
                         Actual vs Projected Revenue Breakdown
                       </p>
-                      <div className="h-[220px] w-full">
+                      <div className="h-[220px] w-full min-w-0 overflow-hidden">
                         <ResponsiveContainer width="100%" height="100%">
                           <BarChart data={revenueChartData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
@@ -449,8 +449,8 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     </div>
                   )}
 
-                  {/* Mobile Revenue Product Cards (< lg) */}
-                  <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {/* Mobile Revenue Product Cards (< xl) */}
+                  <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5 min-w-0">
                     {(revRep.byProduct || []).length === 0 ? (
                       <div className="col-span-full py-6 text-center text-xs text-slate-400">
                         No unit economics lines configured for {reportingMonth}.
@@ -484,9 +484,16 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     )}
                   </div>
 
-                  {/* Desktop Revenue Product Table (>= lg) */}
-                  <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
-                    <table className="w-full text-left border-collapse text-xs">
+                  {/* Desktop Revenue Product Table (>= xl) */}
+                  <div className="hidden xl:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800">
+                    <table className="w-full min-w-0 xl:table-fixed text-left border-collapse text-xs">
+                      <colgroup>
+                        <col className="w-[34%]" />
+                        <col className="w-[15%]" />
+                        <col className="w-[12%]" />
+                        <col className="w-[19%]" />
+                        <col className="w-[20%]" />
+                      </colgroup>
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
                           <th className="px-4 py-2.5">Product / Service</th>
@@ -536,7 +543,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                         Revenue by Accounting Period (Actual vs Projected Separated)
                       </h4>
-                      <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5 min-w-0">
                         {revRep.byPeriod.map((m: any) => (
                           <div key={m.reportingMonth} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5 text-xs">
                             <div className="flex items-center justify-between font-mono font-bold">
@@ -560,8 +567,15 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                           </div>
                         ))}
                       </div>
-                      <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
-                        <table className="w-full text-left border-collapse text-xs">
+                      <div className="hidden xl:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800">
+                        <table className="w-full min-w-0 xl:table-fixed text-left border-collapse text-xs">
+                          <colgroup>
+                            <col className="w-[18%]" />
+                            <col className="w-[14%]" />
+                            <col className="w-[22%]" />
+                            <col className="w-[23%]" />
+                            <col className="w-[23%]" />
+                          </colgroup>
                           <thead>
                             <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
                               <th className="px-4 py-2">Month</th>
@@ -632,7 +646,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mb-2">
                         Direct Cost Comparison ({reportingMonth} vs {reportData.previousMonth})
                       </p>
-                      <div className="h-[220px] w-full">
+                      <div className="h-[220px] w-full min-w-0 overflow-hidden">
                         <ResponsiveContainer width="100%" height="100%">
                           <BarChart data={directCostChartData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
@@ -654,8 +668,8 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     </div>
                   )}
 
-                  {/* Mobile Direct Cost Cards (< lg) */}
-                  <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {/* Mobile Direct Cost Cards (< xl) */}
+                  <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5 min-w-0">
                     {(dcRep.lines || []).length === 0 ? (
                       <div className="col-span-full py-6 text-center text-xs text-slate-400">
                         No direct cost lines recorded for {reportingMonth}.
@@ -689,9 +703,17 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     )}
                   </div>
 
-                  {/* Desktop Direct Cost Table (>= lg) */}
-                  <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
-                    <table className="w-full text-left border-collapse text-xs">
+                  {/* Desktop Direct Cost Table (>= xl) */}
+                  <div className="hidden xl:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800">
+                    <table className="w-full min-w-0 xl:table-fixed text-left border-collapse text-xs">
+                      <colgroup>
+                        <col className="w-[28%]" />
+                        <col className="w-[13%]" />
+                        <col className="w-[15%]" />
+                        <col className="w-[10%]" />
+                        <col className="w-[17%]" />
+                        <col className="w-[17%]" />
+                      </colgroup>
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
                           <th className="px-4 py-2.5">Product / Service</th>
@@ -775,7 +797,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mb-2">
                         Monthly Overhead Distribution by Category
                       </p>
-                      <div className="h-[220px] w-full">
+                      <div className="h-[220px] w-full min-w-0 overflow-hidden">
                         <ResponsiveContainer width="100%" height="100%">
                           <PieChart>
                             <Pie
@@ -806,8 +828,8 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     </div>
                   )}
 
-                  {/* Mobile Fixed Overhead Cards (< lg) */}
-                  <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {/* Mobile Fixed Overhead Cards (< xl) */}
+                  <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5 min-w-0">
                     {(ohRep.items || []).length === 0 ? (
                       <div className="col-span-full py-6 text-center text-xs text-slate-400">
                         No active overhead expenses recorded for {reportingMonth}.
@@ -839,9 +861,16 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     )}
                   </div>
 
-                  {/* Desktop Fixed Overhead Table (>= lg) */}
-                  <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
-                    <table className="w-full text-left border-collapse text-xs">
+                  {/* Desktop Fixed Overhead Table (>= xl) */}
+                  <div className="hidden xl:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800">
+                    <table className="w-full min-w-0 xl:table-fixed text-left border-collapse text-xs">
+                      <colgroup>
+                        <col className="w-[28%]" />
+                        <col className="w-[18%]" />
+                        <col className="w-[18%]" />
+                        <col className="w-[18%]" />
+                        <col className="w-[18%]" />
+                      </colgroup>
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
                           <th className="px-4 py-2.5">Expense Name &amp; Category</th>
@@ -889,7 +918,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                         Monthly Overhead History
                       </h4>
-                      <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5 min-w-0">
                         {ohRep.history.map((h: any) => (
                           <div key={h.accountingPeriod} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5 text-xs">
                             <div className="flex items-center justify-between font-mono font-bold">
@@ -913,8 +942,15 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                           </div>
                         ))}
                       </div>
-                      <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
-                        <table className="w-full text-left border-collapse text-xs">
+                      <div className="hidden xl:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800">
+                        <table className="w-full min-w-0 xl:table-fixed text-left border-collapse text-xs">
+                          <colgroup>
+                            <col className="w-[18%]" />
+                            <col className="w-[14%]" />
+                            <col className="w-[22%]" />
+                            <col className="w-[22%]" />
+                            <col className="w-[24%]" />
+                          </colgroup>
                           <thead>
                             <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
                               <th className="px-4 py-2">Period</th>
@@ -977,7 +1013,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mb-2">
                         Allocated Overhead Pool Share by Line
                       </p>
-                      <div className="h-[220px] w-full">
+                      <div className="h-[220px] w-full min-w-0 overflow-hidden">
                         <ResponsiveContainer width="100%" height="100%">
                           <BarChart data={allocationChartData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
@@ -994,8 +1030,8 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     </div>
                   )}
 
-                  {/* Mobile Allocation Cards (< lg) */}
-                  <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {/* Mobile Allocation Cards (< xl) */}
+                  <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5 min-w-0">
                     {(allocRep.lines || []).length === 0 ? (
                       <div className="col-span-full py-6 text-center text-xs text-slate-400">
                         No allocated product/service lines for {reportingMonth}.
@@ -1029,9 +1065,16 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     )}
                   </div>
 
-                  {/* Desktop Allocation Table (>= lg) */}
-                  <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
-                    <table className="w-full text-left border-collapse text-xs">
+                  {/* Desktop Allocation Table (>= xl) */}
+                  <div className="hidden xl:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800">
+                    <table className="w-full min-w-0 xl:table-fixed text-left border-collapse text-xs">
+                      <colgroup>
+                        <col className="w-[32%]" />
+                        <col className="w-[16%]" />
+                        <col className="w-[14%]" />
+                        <col className="w-[19%]" />
+                        <col className="w-[19%]" />
+                      </colgroup>
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
                           <th className="px-4 py-2.5">Product / Service</th>
@@ -1078,7 +1121,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
               {/* REPORT 5: PROFITABILITY REPORT */}
               {activeReport === 'profitability' && profRep && (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                  <div className="grid grid-cols-2 xl:grid-cols-5 gap-3 text-xs">
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
                       <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Portfolio Revenue
@@ -1117,7 +1160,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                         {formatNPR(profRep.companySummary?.companyOperatingProfit || 0)}
                       </span>
                     </div>
-                    <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 col-span-2 lg:col-span-1">
+                    <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 col-span-2 xl:col-span-1">
                       <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Operating Margin
                       </span>
@@ -1132,7 +1175,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mb-2">
                         Revenue vs Contribution vs Allocated Net Profit
                       </p>
-                      <div className="h-[230px] w-full">
+                      <div className="h-[230px] w-full min-w-0 overflow-hidden">
                         <ResponsiveContainer width="100%" height="100%">
                           <BarChart data={profitabilityChartData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
@@ -1155,8 +1198,8 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     </div>
                   )}
 
-                  {/* Mobile Profitability Cards (< lg) */}
-                  <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {/* Mobile Profitability Cards (< xl) */}
+                  <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5 min-w-0">
                     {(profRep.lines || []).length === 0 ? (
                       <div className="col-span-full py-6 text-center text-xs text-slate-400">
                         No profitability lines available for {reportingMonth}.
@@ -1204,9 +1247,18 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     )}
                   </div>
 
-                  {/* Desktop Profitability Table (>= lg) */}
-                  <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
-                    <table className="w-full text-left border-collapse text-xs">
+                  {/* Desktop Profitability Table (>= xl) */}
+                  <div className="hidden xl:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800">
+                    <table className="w-full min-w-0 xl:table-fixed text-left border-collapse text-xs">
+                      <colgroup>
+                        <col className="w-[25%]" />
+                        <col className="w-[13%]" />
+                        <col className="w-[13%]" />
+                        <col className="w-[11%]" />
+                        <col className="w-[13%]" />
+                        <col className="w-[14%]" />
+                        <col className="w-[11%]" />
+                      </colgroup>
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
                           <th className="px-4 py-2.5">Product / Service</th>
@@ -1289,7 +1341,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                 placeholder="Snapshot label (optional)"
                 value={snapshotLabel}
                 onChange={(e) => setSnapshotLabel(e.target.value)}
-                className="h-9 w-full sm:w-48 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-9 w-full sm:w-48 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
               <Button
                 type="button"

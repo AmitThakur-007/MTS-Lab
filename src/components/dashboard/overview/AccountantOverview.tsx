@@ -38,7 +38,6 @@ export const AccountantOverview: React.FC<AccountantOverviewProps> = ({ data }) 
           icon={DollarSign}
           colorScheme="emerald"
           badgeText="NPT Today"
-          onClick={() => navigate('/dashboard/revenue')}
         />
 
         <OverviewStatCard
@@ -47,7 +46,6 @@ export const AccountantOverview: React.FC<AccountantOverviewProps> = ({ data }) 
           subtitle="Rolling 7-day total"
           icon={TrendingUp}
           colorScheme="teal"
-          onClick={() => navigate('/dashboard/revenue')}
         />
 
         <OverviewStatCard
@@ -56,7 +54,6 @@ export const AccountantOverview: React.FC<AccountantOverviewProps> = ({ data }) 
           subtitle="Current calendar month"
           icon={CreditCard}
           colorScheme="blue"
-          onClick={() => navigate('/dashboard/revenue')}
         />
 
         <OverviewStatCard
@@ -78,7 +75,6 @@ export const AccountantOverview: React.FC<AccountantOverviewProps> = ({ data }) 
           subtitle="Total repair settlements"
           icon={DollarSign}
           colorScheme="indigo"
-          onClick={() => navigate('/dashboard/revenue')}
         />
 
         <OverviewStatCard

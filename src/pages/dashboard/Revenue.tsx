@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Navigate, useParams } from 'react-router-dom';
 import {
   Calendar as CalendarIcon,
   Download,
@@ -58,28 +59,38 @@ import ProductProfitabilityTable from '@/components/revenue/ProductProfitability
 import BreakEvenForecastingStudio from '@/components/revenue/BreakEvenForecastingStudio';
 import FinancialReportsHub from '@/components/revenue/FinancialReportsHub';
 import { hasAnyRole } from '@/lib/roles';
+import { REVENUE_ROLES, REVENUE_SUB_ROUTES, RevenueSectionId } from '@/lib/dashboardRoutes';
 import { useDashboardCache } from '@/store/dashboardCache';
-import { RevenueOverviewSkeleton } from '@/components/common/SkeletonLoaders';
+import {
+  RevenueOverviewSkeleton,
+  LossMarginIntelligenceSkeleton,
+} from '@/components/common/SkeletonLoaders';
+
+const SECTION_ICON_MAP: Record<RevenueSectionId, React.ComponentType<{ className?: string }>> = {
+  repairs: Layers,
+  journal: Receipt,
+  intelligence: PieChart,
+  profitability: TrendingUp,
+  'unit-economics': Package,
+  overhead: Building2,
+  breakeven: Target,
+  allocation: Scale,
+  reports: FileBarChart2,
+};
 
 export default function Revenue() {
   const user = useAuthStore((state) => state.user);
+  const { section } = useParams<{ section?: string }>();
+  const isAuthorized = hasAnyRole(user?.role, REVENUE_ROLES);
+  const matchedSubRoute = REVENUE_SUB_ROUTES.find((item) => item.id === section);
+  const activeSection: RevenueSectionId = matchedSubRoute?.id || 'repairs';
+
   const cachedRevenue = useDashboardCache.getState().revenue;
-  const hasCachedRevenue = Boolean(cachedRevenue?.summary && cachedRevenue.userId === user?.id);
+  const hasCachedRevenue = Boolean(isAuthorized && cachedRevenue?.summary && cachedRevenue.userId === user?.id);
 
   const [timeframe, setTimeframe] = useState<string>('THIS_MONTH');
   const [customStartDate, setCustomStartDate] = useState<string>('');
   const [customEndDate, setCustomEndDate] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<
-    | 'repairs'
-    | 'journal'
-    | 'intelligence'
-    | 'profitability'
-    | 'unit-economics'
-    | 'overhead'
-    | 'breakeven'
-    | 'allocation'
-    | 'reports'
-  >('repairs');
   const [reportingMonth, setReportingMonth] = useState<string>(() => {
     const formatter = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kathmandu',
@@ -92,7 +103,6 @@ export default function Revenue() {
     return `${y}-${m}`;
   });
   const [foundationRefreshSignal, setFoundationRefreshSignal] = useState(0);
-  const canManageFinancialFoundation = hasAnyRole(user?.role, ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT']);
 
   // Filter States
   const [technicianFilter] = useState<string>('ALL');
@@ -109,15 +119,9 @@ export default function Revenue() {
     year: 'numeric',
   }).format(new Date());
 
-  // Enforce RBAC tab safety if user role cannot access financial foundation
-  useEffect(() => {
-    if (!canManageFinancialFoundation && !['repairs', 'journal', 'intelligence'].includes(activeTab)) {
-      setActiveTab('repairs');
-    }
-  }, [canManageFinancialFoundation, activeTab]);
-
   // Fetch Authoritative Financial Overview
   const fetchOverview = async () => {
+    if (!isAuthorized) return;
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
@@ -158,12 +162,16 @@ export default function Revenue() {
   };
 
   useEffect(() => {
-    fetchOverview();
-  }, [timeframe, customStartDate, customEndDate, reportingMonth, technicianFilter, brandFilter, foundationRefreshSignal]);
+    if (isAuthorized) {
+      fetchOverview();
+    }
+  }, [isAuthorized, timeframe, customStartDate, customEndDate, reportingMonth, technicianFilter, brandFilter, foundationRefreshSignal]);
 
   // Real-Time Synchronization across workshop bench and reception devices
   useRealtimeSync(['repair', 'payment', 'revenue', 'damage'], () => {
-    fetchOverview();
+    if (isAuthorized) {
+      fetchOverview();
+    }
   });
 
   const getTimeframeLabel = (tf: string) => {
@@ -250,6 +258,16 @@ export default function Revenue() {
     courierInTotal: 0,
     courierOutTotal: 0,
   };
+
+  if (!isAuthorized) {
+    return null;
+  }
+
+  if (!section || !matchedSubRoute) {
+    return <Navigate to="/dashboard/revenue/repairs" replace />;
+  }
+
+  const ActiveSectionIcon = SECTION_ICON_MAP[activeSection];
 
   return (
     <div className="flex-1 min-w-0 w-full max-w-full space-y-6 sm:space-y-8 pb-20 font-sans">
@@ -429,125 +447,37 @@ export default function Revenue() {
         </div>
       )}
 
-      {/* 3. Operational Navigation Tabs (Repairs Ledger / Transactions Journal / Intelligence Insights) */}
+      {/* 3. Active Sub-Route Workspace Section (driven via Sidebar nested navigation) */}
       <div className="space-y-4 min-w-0">
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab('repairs')}
-            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
-              activeTab === 'repairs'
-                ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-            }`}
+        <div
+          data-testid="revenue-active-section-header"
+          className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 dark:border-slate-800 pb-3 min-w-0"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-indigo-400 shrink-0">
+              <ActiveSectionIcon className="w-4 h-4 shrink-0" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-snug break-words">
+                {matchedSubRoute.label}
+              </h2>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium break-words">
+                Active Revenue Hub module · Switch modules anytime from the sidebar Revenue Hub menu.
+              </p>
+            </div>
+          </div>
+          <Badge
+            variant="outline"
+            className="h-auto min-h-5 text-[10px] font-bold px-2.5 py-0.5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shrink-0 whitespace-nowrap"
           >
-            <Layers className="w-4 h-4 shrink-0" />
-            <span className="truncate">Repair Profitability Ledger</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('journal')}
-            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
-              activeTab === 'journal'
-                ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Receipt className="w-4 h-4 shrink-0" />
-            <span className="truncate">Transaction Journal</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('intelligence')}
-            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
-              activeTab === 'intelligence'
-                ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <PieChart className="w-4 h-4 text-amber-500 shrink-0" />
-            <span>Loss &amp; Margin Intelligence</span>
-          </button>
-          {canManageFinancialFoundation && (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveTab('profitability')}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
-                  activeTab === 'profitability'
-                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <TrendingUp className="w-4 h-4 shrink-0" />
-                <span className="truncate">Product Profitability</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('unit-economics')}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
-                  activeTab === 'unit-economics'
-                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Package className="w-4 h-4 shrink-0" />
-                <span className="truncate">Unit Economics</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('overhead')}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
-                  activeTab === 'overhead'
-                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Building2 className="w-4 h-4 shrink-0" />
-                <span className="truncate">Fixed Overhead</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('breakeven')}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
-                  activeTab === 'breakeven'
-                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Target className="w-4 h-4 shrink-0" />
-                <span className="truncate">Break-Even &amp; Pricing</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('allocation')}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
-                  activeTab === 'allocation'
-                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Scale className="w-4 h-4 shrink-0" />
-                <span className="truncate">Allocation &amp; P&amp;L</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('reports')}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 max-w-full ${
-                  activeTab === 'reports'
-                    ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-md shadow-black/10'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <FileBarChart2 className="w-4 h-4 shrink-0" />
-                <span className="truncate">Financial Reports</span>
-              </button>
-            </>
-          )}
+            {['repairs', 'journal', 'intelligence'].includes(activeSection)
+              ? `Window: ${getTimeframeLabel(timeframe)}`
+              : `Period: ${reportingMonth}`}
+          </Badge>
         </div>
 
-        {/* Tab 1: Repair Profitability Table */}
-        {activeTab === 'repairs' && (
+        {/* Sub-Route 1: Repair Profitability Table */}
+        {activeSection === 'repairs' && (
           <RepairProfitabilityTable
             timeframe={timeframe}
             startDate={customStartDate}
@@ -558,103 +488,113 @@ export default function Revenue() {
           />
         )}
 
-        {/* Tab 2: Financial Transactions Journal */}
-        {activeTab === 'journal' && (
+        {/* Sub-Route 2: Financial Transactions Journal */}
+        {activeSection === 'journal' && (
           <FinancialTransactionsJournal />
         )}
 
-        {/* Tab 3: Financial & Loss Intelligence */}
-        {activeTab === 'intelligence' && (
-          <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-w-0">
-            {/* Top Profit Service */}
-            <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Top Service Earner</span>
-                <span className="p-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
-                  <Award className="w-4 h-4 shrink-0" />
-                </span>
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-lg font-black text-slate-900 dark:text-white break-words">
-                  {overviewData?.insights?.mostProfitableCategory?.category || 'Display & Glass Restoration'}
-                </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
-                  Generated {formatNPR(overviewData?.insights?.mostProfitableCategory?.revenue || 0)} with {overviewData?.insights?.mostProfitableCategory?.margin || 0}% margin.
-                </p>
-              </div>
-            </Card>
+        {/* Sub-Route 3: Financial & Loss Intelligence */}
+        {activeSection === 'intelligence' && (
+          loading && !overviewData ? (
+            <LossMarginIntelligenceSkeleton />
+          ) : (
+            <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-w-0">
+              {/* Top Profit Service */}
+              <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-snug break-words min-w-0">
+                    Top Service Earner
+                  </span>
+                  <span className="p-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
+                    <Award className="w-4 h-4 shrink-0" />
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-lg font-black text-slate-900 dark:text-white break-words">
+                    {overviewData?.insights?.mostProfitableCategory?.category || 'Display & Glass Restoration'}
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                    Generated {formatNPR(overviewData?.insights?.mostProfitableCategory?.revenue || 0)} with {overviewData?.insights?.mostProfitableCategory?.margin || 0}% margin.
+                  </p>
+                </div>
+              </Card>
 
-            {/* Damage Loss Deductions */}
-            <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Workshop Incident Impact</span>
-                <span className="p-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-lg shrink-0">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                </span>
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-lg font-black text-rose-600 dark:text-rose-400 font-mono tabular-nums break-words">
-                  {formatNPR(overviewData?.insights?.damageLossImpact || 0)}
-                </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
-                  Total workshop repair damages deducted from gross revenue in {getTimeframeLabel(timeframe)}.
-                </p>
-              </div>
-            </Card>
+              {/* Damage Loss Deductions */}
+              <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-snug break-words min-w-0">
+                    Workshop Incident Impact
+                  </span>
+                  <span className="p-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-lg shrink-0">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-lg font-black text-rose-600 dark:text-rose-400 font-mono tabular-nums break-words">
+                    {formatNPR(overviewData?.insights?.damageLossImpact || 0)}
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                    Total workshop repair damages deducted from gross revenue in {getTimeframeLabel(timeframe)}.
+                  </p>
+                </div>
+              </Card>
 
-            {/* Parts Cost Efficiency Ratio */}
-            <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">COGS Parts Ratio</span>
-                <span className="p-1.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-lg shrink-0">
-                  <Layers className="w-4 h-4 shrink-0" />
-                </span>
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-lg font-black text-slate-900 dark:text-white font-mono tabular-nums break-words">
-                  {overviewData?.insights?.partsCostRatio || 0}% of Inflow
-                </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
-                  Healthy target is below 45% for smartphone hardware restoration operations.
-                </p>
-              </div>
-            </Card>
-          </div>
+              {/* Parts Cost Efficiency Ratio */}
+              <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-snug break-words min-w-0">
+                    COGS Parts Ratio
+                  </span>
+                  <span className="p-1.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-lg shrink-0">
+                    <Layers className="w-4 h-4 shrink-0" />
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-lg font-black text-slate-900 dark:text-white font-mono tabular-nums break-words">
+                    {overviewData?.insights?.partsCostRatio || 0}% of Inflow
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                    Healthy target is below 45% for smartphone hardware restoration operations.
+                  </p>
+                </div>
+              </Card>
+            </div>
+          )
         )}
 
-        {/* Tab 4: Product / Service Profitability Table & Breakdown */}
-        {activeTab === 'profitability' && canManageFinancialFoundation && (
+        {/* Sub-Route 4: Product / Service Profitability Table & Breakdown */}
+        {activeSection === 'profitability' && (
           <ProductProfitabilityTable
             reportingMonth={reportingMonth}
             onReportingMonthChange={setReportingMonth}
-            canEdit={canManageFinancialFoundation}
+            canEdit={isAuthorized}
             refreshSignal={foundationRefreshSignal}
             onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
           />
         )}
 
-        {/* Tab 5: Product / Service Unit Economics & Calculator */}
-        {activeTab === 'unit-economics' && canManageFinancialFoundation && (
+        {/* Sub-Route 5: Product / Service Unit Economics & Calculator */}
+        {activeSection === 'unit-economics' && (
           <UnitEconomicsManager
             reportingMonth={reportingMonth}
             onReportingMonthChange={setReportingMonth}
-            canEdit={canManageFinancialFoundation}
+            canEdit={isAuthorized}
             onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
           />
         )}
 
-        {/* Tab 6: Monthly Fixed Overhead Management */}
-        {activeTab === 'overhead' && canManageFinancialFoundation && (
+        {/* Sub-Route 6: Monthly Fixed Overhead Management */}
+        {activeSection === 'overhead' && (
           <FixedOverheadManager
             accountingPeriod={reportingMonth}
             onAccountingPeriodChange={setReportingMonth}
-            canEdit={canManageFinancialFoundation}
+            canEdit={isAuthorized}
             onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
           />
         )}
 
-        {/* Tab 7: Break-Even, Sensitivity & Target Pricing Studio */}
-        {activeTab === 'breakeven' && canManageFinancialFoundation && (
+        {/* Sub-Route 7: Break-Even, Sensitivity & Target Pricing Studio */}
+        {activeSection === 'breakeven' && (
           <BreakEvenForecastingStudio
             reportingMonth={reportingMonth}
             onReportingMonthChange={setReportingMonth}
@@ -662,8 +602,8 @@ export default function Revenue() {
           />
         )}
 
-        {/* Tab 8: Multi-Product Overhead Allocation & P&L */}
-        {activeTab === 'allocation' && canManageFinancialFoundation && (
+        {/* Sub-Route 8: Multi-Product Overhead Allocation & P&L */}
+        {activeSection === 'allocation' && (
           <OverheadAllocationStudio
             reportingMonth={reportingMonth}
             onReportingMonthChange={setReportingMonth}
@@ -671,8 +611,8 @@ export default function Revenue() {
           />
         )}
 
-        {/* Tab 9: Structured Financial Reports Hub */}
-        {activeTab === 'reports' && canManageFinancialFoundation && (
+        {/* Sub-Route 9: Structured Financial Reports Hub */}
+        {activeSection === 'reports' && (
           <FinancialReportsHub
             reportingMonth={reportingMonth}
             onReportingMonthChange={setReportingMonth}

@@ -21,9 +21,9 @@ import {
 
 const router = Router();
 
-// Allowed roles for full Revenue Hub Analytics
-const REVENUE_ANALYTICS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT'];
-const REVENUE_VIEW_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT', 'LEAD_TECHNICIAN'];
+// Allowed roles for Revenue Hub Access (strictly Super Admin and Admin only)
+const REVENUE_ANALYTICS_ROLES = ['SUPER_ADMIN', 'ADMIN'];
+const REVENUE_VIEW_ROLES = ['SUPER_ADMIN', 'ADMIN'];
 const ALLOWED_PAYMENT_METHODS = new Set(['CASH', 'ESEWA', 'KHALTI', 'BANK', 'BANK_TRANSFER', 'CARD', 'OTHER']);
 const ALLOWED_PAYMENT_TYPES = new Set(['SETTLEMENT', 'ADVANCE', 'PARTIAL']);
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1256,7 +1256,7 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
 // ============================================================================
 // 3. POST /api/revenue/payments — Record Repair Payment or Settlement
 // ============================================================================
-router.post('/payments', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTANT', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
+router.post('/payments', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const currentUser = req.user;
     if (!currentUser) {
@@ -1566,7 +1566,7 @@ router.get('/transactions', authenticate, async (req: AuthRequest, res: Response
 
 // ============================================================================
 // PHASE 1 FINANCIAL FOUNDATION ENDPOINTS
-// Strictly protected by REVENUE_ANALYTICS_ROLES (SUPER_ADMIN, ADMIN, MANAGER, ACCOUNTANT)
+// Strictly protected by REVENUE_ANALYTICS_ROLES (SUPER_ADMIN, ADMIN)
 // ============================================================================
 
 function getActor(req: AuthRequest) {

@@ -274,7 +274,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 type="month"
                 value={reportingMonth}
                 onChange={(e) => e.target.value && onReportingMonthChange(e.target.value)}
-                className="h-9 w-40 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:[color-scheme:dark]"
+                className="h-9 w-40 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
               />
               <Button
                 type="button"
@@ -290,13 +290,13 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
           </div>
 
           {/* Parameter Controls */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 pt-4">
             <div className="space-y-1">
               <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                 Product / Service Baseline
               </Label>
               <Select value={selectedLineId} onValueChange={handleLineSelection}>
-                <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -322,7 +322,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 step="0.01"
                 value={sellingPrice}
                 onChange={(e) => setSellingPrice(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
 
@@ -336,7 +336,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 step="0.01"
                 value={directCost}
                 onChange={(e) => setDirectCost(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
 
@@ -350,7 +350,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 step="0.01"
                 value={allocatedOverhead}
                 onChange={(e) => setAllocatedOverhead(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
 
@@ -364,7 +364,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 step="1"
                 value={expectedVolume}
                 onChange={(e) => setExpectedVolume(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
               />
             </div>
           </div>
@@ -539,7 +539,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                             setSelectedScenarioQ(parsed);
                           }
                         }}
-                        className="h-8 w-20 font-mono text-xs font-bold rounded-lg bg-white dark:bg-slate-900"
+                        className="h-8 w-20 font-mono text-xs font-bold rounded-lg bg-white dark:bg-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700"
                       />
                       <span className="text-[11px] font-bold text-slate-500">Custom</span>
                     </div>
@@ -606,7 +606,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 </div>
 
                 {/* Interactive Sensitivity Chart */}
-                <div className="h-[290px] w-full bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
+                <div className="h-[290px] w-full min-w-0 overflow-hidden bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart
                       data={analysis.sensitivity.points}
@@ -685,8 +685,8 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                   </ResponsiveContainer>
                 </div>
 
-                {/* Mobile Scenario Quick Comparison Cards (< lg) */}
-                <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {/* Mobile Scenario Quick Comparison Cards (< xl) */}
+                <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
                   {analysis.scenarioRows.map((row) => (
                     <button
                       key={row.volume}
@@ -736,9 +736,16 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                   ))}
                 </div>
 
-                {/* Desktop Scenario Quick Comparison Table (>= lg) */}
-                <div className="hidden lg:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-                  <table className="w-full text-left border-collapse text-xs">
+                {/* Desktop Scenario Quick Comparison Table (>= xl) */}
+                <div className="hidden xl:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+                  <table className="w-full min-w-0 xl:table-fixed text-left border-collapse text-xs">
+                    <colgroup>
+                      <col className="w-[16%]" />
+                      <col className="w-[21%]" />
+                      <col className="w-[21%]" />
+                      <col className="w-[21%]" />
+                      <col className="w-[21%]" />
+                    </colgroup>
                     <thead>
                       <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
                         <th className="px-3 py-2">Scenario Volume</th>
@@ -814,7 +821,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                       step="0.5"
                       value={targetMarginPct}
                       onChange={(e) => setTargetMarginPct(e.target.value)}
-                      className="h-9 w-24 font-mono text-xs font-bold rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+                      className="h-9 w-24 font-mono text-xs font-bold rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700"
                     />
                   </div>
                 </div>

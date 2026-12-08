@@ -3361,8 +3361,8 @@ export function RevenueOverviewSkeleton() {
       </div>
 
       {/* Charts & Breakdown Row 2: Brand Share + Technician Performance */}
-      <div className="grid gap-6 lg:grid-cols-12 min-w-0">
-        <Card className="mts-surface-card lg:col-span-5 min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
+      <div className="grid gap-6 xl:grid-cols-12 min-w-0">
+        <Card className="mts-surface-card xl:col-span-5 min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
           <div className="p-5 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 space-y-1.5">
             <Skeleton className="h-4 w-40 max-w-full" />
             <Skeleton className="h-3 w-52 max-w-full" />
@@ -3381,7 +3381,7 @@ export function RevenueOverviewSkeleton() {
           </CardContent>
         </Card>
 
-        <Card className="mts-surface-card lg:col-span-7 min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col">
+        <Card className="mts-surface-card xl:col-span-7 min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col">
           <div className="p-5 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 space-y-1.5">
             <Skeleton className="h-4 w-48 max-w-full" />
             <Skeleton className="h-3 w-64 max-w-full" />
@@ -3424,9 +3424,9 @@ export function RevenueLedgerTableSkeleton({
 }: RevenueLedgerTableSkeletonProps) {
   const customerWidths = ['w-24', 'w-28', 'w-20', 'w-32', 'w-24', 'w-28'];
   const deviceWidths = ['w-28', 'w-24', 'w-32', 'w-20', 'w-28', 'w-24'];
-  const edgePad = isCollapsed ? 'px-2 xl:px-3' : 'px-1.5 xl:px-2.5';
-  const numPad = isCollapsed ? 'px-1.5 xl:px-2.5' : 'px-1 xl:px-2';
-  const badgePad = isCollapsed ? 'px-1 xl:px-2' : 'px-0.5 xl:px-1.5';
+  const edgePad = isCollapsed ? 'px-2 2xl:px-3' : 'px-1.5 2xl:px-2.5';
+  const numPad = isCollapsed ? 'px-1.5 2xl:px-2.5' : 'px-1 2xl:px-2';
+  const badgePad = isCollapsed ? 'px-1 2xl:px-2' : 'px-0.5 2xl:px-1.5';
 
   return (
     <div
@@ -3438,8 +3438,8 @@ export function RevenueLedgerTableSkeleton({
     >
       <span className="sr-only">Loading repair profitability ledger...</span>
 
-      {/* Portrait Tablet & Mobile Stacked Card Skeletons (< lg / 1024px) */}
-      <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
+      {/* Tablet & Mobile Stacked Card Skeletons (< xl / 1280px) */}
+      <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
         {Array.from({ length: Math.min(rows, 6) }).map((_, idx) => (
           <div
             key={idx}
@@ -3478,9 +3478,9 @@ export function RevenueLedgerTableSkeleton({
         ))}
       </div>
 
-      {/* Desktop & Landscape Tablet 10-Column Fixed Table Skeleton (>= lg / 1024px) */}
-      <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
-        <table className="w-full min-w-0 lg:min-w-0 xl:min-w-0 lg:table-fixed text-left border-collapse">
+      {/* Desktop 10-Column Fixed Table Skeleton (>= xl / 1280px) */}
+      <div className="hidden xl:block mts-table-scroll min-w-0 w-full">
+        <table className="w-full min-w-0 xl:table-fixed text-left border-collapse">
           <colgroup>
             <col className="w-[11.5%]" />
             <col className="w-[16%]" />
@@ -3612,8 +3612,8 @@ export function UnitEconomicsSectionSkeleton({
           </div>
         </div>
 
-        {/* Mobile Cards (< lg) */}
-        <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+        {/* Mobile & Tablet Cards (< xl) */}
+        <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -3635,9 +3635,20 @@ export function UnitEconomicsSectionSkeleton({
           ))}
         </div>
 
-        {/* Desktop 9-Column Table (>= lg) */}
-        <div className="hidden lg:block mts-table-scroll">
-          <table className="w-full text-left border-collapse">
+        {/* Desktop 9-Column Table (>= xl) */}
+        <div className="hidden xl:block mts-table-scroll">
+          <table className="w-full xl:table-fixed text-left border-collapse">
+            <colgroup>
+              <col className="w-[21%]" />
+              <col className="w-[10.5%]" />
+              <col className="w-[10.5%]" />
+              <col className="w-[10.5%]" />
+              <col className="w-[9%]" />
+              <col className="w-[9%]" />
+              <col className="w-[9%]" />
+              <col className="w-[12%]" />
+              <col className="w-[8.5%]" />
+            </colgroup>
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
                 {['w-28', 'w-16', 'w-16', 'w-16', 'w-16', 'w-12', 'w-20', 'w-20', 'w-14'].map((w, i) => (
@@ -3774,8 +3785,8 @@ export function FixedOverheadSectionSkeleton({
           ))}
         </div>
 
-        {/* Mobile Cards (< lg) */}
-        <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+        {/* Mobile & Tablet Cards (< xl) */}
+        <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -3793,9 +3804,19 @@ export function FixedOverheadSectionSkeleton({
           ))}
         </div>
 
-        {/* Desktop Table (>= lg) */}
-        <div className="hidden lg:block mts-table-scroll">
-          <table className="w-full text-left border-collapse">
+        {/* Desktop Table (>= xl) */}
+        <div className="hidden xl:block mts-table-scroll">
+          <table className="w-full xl:table-fixed text-left border-collapse">
+            <colgroup>
+              <col className="w-[23%]" />
+              <col className="w-[9.5%]" />
+              <col className="w-[9.5%]" />
+              <col className="w-[12.5%]" />
+              <col className="w-[12.5%]" />
+              <col className="w-[11%]" />
+              <col className="w-[10%]" />
+              <col className="w-[12%]" />
+            </colgroup>
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
                 {['w-28', 'w-20', 'w-16', 'w-16', 'w-16', 'w-20', 'w-16', 'w-16'].map((w, i) => (
@@ -3892,8 +3913,8 @@ export function ProductProfitabilitySkeleton({
         </div>
       </div>
 
-      {/* Mobile Cards (< lg) */}
-      <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+      {/* Mobile & Tablet Cards (< xl) */}
+      <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3">
             <div className="flex items-start justify-between gap-2">
@@ -3915,9 +3936,22 @@ export function ProductProfitabilitySkeleton({
         ))}
       </div>
 
-      {/* Desktop 11-Column Table (>= lg) */}
-      <div className="hidden lg:block mts-table-scroll">
-        <table className="w-full text-left border-collapse">
+      {/* Desktop 11-Column Table (>= xl) */}
+      <div className="hidden xl:block mts-table-scroll">
+        <table className="w-full xl:table-fixed text-left border-collapse">
+          <colgroup>
+            <col className="w-[15%]" />
+            <col className="w-[8%]" />
+            <col className="w-[8%]" />
+            <col className="w-[8%]" />
+            <col className="w-[6%]" />
+            <col className="w-[9%]" />
+            <col className="w-[9%]" />
+            <col className="w-[9.5%]" />
+            <col className="w-[9.5%]" />
+            <col className="w-[7%]" />
+            <col className="w-[11%]" />
+          </colgroup>
           <thead>
             <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
               {['w-28', 'w-14', 'w-14', 'w-10', 'w-14', 'w-14', 'w-16', 'w-16', 'w-16', 'w-12', 'w-14'].map((w, i) => (
@@ -4080,8 +4114,8 @@ export function OverheadAllocationSkeleton({
           <Skeleton className="h-14 w-full rounded-xl" />
         </div>
 
-        {/* Mobile Cards (< lg) */}
-        <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800">
+        {/* Mobile & Tablet Cards (< xl) */}
+        <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -4097,14 +4131,26 @@ export function OverheadAllocationSkeleton({
           ))}
         </div>
 
-        {/* Desktop Table (>= lg) */}
-        <div className="hidden lg:block mts-table-scroll border-t border-slate-100 dark:border-slate-800">
-          <table className="w-full text-left border-collapse">
+        {/* Desktop 10-Column Table (>= xl) */}
+        <div className="hidden xl:block mts-table-scroll border-t border-slate-100 dark:border-slate-800">
+          <table className="w-full xl:table-fixed text-left border-collapse">
+            <colgroup>
+              <col className="w-[15%]" />
+              <col className="w-[7%]" />
+              <col className="w-[10.5%]" />
+              <col className="w-[9%]" />
+              <col className="w-[10%]" />
+              <col className="w-[9%]" />
+              <col className="w-[10%]" />
+              <col className="w-[10.5%]" />
+              <col className="w-[8%]" />
+              <col className="w-[11%]" />
+            </colgroup>
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
-                {Array.from({ length: 8 }).map((_, i) => (
+                {Array.from({ length: 10 }).map((_, i) => (
                   <th key={i} className={cn(pad, 'py-3')}>
-                    <Skeleton className="h-3 w-16" />
+                    <Skeleton className="h-3 w-14 max-w-full" />
                   </th>
                 ))}
               </tr>
@@ -4112,9 +4158,9 @@ export function OverheadAllocationSkeleton({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {Array.from({ length: 4 }).map((_, r) => (
                 <tr key={r}>
-                  {Array.from({ length: 8 }).map((__, c) => (
+                  {Array.from({ length: 10 }).map((__, c) => (
                     <td key={c} className={cn(pad, 'py-3')}>
-                      <Skeleton className={cn('h-3.5', c === 0 ? 'w-28' : 'w-16 ml-auto')} />
+                      <Skeleton className={cn('h-3.5 max-w-full', c === 0 ? 'w-24' : 'w-14 ml-auto')} />
                     </td>
                   ))}
                 </tr>
@@ -4179,7 +4225,7 @@ export function FinancialReportsSkeleton({ className }: { className?: string }) 
           <Skeleton className="h-4 w-48" />
           <Skeleton className="h-3 w-64 max-w-full" />
         </div>
-        <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+        <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-2.5">
               <Skeleton className="h-4 w-32" />
@@ -4190,7 +4236,7 @@ export function FinancialReportsSkeleton({ className }: { className?: string }) 
             </div>
           ))}
         </div>
-        <div className="hidden lg:block p-4 space-y-3">
+        <div className="hidden xl:block p-4 space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex items-center justify-between gap-4 py-2 border-b last:border-b-0 border-slate-100 dark:border-slate-800">
               <Skeleton className="h-3.5 w-36" />
@@ -4305,6 +4351,39 @@ export function FinancialTransactionsJournalSkeleton({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Revenue Hub — Loss & Margin Intelligence Insight Cards Skeleton
+ * Mirrors the 3-card insight grid (Top Service Earner, Workshop Incident Impact, COGS Parts Ratio).
+ */
+export function LossMarginIntelligenceSkeleton({ className }: { className?: string }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading loss and margin intelligence"
+      data-testid="loss-margin-intelligence-skeleton"
+      className={cn('grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-w-0 w-full', className)}
+    >
+      <span className="sr-only">Loading loss and margin intelligence insights...</span>
+      {Array.from({ length: 3 }).map((_, idx) => (
+        <Card
+          key={idx}
+          className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-3 w-36 max-w-full" />
+            <Skeleton className="h-7 w-7 rounded-lg shrink-0" />
+          </div>
+          <div className="space-y-2 min-w-0">
+            <Skeleton className="h-5 w-44 max-w-full bg-slate-300 dark:bg-slate-700" />
+            <Skeleton className="h-3 w-full max-w-full" />
+            <Skeleton className="h-3 w-4/5 max-w-full" />
+          </div>
+        </Card>
+      ))}
     </div>
   );
 }
