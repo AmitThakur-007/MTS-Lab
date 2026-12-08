@@ -2,6 +2,7 @@ import React from 'react';
 import { Clock, PhoneCall } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { OPERATING_HOURS } from '@/lib/businessHours';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface OperatingHoursProps {
   /**
@@ -38,13 +39,14 @@ export default function OperatingHours({
             <span className="text-slate-500 mx-1.5">•</span>
             <span className="inline-flex items-center gap-1 text-slate-300">
               {OPERATING_HOURS.saturdayDayLabel}:{' '}
-              <a
-                href={OPERATING_HOURS.phoneTel}
-                className="text-amber-400 hover:text-amber-300 underline underline-offset-2 font-semibold transition-colors"
-                title={`Call MTS Lab at ${OPERATING_HOURS.phone}`}
-              >
-                {OPERATING_HOURS.saturdayActionLabel}
-              </a>
+              <Tooltip content={`Call MTS Lab at ${OPERATING_HOURS.phone}`} side="top">
+                <a
+                  href={OPERATING_HOURS.phoneTel}
+                  className="text-amber-400 hover:text-amber-300 underline underline-offset-2 font-semibold transition-colors"
+                >
+                  {OPERATING_HOURS.saturdayActionLabel}
+                </a>
+              </Tooltip>
             </span>
           </div>
         </div>
@@ -64,13 +66,14 @@ export default function OperatingHours({
           <div>{OPERATING_HOURS.regularSchedule}</div>
           <div className="text-slate-300">
             {OPERATING_HOURS.saturdayDayLabel}:{' '}
-            <a
-              href={OPERATING_HOURS.phoneTel}
-              className="text-amber-400 hover:text-amber-300 underline underline-offset-2 font-semibold transition-colors"
-              title={`Call MTS Lab at ${OPERATING_HOURS.phone}`}
-            >
-              {OPERATING_HOURS.saturdayActionLabel}
-            </a>
+            <Tooltip content={`Call MTS Lab at ${OPERATING_HOURS.phone}`} side="top">
+              <a
+                href={OPERATING_HOURS.phoneTel}
+                className="text-amber-400 hover:text-amber-300 underline underline-offset-2 font-semibold transition-colors"
+              >
+                {OPERATING_HOURS.saturdayActionLabel}
+              </a>
+            </Tooltip>
           </div>
         </div>
       </div>
@@ -94,13 +97,14 @@ export default function OperatingHours({
         <span className="text-slate-600 hidden sm:inline">•</span>
         <div className="inline-flex items-center gap-1 text-slate-300">
           <span>{OPERATING_HOURS.saturdayDayLabel}:</span>
-          <a
-            href={OPERATING_HOURS.phoneTel}
-            className="text-amber-400 hover:text-amber-300 underline underline-offset-2 font-bold transition-colors"
-            title={`Call MTS Lab at ${OPERATING_HOURS.phone}`}
-          >
-            {OPERATING_HOURS.saturdayActionLabel}
-          </a>
+          <Tooltip content={`Call MTS Lab at ${OPERATING_HOURS.phone}`} side="top">
+            <a
+              href={OPERATING_HOURS.phoneTel}
+              className="text-amber-400 hover:text-amber-300 underline underline-offset-2 font-bold transition-colors"
+            >
+              {OPERATING_HOURS.saturdayActionLabel}
+            </a>
+          </Tooltip>
         </div>
       </div>
     );
@@ -149,14 +153,15 @@ export default function OperatingHours({
               <span className="font-semibold text-slate-700 dark:text-slate-300">
                 {OPERATING_HOURS.saturdayDayLabel}:
               </span>
-              <a
-                href={OPERATING_HOURS.phoneTel}
-                className="text-amber-600 dark:text-amber-400 hover:underline font-bold text-right flex items-center gap-1"
-                title={`Call MTS Lab at ${OPERATING_HOURS.phone}`}
-              >
-                <PhoneCall className="w-3 h-3" />
-                <span>{OPERATING_HOURS.saturdayActionLabel}</span>
-              </a>
+              <Tooltip content={`Call MTS Lab at ${OPERATING_HOURS.phone}`} side="top">
+                <a
+                  href={OPERATING_HOURS.phoneTel}
+                  className="text-amber-600 dark:text-amber-400 hover:underline font-bold text-right flex items-center gap-1"
+                >
+                  <PhoneCall className="w-3 h-3" />
+                  <span>{OPERATING_HOURS.saturdayActionLabel}</span>
+                </a>
+              </Tooltip>
             </div>
             <p className="text-[11px] text-slate-400 dark:text-slate-500 pt-0.5">
               {OPERATING_HOURS.saturdayInstruction} (Emergency intake &amp; scheduled deliveries)

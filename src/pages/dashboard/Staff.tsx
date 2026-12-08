@@ -82,6 +82,7 @@ import { StatCardSkeleton, FilterBarSkeleton, StaffManagementTableSkeleton } fro
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 // Safe date formatter that will never throw RangeError on invalid or missing date
 const formatSafeDate = (dateVal: any, formatStr: string = 'MMM dd, yyyy', fallback: string = 'N/A'): string => {
@@ -921,30 +922,32 @@ export function StaffManagementContent() {
               "items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-bold shrink-0",
               isCollapsed ? "hidden lg:flex" : "hidden xl:flex"
             )}>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={cn(
-                  "p-2 rounded-lg transition-all cursor-pointer",
-                  viewMode === 'table' || viewMode === 'auto' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                )}
-                title="Table View"
-                aria-label="Table View"
-              >
-                <List className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={cn(
-                  "p-2 rounded-lg transition-all cursor-pointer",
-                  viewMode === 'grid' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                )}
-                title="Card Grid View"
-                aria-label="Card Grid View"
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </button>
+              <Tooltip content="Table View" side="top">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  className={cn(
+                    "p-2 rounded-lg transition-all cursor-pointer",
+                    viewMode === 'table' || viewMode === 'auto' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                  aria-label="Table View"
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </Tooltip>
+              <Tooltip content="Card Grid View" side="top">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className={cn(
+                    "p-2 rounded-lg transition-all cursor-pointer",
+                    viewMode === 'grid' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                  aria-label="Card Grid View"
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+              </Tooltip>
             </div>
           </div>
         </div>
@@ -1320,42 +1323,45 @@ export function StaffManagementContent() {
                         {/* 6. Operations */}
                         <td className={cn("py-3.5 text-right align-middle", desktopEdgePad)}>
                           <div className="flex flex-wrap items-center justify-end gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleOpenView(u)}
-                              aria-label={`View profile for ${displayName}`}
-                              title="View profile"
-                              className="h-8 min-w-[32px] px-2 2xl:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
-                            >
-                              <Eye className="h-3.5 w-3.5 2xl:mr-1 text-indigo-500 shrink-0" />
-                              <span className="hidden 2xl:inline">View</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleOpenEdit(u)}
-                              aria-label={`Edit profile for ${displayName}`}
-                              title="Edit profile"
-                              className="h-8 min-w-[32px] px-2 2xl:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
-                            >
-                              <Edit3 className="h-3.5 w-3.5 2xl:mr-1 text-slate-500 shrink-0" />
-                              <span className="hidden 2xl:inline">Edit</span>
-                            </Button>
-                            <Button 
-                              type="button"
-                              variant="outline" 
-                              size="sm" 
-                              onClick={() => handleOpenOperations(u)}
-                              aria-label={`Operations for ${displayName}`}
-                              title="Staff operations"
-                              className="h-8 min-w-[32px] px-2 2xl:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs border-slate-200 dark:border-slate-700 gap-1 shadow-2xs cursor-pointer"
-                            >
-                              <MoreVertical className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                              <span className="hidden 2xl:inline">Operations</span>
-                            </Button>
+                            <Tooltip content="View profile" side="top">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleOpenView(u)}
+                                aria-label={`View profile for ${displayName}`}
+                                className="h-8 min-w-[32px] px-2 2xl:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5 2xl:mr-1 text-indigo-500 shrink-0" />
+                                <span className="hidden 2xl:inline">View</span>
+                              </Button>
+                            </Tooltip>
+                            <Tooltip content="Edit profile" side="top">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleOpenEdit(u)}
+                                aria-label={`Edit profile for ${displayName}`}
+                                className="h-8 min-w-[32px] px-2 2xl:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
+                              >
+                                <Edit3 className="h-3.5 w-3.5 2xl:mr-1 text-slate-500 shrink-0" />
+                                <span className="hidden 2xl:inline">Edit</span>
+                              </Button>
+                            </Tooltip>
+                            <Tooltip content="Staff operations" side="top">
+                              <Button 
+                                type="button"
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => handleOpenOperations(u)}
+                                aria-label={`Operations for ${displayName}`}
+                                className="h-8 min-w-[32px] px-2 2xl:px-2.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs border-slate-200 dark:border-slate-700 gap-1 shadow-2xs cursor-pointer"
+                              >
+                                <MoreVertical className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                                <span className="hidden 2xl:inline">Operations</span>
+                              </Button>
+                            </Tooltip>
                           </div>
                         </td>
                       </tr>

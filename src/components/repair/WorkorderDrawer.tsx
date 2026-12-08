@@ -38,7 +38,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -535,60 +535,58 @@ export function WorkorderDrawer({
                 </div>
 
                 {/* Direct Call & WhatsApp buttons */}
-                <TooltipProvider>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {contact.isCallable && (
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <a
-                              href={contact.telHref}
-                              aria-label="Call Customer"
-                              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 dark:text-emerald-300 dark:border-emerald-800/60 text-xs font-semibold transition-colors"
-                            >
-                              <Phone className="w-4 h-4" />
-                              Call
-                            </a>
-                          }
-                        />
-                        <TooltipContent>Call Customer ({contact.displayPhone})</TooltipContent>
-                      </Tooltip>
-                    )}
+                <div className="flex items-center gap-2 shrink-0">
+                  {contact.isCallable && (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <a
+                            href={contact.telHref}
+                            aria-label="Call Customer"
+                            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 dark:text-emerald-300 dark:border-emerald-800/60 text-xs font-semibold transition-colors"
+                          >
+                            <Phone className="w-4 h-4" />
+                            Call
+                          </a>
+                        }
+                      />
+                      <TooltipContent>Call Customer ({contact.displayPhone})</TooltipContent>
+                    </Tooltip>
+                  )}
 
-                    {contact.hasWhatsApp && (
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <a
-                              href={contact.whatsappHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label="Message on WhatsApp"
-                              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#128C7E] border border-[#25D366]/30 dark:bg-[#25D366]/15 dark:hover:bg-[#25D366]/25 dark:text-[#4ade80] dark:border-[#25D366]/30 text-xs font-semibold transition-colors"
-                            >
-                              <MessageCircle className="w-4 h-4" />
-                              WhatsApp
-                            </a>
-                          }
-                        />
-                        <TooltipContent>Message on WhatsApp</TooltipContent>
-                      </Tooltip>
-                    )}
+                  {contact.hasWhatsApp && (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <a
+                            href={contact.whatsappHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="Message on WhatsApp"
+                            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#128C7E] border border-[#25D366]/30 dark:bg-[#25D366]/15 dark:hover:bg-[#25D366]/25 dark:text-[#4ade80] dark:border-[#25D366]/30 text-xs font-semibold transition-colors"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                            WhatsApp
+                          </a>
+                        }
+                      />
+                      <TooltipContent>Message on WhatsApp</TooltipContent>
+                    </Tooltip>
+                  )}
 
-                    {canSendSms && isRepairedOrReadyStatus(currentStatus) && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onOpenSmsModal(repair)}
-                        className="h-9 px-3 rounded-lg text-xs font-semibold border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60"
-                      >
-                        <Send className="w-3.5 h-3.5 mr-1.5" />
-                        SMS Ready Alert
-                      </Button>
-                    )}
-                  </div>
-                </TooltipProvider>
+                  {canSendSms && isRepairedOrReadyStatus(currentStatus) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onOpenSmsModal(repair)}
+                      className="h-9 px-3 rounded-lg text-xs font-semibold border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60"
+                    >
+                      <Send className="w-3.5 h-3.5 mr-1.5" />
+                      SMS Ready Alert
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
 

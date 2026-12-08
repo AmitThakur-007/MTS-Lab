@@ -77,6 +77,7 @@ import {
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface SmsStatsState {
   totalSmsSent: number;
@@ -1266,18 +1267,22 @@ export default function SmsCenter() {
                           <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 text-xs">
                             <div className="min-w-0">
                               <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Customer</span>
-                              <p className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={item.customerName}>
-                                {item.customerName}
-                              </p>
+                              <Tooltip content={item.customerName} side="top">
+                                <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                  {item.customerName}
+                                </p>
+                              </Tooltip>
                               <p className={cn('font-mono text-[11px] font-semibold tabular-nums', isPhoneValid ? 'text-slate-600 dark:text-slate-400' : 'text-rose-600')}>
                                 {item.phoneValidation?.displayFormatted || item.customerPhoneRaw}
                               </p>
                             </div>
                             <div className="min-w-0">
                               <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Device Model</span>
-                              <p className="text-slate-700 dark:text-slate-300 break-words" title={device.fullName}>
-                                <span className="font-semibold">{device.brand}</span> {device.model}
-                              </p>
+                              <Tooltip content={device.fullName} side="top">
+                                <p className="text-slate-700 dark:text-slate-300 break-words">
+                                  <span className="font-semibold">{device.brand}</span> {device.model}
+                                </p>
+                              </Tooltip>
                             </div>
                           </div>
 
@@ -1295,39 +1300,42 @@ export default function SmsCenter() {
                               </Badge>
                             ) : (
                               <>
-                                <Button
-                                  size="sm"
-                                  className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs"
-                                  onClick={() => handleOpenNotificationModal(item, 'REPAIR_COMPLETED')}
-                                  title="Send Repaired SMS Notification"
-                                >
-                                  <Smartphone className="size-3.5 shrink-0" />
-                                  <span>Send SMS</span>
-                                </Button>
+                                <Tooltip content="Send Repaired SMS Notification" side="top">
+                                  <Button
+                                    size="sm"
+                                    className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs"
+                                    onClick={() => handleOpenNotificationModal(item, 'REPAIR_COMPLETED')}
+                                  >
+                                    <Smartphone className="size-3.5 shrink-0" />
+                                    <span>Send SMS</span>
+                                  </Button>
+                                </Tooltip>
 
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-                                  onClick={() => handleDirectWhatsApp(item, 'REPAIR_COMPLETED')}
-                                  title="Send WhatsApp Notification"
-                                >
-                                  <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                  <span>WhatsApp</span>
-                                </Button>
+                                <Tooltip content="Send WhatsApp Notification" side="top">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                    onClick={() => handleDirectWhatsApp(item, 'REPAIR_COMPLETED')}
+                                  >
+                                    <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <span>WhatsApp</span>
+                                  </Button>
+                                </Tooltip>
                               </>
                             )}
 
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-9 min-h-[38px] w-9 p-0 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 shrink-0"
-                              onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
-                              title="View Repair Ticket Details"
-                              aria-label={`View repair #${item.repairNumber}`}
-                            >
-                              <Eye className="size-4 shrink-0" />
-                            </Button>
+                            <Tooltip content="View Repair Ticket Details" side="top">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-9 min-h-[38px] w-9 p-0 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 shrink-0"
+                                onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                                aria-label={`View repair #${item.repairNumber}`}
+                              >
+                                <Eye className="size-4 shrink-0" />
+                              </Button>
+                            </Tooltip>
                           </div>
                         </div>
                       );
@@ -1381,87 +1389,98 @@ export default function SmsCenter() {
                             <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/60 transition-colors">
                               {/* Repair Number */}
                               <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
-                                <button
-                                  type="button"
-                                  className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
-                                  onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
-                                  title={`Open repair #${item.repairNumber}`}
-                                >
-                                  #{item.repairNumber}
-                                </button>
+                                <Tooltip content={`Open repair #${item.repairNumber}`} side="top">
+                                  <button
+                                    type="button"
+                                    className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
+                                    onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                                  >
+                                    #{item.repairNumber}
+                                  </button>
+                                </Tooltip>
                               </td>
 
                               {/* Customer Name */}
                               <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
-                                <div className="min-w-0 truncate font-semibold text-slate-800 dark:text-slate-200" title={item.customerName}>
-                                  {item.customerName}
-                                </div>
+                                <Tooltip content={item.customerName} side="top">
+                                  <div className="min-w-0 truncate font-semibold text-slate-800 dark:text-slate-200">
+                                    {item.customerName}
+                                  </div>
+                                </Tooltip>
                               </td>
 
                               {/* Customer Phone */}
                               <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
-                                <span
-                                  className={cn(
-                                    'block w-full min-w-0 truncate font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap',
-                                    isPhoneValid ? 'text-slate-700 dark:text-slate-300' : 'text-rose-600'
-                                  )}
-                                  title={phoneDisplay}
-                                >
-                                  {phoneDisplay}
-                                </span>
+                                <Tooltip content={phoneDisplay} side="top">
+                                  <span
+                                    className={cn(
+                                      'block w-full min-w-0 truncate font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap',
+                                      isPhoneValid ? 'text-slate-700 dark:text-slate-300' : 'text-rose-600'
+                                    )}
+                                  >
+                                    {phoneDisplay}
+                                  </span>
+                                </Tooltip>
                               </td>
 
                               {/* Device Model */}
                               <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
-                                <div className="min-w-0 truncate text-slate-700 dark:text-slate-300" title={device.fullName}>
-                                  <span className="font-semibold">{device.brand}</span> {device.model}
-                                </div>
+                                <Tooltip content={device.fullName} side="top">
+                                  <div className="min-w-0 truncate text-slate-700 dark:text-slate-300">
+                                    <span className="font-semibold">{device.brand}</span> {device.model}
+                                  </div>
+                                </Tooltip>
                               </td>
 
                               {/* Problem */}
                               <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
-                                <div className="min-w-0 truncate italic text-slate-500 dark:text-slate-400" title={item.problemDescription || 'Inspection'}>
-                                  {item.problemDescription || 'Inspection'}
-                                </div>
+                                <Tooltip content={item.problemDescription || 'Inspection'} side="top" maxWidth="320px">
+                                  <div className="min-w-0 truncate italic text-slate-500 dark:text-slate-400">
+                                    {item.problemDescription || 'Inspection'}
+                                  </div>
+                                </Tooltip>
                               </td>
 
                               {/* Status */}
                               <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
-                                <Badge
-                                  variant="outline"
-                                  className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
-                                  title={item.status}
-                                >
-                                  <span className="truncate">{item.status}</span>
-                                </Badge>
+                                <Tooltip content={item.status} side="top">
+                                  <Badge
+                                    variant="outline"
+                                    className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
+                                  >
+                                    <span className="truncate">{item.status}</span>
+                                  </Badge>
+                                </Tooltip>
                               </td>
 
                               {/* Completion Date */}
                               <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
-                                <span className="block w-full min-w-0 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap" title={completedNptFull}>
-                                  {completedNptDate}
-                                </span>
+                                <Tooltip content={completedNptFull} side="top">
+                                  <span className="block w-full min-w-0 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                    {completedNptDate}
+                                  </span>
+                                </Tooltip>
                               </td>
 
                               {/* SMS Status */}
                               <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
-                                {hasSent ? (
-                                  <Badge
-                                    variant="outline"
-                                    className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
-                                    title={smsStatusLabel}
-                                  >
-                                    <span className="truncate">{smsStatusLabel}</span>
-                                  </Badge>
-                                ) : (
-                                  <Badge
-                                    variant="outline"
-                                    className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-400"
-                                    title={smsStatusLabel}
-                                  >
-                                    <span className="truncate">{smsStatusLabel}</span>
-                                  </Badge>
-                                )}
+                                <Tooltip content={smsStatusLabel} side="top">
+                                  {hasSent ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
+                                    >
+                                      <span className="truncate">{smsStatusLabel}</span>
+                                    </Badge>
+                                  ) : (
+                                    <Badge
+                                      variant="outline"
+                                      className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-400"
+                                    >
+                                      <span className="truncate">{smsStatusLabel}</span>
+                                    </Badge>
+                                  )}
+                                </Tooltip>
                               </td>
 
                               {/* Action Buttons */}
@@ -1473,39 +1492,42 @@ export default function SmsCenter() {
                                     </Badge>
                                   ) : (
                                     <>
-                                      <Button
-                                        size="sm"
-                                        className="h-7 gap-1 text-[11px] font-bold px-2 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs shrink-0"
-                                        onClick={() => handleOpenNotificationModal(item, 'REPAIR_COMPLETED')}
-                                        title="Send Repaired SMS Notification"
-                                      >
-                                        <Smartphone className="size-3.5 shrink-0" />
-                                        <span>Send SMS</span>
-                                      </Button>
+                                      <Tooltip content="Send Repaired SMS Notification" side="top">
+                                        <Button
+                                          size="sm"
+                                          className="h-7 gap-1 text-[11px] font-bold px-2 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs shrink-0"
+                                          onClick={() => handleOpenNotificationModal(item, 'REPAIR_COMPLETED')}
+                                        >
+                                          <Smartphone className="size-3.5 shrink-0" />
+                                          <span>Send SMS</span>
+                                        </Button>
+                                      </Tooltip>
 
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-7 gap-1 text-[11px] font-bold px-2 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 shrink-0"
-                                        onClick={() => handleDirectWhatsApp(item, 'REPAIR_COMPLETED')}
-                                        title="Send WhatsApp Notification"
-                                      >
-                                        <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                        <span>WhatsApp</span>
-                                      </Button>
+                                      <Tooltip content="Send WhatsApp Notification" side="top">
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-7 gap-1 text-[11px] font-bold px-2 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 shrink-0"
+                                          onClick={() => handleDirectWhatsApp(item, 'REPAIR_COMPLETED')}
+                                        >
+                                          <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                          <span>WhatsApp</span>
+                                        </Button>
+                                      </Tooltip>
                                     </>
                                   )}
 
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-7 w-7 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 p-0 shrink-0"
-                                    onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
-                                    title="View Repair Ticket Details"
-                                    aria-label={`View repair #${item.repairNumber}`}
-                                  >
-                                    <Eye className="size-3.5 shrink-0" />
-                                  </Button>
+                                  <Tooltip content="View Repair Ticket Details" side="top">
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 w-7 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 p-0 shrink-0"
+                                      onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                                      aria-label={`View repair #${item.repairNumber}`}
+                                    >
+                                      <Eye className="size-3.5 shrink-0" />
+                                    </Button>
+                                  </Tooltip>
                                 </div>
                               </td>
                             </tr>
@@ -1789,18 +1811,22 @@ export default function SmsCenter() {
                           <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 text-xs">
                             <div className="min-w-0">
                               <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Customer</span>
-                              <p className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={item.customerName}>
-                                {item.customerName}
-                              </p>
+                              <Tooltip content={item.customerName} side="top">
+                                <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                  {item.customerName}
+                                </p>
+                              </Tooltip>
                               <p className={cn('font-mono text-[11px] font-semibold tabular-nums', isPhoneValid ? 'text-slate-600 dark:text-slate-400' : 'text-rose-600')}>
                                 {item.phoneValidation?.displayFormatted || item.customerPhoneRaw}
                               </p>
                             </div>
                             <div className="min-w-0">
                               <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Device Model</span>
-                              <p className="text-slate-700 dark:text-slate-300 break-words" title={device.fullName}>
-                                <span className="font-semibold">{device.brand}</span> {device.model}
-                              </p>
+                              <Tooltip content={device.fullName} side="top">
+                                <p className="text-slate-700 dark:text-slate-300 break-words">
+                                  <span className="font-semibold">{device.brand}</span> {device.model}
+                                </p>
+                              </Tooltip>
                             </div>
                           </div>
 
@@ -1818,39 +1844,42 @@ export default function SmsCenter() {
                               </Badge>
                             ) : (
                               <>
-                                <Button
-                                  size="sm"
-                                  className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs"
-                                  onClick={() => handleOpenNotificationModal(item, 'DEVICE_RECEIVED')}
-                                  title="Send Received Confirmation SMS"
-                                >
-                                  <Smartphone className="size-3.5 shrink-0" />
-                                  <span>Send SMS</span>
-                                </Button>
+                                <Tooltip content="Send Received Confirmation SMS" side="top">
+                                  <Button
+                                    size="sm"
+                                    className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs"
+                                    onClick={() => handleOpenNotificationModal(item, 'DEVICE_RECEIVED')}
+                                  >
+                                    <Smartphone className="size-3.5 shrink-0" />
+                                    <span>Send SMS</span>
+                                  </Button>
+                                </Tooltip>
 
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-                                  onClick={() => handleDirectWhatsApp(item, 'DEVICE_RECEIVED')}
-                                  title="Send WhatsApp Confirmation"
-                                >
-                                  <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                  <span>WhatsApp</span>
-                                </Button>
+                                <Tooltip content="Send WhatsApp Confirmation" side="top">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-9 min-h-[38px] flex-1 min-w-[104px] gap-1.5 text-xs font-bold px-3 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                    onClick={() => handleDirectWhatsApp(item, 'DEVICE_RECEIVED')}
+                                  >
+                                    <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <span>WhatsApp</span>
+                                  </Button>
+                                </Tooltip>
                               </>
                             )}
 
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-9 min-h-[38px] w-9 p-0 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 shrink-0"
-                              onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
-                              title="View Repair Ticket Details"
-                              aria-label={`View repair #${item.repairNumber}`}
-                            >
-                              <Eye className="size-4 shrink-0" />
-                            </Button>
+                            <Tooltip content="View Repair Ticket Details" side="top">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-9 min-h-[38px] w-9 p-0 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 shrink-0"
+                                onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                                aria-label={`View repair #${item.repairNumber}`}
+                              >
+                                <Eye className="size-4 shrink-0" />
+                              </Button>
+                            </Tooltip>
                           </div>
                         </div>
                       );
@@ -1904,41 +1933,47 @@ export default function SmsCenter() {
                             <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/60 transition-colors">
                               {/* Repair Number */}
                               <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
-                                <button
-                                  type="button"
-                                  className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
-                                  onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
-                                  title={`Open repair #${item.repairNumber}`}
-                                >
-                                  #{item.repairNumber}
-                                </button>
+                                <Tooltip content={`Open repair #${item.repairNumber}`} side="top">
+                                  <button
+                                    type="button"
+                                    className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
+                                    onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                                  >
+                                    #{item.repairNumber}
+                                  </button>
+                                </Tooltip>
                               </td>
 
                               {/* Customer Name */}
                               <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
-                                <div className="min-w-0 truncate font-semibold text-slate-800 dark:text-slate-200" title={item.customerName}>
-                                  {item.customerName}
-                                </div>
+                                <Tooltip content={item.customerName} side="top">
+                                  <div className="min-w-0 truncate font-semibold text-slate-800 dark:text-slate-200">
+                                    {item.customerName}
+                                  </div>
+                                </Tooltip>
                               </td>
 
                               {/* Customer Phone */}
                               <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
-                                <span
-                                  className={cn(
-                                    'block w-full min-w-0 truncate font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap',
-                                    isPhoneValid ? 'text-slate-700 dark:text-slate-300' : 'text-rose-600'
-                                  )}
-                                  title={phoneDisplay}
-                                >
-                                  {phoneDisplay}
-                                </span>
+                                <Tooltip content={phoneDisplay} side="top">
+                                  <span
+                                    className={cn(
+                                      'block w-full min-w-0 truncate font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap',
+                                      isPhoneValid ? 'text-slate-700 dark:text-slate-300' : 'text-rose-600'
+                                    )}
+                                  >
+                                    {phoneDisplay}
+                                  </span>
+                                </Tooltip>
                               </td>
 
                               {/* Device Model */}
                               <td className="py-3 px-2 overflow-hidden min-w-0 align-middle">
-                                <div className="min-w-0 truncate text-slate-700 dark:text-slate-300" title={device.fullName}>
-                                  <span className="font-semibold">{device.brand}</span> {device.model}
-                                </div>
+                                <Tooltip content={device.fullName} side="top">
+                                  <div className="min-w-0 truncate text-slate-700 dark:text-slate-300">
+                                    <span className="font-semibold">{device.brand}</span> {device.model}
+                                  </div>
+                                </Tooltip>
                               </td>
 
                               {/* Problem */}
@@ -1950,41 +1985,44 @@ export default function SmsCenter() {
 
                               {/* Status */}
                               <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
-                                <Badge
-                                  variant="outline"
-                                  className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0"
-                                  title={item.status}
-                                >
-                                  <span className="truncate">{item.status}</span>
-                                </Badge>
+                                <Tooltip content={item.status} side="top">
+                                  <Badge
+                                    variant="outline"
+                                    className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0"
+                                  >
+                                    <span className="truncate">{item.status}</span>
+                                  </Badge>
+                                </Tooltip>
                               </td>
 
                               {/* Received Date */}
                               <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
-                                <span className="block w-full min-w-0 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap" title={receivedNptFull}>
-                                  {receivedNptDate}
-                                </span>
+                                <Tooltip content={receivedNptFull} side="top">
+                                  <span className="block w-full min-w-0 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                    {receivedNptDate}
+                                  </span>
+                                </Tooltip>
                               </td>
 
                               {/* SMS Status */}
                               <td className="py-3 px-1.5 2xl:px-2 overflow-hidden min-w-0 align-middle">
-                                {hasSent ? (
-                                  <Badge
-                                    variant="outline"
-                                    className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
-                                    title={smsStatusLabel}
-                                  >
-                                    <span className="truncate">{smsStatusLabel}</span>
-                                  </Badge>
-                                ) : (
-                                  <Badge
-                                    variant="outline"
-                                    className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-400"
-                                    title={smsStatusLabel}
-                                  >
-                                    <span className="truncate">{smsStatusLabel}</span>
-                                  </Badge>
-                                )}
+                                <Tooltip content={smsStatusLabel} side="top">
+                                  {hasSent ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400"
+                                    >
+                                      <span className="truncate">{smsStatusLabel}</span>
+                                    </Badge>
+                                  ) : (
+                                    <Badge
+                                      variant="outline"
+                                      className="inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-400"
+                                    >
+                                      <span className="truncate">{smsStatusLabel}</span>
+                                    </Badge>
+                                  )}
+                                </Tooltip>
                               </td>
 
                               {/* Action Buttons */}
@@ -1996,39 +2034,42 @@ export default function SmsCenter() {
                                     </Badge>
                                   ) : (
                                     <>
-                                      <Button
-                                        size="sm"
-                                        className="h-7 gap-1 text-[11px] font-bold px-2 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs shrink-0"
-                                        onClick={() => handleOpenNotificationModal(item, 'DEVICE_RECEIVED')}
-                                        title="Send Received Confirmation SMS"
-                                      >
-                                        <Smartphone className="size-3.5 shrink-0" />
-                                        <span>Send SMS</span>
-                                      </Button>
+                                      <Tooltip content="Send Received Confirmation SMS" side="top">
+                                        <Button
+                                          size="sm"
+                                          className="h-7 gap-1 text-[11px] font-bold px-2 bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs shrink-0"
+                                          onClick={() => handleOpenNotificationModal(item, 'DEVICE_RECEIVED')}
+                                        >
+                                          <Smartphone className="size-3.5 shrink-0" />
+                                          <span>Send SMS</span>
+                                        </Button>
+                                      </Tooltip>
 
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-7 gap-1 text-[11px] font-bold px-2 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 shrink-0"
-                                        onClick={() => handleDirectWhatsApp(item, 'DEVICE_RECEIVED')}
-                                        title="Send WhatsApp Confirmation"
-                                      >
-                                        <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                        <span>WhatsApp</span>
-                                      </Button>
+                                      <Tooltip content="Send WhatsApp Confirmation" side="top">
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-7 gap-1 text-[11px] font-bold px-2 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 shrink-0"
+                                          onClick={() => handleDirectWhatsApp(item, 'DEVICE_RECEIVED')}
+                                        >
+                                          <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                          <span>WhatsApp</span>
+                                        </Button>
+                                      </Tooltip>
                                     </>
                                   )}
 
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-7 w-7 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 p-0 shrink-0"
-                                    onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
-                                    title="View Repair Ticket Details"
-                                    aria-label={`View repair #${item.repairNumber}`}
-                                  >
-                                    <Eye className="size-3.5 shrink-0" />
-                                  </Button>
+                                  <Tooltip content="View Repair Ticket Details" side="top">
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 w-7 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 p-0 shrink-0"
+                                      onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
+                                      aria-label={`View repair #${item.repairNumber}`}
+                                    >
+                                      <Eye className="size-3.5 shrink-0" />
+                                    </Button>
+                                  </Tooltip>
                                 </div>
                               </td>
                             </tr>
@@ -2165,18 +2206,22 @@ export default function SmsCenter() {
 
                           <div className="flex items-start justify-between gap-2 text-xs">
                             <div className="min-w-0">
-                              <div className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={item.customerName}>
-                                {item.customerName}
-                              </div>
+                              <Tooltip content={item.customerName} side="top">
+                                <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                  {item.customerName}
+                                </div>
+                              </Tooltip>
                               <div className="font-mono text-[11px] text-slate-500 tabular-nums">
                                 {item.customerPhoneNormalized || item.customerPhoneRaw}
                               </div>
                             </div>
                             <div className="text-right shrink-0">
                               <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{item.senderStaffName}</div>
-                              <div className="text-[11px] font-mono text-slate-400" title={launchedFull}>
-                                {launchedShort}
-                              </div>
+                              <Tooltip content={launchedFull} side="top">
+                                <div className="text-[11px] font-mono text-slate-400">
+                                  {launchedShort}
+                                </div>
+                              </Tooltip>
                             </div>
                           </div>
 
@@ -2208,15 +2253,16 @@ export default function SmsCenter() {
                                   <X className="size-3.5 shrink-0" />
                                   <span>NO — Not Sent</span>
                                 </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-9 min-h-[38px] text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 px-2.5"
-                                  onClick={() => handleInlineConfirm(item.id, 'CANCELLED')}
-                                  title="Cancel notification record"
-                                >
-                                  Cancel
-                                </Button>
+                                <Tooltip content="Cancel notification record" side="top">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-9 min-h-[38px] text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 px-2.5"
+                                    onClick={() => handleInlineConfirm(item.id, 'CANCELLED')}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </Tooltip>
                               </>
                             )}
                           </div>
@@ -2264,19 +2310,22 @@ export default function SmsCenter() {
                           return (
                             <tr key={item.id} className="hover:bg-amber-50/30 dark:hover:bg-amber-950/10">
                               <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                                <button
-                                  type="button"
-                                  className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
-                                  onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
-                                  title={`Open repair #${item.repairNumber}`}
-                                >
-                                  #{item.repairNumber}
-                                </button>
+                                <Tooltip content={`Open repair #${item.repairNumber}`} side="top">
+                                  <button
+                                    type="button"
+                                    className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
+                                    onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
+                                  >
+                                    #{item.repairNumber}
+                                  </button>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                                <div className="font-semibold text-slate-800 dark:text-slate-200 truncate min-w-0" title={item.customerName}>
-                                  {item.customerName}
-                                </div>
+                                <Tooltip content={item.customerName} side="top">
+                                  <div className="font-semibold text-slate-800 dark:text-slate-200 truncate min-w-0">
+                                    {item.customerName}
+                                  </div>
+                                </Tooltip>
                                 <div className="font-mono text-[11px] text-slate-500 tabular-nums truncate min-w-0">
                                   {item.customerPhoneNormalized || item.customerPhoneRaw}
                                 </div>
@@ -2295,19 +2344,25 @@ export default function SmsCenter() {
                                 </Badge>
                               </td>
                               <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                                <span className="truncate block min-w-0 text-slate-600 dark:text-slate-300 italic" title={item.messageContent}>
-                                  "{item.messageContent}"
-                                </span>
+                                <Tooltip content={item.messageContent} side="top" maxWidth="360px">
+                                  <span className="truncate block min-w-0 text-slate-600 dark:text-slate-300 italic">
+                                    "{item.messageContent}"
+                                  </span>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                                <div className="truncate min-w-0 text-slate-600 dark:text-slate-400" title={item.senderStaffName}>
-                                  {item.senderStaffName}
-                                </div>
+                                <Tooltip content={item.senderStaffName} side="top">
+                                  <div className="truncate min-w-0 text-slate-600 dark:text-slate-400">
+                                    {item.senderStaffName}
+                                  </div>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                                <span className="block w-full min-w-0 truncate text-slate-400 text-[11px] font-mono whitespace-nowrap" title={launchedFull}>
-                                  {launchedShort}
-                                </span>
+                                <Tooltip content={launchedFull} side="top">
+                                  <span className="block w-full min-w-0 truncate text-slate-400 text-[11px] font-mono whitespace-nowrap">
+                                    {launchedShort}
+                                  </span>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-2 text-right overflow-hidden align-middle">
                                 {isReadOnly ? (
@@ -2333,15 +2388,16 @@ export default function SmsCenter() {
                                       <X className="size-3.5 shrink-0" />
                                       <span>NO — Not Sent</span>
                                     </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-7 text-[10.5px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-1.5 shrink-0"
-                                      onClick={() => handleInlineConfirm(item.id, 'CANCELLED')}
-                                      title="Cancel notification record"
-                                    >
-                                      Cancel
-                                    </Button>
+                                    <Tooltip content="Cancel notification record" side="top">
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-7 text-[10.5px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-1.5 shrink-0"
+                                        onClick={() => handleInlineConfirm(item.id, 'CANCELLED')}
+                                      >
+                                        Cancel
+                                      </Button>
+                                    </Tooltip>
                                   </div>
                                 )}
                               </td>
@@ -2539,9 +2595,11 @@ export default function SmsCenter() {
                           </div>
 
                           <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate" title={item.customerName}>
-                              {item.customerName}
-                            </span>
+                            <Tooltip content={item.customerName} side="top">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                {item.customerName}
+                              </span>
+                            </Tooltip>
                             <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0">
                               {item.customerPhoneNormalized || item.customerPhoneRaw}
                             </span>
@@ -2552,9 +2610,11 @@ export default function SmsCenter() {
                           </div>
 
                           <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500">
-                            <span className="truncate" title={`${item.senderStaffName || ''} (${item.senderStaffRole || ''})`}>
-                              {item.senderStaffName} ({item.senderStaffRole})
-                            </span>
+                            <Tooltip content={`${item.senderStaffName || ''} (${item.senderStaffRole || ''})`} side="top">
+                              <span className="truncate">
+                                {item.senderStaffName} ({item.senderStaffRole})
+                              </span>
+                            </Tooltip>
                             <span className="font-mono text-slate-400 shrink-0">{timestampFull}</span>
                           </div>
                         </div>
@@ -2609,67 +2669,80 @@ export default function SmsCenter() {
                           return (
                             <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/50">
                               <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                                <button
-                                  type="button"
-                                  className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
-                                  onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
-                                  title={`Open repair #${item.repairNumber}`}
-                                >
-                                  #{item.repairNumber}
-                                </button>
+                                <Tooltip content={`Open repair #${item.repairNumber}`} side="top">
+                                  <button
+                                    type="button"
+                                    className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
+                                    onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
+                                  >
+                                    #{item.repairNumber}
+                                  </button>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                                <div className="font-medium text-slate-800 dark:text-slate-200 truncate min-w-0" title={item.customerName}>
-                                  {item.customerName}
-                                </div>
+                                <Tooltip content={item.customerName} side="top">
+                                  <div className="font-medium text-slate-800 dark:text-slate-200 truncate min-w-0">
+                                    {item.customerName}
+                                  </div>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                                <span className="block w-full min-w-0 truncate font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums" title={phoneDisplay}>
-                                  {phoneDisplay}
-                                </span>
+                                <Tooltip content={phoneDisplay} side="top">
+                                  <span className="block w-full min-w-0 truncate font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums">
+                                    {phoneDisplay}
+                                  </span>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-1.5 overflow-hidden min-w-0 align-middle">
-                                <Badge
-                                  variant="outline"
-                                  className={cn(
-                                    'inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0',
-                                    isWa ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'
-                                  )}
-                                  title={channelLabel}
-                                >
-                                  <span className="truncate">{channelLabel}</span>
-                                </Badge>
+                                <Tooltip content={channelLabel} side="top">
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      'inline-flex max-w-full overflow-hidden text-[10px] px-1.5 py-0',
+                                      isWa ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'
+                                    )}
+                                  >
+                                    <span className="truncate">{channelLabel}</span>
+                                  </Badge>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-1.5 overflow-hidden min-w-0 align-middle">
-                                <Badge
-                                  variant="outline"
-                                  className={cn(
-                                    'inline-flex max-w-full overflow-hidden text-[10px] font-bold px-1.5 py-0',
-                                    isConfirmed
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400'
-                                      : isFailed
-                                      ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400'
-                                      : 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'
-                                  )}
-                                  title={statusLabel}
-                                >
-                                  <span className="truncate">{statusLabel}</span>
-                                </Badge>
+                                <Tooltip content={statusLabel} side="top">
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      'inline-flex max-w-full overflow-hidden text-[10px] font-bold px-1.5 py-0',
+                                      isConfirmed
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                        : isFailed
+                                        ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400'
+                                        : 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                                    )}
+                                  >
+                                    <span className="truncate">{statusLabel}</span>
+                                  </Badge>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                                <div className="truncate min-w-0 text-slate-600 dark:text-slate-400" title={`${item.senderStaffName || ''} (${item.senderStaffRole || ''})`}>
-                                  {item.senderStaffName} ({item.senderStaffRole})
-                                </div>
+                                <Tooltip content={`${item.senderStaffName || ''} (${item.senderStaffRole || ''})`} side="top">
+                                  <div className="truncate min-w-0 text-slate-600 dark:text-slate-400">
+                                    {item.senderStaffName} ({item.senderStaffRole})
+                                  </div>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                                <div className="truncate min-w-0 text-slate-500 italic" title={item.messageContent}>
-                                  "{item.messageContent}"
-                                </div>
+                                <Tooltip content={item.messageContent} side="top" maxWidth="360px">
+                                  <div className="truncate min-w-0 text-slate-500 italic">
+                                    "{item.messageContent}"
+                                  </div>
+                                </Tooltip>
                               </td>
                               <td className="py-2.5 px-2 text-right overflow-hidden min-w-0 align-middle">
-                                <span className="block w-full min-w-0 truncate text-slate-400 text-[11px] font-mono whitespace-nowrap" title={timestampFull}>
-                                  {timestampCompact}
-                                </span>
+                                <Tooltip content={timestampFull} side="top">
+                                  <span className="block w-full min-w-0 truncate text-slate-400 text-[11px] font-mono whitespace-nowrap">
+                                    {timestampCompact}
+                                  </span>
+                                </Tooltip>
                               </td>
                             </tr>
                           );
@@ -2921,20 +2994,23 @@ export default function SmsCenter() {
                         return (
                           <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                             <td className="py-2.5 px-2.5 overflow-hidden min-w-0 align-middle">
-                              <button
-                                type="button"
-                                className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
-                                onClick={() => {
-                                  setIsMetricModalOpen(false);
-                                  navigate(`/dashboard/repairs/${item.repairId}`);
-                                }}
-                                title={`Open repair #${item.repairNumber || 'N/A'}`}
-                              >
-                                #{item.repairNumber || 'N/A'}
-                              </button>
+                              <Tooltip content={`Open repair #${item.repairNumber || 'N/A'}`} side="top">
+                                <button
+                                  type="button"
+                                  className="block w-full min-w-0 truncate text-left font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
+                                  onClick={() => {
+                                    setIsMetricModalOpen(false);
+                                    navigate(`/dashboard/repairs/${item.repairId}`);
+                                  }}
+                                >
+                                  #{item.repairNumber || 'N/A'}
+                                </button>
+                              </Tooltip>
                             </td>
                             <td className="py-2.5 px-2.5 overflow-hidden min-w-0 align-middle">
-                              <div className="font-semibold text-slate-800 dark:text-slate-200 truncate min-w-0" title={item.customerName || 'Customer'}>{item.customerName || 'Customer'}</div>
+                              <Tooltip content={item.customerName || 'Customer'} side="top">
+                                <div className="font-semibold text-slate-800 dark:text-slate-200 truncate min-w-0">{item.customerName || 'Customer'}</div>
+                              </Tooltip>
                               <div className="font-mono text-[11px] text-slate-500 tabular-nums truncate min-w-0">{item.customerPhoneNormalized || item.customerPhoneRaw || '—'}</div>
                             </td>
                             <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
@@ -2951,23 +3027,26 @@ export default function SmsCenter() {
                               </Badge>
                             </td>
                             <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  'inline-flex max-w-full overflow-hidden text-[10px] font-bold px-1.5 py-0',
-                                  isConfirmed || isDelivered
-                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400'
-                                    : isFailed
-                                    ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400'
-                                    : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400'
-                                )}
-                                title={item.status?.replace(/_/g, ' ') || 'UNKNOWN'}
-                              >
-                                <span className="truncate">{item.status?.replace(/_/g, ' ') || 'UNKNOWN'}</span>
-                              </Badge>
+                              <Tooltip content={item.status?.replace(/_/g, ' ') || 'UNKNOWN'} side="top">
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    'inline-flex max-w-full overflow-hidden text-[10px] font-bold px-1.5 py-0',
+                                    isConfirmed || isDelivered
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                      : isFailed
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400'
+                                      : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400'
+                                  )}
+                                >
+                                  <span className="truncate">{item.status?.replace(/_/g, ' ') || 'UNKNOWN'}</span>
+                                </Badge>
+                              </Tooltip>
                             </td>
                             <td className="py-2.5 px-2 text-slate-600 dark:text-slate-400 overflow-hidden min-w-0 align-middle">
-                              <div className="truncate min-w-0" title={item.senderStaffName || 'Staff'}>{item.senderStaffName || 'Staff'}</div>
+                              <Tooltip content={item.senderStaffName || 'Staff'} side="top">
+                                <div className="truncate min-w-0">{item.senderStaffName || 'Staff'}</div>
+                              </Tooltip>
                               <div className="text-[10px] text-slate-400 truncate min-w-0">{item.senderStaffRole || ''}</div>
                             </td>
                             <td className="py-2.5 px-2 overflow-hidden min-w-0 align-middle">
@@ -2976,23 +3055,26 @@ export default function SmsCenter() {
                                   "{item.messageContent || '—'}"
                                 </span>
                                 {item.messageContent && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      navigator.clipboard.writeText(item.messageContent);
-                                      toast.success('Message copied!');
-                                    }}
-                                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 p-1 cursor-pointer"
-                                    title="Copy text"
-                                    aria-label="Copy message content"
-                                  >
-                                    <Copy className="w-3 h-3 shrink-0" />
-                                  </button>
+                                  <Tooltip content="Copy text" side="top">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        navigator.clipboard.writeText(item.messageContent);
+                                        toast.success('Message copied!');
+                                      }}
+                                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 p-1 cursor-pointer"
+                                      aria-label="Copy message content"
+                                    >
+                                      <Copy className="w-3 h-3 shrink-0" />
+                                    </button>
+                                  </Tooltip>
                                 )}
                               </div>
                             </td>
-                            <td className="py-2.5 px-2.5 text-right text-[11px] font-mono text-slate-500 whitespace-nowrap overflow-hidden min-w-0 align-middle" title={timestampFull}>
-                              <span className="block truncate">{timestampCompact}</span>
+                            <td className="py-2.5 px-2.5 text-right text-[11px] font-mono text-slate-500 whitespace-nowrap overflow-hidden min-w-0 align-middle">
+                              <Tooltip content={timestampFull} side="top">
+                                <span className="block truncate">{timestampCompact}</span>
+                              </Tooltip>
                             </td>
                           </tr>
                         );

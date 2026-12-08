@@ -38,6 +38,7 @@ import {
 import ServiceSlipDocument from './ServiceSlipDocument';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface ServiceSlipModalProps {
   open: boolean;
@@ -300,60 +301,67 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
           {/* Quick Zoom & Fit Controls: − Fit + Expand */}
           <div className="flex items-center gap-1 shrink-0">
             <div className="mts-surface-card flex items-center bg-white dark:bg-slate-800/90 rounded-xl p-0.5 border border-slate-200 dark:border-slate-700">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  setZoomScale(s => Math.max(0.32, +(s - 0.1).toFixed(2)));
-                  setIsAutoFit(false);
-                }}
-                className="h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-                title="Zoom Out (−)"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </Button>
-              <button
-                type="button"
-                onClick={handleFitToScreen}
-                className="text-[11px] font-mono font-bold px-2 text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 select-none cursor-pointer transition-colors"
-                title="Reset to Fit View"
-              >
-                {Math.round(zoomScale * 100)}%{isAutoFit ? ' (Fit)' : ''}
-              </button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  setZoomScale(s => Math.min(1.8, +(s + 0.1).toFixed(2)));
-                  setIsAutoFit(false);
-                }}
-                className="h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-                title="Zoom In (+)"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  if (zoomScale === 1 && !isAutoFit) {
-                    handleFitToScreen();
-                  } else {
-                    setZoomScale(1);
+              <Tooltip content="Zoom Out (−)" side="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => {
+                    setZoomScale(s => Math.max(0.32, +(s - 0.1).toFixed(2)));
                     setIsAutoFit(false);
-                  }
-                }}
-                className={cn(
-                  "h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer",
-                  zoomScale === 1 && !isAutoFit ? "bg-slate-200 dark:bg-slate-700 text-emerald-700 dark:text-emerald-400 font-bold" : ""
-                )}
-                title={zoomScale === 1 && !isAutoFit ? "Reset to Fit" : "Expand to 100% Actual Size"}
-              >
-                <Maximize2 className="w-3.5 h-3.5" />
-              </Button>
+                  }}
+                  className="h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                  aria-label="Zoom Out"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </Button>
+              </Tooltip>
+              <Tooltip content="Reset to Fit View" side="bottom">
+                <button
+                  type="button"
+                  onClick={handleFitToScreen}
+                  className="text-[11px] font-mono font-bold px-2 text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 select-none cursor-pointer transition-colors"
+                >
+                  {Math.round(zoomScale * 100)}%{isAutoFit ? ' (Fit)' : ''}
+                </button>
+              </Tooltip>
+              <Tooltip content="Zoom In (+)" side="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => {
+                    setZoomScale(s => Math.min(1.8, +(s + 0.1).toFixed(2)));
+                    setIsAutoFit(false);
+                  }}
+                  className="h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                  aria-label="Zoom In"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </Button>
+              </Tooltip>
+              <Tooltip content={zoomScale === 1 && !isAutoFit ? 'Reset to Fit' : 'Expand to 100% Actual Size'} side="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => {
+                    if (zoomScale === 1 && !isAutoFit) {
+                      handleFitToScreen();
+                    } else {
+                      setZoomScale(1);
+                      setIsAutoFit(false);
+                    }
+                  }}
+                  className={cn(
+                    "h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer",
+                    zoomScale === 1 && !isAutoFit ? "bg-slate-200 dark:bg-slate-700 text-emerald-700 dark:text-emerald-400 font-bold" : ""
+                  )}
+                  aria-label={zoomScale === 1 && !isAutoFit ? 'Reset to Fit' : 'Expand to 100% Actual Size'}
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </Button>
+              </Tooltip>
             </div>
           </div>
         </DialogHeader>
@@ -473,34 +481,36 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
 
           <div className="flex items-center gap-2 justify-end flex-wrap sm:flex-nowrap">
             {cloudDocUrl && (
-              <a
-                href={cloudDocUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-500/20 transition-colors"
-                title={cloudDocUrl}
-              >
-                <Cloud className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">{storageProvider === 'CLOUDINARY' ? 'Cloudinary' : 'Cloud'} Stored</span>
-                <ExternalLink className="w-3 h-3 ml-0.5 opacity-70" />
-              </a>
+              <Tooltip content={cloudDocUrl} side="top" maxWidth="320px">
+                <a
+                  href={cloudDocUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-500/20 transition-colors"
+                >
+                  <Cloud className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">{storageProvider === 'CLOUDINARY' ? 'Cloudinary' : 'Cloud'} Stored</span>
+                  <ExternalLink className="w-3 h-3 ml-0.5 opacity-70" />
+                </a>
+              </Tooltip>
             )}
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleArchiveToCloud}
-              disabled={archiving}
-              className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold h-10 px-3.5 text-xs cursor-pointer flex-1 sm:flex-initial"
-              title="Upload and archive this Service Slip PDF permanently to Cloudinary"
-            >
-              {archiving ? (
-                <Loader2 className="w-4 h-4 mr-1.5 animate-spin text-cyan-600 dark:text-cyan-400" />
-              ) : (
-                <Cloud className="w-4 h-4 mr-1.5 text-cyan-600 dark:text-cyan-400" />
-              )}
-              <span>{cloudDocUrl ? 'Re-Sync Cloud' : 'Save to Cloud'}</span>
-            </Button>
+            <Tooltip content="Upload and archive this Service Slip PDF permanently to Cloudinary" side="top" maxWidth="300px">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleArchiveToCloud}
+                disabled={archiving}
+                className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold h-10 px-3.5 text-xs cursor-pointer flex-1 sm:flex-initial"
+              >
+                {archiving ? (
+                  <Loader2 className="w-4 h-4 mr-1.5 animate-spin text-cyan-600 dark:text-cyan-400" />
+                ) : (
+                  <Cloud className="w-4 h-4 mr-1.5 text-cyan-600 dark:text-cyan-400" />
+                )}
+                <span>{cloudDocUrl ? 'Re-Sync Cloud' : 'Save to Cloud'}</span>
+              </Button>
+            </Tooltip>
 
             {bills.length > 1 && (
               <Button

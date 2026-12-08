@@ -50,6 +50,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { TooltipShortcut, getModifierKeyLabel } from '@/components/ui/tooltip';
 import { FestivalDecorations } from '@/components/theme/FestivalDecorations';
 import { 
   DropdownMenu, 
@@ -95,6 +96,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   } = useAppTheme();
 
   const { isSidebarOpen, setIsSidebarOpen, isCollapsed, toggleSidebarCollapse } = useDashboardSidebar();
+  const modKey = useMemo(() => getModifierKeyLabel(), []);
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
@@ -494,7 +496,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <NavLink
                 to={isTechnicianRole ? '/technician/overview' : '/dashboard'}
                 className="flex items-center gap-2.5 min-w-0 group rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-                title="MTS Lab Dashboard"
+                aria-label="MTS Lab Dashboard"
                 onClick={() => setIsSidebarOpen(false)}
               >
               <BrandLogo
@@ -515,16 +517,26 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
               <div className="flex items-center gap-1 shrink-0">
                 {/* Desktop Collapse Toggle */}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="hidden md:flex h-8 w-8 rounded-lg bg-transparent hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-                  onClick={toggleSidebarCollapse}
-                  aria-label="Collapse sidebar navigation"
-                  title="Collapse sidebar (Ctrl+[)"
+                <Tooltip
+                  content={
+                    <span className="inline-flex items-center">
+                      <span>Collapse sidebar</span>
+                      <TooltipShortcut keys={`${modKey}+[`} />
+                    </span>
+                  }
+                  side="right"
+                  sideOffset={10}
                 >
-                  <PanelLeftClose className="h-4 w-4 shrink-0" />
-                </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="hidden md:flex h-8 w-8 rounded-lg bg-transparent hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                    onClick={toggleSidebarCollapse}
+                    aria-label="Collapse sidebar navigation"
+                  >
+                    <PanelLeftClose className="h-4 w-4 shrink-0" />
+                  </Button>
+                </Tooltip>
 
                 {/* Mobile Close Button */}
                 <Button
@@ -562,7 +574,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <TooltipContent
                     side="right"
                     sideOffset={14}
-                    className="font-semibold text-xs py-1.5 px-3 z-50 mts-popover-shadow border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)]"
+                    className="font-semibold"
                   >
                     MTS Lab Repair Systems
                   </TooltipContent>
@@ -591,9 +603,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 <TooltipContent
                   side="right"
                   sideOffset={14}
-                  className="font-semibold text-xs py-1.5 px-3 z-50 mts-popover-shadow border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)]"
+                  className="font-semibold"
                 >
-                  Expand sidebar (Ctrl+[)
+                  <span>Expand sidebar</span>
+                  <TooltipShortcut keys={`${modKey}+[`} />
                 </TooltipContent>
               </Tooltip>
             </div>
@@ -673,7 +686,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                             <TooltipContent
                               side="right"
                               sideOffset={14}
-                              className="font-semibold text-xs py-1.5 px-3 z-50 mts-popover-shadow border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)]"
+                              className="font-semibold"
                             >
                               <div className="flex items-center gap-2">
                                 <span>{tooltipLabel}</span>
@@ -799,10 +812,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <TooltipContent
                     side="right"
                     sideOffset={14}
-                    className="font-medium text-xs py-1.5 px-3 z-50 mts-popover-shadow border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)]"
+                    className="flex-col items-start gap-0.5 py-1.5"
                   >
-                    <div className="font-semibold text-[var(--text-primary)]">{user?.name || 'Staff'}</div>
-                    <div className="text-[10px] text-[var(--text-muted)]">{roleInfo.label} • Settings</div>
+                    <div className="font-semibold text-white dark:text-slate-50">{user?.name || 'Staff'}</div>
+                    <div className="text-[10px] text-slate-300 dark:text-slate-400">{roleInfo.label} • Settings</div>
                   </TooltipContent>
                 </Tooltip>
 
@@ -824,7 +837,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <TooltipContent
                     side="right"
                     sideOffset={14}
-                    className="font-semibold text-xs py-1 px-2.5 z-50 mts-popover-shadow border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)]"
+                    className="font-semibold"
                   >
                     Log Out
                   </TooltipContent>
@@ -935,91 +948,141 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           {/* Right: Quick Search + Help + Festival Indicator + Theme Selector + Notifications + User Account */}
           <div className="flex items-center justify-end gap-1 sm:gap-2 min-w-0 shrink-0">
             {/* Quick Command Palette Trigger (Cmd+K) */}
-            <button
-              onClick={() => setIsCommandPaletteOpen(true)}
-              className="hidden sm:flex items-center gap-2 h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all cursor-pointer shadow-2xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-              title="Search or press Cmd+K / Ctrl+K"
-              aria-label="Open Command Palette"
+            <Tooltip
+              content={
+                <span className="inline-flex items-center">
+                  <span>Quick Search</span>
+                  <span className="xl:hidden">
+                    <TooltipShortcut keys={`${modKey}+K`} />
+                  </span>
+                </span>
+              }
+              side="bottom"
+              sideOffset={8}
             >
-              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-              <span className="hidden lg:inline">Quick Search...</span>
-              <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-md text-[var(--text-secondary)]">
-                ⌘K
-              </kbd>
-            </button>
+              <button
+                onClick={() => setIsCommandPaletteOpen(true)}
+                className="hidden sm:flex items-center gap-2 h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all cursor-pointer shadow-2xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                aria-label="Open Command Palette"
+              >
+                <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                <span className="hidden lg:inline">Quick Search...</span>
+                <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-md text-[var(--text-secondary)]">
+                  ⌘K
+                </kbd>
+              </button>
+            </Tooltip>
 
             {/* Mobile Command Palette Icon */}
-            <button
-              onClick={() => setIsCommandPaletteOpen(true)}
-              className="sm:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-default)] cursor-pointer shadow-2xs shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-              title="Open Command Palette (Cmd+K)"
-              aria-label="Search"
+            <Tooltip
+              content={
+                <span className="inline-flex items-center">
+                  <span>Quick Search</span>
+                  <TooltipShortcut keys={`${modKey}+K`} />
+                </span>
+              }
+              side="bottom"
+              sideOffset={8}
             >
-              <Search className="w-4 h-4 shrink-0" />
-            </button>
+              <button
+                onClick={() => setIsCommandPaletteOpen(true)}
+                className="sm:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-default)] cursor-pointer shadow-2xs shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                aria-label="Search"
+              >
+                <Search className="w-4 h-4 shrink-0" />
+              </button>
+            </Tooltip>
 
             {/* Help & Keyboard Shortcuts Trigger Button (moved inside Account Menu below sm to keep 375px-430px titles readable) */}
-            <button
-              onClick={() => setIsShortcutsOpen(true)}
-              className="hidden sm:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shadow-2xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-              title="Workspace Help & Shortcuts (Cmd + /)"
-              aria-label="Workspace Help and Shortcuts"
+            <Tooltip
+              content={
+                <span className="inline-flex items-center">
+                  <span>Help &amp; Shortcuts</span>
+                  <TooltipShortcut keys={`${modKey}+/`} />
+                </span>
+              }
+              side="bottom"
+              sideOffset={8}
             >
-              <HelpCircle className="w-4 h-4 shrink-0" />
-            </button>
+              <button
+                onClick={() => setIsShortcutsOpen(true)}
+                className="hidden sm:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shadow-2xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                aria-label="Workspace Help and Shortcuts"
+              >
+                <HelpCircle className="w-4 h-4 shrink-0" />
+              </button>
+            </Tooltip>
             
             {/* Global Festival Mode Indicator (Active) */}
             {isFestivalEnforced && (
-              <div 
-                className={cn(
-                  "hidden xl:flex items-center gap-1.5 h-9 lg:h-10 px-3 rounded-xl text-xs font-black shadow-2xs border transition-all select-none shrink-0",
-                  globalTheme.activeFestival === 'holi' && "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
-                  globalTheme.activeFestival === 'dashain' && "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800",
-                  globalTheme.activeFestival === 'tihar' && "bg-yellow-50 dark:bg-yellow-950/50 text-yellow-800 dark:text-yellow-300 border-yellow-200 dark:border-yellow-800",
-                  globalTheme.activeFestival === 'nepali-new-year' && "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                )}
-                title={`Super Admin globally enabled ${globalTheme.activeFestival.toUpperCase()} theme for all staff`}
+              <Tooltip
+                content={`Super Admin globally enabled ${globalTheme.activeFestival.toUpperCase()} theme for all staff`}
+                side="bottom"
+                sideOffset={8}
+                maxWidth={260}
               >
-                <span>
-                  {globalTheme.activeFestival === 'holi' ? '🎨' : 
-                   globalTheme.activeFestival === 'dashain' ? '🌾' : 
-                   globalTheme.activeFestival === 'tihar' ? '🪔' : '🌸'}
-                </span>
-                <span className="uppercase tracking-wider font-extrabold text-[11px]">
-                  {globalTheme.activeFestival === 'nepali-new-year' ? 'New Year' : globalTheme.activeFestival} Festival
-                </span>
-              </div>
+                <div 
+                  className={cn(
+                    "hidden xl:flex items-center gap-1.5 h-9 lg:h-10 px-3 rounded-xl text-xs font-black shadow-2xs border transition-all select-none shrink-0",
+                    globalTheme.activeFestival === 'holi' && "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
+                    globalTheme.activeFestival === 'dashain' && "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+                    globalTheme.activeFestival === 'tihar' && "bg-yellow-50 dark:bg-yellow-950/50 text-yellow-800 dark:text-yellow-300 border-yellow-200 dark:border-yellow-800",
+                    globalTheme.activeFestival === 'nepali-new-year' && "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                  )}
+                >
+                  <span>
+                    {globalTheme.activeFestival === 'holi' ? '🎨' : 
+                     globalTheme.activeFestival === 'dashain' ? '🌾' : 
+                     globalTheme.activeFestival === 'tihar' ? '🪔' : '🌸'}
+                  </span>
+                  <span className="uppercase tracking-wider font-extrabold text-[11px]">
+                    {globalTheme.activeFestival === 'nepali-new-year' ? 'New Year' : globalTheme.activeFestival} Festival
+                  </span>
+                </div>
+              </Tooltip>
             )}
 
             {/* Local Preview Active Indicator (Super Admin) */}
             {previewFestival && (
               <div className="hidden lg:flex items-center gap-1.5 h-9 lg:h-10 px-2.5 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-bold text-indigo-700 dark:text-indigo-300 shadow-xs shrink-0">
                 <span>👁️ Preview: {previewFestival.toUpperCase()}</span>
-                <button 
-                  onClick={() => setPreviewFestival(null)} 
-                  className="ml-1 text-[10px] uppercase font-black underline hover:text-indigo-900 cursor-pointer"
-                  title="Close preview and return to normal view"
-                >
-                  Exit
-                </button>
+                <Tooltip content="Close preview and return to normal view" side="bottom" sideOffset={8}>
+                  <button 
+                    onClick={() => setPreviewFestival(null)} 
+                    className="ml-1 text-[10px] uppercase font-black underline hover:text-indigo-900 cursor-pointer"
+                  >
+                    Exit
+                  </button>
+                </Tooltip>
               </div>
             )}
 
             {/* Authoritative Global Theme Selector Dropdown */}
             <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label="Select Color Theme"
-                className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-                title={isFestivalEnforced ? "Festival Theme active (Super Admin Enforced)" : "Choose Theme"}
+              <Tooltip
+                content={
+                  isFestivalEnforced
+                    ? "Festival theme active (Admin enforced)"
+                    : (effectiveTheme === 'dark' || effectiveTheme === 'night')
+                    ? "Theme: Dark (Click to switch)"
+                    : "Theme: Light (Click to switch)"
+                }
+                side="bottom"
+                sideOffset={8}
               >
-                {isFestivalEnforced ? (
-                  <Palette className="h-4 w-4 text-amber-500" />
-                ) : (effectiveTheme === 'dark' || effectiveTheme === 'night') ? (
-                  <Moon className="h-4 w-4 text-[var(--accent-light)]" />
-                ) : (
-                  <Sun className="h-4 w-4 text-amber-500" />
-                )}
-              </DropdownMenuTrigger>
+                <DropdownMenuTrigger
+                  aria-label="Select Color Theme"
+                  className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                >
+                  {isFestivalEnforced ? (
+                    <Palette className="h-4 w-4 text-amber-500" />
+                  ) : (effectiveTheme === 'dark' || effectiveTheme === 'night') ? (
+                    <Moon className="h-4 w-4 text-[var(--accent-light)]" />
+                  ) : (
+                    <Sun className="h-4 w-4 text-amber-500" />
+                  )}
+                </DropdownMenuTrigger>
+              </Tooltip>
 
               <DropdownMenuContent
                 className="w-56 max-w-[calc(100vw-24px)] rounded-2xl p-2 mts-popover-shadow border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)]"
@@ -1129,13 +1192,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
             {/* Notification Bell Dropdown */}
             <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label={`View notifications (${unreadCount} unread)`}
-                className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              <Tooltip
+                content={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+                side="bottom"
+                sideOffset={8}
               >
-                <Bell className="h-4 w-4 text-[var(--text-secondary)] shrink-0" />
-                <NavCountBadge count={unreadCount} variant="bell" maxDisplay={99} />
-              </DropdownMenuTrigger>
+                <DropdownMenuTrigger
+                  aria-label={`View notifications (${unreadCount} unread)`}
+                  className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                >
+                  <Bell className="h-4 w-4 text-[var(--text-secondary)] shrink-0" />
+                  <NavCountBadge count={unreadCount} variant="bell" maxDisplay={99} />
+                </DropdownMenuTrigger>
+              </Tooltip>
               
               <DropdownMenuContent 
                 className="w-[calc(100vw-24px)] max-w-sm sm:w-96 rounded-2xl p-0 mts-popover-shadow border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)] overflow-hidden" 
@@ -1280,9 +1349,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           {roleInfo.label}
                         </Badge>
                       </div>
-                      <p className="text-xs font-medium text-[var(--text-muted)] truncate" title={user?.email || ''}>
-                        {user?.email || 'No email provided'}
-                      </p>
+                      <Tooltip content={user?.email} side="left" sideOffset={8} maxWidth={260}>
+                        <p className="text-xs font-medium text-[var(--text-muted)] truncate">
+                          {user?.email || 'No email provided'}
+                        </p>
+                      </Tooltip>
                     </div>
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>

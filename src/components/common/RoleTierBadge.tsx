@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { normalizeRole, formatRoleLabel } from '@/lib/roles';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface RoleTierInfo {
   tierNumber: number;
@@ -165,17 +166,18 @@ export function RoleTierBadge({
 
   return (
     <div className={cn('inline-flex items-center gap-1.5', className)}>
-      <Badge
-        variant="outline"
-        className={cn(
-          'text-[11px] font-bold px-2 py-0.5 rounded-lg border flex items-center gap-1.5 shrink-0 select-none',
-          info.badgeClass
-        )}
-        title={info.description}
-      >
-        <Icon className="w-3 h-3 shrink-0" />
-        <span>{info.roleLabel}</span>
-      </Badge>
+      <Tooltip content={info.description} side="top" maxWidth="280px">
+        <Badge
+          variant="outline"
+          className={cn(
+            'text-[11px] font-bold px-2 py-0.5 rounded-lg border flex items-center gap-1.5 shrink-0 select-none',
+            info.badgeClass
+          )}
+        >
+          <Icon className="w-3 h-3 shrink-0" />
+          <span>{info.roleLabel}</span>
+        </Badge>
+      </Tooltip>
       {showTierNumber && (
         <span className="text-[10px] font-semibold text-[var(--text-muted)] whitespace-nowrap">
           T{info.tierNumber}

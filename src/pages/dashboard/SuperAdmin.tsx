@@ -63,6 +63,7 @@ import ThemeController from './ThemeController';
 import SlideshowManagement from './SlideshowManagement';
 import { Layers } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
+import { Tooltip } from '@/components/ui/tooltip';
 import { useDashboardCache } from '@/store/dashboardCache';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
@@ -614,40 +615,43 @@ export default function SuperAdmin() {
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full lg:w-auto justify-start lg:justify-end">
                 {isSuperAdmin && selectedLogIds.length > 0 && (
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => setIsBulkDeleteOpen(true)}
-                    className="h-10 px-3.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-2 cursor-pointer shadow-lg shadow-rose-600/20"
-                    title="Bulk delete selected log records"
-                  >
-                    <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                    <span>Delete Selected ({selectedLogIds.length})</span>
-                  </Button>
+                  <Tooltip content="Bulk delete selected log records" side="bottom">
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => setIsBulkDeleteOpen(true)}
+                      className="h-10 px-3.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-2 cursor-pointer shadow-lg shadow-rose-600/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>Delete Selected ({selectedLogIds.length})</span>
+                    </Button>
+                  </Tooltip>
                 )}
                 {isSuperAdmin && (
+                  <Tooltip content="Safely clear logs by category" side="bottom">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setIsClearLogsOpen(true)}
+                      className="h-10 px-3.5 bg-slate-800 text-rose-300 border-rose-900/50 hover:bg-rose-950/40 hover:text-rose-200 rounded-xl text-xs font-bold gap-2 cursor-pointer transition-colors"
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                      <span>Clear Logs</span>
+                    </Button>
+                  </Tooltip>
+                )}
+                <Tooltip content="Synchronize audit logs from database" side="bottom">
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => setIsClearLogsOpen(true)}
-                    className="h-10 px-3.5 bg-slate-800 text-rose-300 border-rose-900/50 hover:bg-rose-950/40 hover:text-rose-200 rounded-xl text-xs font-bold gap-2 cursor-pointer transition-colors"
-                    title="Safely clear logs by category"
+                    onClick={() => fetchAuditLogs()}
+                    disabled={auditLoading}
+                    className="h-10 px-3.5 bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 hover:text-white rounded-xl text-xs font-bold gap-2 cursor-pointer transition-colors"
                   >
-                    <AlertTriangle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-                    <span>Clear Logs</span>
+                    <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${auditLoading ? 'animate-spin text-indigo-400' : 'text-slate-400'}`} />
+                    <span>Sync</span>
                   </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => fetchAuditLogs()}
-                  disabled={auditLoading}
-                  className="h-10 px-3.5 bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 hover:text-white rounded-xl text-xs font-bold gap-2 cursor-pointer transition-colors"
-                  title="Synchronize audit logs from database"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${auditLoading ? 'animate-spin text-indigo-400' : 'text-slate-400'}`} />
-                  <span>Sync</span>
-                </Button>
+                </Tooltip>
                 <div className="px-3.5 py-2 bg-slate-800/80 rounded-2xl border border-slate-700/60 text-right ml-auto sm:ml-0">
                   <div className="text-[10px] uppercase font-bold text-slate-400">Total Entries</div>
                   <div className="text-lg sm:text-xl font-black text-emerald-400 tabular-nums">{auditTotal.toLocaleString()}</div>
@@ -668,15 +672,16 @@ export default function SuperAdmin() {
                       className="w-full min-w-0 pl-10 pr-8 h-11 bg-white dark:bg-slate-900 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold dark:text-white"
                     />
                     {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={handleClearSearch}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs font-bold p-1 cursor-pointer"
-                        title="Clear search"
-                        aria-label="Clear search"
-                      >
-                        ✕
-                      </button>
+                      <Tooltip content="Clear search" side="top">
+                        <button
+                          type="button"
+                          onClick={handleClearSearch}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs font-bold p-1 cursor-pointer"
+                          aria-label="Clear search"
+                        >
+                          ✕
+                        </button>
+                      </Tooltip>
                     )}
                   </div>
                   <Button type="submit" size="sm" className="h-11 px-5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer shrink-0">
@@ -893,19 +898,20 @@ export default function SuperAdmin() {
                                 <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
                                   <div className="flex items-start gap-2 min-w-0 flex-1">
                                     {isSuperAdmin && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleToggleSelectLog(log.id)}
-                                        className="h-8 w-8 -ml-1 -mt-0.5 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg cursor-pointer transition-colors shrink-0"
-                                        title="Select log for deletion"
-                                        aria-label={`Select audit log ${log.action}`}
-                                      >
-                                        {isSelected ? (
-                                          <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                                        ) : (
-                                          <Square className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0" />
-                                        )}
-                                      </button>
+                                      <Tooltip content="Select log for deletion" side="top">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleToggleSelectLog(log.id)}
+                                          className="h-8 w-8 -ml-1 -mt-0.5 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg cursor-pointer transition-colors shrink-0"
+                                          aria-label={`Select audit log ${log.action}`}
+                                        >
+                                          {isSelected ? (
+                                            <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                                          ) : (
+                                            <Square className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0" />
+                                          )}
+                                        </button>
+                                      </Tooltip>
                                     )}
                                     <div className="min-w-0 space-y-0.5">
                                       <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
@@ -1012,30 +1018,32 @@ export default function SuperAdmin() {
                                       Actions
                                     </span>
                                     <div className="flex items-center gap-1.5">
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-9 w-9 p-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                                        onClick={() => setSelectedLog(log)}
-                                        title="Inspect log details"
-                                        aria-label="Inspect log details"
-                                      >
-                                        <Eye className="h-4 w-4 text-slate-600 dark:text-slate-300 shrink-0" />
-                                      </Button>
-                                      {isSuperAdmin && (
+                                      <Tooltip content="Inspect log details" side="top">
                                         <Button
                                           size="sm"
                                           variant="outline"
-                                          className="h-9 w-9 p-0 rounded-xl border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 cursor-pointer"
-                                          onClick={() => {
-                                            setTargetDeleteLog(log);
-                                            setIsSingleDeleteOpen(true);
-                                          }}
-                                          title="Permanently Delete Log Record (Super Admin)"
-                                          aria-label="Delete audit log record"
+                                          className="h-9 w-9 p-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                          onClick={() => setSelectedLog(log)}
+                                          aria-label="Inspect log details"
                                         >
-                                          <Trash2 className="h-4 w-4 shrink-0" />
+                                          <Eye className="h-4 w-4 text-slate-600 dark:text-slate-300 shrink-0" />
                                         </Button>
+                                      </Tooltip>
+                                      {isSuperAdmin && (
+                                        <Tooltip content="Permanently Delete Log Record (Super Admin)" side="top" maxWidth={260}>
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-9 w-9 p-0 rounded-xl border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                            onClick={() => {
+                                              setTargetDeleteLog(log);
+                                              setIsSingleDeleteOpen(true);
+                                            }}
+                                            aria-label="Delete audit log record"
+                                          >
+                                            <Trash2 className="h-4 w-4 shrink-0" />
+                                          </Button>
+                                        </Tooltip>
                                       )}
                                     </div>
                                   </div>
@@ -1077,19 +1085,20 @@ export default function SuperAdmin() {
                             <tr className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-[10px]">
                               {isSuperAdmin && (
                                 <th className="py-3.5 px-2 text-center">
-                                  <button
-                                    type="button"
-                                    onClick={handleToggleSelectAll}
-                                    className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer transition-colors"
-                                    title={selectedLogIds.length === auditLogs.length && auditLogs.length > 0 ? 'Deselect all' : 'Select all logs on page'}
-                                    aria-label={selectedLogIds.length === auditLogs.length && auditLogs.length > 0 ? 'Deselect all logs on page' : 'Select all logs on page'}
-                                  >
-                                    {auditLogs.length > 0 && selectedLogIds.length === auditLogs.length ? (
-                                      <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                                    ) : (
-                                      <Square className="h-4 w-4 text-slate-400 shrink-0" />
-                                    )}
-                                  </button>
+                                  <Tooltip content={selectedLogIds.length === auditLogs.length && auditLogs.length > 0 ? 'Deselect all' : 'Select all logs on page'} side="top">
+                                    <button
+                                      type="button"
+                                      onClick={handleToggleSelectAll}
+                                      className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer transition-colors"
+                                      aria-label={selectedLogIds.length === auditLogs.length && auditLogs.length > 0 ? 'Deselect all logs on page' : 'Select all logs on page'}
+                                    >
+                                      {auditLogs.length > 0 && selectedLogIds.length === auditLogs.length ? (
+                                        <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                                      ) : (
+                                        <Square className="h-4 w-4 text-slate-400 shrink-0" />
+                                      )}
+                                    </button>
+                                  </Tooltip>
                                 </th>
                               )}
                               <th className={`py-3.5 ${desktopEdgePad} leading-tight`}>Timestamp</th>
@@ -1119,28 +1128,33 @@ export default function SuperAdmin() {
                                 >
                                   {isSuperAdmin && (
                                     <td className="py-3.5 px-2 text-center align-top">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleToggleSelectLog(log.id)}
-                                        className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer transition-colors"
-                                        title="Select log for deletion"
-                                        aria-label={`Select audit log ${log.action}`}
-                                      >
-                                        {selectedLogIds.includes(log.id) ? (
-                                          <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                                        ) : (
-                                          <Square className="h-4 w-4 text-slate-300 dark:text-slate-600 shrink-0" />
-                                        )}
-                                      </button>
+                                      <Tooltip content="Select log for deletion" side="top">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleToggleSelectLog(log.id)}
+                                          className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer transition-colors"
+                                          aria-label={`Select audit log ${log.action}`}
+                                        >
+                                          {selectedLogIds.includes(log.id) ? (
+                                            <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                                          ) : (
+                                            <Square className="h-4 w-4 text-slate-300 dark:text-slate-600 shrink-0" />
+                                          )}
+                                        </button>
+                                      </Tooltip>
                                     </td>
                                   )}
 
                                   {/* 1. TIMESTAMP */}
-                                  <td className={`py-3.5 ${desktopEdgePad} align-top text-slate-600 dark:text-slate-300 font-mono text-[11px] tabular-nums leading-snug`} title={fullStr}>
-                                    <div className="font-semibold text-slate-800 dark:text-slate-200">{dateStr}</div>
-                                    {timeStr && (
-                                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{timeStr}</div>
-                                    )}
+                                  <td className={`py-3.5 ${desktopEdgePad} align-top text-slate-600 dark:text-slate-300 font-mono text-[11px] tabular-nums leading-snug`}>
+                                    <Tooltip content={fullStr} side="top">
+                                      <div>
+                                        <div className="font-semibold text-slate-800 dark:text-slate-200">{dateStr}</div>
+                                        {timeStr && (
+                                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{timeStr}</div>
+                                        )}
+                                      </div>
+                                    </Tooltip>
                                   </td>
 
                                   {/* 2. ACTION */}
@@ -1159,18 +1173,16 @@ export default function SuperAdmin() {
 
                                   {/* 3. ACTOR / ROLE */}
                                   <td className={`py-3.5 ${desktopCellPad} align-top min-w-0`}>
-                                    <div
-                                      className="font-bold text-slate-900 dark:text-slate-100 leading-snug break-words [overflow-wrap:anywhere]"
-                                      title={actorName}
-                                    >
-                                      {actorName}
-                                    </div>
-                                    <div
-                                      className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug break-all [overflow-wrap:anywhere] mt-0.5"
-                                      title={actorEmail}
-                                    >
-                                      {actorEmail}
-                                    </div>
+                                    <Tooltip content={actorName} side="top" maxWidth={260}>
+                                      <div className="font-bold text-slate-900 dark:text-slate-100 leading-snug break-words [overflow-wrap:anywhere]">
+                                        {actorName}
+                                      </div>
+                                    </Tooltip>
+                                    <Tooltip content={actorEmail} side="bottom" maxWidth={280}>
+                                      <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug break-all [overflow-wrap:anywhere] mt-0.5">
+                                        {actorEmail}
+                                      </div>
+                                    </Tooltip>
                                     {actorRole && (
                                       <div className="mt-1.5">
                                         <Badge className="h-auto min-h-5 max-w-full whitespace-normal break-words text-left text-[9px] font-black leading-tight bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 px-1.5 py-0.5 rounded-md">
@@ -1188,37 +1200,34 @@ export default function SuperAdmin() {
                                       </Badge>
                                     </div>
                                     {log.resourceId && (
-                                      <div
-                                        className="font-mono text-[10px] leading-snug text-slate-500 dark:text-slate-400 break-all [overflow-wrap:anywhere] mt-1"
-                                        title={`ID: ${log.resourceId}`}
-                                      >
-                                        ID: {log.resourceId}
-                                      </div>
+                                      <Tooltip content={`ID: ${log.resourceId}`} side="top" maxWidth={280}>
+                                        <div className="font-mono text-[10px] leading-snug text-slate-500 dark:text-slate-400 break-all [overflow-wrap:anywhere] mt-1">
+                                          ID: {log.resourceId}
+                                        </div>
+                                      </Tooltip>
                                     )}
                                   </td>
 
                                   {/* 5. DETAILS */}
                                   <td className={`py-3.5 ${desktopCellPad} align-top min-w-0 font-medium text-slate-700 dark:text-slate-300`}>
                                     {parsedDetails.pairs ? (
-                                      <div
-                                        className="line-clamp-3 text-[11px] leading-relaxed break-words [overflow-wrap:anywhere]"
-                                        title={parsedDetails.text}
-                                      >
-                                        {parsedDetails.pairs.map((pair, idx) => (
-                                          <span key={pair.key} className="mr-2 inline-block break-words [overflow-wrap:anywhere]">
-                                            <span className="font-bold text-slate-800 dark:text-slate-200">{pair.key}:</span>{' '}
-                                            <span>{pair.value}</span>
-                                            {idx < parsedDetails.pairs!.length - 1 ? ' •' : ''}
-                                          </span>
-                                        ))}
-                                      </div>
+                                      <Tooltip content={parsedDetails.text} side="top" maxWidth={340}>
+                                        <div className="line-clamp-3 text-[11px] leading-relaxed break-words [overflow-wrap:anywhere]">
+                                          {parsedDetails.pairs.map((pair, idx) => (
+                                            <span key={pair.key} className="mr-2 inline-block break-words [overflow-wrap:anywhere]">
+                                              <span className="font-bold text-slate-800 dark:text-slate-200">{pair.key}:</span>{' '}
+                                              <span>{pair.value}</span>
+                                              {idx < parsedDetails.pairs!.length - 1 ? ' •' : ''}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      </Tooltip>
                                     ) : (
-                                      <p
-                                        className="line-clamp-3 text-xs leading-relaxed break-words [overflow-wrap:anywhere]"
-                                        title={parsedDetails.text}
-                                      >
-                                        {parsedDetails.text}
-                                      </p>
+                                      <Tooltip content={parsedDetails.text} side="top" maxWidth={340}>
+                                        <p className="line-clamp-3 text-xs leading-relaxed break-words [overflow-wrap:anywhere]">
+                                          {parsedDetails.text}
+                                        </p>
+                                      </Tooltip>
                                     )}
                                   </td>
 
@@ -1227,41 +1236,42 @@ export default function SuperAdmin() {
                                     <div className="font-mono font-semibold text-slate-700 dark:text-slate-200 break-words">
                                       {log.ipAddress || '127.0.0.1'}
                                     </div>
-                                    <div
-                                      className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 break-words [overflow-wrap:anywhere] mt-0.5"
-                                      title={deviceLabel}
-                                    >
-                                      {deviceLabel}
-                                    </div>
+                                    <Tooltip content={deviceLabel} side="top" maxWidth={280}>
+                                      <div className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 break-words [overflow-wrap:anywhere] mt-0.5">
+                                        {deviceLabel}
+                                      </div>
+                                    </Tooltip>
                                   </td>
 
                                   {/* 7. ACTIONS */}
                                   <td className={`py-3.5 ${desktopEdgePad} align-top text-center`}>
                                     <div className="flex items-center justify-center gap-1">
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="h-8 w-8 p-0 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-                                        onClick={() => setSelectedLog(log)}
-                                        title="Inspect log details"
-                                        aria-label="Inspect log details"
-                                      >
-                                        <Eye className="h-4 w-4 text-slate-600 dark:text-slate-300 shrink-0" />
-                                      </Button>
-                                      {isSuperAdmin && (
+                                      <Tooltip content="Inspect log details" side="top">
                                         <Button
                                           size="sm"
                                           variant="ghost"
-                                          className="h-8 w-8 p-0 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/50 text-rose-500 dark:text-rose-400 hover:text-rose-700 cursor-pointer shrink-0"
-                                          onClick={() => {
-                                            setTargetDeleteLog(log);
-                                            setIsSingleDeleteOpen(true);
-                                          }}
-                                          title="Permanently Delete Log Record (Super Admin)"
-                                          aria-label="Delete audit log record"
+                                          className="h-8 w-8 p-0 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                          onClick={() => setSelectedLog(log)}
+                                          aria-label="Inspect log details"
                                         >
-                                          <Trash2 className="h-4 w-4 shrink-0" />
+                                          <Eye className="h-4 w-4 text-slate-600 dark:text-slate-300 shrink-0" />
                                         </Button>
+                                      </Tooltip>
+                                      {isSuperAdmin && (
+                                        <Tooltip content="Permanently Delete Log Record (Super Admin)" side="top" maxWidth={260}>
+                                          <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            className="h-8 w-8 p-0 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/50 text-rose-500 dark:text-rose-400 hover:text-rose-700 cursor-pointer shrink-0"
+                                            onClick={() => {
+                                              setTargetDeleteLog(log);
+                                              setIsSingleDeleteOpen(true);
+                                            }}
+                                            aria-label="Delete audit log record"
+                                          >
+                                            <Trash2 className="h-4 w-4 shrink-0" />
+                                          </Button>
+                                        </Tooltip>
                                       )}
                                     </div>
                                   </td>

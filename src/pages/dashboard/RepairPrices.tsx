@@ -78,6 +78,7 @@ import RepairPricesExportModal from '@/components/repair-prices/RepairPricesExpo
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface RepairPriceRecord {
   id: string;
@@ -1393,24 +1394,28 @@ export default function RepairPrices() {
           )}
 
           <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200/60 dark:border-slate-700">
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-lg transition-all ${
-                viewMode === 'grid' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title="Folder Grid View"
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`p-1.5 rounded-lg transition-all ${
-                viewMode === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title="Compact Table View"
-            >
-              <ListIcon className="w-4 h-4" />
-            </button>
+            <Tooltip content="Folder Grid View" side="top">
+              <button
+                onClick={() => setViewMode('grid')}
+                aria-label="Folder Grid View"
+                className={`p-1.5 rounded-lg transition-all ${
+                  viewMode === 'grid' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+            </Tooltip>
+            <Tooltip content="Compact Table View" side="top">
+              <button
+                onClick={() => setViewMode('list')}
+                aria-label="Compact Table View"
+                className={`p-1.5 rounded-lg transition-all ${
+                  viewMode === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <ListIcon className="w-4 h-4" />
+              </button>
+            </Tooltip>
           </div>
         </div>
 
@@ -1683,26 +1688,28 @@ export default function RepairPrices() {
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Rename ${folder.name}`}
-                            onClick={() => openRenameFolderModal(folder)}
-                            className="h-8 px-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs"
-                            title="Rename Folder"
-                          >
-                            <FileEdit className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Delete ${folder.name}`}
-                            onClick={() => openDeleteFolderModal(folder)}
-                            className="h-8 px-2 rounded-lg text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs"
-                            title="Delete Folder"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                          <Tooltip content="Rename Folder" side="top">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Rename ${folder.name}`}
+                              onClick={() => openRenameFolderModal(folder)}
+                              className="h-8 px-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs"
+                            >
+                              <FileEdit className="w-3.5 h-3.5" />
+                            </Button>
+                          </Tooltip>
+                          <Tooltip content="Delete Folder" side="top">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Delete ${folder.name}`}
+                              onClick={() => openDeleteFolderModal(folder)}
+                              className="h-8 px-2 rounded-lg text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </Tooltip>
                           <Button
                             size="sm"
                             onClick={() => handleOpenFolder(folder.name)}
@@ -1766,24 +1773,26 @@ export default function RepairPrices() {
                         </span>
 
                         <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-                          <button
-                            type="button"
-                            aria-label={`Rename ${folder.name}`}
-                            onClick={() => openRenameFolderModal(folder)}
-                            className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-                            title="Rename Folder"
-                          >
-                            <FileEdit className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Delete ${folder.name}`}
-                            onClick={() => openDeleteFolderModal(folder)}
-                            className="p-1.5 text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                            title="Delete Folder"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <Tooltip content="Rename Folder" side="top">
+                            <button
+                              type="button"
+                              aria-label={`Rename ${folder.name}`}
+                              onClick={() => openRenameFolderModal(folder)}
+                              className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                            >
+                              <FileEdit className="w-3.5 h-3.5" />
+                            </button>
+                          </Tooltip>
+                          <Tooltip content="Delete Folder" side="top">
+                            <button
+                              type="button"
+                              aria-label={`Delete ${folder.name}`}
+                              onClick={() => openDeleteFolderModal(folder)}
+                              className="p-1.5 text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </Tooltip>
                         </div>
                       </div>
                     </div>
@@ -1957,16 +1966,17 @@ export default function RepairPrices() {
                                 <Edit3 className="w-3.5 h-3.5 mr-1" />
                                 Edit
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Delete ${item.serviceName || item.problem}`}
-                                onClick={() => setServiceToDelete(item)}
-                                className="h-8 w-8 rounded-xl text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                                title="Delete Service"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
+                              <Tooltip content="Delete Service" side="top">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Delete ${item.serviceName || item.problem}`}
+                                  onClick={() => setServiceToDelete(item)}
+                                  className="h-8 w-8 rounded-xl text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </Button>
+                              </Tooltip>
                             </div>
                           </div>
                         </div>
@@ -2129,15 +2139,17 @@ export default function RepairPrices() {
                                     <Edit3 className="w-3.5 h-3.5 mr-1" />
                                     Edit
                                   </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => setServiceToDelete(item)}
-                                    className="h-8 w-8 rounded-xl text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                                    title="Delete Service"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </Button>
+                                  <Tooltip content="Delete Service" side="top">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => setServiceToDelete(item)}
+                                      aria-label={`Delete ${item.serviceName || item.problem}`}
+                                      className="h-8 w-8 rounded-xl text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </Button>
+                                  </Tooltip>
                                 </div>
                               </td>
 

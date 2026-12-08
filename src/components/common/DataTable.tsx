@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { BulkActionBar, BulkActionItem } from '@/components/common/BulkActionBar';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface ColumnDef<T> {
   id: string;
@@ -189,12 +190,13 @@ export function DataTable<T>({
               <tr className="border-b border-[var(--border-default)] bg-[var(--surface-secondary)] text-[var(--text-muted)] font-bold uppercase tracking-wider text-[11px] select-none">
                 {enableSelection && (
                   <th className="p-3 sm:p-3.5 w-10 text-center">
-                    <button
-                      type="button"
-                      onClick={toggleSelectAll}
-                      className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                      title={isAllSelected ? 'Deselect all visible' : 'Select all visible'}
-                    >
+                    <Tooltip content={isAllSelected ? 'Deselect all visible' : 'Select all visible'} side="top">
+                      <button
+                        type="button"
+                        onClick={toggleSelectAll}
+                        className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        aria-label={isAllSelected ? 'Deselect all visible' : 'Select all visible'}
+                      >
                       {isAllSelected ? (
                         <CheckSquare className="w-4 h-4 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
                       ) : isSomeSelected ? (
@@ -204,7 +206,8 @@ export function DataTable<T>({
                       ) : (
                         <Square className="w-4 h-4" />
                       )}
-                    </button>
+                      </button>
+                    </Tooltip>
                   </th>
                 )}
 

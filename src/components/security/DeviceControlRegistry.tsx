@@ -50,6 +50,7 @@ import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pag
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { SecurityModuleTableSkeleton } from '@/components/common/SkeletonLoaders';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface DeviceItem {
   id: string;
@@ -419,12 +420,16 @@ export default function DeviceControlRegistry({
                               {getDeviceIcon(device.deviceType, device.os)}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate" title={device.deviceName || 'Workstation Terminal'}>
-                                {device.deviceName || 'Workstation Terminal'}
-                              </p>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate" title={device.deviceIdentifier || 'Unknown'}>
-                                ID: {device.deviceIdentifier ? `${device.deviceIdentifier.slice(0, 10)}...` : 'Unknown'}
-                              </p>
+                              <Tooltip content={device.deviceName || 'Workstation Terminal'} side="top" maxWidth={260}>
+                                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                  {device.deviceName || 'Workstation Terminal'}
+                                </p>
+                              </Tooltip>
+                              <Tooltip content={device.deviceIdentifier || 'Unknown'} side="bottom" maxWidth={300}>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                                  ID: {device.deviceIdentifier ? `${device.deviceIdentifier.slice(0, 10)}...` : 'Unknown'}
+                                </p>
+                              </Tooltip>
                             </div>
                           </div>
                         </TableCell>
@@ -439,8 +444,12 @@ export default function DeviceControlRegistry({
                                 </AvatarFallback>
                               </Avatar>
                               <div className="min-w-0 flex-1">
-                                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate" title={device.user.name}>{device.user.name}</p>
-                                <p className="text-[11px] text-slate-400 truncate" title={device.user.email}>{device.user.email}</p>
+                                <Tooltip content={device.user.name} side="top" maxWidth={260}>
+                                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{device.user.name}</p>
+                                </Tooltip>
+                                <Tooltip content={device.user.email} side="bottom" maxWidth={280}>
+                                  <p className="text-[11px] text-slate-400 truncate">{device.user.email}</p>
+                                </Tooltip>
                               </div>
                             </div>
                           ) : (
@@ -501,17 +510,18 @@ export default function DeviceControlRegistry({
 
                         <TableCell className="text-right whitespace-nowrap pr-3">
                           <div className="flex items-center justify-end gap-1">
-                            <Button
-                              id={`inspect-device-btn-${device.id}`}
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setInspectDevice(device)}
-                              title="Inspect Hardware Telemetry"
-                              aria-label="Inspect Hardware Telemetry"
-                              className="h-7 w-7 p-0 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40"
-                            >
-                              <Info className="w-3.5 h-3.5 shrink-0" />
-                            </Button>
+                            <Tooltip content="Inspect Hardware Telemetry" side="top">
+                              <Button
+                                id={`inspect-device-btn-${device.id}`}
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setInspectDevice(device)}
+                                aria-label="Inspect Hardware Telemetry"
+                                className="h-7 w-7 p-0 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                              >
+                                <Info className="w-3.5 h-3.5 shrink-0" />
+                              </Button>
+                            </Tooltip>
 
                             {isBlocked ? (
                               <Button
@@ -539,17 +549,18 @@ export default function DeviceControlRegistry({
                               </Button>
                             )}
 
-                            <Button
-                              id={`delete-device-btn-${device.id}`}
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setConfirmDeleteDevice(device)}
-                              title="Delete Record"
-                              aria-label="Delete Record"
-                              className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                            >
-                              <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                            </Button>
+                            <Tooltip content="Delete Record" side="top">
+                              <Button
+                                id={`delete-device-btn-${device.id}`}
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setConfirmDeleteDevice(device)}
+                                aria-label="Delete Record"
+                                className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                              </Button>
+                            </Tooltip>
                           </div>
                         </TableCell>
                       </TableRow>

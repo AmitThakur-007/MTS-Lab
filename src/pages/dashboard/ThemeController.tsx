@@ -29,6 +29,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ThemeControllerSkeleton } from '@/components/common/SkeletonLoaders';
 import { ErrorState } from '@/components/common/ErrorState';
+import { Tooltip } from '@/components/ui/tooltip';
 import { 
   JamaraArtwork, 
   DiyoArtwork, 
@@ -376,29 +377,31 @@ export default function ThemeController() {
 
         {/* Action Controls */}
         <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="mts-btn-secondary text-xs font-bold rounded-xl cursor-pointer"
-            title="Reload configuration from server"
-          >
-            <RefreshCw className={cn("w-3.5 h-3.5 mr-1.5", isRefreshing && "animate-spin")} />
-            Refresh
-          </Button>
+          <Tooltip content="Reload configuration from server" side="bottom">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="mts-btn-secondary text-xs font-bold rounded-xl cursor-pointer"
+            >
+              <RefreshCw className={cn("w-3.5 h-3.5 mr-1.5", isRefreshing && "animate-spin")} />
+              Refresh
+            </Button>
+          </Tooltip>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleReset}
-            disabled={isSaving}
-            className="mts-btn-secondary text-xs font-bold rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 cursor-pointer"
-            title="Reset system to Neutral Default"
-          >
-            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
-            Reset to Default
-          </Button>
+          <Tooltip content="Reset system to Neutral Default" side="bottom">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleReset}
+              disabled={isSaving}
+              className="mts-btn-secondary text-xs font-bold rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+              Reset to Default
+            </Button>
+          </Tooltip>
 
           {previewTheme && (
             <Button
@@ -637,27 +640,31 @@ export default function ThemeController() {
                 {/* Bottom: Color Palette Swatches & Click To Preview */}
                 <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
                   {/* Swatches */}
-                  <div className="flex items-center gap-1.5" title="Palette swatches">
-                    <span 
-                      className="w-4 h-4 rounded-full border border-black/10 shadow-2xs" 
-                      style={{ backgroundColor: theme.colorPreview.bg }} 
-                      title="Background" 
-                    />
-                    <span 
-                      className="w-4 h-4 rounded-full border border-black/10 shadow-2xs" 
-                      style={{ backgroundColor: theme.colorPreview.card }} 
-                      title="Card surface" 
-                    />
-                    <span 
-                      className="w-4 h-4 rounded-full border border-black/10 shadow-2xs" 
-                      style={{ backgroundColor: theme.colorPreview.accent }} 
-                      title="Accent" 
-                    />
-                    <span 
-                      className="w-4 h-4 rounded-full border border-black/10 shadow-2xs" 
-                      style={{ backgroundColor: theme.colorPreview.text }} 
-                      title="Typography" 
-                    />
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <Tooltip content="Background" side="top">
+                      <span 
+                        className="w-4 h-4 rounded-full border border-black/10 shadow-2xs inline-block" 
+                        style={{ backgroundColor: theme.colorPreview.bg }} 
+                      />
+                    </Tooltip>
+                    <Tooltip content="Card surface" side="top">
+                      <span 
+                        className="w-4 h-4 rounded-full border border-black/10 shadow-2xs inline-block" 
+                        style={{ backgroundColor: theme.colorPreview.card }} 
+                      />
+                    </Tooltip>
+                    <Tooltip content="Accent" side="top">
+                      <span 
+                        className="w-4 h-4 rounded-full border border-black/10 shadow-2xs inline-block" 
+                        style={{ backgroundColor: theme.colorPreview.accent }} 
+                      />
+                    </Tooltip>
+                    <Tooltip content="Typography" side="top">
+                      <span 
+                        className="w-4 h-4 rounded-full border border-black/10 shadow-2xs inline-block" 
+                        style={{ backgroundColor: theme.colorPreview.text }} 
+                      />
+                    </Tooltip>
                   </div>
 
                   <span className="text-[11px] font-extrabold text-indigo-600 dark:text-indigo-400 group-hover:underline flex items-center gap-1">

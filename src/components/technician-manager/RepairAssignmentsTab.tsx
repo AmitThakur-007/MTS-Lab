@@ -52,6 +52,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface RepairAssignmentsTabProps {
   repairs: RepairItem[];
@@ -481,9 +482,11 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                           {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName || 'Unknown Device'}
                         </span>
                         {repair.problemDescription && (
-                          <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" title={repair.problemDescription}>
-                            {repair.problemDescription}
-                          </p>
+                          <Tooltip content={repair.problemDescription} side="top" maxWidth="320px">
+                            <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
+                              {repair.problemDescription}
+                            </p>
+                          </Tooltip>
                         )}
                       </div>
                       <div>
@@ -589,9 +592,11 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                               {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName || 'Unknown Device'}
                             </span>
                           </div>
-                          <p className="text-xs text-muted-foreground truncate mt-0.5" title={repair.problemDescription || ''}>
-                            {repair.problemDescription || 'No description provided'}
-                          </p>
+                          <Tooltip content={repair.problemDescription || ''} disabled={!repair.problemDescription} side="top" maxWidth="320px">
+                            <p className="text-xs text-muted-foreground truncate mt-0.5">
+                              {repair.problemDescription || 'No description provided'}
+                            </p>
+                          </Tooltip>
                         </td>
 
                         {/* Assigned Tech */}

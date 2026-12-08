@@ -6,6 +6,7 @@ import { DamageRecord, getComponentBadgeColor } from './types';
 import { formatDeviceName } from '@/lib/device';
 import { cn } from '@/lib/utils';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface Props {
   records: DamageRecord[];
@@ -56,12 +57,16 @@ export const DamageTableView: React.FC<Props> = ({
                   {/* Staff Member */}
                   <td className="py-3 px-4">
                     <div className="min-w-0 max-w-[180px]">
-                      <div className="font-extrabold text-slate-900 dark:text-white truncate" title={rec.staffName}>
-                        {rec.staffName}
-                      </div>
-                      <div className="text-[10px] text-slate-400 uppercase tracking-wider truncate" title={rec.staffRole?.replace(/_/g, ' ') || 'Staff'}>
-                        {rec.staffRole?.replace(/_/g, ' ') || 'Staff'}
-                      </div>
+                      <Tooltip content={rec.staffName} side="top" maxWidth={260}>
+                        <div className="font-extrabold text-slate-900 dark:text-white truncate">
+                          {rec.staffName}
+                        </div>
+                      </Tooltip>
+                      <Tooltip content={rec.staffRole?.replace(/_/g, ' ') || 'Staff'} side="bottom" maxWidth={240}>
+                        <div className="text-[10px] text-slate-400 uppercase tracking-wider truncate">
+                          {rec.staffRole?.replace(/_/g, ' ') || 'Staff'}
+                        </div>
+                      </Tooltip>
                     </div>
                   </td>
 
@@ -80,9 +85,11 @@ export const DamageTableView: React.FC<Props> = ({
                   {/* Device & Repair */}
                   <td className="py-3 px-4">
                     <div className="min-w-0 max-w-[200px]">
-                      <div className="font-bold text-slate-800 dark:text-slate-200 truncate" title={deviceName}>
-                        {deviceName}
-                      </div>
+                      <Tooltip content={deviceName} side="top" maxWidth={280}>
+                        <div className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                          {deviceName}
+                        </div>
+                      </Tooltip>
                       {rec.repairNumber ? (
                         <span className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
                           #{rec.repairNumber}
@@ -111,42 +118,45 @@ export const DamageTableView: React.FC<Props> = ({
                   {/* Actions */}
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onViewDetails(rec)}
-                        className="h-8 px-2.5 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer gap-1"
-                        title="View damage record details"
-                      >
-                        <Eye className="h-3.5 w-3.5 shrink-0" />
-                        <span>Details</span>
-                      </Button>
+                      <Tooltip content="View damage record details" side="top">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onViewDetails(rec)}
+                          className="h-8 px-2.5 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer gap-1"
+                        >
+                          <Eye className="h-3.5 w-3.5 shrink-0" />
+                          <span>Details</span>
+                        </Button>
+                      </Tooltip>
 
                       {canEditOrDelete && (
                         <>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onEdit(rec)}
-                            className="h-8 w-8 p-0 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                            title="Edit Record"
-                            aria-label="Edit damage record"
-                          >
-                            <Edit3 className="h-3.5 w-3.5 shrink-0" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onDelete(rec)}
-                            className="h-8 w-8 p-0 rounded-xl text-rose-500 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                            title="Archive Record"
-                            aria-label="Archive damage record"
-                          >
-                            <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                          </Button>
+                          <Tooltip content="Edit Record" side="top">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => onEdit(rec)}
+                              className="h-8 w-8 p-0 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              aria-label="Edit damage record"
+                            >
+                              <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                            </Button>
+                          </Tooltip>
+                          <Tooltip content="Archive Record" side="top">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => onDelete(rec)}
+                              className="h-8 w-8 p-0 rounded-xl text-rose-500 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                              aria-label="Archive damage record"
+                            >
+                              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                            </Button>
+                          </Tooltip>
                         </>
                       )}
                     </div>

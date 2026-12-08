@@ -9,6 +9,7 @@ import {
   LucideIcon 
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface BulkActionItem {
   id: string;
@@ -71,15 +72,16 @@ export function BulkActionBar({
           </button>
         )}
 
-        <button
-          onClick={onClearSelection}
-          disabled={isProcessing}
-          className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
-          title="Clear Selection"
-          aria-label="Clear Selection"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <Tooltip content="Clear Selection" side="top">
+          <button
+            onClick={onClearSelection}
+            disabled={isProcessing}
+            className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+            aria-label="Clear Selection"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </Tooltip>
       </div>
 
       {/* Right: Actions */}

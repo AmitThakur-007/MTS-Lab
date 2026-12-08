@@ -26,6 +26,7 @@ import OperatingHours from '@/components/OperatingHours';
 import { Badge } from '@/components/ui/badge';
 import { useAuthStore } from '@/store/authStore';
 import { toast } from 'sonner';
+import { Tooltip } from '@/components/ui/tooltip';
 
 const mtsLogo = '/images/mts-lab-logo.png';
 const sabitaPhoto = '/images/team/sabita-thakur.jpg';
@@ -510,27 +511,28 @@ export default function About() {
 
                   {/* Quick Change Photo Button - Strictly reserved for authorized administrators */}
                   {canEditPhotos && (
-                    <button
-                      type="button"
-                      id={`change-photo-${getTargetKey(leader.shortRole)}`}
-                      onClick={() => {
-                        const targetKey = getTargetKey(leader.shortRole);
-                        setActiveTarget(targetKey);
-                        fileInputRef.current?.click();
-                      }}
-                      disabled={!!isUploading}
-                      className="absolute bottom-3 right-3 px-2.5 py-1.5 rounded-xl bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 shadow-md border border-slate-200/90 dark:border-slate-700 transition-all z-20 flex items-center gap-1.5 text-[11px] font-bold tracking-tight backdrop-blur-md cursor-pointer"
-                      title={getChangeLabel(leader.shortRole)}
-                    >
-                      {isUploading === getTargetKey(leader.shortRole) ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
-                      ) : (
-                        <>
-                          <Camera className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                          <span>{getChangeLabel(leader.shortRole)}</span>
-                        </>
-                      )}
-                    </button>
+                    <Tooltip content={getChangeLabel(leader.shortRole)}>
+                      <button
+                        type="button"
+                        id={`change-photo-${getTargetKey(leader.shortRole)}`}
+                        onClick={() => {
+                          const targetKey = getTargetKey(leader.shortRole);
+                          setActiveTarget(targetKey);
+                          fileInputRef.current?.click();
+                        }}
+                        disabled={!!isUploading}
+                        className="absolute bottom-3 right-3 px-2.5 py-1.5 rounded-xl bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 shadow-md border border-slate-200/90 dark:border-slate-700 transition-all z-20 flex items-center gap-1.5 text-[11px] font-bold tracking-tight backdrop-blur-md cursor-pointer"
+                      >
+                        {isUploading === getTargetKey(leader.shortRole) ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
+                        ) : (
+                          <>
+                            <Camera className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                            <span>{getChangeLabel(leader.shortRole)}</span>
+                          </>
+                        )}
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
 

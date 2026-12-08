@@ -26,6 +26,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { OPERATING_HOURS, getMtsLabOpenStatus } from '@/lib/businessHours';
 import { Button } from '@/components/ui/button';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export default function Contact() {
   // Form State
@@ -392,13 +393,14 @@ export default function Contact() {
                   </div>
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-semibold text-slate-700 dark:text-slate-300">{OPERATING_HOURS.saturdayDayLabel}:</span>
-                    <a
-                      href={OPERATING_HOURS.phoneTel}
-                      className="text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 underline underline-offset-2 font-bold text-right transition-colors"
-                      title={`Call MTS Lab at ${OPERATING_HOURS.phone}`}
-                    >
-                      {OPERATING_HOURS.saturdayActionLabel}
-                    </a>
+                    <Tooltip content={`Call MTS Lab at ${OPERATING_HOURS.phone}`}>
+                      <a
+                        href={OPERATING_HOURS.phoneTel}
+                        className="text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 underline underline-offset-2 font-bold text-right transition-colors"
+                      >
+                        {OPERATING_HOURS.saturdayActionLabel}
+                      </a>
+                    </Tooltip>
                   </div>
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 pt-0.5">
                     {OPERATING_HOURS.saturdayInstruction} (Emergency repair intake &amp; scheduled deliveries)

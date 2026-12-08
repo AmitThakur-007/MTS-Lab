@@ -47,6 +47,7 @@ import { motion } from 'motion/react';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export default function PermanentDeletionHub() {
   const { user } = useAuthStore();
@@ -545,19 +546,20 @@ export default function PermanentDeletionHub() {
                     <thead>
                       <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         <th className="py-3.5 pl-4 pr-2 w-10">
-                          <button
-                            type="button"
-                            onClick={handleToggleSelectAllRepairs}
-                            aria-label="Select all visible repairs"
-                            title="Select all visible repairs"
-                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer flex items-center"
-                          >
-                            {paginatedRepairs.data.length > 0 && paginatedRepairs.data.every(r => selectedRepairIds.includes(r.id)) ? (
-                              <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
-                            ) : (
-                              <Square className="w-4 h-4 shrink-0" />
-                            )}
-                          </button>
+                          <Tooltip content="Select all visible repairs" side="top">
+                            <button
+                              type="button"
+                              onClick={handleToggleSelectAllRepairs}
+                              aria-label="Select all visible repairs"
+                              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer flex items-center"
+                            >
+                              {paginatedRepairs.data.length > 0 && paginatedRepairs.data.every(r => selectedRepairIds.includes(r.id)) ? (
+                                <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
+                              ) : (
+                                <Square className="w-4 h-4 shrink-0" />
+                              )}
+                            </button>
+                          </Tooltip>
                         </th>
                         <th className="py-3.5 px-4 whitespace-nowrap">Repair Job #</th>
                         <th className="py-3.5 px-4 whitespace-nowrap">Customer</th>
@@ -594,15 +596,21 @@ export default function PermanentDeletionHub() {
 
                             <td className="py-4 px-4 min-w-0">
                               <div className="flex flex-col min-w-0">
-                                <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[160px]" title={r.customerName}>{r.customerName}</span>
+                                <Tooltip content={r.customerName} side="top" maxWidth={260}>
+                                  <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[160px]">{r.customerName}</span>
+                                </Tooltip>
                                 <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">{r.customerPhone}</span>
                               </div>
                             </td>
 
                             <td className="py-4 px-4 min-w-0">
                               <div className="flex flex-col min-w-0">
-                                <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]" title={formatDeviceName(r.deviceBrand, r.deviceModel).fullName}>{formatDeviceName(r.deviceBrand, r.deviceModel).fullName}</span>
-                                <span className="text-[10px] text-slate-400 truncate max-w-[160px]" title={r.problemDescription}>{r.problemDescription}</span>
+                                <Tooltip content={formatDeviceName(r.deviceBrand, r.deviceModel).fullName} side="top" maxWidth={260}>
+                                  <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]">{formatDeviceName(r.deviceBrand, r.deviceModel).fullName}</span>
+                                </Tooltip>
+                                <Tooltip content={r.problemDescription} side="bottom" maxWidth={320}>
+                                  <span className="text-[10px] text-slate-400 truncate max-w-[160px]">{r.problemDescription}</span>
+                                </Tooltip>
                               </div>
                             </td>
 
@@ -788,19 +796,20 @@ export default function PermanentDeletionHub() {
                     <thead>
                       <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         <th className="py-3.5 pl-4 pr-2 w-10">
-                          <button
-                            type="button"
-                            onClick={handleToggleSelectAllWarranties}
-                            aria-label="Select all visible warranties"
-                            title="Select all visible warranties"
-                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer flex items-center"
-                          >
-                            {paginatedWarranties.data.length > 0 && paginatedWarranties.data.every(w => selectedWarrantyIds.includes(w.id)) ? (
-                              <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
-                            ) : (
-                              <Square className="w-4 h-4 shrink-0" />
-                            )}
-                          </button>
+                          <Tooltip content="Select all visible warranties" side="top">
+                            <button
+                              type="button"
+                              onClick={handleToggleSelectAllWarranties}
+                              aria-label="Select all visible warranties"
+                              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer flex items-center"
+                            >
+                              {paginatedWarranties.data.length > 0 && paginatedWarranties.data.every(w => selectedWarrantyIds.includes(w.id)) ? (
+                                <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
+                              ) : (
+                                <Square className="w-4 h-4 shrink-0" />
+                              )}
+                            </button>
+                          </Tooltip>
                         </th>
                         <th className="py-3.5 px-4 whitespace-nowrap">Warranty ID & Job #</th>
                         <th className="py-3.5 px-4 whitespace-nowrap">Customer</th>
@@ -843,15 +852,21 @@ export default function PermanentDeletionHub() {
 
                             <td className="py-4 px-4 min-w-0">
                               <div className="flex flex-col min-w-0">
-                                <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[160px]" title={w.customerName}>{w.customerName}</span>
+                                <Tooltip content={w.customerName} side="top" maxWidth={260}>
+                                  <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[160px]">{w.customerName}</span>
+                                </Tooltip>
                                 <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">{w.customerPhone}</span>
                               </div>
                             </td>
 
                             <td className="py-4 px-4 min-w-0">
                               <div className="flex flex-col min-w-0">
-                                <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]" title={formatDeviceName(w.deviceBrand, w.deviceModel).fullName}>{formatDeviceName(w.deviceBrand, w.deviceModel).fullName}</span>
-                                <span className="text-[10px] text-slate-400 truncate max-w-[160px]" title={w.batteryType || 'Replacement Battery'}>{w.batteryType || 'Replacement Battery'}</span>
+                                <Tooltip content={formatDeviceName(w.deviceBrand, w.deviceModel).fullName} side="top" maxWidth={260}>
+                                  <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]">{formatDeviceName(w.deviceBrand, w.deviceModel).fullName}</span>
+                                </Tooltip>
+                                <Tooltip content={w.batteryType || 'Replacement Battery'} side="bottom" maxWidth={260}>
+                                  <span className="text-[10px] text-slate-400 truncate max-w-[160px]">{w.batteryType || 'Replacement Battery'}</span>
+                                </Tooltip>
                               </div>
                             </td>
 

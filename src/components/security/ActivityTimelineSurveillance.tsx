@@ -52,6 +52,7 @@ import { toast } from 'sonner';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { SecurityModuleTableSkeleton } from '@/components/common/SkeletonLoaders';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface AuditLog {
   id: string;
@@ -381,28 +382,30 @@ export default function ActivityTimelineSurveillance({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {isSuperAdmin && selectedLogIds.length > 0 && (
-              <Button
-                id="bulk-delete-timeline-btn"
-                variant="destructive"
-                size="sm"
-                onClick={() => setIsBulkDeleteOpen(true)}
-                className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold"
-                title="Bulk delete selected records"
-              >
-                <Trash2 className="w-3.5 h-3.5 mr-1 shrink-0" /> Delete Selected ({selectedLogIds.length})
-              </Button>
+              <Tooltip content="Bulk delete selected records" side="bottom">
+                <Button
+                  id="bulk-delete-timeline-btn"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setIsBulkDeleteOpen(true)}
+                  className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold"
+                >
+                  <Trash2 className="w-3.5 h-3.5 mr-1 shrink-0" /> Delete Selected ({selectedLogIds.length})
+                </Button>
+              </Tooltip>
             )}
             {isSuperAdmin && (
-              <Button
-                id="clear-timeline-btn"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsClearLogsOpen(true)}
-                className="h-8 text-xs bg-white dark:bg-slate-800 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold"
-                title="Clear activity timeline category"
-              >
-                <AlertTriangle className="w-3.5 h-3.5 mr-1 text-rose-600 dark:text-rose-400 shrink-0" /> Clear Timeline
-              </Button>
+              <Tooltip content="Clear activity timeline category" side="bottom">
+                <Button
+                  id="clear-timeline-btn"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsClearLogsOpen(true)}
+                  className="h-8 text-xs bg-white dark:bg-slate-800 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 text-rose-600 dark:text-rose-400 shrink-0" /> Clear Timeline
+                </Button>
+              </Tooltip>
             )}
             <Button
               id="export-audit-csv-btn"
@@ -679,19 +682,20 @@ export default function ActivityTimelineSurveillance({
                   <TableRow className="dark:border-slate-800">
                     {isSuperAdmin && (
                       <TableHead className="w-10 text-center">
-                        <button
-                          type="button"
-                          onClick={handleToggleSelectAll}
-                          className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer"
-                          title={selectedLogIds.length === logs.length && logs.length > 0 ? "Deselect all" : "Select all logs on page"}
-                          aria-label={selectedLogIds.length === logs.length && logs.length > 0 ? "Deselect all logs" : "Select all logs"}
-                        >
-                          {logs.length > 0 && selectedLogIds.length === logs.length ? (
-                            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                          ) : (
-                            <Square className="w-4 h-4 text-slate-400 shrink-0" />
-                          )}
-                        </button>
+                        <Tooltip content={selectedLogIds.length === logs.length && logs.length > 0 ? "Deselect all" : "Select all logs on page"} side="top">
+                          <button
+                            type="button"
+                            onClick={handleToggleSelectAll}
+                            className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer"
+                            aria-label={selectedLogIds.length === logs.length && logs.length > 0 ? "Deselect all logs" : "Select all logs"}
+                          >
+                            {logs.length > 0 && selectedLogIds.length === logs.length ? (
+                              <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                            ) : (
+                              <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                            )}
+                          </button>
+                        </Tooltip>
                       </TableHead>
                     )}
                     <TableHead className="whitespace-normal leading-tight text-xs pl-3">Timestamp</TableHead>
@@ -708,19 +712,20 @@ export default function ActivityTimelineSurveillance({
                     <TableRow key={log.id} id={`audit-log-row-${log.id}`} className={`hover:bg-slate-50/60 dark:hover:bg-slate-800/40 dark:border-slate-800 ${selectedLogIds.includes(log.id) ? 'bg-blue-50/40 dark:bg-blue-950/20' : ''}`}>
                       {isSuperAdmin && (
                         <TableCell className="text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleSelectLog(log.id)}
-                            className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer"
-                            title="Select record for deletion"
-                            aria-label={`Select activity log ${log.action}`}
-                          >
-                            {selectedLogIds.includes(log.id) ? (
-                              <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                            ) : (
-                              <Square className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
-                            )}
-                          </button>
+                          <Tooltip content="Select record for deletion" side="top">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSelectLog(log.id)}
+                              className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer"
+                              aria-label={`Select activity log ${log.action}`}
+                            >
+                              {selectedLogIds.includes(log.id) ? (
+                                <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                              ) : (
+                                <Square className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
+                              )}
+                            </button>
+                          </Tooltip>
                         </TableCell>
                       )}
                       <TableCell className="whitespace-normal min-w-0 pl-3">
@@ -736,9 +741,11 @@ export default function ActivityTimelineSurveillance({
 
                       <TableCell className="whitespace-normal min-w-0">
                         <div className="text-xs min-w-0">
-                          <p className="font-medium text-slate-900 dark:text-slate-100 truncate" title={log.userName || log.userEmail || 'System Process'}>
-                            {log.userName || log.userEmail || 'System Process'}
-                          </p>
+                          <Tooltip content={log.userName || log.userEmail || 'System Process'} side="top" maxWidth={260}>
+                            <p className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                              {log.userName || log.userEmail || 'System Process'}
+                            </p>
+                          </Tooltip>
                           {log.userRole && (
                             <span className="text-[10px] text-slate-400 font-mono block truncate">{log.userRole}</span>
                           )}
@@ -753,9 +760,11 @@ export default function ActivityTimelineSurveillance({
                         <div className="text-xs min-w-0">
                           <span className="font-medium text-slate-800 dark:text-slate-200 block truncate">{log.resource}</span>
                           {log.resourceId && (
-                            <span className="text-[10px] text-slate-400 block font-mono truncate" title={`#${log.resourceId}`}>
-                              #{log.resourceId}
-                            </span>
+                            <Tooltip content={`#${log.resourceId}`} side="top" maxWidth={280}>
+                              <span className="text-[10px] text-slate-400 block font-mono truncate">
+                                #{log.resourceId}
+                              </span>
+                            </Tooltip>
                           )}
                         </div>
                       </TableCell>
@@ -773,41 +782,47 @@ export default function ActivityTimelineSurveillance({
                       </TableCell>
 
                       <TableCell className="whitespace-normal min-w-0">
-                        <p
-                          className="text-xs text-slate-600 dark:text-slate-300 truncate"
-                          title={log.details ? (typeof log.details === 'string' ? log.details : JSON.stringify(log.details)) : '—'}
+                        <Tooltip
+                          content={log.details ? (typeof log.details === 'string' ? log.details : JSON.stringify(log.details)) : null}
+                          side="top"
+                          maxWidth={340}
                         >
-                          {log.details ? (typeof log.details === 'string' ? log.details : JSON.stringify(log.details)) : '—'}
-                        </p>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
+                            {log.details ? (typeof log.details === 'string' ? log.details : JSON.stringify(log.details)) : '—'}
+                          </p>
+                        </Tooltip>
                       </TableCell>
 
                       <TableCell className="text-right whitespace-nowrap pr-3">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            id={`inspect-log-btn-${log.id}`}
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSelectedLog(log)}
-                            className="h-7 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 px-2"
-                            title="Inspect details"
-                          >
-                            <Info className="w-3.5 h-3.5 mr-1 shrink-0" />
-                            Details
-                          </Button>
-                          {isSuperAdmin && (
+                          <Tooltip content="Inspect details" side="top">
                             <Button
-                              id={`delete-log-btn-${log.id}`}
+                              id={`inspect-log-btn-${log.id}`}
                               variant="ghost"
                               size="sm"
-                              onClick={() => {
-                                setTargetDeleteLog(log);
-                                setIsSingleDeleteOpen(true);
-                              }}
-                              className="h-7 text-xs text-rose-600 dark:text-rose-400 hover:text-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-1.5"
-                              title="Permanently Delete Log Record (Super Admin)"
+                              onClick={() => setSelectedLog(log)}
+                              className="h-7 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 px-2"
                             >
-                              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                              <Info className="w-3.5 h-3.5 mr-1 shrink-0" />
+                              Details
                             </Button>
+                          </Tooltip>
+                          {isSuperAdmin && (
+                            <Tooltip content="Permanently Delete Log Record (Super Admin)" side="top" maxWidth={260}>
+                              <Button
+                                id={`delete-log-btn-${log.id}`}
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setTargetDeleteLog(log);
+                                  setIsSingleDeleteOpen(true);
+                                }}
+                                aria-label="Permanently Delete Log Record (Super Admin)"
+                                className="h-7 text-xs text-rose-600 dark:text-rose-400 hover:text-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-1.5"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                              </Button>
+                            </Tooltip>
                           )}
                         </div>
                       </TableCell>

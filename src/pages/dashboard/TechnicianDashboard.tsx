@@ -90,6 +90,7 @@ import {
   TechnicianTransfersSkeleton
 } from '@/pages/technician/TechnicianSkeletons';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export type MainWorkspaceSection = 'OVERVIEW' | 'REPAIRS' | 'COMPLETED' | 'TRANSFERS';
 
@@ -1513,24 +1514,26 @@ export default function TechnicianDashboard() {
                             >
                               <Wrench className="h-3 w-3 mr-1" /> Update
                             </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleOpenNotesModal(repair)}
-                              className="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 h-8 px-2.5 cursor-pointer"
-                              title="Notes"
-                            >
-                              <MessageSquare className="h-3 w-3" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                              className="rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white h-8 px-2 cursor-pointer"
-                              title="View Details"
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                            </Button>
+                            <Tooltip content="Notes" side="top">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleOpenNotesModal(repair)}
+                                className="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 h-8 px-2.5 cursor-pointer"
+                              >
+                                <MessageSquare className="h-3 w-3" />
+                              </Button>
+                            </Tooltip>
+                            <Tooltip content="View Details" side="top">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
+                                className="rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white h-8 px-2 cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                              </Button>
+                            </Tooltip>
                           </div>
                         </div>
                       </div>
@@ -1627,8 +1630,10 @@ export default function TechnicianDashboard() {
                           <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300">
                             {item.customerName || 'Customer'}
                           </td>
-                          <td className="py-3.5 px-4 max-w-xs truncate text-slate-600 dark:text-slate-400" title={item.problemDescription}>
-                            {item.problemDescription || 'Repaired'}
+                          <td className="py-3.5 px-4 max-w-xs text-slate-600 dark:text-slate-400">
+                            <Tooltip content={item.problemDescription} disabled={!item.problemDescription} side="top" maxWidth="320px">
+                              <span className="block truncate">{item.problemDescription || 'Repaired'}</span>
+                            </Tooltip>
                           </td>
                           <td className="py-3.5 px-4 font-mono font-semibold text-teal-700 dark:text-teal-400">
                             {item.completedAt ? format(new Date(item.completedAt), 'dd MMM yyyy, hh:mm a') : '—'}
@@ -1826,32 +1831,36 @@ export default function TechnicianDashboard() {
               {/* View Mode & Reset Controls */}
               <div className="flex items-center gap-2 shrink-0">
                 <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('CARDS')}
-                    className={cn(
-                      "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                      viewMode === 'CARDS'
-                        ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
-                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                    )}
-                    title="Card Grid View"
-                  >
-                    <Grid className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('TABLE')}
-                    className={cn(
-                      "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                      viewMode === 'TABLE'
-                        ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
-                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                    )}
-                    title="Compact Table View"
-                  >
-                    <List className="h-4 w-4" />
-                  </button>
+                  <Tooltip content="Card Grid View" side="top">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('CARDS')}
+                      className={cn(
+                        "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                        viewMode === 'CARDS'
+                          ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
+                          : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                      )}
+                      aria-label="Card Grid View"
+                    >
+                      <Grid className="h-4 w-4" />
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Compact Table View" side="top">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('TABLE')}
+                      className={cn(
+                        "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                        viewMode === 'TABLE'
+                          ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
+                          : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                      )}
+                      aria-label="Compact Table View"
+                    >
+                      <List className="h-4 w-4" />
+                    </button>
+                  </Tooltip>
                 </div>
 
                 <Button
@@ -2142,15 +2151,17 @@ export default function TechnicianDashboard() {
                                 </Button>
                               )}
 
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                                className="rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 h-9 px-2.5 cursor-pointer shrink-0"
-                                title="View Full Ticket"
-                              >
-                                <Eye className="h-4 w-4" />
-                              </Button>
+                              <Tooltip content="View Full Ticket" side="top">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
+                                  className="rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 h-9 px-2.5 cursor-pointer shrink-0"
+                                  aria-label="View Full Ticket"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </Tooltip>
                             </div>
                           </CardContent>
                         </Card>
@@ -2201,14 +2212,20 @@ export default function TechnicianDashboard() {
                           <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white">
                             #{repair.repairNumber}
                           </td>
-                          <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200 max-w-[180px] truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
-                            {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
+                          <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200 max-w-[180px]">
+                            <Tooltip content={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName} side="top">
+                              <span className="block truncate">{formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}</span>
+                            </Tooltip>
                           </td>
-                          <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300 max-w-[160px] truncate" title={repair.customerName || 'Customer'}>
-                            {repair.customerName || 'Customer'}
+                          <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300 max-w-[160px]">
+                            <Tooltip content={repair.customerName || 'Customer'} side="top">
+                              <span className="block truncate">{repair.customerName || 'Customer'}</span>
+                            </Tooltip>
                           </td>
-                          <td className="py-3.5 px-4 max-w-xs truncate text-slate-600 dark:text-slate-400" title={repair.problemDescription}>
-                            {repair.problemDescription || 'Inspection'}
+                          <td className="py-3.5 px-4 max-w-xs text-slate-600 dark:text-slate-400">
+                            <Tooltip content={repair.problemDescription} disabled={!repair.problemDescription} side="top" maxWidth="320px">
+                              <span className="block truncate">{repair.problemDescription || 'Inspection'}</span>
+                            </Tooltip>
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <Badge className={cn("text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap inline-flex items-center", priorityMeta.badgeClass)}>
@@ -2418,8 +2435,10 @@ export default function TechnicianDashboard() {
                             <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300">
                               {item.customerName || 'Customer'}
                             </td>
-                            <td className="py-3.5 px-4 max-w-xs truncate text-slate-600 dark:text-slate-400" title={item.problemDescription}>
-                              {item.problemDescription || 'Repaired'}
+                            <td className="py-3.5 px-4 max-w-xs text-slate-600 dark:text-slate-400">
+                              <Tooltip content={item.problemDescription} disabled={!item.problemDescription} side="top" maxWidth="320px">
+                                <span className="block truncate">{item.problemDescription || 'Repaired'}</span>
+                              </Tooltip>
                             </td>
                             <td className="py-3.5 px-4">
                               <Badge className="bg-teal-100 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border-teal-300 dark:border-teal-800 text-[10px] font-bold">

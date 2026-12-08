@@ -24,6 +24,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export const FinancialTransactionsJournal: React.FC = () => {
   const { isCollapsed } = useDashboardSidebar();
@@ -241,9 +242,11 @@ export const FinancialTransactionsJournal: React.FC = () => {
                       </Badge>
                     </div>
                     {tx.reference && (
-                      <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]" title={tx.reference}>
-                        Ref: {tx.reference}
-                      </span>
+                      <Tooltip content={tx.reference} side="top">
+                        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
+                          Ref: {tx.reference}
+                        </span>
+                      </Tooltip>
                     )}
                   </div>
                 </div>
@@ -279,11 +282,17 @@ export const FinancialTransactionsJournal: React.FC = () => {
                         <div className="text-[10px] text-slate-400 dark:text-slate-500">{tx.date ? new Date(tx.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</div>
                       </td>
                       <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 min-w-0`}>
-                        <div className="font-mono font-black text-slate-900 dark:text-white truncate" title={tx.repairNumber}>{tx.repairNumber}</div>
-                        <div className="text-slate-600 dark:text-slate-300 font-semibold truncate" title={tx.customerName}>{tx.customerName}</div>
+                        <Tooltip content={tx.repairNumber} side="top">
+                          <div className="font-mono font-black text-slate-900 dark:text-white truncate">{tx.repairNumber}</div>
+                        </Tooltip>
+                        <Tooltip content={tx.customerName} side="top">
+                          <div className="text-slate-600 dark:text-slate-300 font-semibold truncate">{tx.customerName}</div>
+                        </Tooltip>
                       </td>
                       <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 min-w-0`}>
-                        <p className="text-slate-800 dark:text-slate-200 font-medium truncate" title={tx.description}>{tx.description}</p>
+                        <Tooltip content={tx.description} side="top" maxWidth="320px">
+                          <p className="text-slate-800 dark:text-slate-200 font-medium truncate">{tx.description}</p>
+                        </Tooltip>
                         <Badge variant="outline" className="h-auto bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0 mt-0.5">
                           {tx.type}
                         </Badge>
@@ -293,8 +302,10 @@ export const FinancialTransactionsJournal: React.FC = () => {
                           {tx.method}
                         </Badge>
                       </td>
-                      <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate`} title={tx.reference || ''}>
-                        {tx.reference || '—'}
+                      <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 min-w-0`}>
+                        <Tooltip content={tx.reference || ''} disabled={!tx.reference} side="top">
+                          <span className="block truncate">{tx.reference || '—'}</span>
+                        </Tooltip>
                       </td>
                       <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm whitespace-nowrap tabular-nums`}>
                         +{formatNPR(tx.amount)}

@@ -548,7 +548,6 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                                   <span
                                     tabIndex={0}
                                     className="text-xs text-slate-500 dark:text-slate-400 truncate block max-w-full focus:outline-none focus-visible:underline"
-                                    title={tech.email}
                                   >
                                     {tech.email}
                                   </span>
@@ -700,16 +699,17 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                               </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0 flex-1">
-                              <span className="font-extrabold text-slate-900 dark:text-white leading-snug break-words block" title={tech.name}>
-                                {tech.name}
-                              </span>
+                              <Tooltip content={tech.name} side="top">
+                                <span className="font-extrabold text-slate-900 dark:text-white leading-snug break-words block">
+                                  {tech.name}
+                                </span>
+                              </Tooltip>
                               <Tooltip>
                                 <TooltipTrigger
                                   render={
                                     <span
                                       tabIndex={0}
                                       className="text-[11px] text-slate-500 dark:text-slate-400 truncate block max-w-full focus:outline-none focus-visible:underline"
-                                      title={tech.email}
                                     >
                                       {tech.email}
                                     </span>
@@ -726,25 +726,27 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
 
                         {/* 2. Role */}
                         <td className="py-3 px-1.5 min-w-0">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] font-bold px-1.5 xl:px-2 py-0.5 rounded-lg border inline-flex items-center max-w-full whitespace-normal text-left leading-tight break-words ${roleBadge.class}`}
-                            title={roleBadge.label}
-                          >
-                            <span>{roleBadge.label}</span>
-                          </Badge>
+                          <Tooltip content={roleBadge.label} side="top">
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] font-bold px-1.5 xl:px-2 py-0.5 rounded-lg border inline-flex items-center max-w-full whitespace-normal text-left leading-tight break-words ${roleBadge.class}`}
+                            >
+                              <span>{roleBadge.label}</span>
+                            </Badge>
+                          </Tooltip>
                         </td>
 
                         {/* 3. Workload Status with Meaningful Lucide Icon */}
                         <td className="py-3 px-1.5 text-center min-w-0">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] font-bold px-1.5 xl:px-2 py-0.5 rounded-lg border inline-flex items-center justify-center gap-1 max-w-full whitespace-nowrap ${workloadMeta.badgeClass}`}
-                            title={`${workloadMeta.label} (${workloadMeta.rangeLabel})`}
-                          >
-                            <WorkloadIcon className="w-3 h-3 xl:w-3.5 xl:h-3.5 shrink-0" />
-                            <span>{workloadMeta.shortLabel}</span>
-                          </Badge>
+                          <Tooltip content={`${workloadMeta.label} (${workloadMeta.rangeLabel})`} side="top">
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] font-bold px-1.5 xl:px-2 py-0.5 rounded-lg border inline-flex items-center justify-center gap-1 max-w-full whitespace-nowrap ${workloadMeta.badgeClass}`}
+                            >
+                              <WorkloadIcon className="w-3 h-3 xl:w-3.5 xl:h-3.5 shrink-0" />
+                              <span>{workloadMeta.shortLabel}</span>
+                            </Badge>
+                          </Tooltip>
                         </td>
 
                         {/* 4. Active Jobs & Capacity Bar */}
@@ -798,17 +800,18 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
 
                         {/* 10. Actions */}
                         <td className={`py-3 ${isCompactDesktop ? 'pl-1 pr-3' : 'pl-1.5 pr-3.5 xl:pr-4'} text-right`}>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSelectedTechForModal(tech)}
-                            aria-label={`View workload queue for ${tech.name}`}
-                            title={`View Workload Queue (${tech.activeRepairsCount})`}
-                            className="h-8 min-h-[32px] rounded-xl px-2 xl:px-2.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 cursor-pointer inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
-                          >
-                            <Eye className="w-3.5 h-3.5 shrink-0" />
-                            <span>View</span>
-                          </Button>
+                          <Tooltip content={`View Workload Queue (${tech.activeRepairsCount})`} side="top">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setSelectedTechForModal(tech)}
+                              aria-label={`View workload queue for ${tech.name}`}
+                              className="h-8 min-h-[32px] rounded-xl px-2 xl:px-2.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 cursor-pointer inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
+                            >
+                              <Eye className="w-3.5 h-3.5 shrink-0" />
+                              <span>View</span>
+                            </Button>
+                          </Tooltip>
                         </td>
                       </tr>
                     );

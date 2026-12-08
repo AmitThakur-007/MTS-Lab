@@ -63,6 +63,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/common/Pagination';
+import { Tooltip } from '@/components/ui/tooltip';
 import { CourierDetailModal } from '@/components/courier/CourierDetailModal';
 import { CourierEditModal } from '@/components/courier/CourierEditModal';
 import {
@@ -1437,36 +1438,38 @@ export default function CourierManagement() {
               )}
             </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={exportingCsv}
-              onClick={handleExportCSV}
-              className="h-10 sm:h-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
-              title="Export filtered shipments to CSV"
-            >
-              {exportingCsv ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-              ) : (
-                <Download className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-              )}
-              <span>Export CSV</span>
-            </Button>
+            <Tooltip content="Export filtered shipments to CSV" side="top">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={exportingCsv}
+                onClick={handleExportCSV}
+                className="h-10 sm:h-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
+              >
+                {exportingCsv ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                )}
+                <span>Export CSV</span>
+              </Button>
+            </Tooltip>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => fetchData({ forceFresh: true })}
-              className="h-10 w-10 sm:h-9 sm:w-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer"
-              title="Refresh courier data"
-              aria-label="Refresh courier data"
-            >
-              <RotateCw
-                className={cn('w-3.5 h-3.5 text-slate-700 dark:text-slate-300', loading && 'animate-spin')}
-              />
-            </Button>
+            <Tooltip content="Refresh courier data" side="top">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => fetchData({ forceFresh: true })}
+                className="h-10 w-10 sm:h-9 sm:w-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer"
+                aria-label="Refresh courier data"
+              >
+                <RotateCw
+                  className={cn('w-3.5 h-3.5 text-slate-700 dark:text-slate-300', loading && 'animate-spin')}
+                />
+              </Button>
+            </Tooltip>
           </div>
         </div>
 
@@ -1830,67 +1833,69 @@ export default function CourierManagement() {
                         <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
                           <div className="space-y-0.5 min-w-0">
                             <div className="flex items-center gap-1 min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => openDetailModal(shipment)}
-                                title={`#${shipment.repairNumber}`}
-                                className="font-mono font-extrabold text-slate-900 dark:text-white hover:text-cyan-600 dark:hover:text-cyan-400 text-[11px] xl:text-xs tabular-nums cursor-pointer truncate min-w-0"
-                              >
-                                #{shipment.repairNumber}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => copyToClipboard(shipment.repairNumber, `rep-${shipment.id}`)}
-                                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 shrink-0"
-                                title="Copy Repair Number"
-                                aria-label={`Copy repair number ${shipment.repairNumber}`}
-                              >
-                                {copiedId === `rep-${shipment.id}` ? (
-                                  <Check className="w-3 h-3 text-emerald-500 shrink-0" />
-                                ) : (
-                                  <Copy className="w-3 h-3 shrink-0" />
-                                )}
-                              </button>
+                              <Tooltip content={`#${shipment.repairNumber}`} side="top">
+                                <button
+                                  type="button"
+                                  onClick={() => openDetailModal(shipment)}
+                                  className="font-mono font-extrabold text-slate-900 dark:text-white hover:text-cyan-600 dark:hover:text-cyan-400 text-[11px] xl:text-xs tabular-nums cursor-pointer truncate min-w-0"
+                                >
+                                  #{shipment.repairNumber}
+                                </button>
+                              </Tooltip>
+                              <Tooltip content="Copy Repair Number" side="top">
+                                <button
+                                  type="button"
+                                  onClick={() => copyToClipboard(shipment.repairNumber, `rep-${shipment.id}`)}
+                                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 shrink-0"
+                                  aria-label={`Copy repair number ${shipment.repairNumber}`}
+                                >
+                                  {copiedId === `rep-${shipment.id}` ? (
+                                    <Check className="w-3 h-3 text-emerald-500 shrink-0" />
+                                  ) : (
+                                    <Copy className="w-3 h-3 shrink-0" />
+                                  )}
+                                </button>
+                              </Tooltip>
                             </div>
-                            <span
-                              className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate"
-                              title={deviceLabel}
-                            >
-                              {deviceLabel || 'Device'}
-                            </span>
+                            <Tooltip content={deviceLabel || 'Device'} side="top" maxWidth={240}>
+                              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
+                                {deviceLabel || 'Device'}
+                              </span>
+                            </Tooltip>
                           </div>
                         </td>
 
                         <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
                           <div className="space-y-1 min-w-0">
-                            <span
-                              className="font-bold text-slate-900 dark:text-white block truncate text-xs"
-                              title={view.contactName}
-                            >
-                              {view.contactName}
-                            </span>
+                            <Tooltip content={view.contactName} side="top" maxWidth={240}>
+                              <span className="font-bold text-slate-900 dark:text-white block truncate text-xs">
+                                {view.contactName}
+                              </span>
+                            </Tooltip>
                             {view.contactPhone && (
                               <div className="flex items-center gap-1 min-w-0">
-                                <button
-                                  type="button"
-                                  onClick={() => handleDirectCall(view.contactPhone)}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-mono font-semibold text-[10px] cursor-pointer tabular-nums min-w-0 truncate"
-                                  title={`Call ${view.contactPhone}`}
-                                >
-                                  <Phone className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                  <span className="truncate">{view.contactPhone}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')
-                                  }
-                                  className="p-1 rounded bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-400 cursor-pointer shrink-0"
-                                  title="Send WhatsApp Update"
-                                  aria-label={`Send WhatsApp update for ${shipment.repairNumber}`}
-                                >
-                                  <MessageSquare className="w-3 h-3 shrink-0" />
-                                </button>
+                                <Tooltip content={`Call ${view.contactPhone}`} side="top">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDirectCall(view.contactPhone)}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-mono font-semibold text-[10px] cursor-pointer tabular-nums min-w-0 truncate"
+                                  >
+                                    <Phone className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <span className="truncate">{view.contactPhone}</span>
+                                  </button>
+                                </Tooltip>
+                                <Tooltip content="Send WhatsApp Update" side="top">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')
+                                    }
+                                    className="p-1 rounded bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-400 cursor-pointer shrink-0"
+                                    aria-label={`Send WhatsApp update for ${shipment.repairNumber}`}
+                                  >
+                                    <MessageSquare className="w-3 h-3 shrink-0" />
+                                  </button>
+                                </Tooltip>
                               </div>
                             )}
                           </div>
@@ -1899,71 +1904,74 @@ export default function CourierManagement() {
                         <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
                           <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs min-w-0">
                             <MapPin className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
-                            <span className="truncate" title={view.district}>
-                              {view.district}
-                            </span>
+                            <Tooltip content={view.district} side="top">
+                              <span className="truncate">
+                                {view.district}
+                              </span>
+                            </Tooltip>
                           </div>
                         </td>
 
                         <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
                           <div className="space-y-1 min-w-0">
                             <div className="flex items-center gap-1 min-w-0">
-                              <strong
-                                className="font-bold text-slate-900 dark:text-white text-xs truncate min-w-0"
-                                title={view.courierName || 'Pending Partner'}
-                              >
-                                {view.courierName || 'Pending Partner'}
-                              </strong>
+                              <Tooltip content={view.courierName || 'Pending Partner'} side="top">
+                                <strong className="font-bold text-slate-900 dark:text-white text-xs truncate min-w-0">
+                                  {view.courierName || 'Pending Partner'}
+                                </strong>
+                              </Tooltip>
                               {isNepalCanMove(view.courierName) && (
-                                <a
-                                  href={NCM_TRACKING_URL}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 shrink-0"
-                                  title="Open Nepal Can Move Tracking Portal"
-                                  aria-label="Open Nepal Can Move Tracking Portal"
-                                >
-                                  <ExternalLink className="w-3 h-3 shrink-0" />
-                                </a>
+                                <Tooltip content="Open Nepal Can Move Tracking Portal" side="top">
+                                  <a
+                                    href={NCM_TRACKING_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 shrink-0"
+                                    aria-label="Open Nepal Can Move Tracking Portal"
+                                  >
+                                    <ExternalLink className="w-3 h-3 shrink-0" />
+                                  </a>
+                                </Tooltip>
                               )}
                             </div>
                             <div className="flex items-center gap-1 min-w-0">
-                              <span
-                                className="font-mono text-[10.5px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-cyan-800/70 tabular-nums truncate min-w-0"
-                                title={view.trackingNo || 'No AWB'}
-                              >
-                                {view.trackingNo || 'No AWB'}
-                              </span>
+                              <Tooltip content={view.trackingNo || 'No AWB'} side="top">
+                                <span className="font-mono text-[10.5px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-cyan-800/70 tabular-nums truncate min-w-0">
+                                  {view.trackingNo || 'No AWB'}
+                                </span>
+                              </Tooltip>
                               {view.trackingNo && (
-                                <button
-                                  type="button"
-                                  onClick={() => copyToClipboard(view.trackingNo, `awb-${shipment.id}`)}
-                                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 shrink-0"
-                                  title="Copy AWB Number"
-                                  aria-label={`Copy AWB ${view.trackingNo}`}
-                                >
-                                  {copiedId === `awb-${shipment.id}` ? (
-                                    <Check className="w-3 h-3 text-emerald-500 shrink-0" />
-                                  ) : (
-                                    <Copy className="w-3 h-3 shrink-0" />
-                                  )}
-                                </button>
+                                <Tooltip content="Copy AWB Number" side="top">
+                                  <button
+                                    type="button"
+                                    onClick={() => copyToClipboard(view.trackingNo, `awb-${shipment.id}`)}
+                                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 shrink-0"
+                                    aria-label={`Copy AWB ${view.trackingNo}`}
+                                  >
+                                    {copiedId === `awb-${shipment.id}` ? (
+                                      <Check className="w-3 h-3 text-emerald-500 shrink-0" />
+                                    ) : (
+                                      <Copy className="w-3 h-3 shrink-0" />
+                                    )}
+                                  </button>
+                                </Tooltip>
                               )}
                             </div>
                           </div>
                         </td>
 
                         <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
-                          <Badge
-                            variant="outline"
-                            title={formatMilestoneLabel(view.status)}
-                            className={cn(
-                              'text-[10px] font-bold px-2 py-0.5 rounded-full border max-w-full whitespace-normal text-center leading-tight',
-                              getStatusToneClasses(view.status)
-                            )}
-                          >
-                            {formatMilestoneLabel(view.status)}
-                          </Badge>
+                          <Tooltip content={formatMilestoneLabel(view.status)} side="top">
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'text-[10px] font-bold px-2 py-0.5 rounded-full border max-w-full whitespace-normal text-center leading-tight',
+                                getStatusToneClasses(view.status)
+                              )}
+                            >
+                              {formatMilestoneLabel(view.status)}
+                            </Badge>
+                          </Tooltip>
                         </td>
 
                         <td className="py-2.5 px-1.5 whitespace-nowrap align-middle">
@@ -1998,26 +2006,28 @@ export default function CourierManagement() {
                               <Eye className="w-3 h-3 mr-1 shrink-0" /> View
                             </Button>
 
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openEditModalFor(shipment)}
-                              className="h-7 w-6 xl:w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-                              title="Edit Shipment"
-                              aria-label={`Edit shipment ${shipment.repairNumber}`}
-                            >
-                              <Edit3 className="w-3.5 h-3.5 shrink-0" />
-                            </Button>
+                            <Tooltip content="Edit Shipment" side="top">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openEditModalFor(shipment)}
+                                className="h-7 w-6 xl:w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                aria-label={`Edit shipment ${shipment.repairNumber}`}
+                              >
+                                <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                              </Button>
+                            </Tooltip>
 
                             <DropdownMenu>
-                              <DropdownMenuTrigger
-                                aria-label={`More actions for ${shipment.repairNumber}`}
-                                title="More actions"
-                                className="h-7 w-6 xl:w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer outline-none shrink-0"
-                              >
-                                <MoreVertical className="w-3.5 h-3.5 shrink-0" />
-                              </DropdownMenuTrigger>
+                              <Tooltip content="More actions" side="top">
+                                <DropdownMenuTrigger
+                                  aria-label={`More actions for ${shipment.repairNumber}`}
+                                  className="h-7 w-6 xl:w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer outline-none shrink-0"
+                                >
+                                  <MoreVertical className="w-3.5 h-3.5 shrink-0" />
+                                </DropdownMenuTrigger>
+                              </Tooltip>
                               {renderShipmentActionsMenuContent(shipment, view)}
                             </DropdownMenu>
                           </div>
@@ -2070,34 +2080,35 @@ export default function CourierManagement() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => openDetailModal(shipment)}
-                            title={`#${shipment.repairNumber}`}
-                            className="font-mono font-black text-slate-900 dark:text-white hover:text-cyan-600 dark:hover:text-cyan-400 text-xs truncate cursor-pointer tabular-nums"
-                          >
-                            #{shipment.repairNumber}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => copyToClipboard(shipment.repairNumber, `mob-rep-${shipment.id}`)}
-                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 -my-1 rounded cursor-pointer shrink-0"
-                            title="Copy Repair ID"
-                            aria-label={`Copy repair number ${shipment.repairNumber}`}
-                          >
-                            {copiedId === `mob-rep-${shipment.id}` ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-500" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
+                          <Tooltip content={`#${shipment.repairNumber}`} side="top">
+                            <button
+                              type="button"
+                              onClick={() => openDetailModal(shipment)}
+                              className="font-mono font-black text-slate-900 dark:text-white hover:text-cyan-600 dark:hover:text-cyan-400 text-xs truncate cursor-pointer tabular-nums"
+                            >
+                              #{shipment.repairNumber}
+                            </button>
+                          </Tooltip>
+                          <Tooltip content="Copy Repair ID" side="top">
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(shipment.repairNumber, `mob-rep-${shipment.id}`)}
+                              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 -my-1 rounded cursor-pointer shrink-0"
+                              aria-label={`Copy repair number ${shipment.repairNumber}`}
+                            >
+                              {copiedId === `mob-rep-${shipment.id}` ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </Tooltip>
                         </div>
-                        <p
-                          className="text-xs font-medium text-slate-600 dark:text-slate-300 break-words leading-snug mt-0.5"
-                          title={deviceLabel}
-                        >
-                          {deviceLabel || 'Device Model'}
-                        </p>
+                        <Tooltip content={deviceLabel || 'Device Model'} side="top" maxWidth={260}>
+                          <p className="text-xs font-medium text-slate-600 dark:text-slate-300 break-words leading-snug mt-0.5">
+                            {deviceLabel || 'Device Model'}
+                          </p>
+                        </Tooltip>
                       </div>
                     </div>
 
@@ -2126,27 +2137,29 @@ export default function CourierManagement() {
 
                     {view.contactPhone && (
                       <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleDirectCall(view.contactPhone)}
-                          className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-mono font-semibold text-xs cursor-pointer tabular-nums"
-                          title={`Call ${view.contactPhone}`}
-                        >
-                          <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span>{view.contactPhone}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')
-                          }
-                          className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 text-xs font-bold cursor-pointer"
-                          title="Send WhatsApp Update"
-                          aria-label={`Send WhatsApp update for ${shipment.repairNumber}`}
-                        >
-                          <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                          <span>WhatsApp</span>
-                        </button>
+                        <Tooltip content={`Call ${view.contactPhone}`} side="top">
+                          <button
+                            type="button"
+                            onClick={() => handleDirectCall(view.contactPhone)}
+                            className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-mono font-semibold text-xs cursor-pointer tabular-nums"
+                          >
+                            <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span>{view.contactPhone}</span>
+                          </button>
+                        </Tooltip>
+                        <Tooltip content="Send WhatsApp Update" side="top">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')
+                            }
+                            className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 text-xs font-bold cursor-pointer"
+                            aria-label={`Send WhatsApp update for ${shipment.repairNumber}`}
+                          >
+                            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                            <span>WhatsApp</span>
+                          </button>
+                        </Tooltip>
                       </div>
                     )}
 
@@ -2156,40 +2169,41 @@ export default function CourierManagement() {
                           {view.courierName || 'Pending Partner'}
                         </span>
                         {isNepalCanMove(view.courierName) && (
-                          <a
-                            href={NCM_TRACKING_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center w-7 h-7 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 shrink-0"
-                            title="Open Nepal Can Move Tracking Portal"
-                            aria-label="Open Nepal Can Move Tracking Portal"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
+                          <Tooltip content="Open Nepal Can Move Tracking Portal" side="top">
+                            <a
+                              href={NCM_TRACKING_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 shrink-0"
+                              aria-label="Open Nepal Can Move Tracking Portal"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          </Tooltip>
                         )}
                       </div>
 
                       <div className="flex items-center gap-1 min-w-0">
-                        <span
-                          title={view.trackingNo || 'No AWB'}
-                          className="font-mono text-[11px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 border border-indigo-200 dark:border-cyan-800/70 px-2 py-0.5 rounded-md tabular-nums break-all"
-                        >
-                          AWB: {view.trackingNo || 'N/A'}
-                        </span>
+                        <Tooltip content={view.trackingNo || 'No AWB'} side="top">
+                          <span className="font-mono text-[11px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 border border-indigo-200 dark:border-cyan-800/70 px-2 py-0.5 rounded-md tabular-nums break-all">
+                            AWB: {view.trackingNo || 'N/A'}
+                          </span>
+                        </Tooltip>
                         {view.trackingNo && (
-                          <button
-                            type="button"
-                            onClick={() => copyToClipboard(view.trackingNo, `mob-awb-${shipment.id}`)}
-                            className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 cursor-pointer shrink-0"
-                            title="Copy AWB Number"
-                            aria-label={`Copy AWB ${view.trackingNo}`}
-                          >
-                            {copiedId === `mob-awb-${shipment.id}` ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-500" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
+                          <Tooltip content="Copy AWB Number" side="top">
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(view.trackingNo, `mob-awb-${shipment.id}`)}
+                              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 cursor-pointer shrink-0"
+                              aria-label={`Copy AWB ${view.trackingNo}`}
+                            >
+                              {copiedId === `mob-awb-${shipment.id}` ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </Tooltip>
                         )}
                       </div>
                     </div>
@@ -2227,26 +2241,28 @@ export default function CourierManagement() {
                         <span>View</span>
                       </Button>
 
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="outline"
-                        onClick={() => openEditModalFor(shipment)}
-                        className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer"
-                        title="Edit Shipment"
-                        aria-label={`Edit shipment ${shipment.repairNumber}`}
-                      >
-                        <Edit3 className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-                      </Button>
+                      <Tooltip content="Edit Shipment" side="top">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          onClick={() => openEditModalFor(shipment)}
+                          className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer"
+                          aria-label={`Edit shipment ${shipment.repairNumber}`}
+                        >
+                          <Edit3 className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                        </Button>
+                      </Tooltip>
 
                       <DropdownMenu>
-                        <DropdownMenuTrigger
-                          aria-label={`More actions for ${shipment.repairNumber}`}
-                          title="More actions"
-                          className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer outline-none shrink-0"
-                        >
-                          <MoreVertical className="w-4 h-4 shrink-0" />
-                        </DropdownMenuTrigger>
+                        <Tooltip content="More actions" side="top">
+                          <DropdownMenuTrigger
+                            aria-label={`More actions for ${shipment.repairNumber}`}
+                            className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer outline-none shrink-0"
+                          >
+                            <MoreVertical className="w-4 h-4 shrink-0" />
+                          </DropdownMenuTrigger>
+                        </Tooltip>
                         {renderShipmentActionsMenuContent(shipment, view)}
                       </DropdownMenu>
                     </div>

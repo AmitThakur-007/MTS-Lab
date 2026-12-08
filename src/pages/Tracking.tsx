@@ -44,6 +44,7 @@ import {
   sortChronologicalLogs,
   CUSTOMER_TRACKING_MESSAGES,
 } from '@/lib/trackingHelpers';
+import { Tooltip } from '@/components/ui/tooltip';
 
 const statusConfig: Record<
   string,
@@ -1018,14 +1019,16 @@ export default function Tracking() {
                     <div className="flex items-center gap-2 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 self-start sm:self-auto shadow-2xs">
                       <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase">Ticket:</span>
                       <span className="font-mono font-black text-slate-900 dark:text-white text-sm">#{activeRepair.repairNumber}</span>
-                      <button
-                        type="button"
-                        onClick={() => copyRepairNumber(activeRepair.repairNumber)}
-                        className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer transition-colors p-1"
-                        title="Copy Repair Number"
-                      >
-                        {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      </button>
+                      <Tooltip content={copied ? 'Copied!' : 'Copy Repair Number'}>
+                        <button
+                          type="button"
+                          onClick={() => copyRepairNumber(activeRepair.repairNumber)}
+                          className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer transition-colors p-1"
+                          aria-label="Copy Repair Number"
+                        >
+                          {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                        </button>
+                      </Tooltip>
                     </div>
                   </div>
 

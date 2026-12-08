@@ -43,6 +43,7 @@ import {
   SmsReportContainerSkeleton,
 } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 const SMS_REPORT_PAGE_SIZE = 20;
 const AUTHORIZED_SMS_REPORT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] as const;
@@ -1480,9 +1481,11 @@ export default function SmsReports() {
                     {stats.staffActivity.map((staff) => (
                       <tr key={staff.staffId} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                         <td className="py-2.5 px-2.5 min-w-0">
-                          <div className="font-bold text-slate-900 dark:text-slate-100 truncate" title={staff.staffName}>
-                            {staff.staffName}
-                          </div>
+                          <Tooltip content={staff.staffName} maxWidth="280px">
+                            <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                              {staff.staffName}
+                            </div>
+                          </Tooltip>
                           <span className="inline-block mt-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">
                             {staff.staffRole.replace(/_/g, ' ')}
                           </span>
@@ -1536,8 +1539,10 @@ export default function SmsReports() {
                         key={staff.staffId}
                         className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100 truncate" title={staff.staffName}>
-                          {staff.staffName}
+                        <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100 min-w-0">
+                          <Tooltip content={staff.staffName} side="top">
+                            <span className="block truncate">{staff.staffName}</span>
+                          </Tooltip>
                         </td>
                         <td className="py-2.5 px-3 min-w-0">
                           <Badge
@@ -1914,22 +1919,23 @@ export default function SmsReports() {
                           </div>
                         </div>
 
-                        <Badge
-                          variant="outline"
-                          title={statusMeta.raw}
-                          className={cn(
-                            'text-[10px] font-bold shrink-0 max-w-[130px] truncate',
-                            statusMeta.tone === 'confirmed'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
-                              : statusMeta.tone === 'failed'
-                              ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
-                              : statusMeta.tone === 'pending'
-                              ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
-                              : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                          )}
-                        >
-                          {statusMeta.label}
-                        </Badge>
+                        <Tooltip content={statusMeta.raw} side="top">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'text-[10px] font-bold shrink-0 max-w-[130px] truncate',
+                              statusMeta.tone === 'confirmed'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
+                                : statusMeta.tone === 'failed'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
+                                : statusMeta.tone === 'pending'
+                                ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
+                                : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                            )}
+                          >
+                            {statusMeta.label}
+                          </Badge>
+                        </Tooltip>
                       </div>
 
                       {log.messageContent && (
@@ -2023,35 +2029,42 @@ export default function SmsReports() {
                           className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors align-top"
                         >
                           <td className="py-2.5 px-2.5 min-w-0 space-y-1.5">
-                            <div className="font-mono font-bold text-slate-900 dark:text-slate-100 truncate" title={`#${log.repairNumber || '—'}`}>
-                              #{log.repairNumber || '—'}
-                            </div>
-                            <Badge
-                              variant="outline"
-                              title={statusMeta.raw}
-                              className={cn(
-                                'text-[10px] font-bold max-w-full truncate inline-flex',
-                                statusMeta.tone === 'confirmed'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
-                                  : statusMeta.tone === 'failed'
-                                  ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
-                                  : statusMeta.tone === 'pending'
-                                  ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
-                                  : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                              )}
-                            >
-                              {statusMeta.label}
-                            </Badge>
+                            <Tooltip content={`#${log.repairNumber || '—'}`} side="top">
+                              <div className="font-mono font-bold text-slate-900 dark:text-slate-100 truncate">
+                                #{log.repairNumber || '—'}
+                              </div>
+                            </Tooltip>
+                            <Tooltip content={statusMeta.raw} side="top">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'text-[10px] font-bold max-w-full truncate inline-flex',
+                                  statusMeta.tone === 'confirmed'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
+                                    : statusMeta.tone === 'failed'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
+                                    : statusMeta.tone === 'pending'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
+                                    : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                                )}
+                              >
+                                {statusMeta.label}
+                              </Badge>
+                            </Tooltip>
                           </td>
 
                           <td className="py-2.5 px-2.5 min-w-0 space-y-1">
-                            <div className="font-semibold text-slate-900 dark:text-slate-100 truncate" title={log.customerName || 'Customer'}>
-                              {log.customerName || 'Customer'}
-                            </div>
-                            <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400 truncate" title={phoneStr}>
-                              <span className="text-slate-400 dark:text-slate-500 font-sans mr-1">Ph:</span>
-                              {phoneStr}
-                            </div>
+                            <Tooltip content={log.customerName || 'Customer'} side="top" maxWidth={240}>
+                              <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                {log.customerName || 'Customer'}
+                              </div>
+                            </Tooltip>
+                            <Tooltip content={phoneStr} side="top">
+                              <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400 truncate">
+                                <span className="text-slate-400 dark:text-slate-500 font-sans mr-1">Ph:</span>
+                                {phoneStr}
+                              </div>
+                            </Tooltip>
                             <Badge
                               variant="outline"
                               className={cn(
@@ -2066,27 +2079,30 @@ export default function SmsReports() {
                           </td>
 
                           <td className="py-2.5 px-2.5 min-w-0">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedAuditLog(log)}
-                              title="Click to inspect complete message"
-                              className="w-full text-left group/msg cursor-pointer rounded-lg p-1 -m-1 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-                            >
-                              <p className="text-slate-700 dark:text-slate-300 italic line-clamp-2 break-words leading-snug">
-                                &ldquo;{log.messageContent || '—'}&rdquo;
-                              </p>
-                              <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-cyan-700 dark:text-cyan-400">
-                                <Eye className="w-3 h-3 shrink-0" />
-                                <span>View full</span>
-                              </span>
-                            </button>
+                            <Tooltip content="Click to inspect complete message" side="top">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedAuditLog(log)}
+                                className="w-full text-left group/msg cursor-pointer rounded-lg p-1 -m-1 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+                              >
+                                <p className="text-slate-700 dark:text-slate-300 italic line-clamp-2 break-words leading-snug">
+                                  &ldquo;{log.messageContent || '—'}&rdquo;
+                                </p>
+                                <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-cyan-700 dark:text-cyan-400">
+                                  <Eye className="w-3 h-3 shrink-0" />
+                                  <span>View full</span>
+                                </span>
+                              </button>
+                            </Tooltip>
                           </td>
 
                           <td className="py-2.5 px-2.5 min-w-0 text-right space-y-1">
-                            <div className="text-slate-800 dark:text-slate-200 font-medium truncate" title={log.senderStaffName || 'System'}>
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 mr-1">By:</span>
-                              {log.senderStaffName || 'System'}
-                            </div>
+                            <Tooltip content={log.senderStaffName || 'System'} side="top">
+                              <div className="text-slate-800 dark:text-slate-200 font-medium truncate">
+                                <span className="text-[10px] text-slate-400 dark:text-slate-500 mr-1">By:</span>
+                                {log.senderStaffName || 'System'}
+                              </div>
+                            </Tooltip>
                             <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono leading-tight">
                               <div>{ts.date}</div>
                               {ts.time && <div className="text-[10px] text-slate-500 dark:text-slate-400">{ts.time}</div>}
@@ -2142,85 +2158,85 @@ export default function SmsReports() {
                           key={log.id}
                           className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors align-middle"
                         >
-                          <td
-                            className="py-2.5 px-2.5 font-mono font-bold text-slate-900 dark:text-slate-100 truncate"
-                            title={`#${log.repairNumber || '—'}`}
-                          >
-                            #{log.repairNumber || '—'}
+                          <td className="py-2.5 px-2.5 font-mono font-bold text-slate-900 dark:text-slate-100 min-w-0">
+                            <Tooltip content={`#${log.repairNumber || '—'}`} side="top">
+                              <span className="block truncate">#{log.repairNumber || '—'}</span>
+                            </Tooltip>
                           </td>
-                          <td
-                            className="py-2.5 px-2.5 font-semibold text-slate-800 dark:text-slate-200 truncate"
-                            title={log.customerName || 'Customer'}
-                          >
-                            {log.customerName || 'Customer'}
+                          <td className="py-2.5 px-2.5 font-semibold text-slate-800 dark:text-slate-200 min-w-0">
+                            <Tooltip content={log.customerName || 'Customer'} side="top" maxWidth={240}>
+                              <span className="block truncate">{log.customerName || 'Customer'}</span>
+                            </Tooltip>
                           </td>
-                          <td
-                            className="py-2.5 px-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 truncate"
-                            title={phoneStr}
-                          >
-                            {phoneStr}
+                          <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 min-w-0">
+                            <Tooltip content={phoneStr} side="top">
+                              <span className="block truncate">{phoneStr}</span>
+                            </Tooltip>
                           </td>
                           <td className="py-2.5 px-2.5 min-w-0">
-                            <Badge
-                              variant="outline"
-                              title={log.channel || 'SMS'}
-                              className={cn(
-                                'text-[10px] max-w-full truncate inline-flex',
-                                channelMeta.isWhatsapp
-                                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70'
-                                  : 'text-slate-700 bg-slate-50 border-slate-200 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700'
-                              )}
-                            >
-                              {channelMeta.label}
-                            </Badge>
+                            <Tooltip content={log.channel || 'SMS'} side="top">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'text-[10px] max-w-full truncate inline-flex',
+                                  channelMeta.isWhatsapp
+                                    ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70'
+                                    : 'text-slate-700 bg-slate-50 border-slate-200 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700'
+                                )}
+                              >
+                                {channelMeta.label}
+                              </Badge>
+                            </Tooltip>
                           </td>
                           <td className="py-2.5 px-2.5 min-w-0">
-                            <Badge
-                              variant="outline"
-                              title={statusMeta.raw}
-                              className={cn(
-                                'text-[10px] font-bold max-w-full truncate inline-flex',
-                                statusMeta.tone === 'confirmed'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
-                                  : statusMeta.tone === 'failed'
-                                  ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
-                                  : statusMeta.tone === 'pending'
-                                  ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
-                                  : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                              )}
-                            >
-                              {statusMeta.label}
-                            </Badge>
+                            <Tooltip content={statusMeta.raw} side="top">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'text-[10px] font-bold max-w-full truncate inline-flex',
+                                  statusMeta.tone === 'confirmed'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
+                                    : statusMeta.tone === 'failed'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
+                                    : statusMeta.tone === 'pending'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
+                                    : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                                )}
+                              >
+                                {statusMeta.label}
+                              </Badge>
+                            </Tooltip>
                           </td>
-                          <td
-                            className="py-2.5 px-2.5 text-slate-700 dark:text-slate-300 truncate"
-                            title={log.senderStaffName || 'System'}
-                          >
-                            {log.senderStaffName || 'System'}
+                          <td className="py-2.5 px-2.5 text-slate-700 dark:text-slate-300 min-w-0">
+                            <Tooltip content={log.senderStaffName || 'System'} side="top">
+                              <span className="block truncate">{log.senderStaffName || 'System'}</span>
+                            </Tooltip>
                           </td>
                           <td className="py-2.5 px-2.5 min-w-0">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedAuditLog(log)}
-                              title={log.messageContent || 'View full message'}
-                              className="w-full text-left flex items-start gap-1.5 group/preview cursor-pointer rounded-md p-1 -m-1 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0"
-                            >
-                              <span className="flex-1 min-w-0 line-clamp-2 break-words text-slate-600 dark:text-slate-300 italic leading-snug">
-                                &ldquo;{log.messageContent || '—'}&rdquo;
-                              </span>
-                              <Eye className="w-3.5 h-3.5 text-slate-400 group-hover/preview:text-cyan-600 dark:group-hover/preview:text-cyan-400 shrink-0 mt-0.5 transition-colors" />
-                            </button>
+                            <Tooltip content={log.messageContent || 'View full message'} side="top" maxWidth={320}>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedAuditLog(log)}
+                                className="w-full text-left flex items-start gap-1.5 group/preview cursor-pointer rounded-md p-1 -m-1 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-w-0"
+                              >
+                                <span className="flex-1 min-w-0 line-clamp-2 break-words text-slate-600 dark:text-slate-300 italic leading-snug">
+                                  &ldquo;{log.messageContent || '—'}&rdquo;
+                                </span>
+                                <Eye className="w-3.5 h-3.5 text-slate-400 group-hover/preview:text-cyan-600 dark:group-hover/preview:text-cyan-400 shrink-0 mt-0.5 transition-colors" />
+                              </button>
+                            </Tooltip>
                           </td>
-                          <td
-                            className="py-2.5 px-2.5 text-right text-slate-600 dark:text-slate-400 text-[11px] font-mono leading-tight"
-                            title={ts.full}
-                          >
-                            <div className="truncate">{ts.date}</div>
-                            {ts.time && (
-                              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                                {ts.time}
+                          <td className="py-2.5 px-2.5 text-right text-slate-600 dark:text-slate-400 text-[11px] font-mono leading-tight">
+                            <Tooltip content={ts.full} side="top">
+                              <div className="min-w-0">
+                                <div className="truncate">{ts.date}</div>
+                                {ts.time && (
+                                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                    {ts.time}
+                                  </div>
+                                )}
                               </div>
-                            )}
+                            </Tooltip>
                           </td>
                         </tr>
                       );

@@ -53,6 +53,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface TransferRequestsTabProps {
   transfers: EnrichedTransferRequest[];
@@ -497,12 +498,16 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                             <span className="font-mono font-black text-xs text-indigo-600 dark:text-indigo-400 block">
                               #{t.repairNumber}
                             </span>
-                            <span className="font-extrabold text-slate-900 dark:text-white truncate block max-w-[180px]" title={formatDeviceName(t.deviceBrand, t.deviceModel).fullName}>
-                              {formatDeviceName(t.deviceBrand, t.deviceModel).fullName}
-                            </span>
-                            <span className="text-[11px] text-slate-400 truncate block max-w-[180px]" title={`${t.customerName || ''} ${t.customerPhone ? `(${t.customerPhone})` : ''}`.trim()}>
-                              {t.customerName} {t.customerPhone ? `(${t.customerPhone})` : ''}
-                            </span>
+                            <Tooltip content={formatDeviceName(t.deviceBrand, t.deviceModel).fullName} side="top">
+                              <span className="font-extrabold text-slate-900 dark:text-white truncate block max-w-[180px]">
+                                {formatDeviceName(t.deviceBrand, t.deviceModel).fullName}
+                              </span>
+                            </Tooltip>
+                            <Tooltip content={`${t.customerName || ''} ${t.customerPhone ? `(${t.customerPhone})` : ''}`.trim()} side="top">
+                              <span className="text-[11px] text-slate-400 truncate block max-w-[180px]">
+                                {t.customerName} {t.customerPhone ? `(${t.customerPhone})` : ''}
+                              </span>
+                            </Tooltip>
                           </div>
                         </td>
 

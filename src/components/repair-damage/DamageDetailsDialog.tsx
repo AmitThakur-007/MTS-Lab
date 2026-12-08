@@ -13,6 +13,7 @@ import { DamageRecord, getComponentBadgeColor } from './types';
 import { formatDeviceName } from '@/lib/device';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface Props {
   isOpen: boolean;
@@ -76,9 +77,11 @@ export const DamageDetailsDialog: React.FC<Props> = ({
               <div className="mts-surface-secondary grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-xs">
                 <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Responsible Staff</span>
-                  <span className="font-extrabold text-slate-900 dark:text-white text-sm truncate block" title={record.staffName}>
-                    {record.staffName}
-                  </span>
+                  <Tooltip content={record.staffName} side="top" maxWidth={280}>
+                    <span className="font-extrabold text-slate-900 dark:text-white text-sm truncate block">
+                      {record.staffName}
+                    </span>
+                  </Tooltip>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">
                     ({record.staffRole?.replace(/_/g, ' ') || 'Staff'})
                   </span>
@@ -100,9 +103,11 @@ export const DamageDetailsDialog: React.FC<Props> = ({
                 <div className="mts-surface-card grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-white dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-800">
                   <div className="min-w-0">
                     <span className="text-[10px] text-slate-400 font-bold block">Device Model</span>
-                    <span className="font-bold text-slate-900 dark:text-white truncate block" title={deviceName}>
-                      {deviceName}
-                    </span>
+                    <Tooltip content={deviceName} side="top" maxWidth={280}>
+                      <span className="font-bold text-slate-900 dark:text-white truncate block">
+                        {deviceName}
+                      </span>
+                    </Tooltip>
                   </div>
                   <div className="min-w-0">
                     <span className="text-[10px] text-slate-400 font-bold block">Repair Job #</span>

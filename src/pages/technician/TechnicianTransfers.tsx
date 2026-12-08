@@ -52,6 +52,7 @@ import { TechnicianTransfersSkeleton } from './TechnicianSkeletons';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export type TransferTab = 'INCOMING' | 'OUTGOING' | 'HISTORY';
 
@@ -511,19 +512,21 @@ export default function TechnicianTransfers() {
 
                 <CardContent className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between min-w-0">
                   <div className="space-y-2.5 min-w-0">
-                    <div className="text-xs text-[var(--text-muted)] min-w-0 truncate" title={isIncoming ? (transfer.senderTechnicianName || 'Technician') : (transfer.targetTechnicianName || 'Specialist')}>
-                      {isIncoming ? (
-                        <>
-                          <span className="font-semibold text-[var(--text-muted)]">From Colleague:</span>{' '}
-                          <strong className="text-[var(--text-primary)]">{transfer.senderTechnicianName || 'Technician'}</strong>
-                        </>
-                      ) : (
-                        <>
-                          <span className="font-semibold text-[var(--text-muted)]">Sent to:</span>{' '}
-                          <strong className="text-[var(--text-primary)]">{transfer.targetTechnicianName || 'Specialist'}</strong>
-                        </>
-                      )}
-                    </div>
+                    <Tooltip content={isIncoming ? (transfer.senderTechnicianName || 'Technician') : (transfer.targetTechnicianName || 'Specialist')} maxWidth="260px">
+                      <div className="text-xs text-[var(--text-muted)] min-w-0 truncate">
+                        {isIncoming ? (
+                          <>
+                            <span className="font-semibold text-[var(--text-muted)]">From Colleague:</span>{' '}
+                            <strong className="text-[var(--text-primary)]">{transfer.senderTechnicianName || 'Technician'}</strong>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold text-[var(--text-muted)]">Sent to:</span>{' '}
+                            <strong className="text-[var(--text-primary)]">{transfer.targetTechnicianName || 'Specialist'}</strong>
+                          </>
+                        )}
+                      </div>
+                    </Tooltip>
 
                     <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-subtle)] text-xs min-w-0">
                       <span className="font-bold text-[var(--text-muted)] uppercase text-[10px] block mb-0.5">Transfer Reason</span>

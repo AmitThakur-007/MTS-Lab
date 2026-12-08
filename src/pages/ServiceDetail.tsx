@@ -46,6 +46,7 @@ import {
 } from '@/lib/seo';
 import { useServiceCache } from '@/store/serviceCache';
 import { toast } from 'sonner';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export default function ServiceDetail() {
   const { slug } = useParams<{ slug: string }>();
@@ -331,13 +332,14 @@ export default function ServiceDetail() {
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
             <Link to="/services" className="hover:text-slate-900 dark:hover:text-white font-medium shrink-0 transition-colors">Repair Services</Link>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-            <span 
-              className="font-bold text-slate-900 dark:text-white truncate max-w-[160px] sm:max-w-xs md:max-w-md lg:max-w-xl shrink-0"
-              aria-current="page"
-              title={service.serviceName}
-            >
-              {service.serviceName}
-            </span>
+            <Tooltip content={service.serviceName} maxWidth="320px">
+              <span 
+                className="font-bold text-slate-900 dark:text-white truncate max-w-[160px] sm:max-w-xs md:max-w-md lg:max-w-xl shrink-0"
+                aria-current="page"
+              >
+                {service.serviceName}
+              </span>
+            </Tooltip>
           </nav>
         </div>
 
@@ -603,13 +605,14 @@ export default function ServiceDetail() {
                 </div>
                 <div className="flex items-center justify-between">
                   <strong>{OPERATING_HOURS.saturdayDayLabel}:</strong>
-                  <a
-                    href={OPERATING_HOURS.phoneTel}
-                    className="text-amber-600 dark:text-amber-400 hover:underline font-semibold"
-                    title={`Call MTS Lab at ${OPERATING_HOURS.phone}`}
-                  >
-                    {OPERATING_HOURS.saturdayActionLabel}
-                  </a>
+                  <Tooltip content={`Call MTS Lab at ${OPERATING_HOURS.phone}`}>
+                    <a
+                      href={OPERATING_HOURS.phoneTel}
+                      className="text-amber-600 dark:text-amber-400 hover:underline font-semibold"
+                    >
+                      {OPERATING_HOURS.saturdayActionLabel}
+                    </a>
+                  </Tooltip>
                 </div>
               </div>
               <div className="pt-1">

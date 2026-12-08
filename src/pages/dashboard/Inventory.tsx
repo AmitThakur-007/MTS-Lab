@@ -89,6 +89,7 @@ import { StatCardSkeleton, TableSkeleton, FilterBarSkeleton } from '@/components
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 const REPAIR_CATEGORIES = [
   'Displays',
@@ -1696,40 +1697,46 @@ export default function Inventory() {
                       </SelectContent>
                     </Select>
 
-                    <Button
-                      size="icon-sm"
-                      variant="outline"
-                      onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
-                      className="rounded-2xl h-10 w-10 border-slate-200 bg-slate-50/50"
-                      title={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
-                    >
-                      <ArrowUpDown className="h-3.5 w-3.5 text-slate-600" />
-                    </Button>
+                    <Tooltip content={sortOrder === 'asc' ? 'Ascending' : 'Descending'} side="top">
+                      <Button
+                        size="icon-sm"
+                        variant="outline"
+                        onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
+                        aria-label={sortOrder === 'asc' ? 'Sort ascending' : 'Sort descending'}
+                        className="rounded-2xl h-10 w-10 border-slate-200 bg-slate-50/50"
+                      >
+                        <ArrowUpDown className="h-3.5 w-3.5 text-slate-600" />
+                      </Button>
+                    </Tooltip>
                   </>
                 )}
 
                 {/* View Toggle */}
                 <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl border border-slate-200/60 dark:border-slate-700">
-                  <button
-                    onClick={() => setViewMode('grid')}
-                    className={cn(
-                      "p-2 rounded-xl transition-all cursor-pointer",
-                      viewMode === 'grid' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-bold" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                    )}
-                    title="Grid View"
-                  >
-                    <Grid className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => setViewMode('table')}
-                    className={cn(
-                      "p-2 rounded-xl transition-all cursor-pointer",
-                      viewMode === 'table' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-bold" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                    )}
-                    title="Table View"
-                  >
-                    <List className="h-4 w-4" />
-                  </button>
+                  <Tooltip content="Grid View" side="top">
+                    <button
+                      onClick={() => setViewMode('grid')}
+                      aria-label="Grid View"
+                      className={cn(
+                        "p-2 rounded-xl transition-all cursor-pointer",
+                        viewMode === 'grid' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-bold" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      )}
+                    >
+                      <Grid className="h-4 w-4" />
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Table View" side="top">
+                    <button
+                      onClick={() => setViewMode('table')}
+                      aria-label="Table View"
+                      className={cn(
+                        "p-2 rounded-xl transition-all cursor-pointer",
+                        viewMode === 'table' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-bold" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      )}
+                    >
+                      <List className="h-4 w-4" />
+                    </button>
+                  </Tooltip>
                 </div>
               </div>
             )}
@@ -2010,25 +2017,29 @@ export default function Inventory() {
                               </Button>
                             ) : (
                               <>
-                                <Button
-                                  size="icon-xs"
-                                  variant="ghost"
-                                  onClick={() => handleOpenRenameFolder('brand', b.brand)}
-                                  className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
-                                  title="Rename Brand"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                </Button>
-                                {canDelete && (
+                                <Tooltip content="Rename Brand" side="top">
                                   <Button
                                     size="icon-xs"
                                     variant="ghost"
-                                    onClick={() => handleOpenDeleteFolder('brand', b.brand)}
-                                    className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
-                                    title="Delete Brand Folder"
+                                    onClick={() => handleOpenRenameFolder('brand', b.brand)}
+                                    aria-label="Rename Brand"
+                                    className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <Edit3 className="h-3.5 w-3.5" />
                                   </Button>
+                                </Tooltip>
+                                {canDelete && (
+                                  <Tooltip content="Delete Brand Folder" side="top">
+                                    <Button
+                                      size="icon-xs"
+                                      variant="ghost"
+                                      onClick={() => handleOpenDeleteFolder('brand', b.brand)}
+                                      aria-label="Delete Brand Folder"
+                                      className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </Tooltip>
                                 )}
                               </>
                             )}
@@ -2131,25 +2142,29 @@ export default function Inventory() {
                               </Button>
                             ) : (
                               <>
-                                <Button
-                                  size="icon-xs"
-                                  variant="ghost"
-                                  onClick={() => handleOpenRenameFolder('model', m.model)}
-                                  className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
-                                  title="Rename Model"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                </Button>
-                                {canDelete && (
+                                <Tooltip content="Rename Model" side="top">
                                   <Button
                                     size="icon-xs"
                                     variant="ghost"
-                                    onClick={() => handleOpenDeleteFolder('model', m.model)}
-                                    className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
-                                    title="Delete Model Folder"
+                                    onClick={() => handleOpenRenameFolder('model', m.model)}
+                                    aria-label="Rename Model"
+                                    className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <Edit3 className="h-3.5 w-3.5" />
                                   </Button>
+                                </Tooltip>
+                                {canDelete && (
+                                  <Tooltip content="Delete Model Folder" side="top">
+                                    <Button
+                                      size="icon-xs"
+                                      variant="ghost"
+                                      onClick={() => handleOpenDeleteFolder('model', m.model)}
+                                      aria-label="Delete Model Folder"
+                                      className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </Tooltip>
                                 )}
                               </>
                             )}
@@ -2255,25 +2270,29 @@ export default function Inventory() {
                               </Button>
                             ) : (
                               <>
-                                <Button
-                                  size="icon-xs"
-                                  variant="ghost"
-                                  onClick={() => handleOpenRenameFolder('category', c.category)}
-                                  className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
-                                  title="Rename Category"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                </Button>
-                                {canDelete && (
+                                <Tooltip content="Rename Category" side="top">
                                   <Button
                                     size="icon-xs"
                                     variant="ghost"
-                                    onClick={() => handleOpenDeleteFolder('category', c.category)}
-                                    className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
-                                    title="Delete Category Folder"
+                                    onClick={() => handleOpenRenameFolder('category', c.category)}
+                                    aria-label="Rename Category"
+                                    className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <Edit3 className="h-3.5 w-3.5" />
                                   </Button>
+                                </Tooltip>
+                                {canDelete && (
+                                  <Tooltip content="Delete Category Folder" side="top">
+                                    <Button
+                                      size="icon-xs"
+                                      variant="ghost"
+                                      onClick={() => handleOpenDeleteFolder('category', c.category)}
+                                      aria-label="Delete Category Folder"
+                                      className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </Tooltip>
                                 )}
                               </>
                             )}
@@ -2353,20 +2372,23 @@ export default function Inventory() {
                           return (
                             <TableRow key={item.id} className={cn("border-slate-100 dark:border-slate-800 transition-colors", isSelected ? "bg-indigo-50/30 dark:bg-indigo-950/20" : "hover:bg-slate-50/50 dark:hover:bg-slate-800/40")}>
                               <TableCell className="py-4 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleSelectId(item.id)}
-                                  aria-label={`Select ${item.name}`}
-                                  title={`Select ${item.name}`}
-                                  className="text-slate-400 hover:text-black dark:hover:text-white"
-                                >
-                                  {isSelected ? <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" /> : <Square className="h-4 w-4 shrink-0" />}
-                                </button>
+                                <Tooltip content={`Select ${item.name}`} side="top" maxWidth={260}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleSelectId(item.id)}
+                                    aria-label={`Select ${item.name}`}
+                                    className="text-slate-400 hover:text-black dark:hover:text-white"
+                                  >
+                                    {isSelected ? <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" /> : <Square className="h-4 w-4 shrink-0" />}
+                                  </button>
+                                </Tooltip>
                               </TableCell>
 
                               <TableCell className="py-4" onClick={() => handleOpenDetails(item)}>
                                 <div className="cursor-pointer min-w-0">
-                                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm block hover:underline break-words" title={item.name}>{item.name}</span>
+                                  <Tooltip content={item.name} side="top" maxWidth={280}>
+                                    <span className="font-bold text-slate-900 dark:text-slate-100 text-sm block hover:underline break-words">{item.name}</span>
+                                  </Tooltip>
                                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                                     {item.storageLocation && (
                                       <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded font-mono">
@@ -2415,77 +2437,88 @@ export default function Inventory() {
                               <TableCell className="py-4 text-center">
                                 <div className="flex items-center justify-center gap-1.5">
                                   {item.status === 'ARCHIVED' || stockFilter === 'ARCHIVED' ? (
-                                    <Button
-                                      size="xs"
-                                      onClick={() => handleRestoreItem(item)}
-                                      className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 font-bold flex items-center gap-1"
-                                      title="Restore Part to Active Stock"
-                                    >
-                                      <RotateCcw className="h-3.5 w-3.5 mr-1 shrink-0" /> Restore Part
-                                    </Button>
+                                    <Tooltip content="Restore Part to Active Stock" side="top">
+                                      <Button
+                                        size="xs"
+                                        onClick={() => handleRestoreItem(item)}
+                                        className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 font-bold flex items-center gap-1"
+                                      >
+                                        <RotateCcw className="h-3.5 w-3.5 mr-1 shrink-0" /> Restore Part
+                                      </Button>
+                                    </Tooltip>
                                   ) : (
                                     <>
-                                      <Button
-                                        size="xs"
-                                        onClick={() => handleOpenStockIn(item)}
-                                        className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 font-bold"
-                                        title="Stock In (+)"
-                                      >
-                                        <ArrowDownLeft className="h-3.5 w-3.5 mr-1 shrink-0" /> + Stock
-                                      </Button>
+                                      <Tooltip content="Stock In (+)" side="top">
+                                        <Button
+                                          size="xs"
+                                          onClick={() => handleOpenStockIn(item)}
+                                          className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 font-bold"
+                                        >
+                                          <ArrowDownLeft className="h-3.5 w-3.5 mr-1 shrink-0" /> + Stock
+                                        </Button>
+                                      </Tooltip>
 
-                                      <Button
-                                        size="xs"
-                                        onClick={() => handleOpenStockOut(item)}
-                                        disabled={item.currentStock <= 0}
-                                        className="rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900 font-bold disabled:opacity-40"
-                                        title="Stock Out (-)"
-                                      >
-                                        <ArrowUpRight className="h-3.5 w-3.5 mr-1 shrink-0" /> - Use
-                                      </Button>
+                                      <Tooltip content="Stock Out (-)" side="top">
+                                        <Button
+                                          size="xs"
+                                          onClick={() => handleOpenStockOut(item)}
+                                          disabled={item.currentStock <= 0}
+                                          className="rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900 font-bold disabled:opacity-40"
+                                        >
+                                          <ArrowUpRight className="h-3.5 w-3.5 mr-1 shrink-0" /> - Use
+                                        </Button>
+                                      </Tooltip>
 
-                                      <Button
-                                        size="icon-xs"
-                                        variant="ghost"
-                                        onClick={() => handleOpenAdjustStock(item)}
-                                        className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
-                                        title="Physical Stock Adjustment"
-                                      >
-                                        <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-                                      </Button>
-
-                                      <Button
-                                        size="icon-xs"
-                                        variant="ghost"
-                                        onClick={() => handleOpenHistory(item)}
-                                        className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
-                                        title="Stock Movement Logs"
-                                      >
-                                        <History className="h-3.5 w-3.5 shrink-0" />
-                                      </Button>
-
-                                      {canManage && (
+                                      <Tooltip content="Physical Stock Adjustment" side="top">
                                         <Button
                                           size="icon-xs"
                                           variant="ghost"
-                                          onClick={() => handleOpenEditItem(item)}
+                                          onClick={() => handleOpenAdjustStock(item)}
+                                          aria-label="Physical Stock Adjustment"
                                           className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
-                                          title="Edit Specs"
                                         >
-                                          <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                                          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
                                         </Button>
+                                      </Tooltip>
+
+                                      <Tooltip content="Stock Movement Logs" side="top">
+                                        <Button
+                                          size="icon-xs"
+                                          variant="ghost"
+                                          onClick={() => handleOpenHistory(item)}
+                                          aria-label="Stock Movement Logs"
+                                          className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                                        >
+                                          <History className="h-3.5 w-3.5 shrink-0" />
+                                        </Button>
+                                      </Tooltip>
+
+                                      {canManage && (
+                                        <Tooltip content="Edit Specs" side="top">
+                                          <Button
+                                            size="icon-xs"
+                                            variant="ghost"
+                                            onClick={() => handleOpenEditItem(item)}
+                                            aria-label="Edit Specs"
+                                            className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                                          >
+                                            <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                                          </Button>
+                                        </Tooltip>
                                       )}
 
                                       {canDelete && (
-                                        <Button
-                                          size="icon-xs"
-                                          variant="ghost"
-                                          onClick={() => handleArchiveSingleItem(item)}
-                                          className="rounded-xl text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
-                                          title="Archive Part"
-                                        >
-                                          <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                                        </Button>
+                                        <Tooltip content="Archive Part" side="top">
+                                          <Button
+                                            size="icon-xs"
+                                            variant="ghost"
+                                            onClick={() => handleArchiveSingleItem(item)}
+                                            aria-label="Archive Part"
+                                            className="rounded-xl text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
+                                          >
+                                            <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                                          </Button>
+                                        </Tooltip>
                                       )}
                                     </>
                                   )}
@@ -3883,45 +3916,53 @@ function ItemCard({
             >
               <ArrowUpRight className="h-3 w-3 mr-1 shrink-0" /> - Use
             </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              onClick={onOpenAdjust}
-              className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
-              title="Adjust Physical Count"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-            </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              onClick={onOpenHistory}
-              className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
-              title="View History"
-            >
-              <History className="h-3.5 w-3.5 shrink-0" />
-            </Button>
-            {canManage && (
+            <Tooltip content="Adjust Physical Count" side="top">
               <Button
                 size="icon-xs"
                 variant="ghost"
-                onClick={onOpenEdit}
+                onClick={onOpenAdjust}
+                aria-label="Adjust Physical Count"
                 className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
-                title="Edit Specs"
               >
-                <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
               </Button>
+            </Tooltip>
+            <Tooltip content="View History" side="top">
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                onClick={onOpenHistory}
+                aria-label="View History"
+                className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
+              >
+                <History className="h-3.5 w-3.5 shrink-0" />
+              </Button>
+            </Tooltip>
+            {canManage && (
+              <Tooltip content="Edit Specs" side="top">
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={onOpenEdit}
+                  aria-label="Edit Specs"
+                  className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
+                >
+                  <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                </Button>
+              </Tooltip>
             )}
             {canDelete && (
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                onClick={onArchive}
-                className="rounded-xl text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
-                title="Archive Part"
-              >
-                <Trash2 className="h-3.5 w-3.5 shrink-0" />
-              </Button>
+              <Tooltip content="Archive Part" side="top">
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={onArchive}
+                  aria-label="Archive Part"
+                  className="rounded-xl text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
+                >
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                </Button>
+              </Tooltip>
             )}
           </>
         ) : (

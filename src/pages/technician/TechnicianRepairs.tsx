@@ -65,6 +65,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { REPAIRS_PER_PAGE, clampPage } from '@/lib/pagination';
 import TechnicianHeader from './TechnicianHeader';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 import {
   DeviceCategory,
   DEVICE_CATEGORIES,
@@ -673,45 +674,51 @@ export default function TechnicianRepairs() {
 
             {/* View Mode Toggle: Grid vs Table */}
             <div className="flex items-center p-1 bg-[var(--surface-secondary)] rounded-xl border border-[var(--border-default)] shrink-0">
-              <button
-                type="button"
-                onClick={() => setViewMode('CARDS')}
-                className={cn(
-                  "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                  viewMode === 'CARDS'
-                    ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                )}
-                title="Grid Cards View"
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('TABLE')}
-                className={cn(
-                  "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                  viewMode === 'TABLE'
-                    ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                )}
-                title="Compact Table View"
-              >
-                <TableIcon className="h-4 w-4" />
-              </button>
+              <Tooltip content="Grid Cards View">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('CARDS')}
+                  className={cn(
+                    "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                    viewMode === 'CARDS'
+                      ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  )}
+                  aria-label="Grid Cards View"
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+              </Tooltip>
+              <Tooltip content="Compact Table View">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('TABLE')}
+                  className={cn(
+                    "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                    viewMode === 'TABLE'
+                      ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  )}
+                  aria-label="Compact Table View"
+                >
+                  <TableIcon className="h-4 w-4" />
+                </button>
+              </Tooltip>
             </div>
 
             {/* Reset Filters */}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleResetFilters}
-              className="h-10 px-2.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-              title="Reset All Filters"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </Button>
+            <Tooltip content="Reset All Filters">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleResetFilters}
+                className="h-10 px-2.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                aria-label="Reset All Filters"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </Button>
+            </Tooltip>
           </div>
         </div>
 
@@ -789,20 +796,26 @@ export default function TechnicianRepairs() {
                   <CardContent className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between min-w-0">
                     <div className="space-y-2.5 min-w-0">
                       <div className="min-w-0">
-                        <div className="text-sm font-bold text-[var(--text-primary)] truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
-                          {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
-                        </div>
-                        <div className="text-xs text-[var(--text-muted)] font-medium truncate" title={repair.customerName ? `${repair.customerName} ${repair.customerPhone || ''}` : 'Walk-in'}>
-                          Customer: <strong className="text-[var(--text-primary)]">{repair.customerName || 'Walk-in'}</strong>
-                          {repair.customerPhone ? ` • ${repair.customerPhone}` : ''}
-                        </div>
+                        <Tooltip content={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName} maxWidth="280px">
+                          <div className="text-sm font-bold text-[var(--text-primary)] truncate">
+                            {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
+                          </div>
+                        </Tooltip>
+                        <Tooltip content={repair.customerName ? `${repair.customerName} ${repair.customerPhone || ''}` : 'Walk-in'} maxWidth="280px">
+                          <div className="text-xs text-[var(--text-muted)] font-medium truncate">
+                            Customer: <strong className="text-[var(--text-primary)]">{repair.customerName || 'Walk-in'}</strong>
+                            {repair.customerPhone ? ` • ${repair.customerPhone}` : ''}
+                          </div>
+                        </Tooltip>
                       </div>
 
                       <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-subtle)] text-xs min-w-0">
                         <span className="font-bold text-[var(--text-muted)] uppercase text-[10px] block mb-0.5">Problem</span>
-                        <p className="text-[var(--text-secondary)] font-medium line-clamp-2 break-words" title={repair.problemDescription}>
-                          {repair.problemDescription || 'Inspection required'}
-                        </p>
+                        <Tooltip content={repair.problemDescription || 'Inspection required'} maxWidth="320px">
+                          <p className="text-[var(--text-secondary)] font-medium line-clamp-2 break-words">
+                            {repair.problemDescription || 'Inspection required'}
+                          </p>
+                        </Tooltip>
                       </div>
 
                       {/* Technical Details: Expected due, Serial/IMEI, parts */}
@@ -818,16 +831,20 @@ export default function TechnicianRepairs() {
                         </div>
                         <div className="min-w-0">
                           <span className="font-semibold block text-[10px] uppercase text-[var(--text-muted)]">IMEI / Serial</span>
-                          <span className="font-mono text-[var(--text-secondary)] break-all block text-[10px]" title={repair.imeiNumber || repair.imei || repair.serialNumber || '—'}>
-                            {repair.imeiNumber || repair.imei || repair.serialNumber || '—'}
-                          </span>
+                          <Tooltip content={repair.imeiNumber || repair.imei || repair.serialNumber || '—'}>
+                            <span className="font-mono text-[var(--text-secondary)] break-all block text-[10px]">
+                              {repair.imeiNumber || repair.imei || repair.serialNumber || '—'}
+                            </span>
+                          </Tooltip>
                         </div>
                       </div>
 
                       {repair.partsUsed && (
                         <div className="text-xs text-[var(--text-muted)] min-w-0">
                           <span className="font-bold text-[var(--text-muted)] text-[10px] uppercase block">Parts:</span>
-                          <span className="text-[var(--text-secondary)] truncate block" title={repair.partsUsed}>{repair.partsUsed}</span>
+                          <Tooltip content={repair.partsUsed} maxWidth="280px">
+                            <span className="text-[var(--text-secondary)] truncate block">{repair.partsUsed}</span>
+                          </Tooltip>
                         </div>
                       )}
                     </div>
@@ -846,39 +863,43 @@ export default function TechnicianRepairs() {
                         </Button>
                       )}
 
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleOpenNotesModal(repair)}
-                        className="rounded-xl font-semibold text-xs h-9 px-3 cursor-pointer shrink-0"
-                        title="Technical Remarks & Notes"
-                      >
-                        <MessageSquare className="h-3.5 w-3.5 mr-1 text-[var(--text-muted)]" />
-                        Notes
-                      </Button>
-
-                      {repair.status !== 'REPAIRED' && repair.status !== 'DELIVERED' && (
+                      <Tooltip content="Technical Remarks & Notes">
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => handleOpenTransferModal(repair)}
+                          onClick={() => handleOpenNotesModal(repair)}
                           className="rounded-xl font-semibold text-xs h-9 px-3 cursor-pointer shrink-0"
-                          title="Handoff to Another Specialist"
                         >
-                          <ArrowRightLeft className="h-3.5 w-3.5 mr-1 text-[var(--status-warning)]" />
-                          Transfer
+                          <MessageSquare className="h-3.5 w-3.5 mr-1 text-[var(--text-muted)]" />
+                          Notes
                         </Button>
+                      </Tooltip>
+
+                      {repair.status !== 'REPAIRED' && repair.status !== 'DELIVERED' && (
+                        <Tooltip content="Handoff to Another Specialist">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleOpenTransferModal(repair)}
+                            className="rounded-xl font-semibold text-xs h-9 px-3 cursor-pointer shrink-0"
+                          >
+                            <ArrowRightLeft className="h-3.5 w-3.5 mr-1 text-[var(--status-warning)]" />
+                            Transfer
+                          </Button>
+                        </Tooltip>
                       )}
 
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                        className="rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] h-9 px-2.5 cursor-pointer shrink-0"
-                        title="View Full Ticket Details"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      <Tooltip content="View Full Ticket Details">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
+                          className="rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] h-9 px-2.5 cursor-pointer shrink-0"
+                          aria-label="View Full Ticket Details"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      </Tooltip>
                     </div>
                   </CardContent>
                 </Card>
@@ -933,14 +954,20 @@ export default function TechnicianRepairs() {
                           {category}
                         </Badge>
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)] max-w-[180px] truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
-                        {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
+                      <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)] max-w-[180px]">
+                        <Tooltip content={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName} maxWidth="280px">
+                          <span className="block truncate">{formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}</span>
+                        </Tooltip>
                       </td>
-                      <td className="py-3.5 px-4 text-[var(--text-secondary)] max-w-[160px] truncate" title={repair.customerName || 'Walk-in'}>
-                        {repair.customerName || 'Walk-in'}
+                      <td className="py-3.5 px-4 text-[var(--text-secondary)] max-w-[160px]">
+                        <Tooltip content={repair.customerName || 'Walk-in'} maxWidth="260px">
+                          <span className="block truncate">{repair.customerName || 'Walk-in'}</span>
+                        </Tooltip>
                       </td>
-                      <td className="py-3.5 px-4 max-w-xs truncate text-[var(--text-muted)]" title={repair.problemDescription}>
-                        {repair.problemDescription || 'Inspection'}
+                      <td className="py-3.5 px-4 max-w-xs text-[var(--text-muted)]">
+                        <Tooltip content={repair.problemDescription || 'Inspection'} maxWidth="320px">
+                          <span className="block truncate">{repair.problemDescription || 'Inspection'}</span>
+                        </Tooltip>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <Badge className={cn("text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap inline-flex items-center", priorityMeta.badgeClass)}>
@@ -965,22 +992,28 @@ export default function TechnicianRepairs() {
                           >
                             Update
                           </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleOpenNotesModal(repair)}
-                            className="h-8 px-2 rounded-lg"
-                          >
-                            <MessageSquare className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                            className="h-8 px-2 rounded-lg"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>
+                          <Tooltip content="Technical Remarks & Notes">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleOpenNotesModal(repair)}
+                              className="h-8 px-2 rounded-lg"
+                              aria-label="Technical Remarks & Notes"
+                            >
+                              <MessageSquare className="h-3.5 w-3.5" />
+                            </Button>
+                          </Tooltip>
+                          <Tooltip content="View Full Ticket Details">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
+                              className="h-8 px-2 rounded-lg"
+                              aria-label="View Full Ticket Details"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                            </Button>
+                          </Tooltip>
                         </div>
                       </td>
                     </tr>

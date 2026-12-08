@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { useRealtimeSync } from '@/services/realtime';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export const AUTOPLAY_INTERVAL = 6000; // Exactly 6000ms (6 seconds) as required
 
@@ -624,19 +625,20 @@ export default function HeroSlider() {
 
             {/* Accessible WCAG 2.2.2 Pause / Play Autoplay Toggle */}
             {total > 1 && (
-              <button
-                type="button"
-                onClick={() => setIsManuallyPaused(prev => !prev)}
-                aria-label={isManuallyPaused ? "Resume automatic slideshow" : "Pause automatic slideshow"}
-                className="w-8 h-8 rounded-full bg-slate-900/70 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/60 flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                title={isManuallyPaused ? "Resume slideshow" : "Pause slideshow"}
-              >
-                {isManuallyPaused ? (
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                ) : (
-                  <Pause className="w-3.5 h-3.5" />
-                )}
-              </button>
+              <Tooltip content={isManuallyPaused ? 'Resume slideshow' : 'Pause slideshow'} side="top">
+                <button
+                  type="button"
+                  onClick={() => setIsManuallyPaused(prev => !prev)}
+                  aria-label={isManuallyPaused ? "Resume automatic slideshow" : "Pause automatic slideshow"}
+                  className="w-8 h-8 rounded-full bg-slate-900/70 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/60 flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  {isManuallyPaused ? (
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                  ) : (
+                    <Pause className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </Tooltip>
             )}
           </div>
 

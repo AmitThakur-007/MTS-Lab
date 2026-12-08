@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/select';
 import { STANDARD_COMPONENTS, DAMAGE_TYPES } from './types';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface Props {
   searchQuery: string;
@@ -176,30 +177,32 @@ export const DamageFilters: React.FC<Props> = ({
 
             {/* View Mode Toggle (Grid vs Table) */}
             <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/60 dark:border-slate-700 shrink-0">
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={cn(
-                  "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                  viewMode === 'grid' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                )}
-                title="Grid View"
-                aria-label="Grid View"
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={cn(
-                  "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                  viewMode === 'table' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                )}
-                title="Table View"
-                aria-label="Table View"
-              >
-                <List className="h-4 w-4" />
-              </button>
+              <Tooltip content="Grid View" side="top">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className={cn(
+                    "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                    viewMode === 'grid' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                  aria-label="Grid View"
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+              </Tooltip>
+              <Tooltip content="Table View" side="top">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  className={cn(
+                    "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                    viewMode === 'table' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                  aria-label="Table View"
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </Tooltip>
             </div>
           </div>
         </div>
@@ -281,14 +284,16 @@ export const DamageFilters: React.FC<Props> = ({
               className="mts-input-surface h-10 pl-9 pr-8 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 text-xs font-medium dark:text-white"
             />
             {searchQuery && (
-              <button 
-                type="button" 
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded-md cursor-pointer"
-                title="Clear search"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+              <Tooltip content="Clear search" side="top">
+                <button 
+                  type="button" 
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded-md cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </Tooltip>
             )}
           </div>
 

@@ -35,6 +35,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/lib/utils';
 import { formatDeviceName } from '@/lib/device';
 import { normalizeRole, isTechnicianRole, hasAnyRole } from '@/lib/roles';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -587,34 +588,36 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           )}
 
           {/* Visible, Clickable Back / Cancel Button */}
-          <button
-            type="button"
-            onClick={handleClose}
-            id="command-palette-back-button"
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer select-none",
-              "bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)]",
-              "text-[var(--btn-secondary-text)]",
-              "border border-[var(--border-default)] shadow-2xs hover:shadow-xs",
-              "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-            )}
-            title="Back to dashboard (Esc)"
-            aria-label="Back to dashboard"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--text-secondary)]" />
-            <span>Back</span>
-          </button>
+          <Tooltip content="Back to dashboard (Esc)" side="bottom">
+            <button
+              type="button"
+              onClick={handleClose}
+              id="command-palette-back-button"
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer select-none",
+                "bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)]",
+                "text-[var(--btn-secondary-text)]",
+                "border border-[var(--border-default)] shadow-2xs hover:shadow-xs",
+                "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              )}
+              aria-label="Back to dashboard"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--text-secondary)]" />
+              <span>Back</span>
+            </button>
+          </Tooltip>
 
           {/* Optional ESC keyboard badge on larger screens (clickable to close) */}
-          <button
-            type="button"
-            onClick={handleClose}
-            className="hidden md:inline-flex items-center px-2 py-1 rounded-lg bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-[10px] font-mono text-[var(--text-muted)] font-bold border border-[var(--border-default)] transition-colors cursor-pointer select-none"
-            title="Close (Esc)"
-            aria-label="Close with Escape key"
-          >
-            ESC
-          </button>
+          <Tooltip content="Close (Esc)" side="bottom">
+            <button
+              type="button"
+              onClick={handleClose}
+              className="hidden md:inline-flex items-center px-2 py-1 rounded-lg bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] text-[10px] font-mono text-[var(--text-muted)] font-bold border border-[var(--border-default)] transition-colors cursor-pointer select-none"
+              aria-label="Close with Escape key"
+            >
+              ESC
+            </button>
+          </Tooltip>
         </div>
 
         {/* Results List */}

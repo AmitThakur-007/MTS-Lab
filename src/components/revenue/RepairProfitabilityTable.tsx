@@ -589,12 +589,11 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                         <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                           {/* 1. Job ID & Date */}
                           <td className={`${edgePad} py-3 align-middle min-w-0`}>
-                            <div
-                              className="font-mono font-black text-slate-900 dark:text-white leading-tight truncate"
-                              title={r.repairNumber}
-                            >
-                              {r.repairNumber}
-                            </div>
+                            <Tooltip content={r.repairNumber} side="top">
+                              <div className="font-mono font-black text-slate-900 dark:text-white leading-tight truncate">
+                                {r.repairNumber}
+                              </div>
+                            </Tooltip>
                             <div className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold leading-tight mt-0.5 truncate">
                               {r.nepalDate}
                             </div>
@@ -602,74 +601,76 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
 
                           {/* 2. Customer & Device */}
                           <td className={`${edgePad} py-3 align-middle min-w-0`}>
-                            <div className="font-extrabold text-slate-900 dark:text-white truncate leading-snug" title={r.customerName}>
-                              {r.customerName}
-                            </div>
-                            <div
-                              className="text-[10.5px] xl:text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate leading-snug"
-                              title={deviceFullName}
-                            >
-                              {deviceFullName}
-                            </div>
-                            <div className="text-[9.5px] xl:text-[10px] text-slate-400 dark:text-slate-500 truncate leading-tight" title={r.category}>
-                              {r.category}
-                            </div>
+                            <Tooltip content={r.customerName} side="top">
+                              <div className="font-extrabold text-slate-900 dark:text-white truncate leading-snug">
+                                {r.customerName}
+                              </div>
+                            </Tooltip>
+                            <Tooltip content={deviceFullName} side="top">
+                              <div className="text-[10.5px] xl:text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate leading-snug">
+                                {deviceFullName}
+                              </div>
+                            </Tooltip>
+                            <Tooltip content={r.category} side="top">
+                              <div className="text-[9.5px] xl:text-[10px] text-slate-400 dark:text-slate-500 truncate leading-tight">
+                                {r.category}
+                              </div>
+                            </Tooltip>
                           </td>
 
                           {/* 3. Quoted Bill */}
-                          <td
-                            className={`${numPad} py-3 align-middle text-right font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap tabular-nums`}
-                            title={formatNPR(r.estimatedCost)}
-                          >
-                            {formatNPR(r.estimatedCost)}
+                          <td className={`${numPad} py-3 align-middle text-right font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap tabular-nums`}>
+                            <Tooltip content={formatNPR(r.estimatedCost)} side="top">
+                              <span>{formatNPR(r.estimatedCost)}</span>
+                            </Tooltip>
                           </td>
 
                           {/* 4. Collected / Total Paid */}
-                          <td
-                            className={`${numPad} py-3 align-middle text-right font-mono font-black text-emerald-700 dark:text-emerald-400 whitespace-nowrap tabular-nums`}
-                            title={formatNPR(r.totalPaid)}
-                          >
-                            <div>{formatNPR(r.totalPaid)}</div>
-                            {r.advancePaid > 0 && r.advancePaid < r.totalPaid && (
-                              <div className="text-[9px] text-slate-400 dark:text-slate-500 font-normal leading-tight">
-                                Adv: {formatNPR(r.advancePaid)}
+                          <td className={`${numPad} py-3 align-middle text-right font-mono font-black text-emerald-700 dark:text-emerald-400 whitespace-nowrap tabular-nums`}>
+                            <Tooltip content={formatNPR(r.totalPaid)} side="top">
+                              <div>
+                                <div>{formatNPR(r.totalPaid)}</div>
+                                {r.advancePaid > 0 && r.advancePaid < r.totalPaid && (
+                                  <div className="text-[9px] text-slate-400 dark:text-slate-500 font-normal leading-tight">
+                                    Adv: {formatNPR(r.advancePaid)}
+                                  </div>
+                                )}
                               </div>
-                            )}
+                            </Tooltip>
                           </td>
 
                           {/* 5. Balance Due */}
-                          <td
-                            className={`${numPad} py-3 align-middle text-right font-mono font-bold whitespace-nowrap tabular-nums`}
-                            title={formatNPR(r.balanceDue)}
-                          >
-                            {r.balanceDue > 0 ? (
-                              <span className="text-amber-600 dark:text-amber-400">{formatNPR(r.balanceDue)}</span>
-                            ) : (
-                              <span className="text-slate-400 dark:text-slate-500 font-medium">{formatNPR(0)}</span>
-                            )}
+                          <td className={`${numPad} py-3 align-middle text-right font-mono font-bold whitespace-nowrap tabular-nums`}>
+                            <Tooltip content={formatNPR(r.balanceDue)} side="top">
+                              {r.balanceDue > 0 ? (
+                                <span className="text-amber-600 dark:text-amber-400">{formatNPR(r.balanceDue)}</span>
+                              ) : (
+                                <span className="text-slate-400 dark:text-slate-500 font-medium">{formatNPR(0)}</span>
+                              )}
+                            </Tooltip>
                           </td>
 
                           {/* 6. Parts Cost */}
-                          <td
-                            className={`${numPad} py-3 align-middle text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums`}
-                            title={formatNPR(r.partsCost)}
-                          >
-                            <div>{formatNPR(r.partsCost)}</div>
-                            {r.damageCost > 0 && (
-                              <div className="text-[9px] text-rose-500 dark:text-rose-400 font-semibold leading-tight">
-                                +Dmg: {formatNPR(r.damageCost)}
+                          <td className={`${numPad} py-3 align-middle text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums`}>
+                            <Tooltip content={formatNPR(r.partsCost)} side="top">
+                              <div>
+                                <div>{formatNPR(r.partsCost)}</div>
+                                {r.damageCost > 0 && (
+                                  <div className="text-[9px] text-rose-500 dark:text-rose-400 font-semibold leading-tight">
+                                    +Dmg: {formatNPR(r.damageCost)}
+                                  </div>
+                                )}
                               </div>
-                            )}
+                            </Tooltip>
                           </td>
 
                           {/* 7. Gross Profit */}
-                          <td
-                            className={`${numPad} py-3 align-middle text-right font-mono font-black whitespace-nowrap tabular-nums`}
-                            title={formatNPR(r.grossProfit)}
-                          >
-                            <span className={isProfitable ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                              {formatNPR(r.grossProfit)}
-                            </span>
+                          <td className={`${numPad} py-3 align-middle text-right font-mono font-black whitespace-nowrap tabular-nums`}>
+                            <Tooltip content={formatNPR(r.grossProfit)} side="top">
+                              <span className={isProfitable ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                                {formatNPR(r.grossProfit)}
+                              </span>
+                            </Tooltip>
                           </td>
 
                           {/* 8. Margin % */}

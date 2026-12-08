@@ -58,6 +58,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format, formatDistanceToNow } from 'date-fns';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
+import { Tooltip } from '@/components/ui/tooltip';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
@@ -398,8 +399,12 @@ export default function AccessRequestsManager({
                               </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate" title={req.fullName}>{req.fullName}</p>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 truncate" title={req.email}>{req.email}</p>
+                              <Tooltip content={req.fullName} side="top" maxWidth={260}>
+                                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{req.fullName}</p>
+                              </Tooltip>
+                              <Tooltip content={req.email} side="bottom" maxWidth={280}>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{req.email}</p>
+                              </Tooltip>
                             </div>
                           </div>
                         </TableCell>
@@ -412,10 +417,14 @@ export default function AccessRequestsManager({
 
                         <TableCell className="whitespace-normal min-w-0">
                           <div className="text-xs min-w-0">
-                            <p className="font-medium text-slate-800 dark:text-slate-200 truncate" title={req.deviceName || 'Workstation'}>{req.deviceName || 'Workstation'}</p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={`${req.browser || ''} on ${req.os || 'Unknown OS'}`}>
-                              {req.browser || ''} on {req.os || 'Unknown OS'}
-                            </p>
+                            <Tooltip content={req.deviceName || 'Workstation'} side="top" maxWidth={260}>
+                              <p className="font-medium text-slate-800 dark:text-slate-200 truncate">{req.deviceName || 'Workstation'}</p>
+                            </Tooltip>
+                            <Tooltip content={`${req.browser || ''} on ${req.os || 'Unknown OS'}`} side="bottom" maxWidth={280}>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                {req.browser || ''} on {req.os || 'Unknown OS'}
+                              </p>
+                            </Tooltip>
                           </div>
                         </TableCell>
 
@@ -493,17 +502,18 @@ export default function AccessRequestsManager({
                             )}
 
                             {isBlocked && (
-                              <Button
-                                id={`reset-attempts-btn-${req.id}`}
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleResetAttempts(req)}
-                                title="Reset Lockout Attempts"
-                                aria-label="Reset Lockout Attempts"
-                                className="h-7 w-7 p-0 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                              </Button>
+                              <Tooltip content="Reset Lockout Attempts" side="top">
+                                <Button
+                                  id={`reset-attempts-btn-${req.id}`}
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleResetAttempts(req)}
+                                  aria-label="Reset Lockout Attempts"
+                                  className="h-7 w-7 p-0 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                                </Button>
+                              </Tooltip>
                             )}
                           </div>
                         </TableCell>

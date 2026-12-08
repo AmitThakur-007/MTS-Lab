@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Sun, Moon, Laptop, Check } from 'lucide-react';
 import { useAppTheme, ThemePreference } from '@/context/ThemeContext';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface ThemeToggleProps {
   className?: string;
@@ -140,36 +141,48 @@ export default function ThemeToggle({
   // 2. Button with Dropdown option (for header and top bars)
   return (
     <div className={cn("relative inline-block text-left", className)} ref={dropdownRef}>
-      <button
-        type="button"
-        onClick={handleToggle}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setIsOpen(!isOpen);
-        }}
-        title={`Theme: ${userPreference.toUpperCase()} (${isDarkMode ? 'Dark' : 'Light'}). Click to toggle or right-click for options.`}
-        aria-label={`Toggle theme (currently ${userPreference} mode)`}
-        aria-haspopup="true"
-        aria-expanded={isOpen}
-        className={cn(
-          "rounded-full inline-flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2",
-          buttonSizeClasses,
-          isHeroOverlay
-            ? "bg-[#0B0D13]/85 hover:bg-[#1C2130] text-[#F3F5F8] border border-violet-500/30 backdrop-blur-xl shadow-xs"
-            : "text-[var(--text-primary)] dark:text-[#F3F5F8] bg-[var(--surface-secondary)] dark:bg-[#1C2130] hover:bg-[var(--surface-hover)] dark:hover:bg-[#242A3D] border border-[var(--border-default)] shadow-2xs"
-        )}
+      <Tooltip
+        content={
+          isFestivalEnforced
+            ? 'Festival theme active (Admin enforced)'
+            : isDarkMode
+            ? `Theme: ${userPreference.toUpperCase()} (Switch theme)`
+            : `Theme: ${userPreference.toUpperCase()} (Switch theme)`
+        }
+        side="bottom"
+        sideOffset={8}
+        disabled={isOpen}
       >
-        {userPreference === 'system' ? (
-          <Laptop className={cn(iconSizes, "text-indigo-500 dark:text-[#A78BFA]")} />
-        ) : isDarkMode ? (
-          <Moon className={cn(iconSizes, "text-violet-500 dark:text-[#A78BFA]")} />
-        ) : (
-          <Sun className={cn(iconSizes, "text-amber-500")} />
-        )}
-        <span className="hidden xl:inline capitalize font-semibold tracking-tight text-xs">
-          {userPreference === 'system' ? 'System' : isDarkMode ? 'Dark' : 'Light'}
-        </span>
-      </button>
+        <button
+          type="button"
+          onClick={handleToggle}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setIsOpen(!isOpen);
+          }}
+          aria-label={`Toggle theme (currently ${userPreference} mode)`}
+          aria-haspopup="true"
+          aria-expanded={isOpen}
+          className={cn(
+            "rounded-full inline-flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2",
+            buttonSizeClasses,
+            isHeroOverlay
+              ? "bg-[#0B0D13]/85 hover:bg-[#1C2130] text-[#F3F5F8] border border-violet-500/30 backdrop-blur-xl shadow-xs"
+              : "text-[var(--text-primary)] dark:text-[#F3F5F8] bg-[var(--surface-secondary)] dark:bg-[#1C2130] hover:bg-[var(--surface-hover)] dark:hover:bg-[#242A3D] border border-[var(--border-default)] shadow-2xs"
+          )}
+        >
+          {userPreference === 'system' ? (
+            <Laptop className={cn(iconSizes, "text-indigo-500 dark:text-[#A78BFA]")} />
+          ) : isDarkMode ? (
+            <Moon className={cn(iconSizes, "text-violet-500 dark:text-[#A78BFA]")} />
+          ) : (
+            <Sun className={cn(iconSizes, "text-amber-500")} />
+          )}
+          <span className="hidden xl:inline capitalize font-semibold tracking-tight text-xs">
+            {userPreference === 'system' ? 'System' : isDarkMode ? 'Dark' : 'Light'}
+          </span>
+        </button>
+      </Tooltip>
 
       {/* Accessible Dropdown menu */}
       {isOpen && (

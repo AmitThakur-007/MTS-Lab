@@ -35,6 +35,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Tooltip } from '@/components/ui/tooltip';
 import {
   CourierTabFilter,
   NCM_TRACKING_URL,
@@ -257,18 +258,20 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
                     <div className="flex items-center gap-1 font-mono font-bold text-indigo-700 dark:text-cyan-300">
                       <span className="break-all">{shipment.courierTrackingNumber || 'N/A'}</span>
                       {shipment.courierTrackingNumber && (
-                        <button
-                          type="button"
-                          onClick={() => onCopy(shipment.courierTrackingNumber, `in-${shipment.id}`)}
-                          className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer p-0.5"
-                          title="Copy inbound AWB"
-                        >
-                          {copiedId === `in-${shipment.id}` ? (
-                            <Check className="w-3 h-3 text-emerald-500" />
-                          ) : (
-                            <Copy className="w-3 h-3" />
-                          )}
-                        </button>
+                        <Tooltip content="Copy inbound AWB" side="top">
+                          <button
+                            type="button"
+                            onClick={() => onCopy(shipment.courierTrackingNumber, `in-${shipment.id}`)}
+                            aria-label="Copy inbound AWB"
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer p-0.5"
+                          >
+                            {copiedId === `in-${shipment.id}` ? (
+                              <Check className="w-3 h-3 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        </Tooltip>
                       )}
                     </div>
                   </div>
@@ -316,18 +319,20 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
                     <div className="flex items-center gap-1 font-mono font-bold text-indigo-700 dark:text-cyan-300">
                       <span className="break-all">{shipment.returnCourierTrackingNumber || 'N/A'}</span>
                       {shipment.returnCourierTrackingNumber && (
-                        <button
-                          type="button"
-                          onClick={() => onCopy(shipment.returnCourierTrackingNumber, `out-${shipment.id}`)}
-                          className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer p-0.5"
-                          title="Copy outbound AWB"
-                        >
-                          {copiedId === `out-${shipment.id}` ? (
-                            <Check className="w-3 h-3 text-emerald-500" />
-                          ) : (
-                            <Copy className="w-3 h-3" />
-                          )}
-                        </button>
+                        <Tooltip content="Copy outbound AWB" side="top">
+                          <button
+                            type="button"
+                            onClick={() => onCopy(shipment.returnCourierTrackingNumber, `out-${shipment.id}`)}
+                            aria-label="Copy outbound AWB"
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer p-0.5"
+                          >
+                            {copiedId === `out-${shipment.id}` ? (
+                              <Check className="w-3 h-3 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        </Tooltip>
                       )}
                     </div>
                   </div>

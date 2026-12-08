@@ -22,6 +22,7 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import BrandLogo from '@/components/BrandLogo';
+import { Tooltip } from '@/components/ui/tooltip';
 
 const MANDATORY_PRIVACY_NOTICE =
   'If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.';
@@ -266,16 +267,17 @@ export default function ForgotPassword() {
 
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Global Theme Controller Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-lg hover:bg-muted border border-border cursor-pointer"
-            title={isDarkMode ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-            aria-label={isDarkMode ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-          >
-            {isDarkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-600" />}
-            <span className="hidden sm:inline">{isDarkMode ? 'Light' : 'Dark'}</span>
-          </button>
+          <Tooltip content={isDarkMode ? 'Switch to Light Theme' : 'Switch to Dark Theme'}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-lg hover:bg-muted border border-border cursor-pointer"
+              aria-label={isDarkMode ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+            >
+              {isDarkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-600" />}
+              <span className="hidden sm:inline">{isDarkMode ? 'Light' : 'Dark'}</span>
+            </button>
+          </Tooltip>
 
           <Link
             to="/login"

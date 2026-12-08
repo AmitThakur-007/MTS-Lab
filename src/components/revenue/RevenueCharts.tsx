@@ -22,6 +22,7 @@ import { TrendingUp, Award, Smartphone, Wrench, BarChart3, Layers } from 'lucide
 import { useTheme } from '@/context/ThemeContext';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { Tooltip as UiTooltip } from '@/components/ui/tooltip';
 
 interface RevenueChartsProps {
   trend: Array<{
@@ -223,12 +224,11 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
               categoryBreakdown.map((item, idx) => (
                 <div key={idx} className="space-y-1.5 min-w-0">
                   <div className="flex items-center justify-between gap-2 text-xs min-w-0">
-                    <span
-                      className="font-extrabold text-slate-800 dark:text-slate-200 truncate min-w-0"
-                      title={item.category}
-                    >
-                      {item.category}
-                    </span>
+                    <UiTooltip content={item.category} side="top">
+                      <span className="font-extrabold text-slate-800 dark:text-slate-200 truncate min-w-0">
+                        {item.category}
+                      </span>
+                    </UiTooltip>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="font-mono font-black text-slate-900 dark:text-white tabular-nums">
                         {formatNPR(item.revenue)}
@@ -246,9 +246,11 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
                     <span>{item.count} tickets</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400 truncate" title={`Margin: ${item.margin}% (Profit: ${formatNPR(item.profit)})`}>
-                      Margin: {item.margin}% (Profit: {formatNPR(item.profit)})
-                    </span>
+                    <UiTooltip content={`Margin: ${item.margin}% (Profit: ${formatNPR(item.profit)})`} side="top">
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
+                        Margin: {item.margin}% (Profit: {formatNPR(item.profit)})
+                      </span>
+                    </UiTooltip>
                   </div>
                 </div>
               ))
@@ -281,13 +283,17 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
                   {brandBreakdown.slice(0, 6).map((b, i) => (
                     <div key={i} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-700/60 flex flex-col justify-between min-w-0">
                       <div className="flex items-center justify-between gap-1.5 min-w-0">
-                        <span className="font-extrabold text-xs text-slate-900 dark:text-slate-100 truncate" title={b.brand}>{b.brand}</span>
+                        <UiTooltip content={b.brand} side="top">
+                          <span className="font-extrabold text-xs text-slate-900 dark:text-slate-100 truncate">{b.brand}</span>
+                        </UiTooltip>
                         <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-xs shrink-0 tabular-nums">
                           {b.percentage}%
                         </span>
                       </div>
                       <div className="mt-2 flex items-baseline justify-between gap-1.5 min-w-0">
-                        <span className="text-sm font-black font-mono text-slate-900 dark:text-white truncate tabular-nums" title={formatNPR(b.revenue)}>{formatNPR(b.revenue)}</span>
+                        <UiTooltip content={formatNPR(b.revenue)} side="top">
+                          <span className="text-sm font-black font-mono text-slate-900 dark:text-white truncate tabular-nums">{formatNPR(b.revenue)}</span>
+                        </UiTooltip>
                         <span className="text-[10px] text-slate-400 font-medium shrink-0 whitespace-nowrap">{b.count} jobs</span>
                       </div>
                     </div>
@@ -335,7 +341,9 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
                               {tech.name ? tech.name.charAt(0).toUpperCase() : 'T'}
                             </div>
                             <div className="min-w-0">
-                              <p className="font-extrabold text-slate-900 dark:text-white truncate" title={tech.name}>{tech.name}</p>
+                              <UiTooltip content={tech.name} side="top">
+                                <p className="font-extrabold text-slate-900 dark:text-white truncate">{tech.name}</p>
+                              </UiTooltip>
                               <p className="text-[10px] text-slate-400 uppercase font-semibold truncate">{tech.role?.replace(/_/g, ' ')}</p>
                             </div>
                           </div>

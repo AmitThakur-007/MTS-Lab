@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-r
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { REPAIRS_PER_PAGE } from '@/lib/pagination';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface RepairPaginationProps {
   currentPage: number;
@@ -87,18 +88,19 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
       {/* Navigation Controls */}
       <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap justify-center">
         {/* First Page */}
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          disabled={safeCurrentPage <= 1}
-          onClick={() => onPageChange(1)}
-          className="mts-btn-secondary h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
-          aria-label="Go to first page"
-          title="First page"
-        >
-          <ChevronsLeft className="h-4 w-4 shrink-0" />
-        </Button>
+        <Tooltip content="First page" side="top">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={safeCurrentPage <= 1}
+            onClick={() => onPageChange(1)}
+            className="mts-btn-secondary h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+            aria-label="Go to first page"
+          >
+            <ChevronsLeft className="h-4 w-4 shrink-0" />
+          </Button>
+        </Tooltip>
 
         {/* Previous Page */}
         <Button
@@ -167,18 +169,19 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
         </Button>
 
         {/* Last Page */}
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          disabled={safeCurrentPage >= totalPages}
-          onClick={() => onPageChange(totalPages)}
-          className="mts-btn-secondary h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
-          aria-label="Go to last page"
-          title="Last page"
-        >
-          <ChevronsRight className="h-4 w-4 shrink-0" />
-        </Button>
+        <Tooltip content="Last page" side="top">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={safeCurrentPage >= totalPages}
+            onClick={() => onPageChange(totalPages)}
+            className="mts-btn-secondary h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
+            aria-label="Go to last page"
+          >
+            <ChevronsRight className="h-4 w-4 shrink-0" />
+          </Button>
+        </Tooltip>
       </div>
     </nav>
   );

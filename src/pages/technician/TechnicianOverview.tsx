@@ -69,6 +69,7 @@ import {
 import { TechnicianOverviewSkeleton } from './TechnicianSkeletons';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export default function TechnicianOverview() {
   const { user } = useAuthStore();
@@ -642,13 +643,17 @@ export default function TechnicianOverview() {
                         </div>
                       </div>
 
-                      <div className="font-bold text-xs text-[var(--text-primary)] truncate" title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}>
-                        {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
-                      </div>
+                      <Tooltip content={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName} maxWidth="260px">
+                        <div className="font-bold text-xs text-[var(--text-primary)] truncate">
+                          {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
+                        </div>
+                      </Tooltip>
 
-                      <p className="text-xs text-[var(--text-secondary)] line-clamp-2 break-words" title={repair.problemDescription}>
-                        {repair.problemDescription || 'Inspection & diagnosis'}
-                      </p>
+                      <Tooltip content={repair.problemDescription || 'Inspection & diagnosis'} maxWidth="300px">
+                        <p className="text-xs text-[var(--text-secondary)] line-clamp-2 break-words">
+                          {repair.problemDescription || 'Inspection & diagnosis'}
+                        </p>
+                      </Tooltip>
 
                       {repair.expectedCompletionDate && (
                         <div className="text-[11px] font-mono font-semibold text-[var(--text-muted)]">
@@ -666,15 +671,17 @@ export default function TechnicianOverview() {
                       >
                         Update
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                        className="rounded-xl h-8 px-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                        title="View Full Ticket"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </Button>
+                      <Tooltip content="View Full Ticket">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
+                          className="rounded-xl h-8 px-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                          aria-label="View Full Ticket"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </Button>
+                      </Tooltip>
                     </div>
                   </div>
                 );

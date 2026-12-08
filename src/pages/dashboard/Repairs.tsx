@@ -60,7 +60,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuGroup
 } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import {
   format,
@@ -1044,17 +1044,18 @@ export default function Repairs() {
 
           {canManageExcel && (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleDownloadTemplate}
-                disabled={downloadingTemplate}
-                className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 gap-2 shadow-sm text-xs cursor-pointer shrink-0"
-                title="Download blank standard Excel template for repairs"
-              >
-                {downloadingTemplate ? <Loader2 className="h-4 w-4 animate-spin shrink-0" /> : <FileDown className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0" />}
-                <span className="hidden sm:inline">Download</span> Template
-              </Button>
+              <Tooltip content="Download blank standard Excel template for repairs" side="top">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadTemplate}
+                  disabled={downloadingTemplate}
+                  className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 gap-2 shadow-sm text-xs cursor-pointer shrink-0"
+                >
+                  {downloadingTemplate ? <Loader2 className="h-4 w-4 animate-spin shrink-0" /> : <FileDown className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0" />}
+                  <span className="hidden sm:inline">Download</span> Template
+                </Button>
+              </Tooltip>
 
               <Button
                 variant="outline"
@@ -1318,7 +1319,9 @@ export default function Repairs() {
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <div className="flex items-center gap-1 mr-1 shrink-0">
               <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Date:</span>
-              <span className="mts-surface-secondary text-[10px] font-medium text-slate-400 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded" title="All filters calibrated to Nepal Standard Time (UTC+5:45)">NPT</span>
+              <Tooltip content="All filters calibrated to Nepal Standard Time (UTC+5:45)" side="top" maxWidth={260}>
+                <span className="mts-surface-secondary text-[10px] font-medium text-slate-400 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">NPT</span>
+              </Tooltip>
             </div>
             {[
               { key: 'ALL', label: 'All' },
@@ -1443,20 +1446,22 @@ export default function Repairs() {
           {canDelete && selectedRepairIds.size > 0 && (
             <div className="sticky top-20 z-30 bg-slate-900 text-white px-4 sm:px-6 py-3 rounded-2xl shadow-xl flex flex-wrap items-center justify-between gap-3 border border-slate-800 animate-in fade-in slide-in-from-top-2 duration-200">
               <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleToggleSelectAll}
-                  className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${isAllVisibleSelected
-                    ? 'bg-white border-white text-slate-900'
-                    : isSomeVisibleSelected
-                      ? 'bg-slate-700 border-slate-500 text-white'
-                      : 'border-slate-600 bg-slate-800 text-white hover:bg-slate-700'
-                    }`}
-                  title={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"}
-                >
-                  {isAllVisibleSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                  {!isAllVisibleSelected && isSomeVisibleSelected && <Minus className="w-3.5 h-3.5 stroke-[3]" />}
-                </button>
+                <Tooltip content={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"} side="right">
+                  <button
+                    type="button"
+                    onClick={handleToggleSelectAll}
+                    aria-label={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"}
+                    className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${isAllVisibleSelected
+                      ? 'bg-white border-white text-slate-900'
+                      : isSomeVisibleSelected
+                        ? 'bg-slate-700 border-slate-500 text-white'
+                        : 'border-slate-600 bg-slate-800 text-white hover:bg-slate-700'
+                      }`}
+                  >
+                    {isAllVisibleSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                    {!isAllVisibleSelected && isSomeVisibleSelected && <Minus className="w-3.5 h-3.5 stroke-[3]" />}
+                  </button>
+                </Tooltip>
 
                 <div className="flex items-center gap-2">
                   <span className="font-extrabold text-sm text-white">
@@ -1492,7 +1497,6 @@ export default function Repairs() {
           )}
 
           {/* Desktop (Zero Horizontal Page Scroll) & Tablet Table View */}
-          <TooltipProvider>
             <div className="mts-surface-card hidden md:block min-w-0 w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
               <div className="mts-table-scroll">
                 <table
@@ -1504,21 +1508,22 @@ export default function Repairs() {
                     <tr>
                       {canDelete && (
                         <th className="py-3 pl-2.5 pr-1 lg:px-1.5 w-[36px] text-center">
-                          <button
-                            type="button"
-                            onClick={handleToggleSelectAll}
-                            className={`w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer mx-auto shrink-0 ${isAllVisibleSelected
-                              ? 'bg-slate-900 dark:bg-indigo-600 border-slate-900 dark:border-indigo-600 text-white'
-                              : isSomeVisibleSelected
-                                ? 'bg-slate-200 dark:bg-slate-700 border-slate-400 dark:border-slate-600 text-slate-800 dark:text-slate-200'
-                                : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
-                              }`}
-                            title={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"}
-                            aria-label={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"}
-                          >
-                            {isAllVisibleSelected && <Check className="w-3 h-3 stroke-[3] shrink-0" />}
-                            {!isAllVisibleSelected && isSomeVisibleSelected && <Minus className="w-3 h-3 stroke-[3] shrink-0" />}
-                          </button>
+                          <Tooltip content={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"} side="top">
+                            <button
+                              type="button"
+                              onClick={handleToggleSelectAll}
+                              className={`w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer mx-auto shrink-0 ${isAllVisibleSelected
+                                ? 'bg-slate-900 dark:bg-indigo-600 border-slate-900 dark:border-indigo-600 text-white'
+                                : isSomeVisibleSelected
+                                  ? 'bg-slate-200 dark:bg-slate-700 border-slate-400 dark:border-slate-600 text-slate-800 dark:text-slate-200'
+                                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
+                                }`}
+                              aria-label={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"}
+                            >
+                              {isAllVisibleSelected && <Check className="w-3 h-3 stroke-[3] shrink-0" />}
+                              {!isAllVisibleSelected && isSomeVisibleSelected && <Minus className="w-3 h-3 stroke-[3] shrink-0" />}
+                            </button>
+                          </Tooltip>
                         </th>
                       )}
                       <th className="py-3 px-2 lg:px-2.5 w-[16%]">Repair # / Date</th>
@@ -1619,16 +1624,20 @@ export default function Repairs() {
                                 </Badge>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" title={`${createdNptDate} · ${createdNptTime} NPT`}>
-                              {createdNptDate} · {createdNptTime}
-                            </div>
+                            <Tooltip content={`${createdNptDate} · ${createdNptTime} NPT`} side="top">
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                {createdNptDate} · {createdNptTime}
+                              </div>
+                            </Tooltip>
                           </td>
 
                           {/* Customer + Call & WhatsApp Icons */}
                           <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
-                            <div className="font-semibold text-xs xl:text-[13px] text-slate-900 dark:text-slate-100 truncate" title={repair.customerName}>
-                              {repair.customerName || 'Walk-in'}
-                            </div>
+                            <Tooltip content={repair.customerName} side="top" maxWidth={240}>
+                              <div className="font-semibold text-xs xl:text-[13px] text-slate-900 dark:text-slate-100 truncate">
+                                {repair.customerName || 'Walk-in'}
+                              </div>
+                            </Tooltip>
                             <div className="flex items-center gap-1 mt-0.5 min-w-0">
                               <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
                                 {contact.displayPhone}
@@ -1676,12 +1685,11 @@ export default function Repairs() {
                           <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
                             <div className="flex items-center gap-1.5 min-w-0">
                               <DeviceIcon className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
-                              <span
-                                className="font-semibold text-xs xl:text-[13px] text-slate-900 dark:text-slate-100 truncate"
-                                title={formattedDevice.fullName}
-                              >
-                                {formattedDevice.fullName}
-                              </span>
+                              <Tooltip content={formattedDevice.fullName} side="top" maxWidth={260}>
+                                <span className="font-semibold text-xs xl:text-[13px] text-slate-900 dark:text-slate-100 truncate">
+                                  {formattedDevice.fullName}
+                                </span>
+                              </Tooltip>
                             </div>
                             {repair.imeiNumber && (
                               <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono truncate mt-0.5">
@@ -1717,9 +1725,11 @@ export default function Repairs() {
                                 <div className="w-5 h-5 xl:w-6 xl:h-6 rounded-full bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold uppercase shrink-0">
                                   {repair.technician.name.charAt(0)}
                                 </div>
-                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate" title={repair.technician.name}>
-                                  {repair.technician.name}
-                                </span>
+                                <Tooltip content={repair.technician.name} side="top" maxWidth={220}>
+                                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                    {repair.technician.name}
+                                  </span>
+                                </Tooltip>
                               </div>
                             ) : canAssign ? (
                               <button
@@ -1737,29 +1747,34 @@ export default function Repairs() {
                           {/* Status (+ compact inline SMS/WA status indicator when Repaired) */}
                           <td className="py-3 px-2 lg:px-2.5 align-middle min-w-0">
                             <div className="flex flex-col items-start gap-1 min-w-0">
-                              <Badge
-                                onClick={() => handleOpenStatusModal(repair)}
-                                title={statusInfo.label}
-                                className={`cursor-pointer font-bold text-[10px] xl:text-[11px] px-1.5 xl:px-2 py-0.5 rounded-lg border shadow-none max-w-full truncate ${statusInfo.badgeClass}`}
-                              >
-                                {statusInfo.label}
-                              </Badge>
+                              <Tooltip content={`Update status (${statusInfo.label})`} side="top">
+                                <Badge
+                                  onClick={() => handleOpenStatusModal(repair)}
+                                  className={`cursor-pointer font-bold text-[10px] xl:text-[11px] px-1.5 xl:px-2 py-0.5 rounded-lg border shadow-none max-w-full truncate ${statusInfo.badgeClass}`}
+                                >
+                                  {statusInfo.label}
+                                </Badge>
+                              </Tooltip>
 
                               {isRepairedOrReadyStatus(repair.status) && (
-                                <span
-                                  className={`text-[9px] font-bold px-1.5 py-0.2 rounded border max-w-full truncate ${
-                                    smsSummary.smsStatus === 'SENT' || smsSummary.whatsappStatus === 'SENT'
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
-                                      : 'bg-slate-50 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                                  }`}
-                                  title={`SMS: ${smsSummary.smsStatus || 'NOT_SENT'} | WhatsApp: ${smsSummary.whatsappStatus || 'NOT_SENT'}`}
+                                <Tooltip
+                                  content={`SMS: ${smsSummary.smsStatus || 'NOT_SENT'} | WhatsApp: ${smsSummary.whatsappStatus || 'NOT_SENT'}`}
+                                  side="top"
                                 >
-                                  {smsSummary.smsStatus === 'SENT'
-                                    ? 'SMS Sent'
-                                    : smsSummary.whatsappStatus === 'SENT'
-                                      ? 'WA Sent'
-                                      : 'Not Notified'}
-                                </span>
+                                  <span
+                                    className={`text-[9px] font-bold px-1.5 py-0.2 rounded border max-w-full truncate ${
+                                      smsSummary.smsStatus === 'SENT' || smsSummary.whatsappStatus === 'SENT'
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                                        : 'bg-slate-50 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                                    }`}
+                                  >
+                                    {smsSummary.smsStatus === 'SENT'
+                                      ? 'SMS Sent'
+                                      : smsSummary.whatsappStatus === 'SENT'
+                                        ? 'WA Sent'
+                                        : 'Not Notified'}
+                                  </span>
+                                </Tooltip>
                               )}
                             </div>
                           </td>
@@ -1825,17 +1840,19 @@ export default function Repairs() {
                               )}
 
                               <DropdownMenu>
-                                <DropdownMenuTrigger render={
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={`More actions for #${repair.repairNumber}`}
-                                    className="h-7 w-7 xl:h-8 xl:w-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-                                  />
-                                }>
-                                  <MoreVertical className="h-4 w-4 shrink-0" />
-                                </DropdownMenuTrigger>
+                                <Tooltip content="More actions" side="top">
+                                  <DropdownMenuTrigger render={
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`More actions for #${repair.repairNumber}`}
+                                      className="h-7 w-7 xl:h-8 xl:w-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                    />
+                                  }>
+                                    <MoreVertical className="h-4 w-4 shrink-0" />
+                                  </DropdownMenuTrigger>
+                                </Tooltip>
                                 <DropdownMenuContent align="end" className="rounded-2xl w-52 shadow-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-1.5">
                                   <DropdownMenuItem
                                     onClick={() => handleOpenWorkorderDrawer(repair)}
@@ -1961,7 +1978,6 @@ export default function Repairs() {
                 </table>
               </div>
             </div>
-          </TooltipProvider>
 
           {/* Dedicated Mobile Workorder Cards (<768px / Smartphones) */}
           <div className="grid grid-cols-1 gap-3 md:hidden min-w-0">

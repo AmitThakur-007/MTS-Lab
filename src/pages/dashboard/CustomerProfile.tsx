@@ -58,6 +58,7 @@ import { formatDeviceName } from '@/lib/device';
 import { toast } from 'sonner';
 import { format, formatDistanceToNow, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 import { formatNPR } from '@/lib/format';
 import { useRealtimeSync } from '@/services/realtime';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
@@ -496,19 +497,23 @@ export default function CustomerProfile() {
 
       {/* Top Nav */}
       <div className="flex items-center gap-2 sm:gap-3 pt-2 flex-wrap min-w-0">
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => navigate('/dashboard/customers')}
-          className="mts-btn-secondary rounded-full h-10 w-10 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
-          aria-label="Back to customers"
-        >
-          <ChevronLeft className="h-4 w-4 shrink-0" />
-        </Button>
+        <Tooltip content="Back to customers" side="right">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => navigate('/dashboard/customers')}
+            className="mts-btn-secondary rounded-full h-10 w-10 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+            aria-label="Back to customers"
+          >
+            <ChevronLeft className="h-4 w-4 shrink-0" />
+          </Button>
+        </Tooltip>
         <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium flex-wrap min-w-0">
           <Link to="/dashboard/customers" className="hover:text-slate-700 dark:hover:text-slate-200 transition-colors whitespace-nowrap">Customers</Link>
           <ChevronRight className="h-3 w-3 shrink-0" />
-          <span className="text-slate-800 dark:text-slate-100 font-bold truncate max-w-[160px] min-[420px]:max-w-[220px] sm:max-w-xs" title={customer.name}>{customer.name}</span>
+          <Tooltip content={customer.name} side="bottom" maxWidth={240}>
+            <span className="text-slate-800 dark:text-slate-100 font-bold truncate max-w-[160px] min-[420px]:max-w-[220px] sm:max-w-xs">{customer.name}</span>
+          </Tooltip>
         </div>
         <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
           {canEdit && !customer.archived && (
@@ -562,7 +567,7 @@ export default function CustomerProfile() {
                     {customer.name?.charAt(0)?.toUpperCase() || 'C'}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight break-words" title={customer.name}>{customer.name}</h2>
+                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight break-words">{customer.name}</h2>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <span className="text-xs font-mono text-slate-300/80">{customer.customerId}</span>
                       {isReturning && (
@@ -579,16 +584,17 @@ export default function CustomerProfile() {
                   </div>
                 </div>
                 {canEdit && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={openEdit}
-                    aria-label="Edit customer profile"
-                    title="Edit customer profile"
-                    className="h-9 w-9 rounded-xl text-white/70 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
-                  >
-                    <Edit3 className="h-4 w-4 shrink-0" />
-                  </Button>
+                  <Tooltip content="Edit customer profile" side="left">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={openEdit}
+                      aria-label="Edit customer profile"
+                      className="h-9 w-9 rounded-xl text-white/70 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+                    >
+                      <Edit3 className="h-4 w-4 shrink-0" />
+                    </Button>
+                  </Tooltip>
                 )}
               </div>
             </div>
@@ -958,9 +964,11 @@ export default function CustomerProfile() {
                               <h4 className="font-extrabold text-slate-900 dark:text-white mt-1 break-words">
                                 {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                               </h4>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 line-clamp-1" title={repair.problemDescription}>
-                                {repair.problemDescription}
-                              </p>
+                              <Tooltip content={repair.problemDescription} side="top" maxWidth={280}>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 line-clamp-1">
+                                  {repair.problemDescription}
+                                </p>
+                              </Tooltip>
                             </div>
                             <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors shrink-0 mt-1" />
                           </div>
@@ -1013,7 +1021,11 @@ export default function CustomerProfile() {
                                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
                                   <Truck className="w-3 h-3 shrink-0" />
                                   Courier
-                                  {repair.courierCompany && <span className="truncate max-w-[100px]" title={repair.courierCompany}>· {repair.courierCompany}</span>}
+                                  {repair.courierCompany && (
+                                    <Tooltip content={repair.courierCompany} side="top">
+                                      <span className="truncate max-w-[100px]">· {repair.courierCompany}</span>
+                                    </Tooltip>
+                                  )}
                                 </div>
                               )}
                             </div>

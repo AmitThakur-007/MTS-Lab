@@ -46,6 +46,7 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface InventoryFileItem {
   id: string;
@@ -486,9 +487,11 @@ export function InventoryFilesManager({
                         {getFileIcon(file)}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h5 className="font-bold text-xs text-slate-900 dark:text-white truncate" title={file.name}>
-                          {file.name}
-                        </h5>
+                        <Tooltip content={file.name} side="top" maxWidth={280}>
+                          <h5 className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                            {file.name}
+                          </h5>
+                        </Tooltip>
                         <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
                           <span>{formatFileSize(file.fileSize)}</span>
                           <span>•</span>
@@ -517,57 +520,67 @@ export function InventoryFilesManager({
                   {/* File Action Toolbar */}
                   <div className="mts-surface-secondary p-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1">
                     <div className="flex items-center gap-1">
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        onClick={() => handleOpenPreview(file)}
-                        className="rounded-lg text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700"
-                        title="Preview / View File"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </Button>
-                      <a
-                        href={file.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        download={file.name}
-                        className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors inline-flex items-center justify-center"
-                        title="Direct Download"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                      </a>
+                      <Tooltip content="Preview / View File" side="top">
+                        <Button
+                          size="icon-xs"
+                          variant="ghost"
+                          onClick={() => handleOpenPreview(file)}
+                          aria-label="Preview / View File"
+                          className="rounded-lg text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </Button>
+                      </Tooltip>
+                      <Tooltip content="Direct Download" side="top">
+                        <a
+                          href={file.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          download={file.name}
+                          aria-label="Direct Download"
+                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors inline-flex items-center justify-center"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </a>
+                      </Tooltip>
                     </div>
 
                     {canManage && (
                       <div className="flex items-center gap-1">
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          onClick={() => handleOpenEdit(file)}
-                          className="rounded-lg text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700"
-                          title="Rename / Edit"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          onClick={() => handleOpenMove(file)}
-                          className="rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60"
-                          title="Move to another folder"
-                        >
-                          <MoveRight className="h-3.5 w-3.5" />
-                        </Button>
-                        {canDelete && (
+                        <Tooltip content="Rename / Edit" side="top">
                           <Button
                             size="icon-xs"
                             variant="ghost"
-                            onClick={() => handleOpenDelete(file)}
-                            className="rounded-lg text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/60"
-                            title="Delete File"
+                            onClick={() => handleOpenEdit(file)}
+                            aria-label="Rename / Edit"
+                            className="rounded-lg text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Edit3 className="h-3.5 w-3.5" />
                           </Button>
+                        </Tooltip>
+                        <Tooltip content="Move to another folder" side="top">
+                          <Button
+                            size="icon-xs"
+                            variant="ghost"
+                            onClick={() => handleOpenMove(file)}
+                            aria-label="Move to another folder"
+                            className="rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60"
+                          >
+                            <MoveRight className="h-3.5 w-3.5" />
+                          </Button>
+                        </Tooltip>
+                        {canDelete && (
+                          <Tooltip content="Delete File" side="top">
+                            <Button
+                              size="icon-xs"
+                              variant="ghost"
+                              onClick={() => handleOpenDelete(file)}
+                              aria-label="Delete File"
+                              className="rounded-lg text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/60"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </Tooltip>
                         )}
                       </div>
                     )}

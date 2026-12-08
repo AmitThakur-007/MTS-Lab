@@ -91,6 +91,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { BATTERY_WARRANTIES_PER_PAGE, clampPage } from '@/lib/pagination';
 import { formatDeviceName } from '@/lib/device';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export default function BatteryWarrantyManagement() {
   const { user } = useAuthStore();
@@ -946,20 +947,21 @@ export default function BatteryWarrantyManagement() {
 
           {canManageExcel && (
             <>
-              <Button
-                variant="outline"
-                onClick={handleDownloadTemplate}
-                disabled={downloadingTemplate}
-                className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold min-h-[44px] sm:min-h-0 sm:h-9 lg:h-10 px-3 shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer text-xs whitespace-nowrap"
-                title="Download Blank Excel Import Template"
-              >
-                {downloadingTemplate ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-slate-500 shrink-0" />
-                ) : (
-                  <FileDown className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                )}
-                <span>Template</span>
-              </Button>
+              <Tooltip content="Download Blank Excel Import Template" side="top">
+                <Button
+                  variant="outline"
+                  onClick={handleDownloadTemplate}
+                  disabled={downloadingTemplate}
+                  className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold min-h-[44px] sm:min-h-0 sm:h-9 lg:h-10 px-3 shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer text-xs whitespace-nowrap"
+                >
+                  {downloadingTemplate ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-slate-500 shrink-0" />
+                  ) : (
+                    <FileDown className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  )}
+                  <span>Template</span>
+                </Button>
+              </Tooltip>
 
               <Button
                 variant="outline"
@@ -1743,19 +1745,20 @@ export default function BatteryWarrantyManagement() {
                           <span>Claim</span>
                         </Button>
                         <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                className="h-11 w-11 shrink-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
-                                title="More Warranty Actions"
-                                aria-label={`More actions for warranty ${item.warrantyNumber}`}
-                              />
-                            }
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </DropdownMenuTrigger>
+                          <Tooltip content="More Warranty Actions" side="top">
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="outline"
+                                  size="icon"
+                                  className="h-11 w-11 shrink-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                                  aria-label={`More actions for warranty ${item.warrantyNumber}`}
+                                />
+                              }
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </DropdownMenuTrigger>
+                          </Tooltip>
                           {renderWarrantySecondaryMenuContent(item)}
                         </DropdownMenu>
                       </div>
@@ -1776,19 +1779,20 @@ export default function BatteryWarrantyManagement() {
                     <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/70 text-[10.5px] xl:text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       {isSuperAdmin && (
                         <th className="py-3 pl-2 xl:pl-2.5 pr-1 w-7 xl:w-8">
-                          <button
-                            type="button"
-                            onClick={handleSelectAllFiltered}
-                            className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer flex items-center"
-                            title={selectedWarrantyIds.length === warranties.length ? 'Deselect All' : 'Select All'}
-                            aria-label={selectedWarrantyIds.length === warranties.length ? 'Deselect all warranties' : 'Select all warranties'}
-                          >
-                            {selectedWarrantyIds.length === warranties.length && warranties.length > 0 ? (
-                              <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
-                            ) : (
-                              <Square className="w-4 h-4 shrink-0" />
-                            )}
-                          </button>
+                          <Tooltip content={selectedWarrantyIds.length === warranties.length ? 'Deselect All' : 'Select All'} side="top">
+                            <button
+                              type="button"
+                              onClick={handleSelectAllFiltered}
+                              className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer flex items-center"
+                              aria-label={selectedWarrantyIds.length === warranties.length ? 'Deselect all warranties' : 'Select all warranties'}
+                            >
+                              {selectedWarrantyIds.length === warranties.length && warranties.length > 0 ? (
+                                <CheckSquare className="w-4 h-4 text-rose-600 shrink-0" />
+                              ) : (
+                                <Square className="w-4 h-4 shrink-0" />
+                              )}
+                            </button>
+                          </Tooltip>
                         </th>
                       )}
                       <th className={cn("py-3 px-2 xl:px-2.5 w-[132px] xl:w-[140px] 2xl:w-[152px]", !isSuperAdmin && "lg:pl-3.5 xl:pl-4")}>Warranty ID &amp; Job #</th>
@@ -1838,28 +1842,30 @@ export default function BatteryWarrantyManagement() {
                           {/* 1. Warranty Number & Repair Number */}
                           <td className={cn("py-3.5 px-2 xl:px-2.5 min-w-0", !isSuperAdmin && "lg:pl-3.5 xl:pl-4")}>
                             <div className="flex flex-col gap-0.5 min-w-0">
-                              <span
-                                className="font-extrabold text-slate-900 dark:text-white font-mono text-[11px] xl:text-xs flex items-start gap-1 min-w-0"
-                                title={item.warrantyNumber}
-                              >
-                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                                <span className="break-all leading-tight min-w-0">{item.warrantyNumber}</span>
-                              </span>
+                              <Tooltip content={item.warrantyNumber} side="top">
+                                <span className="font-extrabold text-slate-900 dark:text-white font-mono text-[11px] xl:text-xs flex items-start gap-1 min-w-0">
+                                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                                  <span className="break-all leading-tight min-w-0">{item.warrantyNumber}</span>
+                                </span>
+                              </Tooltip>
                               {item.repairId ? (
-                                <button
-                                  type="button"
-                                  onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
-                                  className="text-[11px] text-blue-600 dark:text-cyan-400 hover:text-blue-800 dark:hover:text-cyan-300 font-semibold text-left hover:underline cursor-pointer inline-flex items-start gap-1 min-w-0 max-w-full"
-                                  title={`Job #${item.repairNumber}`}
-                                >
-                                  <span className="break-words leading-tight min-w-0">Job #{item.repairNumber}</span>
-                                  <ExternalLink className="w-2.5 h-2.5 shrink-0 mt-0.5" />
-                                </button>
+                                <Tooltip content={`Job #${item.repairNumber}`} side="top">
+                                  <button
+                                    type="button"
+                                    onClick={() => navigate(`/dashboard/repairs/${item.repairId}`)}
+                                    className="text-[11px] text-blue-600 dark:text-cyan-400 hover:text-blue-800 dark:hover:text-cyan-300 font-semibold text-left hover:underline cursor-pointer inline-flex items-start gap-1 min-w-0 max-w-full"
+                                  >
+                                    <span className="break-words leading-tight min-w-0">Job #{item.repairNumber}</span>
+                                    <ExternalLink className="w-2.5 h-2.5 shrink-0 mt-0.5" />
+                                  </button>
+                                </Tooltip>
                               ) : (
                                 <div className="flex items-center gap-1 flex-wrap min-w-0">
-                                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold break-words leading-tight" title={`Job #${item.repairNumber || 'N/A'}`}>
-                                    Job #{item.repairNumber || 'N/A'}
-                                  </span>
+                                  <Tooltip content={`Job #${item.repairNumber || 'N/A'}`} side="top">
+                                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold break-words leading-tight">
+                                      Job #{item.repairNumber || 'N/A'}
+                                    </span>
+                                  </Tooltip>
                                   <Badge
                                     variant="outline"
                                     className="text-[9px] px-1 py-0 bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800 shrink-0"
@@ -1874,23 +1880,28 @@ export default function BatteryWarrantyManagement() {
                           {/* 2. Customer */}
                           <td className="py-3.5 px-2 xl:px-2.5 min-w-0">
                             <div className="flex flex-col gap-0.5 min-w-0">
-                              <span className="font-bold text-slate-900 dark:text-white text-xs break-words leading-tight" title={item.customerName}>
-                                {item.customerName}
-                              </span>
+                              <Tooltip content={item.customerName} side="top" maxWidth={240}>
+                                <span className="font-bold text-slate-900 dark:text-white text-xs break-words leading-tight">
+                                  {item.customerName}
+                                </span>
+                              </Tooltip>
                               <div className="flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 font-mono min-w-0">
                                 <Phone className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                                <a
-                                  href={`tel:${item.customerPhone}`}
-                                  className="hover:text-cyan-600 dark:hover:text-cyan-400 hover:underline break-all leading-tight min-w-0"
-                                  title={item.customerPhone}
-                                >
-                                  {item.customerPhone}
-                                </a>
+                                <Tooltip content={item.customerPhone} side="top">
+                                  <a
+                                    href={`tel:${item.customerPhone}`}
+                                    className="hover:text-cyan-600 dark:hover:text-cyan-400 hover:underline break-all leading-tight min-w-0"
+                                  >
+                                    {item.customerPhone}
+                                  </a>
+                                </Tooltip>
                               </div>
                               {item.customerAddress && (
-                                <span className="text-[10px] text-slate-500 dark:text-slate-400 break-words leading-tight" title={item.customerAddress}>
-                                  {item.customerAddress}
-                                </span>
+                                <Tooltip content={item.customerAddress} side="top" maxWidth={260}>
+                                  <span className="text-[10px] text-slate-500 dark:text-slate-400 break-words leading-tight">
+                                    {item.customerAddress}
+                                  </span>
+                                </Tooltip>
                               )}
                             </div>
                           </td>
@@ -1898,27 +1909,24 @@ export default function BatteryWarrantyManagement() {
                           {/* 3. Device & Battery */}
                           <td className="py-3.5 px-2 xl:px-2.5 min-w-0">
                             <div className="flex flex-col gap-0.5 min-w-0">
-                              <span
-                                className="font-bold text-slate-800 dark:text-slate-100 text-xs break-words leading-tight"
-                                title={deviceTitle}
-                              >
-                                {deviceTitle}
-                              </span>
-                              {item.batteryType && (
-                                <span
-                                  className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium break-words leading-tight"
-                                  title={item.batteryType}
-                                >
-                                  {item.batteryType}
+                              <Tooltip content={deviceTitle} side="top" maxWidth={240}>
+                                <span className="font-bold text-slate-800 dark:text-slate-100 text-xs break-words leading-tight">
+                                  {deviceTitle}
                                 </span>
+                              </Tooltip>
+                              {item.batteryType && (
+                                <Tooltip content={item.batteryType} side="top" maxWidth={240}>
+                                  <span className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium break-words leading-tight">
+                                    {item.batteryType}
+                                  </span>
+                                </Tooltip>
                               )}
                               {item.deviceImei && (
-                                <span
-                                  className="text-[10px] font-mono text-slate-400 dark:text-slate-500 break-all leading-tight"
-                                  title={`IMEI: ${item.deviceImei}`}
-                                >
-                                  IMEI: {item.deviceImei}
-                                </span>
+                                <Tooltip content={`IMEI: ${item.deviceImei}`} side="top">
+                                  <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 break-all leading-tight">
+                                    IMEI: {item.deviceImei}
+                                  </span>
+                                </Tooltip>
                               )}
                             </div>
                           </td>
@@ -1969,15 +1977,16 @@ export default function BatteryWarrantyManagement() {
 
                           {/* 6. Claims */}
                           <td className="py-3.5 px-1.5 xl:px-2 whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenHistoryModal(item)}
-                              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 min-w-[85px] px-2 xl:px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition-colors cursor-pointer"
-                              title="View Warranty Claim History"
-                            >
-                              <History className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                              <span>{item.claimCount || (item.claims ? item.claims.length : 0)} Claim(s)</span>
-                            </button>
+                            <Tooltip content="View Warranty Claim History" side="top">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenHistoryModal(item)}
+                                className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 min-w-[85px] px-2 xl:px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium transition-colors cursor-pointer"
+                              >
+                                <History className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                                <span>{item.claimCount || (item.claims ? item.claims.length : 0)} Claim(s)</span>
+                              </button>
+                            </Tooltip>
                           </td>
 
                           {/* 7. Compact Responsive Action Controls */}
@@ -1985,86 +1994,92 @@ export default function BatteryWarrantyManagement() {
                             <div className="flex items-center justify-end gap-2">
                               <div className="flex items-center gap-2 shrink-0">
                                 {/* Certificate / View */}
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => handleOpenCertificate(item)}
-                                  className="h-8 px-2.5 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
-                                  title="View & Download PDF Certificate"
-                                >
-                                  <FileText className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
-                                  <span className="xl:hidden">Cert</span>
-                                  <span className="hidden xl:inline">Certificate</span>
-                                </Button>
+                                <Tooltip content="View & Download PDF Certificate" side="top">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleOpenCertificate(item)}
+                                    className="h-8 px-2.5 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                  >
+                                    <FileText className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
+                                    <span className="xl:hidden">Cert</span>
+                                    <span className="hidden xl:inline">Certificate</span>
+                                  </Button>
+                                </Tooltip>
 
                                 {/* Process Claim Button */}
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => handleOpenClaimModal(item)}
-                                  className="h-8 px-2.5 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 cursor-pointer"
-                                  title="Process Warranty Claim"
-                                >
-                                  <Wrench className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                                  <span>Claim</span>
-                                </Button>
+                                <Tooltip content="Process Warranty Claim" side="top">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleOpenClaimModal(item)}
+                                    className="h-8 px-2.5 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 cursor-pointer"
+                                  >
+                                    <Wrench className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                                    <span>Claim</span>
+                                  </Button>
+                                </Tooltip>
                               </div>
 
                               {/* Secondary Actions Dropdown (lg–xl viewports to prevent action bloat) */}
                               <div className="2xl:hidden flex items-center shrink-0">
                                 <DropdownMenu>
-                                  <DropdownMenuTrigger
-                                    render={
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-8 w-8 inline-flex items-center justify-center shrink-0 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer focus-visible:ring-2 focus-visible:ring-cyan-500"
-                                        title="More Actions (WhatsApp, Repair, Delete)"
-                                        aria-label={`More actions for warranty ${item.warrantyNumber}`}
-                                      />
-                                    }
-                                  >
-                                    <MoreVertical className="w-4 h-4 shrink-0" />
-                                  </DropdownMenuTrigger>
+                                  <Tooltip content="More Actions (WhatsApp, Repair, Delete)" side="top">
+                                    <DropdownMenuTrigger
+                                      render={
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-8 w-8 inline-flex items-center justify-center shrink-0 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer focus-visible:ring-2 focus-visible:ring-cyan-500"
+                                          aria-label={`More actions for warranty ${item.warrantyNumber}`}
+                                        />
+                                      }
+                                    >
+                                      <MoreVertical className="w-4 h-4 shrink-0" />
+                                    </DropdownMenuTrigger>
+                                  </Tooltip>
                                   {renderWarrantySecondaryMenuContent(item)}
                                 </DropdownMenu>
                               </div>
 
                               {/* Wide-Screen Inline Secondary Actions (2xl / 1536px+) */}
                               <div className="hidden 2xl:flex items-center gap-1 shrink-0">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleShareWhatsApp(item)}
-                                  className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 cursor-pointer shrink-0"
-                                  title="Share on WhatsApp"
-                                  aria-label={`Share warranty ${item.warrantyNumber} on WhatsApp`}
-                                >
-                                  <MessageCircle className="w-4 h-4 shrink-0" />
-                                </Button>
-
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleCreateNewRepairFromWarranty(item)}
-                                  className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-600 dark:text-cyan-400 cursor-pointer shrink-0"
-                                  title="Create New Repair with this Customer"
-                                  aria-label={`Create repair for ${item.customerName}`}
-                                >
-                                  <Plus className="w-4 h-4 shrink-0" />
-                                </Button>
-
-                                {isSuperAdmin && (
+                                <Tooltip content="Share on WhatsApp" side="top">
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    onClick={() => handleOpenDeleteModal(item)}
-                                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 cursor-pointer shrink-0"
-                                    title="Permanently Delete Warranty (2FA Required)"
-                                    aria-label={`Delete warranty ${item.warrantyNumber}`}
+                                    onClick={() => handleShareWhatsApp(item)}
+                                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 cursor-pointer shrink-0"
+                                    aria-label={`Share warranty ${item.warrantyNumber} on WhatsApp`}
                                   >
-                                    <Trash2 className="w-4 h-4 shrink-0" />
+                                    <MessageCircle className="w-4 h-4 shrink-0" />
                                   </Button>
+                                </Tooltip>
+
+                                <Tooltip content="Create New Repair with this Customer" side="top">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleCreateNewRepairFromWarranty(item)}
+                                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-600 dark:text-cyan-400 cursor-pointer shrink-0"
+                                    aria-label={`Create repair for ${item.customerName}`}
+                                  >
+                                    <Plus className="w-4 h-4 shrink-0" />
+                                  </Button>
+                                </Tooltip>
+
+                                {isSuperAdmin && (
+                                  <Tooltip content="Permanently Delete Warranty (2FA Required)" side="top">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => handleOpenDeleteModal(item)}
+                                      className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 cursor-pointer shrink-0"
+                                      aria-label={`Delete warranty ${item.warrantyNumber}`}
+                                    >
+                                      <Trash2 className="w-4 h-4 shrink-0" />
+                                    </Button>
+                                  </Tooltip>
                                 )}
                               </div>
                             </div>
@@ -2200,36 +2215,38 @@ export default function BatteryWarrantyManagement() {
               </Button>
 
               {archivedCertUrl && (
-                <a
-                  href={archivedCertUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-500/20 transition-colors"
-                  title={archivedCertUrl}
-                >
-                  <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>{certStorageProvider === 'CLOUDINARY' ? 'Cloudinary' : 'Cloud'} Archived</span>
-                  <ExternalLink className="w-3 h-3 ml-0.5 opacity-70" />
-                </a>
+                <Tooltip content={archivedCertUrl} side="top" maxWidth={300}>
+                  <a
+                    href={archivedCertUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-500/20 transition-colors"
+                  >
+                    <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>{certStorageProvider === 'CLOUDINARY' ? 'Cloudinary' : 'Cloud'} Archived</span>
+                    <ExternalLink className="w-3 h-3 ml-0.5 opacity-70" />
+                  </a>
+                </Tooltip>
               )}
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleArchiveCertificate(selectedWarranty)}
-                disabled={archivingCertificate}
-                className="rounded-xl border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-                title="Archive certificate PDF permanently to Cloudinary"
-              >
-                {archivingCertificate ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-600 dark:text-cyan-400" />
-                ) : (
-                  <Cloud className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-                )}
-                <span>{archivedCertUrl ? 'Re-Sync Cloud' : 'Save to Cloud'}</span>
-              </Button>
+              <Tooltip content="Archive certificate PDF permanently to Cloudinary" side="top" maxWidth={260}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleArchiveCertificate(selectedWarranty)}
+                  disabled={archivingCertificate}
+                  className="rounded-xl border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  {archivingCertificate ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-600 dark:text-cyan-400" />
+                  ) : (
+                    <Cloud className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                  )}
+                  <span>{archivedCertUrl ? 'Re-Sync Cloud' : 'Save to Cloud'}</span>
+                </Button>
+              </Tooltip>
 
               <Button
                 variant="outline"

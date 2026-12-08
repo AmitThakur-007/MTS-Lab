@@ -1088,53 +1088,56 @@ export default function CustomerHub() {
 
             {/* Sort Order & View Mode Controls */}
             <div className="min-[380px]:col-span-2 sm:col-span-1 flex items-center justify-between sm:justify-start gap-2 shrink-0">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => {
-                  const nextOrder = sortOrder === 'asc' ? 'desc' : 'asc';
-                  setSortOrder(nextOrder);
-                  setPage(1);
-                  fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, nextOrder, 1, limit, false, notificationFilter);
-                }}
-                className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-800 cursor-pointer shrink-0"
-                title={sortOrder === 'asc' ? 'Ascending (Click for Descending)' : 'Descending (Click for Ascending)'}
-                aria-label={sortOrder === 'asc' ? 'Sort ascending' : 'Sort descending'}
-              >
-                <span className="text-xs font-bold">{sortOrder === 'asc' ? '↑' : '↓'}</span>
-              </Button>
+              <Tooltip content={sortOrder === 'asc' ? 'Ascending (Click for Descending)' : 'Descending (Click for Ascending)'}>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => {
+                    const nextOrder = sortOrder === 'asc' ? 'desc' : 'asc';
+                    setSortOrder(nextOrder);
+                    setPage(1);
+                    fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, nextOrder, 1, limit, false, notificationFilter);
+                  }}
+                  className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-800 cursor-pointer shrink-0"
+                  aria-label={sortOrder === 'asc' ? 'Sort ascending' : 'Sort descending'}
+                >
+                  <span className="text-xs font-bold">{sortOrder === 'asc' ? '↑' : '↓'}</span>
+                </Button>
+              </Tooltip>
 
               <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-50 dark:bg-slate-950 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleViewModeChange('table')}
-                  className={cn(
-                    "p-2 sm:p-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center justify-center",
-                    viewMode === 'table'
-                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                      : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
-                  )}
-                  title="Table View"
-                  aria-label="Table View"
-                  aria-pressed={viewMode === 'table'}
-                >
-                  <TableIcon className="w-4 h-4 shrink-0" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleViewModeChange('cards')}
-                  className={cn(
-                    "p-2 sm:p-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center justify-center",
-                    viewMode === 'cards'
-                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                      : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
-                  )}
-                  title="Grid View"
-                  aria-label="Card Grid View"
-                  aria-pressed={viewMode === 'cards'}
-                >
-                  <LayoutGrid className="w-4 h-4 shrink-0" />
-                </button>
+                <Tooltip content="Table View">
+                  <button
+                    type="button"
+                    onClick={() => handleViewModeChange('table')}
+                    className={cn(
+                      "p-2 sm:p-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center justify-center",
+                      viewMode === 'table'
+                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                    )}
+                    aria-label="Table View"
+                    aria-pressed={viewMode === 'table'}
+                  >
+                    <TableIcon className="w-4 h-4 shrink-0" />
+                  </button>
+                </Tooltip>
+                <Tooltip content="Grid View">
+                  <button
+                    type="button"
+                    onClick={() => handleViewModeChange('cards')}
+                    className={cn(
+                      "p-2 sm:p-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center justify-center",
+                      viewMode === 'cards'
+                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                    )}
+                    aria-label="Card Grid View"
+                    aria-pressed={viewMode === 'cards'}
+                  >
+                    <LayoutGrid className="w-4 h-4 shrink-0" />
+                  </button>
+                </Tooltip>
               </div>
             </div>
           </div>
@@ -1261,29 +1264,30 @@ export default function CustomerHub() {
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[10px] 2xl:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <th className="py-3.5 px-1.5 text-center">
-                      <button
-                        type="button"
-                        onClick={handleSelectAllOnPage}
-                        className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
-                        title="Select all on current page"
-                        aria-label="Select all customers on current page"
-                      >
-                        {selectedIds.size === customers.length && customers.length > 0 ? (
-                          <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                        ) : (
-                          <Square className="w-4 h-4 shrink-0" />
-                        )}
-                      </button>
+                      <Tooltip content="Select all on current page" side="top">
+                        <button
+                          type="button"
+                          onClick={handleSelectAllOnPage}
+                          className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
+                          aria-label="Select all customers on current page"
+                        >
+                          {selectedIds.size === customers.length && customers.length > 0 ? (
+                            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                          ) : (
+                            <Square className="w-4 h-4 shrink-0" />
+                          )}
+                        </button>
+                      </Tooltip>
                     </th>
-                    <th className="py-3.5 px-2 truncate" title="Customer ID">Customer ID</th>
-                    <th className="py-3.5 px-2 truncate" title="Customer Name">Customer Name</th>
-                    <th className="py-3.5 px-2 truncate" title="Phone & Contacts">Phone &amp; Contacts</th>
-                    <th className="py-3.5 px-2 truncate" title="Location">Location</th>
-                    <th className="py-3.5 px-1.5 text-center truncate" title="Repairs">Repairs</th>
-                    <th className="py-3.5 px-2 truncate" title="Notifications">Notifications</th>
-                    <th className="py-3.5 px-2 truncate" title="Registered">Registered</th>
-                    <th className="py-3.5 px-2 truncate" title="Last Activity">Last Activity</th>
-                    <th className="py-3.5 px-2 text-right truncate" title="Actions">Actions</th>
+                    <th className="py-3.5 px-2 truncate">Customer ID</th>
+                    <th className="py-3.5 px-2 truncate">Customer Name</th>
+                    <th className="py-3.5 px-2 truncate">Phone &amp; Contacts</th>
+                    <th className="py-3.5 px-2 truncate">Location</th>
+                    <th className="py-3.5 px-1.5 text-center truncate">Repairs</th>
+                    <th className="py-3.5 px-2 truncate">Notifications</th>
+                    <th className="py-3.5 px-2 truncate">Registered</th>
+                    <th className="py-3.5 px-2 truncate">Last Activity</th>
+                    <th className="py-3.5 px-2 text-right truncate">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs text-slate-700 dark:text-slate-300">
@@ -1385,23 +1389,28 @@ export default function CustomerHub() {
                         {/* Phone & Contacts */}
                         <td className="py-3.5 px-2 min-w-0 font-medium align-middle">
                           <div className="flex items-center gap-1 min-w-0">
-                            <span className="tabular-nums truncate min-w-0 text-[11px] 2xl:text-xs" title={c.phone}>
-                              {c.phone}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => copyToClipboard(c.phone, 'Phone number')}
-                              className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
-                              title="Copy phone"
-                              aria-label={`Copy phone ${c.phone}`}
-                            >
-                              <Copy className="w-3 h-3 shrink-0" />
-                            </button>
+                            <Tooltip content={c.phone} side="top">
+                              <span className="tabular-nums truncate min-w-0 text-[11px] 2xl:text-xs">
+                                {c.phone}
+                              </span>
+                            </Tooltip>
+                            <Tooltip content="Copy phone" side="top">
+                              <button
+                                type="button"
+                                onClick={() => copyToClipboard(c.phone, 'Phone number')}
+                                className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                                aria-label={`Copy phone ${c.phone}`}
+                              >
+                                <Copy className="w-3 h-3 shrink-0" />
+                              </button>
+                            </Tooltip>
                           </div>
                           {c.alternativePhone && (
-                            <span className="text-[10px] text-slate-400 block tabular-nums truncate" title={`Alt: ${c.alternativePhone}`}>
-                              Alt: {c.alternativePhone}
-                            </span>
+                            <Tooltip content={`Alt: ${c.alternativePhone}`} side="top">
+                              <span className="text-[10px] text-slate-400 block tabular-nums truncate">
+                                Alt: {c.alternativePhone}
+                              </span>
+                            </Tooltip>
                           )}
                         </td>
 
@@ -1500,19 +1509,20 @@ export default function CustomerHub() {
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-2 text-center">
-                      <button
-                        type="button"
-                        onClick={handleSelectAllOnPage}
-                        className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
-                        title="Select all on current page"
-                        aria-label="Select all customers on current page"
-                      >
-                        {selectedIds.size === customers.length && customers.length > 0 ? (
-                          <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                        ) : (
-                          <Square className="w-4 h-4 shrink-0" />
-                        )}
-                      </button>
+                      <Tooltip content="Select all on current page" side="top">
+                        <button
+                          type="button"
+                          onClick={handleSelectAllOnPage}
+                          className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
+                          aria-label="Select all customers on current page"
+                        >
+                          {selectedIds.size === customers.length && customers.length > 0 ? (
+                            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                          ) : (
+                            <Square className="w-4 h-4 shrink-0" />
+                          )}
+                        </button>
+                      </Tooltip>
                     </th>
                     <th className="py-3 px-2.5 truncate">Customer</th>
                     <th className="py-3 px-2.5 truncate">Contact &amp; Location</th>
@@ -1560,14 +1570,15 @@ export default function CustomerHub() {
                               {c.name ? c.name.charAt(0).toUpperCase() : 'C'}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                                className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer block truncate max-w-full text-left"
-                                title={c.name}
-                              >
-                                {c.name}
-                              </button>
+                              <Tooltip content={c.name} side="top">
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/dashboard/customers/${c.id}`)}
+                                  className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer block truncate max-w-full text-left"
+                                >
+                                  {c.name}
+                                </button>
+                              </Tooltip>
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="font-mono text-[10px] font-bold text-blue-600 dark:text-blue-400 truncate">
                                   {c.customerId || 'CUS-???'}
@@ -1579,9 +1590,11 @@ export default function CustomerHub() {
                                 )}
                               </div>
                               {c.email && (
-                                <p className="text-[10px] text-slate-400 truncate" title={c.email}>
-                                  {c.email}
-                                </p>
+                                <Tooltip content={c.email} side="top">
+                                  <p className="text-[10px] text-slate-400 truncate">
+                                    {c.email}
+                                  </p>
+                                </Tooltip>
                               )}
                             </div>
                           </div>
@@ -1590,27 +1603,32 @@ export default function CustomerHub() {
                         {/* Contact & Location */}
                         <td className="py-3.5 px-2.5 min-w-0 align-middle">
                           <div className="flex items-center gap-1 min-w-0">
-                            <span className="font-medium tabular-nums truncate text-[11px]" title={c.phone}>
-                              {c.phone}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => copyToClipboard(c.phone, 'Phone number')}
-                              className="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
-                              title="Copy phone"
-                              aria-label={`Copy phone ${c.phone}`}
-                            >
-                              <Copy className="w-3 h-3 shrink-0" />
-                            </button>
+                            <Tooltip content={c.phone} side="top">
+                              <span className="font-medium tabular-nums truncate text-[11px]">
+                                {c.phone}
+                              </span>
+                            </Tooltip>
+                            <Tooltip content="Copy phone" side="top">
+                              <button
+                                type="button"
+                                onClick={() => copyToClipboard(c.phone, 'Phone number')}
+                                className="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                                aria-label={`Copy phone ${c.phone}`}
+                              >
+                                <Copy className="w-3 h-3 shrink-0" />
+                              </button>
+                            </Tooltip>
                           </div>
                           {c.alternativePhone && (
                             <span className="text-[10px] text-slate-400 block tabular-nums truncate">
                               Alt: {c.alternativePhone}
                             </span>
                           )}
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate mt-0.5" title={fullLocation}>
-                            {c.district || 'Kathmandu'}{c.municipality ? `, ${c.municipality}` : ''}
-                          </span>
+                          <Tooltip content={fullLocation || 'Kathmandu'} side="top" maxWidth={260}>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate mt-0.5">
+                              {c.district || 'Kathmandu'}{c.municipality ? `, ${c.municipality}` : ''}
+                            </span>
+                          </Tooltip>
                         </td>
 
                         {/* Repairs */}
@@ -1641,12 +1659,16 @@ export default function CustomerHub() {
 
                         {/* Registered & Activity */}
                         <td className="py-3.5 px-2 min-w-0 align-middle">
-                          <span className="text-[11px] text-slate-600 dark:text-slate-300 block truncate tabular-nums" title={`Registered: ${formatDateExact(c.createdAt)}`}>
-                            {formatDateShort(c.createdAt)}
-                          </span>
-                          <span className="text-[10px] text-slate-400 block truncate" title={`Last activity: ${formatDateExact(c.updatedAt)}`}>
-                            {formatRelativeTime(c.updatedAt)}
-                          </span>
+                          <Tooltip content={`Registered: ${formatDateExact(c.createdAt)}`} side="top">
+                            <span className="text-[11px] text-slate-600 dark:text-slate-300 block truncate tabular-nums">
+                              {formatDateShort(c.createdAt)}
+                            </span>
+                          </Tooltip>
+                          <Tooltip content={`Last activity: ${formatDateExact(c.updatedAt)}`} side="top">
+                            <span className="text-[10px] text-slate-400 block truncate">
+                              {formatRelativeTime(c.updatedAt)}
+                            </span>
+                          </Tooltip>
                         </td>
 
                         {/* Actions */}
@@ -1770,17 +1792,20 @@ export default function CustomerHub() {
                         <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 block truncate">
                           {c.customerId || 'CUS-???'}
                         </span>
-                        <h4
-                          onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                          className="font-bold text-sm text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer truncate"
-                          title={c.name}
-                        >
-                          {c.name}
-                        </h4>
+                        <Tooltip content={c.name} side="top">
+                          <h4
+                            onClick={() => navigate(`/dashboard/customers/${c.id}`)}
+                            className="font-bold text-sm text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer truncate"
+                          >
+                            {c.name}
+                          </h4>
+                        </Tooltip>
                         {c.email && (
-                          <p className="text-[11px] text-slate-400 truncate" title={c.email}>
-                            {c.email}
-                          </p>
+                          <Tooltip content={c.email} side="top">
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {c.email}
+                            </p>
+                          </Tooltip>
                         )}
                       </div>
                     </div>
@@ -1821,22 +1846,25 @@ export default function CustomerHub() {
                           )}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => copyToClipboard(c.phone, 'Phone number')}
-                        className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
-                        title="Copy phone"
-                        aria-label={`Copy phone ${c.phone}`}
-                      >
-                        <Copy className="w-3.5 h-3.5 shrink-0" />
-                      </button>
+                      <Tooltip content="Copy phone" side="top">
+                        <button
+                          type="button"
+                          onClick={() => copyToClipboard(c.phone, 'Phone number')}
+                          className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                          aria-label={`Copy phone ${c.phone}`}
+                        >
+                          <Copy className="w-3.5 h-3.5 shrink-0" />
+                        </button>
+                      </Tooltip>
                     </div>
 
                     <div className="flex items-start gap-2 min-w-0">
                       <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                      <span className="break-words line-clamp-2 min-w-0" title={fullLocation}>
-                        {fullLocation || 'Kathmandu'}
-                      </span>
+                      <Tooltip content={fullLocation || 'Kathmandu'} side="top" maxWidth={260}>
+                        <span className="break-words line-clamp-2 min-w-0">
+                          {fullLocation || 'Kathmandu'}
+                        </span>
+                      </Tooltip>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap min-w-0">
@@ -1869,40 +1897,43 @@ export default function CustomerHub() {
                     <span className="truncate">View Profile</span>
                   </Button>
                   {isAdminOrManager && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleOpenEdit(c)}
-                      className="h-9 w-9 rounded-xl text-slate-500 hover:text-amber-600 cursor-pointer shrink-0"
-                      title="Edit Customer"
-                      aria-label={`Edit ${c.name || c.customerId}`}
-                    >
-                      <Edit3 className="w-4 h-4 shrink-0" />
-                    </Button>
+                    <Tooltip content="Edit Customer" side="top">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleOpenEdit(c)}
+                        className="h-9 w-9 rounded-xl text-slate-500 hover:text-amber-600 cursor-pointer shrink-0"
+                        aria-label={`Edit ${c.name || c.customerId}`}
+                      >
+                        <Edit3 className="w-4 h-4 shrink-0" />
+                      </Button>
+                    </Tooltip>
                   )}
                   {isAdminOrManager && (
                     isArchived ? (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleRestore(c)}
-                        className="h-9 w-9 rounded-xl text-emerald-600 hover:text-emerald-700 cursor-pointer shrink-0"
-                        title="Restore Customer"
-                        aria-label={`Restore ${c.name || c.customerId}`}
-                      >
-                        <RotateCcw className="w-4 h-4 shrink-0" />
-                      </Button>
+                      <Tooltip content="Restore Customer" side="top">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRestore(c)}
+                          className="h-9 w-9 rounded-xl text-emerald-600 hover:text-emerald-700 cursor-pointer shrink-0"
+                          aria-label={`Restore ${c.name || c.customerId}`}
+                        >
+                          <RotateCcw className="w-4 h-4 shrink-0" />
+                        </Button>
+                      </Tooltip>
                     ) : (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleOpenDelete(c)}
-                        className="h-9 w-9 rounded-xl text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
-                        title="Delete / Archive Customer"
-                        aria-label={`Delete or archive ${c.name || c.customerId}`}
-                      >
-                        <Trash2 className="w-4 h-4 shrink-0" />
-                      </Button>
+                      <Tooltip content="Delete / Archive Customer" side="top">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleOpenDelete(c)}
+                          className="h-9 w-9 rounded-xl text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                          aria-label={`Delete or archive ${c.name || c.customerId}`}
+                        >
+                          <Trash2 className="w-4 h-4 shrink-0" />
+                        </Button>
+                      </Tooltip>
                     )
                   )}
                 </div>

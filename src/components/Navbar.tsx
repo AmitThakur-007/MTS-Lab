@@ -21,6 +21,7 @@ import type { SlideTheme } from './HeroSlider';
 
 import ThemeToggle from '@/components/common/ThemeToggle';
 import { useAppTheme } from '@/context/ThemeContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -241,23 +242,25 @@ export default function Navbar() {
             <ThemeToggle isHeroOverlay={isHeroOverlay} />
 
             {/* Search Button */}
-            <button 
-              id="navbar-search-repair-button"
-              onClick={() => navigate('/services?focus=search')}
-              aria-label="Search Repair Prices"
-              className={cn(
-                "w-10 h-10 rounded-full transition-all duration-300 cursor-pointer shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2",
-                isHeroOverlay
-                  ? "bg-[#0b101b]/80 hover:bg-slate-800 text-white border border-blue-500/30 backdrop-blur-xl shadow-xs"
-                  : "text-slate-700 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs"
-              )}
-              style={isHeroOverlay && activeHeroTheme ? {
-                borderColor: activeHeroTheme.pillBorder,
-                boxShadow: `0 2px 12px -2px ${activeHeroTheme.accentGlow}`
-              } : undefined}
-            >
-              <Search className="h-4.5 w-4.5" />
-            </button>
+            <Tooltip content="Search Repair Prices" side="bottom" sideOffset={8}>
+              <button 
+                id="navbar-search-repair-button"
+                onClick={() => navigate('/services?focus=search')}
+                aria-label="Search Repair Prices"
+                className={cn(
+                  "w-10 h-10 rounded-full transition-all duration-300 cursor-pointer shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2",
+                  isHeroOverlay
+                    ? "bg-[#0b101b]/80 hover:bg-slate-800 text-white border border-blue-500/30 backdrop-blur-xl shadow-xs"
+                    : "text-slate-700 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs"
+                )}
+                style={isHeroOverlay && activeHeroTheme ? {
+                  borderColor: activeHeroTheme.pillBorder,
+                  boxShadow: `0 2px 12px -2px ${activeHeroTheme.accentGlow}`
+                } : undefined}
+              >
+                <Search className="h-4.5 w-4.5" />
+              </button>
+            </Tooltip>
             
             {/* Authenticated Dashboard Shortcut */}
             {isAuthenticated && (
@@ -278,25 +281,27 @@ export default function Navbar() {
             )}
 
             {/* Mobile Menu Hamburger Button (Min 44x44px touch target) */}
-            <button 
-              id="mobile-nav-toggle-button"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className={cn(
-                "lg:hidden min-w-[44px] min-h-[44px] w-11 h-11 rounded-full cursor-pointer relative z-[70] shrink-0 transition-all duration-300 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 shadow-xs",
-                isHeroOverlay
-                  ? "bg-[#0b101b]/90 text-white border border-blue-500/30 backdrop-blur-xl hover:bg-slate-800"
-                  : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700"
-              )}
-              style={isHeroOverlay && activeHeroTheme ? {
-                borderColor: activeHeroTheme.pillBorder,
-                boxShadow: `0 2px 10px -2px ${activeHeroTheme.accentGlow}`
-              } : undefined}
-              aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-              aria-expanded={isMobileMenuOpen}
-              aria-controls="mobile-nav-drawer"
-            >
-              {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
+            <Tooltip content={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"} side="bottom" sideOffset={8}>
+              <button 
+                id="mobile-nav-toggle-button"
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className={cn(
+                  "lg:hidden min-w-[44px] min-h-[44px] w-11 h-11 rounded-full cursor-pointer relative z-[70] shrink-0 transition-all duration-300 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 shadow-xs",
+                  isHeroOverlay
+                    ? "bg-[#0b101b]/90 text-white border border-blue-500/30 backdrop-blur-xl hover:bg-slate-800"
+                    : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700"
+                )}
+                style={isHeroOverlay && activeHeroTheme ? {
+                  borderColor: activeHeroTheme.pillBorder,
+                  boxShadow: `0 2px 10px -2px ${activeHeroTheme.accentGlow}`
+                } : undefined}
+                aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                aria-expanded={isMobileMenuOpen}
+                aria-controls="mobile-nav-drawer"
+              >
+                {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+            </Tooltip>
           </div>
 
         </div>

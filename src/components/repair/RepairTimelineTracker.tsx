@@ -20,6 +20,7 @@ import {
   formatCompactDuration
 } from '@/lib/repairTimeline';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface RepairTimelineProps {
   repair: any;
@@ -49,9 +50,11 @@ export const RepairTimelineTableCell: React.FC<RepairTimelineProps> = ({ repair,
     <div className="py-1 min-w-[210px] max-w-[280px] space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
       {/* 1. Device Received Row */}
       <div className="flex items-start gap-1.5">
-        <div className="p-1 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 shrink-0 mt-0.5" title="Device Received at Laboratory">
-          <Calendar className="h-3 w-3" />
-        </div>
+        <Tooltip content="Device Received at Laboratory" side="top">
+          <div className="p-1 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 shrink-0 mt-0.5">
+            <Calendar className="h-3 w-3" />
+          </div>
+        </Tooltip>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Received</span>
@@ -67,19 +70,20 @@ export const RepairTimelineTableCell: React.FC<RepairTimelineProps> = ({ repair,
 
       {/* 2. Technician Assigned & Latency Row */}
       <div className="flex items-start gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-        <div
-          className={cn(
-            "p-1 rounded-md shrink-0 mt-0.5",
-            isAssigned
-              ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
-              : (latency.isProlonged
-                ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
-                : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300")
-          )}
-          title={isAssigned ? "Technician Assigned" : "Assignment Pending"}
-        >
-          {isAssigned ? <UserCheck className="h-3 w-3" /> : <Hourglass className="h-3 w-3" />}
-        </div>
+        <Tooltip content={isAssigned ? "Technician Assigned" : "Assignment Pending"} side="top">
+          <div
+            className={cn(
+              "p-1 rounded-md shrink-0 mt-0.5",
+              isAssigned
+                ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
+                : (latency.isProlonged
+                  ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
+                  : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300")
+            )}
+          >
+            {isAssigned ? <UserCheck className="h-3 w-3" /> : <Hourglass className="h-3 w-3" />}
+          </div>
+        </Tooltip>
 
         <div className="min-w-0 flex-1 leading-tight">
           <div className="flex items-center justify-between gap-1">
@@ -181,9 +185,11 @@ export const RepairTimelineCardSection: React.FC<RepairTimelineProps> = ({ repai
           </span>
           {isAssigned ? (
             <>
-              <div className="font-semibold text-[11px] text-slate-800 dark:text-slate-100 leading-tight truncate" title={assignedAtFormatted}>
-                {assignedAtFormatted}
-              </div>
+              <Tooltip content={assignedAtFormatted} side="top">
+                <div className="font-semibold text-[11px] text-slate-800 dark:text-slate-100 leading-tight truncate">
+                  {assignedAtFormatted}
+                </div>
+              </Tooltip>
               <div className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 pt-0.5 flex items-center gap-1">
                 <CheckCircle2 className="h-2.5 w-2.5 text-indigo-500 dark:text-indigo-400" />
                 <span>Assign in {timeUntilAssignment}</span>
@@ -329,30 +335,31 @@ export const RepairTimelineOverviewBanner: React.FC<TimelineOverviewBannerProps>
           </button>
 
           {/* Prolonged Bottleneck Alert */}
-          <div
-            onClick={onFilterProlonged}
-            className={cn(
-              "col-span-2 sm:col-span-1 p-3 rounded-2xl border text-center cursor-pointer transition-all",
-              hasCritical
-                ? "bg-rose-500/20 border-rose-500/60 hover:bg-rose-500/30 text-rose-200"
-                : (hasModerate
-                  ? "bg-amber-500/20 border-amber-500/60 hover:bg-amber-500/30 text-amber-200"
-                  : "bg-emerald-500/10 border-emerald-500/30 text-emerald-300")
-            )}
-            title="Click to view unassigned repairs with longest delay"
-          >
-            <span className="text-[10px] font-bold uppercase tracking-wider block">
-              {hasCritical ? 'Critical Latency' : (hasModerate ? 'Moderate Latency' : 'Queue Health')}
-            </span>
-            <div className="text-lg sm:text-xl font-black mt-0.5 flex items-center justify-center gap-1">
-              {hasCritical && <AlertTriangle className="h-4 w-4 text-rose-400 animate-bounce" />}
-              <span>{prolongedCriticalCount + prolongedModerateCount}</span>
-              <span className="text-xs font-normal text-slate-400">delayed</span>
+          <Tooltip content="Click to view unassigned repairs with longest delay" side="top">
+            <div
+              onClick={onFilterProlonged}
+              className={cn(
+                "col-span-2 sm:col-span-1 p-3 rounded-2xl border text-center cursor-pointer transition-all",
+                hasCritical
+                  ? "bg-rose-500/20 border-rose-500/60 hover:bg-rose-500/30 text-rose-200"
+                  : (hasModerate
+                    ? "bg-amber-500/20 border-amber-500/60 hover:bg-amber-500/30 text-amber-200"
+                    : "bg-emerald-500/10 border-emerald-500/30 text-emerald-300")
+              )}
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider block">
+                {hasCritical ? 'Critical Latency' : (hasModerate ? 'Moderate Latency' : 'Queue Health')}
+              </span>
+              <div className="text-lg sm:text-xl font-black mt-0.5 flex items-center justify-center gap-1">
+                {hasCritical && <AlertTriangle className="h-4 w-4 text-rose-400 animate-bounce" />}
+                <span>{prolongedCriticalCount + prolongedModerateCount}</span>
+                <span className="text-xs font-normal text-slate-400">delayed</span>
+              </div>
+              <span className="text-[10px] opacity-80 font-medium">
+                {hasCritical ? `${prolongedCriticalCount} waiting >24h` : (hasModerate ? `${prolongedModerateCount} waiting >2h` : 'No bottlenecks')}
+              </span>
             </div>
-            <span className="text-[10px] opacity-80 font-medium">
-              {hasCritical ? `${prolongedCriticalCount} waiting >24h` : (hasModerate ? `${prolongedModerateCount} waiting >2h` : 'No bottlenecks')}
-            </span>
-          </div>
+          </Tooltip>
         </div>
       </div>
 

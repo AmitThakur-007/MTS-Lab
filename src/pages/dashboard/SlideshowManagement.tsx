@@ -57,6 +57,7 @@ import { useRealtimeSync } from '@/services/realtime';
 import { cn } from '@/lib/utils';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface HomeSlideItem {
   id: string;
@@ -710,22 +711,26 @@ export default function SlideshowManagement() {
 
                       {/* Quick Move Up/Down Order */}
                       <div className="absolute top-3 right-3 flex items-center gap-1 bg-black/70 backdrop-blur-md rounded-xl p-1 border border-white/15">
-                        <button
-                          onClick={() => handleMoveOrder(slide, 'up')}
-                          disabled={fullIndex <= 0}
-                          title="Move Earlier in Carousel"
-                          className="p-1 text-white hover:text-amber-400 disabled:opacity-25 transition-colors cursor-pointer"
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleMoveOrder(slide, 'down')}
-                          disabled={fullIndex === -1 || fullIndex >= sortedSlides.length - 1}
-                          title="Move Later in Carousel"
-                          className="p-1 text-white hover:text-amber-400 disabled:opacity-25 transition-colors cursor-pointer"
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" />
-                        </button>
+                        <Tooltip content="Move Earlier in Carousel" side="top">
+                          <button
+                            onClick={() => handleMoveOrder(slide, 'up')}
+                            disabled={fullIndex <= 0}
+                            aria-label="Move Earlier in Carousel"
+                            className="p-1 text-white hover:text-amber-400 disabled:opacity-25 transition-colors cursor-pointer"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                        </Tooltip>
+                        <Tooltip content="Move Later in Carousel" side="top">
+                          <button
+                            onClick={() => handleMoveOrder(slide, 'down')}
+                            disabled={fullIndex === -1 || fullIndex >= sortedSlides.length - 1}
+                            aria-label="Move Later in Carousel"
+                            className="p-1 text-white hover:text-amber-400 disabled:opacity-25 transition-colors cursor-pointer"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                        </Tooltip>
                       </div>
 
                       {/* Title & Category Overlay */}
@@ -792,26 +797,30 @@ export default function SlideshowManagement() {
 
                         <div className="flex items-center gap-1">
                           {/* Toggle Active Status */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleToggleStatus(slide)}
-                            title={slide.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                            className="h-8 px-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                          >
-                            {slide.status === 'ACTIVE' ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5 text-emerald-500" />}
-                          </Button>
+                          <Tooltip content={slide.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} side="top">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleToggleStatus(slide)}
+                              aria-label={slide.status === 'ACTIVE' ? 'Deactivate slide' : 'Activate slide'}
+                              className="h-8 px-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            >
+                              {slide.status === 'ACTIVE' ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5 text-emerald-500" />}
+                            </Button>
+                          </Tooltip>
 
                           {/* Duplicate Slide */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDuplicateSlide(slide)}
-                            title="Duplicate Slide"
-                            className="h-8 px-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                          >
-                            <Copy className="h-3.5 w-3.5" />
-                          </Button>
+                          <Tooltip content="Duplicate Slide" side="top">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDuplicateSlide(slide)}
+                              aria-label="Duplicate Slide"
+                              className="h-8 px-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </Button>
+                          </Tooltip>
 
                           {/* Edit Button */}
                           <Button
@@ -825,18 +834,20 @@ export default function SlideshowManagement() {
                           </Button>
 
                           {/* Delete Button */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedSlide(slide);
-                              setIsDeleteOpen(true);
-                            }}
-                            title="Delete Slide"
-                            className="h-8 px-2 rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          <Tooltip content="Delete Slide" side="top">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedSlide(slide);
+                                setIsDeleteOpen(true);
+                              }}
+                              aria-label="Delete Slide"
+                              className="h-8 px-2 rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </Tooltip>
                         </div>
                       </div>
                     </CardContent>
@@ -1328,56 +1339,61 @@ export default function SlideshowManagement() {
 
               {/* Device Viewport Switcher */}
               <div className="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-white/10 self-start sm:self-auto">
-                <button
-                  onClick={() => setPreviewDevice('mobile')}
-                  title="iPhone / Smartphone Portrait (375px)"
-                  className={cn(
-                    "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer",
-                    previewDevice === 'mobile' ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
-                  )}
-                >
-                  <Smartphone className="h-3.5 w-3.5" /> Mobile
-                </button>
-                <button
-                  onClick={() => setPreviewDevice('landscape')}
-                  title="Mobile Landscape (667px)"
-                  className={cn(
-                    "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer",
-                    previewDevice === 'landscape' ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
-                  )}
-                >
-                  <Smartphone className="h-3.5 w-3.5 rotate-90" /> Wide Phone
-                </button>
-                <button
-                  onClick={() => setPreviewDevice('tablet')}
-                  title="iPad / Tablet (768px)"
-                  className={cn(
-                    "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer",
-                    previewDevice === 'tablet' ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
-                  )}
-                >
-                  <Tablet className="h-3.5 w-3.5" /> Tablet
-                </button>
-                <button
-                  onClick={() => setPreviewDevice('desktop')}
-                  title="Desktop / Laptop (1200px)"
-                  className={cn(
-                    "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer",
-                    previewDevice === 'desktop' ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
-                  )}
-                >
-                  <Monitor className="h-3.5 w-3.5" /> Laptop
-                </button>
-                <button
-                  onClick={() => setPreviewDevice('tv')}
-                  title="Large Screen / 4K TV (1600px)"
-                  className={cn(
-                    "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer",
-                    previewDevice === 'tv' ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
-                  )}
-                >
-                  <Tv className="h-3.5 w-3.5" /> 4K / TV
-                </button>
+                <Tooltip content="iPhone / Smartphone Portrait (375px)" side="bottom">
+                  <button
+                    onClick={() => setPreviewDevice('mobile')}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer",
+                      previewDevice === 'mobile' ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
+                    )}
+                  >
+                    <Smartphone className="h-3.5 w-3.5" /> Mobile
+                  </button>
+                </Tooltip>
+                <Tooltip content="Mobile Landscape (667px)" side="bottom">
+                  <button
+                    onClick={() => setPreviewDevice('landscape')}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer",
+                      previewDevice === 'landscape' ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
+                    )}
+                  >
+                    <Smartphone className="h-3.5 w-3.5 rotate-90" /> Wide Phone
+                  </button>
+                </Tooltip>
+                <Tooltip content="iPad / Tablet (768px)" side="bottom">
+                  <button
+                    onClick={() => setPreviewDevice('tablet')}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer",
+                      previewDevice === 'tablet' ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
+                    )}
+                  >
+                    <Tablet className="h-3.5 w-3.5" /> Tablet
+                  </button>
+                </Tooltip>
+                <Tooltip content="Desktop / Laptop (1200px)" side="bottom">
+                  <button
+                    onClick={() => setPreviewDevice('desktop')}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer",
+                      previewDevice === 'desktop' ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
+                    )}
+                  >
+                    <Monitor className="h-3.5 w-3.5" /> Laptop
+                  </button>
+                </Tooltip>
+                <Tooltip content="Large Screen / 4K TV (1600px)" side="bottom">
+                  <button
+                    onClick={() => setPreviewDevice('tv')}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer",
+                      previewDevice === 'tv' ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
+                    )}
+                  >
+                    <Tv className="h-3.5 w-3.5" /> 4K / TV
+                  </button>
+                </Tooltip>
               </div>
             </div>
           </DialogHeader>

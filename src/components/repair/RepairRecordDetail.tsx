@@ -70,6 +70,7 @@ import { getRepairDeviceDisplay } from '@/lib/device';
 import { getRepairTimelineMetrics } from '@/lib/repairTimeline';
 import { CommunicationNotesSkeleton } from '@/components/common/SkeletonLoaders';
 import { ErrorState } from '@/components/common/ErrorState';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export interface RepairRecordDetailProps {
   repair: any;
@@ -513,21 +514,22 @@ export default function RepairRecordDetail({
         )}
       >
         <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1 w-full">
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (window.history.length > 1) {
-                navigate(-1);
-              } else {
-                navigate('/dashboard/repairs');
-              }
-            }}
-            className="mts-btn-secondary rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 min-h-[44px] min-w-[44px] h-11 w-11 sm:min-h-0 sm:min-w-0 sm:h-10 sm:w-10 p-0 flex items-center justify-center shrink-0 cursor-pointer mt-0.5 sm:mt-0"
-            title="Back to repairs"
-            aria-label="Back to repairs"
-          >
-            <ChevronLeft className="h-5 w-5 text-slate-700 dark:text-slate-300 shrink-0" />
-          </Button>
+          <Tooltip content="Back to repairs" side="right">
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (window.history.length > 1) {
+                  navigate(-1);
+                } else {
+                  navigate('/dashboard/repairs');
+                }
+              }}
+              className="mts-btn-secondary rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 min-h-[44px] min-w-[44px] h-11 w-11 sm:min-h-0 sm:min-w-0 sm:h-10 sm:w-10 p-0 flex items-center justify-center shrink-0 cursor-pointer mt-0.5 sm:mt-0"
+              aria-label="Back to repairs"
+            >
+              <ChevronLeft className="h-5 w-5 text-slate-700 dark:text-slate-300 shrink-0" />
+            </Button>
+          </Tooltip>
 
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -636,7 +638,6 @@ export default function RepairRecordDetail({
                   ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300'
                   : 'border-teal-300 dark:border-teal-700 bg-teal-50/80 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-300'
               )}
-              title="Send SMS to Customer"
               aria-label="Send SMS to Customer"
             >
               <MessageSquare className={cn("h-4 w-4 shrink-0", repair.smsSummary?.status === 'SENT' ? 'text-emerald-600 dark:text-emerald-400' : 'text-teal-600 dark:text-teal-400')} />
@@ -754,9 +755,11 @@ export default function RepairRecordDetail({
                 <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
                   <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">IMEI / Serial</span>
                   <div className="flex items-center gap-1.5 min-w-0 justify-end">
-                    <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 truncate max-w-[130px] sm:max-w-[200px]" title={device.imei}>
-                      {device.imei}
-                    </span>
+                    <Tooltip content={device.imei} side="top">
+                      <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 truncate max-w-[130px] sm:max-w-[200px]">
+                        {device.imei}
+                      </span>
+                    </Tooltip>
                     {device.imei && device.imei !== 'N/A' && (
                       <button
                         onClick={() => copyToClipboard(device.imei, 'IMEI')}
@@ -781,9 +784,11 @@ export default function RepairRecordDetail({
                 </div>
                 <div className="flex justify-between items-center py-1 gap-2 min-w-0">
                   <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Accessories</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[60%] truncate text-right" title={device.accessories}>
-                    {device.accessories}
-                  </span>
+                  <Tooltip content={device.accessories} side="top" maxWidth={240}>
+                    <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[60%] truncate text-right">
+                      {device.accessories}
+                    </span>
+                  </Tooltip>
                 </div>
               </div>
             </CardContent>
@@ -821,9 +826,11 @@ export default function RepairRecordDetail({
               <div className="space-y-2.5 sm:space-y-3 text-xs min-w-0">
                 <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
                   <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Client Name</span>
-                  <span className="font-extrabold text-slate-900 dark:text-slate-100 text-sm truncate max-w-[65%] text-right" title={repair.customerName || repair.customer_name || 'Customer'}>
-                    {repair.customerName || repair.customer_name || 'Customer'}
-                  </span>
+                  <Tooltip content={repair.customerName || repair.customer_name || 'Customer'} side="top" maxWidth={240}>
+                    <span className="font-extrabold text-slate-900 dark:text-slate-100 text-sm truncate max-w-[65%] text-right">
+                      {repair.customerName || repair.customer_name || 'Customer'}
+                    </span>
+                  </Tooltip>
                 </div>
                 <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
                   <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Phone Number</span>
@@ -832,31 +839,36 @@ export default function RepairRecordDetail({
                       {repair.customerPhone || repair.customer_phone || 'N/A'}
                     </span>
                     {(repair.customerPhone || repair.customer_phone) && (
-                      <button
-                        onClick={() => copyToClipboard(repair.customerPhone || repair.customer_phone, 'Phone')}
-                        className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 transition-colors shrink-0 cursor-pointer"
-                        title="Copy Phone"
-                        aria-label="Copy Phone"
-                      >
-                        <Copy className="h-3 w-3 shrink-0" />
-                      </button>
+                      <Tooltip content="Copy Phone" side="top">
+                        <button
+                          onClick={() => copyToClipboard(repair.customerPhone || repair.customer_phone, 'Phone')}
+                          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 transition-colors shrink-0 cursor-pointer"
+                          aria-label="Copy Phone"
+                        >
+                          <Copy className="h-3 w-3 shrink-0" />
+                        </button>
+                      </Tooltip>
                     )}
                   </div>
                 </div>
                 {repair.customerEmail && (
                   <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Email</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[60%] text-right" title={repair.customerEmail}>
-                      {repair.customerEmail}
-                    </span>
+                    <Tooltip content={repair.customerEmail} side="top" maxWidth={260}>
+                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[60%] text-right">
+                        {repair.customerEmail}
+                      </span>
+                    </Tooltip>
                   </div>
                 )}
                 {repair.customerAddress && (
                   <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Address</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[60%] text-right" title={repair.customerAddress}>
-                      {repair.customerAddress}
-                    </span>
+                    <Tooltip content={repair.customerAddress} side="top" maxWidth={260}>
+                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[60%] text-right">
+                        {repair.customerAddress}
+                      </span>
+                    </Tooltip>
                   </div>
                 )}
               </div>
@@ -1104,9 +1116,11 @@ export default function RepairRecordDetail({
                       {repair.technician.role?.replace(/_/g, ' ') || 'SPECIALIST'}
                     </p>
                     {repair.technician.email && (
-                      <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate" title={repair.technician.email}>
-                        {repair.technician.email}
-                      </p>
+                      <Tooltip content={repair.technician.email} side="top" maxWidth={260}>
+                        <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
+                          {repair.technician.email}
+                        </p>
+                      </Tooltip>
                     )}
                   </div>
                 </div>
@@ -1433,19 +1447,20 @@ export default function RepairRecordDetail({
                   </p>
                 </div>
                 {(repair.returnCourierTrackingNumber || repair.courierTrackingNumber) && (
-                  <button
-                    onClick={() =>
-                      copyToClipboard(
-                        repair.returnCourierTrackingNumber || repair.courierTrackingNumber,
-                        'Tracking Number'
-                      )
-                    }
-                    className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 transition-colors shrink-0 cursor-pointer"
-                    title="Copy Tracking Number"
-                    aria-label="Copy Tracking Number"
-                  >
-                    <Copy className="h-3.5 w-3.5 shrink-0" />
-                  </button>
+                  <Tooltip content="Copy Tracking Number" side="top">
+                    <button
+                      onClick={() =>
+                        copyToClipboard(
+                          repair.returnCourierTrackingNumber || repair.courierTrackingNumber,
+                          'Tracking Number'
+                        )
+                      }
+                      className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 transition-colors shrink-0 cursor-pointer"
+                      aria-label="Copy Tracking Number"
+                    >
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
+                    </button>
+                  </Tooltip>
                 )}
               </div>
 

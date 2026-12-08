@@ -16,6 +16,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { formatNPR } from '@/lib/format';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface RevenueSummaryCardsProps {
   summary: {
@@ -84,9 +85,11 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
             </div>
           </div>
           <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs text-slate-300 min-w-0">
-            <span className="truncate" title={`Advances: ${formatNPR(summary?.totalAdvanceCollected || 0)}`}>
-              Advances: {formatNPR(summary?.totalAdvanceCollected || 0)}
-            </span>
+            <Tooltip content={`Advances: ${formatNPR(summary?.totalAdvanceCollected || 0)}`} side="top">
+              <span className="truncate">
+                Advances: {formatNPR(summary?.totalAdvanceCollected || 0)}
+              </span>
+            </Tooltip>
             <span className="font-bold text-emerald-400 shrink-0 whitespace-nowrap">+{summary?.paidRepairsCount || 0} Paid</span>
           </div>
         </CardContent>

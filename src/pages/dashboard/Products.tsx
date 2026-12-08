@@ -51,6 +51,7 @@ import { cn } from '@/lib/utils';
 import { useRealtimeSync } from '@/services/realtime';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export default function Products() {
   const { token } = useAuthStore();
@@ -426,7 +427,9 @@ export default function Products() {
                         <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 overflow-hidden shadow-sm border border-white dark:border-slate-700 shrink-0">
                           <img src={p.imageUrl || "https://images.unsplash.com/photo-1556656793-062ff98782fe?w=100&h=100&q=80"} className="w-full h-full object-cover" alt="" />
                         </div>
-                        <span className="font-bold text-slate-900 dark:text-slate-100 break-words" title={p.name}>{p.name}</span>
+                        <Tooltip content={p.name} side="top" maxWidth={280}>
+                          <span className="font-bold text-slate-900 dark:text-slate-100 break-words">{p.name}</span>
+                        </Tooltip>
                       </div>
                     </TableCell>
                     <TableCell className="px-4 lg:px-6 py-4">
@@ -460,13 +463,14 @@ export default function Products() {
                     </TableCell>
                     <TableCell className="px-4 lg:px-6 py-4">
                       <DropdownMenu>
-                        <DropdownMenuTrigger
-                          className="flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-100 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 outline-none transition-colors shrink-0"
-                          title="Product actions"
-                          aria-label={`Actions for ${p.name}`}
-                        >
-                          <MoreVertical className="h-5 w-5 text-slate-400 shrink-0" />
-                        </DropdownMenuTrigger>
+                        <Tooltip content="Product actions" side="top">
+                          <DropdownMenuTrigger
+                            className="flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-100 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 outline-none transition-colors shrink-0"
+                            aria-label={`Actions for ${p.name}`}
+                          >
+                            <MoreVertical className="h-5 w-5 text-slate-400 shrink-0" />
+                          </DropdownMenuTrigger>
+                        </Tooltip>
                         <DropdownMenuContent align="end" className="rounded-2xl w-48 p-2">
                            <DropdownMenuItem className="rounded-xl font-bold py-3" onClick={() => {
                              setEditingProduct({...p});

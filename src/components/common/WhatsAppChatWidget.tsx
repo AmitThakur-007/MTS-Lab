@@ -14,6 +14,7 @@ import {
 import BrandLogo from '@/components/BrandLogo';
 import { useAppTheme } from '@/context/ThemeContext';
 import { getMtsLabOpenStatus, OPERATING_HOURS } from '@/lib/businessHours';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export const MTS_WHATSAPP_PHONE = '9779869276668';
 export const MTS_WHATSAPP_DISPLAY = '+977 9869276668';
@@ -894,30 +895,33 @@ export default function WhatsAppChatWidget() {
 
                   {/* Header Controls: Position Settings + Close Button */}
                   <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setIsPositionMenuOpen((prev) => !prev)}
-                      aria-label="Customize widget screen position"
-                      aria-expanded={isPositionMenuOpen}
-                      aria-controls={positionMenuId}
-                      title="Customize position"
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 shrink-0 cursor-pointer ${
-                        isPositionMenuOpen
-                          ? 'bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-400/40'
-                          : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
-                      }`}
-                    >
-                      <SlidersHorizontal className="w-3.5 h-3.5" />
-                    </button>
+                    <Tooltip content="Customize position" side="top">
+                      <button
+                        type="button"
+                        onClick={() => setIsPositionMenuOpen((prev) => !prev)}
+                        aria-label="Customize widget screen position"
+                        aria-expanded={isPositionMenuOpen}
+                        aria-controls={positionMenuId}
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 shrink-0 cursor-pointer ${
+                          isPositionMenuOpen
+                            ? 'bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-400/40'
+                            : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                        }`}
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                      </button>
+                    </Tooltip>
 
-                    <button
-                      type="button"
-                      onClick={() => handleCloseWidget(true)}
-                      aria-label="Close WhatsApp chat"
-                      className="w-8 h-8 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/80 active:scale-95 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 shrink-0 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+                    <Tooltip content="Close WhatsApp chat" side="top">
+                      <button
+                        type="button"
+                        onClick={() => handleCloseWidget(true)}
+                        aria-label="Close WhatsApp chat"
+                        className="w-8 h-8 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/80 active:scale-95 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 shrink-0 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
 

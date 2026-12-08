@@ -3,6 +3,7 @@ import { FileWarning, Calendar, Clock, DollarSign, Loader2 } from 'lucide-react'
 import { Card } from '@/components/ui/card';
 import { DamageOverviewStats } from './types';
 import { format } from 'date-fns';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface Props {
   stats: DamageOverviewStats | null;
@@ -88,13 +89,18 @@ export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevate
           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider whitespace-normal break-words leading-snug">
             {isElevated ? 'Total Est. Value' : 'My Est. Cost'}
           </p>
-          <div className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5 break-words" title={`NPR ${(stats?.totalEstimatedCost || 0).toLocaleString()}`}>
-            {loading ? (
-              <Loader2 className="h-5 w-5 animate-spin text-slate-400 inline" />
-            ) : (
-              `NPR ${(stats?.totalEstimatedCost || 0).toLocaleString()}`
-            )}
-          </div>
+          <Tooltip
+            content={!loading ? `NPR ${(stats?.totalEstimatedCost || 0).toLocaleString()}` : null}
+            side="top"
+          >
+            <div className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5 break-words">
+              {loading ? (
+                <Loader2 className="h-5 w-5 animate-spin text-slate-400 inline" />
+              ) : (
+                `NPR ${(stats?.totalEstimatedCost || 0).toLocaleString()}`
+              )}
+            </div>
+          </Tooltip>
           <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 whitespace-normal break-words leading-snug">
             Cumulative part valuation
           </p>

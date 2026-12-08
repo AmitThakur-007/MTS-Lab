@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { OverviewData } from './types';
 import { normalizeRole, formatRoleLabel } from '@/lib/roles';
 import { getRoleTierDetails } from '@/components/common/RoleTierBadge';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface OverviewHeaderProps {
   data: OverviewData;
@@ -56,18 +57,19 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
 
         {/* Right: Quick Action Buttons */}
         <div className="flex flex-wrap items-center gap-2 pt-1 lg:pt-0">
-          <Button
-            id="overview-refresh-btn"
-            variant="outline"
-            size="sm"
-            onClick={onRefresh}
-            disabled={loading}
-            className="mts-btn-secondary h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
-            title="Refresh overview metrics"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </Button>
+          <Tooltip content="Refresh overview metrics">
+            <Button
+              id="overview-refresh-btn"
+              variant="outline"
+              size="sm"
+              onClick={onRefresh}
+              disabled={loading}
+              className="mts-btn-secondary h-9 px-3 text-xs font-semibold border border-[var(--border-default)] bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] text-[var(--btn-secondary-text)] rounded-xl transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </Button>
+          </Tooltip>
 
           {/* Role specific quick action shortcuts */}
           {(role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'MANAGER' || role === 'RECEPTIONIST') && (

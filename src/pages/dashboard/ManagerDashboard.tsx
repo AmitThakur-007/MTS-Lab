@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Tooltip } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -1250,12 +1251,11 @@ export default function ManagerDashboard() {
 
                           {/* Customer */}
                           <td className="py-4 px-4">
-                            <div
-                              className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[140px]"
-                              title={repair.customerName || repair.customer?.name}
-                            >
-                              {repair.customerName || repair.customer?.name}
-                            </div>
+                            <Tooltip content={repair.customerName || repair.customer?.name} side="top" maxWidth={240}>
+                              <div className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[140px]">
+                                {repair.customerName || repair.customer?.name}
+                              </div>
+                            </Tooltip>
                             <div className="text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-1">
                               <Phone className="h-3 w-3 text-slate-400 inline shrink-0" />
                               <span>{repair.customerPhone || repair.customer?.phone}</span>
@@ -1264,15 +1264,16 @@ export default function ManagerDashboard() {
 
                           {/* Device & Problem */}
                           <td className="py-4 px-4 max-w-[200px]">
-                            <div
-                              className="font-bold text-slate-900 dark:text-slate-100 truncate"
-                              title={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
-                            >
-                              {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
-                            </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate" title={repair.problemDescription}>
-                              {repair.problemDescription}
-                            </div>
+                            <Tooltip content={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName} side="top" maxWidth={260}>
+                              <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
+                              </div>
+                            </Tooltip>
+                            <Tooltip content={repair.problemDescription} side="top" maxWidth={300}>
+                              <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                {repair.problemDescription}
+                              </div>
+                            </Tooltip>
                           </td>
 
                           {/* Priority */}
@@ -1362,15 +1363,16 @@ export default function ManagerDashboard() {
                           {/* Actions */}
                           <td className="py-4 px-4 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleOpenNoteModal(repair)}
-                                className="h-8 px-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-bold text-xs"
-                                title="Add Manager Instruction / Note"
-                              >
-                                <Send className="h-3.5 w-3.5 mr-1 text-blue-600 dark:text-blue-400 shrink-0" /> Note
-                              </Button>
+                              <Tooltip content="Add Manager Instruction / Note" side="top">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleOpenNoteModal(repair)}
+                                  className="h-8 px-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-bold text-xs"
+                                >
+                                  <Send className="h-3.5 w-3.5 mr-1 text-blue-600 dark:text-blue-400 shrink-0" /> Note
+                                </Button>
+                              </Tooltip>
 
                               <Button
                                 variant="outline"
