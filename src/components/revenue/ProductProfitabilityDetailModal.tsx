@@ -116,7 +116,7 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="mts-modal-surface sm:max-w-[760px] max-h-[90vh] overflow-y-auto rounded-2xl p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <DialogContent className="mts-modal-surface sm:max-w-[760px] max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <DialogHeader>
           <div className="flex flex-wrap items-start justify-between gap-2 pr-6">
             <div>
@@ -181,7 +181,7 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
 
             {hasVolume ? (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                     <span className="text-[10px] font-bold uppercase text-slate-500 block">
                       Selling Price (P)
@@ -325,7 +325,7 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
           </div>
 
           {/* Monthly Portfolio Totals */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
             <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
               <span className="text-[10px] font-bold uppercase text-slate-500 block">
                 Monthly Revenue ({line.monthlyVolume} units)

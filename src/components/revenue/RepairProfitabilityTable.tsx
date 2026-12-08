@@ -69,6 +69,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
   const [repairs, setRepairs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -94,6 +95,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
+      setLoadError(null);
       const params: any = {
         page,
         limit: 15,
@@ -120,12 +122,16 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
         if (typeof nextServerPage === 'number' && nextServerPage >= 1 && nextServerPage !== page) {
           setPage(nextServerPage);
         }
+        setHasLoaded(true);
+      } else {
+        throw new Error(res?.error || 'Failed to load repair profitability ledger');
       }
-      setHasLoaded(true);
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
       console.error('[FETCH REPAIR PROFITABILITY ERROR]', err);
-      setHasLoaded(true);
+      const msg = err?.response?.data?.error || err?.message || 'Failed to load repair profitability ledger';
+      setLoadError(msg);
+      if (hasLoaded) toast.error(msg);
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -367,6 +373,19 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
       <CardContent className="p-0 min-w-0">
         {isInitialLoading ? (
           <RevenueLedgerTableSkeleton rows={8} isCollapsed={isCollapsed} />
+        ) : loadError && !hasLoaded ? (
+          <div className="p-6 text-center space-y-3">
+            <p className="text-xs font-bold text-rose-600 dark:text-rose-400">{loadError}</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={fetchRepairs}
+              className="rounded-xl text-xs font-bold h-8 px-3 cursor-pointer"
+            >
+              Retry
+            </Button>
+          </div>
         ) : repairs.length === 0 ? (
           <div className="py-12 px-4 text-center text-slate-400 dark:text-slate-500 text-xs">
             No repair tickets match the selected filters.

@@ -1,4 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from 'recharts';
 import {
   FileBarChart2,
   FileSpreadsheet,
@@ -20,8 +33,10 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { api } from '@/services/api';
 import { formatNPR, formatPercent } from '@/lib/format';
+import { formatNepalDateTime } from '@/lib/nepalDate';
 import { exportToCSV, generatePhase2PortfolioReportPDF } from '@/services/reportService';
-import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { FinancialReportsSkeleton } from '@/components/common/SkeletonLoaders';
+import { useTheme } from '@/context/ThemeContext';
 import { toast } from 'sonner';
 
 interface FinancialReportsHubProps {
@@ -32,20 +47,30 @@ interface FinancialReportsHubProps {
 
 type ReportSection = 'revenue' | 'direct-costs' | 'overhead' | 'allocation' | 'profitability';
 
+const CHART_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#3b82f6', '#8b5cf6', '#14b8a6'];
+
 export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
   reportingMonth,
   onReportingMonthChange,
   refreshSignal = 0,
 }) => {
+  const { effectiveTheme } = useTheme();
+  const isDark = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
+  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0';
+  const tickColor = isDark ? '#94a3b8' : '#64748b';
+
   const [activeReport, setActiveReport] = useState<ReportSection>('revenue');
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reportData, setReportData] = useState<any>(null);
   const [snapshots, setSnapshots] = useState<any[]>([]);
   const [snapshotLabel, setSnapshotLabel] = useState('');
   const [creatingSnapshot, setCreatingSnapshot] = useState(false);
+  const fetchSeqRef = useRef(0);
 
   const fetchReports = async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       setLoadError(null);
@@ -53,18 +78,23 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
         api.get('/revenue/reports', { params: { reportingMonth } }),
         api.get('/revenue/snapshots', { params: { reportingMonth } }).catch(() => null),
       ]);
+      if (seq !== fetchSeqRef.current) return;
       if (repRes?.success) {
         setReportData(repRes);
+        setHasLoaded(true);
       }
       if (snapRes?.success) {
         setSnapshots(snapRes.snapshots || []);
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       const msg = err?.response?.data?.error || 'Failed to load financial reports';
       setLoadError(msg);
       toast.error(msg);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -202,8 +232,61 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
   const allocRep = reportData?.allocationReport;
   const profRep = reportData?.profitabilityReport;
 
+  const revenueChartData = useMemo(() => {
+    if (Array.isArray(revRep?.byPeriod) && revRep.byPeriod.length > 0) {
+      return revRep.byPeriod.slice(0, 8).map((m: any) => ({
+        label: m.reportingMonth,
+        Actual: Number(m.actualRevenue || 0),
+        Projected: Number(m.projectedRevenue || 0),
+      }));
+    }
+    return (revRep?.byProduct || []).slice(0, 8).map((p: any) => ({
+      label: String(p.name || '').slice(0, 18),
+      Actual: p.volumeClassification === 'ACTUAL' ? Number(p.revenue || 0) : 0,
+      Projected: p.volumeClassification === 'PROJECTED' ? Number(p.revenue || 0) : 0,
+    }));
+  }, [revRep]);
+
+  const directCostChartData = useMemo(() => {
+    return (dcRep?.lines || []).slice(0, 8).map((l: any) => ({
+      label: String(l.name || '').slice(0, 18),
+      Current: Number(l.totalDirectCost || 0),
+      Prior: Number(l.previousPeriodTotalDirectCost || 0),
+    }));
+  }, [dcRep]);
+
+  const overheadCategoryChartData = useMemo(() => {
+    const byCat = new Map<string, number>();
+    for (const item of ohRep?.items || []) {
+      const cat = String(item.category || 'Other');
+      byCat.set(cat, (byCat.get(cat) || 0) + Number(item.monthlyEquivalent || 0));
+    }
+    return Array.from(byCat.entries()).map(([name, value]) => ({ name, value }));
+  }, [ohRep]);
+
+  const allocationChartData = useMemo(() => {
+    return (allocRep?.lines || []).slice(0, 8).map((l: any) => ({
+      label: String(l.name || '').slice(0, 18),
+      Allocated: Number(l.allocatedOverhead || 0),
+      SharePct: Number(l.allocationPercentage || 0),
+    }));
+  }, [allocRep]);
+
+  const profitabilityChartData = useMemo(() => {
+    return (profRep?.lines || []).slice(0, 8).map((l: any) => ({
+      label: String(l.name || '').slice(0, 18),
+      Revenue: Number(l.monthlyRevenue || 0),
+      Contribution: Number(l.monthlyContribution || 0),
+      NetProfit: Number(l.allocatedNetProfit || 0),
+    }));
+  }, [profRep]);
+
+  if (loading && !hasLoaded) {
+    return <FinancialReportsSkeleton />;
+  }
+
   return (
-    <div className="space-y-6 min-w-0">
+    <div className="space-y-6 min-w-0" aria-busy={loading}>
       <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
         <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -218,12 +301,12 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1.5">
-                <Label className="text-[11px] font-bold text-slate-500 whitespace-nowrap">Period:</Label>
+                <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Period:</Label>
                 <Input
                   type="month"
                   value={reportingMonth}
                   onChange={(e) => e.target.value && onReportingMonthChange(e.target.value)}
-                  className="h-9 w-36 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60"
+                  className="h-9 w-36 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:[color-scheme:dark]"
                 />
               </div>
               <Button
@@ -291,9 +374,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
         </CardHeader>
 
         <CardContent className="p-4 sm:p-5 space-y-5">
-          {loading ? (
-            <TableSkeleton rows={6} columns={6} />
-          ) : loadError ? (
+          {loadError && !hasLoaded ? (
             <div className="py-10 text-center space-y-2">
               <AlertCircle className="w-7 h-7 text-rose-500 mx-auto" />
               <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{loadError}</p>
@@ -308,7 +389,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Repair Ledger Actuals ({revRep.repairTicketsCount} jobs)
                       </span>
                       <span className="text-base font-black font-mono text-slate-900 dark:text-white tabular-nums">
@@ -316,7 +397,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Portfolio Actual Lines Revenue
                       </span>
                       <span className="text-base font-black font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
@@ -324,7 +405,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Portfolio Projected Revenue
                       </span>
                       <span className="text-base font-black font-mono text-amber-600 dark:text-amber-400 tabular-nums">
@@ -332,7 +413,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Total Combined Portfolio
                       </span>
                       <span className="text-base font-black font-mono text-slate-900 dark:text-white tabular-nums">
@@ -341,7 +422,70 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     </div>
                   </div>
 
-                  <div className="mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
+                  {revenueChartData.length > 0 && (
+                    <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950/40">
+                      <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mb-2">
+                        Actual vs Projected Revenue Breakdown
+                      </p>
+                      <div className="h-[220px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={revenueChartData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                            <XAxis dataKey="label" tick={{ fontSize: 11, fill: tickColor }} />
+                            <YAxis tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`} />
+                            <Tooltip
+                              formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
+                              contentStyle={{ backgroundColor: '#020617', borderColor: '#1e293b', borderRadius: '10px', color: '#fff', fontSize: '12px' }}
+                            />
+                            <Legend
+                              wrapperStyle={{ fontSize: '12px' }}
+                              formatter={(v) => <span className="text-slate-700 dark:text-slate-200 font-semibold">{v}</span>}
+                            />
+                            <Bar dataKey="Actual" fill="#10b981" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="Projected" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Mobile Revenue Product Cards (< lg) */}
+                  <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {(revRep.byProduct || []).length === 0 ? (
+                      <div className="col-span-full py-6 text-center text-xs text-slate-400">
+                        No unit economics lines configured for {reportingMonth}.
+                      </div>
+                    ) : (
+                      revRep.byProduct.map((p: any) => (
+                        <div key={p.id} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-2 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-white break-words">{p.name}</div>
+                              <div className="text-[10px] text-slate-500">{p.category} {p.sku ? `· ${p.sku}` : ''}</div>
+                            </div>
+                            <Badge variant="outline" className="text-[10px] font-bold shrink-0">{p.volumeClassification}</Badge>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 font-mono text-[11px] pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                            <div>
+                              <span className="font-sans text-[10px] text-slate-500 block">Units</span>
+                              <span className="font-bold tabular-nums">{p.units}</span>
+                            </div>
+                            <div>
+                              <span className="font-sans text-[10px] text-slate-500 block">Price</span>
+                              <span className="font-bold tabular-nums">{formatNPR(p.sellingPricePerUnit)}</span>
+                            </div>
+                            <div className="text-right">
+                              <span className="font-sans text-[10px] text-slate-500 block">Revenue</span>
+                              <span className="font-black tabular-nums">{formatNPR(p.revenue)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Desktop Revenue Product Table (>= lg) */}
+                  <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
@@ -392,7 +536,31 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                         Revenue by Accounting Period (Actual vs Projected Separated)
                       </h4>
-                      <div className="mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
+                      <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        {revRep.byPeriod.map((m: any) => (
+                          <div key={m.reportingMonth} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5 text-xs">
+                            <div className="flex items-center justify-between font-mono font-bold">
+                              <span>{m.reportingMonth}</span>
+                              <span>{m.totalUnits} units</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
+                              <div>
+                                <span className="font-sans text-[10px] text-slate-500 block">Actual</span>
+                                <span className="text-emerald-700 dark:text-emerald-400 font-bold">{formatNPR(m.actualRevenue)}</span>
+                              </div>
+                              <div>
+                                <span className="font-sans text-[10px] text-slate-500 block">Projected</span>
+                                <span className="text-amber-600 dark:text-amber-400 font-bold">{formatNPR(m.projectedRevenue)}</span>
+                              </div>
+                              <div className="text-right">
+                                <span className="font-sans text-[10px] text-slate-500 block">Total</span>
+                                <span className="font-black">{formatNPR(m.totalRevenue)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
                             <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
@@ -432,7 +600,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Repair Consumed Parts Cost (Actuals)
                       </span>
                       <span className="text-base font-black font-mono tabular-nums">
@@ -440,7 +608,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Portfolio Direct Costs ({reportingMonth})
                       </span>
                       <span className="text-base font-black font-mono tabular-nums">
@@ -448,7 +616,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Prior Month ({reportData.previousMonth}) Direct Costs
                       </span>
                       <span className="text-base font-black font-mono tabular-nums">
@@ -459,7 +627,70 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     </div>
                   </div>
 
-                  <div className="mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
+                  {directCostChartData.length > 0 && (
+                    <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950/40">
+                      <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mb-2">
+                        Direct Cost Comparison ({reportingMonth} vs {reportData.previousMonth})
+                      </p>
+                      <div className="h-[220px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={directCostChartData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                            <XAxis dataKey="label" tick={{ fontSize: 11, fill: tickColor }} />
+                            <YAxis tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`} />
+                            <Tooltip
+                              formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
+                              contentStyle={{ backgroundColor: '#020617', borderColor: '#1e293b', borderRadius: '10px', color: '#fff', fontSize: '12px' }}
+                            />
+                            <Legend
+                              wrapperStyle={{ fontSize: '12px' }}
+                              formatter={(v) => <span className="text-slate-700 dark:text-slate-200 font-semibold">{v}</span>}
+                            />
+                            <Bar dataKey="Current" name={`${reportingMonth}`} fill="#6366f1" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="Prior" name={`${reportData.previousMonth}`} fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Mobile Direct Cost Cards (< lg) */}
+                  <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {(dcRep.lines || []).length === 0 ? (
+                      <div className="col-span-full py-6 text-center text-xs text-slate-400">
+                        No direct cost lines recorded for {reportingMonth}.
+                      </div>
+                    ) : (
+                      dcRep.lines.map((l: any) => (
+                        <div key={l.id} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-2 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-white break-words">{l.name}</div>
+                              <div className="text-[10px] text-slate-500">{l.volumeClassification} {l.sku ? `· ${l.sku}` : ''}</div>
+                            </div>
+                            <Badge variant="outline" className="text-[10px] font-bold shrink-0">{l.directCostMode}</Badge>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 font-mono text-[11px] pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                            <div>
+                              <span className="font-sans text-[10px] text-slate-500 block">Cost/Unit</span>
+                              <span className="font-bold tabular-nums">{formatNPR(l.directCostPerUnit)}</span>
+                            </div>
+                            <div>
+                              <span className="font-sans text-[10px] text-slate-500 block">Units</span>
+                              <span className="font-bold tabular-nums">{l.monthlyVolume}</span>
+                            </div>
+                            <div className="text-right">
+                              <span className="font-sans text-[10px] text-slate-500 block">Total Cost</span>
+                              <span className="font-black tabular-nums">{formatNPR(l.totalDirectCost)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Desktop Direct Cost Table (>= lg) */}
+                  <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
@@ -514,7 +745,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Total Monthly Fixed Overhead
                       </span>
                       <span className="text-base font-black font-mono tabular-nums">
@@ -522,7 +753,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Actual Recorded Overhead
                       </span>
                       <span className="text-base font-black font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
@@ -530,7 +761,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Budgeted / Estimated Overhead
                       </span>
                       <span className="text-base font-black font-mono text-amber-600 dark:text-amber-400 tabular-nums">
@@ -539,7 +770,77 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     </div>
                   </div>
 
-                  <div className="mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
+                  {overheadCategoryChartData.length > 0 && (
+                    <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950/40">
+                      <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mb-2">
+                        Monthly Overhead Distribution by Category
+                      </p>
+                      <div className="h-[220px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={overheadCategoryChartData}
+                              dataKey="value"
+                              nameKey="name"
+                              cx="50%"
+                              cy="50%"
+                              innerRadius={48}
+                              outerRadius={78}
+                              paddingAngle={2}
+                            >
+                              {overheadCategoryChartData.map((_, idx) => (
+                                <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                              ))}
+                            </Pie>
+                            <Tooltip
+                              formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
+                              contentStyle={{ backgroundColor: '#020617', borderColor: '#1e293b', borderRadius: '10px', color: '#fff', fontSize: '12px' }}
+                            />
+                            <Legend
+                              wrapperStyle={{ fontSize: '11px' }}
+                              formatter={(v) => <span className="text-slate-700 dark:text-slate-200 font-semibold">{v}</span>}
+                            />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Mobile Fixed Overhead Cards (< lg) */}
+                  <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {(ohRep.items || []).length === 0 ? (
+                      <div className="col-span-full py-6 text-center text-xs text-slate-400">
+                        No active overhead expenses recorded for {reportingMonth}.
+                      </div>
+                    ) : (
+                      ohRep.items.map((item: any) => (
+                        <div key={item.id} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-2 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-white break-words">{item.name}</div>
+                              <div className="text-[10px] text-slate-500">{item.category} · {item.effectiveDate}</div>
+                            </div>
+                            <Badge variant="outline" className="text-[10px] font-bold shrink-0">
+                              {item.expenseType} · {item.frequency}
+                            </Badge>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 font-mono text-[11px] pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                            <div>
+                              <span className="font-sans text-[10px] text-slate-500 block">Recorded ({item.conversionFormula})</span>
+                              <span className="font-bold tabular-nums">{formatNPR(item.amount)}</span>
+                            </div>
+                            <div className="text-right">
+                              <span className="font-sans text-[10px] text-slate-500 block">Monthly Eq.</span>
+                              <span className="font-black tabular-nums">{formatNPR(item.monthlyEquivalent)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Desktop Fixed Overhead Table (>= lg) */}
+                  <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
@@ -588,7 +889,31 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                         Monthly Overhead History
                       </h4>
-                      <div className="mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
+                      <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        {ohRep.history.map((h: any) => (
+                          <div key={h.accountingPeriod} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5 text-xs">
+                            <div className="flex items-center justify-between font-mono font-bold">
+                              <span>{h.accountingPeriod}</span>
+                              <span>{h.activeItems} active items</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
+                              <div>
+                                <span className="font-sans text-[10px] text-slate-500 block">Actual</span>
+                                <span className="text-emerald-700 dark:text-emerald-400 font-bold">{formatNPR(h.actualMonthly)}</span>
+                              </div>
+                              <div>
+                                <span className="font-sans text-[10px] text-slate-500 block">Budgeted</span>
+                                <span className="text-amber-600 dark:text-amber-400 font-bold">{formatNPR(h.budgetedMonthly)}</span>
+                              </div>
+                              <div className="text-right">
+                                <span className="font-sans text-[10px] text-slate-500 block">Total</span>
+                                <span className="font-black">{formatNPR(h.totalMonthly)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
                             <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
@@ -630,7 +955,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     className={`p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
                       allocRep.isReconciled
                         ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300'
-                        : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900 text-amber-800'
+                        : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200'
                     }`}
                   >
                     <div className="font-bold flex items-center gap-2">
@@ -647,7 +972,65 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     </div>
                   </div>
 
-                  <div className="mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
+                  {allocationChartData.length > 0 && (
+                    <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950/40">
+                      <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mb-2">
+                        Allocated Overhead Pool Share by Line
+                      </p>
+                      <div className="h-[220px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={allocationChartData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                            <XAxis dataKey="label" tick={{ fontSize: 11, fill: tickColor }} />
+                            <YAxis tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`} />
+                            <Tooltip
+                              formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
+                              contentStyle={{ backgroundColor: '#020617', borderColor: '#1e293b', borderRadius: '10px', color: '#fff', fontSize: '12px' }}
+                            />
+                            <Bar dataKey="Allocated" name="Allocated Overhead (NPR)" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Mobile Allocation Cards (< lg) */}
+                  <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {(allocRep.lines || []).length === 0 ? (
+                      <div className="col-span-full py-6 text-center text-xs text-slate-400">
+                        No allocated product/service lines for {reportingMonth}.
+                      </div>
+                    ) : (
+                      allocRep.lines.map((l: any) => (
+                        <div key={l.id} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-2 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-white break-words">{l.name}</div>
+                              <div className="text-[10px] text-slate-500">{l.volumeClassification} {l.sku ? `· ${l.sku}` : ''}</div>
+                            </div>
+                            <Badge variant="outline" className="font-mono text-[10px] font-bold shrink-0">
+                              {Number(l.allocationPercentage || 0).toFixed(2)}%
+                            </Badge>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 font-mono text-[11px] pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                            <div>
+                              <span className="font-sans text-[10px] text-slate-500 block">Allocated Overhead</span>
+                              <span className="font-black tabular-nums">{formatNPR(l.allocatedOverhead)}</span>
+                            </div>
+                            <div className="text-right">
+                              <span className="font-sans text-[10px] text-slate-500 block">Overhead / Unit</span>
+                              <span className="font-bold tabular-nums">
+                                {l.allocatedOverheadPerUnit !== null ? formatNPR(l.allocatedOverheadPerUnit) : 'N/A'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Desktop Allocation Table (>= lg) */}
+                  <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
@@ -697,7 +1080,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Portfolio Revenue
                       </span>
                       <span className="text-sm sm:text-base font-black font-mono tabular-nums">
@@ -705,7 +1088,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Contribution Margin
                       </span>
                       <span className="text-sm sm:text-base font-black font-mono tabular-nums">
@@ -713,7 +1096,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Fixed Overhead (Once)
                       </span>
                       <span className="text-sm sm:text-base font-black font-mono tabular-nums">
@@ -721,7 +1104,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Company Operating Profit
                       </span>
                       <span
@@ -735,7 +1118,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                       </span>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 col-span-2 lg:col-span-1">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Operating Margin
                       </span>
                       <span className="text-sm sm:text-base font-black font-mono tabular-nums">
@@ -744,7 +1127,85 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     </div>
                   </div>
 
-                  <div className="mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
+                  {profitabilityChartData.length > 0 && (
+                    <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950/40">
+                      <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 mb-2">
+                        Revenue vs Contribution vs Allocated Net Profit
+                      </p>
+                      <div className="h-[230px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={profitabilityChartData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                            <XAxis dataKey="label" tick={{ fontSize: 11, fill: tickColor }} />
+                            <YAxis tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`} />
+                            <Tooltip
+                              formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
+                              contentStyle={{ backgroundColor: '#020617', borderColor: '#1e293b', borderRadius: '10px', color: '#fff', fontSize: '12px' }}
+                            />
+                            <Legend
+                              wrapperStyle={{ fontSize: '12px' }}
+                              formatter={(v) => <span className="text-slate-700 dark:text-slate-200 font-semibold">{v}</span>}
+                            />
+                            <Bar dataKey="Revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="Contribution" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="NetProfit" name="Allocated Net Profit" fill="#10b981" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Mobile Profitability Cards (< lg) */}
+                  <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {(profRep.lines || []).length === 0 ? (
+                      <div className="col-span-full py-6 text-center text-xs text-slate-400">
+                        No profitability lines available for {reportingMonth}.
+                      </div>
+                    ) : (
+                      profRep.lines.map((l: any) => (
+                        <div key={l.id} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-2 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-white break-words">{l.name}</div>
+                              <div className="text-[10px] text-slate-500">{l.volumeClassification} · {l.monthlyVolume} units</div>
+                            </div>
+                            <Badge variant="outline" className="font-mono text-[10px] font-bold shrink-0">
+                              {formatPercent(l.netProfitMarginPct)}
+                            </Badge>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 font-mono text-[11px] pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                            <div>
+                              <span className="font-sans text-[10px] text-slate-500 block">Revenue</span>
+                              <span className="font-bold tabular-nums">{formatNPR(l.monthlyRevenue)}</span>
+                            </div>
+                            <div className="text-right">
+                              <span className="font-sans text-[10px] text-slate-500 block">Contribution</span>
+                              <span className="font-bold tabular-nums">{formatNPR(l.monthlyContribution)}</span>
+                            </div>
+                            <div>
+                              <span className="font-sans text-[10px] text-slate-500 block">Alloc. Overhead</span>
+                              <span className="font-bold tabular-nums">{formatNPR(l.allocatedOverhead)}</span>
+                            </div>
+                            <div className="text-right">
+                              <span className="font-sans text-[10px] text-slate-500 block">Net Profit</span>
+                              <span
+                                className={`font-black tabular-nums ${
+                                  l.allocatedNetProfit >= 0
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-rose-600 dark:text-rose-400'
+                                }`}
+                              >
+                                {formatNPR(l.allocatedNetProfit)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Desktop Profitability Table (>= lg) */}
+                  <div className="hidden lg:block mts-table-scroll rounded-xl border border-slate-200/80 dark:border-slate-800">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
@@ -823,12 +1284,12 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                 Archive immutable monthly P&amp;L and allocation snapshots for historical comparison.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 placeholder="Snapshot label (optional)"
                 value={snapshotLabel}
                 onChange={(e) => setSnapshotLabel(e.target.value)}
-                className="h-9 w-48 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-9 w-full sm:w-48 text-xs rounded-xl border-slate-200 dark:border-slate-700"
               />
               <Button
                 type="button"
@@ -858,7 +1319,7 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                     <div className="font-extrabold text-slate-900 dark:text-white">{snap.label}</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       Method: {String(snap.allocationMethod).replace(/_/g, ' ')} · Captured{' '}
-                      {String(snap.createdAt).slice(0, 10)}
+                      {formatNepalDateTime(snap.createdAt)}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] tabular-nums">

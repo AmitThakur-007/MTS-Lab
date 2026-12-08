@@ -25,12 +25,14 @@ import {
   AllocationMethod,
   DIRECT_COST_COMPONENT_FIELDS,
   DirectCostMode,
+  ExtraDirectCostItem,
   UnitEconomicsLineInput,
   VolumeClassification,
   allocateOverheadAndCalculate,
   calculateDirectCostPerUnit,
   calculateTargetSellingPrice,
 } from '@/lib/financialEngine';
+import { UnitEconomicsCalculatorSkeleton } from '@/components/common/SkeletonLoaders';
 import { toast } from 'sonner';
 
 interface UnitEconomicsCalculatorProps {
@@ -40,6 +42,7 @@ interface UnitEconomicsCalculatorProps {
   totalMonthlyOverhead: number;
   defaultAllocationMethod?: AllocationMethod;
   canEdit: boolean;
+  loading?: boolean;
   onSaved?: () => void;
 }
 
@@ -60,6 +63,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
   totalMonthlyOverhead,
   defaultAllocationMethod = 'REVENUE_WEIGHTED',
   canEdit,
+  loading = false,
   onSaved,
 }) => {
   const [selectedLineId, setSelectedLineId] = useState<string>('__NEW__');
@@ -77,6 +81,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
     consumablesCost: '25',
     otherDirectCost: '0',
   });
+  const [extraCostComponents, setExtraCostComponents] = useState<ExtraDirectCostItem[]>([]);
   const [sellingPrice, setSellingPrice] = useState('1500');
   const [monthlyVolume, setMonthlyVolume] = useState('100');
   const [volumeClassification, setVolumeClassification] = useState<VolumeClassification>('PROJECTED');
@@ -106,13 +111,34 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
       consumablesCost: String(line.consumablesCost ?? 0),
       otherDirectCost: String(line.otherDirectCost ?? 0),
     });
+    setExtraCostComponents(
+      Array.isArray(line.extraCostComponents)
+        ? line.extraCostComponents.map((ex: any) => ({
+            label: String(ex?.label || ''),
+            amount: Math.max(0, Number(ex?.amount) || 0),
+          }))
+        : []
+    );
     setSellingPrice(String(line.sellingPricePerUnit ?? 0));
     setMonthlyVolume(String(line.monthlyVolume ?? 0));
     setVolumeClassification(line.volumeClassification === 'PROJECTED' ? 'PROJECTED' : 'ACTUAL');
   };
 
   useEffect(() => {
-    if (selectedSavedLine) {
+    setAllocationMethod(defaultAllocationMethod);
+  }, [defaultAllocationMethod]);
+
+  useEffect(() => {
+    if (selectedLineId !== '__NEW__' && !savedLines.some((l) => l.id === selectedLineId)) {
+      setSelectedLineId('__NEW__');
+      setExtraCostComponents([]);
+    }
+  }, [savedLines, selectedLineId]);
+
+  useEffect(() => {
+    if (selectedLineId === '__NEW__') {
+      setExtraCostComponents([]);
+    } else if (selectedSavedLine) {
       applySavedLine(selectedSavedLine);
     }
   }, [selectedLineId]);
@@ -121,10 +147,11 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
     if (!selectedSavedLine) return true;
     const sp = Number(sellingPrice);
     const vol = Number(monthlyVolume);
+    const extraTotal = extraCostComponents.reduce((s, ex) => s + (Number(ex.amount) || 0), 0);
     const dc =
       directCostMode === 'CONSOLIDATED'
         ? Number(directCostConsolidated)
-        : Object.values(componentCosts).reduce((s, v) => s + (Number(v) || 0), 0);
+        : Object.values(componentCosts).reduce((s, v) => s + (Number(v) || 0), 0) + extraTotal;
 
     return (
       name.trim() !== (selectedSavedLine.name || '').trim() ||
@@ -144,6 +171,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
     directCostMode,
     directCostConsolidated,
     componentCosts,
+    extraCostComponents,
     sellingPrice,
     monthlyVolume,
     volumeClassification,
@@ -177,6 +205,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
         adhesiveOcaCost: Number(componentCosts.adhesiveOcaCost),
         consumablesCost: Number(componentCosts.consumablesCost),
         otherDirectCost: Number(componentCosts.otherDirectCost),
+        extraCostComponents,
       });
     } catch (err: any) {
       errors.push(err?.message || 'Direct cost values must be valid non-negative numbers.');
@@ -208,6 +237,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
       adhesiveOcaCost: Number(componentCosts.adhesiveOcaCost) || 0,
       consumablesCost: Number(componentCosts.consumablesCost) || 0,
       otherDirectCost: Number(componentCosts.otherDirectCost) || 0,
+      extraCostComponents,
       sellingPricePerUnit: pNum,
       monthlyVolume: qNum,
       reportingMonth,
@@ -261,6 +291,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
     directCostMode,
     directCostConsolidated,
     componentCosts,
+    extraCostComponents,
     allocationMethod,
     customSharePct,
     selectedSavedLine,
@@ -289,6 +320,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
     adhesiveOcaCost: Number(componentCosts.adhesiveOcaCost) || 0,
     consumablesCost: Number(componentCosts.consumablesCost) || 0,
     otherDirectCost: Number(componentCosts.otherDirectCost) || 0,
+    extraCostComponents,
     sellingPricePerUnit: Number(sellingPrice),
     monthlyVolume: parseInt(monthlyVolume, 10),
     reportingMonth,
@@ -328,6 +360,10 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
   };
 
   const lr = calculationState.lineResult;
+
+  if (loading && savedLines.length === 0) {
+    return <UnitEconomicsCalculatorSkeleton />;
+  }
 
   return (
     <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
@@ -437,7 +473,7 @@ export const UnitEconomicsCalculator: React.FC<UnitEconomicsCalculatorProps> = (
                 type="month"
                 value={reportingMonth}
                 onChange={(e) => e.target.value && onReportingMonthChange(e.target.value)}
-                className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
               />
             </div>
           </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Package,
   Plus,
@@ -42,11 +42,11 @@ import {
   calculateDirectCostPerUnit,
   calculateGrossMarginPct,
   calculateMarkupPct,
+  AllocationMethod,
 } from '@/lib/financialEngine';
-import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { UnitEconomicsSectionSkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { UnitEconomicsCalculator } from './UnitEconomicsCalculator';
-import { AllocationMethod } from '@/lib/financialEngine';
 import { toast } from 'sonner';
 
 interface UnitEconomicsManagerProps {
@@ -81,7 +81,9 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
   const { isCollapsed } = useDashboardSidebar();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const fetchSeqRef = useRef(0);
   const [totalMonthlyOverhead, setTotalMonthlyOverhead] = useState<number>(0);
   const [allocationMethod, setAllocationMethod] = useState<AllocationMethod>('REVENUE_WEIGHTED');
   const [volumeFilter, setVolumeFilter] = useState<'ALL' | VolumeClassification>('ALL');
@@ -123,6 +125,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
   const [description, setDescription] = useState('');
 
   const fetchItems = async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       setLoadError(null);
@@ -137,21 +140,28 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
           params: { reportingMonth },
         }).catch(() => null),
       ]);
+      if (seq !== fetchSeqRef.current) return;
       if (ueRes?.success) {
         setItems(ueRes.items || []);
+        setHasLoaded(true);
       }
       if (allocRes?.success) {
         setTotalMonthlyOverhead(Number(allocRes.overheadSummary?.totalMonthlyOverhead || 0));
         if (allocRes.savedConfig?.method) {
           setAllocationMethod(allocRes.savedConfig.method);
+        } else if (allocRes.calculation?.method) {
+          setAllocationMethod(allocRes.calculation.method);
         }
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       const msg = err?.response?.data?.error || 'Failed to load unit economics lines';
       setLoadError(msg);
       toast.error(msg);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -173,6 +183,12 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
   useEffect(() => {
     fetchItems();
   }, [reportingMonth, volumeFilter]);
+
+  useEffect(() => {
+    if (!isModalOpen) {
+      setFormMonth(reportingMonth);
+    }
+  }, [reportingMonth, isModalOpen]);
 
   useEffect(() => {
     fetchCatalog();
@@ -299,6 +315,22 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!name.trim()) return toast.error('Product or service name is required.');
+    const parsedPrice = Number(sellingPricePerUnit);
+    const parsedVolume = Number(monthlyVolume);
+    const parsedDirect =
+      directCostMode === 'CONSOLIDATED' ? Number(directCostConsolidated) : computedDirectCost;
+
+    if (sellingPricePerUnit.trim() === '' || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      return toast.error('Selling price must be a non-negative number.');
+    }
+    if (!Number.isFinite(parsedDirect) || parsedDirect < 0) {
+      return toast.error('Direct cost per unit must be a non-negative number.');
+    }
+    if (monthlyVolume.trim() === '' || !Number.isFinite(parsedVolume) || parsedVolume < 0 || !Number.isInteger(parsedVolume)) {
+      return toast.error('Monthly sales volume must be a whole non-negative integer.');
+    }
+
     const [sourceType, sourceId] = sourceLinkKey.includes(':') ? sourceLinkKey.split(':') : ['CUSTOM', null];
 
     const payload = {
@@ -308,7 +340,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
       sourceType,
       sourceId,
       directCostMode,
-      directCostPerUnit: directCostMode === 'CONSOLIDATED' ? Number(directCostConsolidated) : computedDirectCost,
+      directCostPerUnit: parsedDirect,
       sparePartCost: Number(componentCosts.sparePartCost) || 0,
       inboundTransportCost: Number(componentCosts.inboundTransportCost) || 0,
       customsImportCost: Number(componentCosts.customsImportCost) || 0,
@@ -318,9 +350,9 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
       otherDirectCost: Number(componentCosts.otherDirectCost) || 0,
       extraCostComponents: extraComponents
         .filter((item) => item.label.trim())
-        .map((item) => ({ label: item.label.trim(), amount: Number(item.amount) || 0 })),
-      sellingPricePerUnit: Number(sellingPricePerUnit),
-      monthlyVolume: parseInt(monthlyVolume, 10),
+        .map((item) => ({ label: item.label.trim(), amount: Math.max(0, Number(item.amount) || 0) })),
+      sellingPricePerUnit: parsedPrice,
+      monthlyVolume: parsedVolume,
       reportingMonth: formMonth,
       volumeClassification,
       description: description.trim() || null,
@@ -387,8 +419,12 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
     );
   }, [filteredItems]);
 
+  if (loading && !hasLoaded) {
+    return <UnitEconomicsSectionSkeleton isCollapsed={isCollapsed} />;
+  }
+
   return (
-    <div className="space-y-6 min-w-0">
+    <div className="space-y-6 min-w-0" aria-busy={loading}>
     <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
       <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
@@ -440,7 +476,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
               type="month"
               value={reportingMonth}
               onChange={(e) => e.target.value && onReportingMonthChange(e.target.value)}
-              className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+              className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
             />
           </div>
           <Select value={volumeFilter} onValueChange={(v) => setVolumeFilter(v as 'ALL' | VolumeClassification)}>
@@ -462,11 +498,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
       </CardHeader>
 
       <CardContent className="p-0 min-w-0">
-        {loading ? (
-          <div className="p-4 sm:p-5">
-            <TableSkeleton rows={5} columns={6} />
-          </div>
-        ) : loadError ? (
+        {loadError && !hasLoaded ? (
           <div className="py-12 px-4 text-center space-y-2.5">
             <AlertCircle className="w-7 h-7 text-rose-500 mx-auto" />
             <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{loadError}</p>
@@ -654,7 +686,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
 
       {/* Create / Edit Unit Economics Modal */}
       <Dialog open={isModalOpen} onOpenChange={(open) => !open && setIsModalOpen(false)}>
-        <DialogContent className="mts-modal-surface sm:max-w-[680px] max-h-[90vh] overflow-y-auto rounded-2xl p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <DialogContent className="mts-modal-surface sm:max-w-[680px] max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
               <Calculator className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
@@ -742,7 +774,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                   required
                   value={formMonth}
                   onChange={(e) => setFormMonth(e.target.value)}
-                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
                 />
               </div>
               <div className="space-y-1.5">
@@ -829,7 +861,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
 
                   {/* Additional custom direct cost components */}
                   {extraComponents.map((extra, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
+                    <div key={idx} className="flex flex-col sm:flex-row sm:items-center gap-2">
                       <Input
                         placeholder="Custom material label"
                         value={extra.label}
@@ -838,30 +870,33 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
                             prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
                           )
                         }
-                        className="h-9 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        className="h-9 flex-1 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                       />
-                      <Input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        placeholder="0.00"
-                        value={extra.amount}
-                        onChange={(e) =>
-                          setExtraComponents((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, amount: e.target.value } : item))
-                          )
-                        }
-                        className="h-9 w-32 font-mono text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setExtraComponents((prev) => prev.filter((_, i) => i !== idx))}
-                        className="h-9 w-9 p-0 text-slate-400 hover:text-rose-600 cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="0.00"
+                          value={extra.amount}
+                          onChange={(e) =>
+                            setExtraComponents((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, amount: e.target.value } : item))
+                            )
+                          }
+                          className="h-9 flex-1 sm:w-32 font-mono text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setExtraComponents((prev) => prev.filter((_, i) => i !== idx))}
+                          aria-label="Remove custom material line"
+                          className="h-9 w-9 p-0 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </div>
                   ))}
 

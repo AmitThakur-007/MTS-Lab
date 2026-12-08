@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
   RefreshCw,
@@ -39,7 +39,7 @@ import {
 } from '@/lib/financialEngine';
 import { paginateArray, clampPage } from '@/lib/pagination';
 import { Pagination } from '@/components/common/Pagination';
-import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { ProductProfitabilitySkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { ProductProfitabilityDetailModal } from './ProductProfitabilityDetailModal';
 import { toast } from 'sonner';
@@ -63,9 +63,11 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
 }) => {
   const { isCollapsed } = useDashboardSidebar();
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [calculation, setCalculation] = useState<AllocationReconciliationResult | null>(null);
   const [rawLines, setRawLines] = useState<any[]>([]);
+  const fetchSeqRef = useRef(0);
 
   // Filters & Pagination
   const [search, setSearch] = useState('');
@@ -85,6 +87,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
   const [savingEdit, setSavingEdit] = useState(false);
 
   const fetchProfitability = async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       setLoadError(null);
@@ -94,16 +97,21 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
           volumeScope,
         },
       });
+      if (seq !== fetchSeqRef.current) return;
       if (res?.success) {
         setCalculation(res.calculation || null);
         setRawLines(res.unitEconomicsLines || []);
+        setHasLoaded(true);
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       const msg = err?.response?.data?.error || 'Failed to load product/service profitability';
       setLoadError(msg);
       toast.error(msg);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -162,15 +170,34 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
   const handleSaveQuickEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit || !editingRaw) return;
+    const isItemized = editingRaw.directCostMode === 'ITEMIZED';
+    const parsedPrice = Number(editPrice);
+    const parsedDirectCost = Number(editDirectCost);
+    const parsedVolume = Number(editVolume);
+
+    if (editPrice.trim() === '' || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      return toast.error('Selling price must be a non-negative number.');
+    }
+    if (!isItemized && (editDirectCost.trim() === '' || !Number.isFinite(parsedDirectCost) || parsedDirectCost < 0)) {
+      return toast.error('Direct cost per unit must be a non-negative number.');
+    }
+    if (editVolume.trim() === '' || !Number.isFinite(parsedVolume) || parsedVolume < 0 || !Number.isInteger(parsedVolume)) {
+      return toast.error('Monthly sales volume must be a whole non-negative integer.');
+    }
+
+    const updatePayload: Record<string, any> = {
+      sellingPricePerUnit: parsedPrice,
+      monthlyVolume: parsedVolume,
+      volumeClassification: editClassification,
+    };
+    if (!isItemized) {
+      updatePayload.directCostMode = editingRaw.directCostMode || 'CONSOLIDATED';
+      updatePayload.directCostPerUnit = parsedDirectCost;
+    }
+
     try {
       setSavingEdit(true);
-      await api.put(`/revenue/unit-economics/${editingRaw.id}`, {
-        sellingPricePerUnit: Number(editPrice),
-        directCostMode: editingRaw.directCostMode === 'ITEMIZED' ? 'CONSOLIDATED' : editingRaw.directCostMode || 'CONSOLIDATED',
-        directCostPerUnit: Number(editDirectCost),
-        monthlyVolume: parseInt(editVolume, 10),
-        volumeClassification: editClassification,
-      });
+      await api.put(`/revenue/unit-economics/${editingRaw.id}`, updatePayload);
       toast.success(`Updated "${editingRaw.name}"`);
       setEditingRaw(null);
       await fetchProfitability();
@@ -236,7 +263,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   setPage(1);
                 }
               }}
-              className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60"
+              className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:[color-scheme:dark]"
             />
           </div>
           <Select
@@ -329,12 +356,12 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
         )}
       </CardHeader>
 
-      <CardContent className="p-0 min-w-0">
-        {loading ? (
+      <CardContent className="p-0 min-w-0" aria-busy={loading}>
+        {loading && !hasLoaded ? (
           <div className="p-4 sm:p-5">
-            <TableSkeleton rows={6} columns={8} />
+            <ProductProfitabilitySkeleton isCollapsed={isCollapsed} />
           </div>
-        ) : loadError ? (
+        ) : loadError && !hasLoaded ? (
           <div className="py-12 px-4 text-center space-y-2.5">
             <AlertCircle className="w-7 h-7 text-rose-500 mx-auto" />
             <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{loadError}</p>
@@ -593,7 +620,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
 
       {/* Permission-Aware Quick Edit Modal */}
       <Dialog open={Boolean(editingRaw)} onOpenChange={(open) => !open && setEditingRaw(null)}>
-        <DialogContent className="mts-modal-surface sm:max-w-[460px] rounded-2xl p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <DialogContent className="mts-modal-surface sm:max-w-[460px] max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900 dark:text-white">
               Edit {editingRaw?.name}
@@ -603,7 +630,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveQuickEdit} className="space-y-3 pt-2">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs font-bold">Selling Price (NPR)</Label>
                 <Input
@@ -623,13 +650,19 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   min="0"
                   step="0.01"
                   required
+                  disabled={editingRaw?.directCostMode === 'ITEMIZED'}
                   value={editDirectCost}
                   onChange={(e) => setEditDirectCost(e.target.value)}
-                  className="h-9 font-mono text-xs font-bold rounded-xl"
+                  className="h-9 font-mono text-xs font-bold rounded-xl disabled:opacity-60"
                 />
+                {editingRaw?.directCostMode === 'ITEMIZED' && (
+                  <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+                    Itemized cost preserved — edit components in Unit Economics tab.
+                  </p>
+                )}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs font-bold">Monthly Volume (Units)</Label>
                 <Input

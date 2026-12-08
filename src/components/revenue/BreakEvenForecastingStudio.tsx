@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -15,6 +15,7 @@ import {
   TrendingUp,
   TrendingDown,
   AlertTriangle,
+  AlertCircle,
   CheckCircle2,
   RefreshCw,
   Info,
@@ -32,7 +33,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { api } from '@/services/api';
-import { formatNPR, formatPercent } from '@/lib/format';
+import { formatNPR } from '@/lib/format';
 import {
   AllocationReconciliationResult,
   calculateBreakEvenSensitivitySeries,
@@ -42,6 +43,7 @@ import {
   calculateVolumePointMetrics,
 } from '@/lib/financialEngine';
 import { useTheme } from '@/context/ThemeContext';
+import { BreakEvenStudioSkeleton } from '@/components/common/SkeletonLoaders';
 import { toast } from 'sonner';
 
 interface BreakEvenForecastingStudioProps {
@@ -61,6 +63,9 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
   const isDark = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
 
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const fetchSeqRef = useRef(0);
   const [allocation, setAllocation] = useState<AllocationReconciliationResult | null>(null);
   const [selectedLineId, setSelectedLineId] = useState<string>('__CUSTOM__');
 
@@ -74,30 +79,48 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
   const [customScenarioInput, setCustomScenarioInput] = useState<string>('25');
 
   const fetchAllocation = async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
+      setLoadError(null);
       const res: any = await api.get('/revenue/allocation', {
         params: { reportingMonth },
       });
+      if (seq !== fetchSeqRef.current) return;
       if (res?.success && res.calculation) {
         const calc: AllocationReconciliationResult = res.calculation;
         setAllocation(calc);
-        if (calc.lines.length > 0 && selectedLineId === '__CUSTOM__') {
-          const first = calc.lines[0];
-          setSelectedLineId(first.id);
-          setSellingPrice(String(first.sellingPricePerUnit));
-          setDirectCost(String(first.directCostPerUnit));
-          setAllocatedOverhead(String(Math.round(first.allocatedOverhead * 100) / 100));
-          setExpectedVolume(String(first.monthlyVolume));
-          setSelectedScenarioQ(first.monthlyVolume > 0 ? first.monthlyVolume : 20);
-        } else if (calc.lines.length === 0 && res.overheadSummary?.totalMonthlyOverhead) {
-          setAllocatedOverhead(String(res.overheadSummary.totalMonthlyOverhead));
+        setHasLoaded(true);
+
+        const matchedCurrent =
+          selectedLineId !== '__CUSTOM__'
+            ? calc.lines.find((l) => l.id === selectedLineId)
+            : null;
+        const target = matchedCurrent || (calc.lines.length > 0 ? calc.lines[0] : null);
+
+        if (target && (selectedLineId === '__CUSTOM__' || matchedCurrent || !calc.lines.some((l) => l.id === selectedLineId))) {
+          setSelectedLineId(target.id);
+          setSellingPrice(String(target.sellingPricePerUnit));
+          setDirectCost(String(target.directCostPerUnit));
+          setAllocatedOverhead(String(Math.round(target.allocatedOverhead * 100) / 100));
+          setExpectedVolume(String(target.monthlyVolume));
+          setSelectedScenarioQ(target.monthlyVolume > 0 ? target.monthlyVolume : 20);
+        } else if (calc.lines.length === 0) {
+          setSelectedLineId('__CUSTOM__');
+          if (res.overheadSummary?.totalMonthlyOverhead !== undefined) {
+            setAllocatedOverhead(String(res.overheadSummary.totalMonthlyOverhead));
+          }
         }
       }
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Failed to load break-even workspace');
+      if (seq !== fetchSeqRef.current) return;
+      const msg = err?.response?.data?.error || 'Failed to load break-even workspace';
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -213,8 +236,26 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
       ? allocation?.lines.find((l) => l.id === selectedLineId)?.name || 'Saved Line'
       : 'Custom Planning Scenario';
 
+  if (loading && !hasLoaded) {
+    return <BreakEvenStudioSkeleton />;
+  }
+
+  if (loadError && !hasLoaded) {
+    return (
+      <Card className="min-w-0 w-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <CardContent className="py-12 px-4 text-center space-y-2.5">
+          <AlertCircle className="w-7 h-7 text-rose-500 mx-auto" />
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{loadError}</p>
+          <Button type="button" size="sm" variant="outline" onClick={fetchAllocation} className="rounded-xl text-xs font-bold cursor-pointer">
+            Retry Loading
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
-    <div className="space-y-6 min-w-0">
+    <div className="space-y-6 min-w-0" aria-busy={loading}>
       {/* Header & Parameters Card */}
       <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
         <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
@@ -228,12 +269,12 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 Analyze break-even volume, simulate revenue vs total cost across sales volumes, and evaluate target net margin pricing without altering live transaction prices.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 type="month"
                 value={reportingMonth}
                 onChange={(e) => e.target.value && onReportingMonthChange(e.target.value)}
-                className="h-9 w-40 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60"
+                className="h-9 w-40 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:[color-scheme:dark]"
               />
               <Button
                 type="button"
@@ -594,7 +635,12 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                           fontSize: '12px',
                         }}
                       />
-                      <Legend wrapperStyle={{ fontSize: '12px' }} />
+                      <Legend
+                        wrapperStyle={{ fontSize: '12px' }}
+                        formatter={(value) => (
+                          <span className="text-slate-700 dark:text-slate-200 font-semibold">{value}</span>
+                        )}
+                      />
                       <ReferenceLine y={0} stroke={isDark ? '#64748b' : '#94a3b8'} strokeDasharray="4 4" />
                       {analysis.breakEven.reachable && analysis.breakEven.units !== null && (
                         <ReferenceLine
@@ -639,8 +685,59 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                   </ResponsiveContainer>
                 </div>
 
-                {/* Scenario Quick Comparison Table */}
-                <div className="mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+                {/* Mobile Scenario Quick Comparison Cards (< lg) */}
+                <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {analysis.scenarioRows.map((row) => (
+                    <button
+                      key={row.volume}
+                      type="button"
+                      onClick={() => setSelectedScenarioQ(row.volume)}
+                      className={`text-left rounded-xl border p-3 space-y-2 text-xs transition-colors cursor-pointer ${
+                        selectedScenarioQ === row.volume
+                          ? 'border-indigo-400 dark:border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40'
+                          : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-black text-slate-900 dark:text-white">
+                          {row.volume} units
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {row.unitsFromBreakEven === null
+                            ? 'Unreachable'
+                            : row.unitsFromBreakEven >= 0
+                            ? `+${row.unitsFromBreakEven} above BE`
+                            : `${row.unitsFromBreakEven} below BE`}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 font-mono text-[11px] pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                        <div>
+                          <span className="font-sans text-[10px] text-slate-500 block">Rev(Q)</span>
+                          <span className="font-bold tabular-nums">{formatNPR(row.revenue)}</span>
+                        </div>
+                        <div>
+                          <span className="font-sans text-[10px] text-slate-500 block">Cost(Q)</span>
+                          <span className="font-bold tabular-nums">{formatNPR(row.totalCost)}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="font-sans text-[10px] text-slate-500 block">Profit(Q)</span>
+                          <span
+                            className={`font-black tabular-nums ${
+                              row.profit >= 0
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {formatNPR(row.profit)}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Desktop Scenario Quick Comparison Table (>= lg) */}
+                <div className="hidden lg:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">

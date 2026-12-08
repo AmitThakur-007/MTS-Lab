@@ -1,8 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { format } from 'date-fns';
 import { formatDeviceName } from '../lib/device';
-import { formatNepalDateTime } from '../lib/nepalDate';
+import { formatNepalDateTime, toNepalDateString } from '../lib/nepalDate';
 import { formatNPR } from '../lib/format';
 
 // Extending jsPDF with autotable type
@@ -172,7 +171,8 @@ export const generateRepairReport = (data: any[], title: string, options: Repair
     }
   }
 
-  doc.save(`MTS_LAB_REPAIRS_${format(new Date(), 'yyyy_MM_dd_HHmm')}.pdf`);
+  const nepalFilenameStamp = `${toNepalDateString(new Date()).replace(/-/g, '_')}_${formatNepalDateTime(new Date()).slice(12, 17).replace(':', '')}`;
+  doc.save(`MTS_LAB_REPAIRS_${nepalFilenameStamp}.pdf`);
 };
 
 /**
@@ -186,7 +186,7 @@ export const generateFinancialPLReport = (
   timeframeLabel: string
 ) => {
   const doc = new jsPDF() as jsPDFWithAutoTable;
-  const timestamp = format(new Date(), 'dd MMM yyyy, HH:mm');
+  const timestamp = formatNepalDateTime(new Date());
   const pageWidth = doc.internal.pageSize.getWidth();
 
   // Header Background
@@ -212,7 +212,7 @@ export const generateFinancialPLReport = (
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(148, 163, 184);
   doc.text(`Period: ${timeframeLabel}`, 140, 24);
-  doc.text(`Generated: ${timestamp}`, 140, 30);
+  doc.text(`Generated (NPT): ${timestamp}`, 140, 30);
   doc.text(`Currency: Nepalese Rupee (NPR)`, 140, 36);
 
   // Executive Summary Title
@@ -332,7 +332,7 @@ export const generateFinancialPLReport = (
     },
   });
 
-  doc.save(`MTS_LAB_FINANCIAL_REPORT_${format(new Date(), 'yyyy_MM_dd')}.pdf`);
+  doc.save(`MTS_LAB_FINANCIAL_REPORT_${toNepalDateString(new Date()).replace(/-/g, '_')}.pdf`);
 };
 
 /**
@@ -340,7 +340,7 @@ export const generateFinancialPLReport = (
  */
 export const generateRepairProfitabilityReport = (repairs: any[], title: string) => {
   const doc = new jsPDF() as jsPDFWithAutoTable;
-  const timestamp = format(new Date(), 'dd MMM yyyy, HH:mm');
+  const timestamp = formatNepalDateTime(new Date());
   const pageWidth = doc.internal.pageSize.getWidth();
 
   doc.setFillColor(15, 23, 42);
@@ -358,7 +358,7 @@ export const generateRepairProfitabilityReport = (repairs: any[], title: string)
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(9);
-  doc.text(`Generated: ${timestamp}`, 145, 20);
+  doc.text(`Generated (NPT): ${timestamp}`, 145, 20);
   doc.text(`Total Records: ${repairs.length}`, 145, 26);
 
   doc.setTextColor(15, 23, 42);
@@ -409,7 +409,7 @@ export const generateRepairProfitabilityReport = (repairs: any[], title: string)
     },
   });
 
-  doc.save(`MTS_LAB_PROFITABILITY_${format(new Date(), 'yyyy_MM_dd')}.pdf`);
+  doc.save(`MTS_LAB_PROFITABILITY_${toNepalDateString(new Date()).replace(/-/g, '_')}.pdf`);
 };
 
 /**

@@ -21,15 +21,18 @@ import { formatNPR } from '@/lib/format';
 import { exportToCSV } from '@/services/reportService';
 import { toast } from 'sonner';
 import { Pagination } from '@/components/common/Pagination';
-import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { FinancialTransactionsJournalSkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { Tooltip } from '@/components/ui/tooltip';
+import { formatNepalTime, toNepalDateString } from '@/lib/nepalDate';
 
 export const FinancialTransactionsJournal: React.FC = () => {
   const { isCollapsed } = useDashboardSidebar();
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [methodFilter, setMethodFilter] = useState('ALL');
   const [txPage, setTxPage] = useState(1);
@@ -39,14 +42,20 @@ export const FinancialTransactionsJournal: React.FC = () => {
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
+      setLoadError(null);
       const res: any = await api.get('/revenue/transactions');
       if (seq !== fetchSeqRef.current) return;
       if (res?.success) {
         setTransactions(res.transactions || []);
+        setHasLoaded(true);
+      } else {
+        throw new Error(res?.error || 'Failed to load financial transaction journal');
       }
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
       console.error('[FETCH TRANSACTIONS ERROR]', err);
+      const msg = err?.response?.data?.error || err?.message || 'Failed to load financial transaction journal';
+      setLoadError(msg);
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -125,7 +134,7 @@ export const FinancialTransactionsJournal: React.FC = () => {
       t.status,
     ]);
 
-    exportToCSV(`MTS_LAB_TRANSACTION_JOURNAL_${new Date().toISOString().slice(0, 10)}`, headers, rows);
+    exportToCSV(`MTS_LAB_TRANSACTION_JOURNAL_${toNepalDateString(new Date())}`, headers, rows);
     toast.success('Transaction journal exported as CSV');
   };
 
@@ -202,10 +211,21 @@ export const FinancialTransactionsJournal: React.FC = () => {
         </div>
       </CardHeader>
 
-      <CardContent className="p-0 min-w-0">
-        {loading ? (
-          <div className="p-4 sm:p-5">
-            <TableSkeleton rows={6} columns={6} />
+      <CardContent className="p-0 min-w-0" aria-busy={loading && hasLoaded}>
+        {loading && !hasLoaded ? (
+          <FinancialTransactionsJournalSkeleton rows={6} isCollapsed={isCollapsed} />
+        ) : loadError && !hasLoaded ? (
+          <div className="p-6 text-center space-y-3">
+            <p className="text-xs font-bold text-rose-600 dark:text-rose-400">{loadError}</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={fetchTransactions}
+              className="rounded-xl text-xs font-bold h-8 px-3 cursor-pointer"
+            >
+              Retry
+            </Button>
           </div>
         ) : paginatedTransactions.data.length === 0 ? (
           <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-xs">
@@ -279,7 +299,7 @@ export const FinancialTransactionsJournal: React.FC = () => {
                     <tr key={tx.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                       <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 whitespace-nowrap`}>
                         <div className="font-mono font-bold text-slate-900 dark:text-white">{tx.nepalDate || tx.date?.slice(0, 10)}</div>
-                        <div className="text-[10px] text-slate-400 dark:text-slate-500">{tx.date ? new Date(tx.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</div>
+                        <div className="text-[10px] text-slate-400 dark:text-slate-500">{tx.date ? formatNepalTime(tx.date) : ''}</div>
                       </td>
                       <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 min-w-0`}>
                         <Tooltip content={tx.repairNumber} side="top">

@@ -3249,7 +3249,7 @@ export function CustomerHubRecordsSkeleton({
 }
 
 /**
- * Revenue Hub — Initial Overview Skeleton (6 KPI Summary Cards + Charts Grid)
+ * Revenue Hub — Initial Overview Skeleton (10 KPI Summary Cards [6+4] + Both Charts Rows)
  * Mirrors RevenueSummaryCards and RevenueCharts breakpoints with Dark & Light theme tokens.
  */
 export function RevenueOverviewSkeleton() {
@@ -3262,36 +3262,63 @@ export function RevenueOverviewSkeleton() {
     >
       <span className="sr-only">Loading revenue overview...</span>
 
-      {/* 6 KPI Summary Cards Skeleton */}
-      <div className="grid gap-3.5 sm:gap-4 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 min-w-0">
-        {Array.from({ length: 6 }).map((_, idx) => (
-          <Card
-            key={idx}
-            className={cn(
-              'py-0 gap-0 min-w-0 rounded-2xl border shadow-xs flex flex-col justify-between',
-              idx === 0
-                ? 'border-slate-800 bg-slate-900 text-white'
-                : 'mts-surface-card border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900'
-            )}
-          >
-            <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
-              <div className="min-w-0 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <Skeleton className={cn('h-3 w-24', idx === 0 ? 'bg-slate-700' : '')} />
-                  <Skeleton className={cn('h-6 w-14 rounded-lg shrink-0', idx === 0 ? 'bg-slate-700' : '')} />
+      {/* Row 1: 6 Core KPI Cards Skeleton */}
+      <div className="space-y-4 min-w-0">
+        <div className="grid gap-3.5 sm:gap-4 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 min-w-0">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <Card
+              key={idx}
+              className={cn(
+                'py-0 gap-0 min-w-0 rounded-2xl border shadow-xs flex flex-col justify-between',
+                idx === 0
+                  ? 'border-slate-800 dark:border-slate-700/90 bg-slate-900 text-white'
+                  : 'mts-surface-card border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900'
+              )}
+            >
+              <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
+                <div className="min-w-0 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <Skeleton className={cn('h-3 w-24', idx === 0 ? 'bg-slate-700' : '')} />
+                    <Skeleton className={cn('h-5 w-14 rounded-md shrink-0', idx === 0 ? 'bg-slate-700' : '')} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Skeleton className={cn('h-7 w-28', idx === 0 ? 'bg-slate-700' : '')} />
+                    <Skeleton className={cn('h-3 w-36 max-w-full', idx === 0 ? 'bg-slate-800' : '')} />
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Skeleton className={cn('h-7 w-28', idx === 0 ? 'bg-slate-700' : '')} />
-                  <Skeleton className={cn('h-3 w-36 max-w-full', idx === 0 ? 'bg-slate-800' : '')} />
+                <div className={cn('pt-3 border-t flex items-center justify-between gap-2', idx === 0 ? 'border-slate-800' : 'border-slate-100 dark:border-slate-800')}>
+                  <Skeleton className={cn('h-3 w-20', idx === 0 ? 'bg-slate-800' : '')} />
+                  <Skeleton className={cn('h-4 w-14 rounded-md shrink-0', idx === 0 ? 'bg-slate-700' : '')} />
                 </div>
-              </div>
-              <div className={cn('pt-3 border-t flex items-center justify-between gap-2', idx === 0 ? 'border-slate-800' : 'border-slate-100 dark:border-slate-800')}>
-                <Skeleton className={cn('h-3 w-20', idx === 0 ? 'bg-slate-800' : '')} />
-                <Skeleton className={cn('h-4 w-14 rounded-md shrink-0', idx === 0 ? 'bg-slate-700' : '')} />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {/* Row 2: 4 Supporting Financial KPI Cards Skeleton */}
+        <div className="grid gap-3.5 sm:gap-4 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 min-w-0">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <Card
+              key={idx}
+              className="mts-surface-card py-0 gap-0 min-w-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between"
+            >
+              <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3.5 min-w-0">
+                <div className="min-w-0 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Skeleton className="h-3 w-28" />
+                    <Skeleton className="h-5 w-16 rounded-md shrink-0" />
+                  </div>
+                  <Skeleton className="h-6 w-28" />
+                  <Skeleton className="h-3 w-40 max-w-full" />
+                </div>
+                <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-4 w-16 rounded-md shrink-0" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
 
       {/* Charts & Breakdown Row 1 */}
@@ -3330,6 +3357,49 @@ export function RevenueOverviewSkeleton() {
               </div>
             ))}
           </CardContent>
+        </Card>
+      </div>
+
+      {/* Charts & Breakdown Row 2: Brand Share + Technician Performance */}
+      <div className="grid gap-6 lg:grid-cols-12 min-w-0">
+        <Card className="mts-surface-card lg:col-span-5 min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
+          <div className="p-5 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 space-y-1.5">
+            <Skeleton className="h-4 w-40 max-w-full" />
+            <Skeleton className="h-3 w-52 max-w-full" />
+          </div>
+          <CardContent className="p-5 grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Skeleton className="h-3.5 w-16" />
+                  <Skeleton className="h-4 w-10 rounded-md" />
+                </div>
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-2.5 w-20" />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card className="mts-surface-card lg:col-span-7 min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden flex flex-col">
+          <div className="p-5 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 space-y-1.5">
+            <Skeleton className="h-4 w-48 max-w-full" />
+            <Skeleton className="h-3 w-64 max-w-full" />
+          </div>
+          <div className="p-4 space-y-3 flex-1">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="flex items-center justify-between gap-3 py-2 border-b last:border-b-0 border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Skeleton className="h-7 w-7 rounded-full shrink-0" />
+                  <div className="space-y-1 min-w-0">
+                    <Skeleton className="h-3.5 w-28" />
+                    <Skeleton className="h-2.5 w-20" />
+                  </div>
+                </div>
+                <Skeleton className="h-4 w-20 shrink-0" />
+              </div>
+            ))}
+          </div>
         </Card>
       </div>
     </div>
@@ -3501,6 +3571,739 @@ export function RevenueLedgerTableSkeleton({
           <Skeleton className="h-8 w-8 rounded-lg" />
           <Skeleton className="h-8 w-16 rounded-lg" />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Revenue Hub — Unit Economics Manager & Interactive Calculator Skeleton
+ */
+export function UnitEconomicsSectionSkeleton({
+  isCollapsed = false,
+  className,
+}: {
+  isCollapsed?: boolean;
+  className?: string;
+}) {
+  const pad = isCollapsed ? 'px-3.5' : 'px-3';
+
+  return (
+    <div
+      role="status"
+      aria-label="Loading unit economics workspace"
+      data-testid="unit-economics-skeleton"
+      data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
+      className={cn('space-y-6 min-w-0 w-full', className)}
+    >
+      <span className="sr-only">Loading unit economics records and interactive calculator...</span>
+
+      {/* Top Card: Product/Service Unit Economics List */}
+      <Card className="mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="space-y-1.5 min-w-0">
+            <Skeleton className="h-4 w-56 max-w-full" />
+            <Skeleton className="h-3 w-72 max-w-full" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-9 w-36 rounded-xl" />
+            <Skeleton className="h-9 w-28 rounded-xl" />
+            <Skeleton className="h-9 w-36 rounded-xl" />
+          </div>
+        </div>
+
+        {/* Mobile Cards (< lg) */}
+        <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1.5">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+                <Skeleton className="h-5 w-16 rounded-md" />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                {Array.from({ length: 4 }).map((__, j) => (
+                  <div key={j} className="space-y-1">
+                    <Skeleton className="h-2.5 w-14" />
+                    <Skeleton className="h-3.5 w-20" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop 9-Column Table (>= lg) */}
+        <div className="hidden lg:block mts-table-scroll">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+                {['w-28', 'w-16', 'w-16', 'w-16', 'w-16', 'w-12', 'w-20', 'w-20', 'w-14'].map((w, i) => (
+                  <th key={i} className={cn(pad, 'py-3')}>
+                    <Skeleton className={cn('h-3', w)} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {Array.from({ length: 4 }).map((_, r) => (
+                <tr key={r}>
+                  <td className={cn(pad, 'py-3 space-y-1')}>
+                    <Skeleton className="h-3.5 w-32" />
+                    <Skeleton className="h-2.5 w-20" />
+                  </td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-5 w-16 rounded-md" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-5 w-16 rounded-md" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-16 ml-auto" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-16 ml-auto" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-10 ml-auto" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-20 ml-auto" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-20 ml-auto" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-7 w-14 ml-auto rounded-lg" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Bottom Interactive Unit Economics Calculator Skeleton */}
+      <UnitEconomicsCalculatorSkeleton />
+    </div>
+  );
+}
+
+export function UnitEconomicsCalculatorSkeleton({ className }: { className?: string }) {
+  return (
+    <Card
+      role="status"
+      aria-label="Loading unit economics calculator"
+      data-testid="unit-economics-calculator-skeleton"
+      className={cn(
+        'mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs',
+        className
+      )}
+    >
+      <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1.5">
+          <Skeleton className="h-4 w-56 max-w-full" />
+          <Skeleton className="h-3 w-72 max-w-full" />
+        </div>
+        <Skeleton className="h-9 w-36 rounded-xl shrink-0" />
+      </div>
+      <CardContent className="p-4 sm:p-5 grid grid-cols-1 xl:grid-cols-12 gap-5 min-w-0">
+        {/* Left Inputs Column */}
+        <div className="xl:col-span-6 space-y-4 min-w-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-9 w-full rounded-xl" />
+            </div>
+            <div className="space-y-1.5">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-9 w-full rounded-xl" />
+            </div>
+          </div>
+          <Skeleton className="h-10 w-full rounded-xl" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Skeleton className="h-14 w-full rounded-xl" />
+            <Skeleton className="h-14 w-full rounded-xl" />
+          </div>
+          <Skeleton className="h-24 w-full rounded-xl" />
+        </div>
+        {/* Right Computed Output Tiles */}
+        <div className="xl:col-span-6 space-y-4 min-w-0">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 gap-2.5">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <div key={i} className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-1.5">
+                <Skeleton className="h-2.5 w-20" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="h-16 w-full rounded-xl" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Revenue Hub — Fixed Overhead Management & Allocation Inspector Skeleton
+ */
+export function FixedOverheadSectionSkeleton({
+  isCollapsed = false,
+  className,
+}: {
+  isCollapsed?: boolean;
+  className?: string;
+}) {
+  const pad = isCollapsed ? 'px-3.5' : 'px-3';
+
+  return (
+    <div
+      role="status"
+      aria-label="Loading fixed overhead workspace"
+      data-testid="fixed-overhead-skeleton"
+      data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
+      className={cn('space-y-6 min-w-0 w-full', className)}
+    >
+      <span className="sr-only">Loading fixed overhead expenses and allocation inspector...</span>
+
+      <Card className="mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <Skeleton className="h-4 w-56 max-w-full" />
+            <Skeleton className="h-3 w-72 max-w-full" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-9 w-36 rounded-xl" />
+            <Skeleton className="h-9 w-36 rounded-xl" />
+          </div>
+        </div>
+
+        {/* 5-Tile Summary Strip */}
+        <div className="p-4 sm:p-5 grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-3 border-b border-slate-100 dark:border-slate-800">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-1.5">
+              <Skeleton className="h-2.5 w-24" />
+              <Skeleton className="h-5 w-28" />
+            </div>
+          ))}
+        </div>
+
+        {/* Mobile Cards (< lg) */}
+        <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+                <Skeleton className="h-5 w-16 rounded-md" />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Skeleton className="h-8 w-full rounded-lg" />
+                <Skeleton className="h-8 w-full rounded-lg" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table (>= lg) */}
+        <div className="hidden lg:block mts-table-scroll">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+                {['w-28', 'w-20', 'w-16', 'w-16', 'w-16', 'w-20', 'w-16', 'w-16'].map((w, i) => (
+                  <th key={i} className={cn(pad, 'py-3')}>
+                    <Skeleton className={cn('h-3', w)} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {Array.from({ length: 4 }).map((_, r) => (
+                <tr key={r}>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-32" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-5 w-20 rounded-md" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-5 w-16 rounded-md" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-5 w-16 rounded-md" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-20 ml-auto" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-20 ml-auto" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-5 w-16 mx-auto rounded-md" /></td>
+                  <td className={cn(pad, 'py-3')}><Skeleton className="h-7 w-16 ml-auto rounded-lg" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Allocation Inspector Card Skeleton */}
+      <Card className="mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-3 w-64 max-w-full" />
+          </div>
+          <Skeleton className="h-9 w-36 rounded-xl shrink-0" />
+        </div>
+        <div className="p-4 sm:p-5 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+          </div>
+          <Skeleton className="h-12 w-full rounded-xl" />
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * Revenue Hub — Product / Service Profitability Table Skeleton
+ */
+export function ProductProfitabilitySkeleton({
+  isCollapsed = false,
+  className,
+}: {
+  isCollapsed?: boolean;
+  className?: string;
+}) {
+  const pad = isCollapsed ? 'px-3' : 'px-2.5';
+
+  return (
+    <Card
+      role="status"
+      aria-label="Loading product profitability breakdown"
+      data-testid="product-profitability-skeleton"
+      data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
+      className={cn(
+        'mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs min-w-0',
+        className
+      )}
+    >
+      <span className="sr-only">Loading product profitability breakdown...</span>
+      <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <Skeleton className="h-4 w-60 max-w-full" />
+            <Skeleton className="h-3 w-72 max-w-full" />
+          </div>
+          <Skeleton className="h-9 w-40 rounded-xl shrink-0" />
+        </div>
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-1.5">
+              <Skeleton className="h-2.5 w-24" />
+              <Skeleton className="h-5 w-28" />
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Skeleton className="h-9 flex-1 min-w-[180px] rounded-xl" />
+          <Skeleton className="h-9 w-36 rounded-xl" />
+          <Skeleton className="h-9 w-32 rounded-xl" />
+        </div>
+      </div>
+
+      {/* Mobile Cards (< lg) */}
+      <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+              <Skeleton className="h-5 w-16 rounded-md" />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+              {Array.from({ length: 6 }).map((__, j) => (
+                <div key={j} className="space-y-1">
+                  <Skeleton className="h-2.5 w-14" />
+                  <Skeleton className="h-3.5 w-20" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop 11-Column Table (>= lg) */}
+      <div className="hidden lg:block mts-table-scroll">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+              {['w-28', 'w-14', 'w-14', 'w-10', 'w-14', 'w-14', 'w-16', 'w-16', 'w-16', 'w-12', 'w-14'].map((w, i) => (
+                <th key={i} className={cn(pad, 'py-3')}>
+                  <Skeleton className={cn('h-3', w)} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {Array.from({ length: 5 }).map((_, r) => (
+              <tr key={r}>
+                <td className={cn(pad, 'py-3 space-y-1')}>
+                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="h-2.5 w-16" />
+                </td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-14 ml-auto" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-14 ml-auto" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-10 ml-auto" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-14 ml-auto" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-14 ml-auto" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-16 ml-auto" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-16 ml-auto" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-16 ml-auto" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-12 ml-auto" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-7 w-14 ml-auto rounded-lg" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * Revenue Hub — Break-Even & Volume Forecasting Studio Skeleton
+ */
+export function BreakEvenStudioSkeleton({ className }: { className?: string }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading break-even and pricing studio"
+      data-testid="breakeven-studio-skeleton"
+      className={cn('space-y-6 min-w-0 w-full', className)}
+    >
+      <span className="sr-only">Loading break-even calculator, sensitivity chart, and target selling price studio...</span>
+
+      <Card className="mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <Skeleton className="h-4 w-64 max-w-full" />
+            <Skeleton className="h-3 w-72 max-w-full" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-9 w-36 rounded-xl" />
+            <Skeleton className="h-9 w-28 rounded-xl" />
+          </div>
+        </div>
+        <CardContent className="p-4 sm:p-5 space-y-5">
+          {/* 5 Parameter Inputs */}
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-9 w-full rounded-xl" />
+              </div>
+            ))}
+          </div>
+
+          {/* 6 KPI Metric Tiles */}
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-6 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-1.5">
+                <Skeleton className="h-2.5 w-20" />
+                <Skeleton className="h-5 w-24" />
+              </div>
+            ))}
+          </div>
+
+          {/* Interactive Slider & Chart Area */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div className="xl:col-span-5 space-y-3 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-3 w-full rounded-full" />
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-14 w-full rounded-xl" />
+                ))}
+              </div>
+            </div>
+            <div className="xl:col-span-7 p-4 rounded-xl border border-slate-100 dark:border-slate-800 min-h-[240px] flex items-end gap-2.5 pt-8">
+              {[25, 38, 52, 65, 78, 90, 96].map((h, i) => (
+                <div key={i} className="flex-1 flex flex-col items-center gap-2 h-[180px] justify-end">
+                  <Skeleton className="w-full rounded-t-md" style={{ height: `${h}%` }} />
+                  <Skeleton className="h-2.5 w-8" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * Revenue Hub — Multi-Product Overhead Allocation Studio Skeleton
+ */
+export function OverheadAllocationSkeleton({
+  isCollapsed = false,
+  className,
+}: {
+  isCollapsed?: boolean;
+  className?: string;
+}) {
+  const pad = isCollapsed ? 'px-3' : 'px-2.5';
+
+  return (
+    <div
+      role="status"
+      aria-label="Loading overhead allocation studio"
+      data-testid="overhead-allocation-skeleton"
+      data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
+      className={cn('space-y-6 min-w-0 w-full', className)}
+    >
+      <span className="sr-only">Loading overhead allocation workspace and historical snapshots...</span>
+
+      <Card className="mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <Skeleton className="h-4 w-60 max-w-full" />
+            <Skeleton className="h-3 w-72 max-w-full" />
+          </div>
+          <Skeleton className="h-9 w-40 rounded-xl shrink-0" />
+        </div>
+
+        <div className="p-4 sm:p-5 space-y-5">
+          {/* 4 Allocation Control Dropdowns */}
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-9 w-full rounded-xl" />
+              </div>
+            ))}
+          </div>
+
+          {/* 5 Reconciliation Summary Tiles */}
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-1.5">
+                <Skeleton className="h-2.5 w-24" />
+                <Skeleton className="h-5 w-24" />
+              </div>
+            ))}
+          </div>
+
+          {/* Target Margin Simulator Banner */}
+          <Skeleton className="h-14 w-full rounded-xl" />
+        </div>
+
+        {/* Mobile Cards (< lg) */}
+        <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-5 w-14 rounded-md" />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {Array.from({ length: 4 }).map((__, j) => (
+                  <Skeleton key={j} className="h-9 w-full rounded-lg" />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table (>= lg) */}
+        <div className="hidden lg:block mts-table-scroll border-t border-slate-100 dark:border-slate-800">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <th key={i} className={cn(pad, 'py-3')}>
+                    <Skeleton className="h-3 w-16" />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {Array.from({ length: 4 }).map((_, r) => (
+                <tr key={r}>
+                  {Array.from({ length: 8 }).map((__, c) => (
+                    <td key={c} className={cn(pad, 'py-3')}>
+                      <Skeleton className={cn('h-3.5', c === 0 ? 'w-28' : 'w-16 ml-auto')} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * Revenue Hub — Structured Financial Reports Hub Skeleton
+ * Mirrors report filters, summary cards, report chart container, mobile cards / desktop table, and preserved snapshots.
+ */
+export function FinancialReportsSkeleton({ className }: { className?: string }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading structured financial reports"
+      data-testid="financial-reports-skeleton"
+      className={cn('space-y-6 min-w-0 w-full', className)}
+    >
+      <span className="sr-only">Loading financial reports, visual charts, and historical snapshots...</span>
+
+      {/* Summary KPI Cards */}
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Card key={i} className="mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+            <CardContent className="p-4 space-y-2">
+              <Skeleton className="h-2.5 w-28" />
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-2.5 w-24" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Report Visual Chart Card */}
+      <Card className="mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 flex items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <Skeleton className="h-4 w-52 max-w-full" />
+            <Skeleton className="h-3 w-64 max-w-full" />
+          </div>
+          <Skeleton className="h-6 w-24 rounded-md shrink-0" />
+        </div>
+        <CardContent className="p-4 sm:p-5 min-h-[240px] flex items-end gap-3 pt-8">
+          {[48, 76, 62, 92, 56, 84].map((h, i) => (
+            <div key={i} className="flex-1 flex flex-col items-center gap-2 h-[180px] justify-end">
+              <Skeleton className="w-full rounded-t-md" style={{ height: `${h}%` }} />
+              <Skeleton className="h-2.5 w-10" />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      {/* Report Breakdown Table / Mobile Cards */}
+      <Card className="mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 space-y-1.5">
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="h-3 w-64 max-w-full" />
+        </div>
+        <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-2.5">
+              <Skeleton className="h-4 w-32" />
+              <div className="grid grid-cols-2 gap-2">
+                <Skeleton className="h-8 w-full rounded-lg" />
+                <Skeleton className="h-8 w-full rounded-lg" />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden lg:block p-4 space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="flex items-center justify-between gap-4 py-2 border-b last:border-b-0 border-slate-100 dark:border-slate-800">
+              <Skeleton className="h-3.5 w-36" />
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="h-3.5 w-24" />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Preserved Historical Snapshots Card */}
+      <Card className="mts-surface-card py-0 gap-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 space-y-1.5">
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-3 w-72 max-w-full" />
+        </div>
+        <div className="p-4 space-y-2.5">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 w-full rounded-xl" />
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * Revenue Hub — Financial Transaction Journal Skeleton
+ */
+export function FinancialTransactionsJournalSkeleton({
+  rows = 6,
+  isCollapsed = false,
+  className,
+}: {
+  rows?: number;
+  isCollapsed?: boolean;
+  className?: string;
+}) {
+  const pad = isCollapsed ? 'px-3' : 'px-2.5';
+
+  return (
+    <div
+      role="status"
+      aria-label="Loading financial transaction journal"
+      data-testid="transactions-journal-skeleton"
+      data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
+      className={cn('min-w-0 w-full', className)}
+    >
+      <span className="sr-only">Loading financial transaction journal...</span>
+
+      {/* Mobile Cards (< lg) */}
+      <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 min-w-0">
+        {Array.from({ length: Math.min(rows, 4) }).map((_, idx) => (
+          <div key={idx} className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+              <Skeleton className="h-5 w-16 rounded-md" />
+            </div>
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-28" />
+            </div>
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <Skeleton className="h-5 w-16 rounded-md" />
+              <Skeleton className="h-4 w-24" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop 6-Column Fixed Table (>= lg) */}
+      <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
+        <table className="w-full lg:table-fixed text-left border-collapse">
+          <colgroup>
+            <col className="w-[15%]" />
+            <col className="w-[15%]" />
+            <col className="w-[14%]" />
+            <col className="w-[26%]" />
+            <col className="w-[14%]" />
+            <col className="w-[16%]" />
+          </colgroup>
+          <thead>
+            <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+              {['w-20', 'w-16', 'w-16', 'w-28', 'w-16', 'w-16'].map((w, i) => (
+                <th key={i} className={cn(pad, 'py-3')}>
+                  <Skeleton className={cn('h-3', i === 5 ? 'ml-auto' : '', w)} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {Array.from({ length: rows }).map((_, rowIdx) => (
+              <tr key={rowIdx}>
+                <td className={cn(pad, 'py-3 space-y-1')}>
+                  <Skeleton className="h-3.5 w-20" />
+                  <Skeleton className="h-2.5 w-14" />
+                </td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-5 w-16 rounded-md" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-20" /></td>
+                <td className={cn(pad, 'py-3 space-y-1')}>
+                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="h-2.5 w-32" />
+                </td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-5 w-16 rounded-md" /></td>
+                <td className={cn(pad, 'py-3')}><Skeleton className="h-3.5 w-20 ml-auto" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

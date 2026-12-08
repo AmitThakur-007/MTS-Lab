@@ -78,6 +78,7 @@ interface RevenueSummaryCardsProps {
     unpaidRepairsCount: number;
     courierInTotal: number;
     courierOutTotal: number;
+    isOverheadRestricted?: boolean;
     fixedOverheadReference?: {
       accountingPeriod?: string;
       actualMonthlyOverhead?: number;
@@ -116,9 +117,9 @@ function StatusLabel({
       : Info;
 
   return (
-    <span className={`inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap ${styles[tone]}`}>
+    <span className={`inline-flex items-center gap-1 text-[11px] font-bold min-w-0 max-w-full leading-tight ${styles[tone]}`}>
       <Icon className="w-3.5 h-3.5 shrink-0" />
-      <span>{text}</span>
+      <span className="truncate">{text}</span>
     </span>
   );
 }
@@ -231,7 +232,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
       {/* Row 1: Core Financial P&L KPIs (1–6) */}
       <div className="grid gap-3.5 sm:gap-4 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 min-w-0">
         {/* 1. Total Revenue */}
-        <Card className="min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-slate-950 text-white relative overflow-hidden flex flex-col justify-between">
+        <Card className="min-w-0 py-0 gap-0 rounded-2xl border-slate-800 dark:border-slate-700/90 shadow-xs bg-slate-950 text-white relative overflow-hidden flex flex-col justify-between">
           <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
             <DollarSign className="w-16 h-16 text-white" />
           </div>
@@ -290,7 +291,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 </div>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] min-w-0">
               <StatusLabel
                 tone={directCostRatio !== null && directCostRatio > 60 ? 'warning' : 'neutral'}
                 text={directCostRatio !== null ? `${directCostRatio.toFixed(1)}% of Rev` : 'Parts & Damage'}
@@ -411,15 +412,19 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 </p>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] min-w-0">
               <StatusLabel
                 tone={
-                  (overheadRef?.actualMonthlyOverhead || 0) === 0 && operatingExpenses === 0
+                  summary?.isOverheadRestricted
+                    ? 'neutral'
+                    : (overheadRef?.actualMonthlyOverhead || 0) === 0 && operatingExpenses === 0
                     ? 'warning'
                     : 'neutral'
                 }
                 text={
-                  (overheadRef?.actualMonthlyOverhead || 0) === 0 && operatingExpenses === 0
+                  summary?.isOverheadRestricted
+                    ? 'Restricted to Finance'
+                    : (overheadRef?.actualMonthlyOverhead || 0) === 0 && operatingExpenses === 0
                     ? 'No Overhead Logged'
                     : !isMonthlyOrLongerScope
                     ? 'Monthly Reference'
@@ -427,7 +432,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 }
               />
               {(overheadRef?.budgetedMonthlyOverhead || 0) > 0 && (
-                <span className="font-mono text-slate-500 dark:text-slate-400 truncate">
+                <span className="font-mono text-slate-500 dark:text-slate-400 truncate max-w-full">
                   Budget: {formatNPR(overheadRef?.budgetedMonthlyOverhead || 0)}
                 </span>
               )}
@@ -468,11 +473,13 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 </div>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px] min-w-0">
               <StatusLabel
                 tone={netTone}
                 text={
-                  !isMonthlyOrLongerScope && (overheadRef?.actualMonthlyOverhead || 0) > 0
+                  summary?.isOverheadRestricted
+                    ? 'Excl. Company Overhead'
+                    : !isMonthlyOrLongerScope && (overheadRef?.actualMonthlyOverhead || 0) > 0
                     ? 'Intraday Excl. Monthly OH'
                     : netProf > 0
                     ? 'Operating Profit'
@@ -559,7 +566,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 </p>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] min-w-0">
               {breakEvenReachable && breakEvenUnits !== null ? (
                 <StatusLabel
                   tone={(portfolio?.totalUnits || 0) >= breakEvenUnits ? 'positive' : 'warning'}
@@ -571,8 +578,14 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 />
               ) : (
                 <StatusLabel
-                  tone={hasPortfolioLines ? 'negative' : 'warning'}
-                  text={hasPortfolioLines ? 'Unreachable Break-Even' : 'Awaiting Unit Lines'}
+                  tone={summary?.isOverheadRestricted ? 'neutral' : hasPortfolioLines ? 'negative' : 'warning'}
+                  text={
+                    summary?.isOverheadRestricted
+                      ? 'Restricted to Finance'
+                      : hasPortfolioLines
+                      ? 'Unreachable Break-Even'
+                      : 'Awaiting Unit Lines'
+                  }
                 />
               )}
               {hasProjectedMix && (

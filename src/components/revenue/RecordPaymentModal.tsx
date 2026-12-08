@@ -83,7 +83,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="mts-modal-surface sm:max-w-[480px] rounded-2xl p-6 shadow-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <DialogContent className="mts-modal-surface sm:max-w-[480px] max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 shadow-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <DialogHeader className="space-y-1">
           <div className="flex items-center justify-between gap-2">
             <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -155,7 +155,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Payment Method</Label>
               <Select value={method} onValueChange={setMethod}>
@@ -210,7 +210,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="mts-btn-primary rounded-xl bg-slate-950 hover:bg-slate-900 text-white font-black text-xs h-10 px-5 shadow-lg shadow-black/10 cursor-pointer"
+              className="mts-btn-primary rounded-xl bg-slate-950 hover:bg-slate-900 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-black text-xs h-10 px-5 shadow-lg shadow-black/10 cursor-pointer"
             >
               {isSubmitting ? (
                 <span className="flex items-center gap-2">

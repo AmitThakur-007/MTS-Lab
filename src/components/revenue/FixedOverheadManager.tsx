@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Building2,
   Plus,
@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/select';
 import { api } from '@/services/api';
 import { formatNPR, formatPercent } from '@/lib/format';
+import { formatNepalDateTime } from '@/lib/nepalDate';
 import {
   AllocationMethod,
   AllocationReconciliationResult,
@@ -46,7 +47,7 @@ import {
   allocateOverheadAndCalculate,
   convertToMonthlyOverhead,
 } from '@/lib/financialEngine';
-import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { FixedOverheadSectionSkeleton, TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { toast } from 'sonner';
 
@@ -73,7 +74,9 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
     categoryTotals: [],
   });
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const fetchSeqRef = useRef(0);
   const [statusFilter, setStatusFilter] = useState<'ALL' | OverheadStatus>('ACTIVE');
   const [typeFilter, setTypeFilter] = useState<'ALL' | ExpenseType>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -114,6 +117,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
   const [status, setStatus] = useState<OverheadStatus>('ACTIVE');
 
   const fetchOverheadAndAllocation = async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       setLoadError(null);
@@ -135,6 +139,8 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
         }).catch(() => null),
       ]);
 
+      if (seq !== fetchSeqRef.current) return;
+
       if (ohRes?.success) {
         setExpenses(ohRes.expenses || []);
         setSummary(
@@ -146,6 +152,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
             categoryTotals: [],
           }
         );
+        setHasLoaded(true);
       }
 
       if (allocRes?.success) {
@@ -162,7 +169,9 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
           }
           setCustomPercentages(pctState);
         } else {
+          setAllocMethod(allocRes.calculation?.method || 'REVENUE_WEIGHTED');
           setTargetLineId(fetchedLines[0]?.id || '');
+          setCustomPercentages({});
         }
       }
 
@@ -170,18 +179,28 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
         setAuditLogs(auditRes.events || []);
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       const msg = err?.response?.data?.error || 'Failed to load fixed overhead records';
       setLoadError(msg);
       toast.error(msg);
     } finally {
-      setLoading(false);
-      setLoadingAudit(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+        setLoadingAudit(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchOverheadAndAllocation();
   }, [accountingPeriod, statusFilter, typeFilter]);
+
+  useEffect(() => {
+    if (!isModalOpen) {
+      setFormPeriod(accountingPeriod);
+      setEffectiveDate(`${accountingPeriod}-01`);
+    }
+  }, [accountingPeriod, isModalOpen]);
 
   const availableCategories = useMemo(() => {
     const set = new Set<string>(DEFAULT_OVERHEAD_CATEGORIES as readonly string[]);
@@ -278,14 +297,21 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) return;
+    if (!name.trim()) {
+      return toast.error('Expense name is required.');
+    }
     if (!resolvedCategory) {
       return toast.error('Please select or enter an expense category.');
+    }
+    const parsedAmount = Number(amount);
+    if (amount.trim() === '' || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      return toast.error('Expense amount must be greater than NPR 0.');
     }
 
     const payload = {
       name: name.trim(),
       category: resolvedCategory,
-      amount: Number(amount),
+      amount: parsedAmount,
       frequency,
       expenseType,
       accountingPeriod: formPeriod,
@@ -373,8 +399,12 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
     });
   }, [auditLogs]);
 
+  if (loading && !hasLoaded) {
+    return <FixedOverheadSectionSkeleton isCollapsed={isCollapsed} />;
+  }
+
   return (
-    <div className="space-y-6 min-w-0">
+    <div className="space-y-6 min-w-0" aria-busy={loading}>
       {/* 1. Fixed Overhead Expenses Card */}
       <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
         <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
@@ -503,7 +533,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 type="month"
                 value={accountingPeriod}
                 onChange={(e) => e.target.value && onAccountingPeriodChange(e.target.value)}
-                className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+                className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
               />
             </div>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
@@ -546,11 +576,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
         </CardHeader>
 
         <CardContent className="p-0 min-w-0">
-          {loading ? (
-            <div className="p-4 sm:p-5">
-              <TableSkeleton rows={5} columns={6} />
-            </div>
-          ) : loadError ? (
+          {loadError && !hasLoaded ? (
             <div className="py-12 px-4 text-center space-y-2.5">
               <AlertCircle className="w-7 h-7 text-rose-500 mx-auto" />
               <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{loadError}</p>
@@ -941,58 +967,117 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
               No active Unit Economics product/service lines configured for {accountingPeriod} yet.
             </div>
           ) : (
-            <div className="mts-table-scroll min-w-0 w-full">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <th className="px-4 py-2.5">Product / Service</th>
-                    <th className="px-3 py-2.5 text-right">Share %</th>
-                    <th className="px-3 py-2.5 text-right">Allocated Overhead</th>
-                    <th className="px-3 py-2.5 text-right">Overhead / Unit</th>
-                    <th className="px-3 py-2.5 text-right">Allocated Net Profit</th>
-                    <th className="px-4 py-2.5 text-right">Net Margin</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {allocCalc.lines.map((line) => (
-                    <tr
-                      key={line.id}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="px-4 py-2.5">
-                        <div className="font-bold text-slate-900 dark:text-white">{line.name}</div>
-                        <div className="text-[10px] text-slate-500">
+            <>
+              {/* Mobile Cards (< lg) */}
+              <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4">
+                {allocCalc.lines.map((line) => (
+                  <div
+                    key={line.id}
+                    className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-2.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-extrabold text-slate-900 dark:text-white break-words">
+                          {line.name}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           {line.category} · {line.volumeClassification} ({line.monthlyVolume} units)
                         </div>
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums">
+                      </div>
+                      <Badge variant="outline" className="font-mono text-[10px] font-bold shrink-0">
                         {line.allocationPercentage.toFixed(2)}%
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums">
-                        {formatNPR(line.allocatedOverhead)}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                        {line.allocatedOverheadPerUnit !== null
-                          ? formatNPR(line.allocatedOverheadPerUnit)
-                          : 'N/A'}
-                      </td>
-                      <td
-                        className={`px-3 py-2.5 text-right font-mono font-black tabular-nums ${
-                          line.allocatedNetProfit >= 0
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
-                        }`}
-                      >
-                        {formatNPR(line.allocatedNetProfit)}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-mono font-bold tabular-nums">
-                        {formatPercent(line.netProfitMarginPct)}
-                      </td>
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 font-mono text-[11px]">
+                      <div>
+                        <span className="font-sans text-[10px] text-slate-500 block">Alloc. Overhead</span>
+                        <span className="font-bold tabular-nums">{formatNPR(line.allocatedOverhead)}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-sans text-[10px] text-slate-500 block">Overhead / Unit</span>
+                        <span className="font-bold tabular-nums">
+                          {line.allocatedOverheadPerUnit !== null
+                            ? formatNPR(line.allocatedOverheadPerUnit)
+                            : 'N/A'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="font-sans text-[10px] text-slate-500 block">Alloc. Net Profit</span>
+                        <span
+                          className={`font-black tabular-nums ${
+                            line.allocatedNetProfit >= 0
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {formatNPR(line.allocatedNetProfit)}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-sans text-[10px] text-slate-500 block">Net Margin</span>
+                        <span className="font-bold tabular-nums">
+                          {formatPercent(line.netProfitMarginPct)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table (>= lg) */}
+              <div className="hidden lg:block mts-table-scroll min-w-0 w-full">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="px-4 py-2.5">Product / Service</th>
+                      <th className="px-3 py-2.5 text-right">Share %</th>
+                      <th className="px-3 py-2.5 text-right">Allocated Overhead</th>
+                      <th className="px-3 py-2.5 text-right">Overhead / Unit</th>
+                      <th className="px-3 py-2.5 text-right">Allocated Net Profit</th>
+                      <th className="px-4 py-2.5 text-right">Net Margin</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {allocCalc.lines.map((line) => (
+                      <tr
+                        key={line.id}
+                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="px-4 py-2.5">
+                          <div className="font-bold text-slate-900 dark:text-white">{line.name}</div>
+                          <div className="text-[10px] text-slate-500">
+                            {line.category} · {line.volumeClassification} ({line.monthlyVolume} units)
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums">
+                          {line.allocationPercentage.toFixed(2)}%
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums">
+                          {formatNPR(line.allocatedOverhead)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                          {line.allocatedOverheadPerUnit !== null
+                            ? formatNPR(line.allocatedOverheadPerUnit)
+                            : 'N/A'}
+                        </td>
+                        <td
+                          className={`px-3 py-2.5 text-right font-mono font-black tabular-nums ${
+                            line.allocatedNetProfit >= 0
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {formatNPR(line.allocatedNetProfit)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono font-bold tabular-nums">
+                          {formatPercent(line.netProfitMarginPct)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -1032,7 +1117,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono shrink-0">
-                    {ev.actorName || 'Staff'} · {String(ev.createdAt || '').slice(0, 16).replace('T', ' ')}
+                    {ev.actorName || 'Staff'} · {formatNepalDateTime(ev.createdAt)}
                   </div>
                 </div>
               ))}
@@ -1043,7 +1128,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
 
       {/* Add / Edit Overhead Modal */}
       <Dialog open={isModalOpen} onOpenChange={(open) => !open && setIsModalOpen(false)}>
-        <DialogContent className="mts-modal-surface sm:max-w-[540px] rounded-2xl p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <DialogContent className="mts-modal-surface sm:max-w-[540px] max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
               <Building2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
@@ -1158,7 +1243,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                   required
                   value={formPeriod}
                   onChange={(e) => setFormPeriod(e.target.value)}
-                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
                 />
               </div>
 
@@ -1169,7 +1254,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                   required
                   value={effectiveDate}
                   onChange={(e) => setEffectiveDate(e.target.value)}
-                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                  className="h-10 text-xs rounded-xl border-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
                 />
               </div>
             </div>

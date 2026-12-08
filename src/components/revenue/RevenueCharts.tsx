@@ -181,7 +181,10 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
                       <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} />
                       <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(val) => `${val < 0 ? '-' : ''}NPR ${Math.abs(val) >= 1000 ? `${(Math.abs(val) / 1000).toFixed(0)}k` : Math.abs(val)}`} />
                       <Tooltip content={<CustomTooltip />} />
-                      <Legend wrapperStyle={{ fontSize: 12, paddingTop: 10 }} />
+                      <Legend
+                        wrapperStyle={{ fontSize: 12, paddingTop: 10 }}
+                        formatter={(value) => <span className="text-slate-700 dark:text-slate-200 font-semibold">{value}</span>}
+                      />
                       <Area type="monotone" dataKey="revenue" name="Gross Revenue" stroke={grossRevColor} strokeWidth={2.5} fill="url(#gradRev)" />
                       <Area type="monotone" dataKey="profit" name="Net Profit" stroke="#10b981" strokeWidth={2.5} fill="url(#gradProf)" />
                       <Area type="monotone" dataKey="partsCost" name="Parts Cost" stroke="#f59e0b" strokeWidth={2} fill="url(#gradCost)" strokeDasharray="4 4" />
@@ -192,7 +195,10 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
                       <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} />
                       <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(val) => `${val < 0 ? '-' : ''}NPR ${Math.abs(val) >= 1000 ? `${(Math.abs(val) / 1000).toFixed(0)}k` : Math.abs(val)}`} />
                       <Tooltip content={<CustomTooltip />} />
-                      <Legend wrapperStyle={{ fontSize: 12, paddingTop: 10 }} />
+                      <Legend
+                        wrapperStyle={{ fontSize: 12, paddingTop: 10 }}
+                        formatter={(value) => <span className="text-slate-700 dark:text-slate-200 font-semibold">{value}</span>}
+                      />
                       <Bar dataKey="revenue" name="Gross Revenue" fill={grossRevColor} radius={[6, 6, 0, 0]} maxBarSize={30} />
                       <Bar dataKey="profit" name="Net Profit" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={30} />
                       <Bar dataKey="partsCost" name="Parts Cost" fill="#f59e0b" radius={[6, 6, 0, 0]} maxBarSize={30} />
@@ -320,7 +326,50 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0 flex-1 flex flex-col justify-between min-w-0">
-            <div className="mts-table-scroll">
+            {/* Mobile Stacked Cards (< md / 768px) */}
+            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+              {paginatedTechnicians.data.length > 0 ? (
+                paginatedTechnicians.data.map((tech, idx) => (
+                  <div key={tech.id || idx} className="p-4 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-slate-950 dark:bg-slate-800 text-white font-black text-[10px] flex items-center justify-center shrink-0 border border-slate-800 dark:border-slate-700">
+                          {tech.name ? tech.name.charAt(0).toUpperCase() : 'T'}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-extrabold text-slate-900 dark:text-white truncate">{tech.name}</p>
+                          <p className="text-[10px] text-slate-400 uppercase font-semibold truncate">{tech.role?.replace(/_/g, ' ')}</p>
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-black border-slate-200 dark:border-slate-700 text-[10px] shrink-0">
+                        {tech.completedCount} finished
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                      <div>
+                        <span className="text-[10px] text-slate-400 uppercase font-bold block">Revenue</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">{formatNPR(tech.revenue)}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 uppercase font-bold block">Parts</span>
+                        <span className="font-mono text-slate-600 dark:text-slate-300 tabular-nums">{formatNPR(tech.cost)}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] text-slate-400 uppercase font-bold block">Net</span>
+                        <span className="font-mono font-black text-emerald-700 dark:text-emerald-400 tabular-nums">{formatNPR(tech.profit)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="py-10 text-center text-slate-400 text-xs">
+                  No technician contributions in this period.
+                </div>
+              )}
+            </div>
+
+            {/* Tablet & Desktop Table (>= md) */}
+            <div className="hidden md:block mts-table-scroll">
               <table className="w-full min-w-[520px] lg:min-w-0 text-left border-collapse">
                 <thead>
                   <tr className="mts-table-header-row border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-400">

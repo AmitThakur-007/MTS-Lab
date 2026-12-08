@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Calendar as CalendarIcon,
   Download,
@@ -14,7 +14,8 @@ import {
   Scale,
   Target,
   FileBarChart2,
-  TrendingUp
+  TrendingUp,
+  RefreshCw
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -100,11 +101,27 @@ export default function Revenue() {
   // Overview Data - prehydrated from cache if present
   const [overviewData, setOverviewData] = useState<any>(() => hasCachedRevenue ? cachedRevenue.summary : null);
   const [loading, setLoading] = useState<boolean>(!hasCachedRevenue);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const fetchSeqRef = useRef(0);
+
+  const currentNepalYear = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kathmandu',
+    year: 'numeric',
+  }).format(new Date());
+
+  // Enforce RBAC tab safety if user role cannot access financial foundation
+  useEffect(() => {
+    if (!canManageFinancialFoundation && !['repairs', 'journal', 'intelligence'].includes(activeTab)) {
+      setActiveTab('repairs');
+    }
+  }, [canManageFinancialFoundation, activeTab]);
 
   // Fetch Authoritative Financial Overview
   const fetchOverview = async () => {
+    const seq = ++fetchSeqRef.current;
     try {
-      if (!overviewData) setLoading(true);
+      setLoading(true);
+      setLoadError(null);
       const params: any = {
         timeframe,
         technicianId: technicianFilter,
@@ -118,17 +135,25 @@ export default function Revenue() {
       }
 
       const res: any = await api.get('/revenue/overview', { params });
+      if (seq !== fetchSeqRef.current) return;
       if (res?.success) {
         setOverviewData(res);
         if (timeframe === 'THIS_MONTH' && technicianFilter === 'ALL' && brandFilter === 'ALL') {
           useDashboardCache.getState().setRevenue({ summary: res }, user?.id);
         }
+      } else {
+        throw new Error(res?.error || 'Failed to load financial overview');
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       console.error('[FETCH REVENUE OVERVIEW ERROR]', err);
-      toast.error('Failed to load financial overview');
+      const msg = err?.response?.data?.error || err?.message || 'Failed to load financial overview';
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -149,7 +174,7 @@ export default function Revenue() {
       case 'THIS_MONTH': return 'This Month';
       case 'LAST_MONTH': return 'Previous Month';
       case 'SELECTED_MONTH': return `Month: ${reportingMonth}`;
-      case 'THIS_YEAR': return 'This Year (2026)';
+      case 'THIS_YEAR': return `This Year (${currentNepalYear})`;
       case 'CUSTOM': return `${customStartDate || 'Start'} to ${customEndDate || 'End'}`;
       case 'ALL': return 'All Time';
       default: return 'This Month';
@@ -264,7 +289,7 @@ export default function Revenue() {
               <SelectItem value="THIS_MONTH" className="text-xs font-bold">This Month</SelectItem>
               <SelectItem value="LAST_MONTH" className="text-xs font-bold">Previous Month</SelectItem>
               <SelectItem value="SELECTED_MONTH" className="text-xs font-bold">Selected Accounting Month</SelectItem>
-              <SelectItem value="THIS_YEAR" className="text-xs font-bold">This Year (2026)</SelectItem>
+              <SelectItem value="THIS_YEAR" className="text-xs font-bold">This Year ({currentNepalYear})</SelectItem>
               <SelectItem value="CUSTOM" className="text-xs font-bold">Custom Date Range</SelectItem>
               <SelectItem value="ALL" className="text-xs font-bold">All Time</SelectItem>
             </SelectContent>
@@ -276,7 +301,7 @@ export default function Revenue() {
               aria-label="Selected Accounting Month"
               value={reportingMonth}
               onChange={(e) => e.target.value && setReportingMonth(e.target.value)}
-              className="mts-input-surface h-10 w-full min-[420px]:w-40 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+              className="mts-input-surface h-10 w-full min-[420px]:w-40 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 dark:[color-scheme:dark]"
             />
           )}
 
@@ -325,7 +350,7 @@ export default function Revenue() {
                 type="date"
                 value={customStartDate}
                 onChange={(e) => setCustomStartDate(e.target.value)}
-                className="mts-input-surface h-9 w-40 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100"
+                className="mts-input-surface h-9 w-40 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100 dark:[color-scheme:dark]"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -334,7 +359,7 @@ export default function Revenue() {
                 type="date"
                 value={customEndDate}
                 onChange={(e) => setCustomEndDate(e.target.value)}
-                className="mts-input-surface h-9 w-40 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100"
+                className="mts-input-surface h-9 w-40 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100 dark:[color-scheme:dark]"
               />
             </div>
             <Button
@@ -351,8 +376,43 @@ export default function Revenue() {
       {/* 1 & 2. Authoritative Summary KPI Cards & Visual Charts */}
       {loading && !overviewData ? (
         <RevenueOverviewSkeleton />
+      ) : loadError && !overviewData ? (
+        <Card className="mts-surface-card p-6 rounded-2xl border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="text-sm font-extrabold text-rose-900 dark:text-rose-200">
+                Unable to load Revenue Overview
+              </p>
+              <p className="text-xs text-rose-700 dark:text-rose-300">{loadError}</p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={fetchOverview}
+            className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold h-9 px-4 gap-1.5 cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry
+          </Button>
+        </Card>
       ) : (
-        <>
+        <div aria-busy={loading} className="space-y-6 sm:space-y-8 min-w-0">
+          {loadError && (
+            <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200">
+              <span>Background refresh failed: {loadError}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={fetchOverview}
+                className="h-7 rounded-lg text-xs font-bold px-2.5 border-amber-300 dark:border-amber-700 cursor-pointer"
+              >
+                Retry
+              </Button>
+            </div>
+          )}
           <RevenueSummaryCards
             summary={summary}
             comparison={overviewData?.comparison}
@@ -366,7 +426,7 @@ export default function Revenue() {
             technicianPerformance={overviewData?.technicianPerformance || []}
             grossRevenue={summary.grossRevenue}
           />
-        </>
+        </div>
       )}
 
       {/* 3. Operational Navigation Tabs (Repairs Ledger / Transactions Journal / Intelligence Insights) */}
@@ -589,10 +649,7 @@ export default function Revenue() {
             accountingPeriod={reportingMonth}
             onAccountingPeriodChange={setReportingMonth}
             canEdit={canManageFinancialFoundation}
-            onDataChanged={() => {
-              setFoundationRefreshSignal((s) => s + 1);
-              fetchOverview();
-            }}
+            onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
           />
         )}
 

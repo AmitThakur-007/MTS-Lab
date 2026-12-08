@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Scale,
   Save,
@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select';
 import { api } from '@/services/api';
 import { formatNPR, formatPercent } from '@/lib/format';
+import { formatNepalDateTime } from '@/lib/nepalDate';
 import {
   AllocationMethod,
   AllocationReconciliationResult,
@@ -30,7 +31,7 @@ import {
   allocateOverheadAndCalculate,
   calculateTargetSellingPrice,
 } from '@/lib/financialEngine';
-import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { OverheadAllocationSkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { toast } from 'sonner';
 
@@ -47,6 +48,9 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
 }) => {
   const { isCollapsed } = useDashboardSidebar();
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const fetchSeqRef = useRef(0);
   const [saving, setSaving] = useState(false);
   const [snapshotting, setSnapshotting] = useState(false);
 
@@ -68,8 +72,10 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
   const [snapshotLabel, setSnapshotLabel] = useState<string>('');
 
   const fetchWorkspace = async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
+      setLoadError(null);
       const [allocRes, snapRes]: any[] = await Promise.all([
         api.get('/revenue/allocation', {
           params: {
@@ -82,6 +88,8 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
           params: { reportingMonth },
         }),
       ]);
+
+      if (seq !== fetchSeqRef.current) return;
 
       if (allocRes?.success) {
         const fetchedLines = allocRes.unitEconomicsLines || [];
@@ -97,16 +105,24 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
           }
           setCustomPercentages(pctState);
         } else {
+          setMethod(allocRes.calculation?.method || 'REVENUE_WEIGHTED');
           setTargetLineId(fetchedLines[0]?.id ?? '');
+          setCustomPercentages({});
         }
+        setHasLoaded(true);
       }
       if (snapRes?.success) {
         setSnapshots(snapRes.snapshots || []);
       }
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Failed to load overhead allocation workspace');
+      if (seq !== fetchSeqRef.current) return;
+      const msg = err?.response?.data?.error || 'Failed to load overhead allocation workspace';
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -190,8 +206,26 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
 
   const calc = liveCalculation.result;
 
+  if (loading && !hasLoaded) {
+    return <OverheadAllocationSkeleton isCollapsed={isCollapsed} />;
+  }
+
+  if (loadError && !hasLoaded) {
+    return (
+      <Card className="min-w-0 w-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <CardContent className="py-12 px-4 text-center space-y-2.5">
+          <AlertCircle className="w-7 h-7 text-rose-500 mx-auto" />
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{loadError}</p>
+          <Button type="button" size="sm" variant="outline" onClick={fetchWorkspace} className="rounded-xl text-xs font-bold cursor-pointer">
+            Retry Loading
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
-    <div className="space-y-6 min-w-0">
+    <div className="space-y-6 min-w-0" aria-busy={loading}>
       {/* Control & Reconciliation Card */}
       <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
         <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
@@ -237,7 +271,7 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
                 type="month"
                 value={reportingMonth}
                 onChange={(e) => e.target.value && onReportingMonthChange(e.target.value)}
-                className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60"
+                className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:[color-scheme:dark]"
               />
             </div>
 
@@ -379,11 +413,7 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
         </CardHeader>
 
         <CardContent className="p-0 min-w-0">
-          {loading ? (
-            <div className="p-4 sm:p-5">
-              <TableSkeleton rows={5} columns={7} />
-            </div>
-          ) : !calc || calc.lines.length === 0 ? (
+          {!calc || calc.lines.length === 0 ? (
             <div className="py-12 px-4 text-center text-xs text-slate-400 dark:text-slate-500">
               Add active Unit Economics lines for {reportingMonth} to compute allocated overhead, all-in cost, break-even volume, and target pricing.
             </div>
@@ -553,12 +583,12 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
                 Preserve point-in-time allocation assumptions and P&amp;L results without altering source transactions.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 placeholder="Snapshot label (optional)"
                 value={snapshotLabel}
                 onChange={(e) => setSnapshotLabel(e.target.value)}
-                className="h-9 w-48 text-xs rounded-xl border-slate-200 dark:border-slate-700"
+                className="h-9 w-full sm:w-48 text-xs rounded-xl border-slate-200 dark:border-slate-700"
               />
               <Button
                 type="button"
@@ -587,7 +617,7 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
                   <div>
                     <div className="font-extrabold text-slate-900 dark:text-white">{snap.label}</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Method: {String(snap.allocationMethod).replace(/_/g, ' ')} · Captured {String(snap.createdAt).slice(0, 10)}
+                      Method: {String(snap.allocationMethod).replace(/_/g, ' ')} · Captured {formatNepalDateTime(snap.createdAt)}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] tabular-nums">

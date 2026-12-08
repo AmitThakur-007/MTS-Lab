@@ -149,6 +149,36 @@ export function getCurrentNepalMonth(): string {
   return `${y}-${m}`;
 }
 
+function isSupabaseMissingSchemaError(error: any): boolean {
+  const msg = String(error?.message || '').toLowerCase();
+  const code = String(error?.code || '').toUpperCase();
+  return (
+    msg.includes('does not exist') ||
+    msg.includes('schema cache') ||
+    code.includes('PGRST') ||
+    code === '42P01'
+  );
+}
+
+function requireNumericField(val: unknown, fieldName: string, defaultZeroIfUndefined = false): number {
+  if (val === undefined) {
+    if (defaultZeroIfUndefined) return 0;
+    throw new Error(`${fieldName} is required.`);
+  }
+  if (val === null || val === '' || typeof val === 'boolean') {
+    throw new Error(`${fieldName} must be a valid finite number.`);
+  }
+  return assertFiniteNonNegative(val, fieldName);
+}
+
+const VALID_SOURCE_TYPES = new Set(['REPAIR_SERVICE', 'PRODUCT', 'INVENTORY_ITEM', 'CUSTOM']);
+const VALID_VOLUME_CLASSIFICATIONS = new Set(['ACTUAL', 'PROJECTED']);
+const VALID_DIRECT_COST_MODES = new Set(['CONSOLIDATED', 'ITEMIZED']);
+const VALID_EXPENSE_FREQUENCIES = new Set(['MONTHLY', 'ANNUAL']);
+const VALID_EXPENSE_TYPES = new Set(['ACTUAL', 'BUDGETED']);
+const VALID_OVERHEAD_STATUSES = new Set(['ACTIVE', 'INACTIVE', 'ARCHIVED']);
+const VALID_ALLOCATION_METHODS = new Set(['SINGLE_PRODUCT', 'CUSTOM_PERCENTAGE', 'REVENUE_WEIGHTED', 'VOLUME_WEIGHTED']);
+
 export function getCurrentNepalDate(): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kathmandu',
@@ -434,38 +464,60 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
       throw new Error('Reporting month must use YYYY-MM format (e.g. 2026-12).');
     }
 
-    const volumeClassification: VolumeClassification =
-      input.volumeClassification === 'PROJECTED' ? 'PROJECTED' : 'ACTUAL';
+    const rawSourceType = input.sourceType === undefined ? 'CUSTOM' : String(input.sourceType).trim().toUpperCase();
+    if (!VALID_SOURCE_TYPES.has(rawSourceType)) {
+      throw new Error('Invalid sourceType.');
+    }
 
-    const directCostMode: DirectCostMode = input.directCostMode === 'ITEMIZED' ? 'ITEMIZED' : 'CONSOLIDATED';
+    const rawVolumeClass =
+      input.volumeClassification === undefined ? 'ACTUAL' : String(input.volumeClassification).trim().toUpperCase();
+    if (!VALID_VOLUME_CLASSIFICATIONS.has(rawVolumeClass)) {
+      throw new Error('Volume classification must be ACTUAL or PROJECTED.');
+    }
+    const volumeClassification = rawVolumeClass as VolumeClassification;
 
-    const sparePartCost = roundFinancial(assertFiniteNonNegative(input.sparePartCost ?? 0, 'Spare part cost'), 2);
+    const rawCostMode =
+      input.directCostMode === undefined ? 'CONSOLIDATED' : String(input.directCostMode).trim().toUpperCase();
+    if (!VALID_DIRECT_COST_MODES.has(rawCostMode)) {
+      throw new Error('Direct cost mode must be CONSOLIDATED or ITEMIZED.');
+    }
+    const directCostMode = rawCostMode as DirectCostMode;
+
+    const sparePartCost = roundFinancial(requireNumericField(input.sparePartCost, 'Spare part cost', true), 2);
     const inboundTransportCost = roundFinancial(
-      assertFiniteNonNegative(input.inboundTransportCost ?? 0, 'Inbound transport cost'),
+      requireNumericField(input.inboundTransportCost, 'Inbound transport cost', true),
       2
     );
     const customsImportCost = roundFinancial(
-      assertFiniteNonNegative(input.customsImportCost ?? 0, 'Customs/import cost'),
+      requireNumericField(input.customsImportCost, 'Customs/import cost', true),
       2
     );
-    const packagingCost = roundFinancial(assertFiniteNonNegative(input.packagingCost ?? 0, 'Packaging cost'), 2);
-    const adhesiveOcaCost = roundFinancial(assertFiniteNonNegative(input.adhesiveOcaCost ?? 0, 'Adhesive & OCA cost'), 2);
-    const consumablesCost = roundFinancial(assertFiniteNonNegative(input.consumablesCost ?? 0, 'Consumables cost'), 2);
-    const otherDirectCost = roundFinancial(assertFiniteNonNegative(input.otherDirectCost ?? 0, 'Other direct cost'), 2);
+    const packagingCost = roundFinancial(requireNumericField(input.packagingCost, 'Packaging cost', true), 2);
+    const adhesiveOcaCost = roundFinancial(requireNumericField(input.adhesiveOcaCost, 'Adhesive & OCA cost', true), 2);
+    const consumablesCost = roundFinancial(requireNumericField(input.consumablesCost, 'Consumables cost', true), 2);
+    const otherDirectCost = roundFinancial(requireNumericField(input.otherDirectCost, 'Other direct cost', true), 2);
 
     const extraCostComponents: ExtraDirectCostItem[] = Array.isArray(input.extraCostComponents)
       ? input.extraCostComponents
           .filter((item) => item && String(item.label || '').trim())
           .map((item) => ({
             label: String(item.label).trim(),
-            amount: roundFinancial(assertFiniteNonNegative(item.amount ?? 0, `Extra cost "${item.label}"`), 2),
+            amount: roundFinancial(
+              requireNumericField(item.amount, `Extra cost "${String(item.label).trim()}"`, false),
+              2
+            ),
           }))
       : [];
+
+    const consolidatedDirectInput =
+      directCostMode === 'CONSOLIDATED'
+        ? requireNumericField(input.directCostPerUnit, 'Direct cost per unit', true)
+        : 0;
 
     const directCostPerUnit = roundFinancial(
       calculateDirectCostPerUnit({
         directCostMode,
-        directCostPerUnit: input.directCostPerUnit ?? 0,
+        directCostPerUnit: consolidatedDirectInput,
         sparePartCost,
         inboundTransportCost,
         customsImportCost,
@@ -479,16 +531,17 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
     );
 
     const sellingPricePerUnit = roundFinancial(
-      assertFiniteNonNegative(input.sellingPricePerUnit ?? 0, 'Selling price per unit'),
+      requireNumericField(input.sellingPricePerUnit, 'Selling price per unit', false),
       2
     );
-    const monthlyVolume = assertFiniteNonNegativeInt(input.monthlyVolume ?? 0, 'Monthly sales volume');
+    const monthlyVolumeVal = requireNumericField(input.monthlyVolume, 'Monthly sales volume', false);
+    const monthlyVolume = assertFiniteNonNegativeInt(monthlyVolumeVal, 'Monthly sales volume');
 
     return {
       name,
       sku: input.sku ? String(input.sku).trim() : null,
       category,
-      sourceType: input.sourceType || 'CUSTOM',
+      sourceType: rawSourceType as StoredUnitEconomicsRecord['sourceType'],
       sourceId: input.sourceId ? String(input.sourceId).trim() : null,
       directCostMode,
       sparePartCost,
@@ -528,8 +581,8 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
 
     if (!disableSupabase) {
       const { error } = await supabaseAdmin.from('UnitEconomicsRecord').insert([record]);
-      if (error && !String(error.message || '').includes('does not exist') && !String(error.code || '').includes('PGRST')) {
-        console.warn('[SUPABASE UNIT ECONOMICS INSERT WARN]', error.message);
+      if (error && !isSupabaseMissingSchemaError(error)) {
+        throw new Error(`Failed to persist unit economics record: ${error.message}`);
       }
     }
 
@@ -555,9 +608,31 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
     actor?: FinancialActor
   ): Promise<StoredUnitEconomicsRecord> {
     await init();
+    if (!id || !String(id).trim()) {
+      throw new Error('Unit economics record ID is required.');
+    }
     const idx = store.unitEconomics.findIndex((item) => item.id === id);
     if (idx === -1) {
       throw new Error('Unit economics record not found.');
+    }
+
+    // Explicitly validate numeric fields passed in updates so null/empty strings are rejected cleanly
+    const numericUpdateKeys: Array<[keyof StoredUnitEconomicsRecord, string]> = [
+      ['sellingPricePerUnit', 'Selling price per unit'],
+      ['monthlyVolume', 'Monthly sales volume'],
+      ['directCostPerUnit', 'Direct cost per unit'],
+      ['sparePartCost', 'Spare part cost'],
+      ['inboundTransportCost', 'Inbound transport cost'],
+      ['customsImportCost', 'Customs/import cost'],
+      ['packagingCost', 'Packaging cost'],
+      ['adhesiveOcaCost', 'Adhesive & OCA cost'],
+      ['consumablesCost', 'Consumables cost'],
+      ['otherDirectCost', 'Other direct cost'],
+    ];
+    for (const [key, label] of numericUpdateKeys) {
+      if (Object.prototype.hasOwnProperty.call(updates, key)) {
+        requireNumericField((updates as any)[key], label, false);
+      }
     }
 
     const existing = store.unitEconomics[idx];
@@ -577,8 +652,8 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
 
     if (!disableSupabase) {
       const { error } = await supabaseAdmin.from('UnitEconomicsRecord').update(updated).eq('id', id);
-      if (error && !String(error.message || '').includes('does not exist') && !String(error.code || '').includes('PGRST')) {
-        console.warn('[SUPABASE UNIT ECONOMICS UPDATE WARN]', error.message);
+      if (error && !isSupabaseMissingSchemaError(error)) {
+        throw new Error(`Failed to update unit economics record: ${error.message}`);
       }
     }
 
@@ -600,6 +675,7 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
   }
 
   async function archiveUnitEconomics(id: string, actor?: FinancialActor): Promise<StoredUnitEconomicsRecord> {
+    await init();
     const existing = store.unitEconomics.find((item) => item.id === id);
     if (!existing) throw new Error('Unit economics record not found.');
     return updateUnitEconomics(id, { isActive: false }, actor);
@@ -648,14 +724,23 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
     const category = String(input.category || '').trim();
     if (!category) throw new Error('Expense category is required.');
 
-    const amount = roundFinancial(assertFiniteNonNegative(input.amount ?? 0, 'Overhead amount'), 2);
+    const amount = roundFinancial(requireNumericField(input.amount, 'Overhead amount', false), 2);
     if (amount <= 0) {
       throw new Error('Overhead amount must be greater than 0.');
     }
 
-    const frequency: ExpenseFrequency = input.frequency === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY';
+    const rawFrequency = input.frequency === undefined ? 'MONTHLY' : String(input.frequency).trim().toUpperCase();
+    if (!VALID_EXPENSE_FREQUENCIES.has(rawFrequency)) {
+      throw new Error('Frequency must be MONTHLY or ANNUAL.');
+    }
+    const frequency = rawFrequency as ExpenseFrequency;
     const monthlyEquivalent = roundFinancial(convertToMonthlyOverhead(amount, frequency), 2);
-    const expenseType: ExpenseType = input.expenseType === 'BUDGETED' ? 'BUDGETED' : 'ACTUAL';
+
+    const rawExpenseType = input.expenseType === undefined ? 'ACTUAL' : String(input.expenseType).trim().toUpperCase();
+    if (!VALID_EXPENSE_TYPES.has(rawExpenseType)) {
+      throw new Error('Expense type must be ACTUAL or BUDGETED.');
+    }
+    const expenseType = rawExpenseType as ExpenseType;
 
     const accountingPeriod = String(input.accountingPeriod || getCurrentNepalMonth()).trim();
     if (!isValidReportingMonth(accountingPeriod)) {
@@ -667,9 +752,11 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
       throw new Error('Effective date must use YYYY-MM-DD format.');
     }
 
-    const status: OverheadStatus = (['ACTIVE', 'INACTIVE', 'ARCHIVED'].includes(String(input.status || 'ACTIVE'))
-      ? String(input.status || 'ACTIVE')
-      : 'ACTIVE') as OverheadStatus;
+    const rawStatus = input.status === undefined ? 'ACTIVE' : String(input.status).trim().toUpperCase();
+    if (!VALID_OVERHEAD_STATUSES.has(rawStatus)) {
+      throw new Error('Invalid overhead status. Expected ACTIVE, INACTIVE, or ARCHIVED.');
+    }
+    const status = rawStatus as OverheadStatus;
 
     return {
       name,
@@ -726,8 +813,8 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
 
     if (!disableSupabase) {
       const { error } = await supabaseAdmin.from('FixedOverheadExpense').insert([record]);
-      if (error && !String(error.message || '').includes('does not exist') && !String(error.code || '').includes('PGRST')) {
-        console.warn('[SUPABASE OVERHEAD INSERT WARN]', error.message);
+      if (error && !isSupabaseMissingSchemaError(error)) {
+        throw new Error(`Failed to persist fixed overhead expense: ${error.message}`);
       }
     }
 
@@ -753,9 +840,15 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
     actor?: FinancialActor
   ): Promise<StoredFixedOverheadExpense> {
     await init();
+    if (!id || !String(id).trim()) {
+      throw new Error('Fixed overhead expense ID is required.');
+    }
     const idx = store.overheadExpenses.findIndex((item) => item.id === id);
     if (idx === -1) {
       throw new Error('Fixed overhead expense record not found.');
+    }
+    if (Object.prototype.hasOwnProperty.call(updates, 'amount')) {
+      requireNumericField(updates.amount, 'Overhead amount', false);
     }
 
     const existing = store.overheadExpenses[idx];
@@ -771,8 +864,8 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
 
     if (!disableSupabase) {
       const { error } = await supabaseAdmin.from('FixedOverheadExpense').update(updated).eq('id', id);
-      if (error && !String(error.message || '').includes('does not exist') && !String(error.code || '').includes('PGRST')) {
-        console.warn('[SUPABASE OVERHEAD UPDATE WARN]', error.message);
+      if (error && !isSupabaseMissingSchemaError(error)) {
+        throw new Error(`Failed to update fixed overhead expense: ${error.message}`);
       }
     }
 
@@ -903,9 +996,27 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
     if (!isValidReportingMonth(reportingMonth)) {
       throw new Error('Reporting month must use YYYY-MM format.');
     }
+    if (!VALID_ALLOCATION_METHODS.has(String(input.method || ''))) {
+      throw new Error('Invalid overhead allocation method.');
+    }
 
     const expenseTypeScope: 'ALL' | ExpenseType = input.expenseTypeScope || 'ALL';
+    if (!['ALL', 'ACTUAL', 'BUDGETED'].includes(expenseTypeScope)) {
+      throw new Error('Invalid expenseTypeScope.');
+    }
     const volumeScope: 'ALL' | VolumeClassification = input.volumeScope || 'ALL';
+    if (!['ALL', 'ACTUAL', 'PROJECTED'].includes(volumeScope)) {
+      throw new Error('Invalid volumeScope.');
+    }
+
+    if (input.customPercentages && typeof input.customPercentages === 'object') {
+      for (const [k, rawPct] of Object.entries(input.customPercentages)) {
+        const pct = requireNumericField(rawPct, `Allocation percentage for ${k}`, false);
+        if (pct > 100) {
+          throw new Error(`Allocation percentage for ${k} cannot exceed 100%.`);
+        }
+      }
+    }
 
     const { summary: overheadSummary } = await listFixedOverhead({
       accountingPeriod: reportingMonth,
@@ -1081,8 +1192,8 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
 
     if (!disableSupabase) {
       const { error } = await supabaseAdmin.from('FinancialPeriodSnapshot').insert([snapshot]);
-      if (error && !String(error.message || '').includes('does not exist') && !String(error.code || '').includes('PGRST')) {
-        console.warn('[SUPABASE SNAPSHOT INSERT WARN]', error.message);
+      if (error && !isSupabaseMissingSchemaError(error)) {
+        throw new Error(`Failed to persist financial snapshot: ${error.message}`);
       }
     }
 
@@ -1120,6 +1231,41 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
     return store.auditEvents.slice(0, Math.min(300, Math.max(1, limit)));
   }
 
+  async function recordPaymentAudit(
+    params: {
+      paymentId: string;
+      repairId: string;
+      repairNumber?: string;
+      amount: number;
+      method: string;
+      previousTotalPaid: number;
+      newTotalPaid: number;
+      paymentStatus: string;
+      notes?: string | null;
+    },
+    actor?: FinancialActor
+  ): Promise<void> {
+    await init();
+    await recordFinancialAudit(
+      {
+        entityType: 'PAYMENT',
+        entityId: params.paymentId,
+        action: 'PAYMENT_RECORDED',
+        previousData: { repairId: params.repairId, repairNumber: params.repairNumber, totalPaid: params.previousTotalPaid },
+        newData: {
+          repairId: params.repairId,
+          repairNumber: params.repairNumber,
+          amount: params.amount,
+          method: params.method,
+          totalPaid: params.newTotalPaid,
+          paymentStatus: params.paymentStatus,
+        },
+        reason: params.notes || null,
+      },
+      actor
+    );
+  }
+
   return {
     init,
     listUnitEconomics,
@@ -1134,6 +1280,7 @@ export function createFinancialStorage(options: { filePath?: string; disableSupa
     createFinancialSnapshot,
     listSnapshots,
     listFinancialAuditEvents,
+    recordPaymentAudit,
   };
 }
 
