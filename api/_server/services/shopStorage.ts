@@ -772,7 +772,9 @@ export function buildShopProductSearchHaystack(p: ShopProductRecord): string {
     p.category,
     p.shortDescription,
     p.fullDescription,
+    p.description,
     p.priceLabel,
+    p.seoTitle,
     p.focusKeyword,
     p.secondaryKeywords,
     p.specifications?.deviceCompatibility,
@@ -781,20 +783,66 @@ export function buildShopProductSearchHaystack(p: ShopProductRecord): string {
     p.specifications?.condition,
     p.specifications?.packageContents,
     p.specifications?.warrantyInfo,
+    p.specifications?.notes,
     specItems,
   ]
     .filter(Boolean)
     .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
     .toLowerCase();
 }
 
 export function matchesShopProductSearch(p: ShopProductRecord, rawSearch?: string): boolean {
-  const q = String(rawSearch || '').trim().toLowerCase();
+  const q = String(rawSearch || '').replace(/\s+/g, ' ').trim().toLowerCase();
   if (!q) return true;
   const haystack = buildShopProductSearchHaystack(p);
   if (haystack.includes(q)) return true;
   const tokens = q.split(/\s+/).filter(Boolean);
   return tokens.length > 0 && tokens.every((token) => haystack.includes(token));
+}
+
+export function scoreShopProductSearchRelevance(p: ShopProductRecord, rawSearch?: string): number {
+  const q = String(rawSearch || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!q) return 0;
+
+  const sku = String(p.sku || '').trim().toLowerCase();
+  const name = String(p.name || '').trim().toLowerCase();
+  const brand = String(p.brand || '').trim().toLowerCase();
+  const model = String(p.model || '').trim().toLowerCase();
+  const category = String(p.category || '').trim().toLowerCase();
+  const compat = String(p.specifications?.deviceCompatibility || '').trim().toLowerCase();
+  const specValues = Array.isArray(p.specifications?.items)
+    ? p.specifications.items.map((i) => `${i?.name || ''} ${i?.value || ''}`).join(' ').toLowerCase()
+    : '';
+  const keywords = `${p.focusKeyword || ''} ${p.secondaryKeywords || ''}`.toLowerCase();
+
+  let score = 0;
+
+  if (sku && sku === q) score += 120;
+  else if (sku && sku.includes(q)) score += 60;
+
+  if (name === q || model === q) score += 100;
+  else if (name.startsWith(q)) score += 75;
+  else if (name.includes(q)) score += 55;
+
+  if (compat.includes(q) || model.includes(q)) score += 45;
+  if (brand.includes(q) || category.includes(q)) score += 35;
+  if (specValues.includes(q) || keywords.includes(q)) score += 30;
+
+  const tokens = q.split(/\s+/).filter(Boolean);
+  if (tokens.length > 1) {
+    const primaryText = `${name} ${brand} ${model} ${compat} ${category} ${sku}`;
+    if (tokens.every((t) => primaryText.includes(t))) {
+      score += 32;
+    }
+    const matchedPrimaryCount = tokens.filter((t) => primaryText.includes(t)).length;
+    score += matchedPrimaryCount * 6;
+  }
+
+  if (p.isFeatured) score += 4;
+  if (p.isBestSeller) score += 2;
+  return score;
 }
 
 export async function listShopCategories(options?: {
@@ -2512,8 +2560,9 @@ export async function queryPublicShopCatalog(params?: {
     });
   }
 
-  if (params?.search && params.search.trim()) {
-    filtered = filtered.filter((p) => matchesShopProductSearch(p, params.search));
+  const trimmedSearch = String(params?.search || '').trim();
+  if (trimmedSearch) {
+    filtered = filtered.filter((p) => matchesShopProductSearch(p, trimmedSearch));
   }
 
   const sortMode = String(params?.sort || 'featured').toLowerCase();
@@ -2539,6 +2588,12 @@ export async function queryPublicShopCatalog(params?: {
     });
   } else {
     filtered.sort((a, b) => {
+      if (trimmedSearch) {
+        const diff =
+          scoreShopProductSearchRelevance(b, trimmedSearch) -
+          scoreShopProductSearchRelevance(a, trimmedSearch);
+        if (diff !== 0) return diff;
+      }
       if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
       if (a.isBestSeller !== b.isBestSeller) return a.isBestSeller ? -1 : 1;
       return (

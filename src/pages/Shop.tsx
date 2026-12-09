@@ -348,11 +348,16 @@ const DEFAULT_SECTIONS: ShopHomepageSectionConfig[] = [
 export default function Shop() {
   const [searchParams, setSearchParams] = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchSectionRef = useRef<HTMLElement | null>(null);
+  const pendingFocusSearchRef = useRef(searchParams.get('focus') === 'search');
+  const highlightTimerRef = useRef<number | null>(null);
+  const focusTimerRef = useRef<number | null>(null);
   const catalogAbortRef = useRef<AbortController | null>(null);
   const catalogRequestSeqRef = useRef(0);
   const hasLoadedCatalogOnceRef = useRef(false);
   const lastRealtimeSyncAtRef = useRef(0);
   const heroTouchStartXRef = useRef<number | null>(null);
+  const [searchHighlighted, setSearchHighlighted] = useState(false);
 
   const initialQuery = searchParams.get('search') || '';
   const [catalog, setCatalog] = useState<ShopPublicCatalogResponse | null>(null);
@@ -402,13 +407,74 @@ export default function Shop() {
     return undefined;
   }, []);
 
-  useEffect(() => {
-    if (searchParams.get('focus') === 'search' && !loading) {
-      window.setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 120);
+  const activateShopSearch = useCallback(() => {
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
     }
-  }, [searchParams, loading]);
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+    }
+
+    const sectionEl = searchSectionRef.current || document.getElementById('shop-search-section');
+    if (sectionEl) {
+      const navEl = document.querySelector('nav');
+      const navHeight = navEl ? Math.ceil(navEl.getBoundingClientRect().height) : 80;
+      const rect = sectionEl.getBoundingClientRect();
+      const targetTop = Math.max(0, rect.top + window.scrollY - navHeight - 16);
+      window.scrollTo({
+        top: targetTop,
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      });
+    }
+
+    setSearchHighlighted(true);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setSearchHighlighted(false);
+      highlightTimerRef.current = null;
+    }, 2000);
+
+    const isCoarseTouch =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+    if (!isCoarseTouch) {
+      focusTimerRef.current = window.setTimeout(
+        () => {
+          searchInputRef.current?.focus({ preventScroll: true });
+          focusTimerRef.current = null;
+        },
+        prefersReducedMotion ? 30 : 340
+      );
+    }
+  }, [prefersReducedMotion]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (searchParams.get('focus') === 'search') {
+      pendingFocusSearchRef.current = true;
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!loading && catalog !== null && pendingFocusSearchRef.current) {
+      pendingFocusSearchRef.current = false;
+      const timer = window.setTimeout(() => {
+        activateShopSearch();
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [loading, catalog, activateShopSearch]);
 
   const scrollToCatalog = useCallback(() => {
     const el = document.getElementById('shop-catalog-section');
@@ -419,6 +485,19 @@ export default function Shop() {
       });
     }
   }, [prefersReducedMotion]);
+
+  // Smoothly scroll to and activate integrated Shop search when global Navbar Search icon is clicked on /shop
+  useEffect(() => {
+    const onFocusShopSearch = () => {
+      if (loading && !catalog) {
+        pendingFocusSearchRef.current = true;
+        return;
+      }
+      activateShopSearch();
+    };
+    window.addEventListener('mts-shop-focus-search', onFocusShopSearch);
+    return () => window.removeEventListener('mts-shop-focus-search', onFocusShopSearch);
+  }, [loading, catalog, activateShopSearch]);
 
   const fetchShopConfig = useCallback(async () => {
     try {
@@ -1050,9 +1129,11 @@ export default function Shop() {
 
           {/* 2. PRODUCT SEARCH SECTION — Directly below the promotional banner */}
           <section
+            id="shop-search-section"
+            ref={searchSectionRef}
             aria-label="Product Search"
             className={cn(
-              'bg-white/95 dark:bg-slate-900/80 border-y border-slate-200/80 dark:border-slate-800/80 py-4 sm:py-5',
+              'bg-white/95 dark:bg-slate-900/80 border-y border-slate-200/80 dark:border-slate-800/80 py-4 sm:py-5 scroll-mt-24 sm:scroll-mt-28',
               !sectionEnabled.hero && 'pt-[84px] sm:pt-[96px]'
             )}
           >
@@ -1061,7 +1142,12 @@ export default function Shop() {
                 onSubmit={handleSearchSubmit}
                 role="search"
                 aria-label="Search shop catalog"
-                className="flex flex-col sm:flex-row items-stretch gap-2 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 shadow-2xs"
+                className={cn(
+                  'flex flex-col sm:flex-row items-stretch gap-2 p-2 rounded-2xl border bg-slate-50 dark:bg-slate-950 shadow-2xs transition-all duration-200',
+                  searchHighlighted
+                    ? 'border-cyan-600 dark:border-[#38bdf8] ring-2 ring-cyan-600/35 dark:ring-[#38bdf8]/45 shadow-sm'
+                    : 'border-slate-200 dark:border-slate-800'
+                )}
               >
                 <div className="sm:w-44 md:w-48 shrink-0">
                   <label htmlFor="shop-top-category-select" className="sr-only">
@@ -1097,6 +1183,7 @@ export default function Shop() {
                     type="search"
                     value={searchInput}
                     onChange={(e) => {
+                      if (searchHighlighted) setSearchHighlighted(false);
                       setSearchInput(e.target.value);
                       setPage(1);
                     }}

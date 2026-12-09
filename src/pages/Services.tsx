@@ -754,9 +754,36 @@ export default function Services() {
     }
 
     if (searchParams.get('focus') === 'search') {
-      if (searchInputRef.current) {
-        searchInputRef.current.focus();
-      }
+      const timer = window.setTimeout(() => {
+        const inputEl = searchInputRef.current;
+        if (!inputEl) return;
+        const prefersReducedMotion =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const isCoarseTouch =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+        const navEl = document.querySelector('nav');
+        const navHeight = navEl ? Math.ceil(navEl.getBoundingClientRect().height) : 80;
+        const targetBox = inputEl.closest('form') || inputEl;
+        const targetTop = Math.max(
+          0,
+          targetBox.getBoundingClientRect().top + window.scrollY - navHeight - 20
+        );
+        window.scrollTo({
+          top: targetTop,
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        });
+        if (!isCoarseTouch) {
+          window.setTimeout(
+            () => {
+              inputEl.focus({ preventScroll: true });
+            },
+            prefersReducedMotion ? 20 : 260
+          );
+        }
+      }, 60);
+      return () => window.clearTimeout(timer);
     }
   }, [location.search]);
 

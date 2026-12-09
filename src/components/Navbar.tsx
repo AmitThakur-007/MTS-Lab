@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation, matchPath } from 'react-router-dom';
 import { 
   Menu, 
   X, 
@@ -27,12 +27,18 @@ export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeHeroTheme, setActiveHeroTheme] = useState<SlideTheme | null>(null);
-  const { user, token } = useAuthStore();
+  const { token } = useAuthStore();
   const { effectiveTheme } = useAppTheme();
   const isDark = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
   const isAuthenticated = !!token;
   const location = useLocation();
   const navigate = useNavigate();
+
+  const isHomeRoute = Boolean(matchPath({ path: '/', end: true }, location.pathname));
+  const isServicesIndexRoute = Boolean(matchPath({ path: '/services', end: true }, location.pathname));
+  const isShopIndexRoute = Boolean(matchPath({ path: '/shop', end: true }, location.pathname));
+  const isShopDetailRoute = Boolean(matchPath({ path: '/shop/:slug', end: true }, location.pathname));
+  const isShopContext = isShopIndexRoute || isShopDetailRoute;
 
   // Listen to dynamic hero slide changes to blend header seamlessly
   useEffect(() => {
@@ -54,10 +60,10 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Close mobile menu on route change
+  // Close mobile menu on route path change
   useEffect(() => {
     setIsMobileMenuOpen(false);
-  }, [location]);
+  }, [location.pathname]);
 
   // Lock body scroll when mobile menu is open
   useEffect(() => {
@@ -149,8 +155,68 @@ export default function Navbar() {
     },
   ];
 
-  const isHomePage = location.pathname === '/';
+  const isHomePage = isHomeRoute;
   const isHeroOverlay = isHomePage && !isScrolled;
+
+  const handleNavbarSearchClick = () => {
+    setIsMobileMenuOpen(false);
+
+    // 1. Home page -> navigate directly to existing Services page
+    if (isHomeRoute) {
+      navigate('/services?focus=search');
+      return;
+    }
+
+    // 2. Public Shop page -> scroll cleanly to integrated Shop search bar below promotional banner
+    if (isShopIndexRoute) {
+      window.dispatchEvent(new CustomEvent('mts-shop-focus-search'));
+      return;
+    }
+
+    // 3. Individual Shop product page -> return to Shop storefront search
+    if (isShopDetailRoute) {
+      navigate('/shop?focus=search');
+      return;
+    }
+
+    // 4. Services page -> smoothly scroll to & focus existing Services repair search bar
+    if (isServicesIndexRoute) {
+      const servicesSearchInput = document.querySelector<HTMLInputElement>(
+        'input[aria-label="Search repair catalog"]'
+      );
+      if (servicesSearchInput) {
+        const prefersReducedMotion =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const isCoarseTouch =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+        const navEl = document.querySelector('nav');
+        const navHeight = navEl ? Math.ceil(navEl.getBoundingClientRect().height) : 80;
+        const targetBox = servicesSearchInput.closest('form') || servicesSearchInput;
+        const targetTop = Math.max(
+          0,
+          targetBox.getBoundingClientRect().top + window.scrollY - navHeight - 20
+        );
+        window.scrollTo({
+          top: targetTop,
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        });
+        if (!isCoarseTouch) {
+          window.setTimeout(
+            () => {
+              servicesSearchInput.focus({ preventScroll: true });
+            },
+            prefersReducedMotion ? 20 : 280
+          );
+        }
+        return;
+      }
+    }
+
+    // 5. Other public pages preserve navigation to existing Services search experience
+    navigate('/services?focus=search');
+  };
 
   const glassStyle = isScrolled 
     ? "bg-white/95 dark:bg-[#0a0f1d]/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800 shadow-xs py-2.5 sm:py-3" 
@@ -244,50 +310,25 @@ export default function Navbar() {
             {/* Theme Toggle Button (Light / Dark / Auto) */}
             <ThemeToggle isHeroOverlay={isHeroOverlay} />
 
-            {/* Search Button */}
+            {/* Search Button — Context-Aware (Shop storefront search on Shop routes; Services on Home & other pages) */}
             <Tooltip
-              content={
-                location.pathname === '/shop' || location.pathname.startsWith('/shop/')
-                  ? 'Search Shop Hardware'
-                  : 'Search Repair Prices'
-              }
+              content={isShopContext ? 'Search shop products' : 'Search repair services'}
               side="bottom"
               sideOffset={8}
             >
-              <button 
+              <button
                 id="navbar-search-repair-button"
-                onClick={() => {
-                  if (location.pathname === '/shop') {
-                    const input = document.getElementById('shop-catalog-search-input') as HTMLInputElement | null;
-                    if (input) {
-                      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      input.focus();
-                      return;
-                    }
-                  }
-                  if (location.pathname.startsWith('/shop/')) {
-                    navigate('/shop?focus=search');
-                    return;
-                  }
-                  navigate('/services?focus=search');
-                }}
-                aria-label={
-                  location.pathname === '/shop' || location.pathname.startsWith('/shop/')
-                    ? 'Search Shop Hardware'
-                    : 'Search Repair Prices'
-                }
+                type="button"
+                onClick={handleNavbarSearchClick}
+                aria-label={isShopContext ? 'Search shop products' : 'Search repair services'}
                 className={cn(
-                  "w-10 h-10 rounded-full transition-all duration-300 cursor-pointer shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2",
+                  "min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] w-11 h-11 sm:w-10 sm:h-10 rounded-full transition-colors duration-200 cursor-pointer shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950",
                   isHeroOverlay
-                    ? "bg-[#0b101b]/80 hover:bg-slate-800 text-white border border-blue-500/30 backdrop-blur-xl shadow-xs"
+                    ? "bg-[#0b101b]/80 hover:bg-slate-800 text-white border border-slate-700/80 backdrop-blur-xl"
                     : "text-slate-700 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs"
                 )}
-                style={isHeroOverlay && activeHeroTheme ? {
-                  borderColor: activeHeroTheme.pillBorder,
-                  boxShadow: `0 2px 12px -2px ${activeHeroTheme.accentGlow}`
-                } : undefined}
               >
-                <Search className="h-4.5 w-4.5" />
+                <Search className="h-4.5 w-4.5" aria-hidden="true" />
               </button>
             </Tooltip>
             
