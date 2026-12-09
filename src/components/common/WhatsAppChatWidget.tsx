@@ -189,7 +189,10 @@ export function snapPositionFromPoint(
   return `${vertical}-${horizontal}` as FloatingPosition;
 }
 
-export function getTriggerAnchorStyle(position: FloatingPosition): React.CSSProperties {
+export function getTriggerAnchorStyle(
+  position: FloatingPosition,
+  options?: { extraBottomPx?: number }
+): React.CSSProperties {
   const isLeft = position.endsWith('-left');
   const horizontalStyle: React.CSSProperties = isLeft
     ? { left: 'max(14px, env(safe-area-inset-left, 14px))' }
@@ -208,15 +211,17 @@ export function getTriggerAnchorStyle(position: FloatingPosition): React.CSSProp
       transform: 'translateY(-50%)',
     };
   }
+  const baseBottom = 16 + Math.max(0, Number(options?.extraBottomPx || 0));
   return {
     ...horizontalStyle,
-    bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+    bottom: `calc(${baseBottom}px + env(safe-area-inset-bottom, 0px))`,
   };
 }
 
 export function getPanelWrapperAnchorStyle(
   position: FloatingPosition,
-  viewportState: MobileViewportState
+  viewportState: MobileViewportState,
+  options?: { extraBottomPx?: number }
 ): React.CSSProperties {
   const isLeft = position.endsWith('-left');
   const horizontalStyle: React.CSSProperties = isLeft
@@ -244,9 +249,10 @@ export function getPanelWrapperAnchorStyle(
       transform: 'translateY(-50%)',
     };
   }
+  const baseBottom = 14 + Math.max(0, Number(options?.extraBottomPx || 0));
   return {
     ...horizontalStyle,
-    bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+    bottom: `calc(${baseBottom}px + env(safe-area-inset-bottom, 0px))`,
   };
 }
 
@@ -726,8 +732,13 @@ export default function WhatsAppChatWidget() {
     }
   };
 
+  // On mobile (< 768px) inside /shop/:slug product detail pages, lift bottom-anchored widget above the sticky mobile enquiry bar
+  const isShopPdpWithStickyBar =
+    viewportState.isMobile && /^\/shop\/[^/]+$/i.test(location.pathname || '');
+  const bottomClearancePx = isShopPdpWithStickyBar ? 76 : 0;
+
   const triggerWrapperStyle: React.CSSProperties = {
-    ...getTriggerAnchorStyle(position),
+    ...getTriggerAnchorStyle(position, { extraBottomPx: bottomClearancePx }),
     ...(dragOffset
       ? {
           transform: `${
@@ -737,7 +748,9 @@ export default function WhatsAppChatWidget() {
       : {}),
   };
 
-  const panelWrapperStyle = getPanelWrapperAnchorStyle(position, viewportState);
+  const panelWrapperStyle = getPanelWrapperAnchorStyle(position, viewportState, {
+    extraBottomPx: bottomClearancePx,
+  });
 
   const panelInlineStyle: React.CSSProperties =
     viewportState.isMobile && viewportState.maxHeightPx !== null

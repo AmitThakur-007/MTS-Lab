@@ -15,6 +15,7 @@ import repairDamageRoutes from './routes/repairDamage';
 import repairPricesRoutes from './routes/repairPrices';
 import slidesRoutes from './routes/slides';
 import productsRoutes from './routes/products';
+import shopRoutes, { publicShopRouter } from './routes/shop';
 import notificationsRoutes from './routes/notifications';
 import dashboardRoutes from './routes/dashboard';
 import revenueRoutes from './routes/revenue';
@@ -94,6 +95,8 @@ export function createApp() {
   app.use('/api/admin/slides', slidesRoutes);
   app.use('/api/products', productsRoutes);
   app.use('/api/public/products', productsRoutes);
+  app.use('/api/shop', shopRoutes);
+  app.use('/api/public/shop', publicShopRouter);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/revenue', revenueRoutes);

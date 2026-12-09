@@ -117,6 +117,72 @@ export const INVENTORY_ROLES = [
   'INVENTORY_MANAGER',
 ] as const;
 
+export const SHOP_MANAGEMENT_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'RECEPTIONIST',
+] as const;
+
+export const SHOP_ADMIN_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+] as const;
+
+export type ShopSectionGroup =
+  | 'Overview'
+  | 'Storefront Management'
+  | 'Search & Discovery'
+  | 'Customer Enquiries'
+  | 'Store Configuration';
+
+export type ShopSubRouteId =
+  | 'overview'
+  | 'banners'
+  | 'homepage-sections'
+  | 'categories'
+  | 'products'
+  | 'media'
+  | 'seo'
+  | 'aeo'
+  | 'sitemap'
+  | 'redirects'
+  | 'enquiries'
+  | 'whatsapp'
+  | 'settings'
+  | 'preview';
+
+export interface ShopSubRouteItem {
+  id: ShopSubRouteId;
+  label: string;
+  group: ShopSectionGroup;
+  path: `/dashboard/shop/${ShopSubRouteId}`;
+  phase: 1 | 2 | 3;
+  isImplemented?: boolean;
+  allowedRoles: readonly string[];
+}
+
+export const SHOP_SUB_ROUTES: readonly ShopSubRouteItem[] = [
+  // Overview
+  { id: 'overview', label: 'Shop Overview', group: 'Overview', path: '/dashboard/shop/overview', phase: 1, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
+  // Storefront Management
+  { id: 'banners', label: 'Banner Management', group: 'Storefront Management', path: '/dashboard/shop/banners', phase: 2, isImplemented: true, allowedRoles: SHOP_ADMIN_ROLES },
+  { id: 'homepage-sections', label: 'Homepage Sections', group: 'Storefront Management', path: '/dashboard/shop/homepage-sections', phase: 2, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
+  { id: 'categories', label: 'Product Categories', group: 'Storefront Management', path: '/dashboard/shop/categories', phase: 1, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
+  { id: 'products', label: 'Product Management', group: 'Storefront Management', path: '/dashboard/shop/products', phase: 1, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
+  { id: 'media', label: 'Product Images / Media Library', group: 'Storefront Management', path: '/dashboard/shop/media', phase: 1, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
+  // Search & Discovery
+  { id: 'seo', label: 'SEO Management', group: 'Search & Discovery', path: '/dashboard/shop/seo', phase: 2, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
+  { id: 'aeo', label: 'AEO & Structured Data', group: 'Search & Discovery', path: '/dashboard/shop/aeo', phase: 2, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
+  { id: 'sitemap', label: 'Sitemap & Robots.txt', group: 'Search & Discovery', path: '/dashboard/shop/sitemap', phase: 2, isImplemented: true, allowedRoles: SHOP_ADMIN_ROLES },
+  { id: 'redirects', label: 'URL & Redirect Management', group: 'Search & Discovery', path: '/dashboard/shop/redirects', phase: 2, isImplemented: true, allowedRoles: SHOP_ADMIN_ROLES },
+  // Customer Enquiries
+  { id: 'enquiries', label: 'Product Enquiries', group: 'Customer Enquiries', path: '/dashboard/shop/enquiries', phase: 3, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
+  { id: 'whatsapp', label: 'WhatsApp Enquiry Settings', group: 'Customer Enquiries', path: '/dashboard/shop/whatsapp', phase: 3, isImplemented: true, allowedRoles: SHOP_ADMIN_ROLES },
+  // Store Configuration
+  { id: 'settings', label: 'Shop Settings', group: 'Store Configuration', path: '/dashboard/shop/settings', phase: 3, isImplemented: true, allowedRoles: SHOP_ADMIN_ROLES },
+  { id: 'preview', label: 'Storefront Preview', group: 'Store Configuration', path: '/dashboard/shop/preview', phase: 3, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
+] as const;
+
 export const TECHNICIAN_WORKSPACE_ROLES = [
   'SUPER_ADMIN',
   'ADMIN',
@@ -314,6 +380,28 @@ export const DASHBOARD_ROUTE_TABLE: readonly DashboardRouteMeta[] = [
     exactPaths: ['/dashboard/revenue'],
     isKnownRoute: true,
   },
+  ...SHOP_SUB_ROUTES.map(
+    (sub): DashboardRouteMeta => ({
+      id: `shop-${sub.id}`,
+      title: sub.label,
+      parentTitle: 'Shop Management',
+      parentPath: '/dashboard/shop/overview',
+      navPath: sub.path,
+      allowedRoles: sub.allowedRoles,
+      exactPaths: [sub.path],
+      isKnownRoute: true,
+    })
+  ),
+  {
+    id: 'shop',
+    title: 'Shop Overview',
+    parentTitle: 'Shop Management',
+    parentPath: '/dashboard/shop/overview',
+    navPath: '/dashboard/shop/overview',
+    allowedRoles: SHOP_MANAGEMENT_ROLES,
+    exactPaths: ['/dashboard/shop'],
+    isKnownRoute: true,
+  },
   {
     id: 'super-admin',
     title: 'Super Admin',
@@ -431,6 +519,9 @@ export function isDashboardNavItemActive(itemPath: string, pathname: string, use
   }
   if (cleanItem === '/dashboard/revenue') {
     return resolved.id === 'revenue' || resolved.id.startsWith('revenue-');
+  }
+  if (cleanItem === '/dashboard/shop') {
+    return resolved.id === 'shop' || resolved.id.startsWith('shop-');
   }
 
   // Strictly match the resolved semantic navPath so sibling/child routes like /dashboard/repairs/new

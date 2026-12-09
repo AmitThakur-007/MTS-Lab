@@ -1,0 +1,3741 @@
+import fs from 'fs';
+import path from 'path';
+import { v4 as uuidv4 } from 'uuid';
+import { supabaseAdmin } from '../config/supabase';
+import { broadcastServerChange } from './realtimeSync';
+import { deleteFromCloudinary, isCloudinaryConfigured } from './cloudinaryService';
+import {
+  DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE,
+  isShopBannerCurrentlyEligible,
+  MTS_SHOP_PUBLIC_ORIGIN,
+  MTS_SHOP_WHATSAPP_DISPLAY,
+  MTS_SHOP_WHATSAPP_NUMBER,
+  sanitizeShopCtaUrl,
+  ShopAvailabilityStatus,
+  ShopBannerPlacement,
+  ShopBannerRecord,
+  ShopBannerStatus,
+  ShopCategoryRecord,
+  ShopCategoryStatus,
+  ShopEnquiryRecord,
+  ShopEnquirySource,
+  ShopEnquiryStatus,
+  ShopGlobalSeoConfig,
+  ShopHomepageSectionConfig,
+  ShopMediaRecord,
+  ShopOverviewMetrics,
+  ShopProductFaqItem,
+  ShopProductImage,
+  ShopProductRecord,
+  ShopProductSpecifications,
+  ShopProductStatus,
+  ShopPublicCatalogResponse,
+  ShopPublicConfigResponse,
+  ShopRedirectEntityType,
+  ShopRedirectRecord,
+  ShopRobotsConfig,
+  ShopSeoAuditSummary,
+  ShopSeoIssueItem,
+  ShopSettingsPayload,
+  ShopStorefrontPreviewResponse,
+  ShopStoreSettingsConfig,
+  ShopWhatsappSettingsConfig,
+  slugifyShopText,
+} from '../../../src/types/shop';
+import {
+  SITE_URL,
+  STATIC_PAGES_SEO,
+  applyProductSeoTemplate,
+  validateShopProductSeoAeo,
+} from '../../../src/lib/seo';
+
+const DATA_DIR = path.join(process.cwd(), 'data');
+const SHOP_CACHE_FILE = path.join(DATA_DIR, 'shop_foundation.json');
+
+interface ShopFoundationSnapshot {
+  categories: Record<string, ShopCategoryRecord>;
+  productsMeta: Record<string, Partial<ShopProductRecord>>;
+  media: Record<string, ShopMediaRecord>;
+  banners: Record<string, ShopBannerRecord>;
+  enquiries: Record<string, ShopEnquiryRecord>;
+  redirects: Record<string, ShopRedirectRecord>;
+  settings: ShopSettingsPayload | null;
+  deletedProductIds: string[];
+  deletedCategoryIds: string[];
+  deletedMediaIds: string[];
+  deletedBannerIds: string[];
+  deletedRedirectIds: string[];
+  hydratedAt?: string;
+}
+
+const VALID_PRODUCT_STATUSES = new Set<ShopProductStatus>(['DRAFT', 'PUBLISHED', 'UNPUBLISHED', 'ARCHIVED']);
+const VALID_AVAILABILITY_STATUSES = new Set<ShopAvailabilityStatus>([
+  'IN_STOCK',
+  'LIMITED_STOCK',
+  'OUT_OF_STOCK',
+  'ON_ORDER',
+  'ENQUIRE',
+]);
+const VALID_CATEGORY_STATUSES = new Set<ShopCategoryStatus>(['ACTIVE', 'INACTIVE', 'ARCHIVED']);
+const VALID_BANNER_PLACEMENTS = new Set<ShopBannerPlacement>([
+  'MAIN_HOME_HERO',
+  'SHOP_HERO',
+  'SHOP_PROMO',
+  'CATEGORY_PROMO',
+]);
+const VALID_BANNER_STATUSES = new Set<ShopBannerStatus>(['ACTIVE', 'INACTIVE']);
+const VALID_ENQUIRY_STATUSES = new Set<ShopEnquiryStatus>(['NEW', 'CONTACTED', 'FOLLOW_UP', 'RESOLVED']);
+const VALID_ENQUIRY_SOURCES = new Set<ShopEnquirySource>([
+  'PRODUCT_CARD',
+  'PRODUCT_DETAIL',
+  'BANNER_CTA',
+  'STOREFRONT',
+]);
+
+let extendedProductColumnsSupported: boolean | null = null;
+let productSeoColumnsSupported: boolean | null = null;
+let shopCategoryTableSupported: boolean | null = null;
+let shopMediaTableSupported: boolean | null = null;
+let shopBannerTableSupported: boolean | null = null;
+let shopEnquiryTableSupported: boolean | null = null;
+let shopSettingsTableSupported: boolean | null = null;
+let shopRedirectTableSupported: boolean | null = null;
+let lastSupabaseHydrateAt = 0;
+
+const shopSeoChangeListeners = new Set<() => void>();
+
+export function onShopSeoChanged(listener: () => void): () => void {
+  shopSeoChangeListeners.add(listener);
+  return () => {
+    shopSeoChangeListeners.delete(listener);
+  };
+}
+
+export function notifyShopSeoChanged() {
+  for (const fn of shopSeoChangeListeners) {
+    try {
+      fn();
+    } catch (_) {}
+  }
+}
+
+const emptySnapshot = (): ShopFoundationSnapshot => ({
+  categories: {},
+  productsMeta: {},
+  media: {},
+  banners: {},
+  enquiries: {},
+  redirects: {},
+  settings: null,
+  deletedProductIds: [],
+  deletedCategoryIds: [],
+  deletedMediaIds: [],
+  deletedBannerIds: [],
+  deletedRedirectIds: [],
+});
+
+let memorySnapshot: ShopFoundationSnapshot = emptySnapshot();
+
+function ensureDataDir() {
+  if (!fs.existsSync(DATA_DIR)) {
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    } catch (_) {}
+  }
+}
+
+function loadLocalSnapshot(): ShopFoundationSnapshot {
+  ensureDataDir();
+  try {
+    if (fs.existsSync(SHOP_CACHE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(SHOP_CACHE_FILE, 'utf-8'));
+      return {
+        categories: parsed?.categories && typeof parsed.categories === 'object' ? parsed.categories : {},
+        productsMeta: parsed?.productsMeta && typeof parsed.productsMeta === 'object' ? parsed.productsMeta : {},
+        media: parsed?.media && typeof parsed.media === 'object' ? parsed.media : {},
+        banners: parsed?.banners && typeof parsed.banners === 'object' ? parsed.banners : {},
+        enquiries: parsed?.enquiries && typeof parsed.enquiries === 'object' ? parsed.enquiries : {},
+        redirects: parsed?.redirects && typeof parsed.redirects === 'object' ? parsed.redirects : {},
+        settings: parsed?.settings && typeof parsed.settings === 'object' ? parsed.settings : null,
+        deletedProductIds: Array.isArray(parsed?.deletedProductIds) ? parsed.deletedProductIds : [],
+        deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
+        deletedMediaIds: Array.isArray(parsed?.deletedMediaIds) ? parsed.deletedMediaIds : [],
+        deletedBannerIds: Array.isArray(parsed?.deletedBannerIds) ? parsed.deletedBannerIds : [],
+        deletedRedirectIds: Array.isArray(parsed?.deletedRedirectIds) ? parsed.deletedRedirectIds : [],
+        hydratedAt: parsed?.hydratedAt,
+      };
+    }
+  } catch (_) {}
+  return emptySnapshot();
+}
+
+function saveLocalSnapshot(snapshot: ShopFoundationSnapshot) {
+  ensureDataDir();
+  try {
+    const tmp = `${SHOP_CACHE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ ...snapshot, hydratedAt: new Date().toISOString() }, null, 2));
+    fs.renameSync(tmp, SHOP_CACHE_FILE);
+  } catch (err) {
+    console.warn('[SHOP STORAGE LOCAL SAVE WARN]', err);
+  }
+}
+
+async function detectSchemaCapabilities() {
+  if (extendedProductColumnsSupported === null) {
+    try {
+      const { error } = await supabaseAdmin.from('Product').select('id,slug,sku,status').limit(1);
+      extendedProductColumnsSupported = !error;
+    } catch {
+      extendedProductColumnsSupported = false;
+    }
+  }
+
+  if (productSeoColumnsSupported === null) {
+    try {
+      const { error } = await supabaseAdmin
+        .from('Product')
+        .select('id,seoTitle,noIndex,aeoDirectAnswer,aeoFaqsJson')
+        .limit(1);
+      productSeoColumnsSupported = !error;
+    } catch {
+      productSeoColumnsSupported = false;
+    }
+  }
+
+  if (shopCategoryTableSupported === null) {
+    try {
+      const { error } = await supabaseAdmin.from('ShopCategory').select('id').limit(1);
+      shopCategoryTableSupported = !error;
+    } catch {
+      shopCategoryTableSupported = false;
+    }
+  }
+
+  if (shopMediaTableSupported === null) {
+    try {
+      const { error } = await supabaseAdmin.from('ShopMedia').select('id').limit(1);
+      shopMediaTableSupported = !error;
+    } catch {
+      shopMediaTableSupported = false;
+    }
+  }
+
+  if (shopBannerTableSupported === null) {
+    try {
+      const { error } = await supabaseAdmin.from('ShopBanner').select('id').limit(1);
+      shopBannerTableSupported = !error;
+    } catch {
+      shopBannerTableSupported = false;
+    }
+  }
+
+  if (shopEnquiryTableSupported === null) {
+    try {
+      const { error } = await supabaseAdmin.from('ShopEnquiry').select('id').limit(1);
+      shopEnquiryTableSupported = !error;
+    } catch {
+      shopEnquiryTableSupported = false;
+    }
+  }
+
+  if (shopSettingsTableSupported === null) {
+    try {
+      const { error } = await supabaseAdmin.from('ShopSettings').select('id').limit(1);
+      shopSettingsTableSupported = !error;
+    } catch {
+      shopSettingsTableSupported = false;
+    }
+  }
+
+  if (shopRedirectTableSupported === null) {
+    try {
+      const { error } = await supabaseAdmin.from('ShopRedirect').select('id').limit(1);
+      shopRedirectTableSupported = !error;
+    } catch {
+      shopRedirectTableSupported = false;
+    }
+  }
+}
+
+async function persistAuditEntityEvent(
+  resource:
+    | 'SHOP_PRODUCT'
+    | 'SHOP_CATEGORY'
+    | 'SHOP_MEDIA'
+    | 'SHOP_BANNER'
+    | 'SHOP_ENQUIRY'
+    | 'SHOP_SETTINGS'
+    | 'SHOP_REDIRECT',
+  action: 'UPSERT' | 'DELETE',
+  entityId: string,
+  payload: any,
+  actor?: { id?: string; email?: string; name?: string; role?: string }
+) {
+  try {
+    await supabaseAdmin.from('AuditLog').insert([
+      {
+        id: uuidv4(),
+        userId: actor?.id || null,
+        userEmail: actor?.email || null,
+        userName: actor?.name || 'System',
+        userRole: actor?.role || null,
+        action: `SHOP_ENTITY_${action}`,
+        resource,
+        resourceId: entityId,
+        status: 'SUCCESS',
+        details: `${resource} ${action} (${entityId})`,
+        metadata: JSON.stringify(payload || {}),
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+  } catch (err) {
+    console.warn('[SHOP STORAGE AUDIT SYNC WARN]', err);
+  }
+}
+
+async function hydrateSnapshotFromSupabase(force = false): Promise<ShopFoundationSnapshot> {
+  const now = Date.now();
+  if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4000) {
+    return memorySnapshot;
+  }
+
+  const next = loadLocalSnapshot();
+
+  try {
+    const { data: logs, error } = await supabaseAdmin
+      .from('AuditLog')
+      .select('action,resource,resourceId,metadata,createdAt')
+      .in('action', ['SHOP_ENTITY_UPSERT', 'SHOP_ENTITY_DELETE'])
+      .in('resource', [
+        'SHOP_PRODUCT',
+        'SHOP_CATEGORY',
+        'SHOP_MEDIA',
+        'SHOP_BANNER',
+        'SHOP_ENQUIRY',
+        'SHOP_SETTINGS',
+        'SHOP_REDIRECT',
+      ])
+      .order('createdAt', { ascending: true })
+      .limit(3500);
+
+    if (!error && Array.isArray(logs)) {
+      const deletedProdSet = new Set(next.deletedProductIds);
+      const deletedCatSet = new Set(next.deletedCategoryIds);
+      const deletedMediaSet = new Set(next.deletedMediaIds);
+      const deletedBannerSet = new Set(next.deletedBannerIds);
+      const deletedRedirectSet = new Set(next.deletedRedirectIds);
+
+      for (const row of logs) {
+        const entityId = String(row.resourceId || '');
+        if (!entityId) continue;
+
+        let parsedMeta: any = null;
+        if (row.action === 'SHOP_ENTITY_UPSERT') {
+          try {
+            parsedMeta = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata;
+          } catch {
+            parsedMeta = null;
+          }
+        }
+
+        if (row.resource === 'SHOP_PRODUCT') {
+          if (row.action === 'SHOP_ENTITY_DELETE') {
+            delete next.productsMeta[entityId];
+            deletedProdSet.add(entityId);
+          } else if (parsedMeta) {
+            deletedProdSet.delete(entityId);
+            next.productsMeta[entityId] = parsedMeta;
+          }
+        } else if (row.resource === 'SHOP_CATEGORY') {
+          if (row.action === 'SHOP_ENTITY_DELETE') {
+            delete next.categories[entityId];
+            deletedCatSet.add(entityId);
+          } else if (parsedMeta) {
+            deletedCatSet.delete(entityId);
+            next.categories[entityId] = parsedMeta;
+          }
+        } else if (row.resource === 'SHOP_MEDIA') {
+          if (row.action === 'SHOP_ENTITY_DELETE') {
+            delete next.media[entityId];
+            deletedMediaSet.add(entityId);
+          } else if (parsedMeta) {
+            deletedMediaSet.delete(entityId);
+            next.media[entityId] = parsedMeta;
+          }
+        } else if (row.resource === 'SHOP_BANNER') {
+          if (row.action === 'SHOP_ENTITY_DELETE') {
+            delete next.banners[entityId];
+            deletedBannerSet.add(entityId);
+          } else if (parsedMeta) {
+            deletedBannerSet.delete(entityId);
+            next.banners[entityId] = parsedMeta;
+          }
+        } else if (row.resource === 'SHOP_ENQUIRY') {
+          if (row.action === 'SHOP_ENTITY_DELETE') {
+            delete next.enquiries[entityId];
+          } else if (parsedMeta) {
+            next.enquiries[entityId] = parsedMeta;
+          }
+        } else if (row.resource === 'SHOP_SETTINGS') {
+          if (row.action === 'SHOP_ENTITY_UPSERT' && parsedMeta) {
+            next.settings = parsedMeta;
+          }
+        } else if (row.resource === 'SHOP_REDIRECT') {
+          if (row.action === 'SHOP_ENTITY_DELETE') {
+            delete next.redirects[entityId];
+            deletedRedirectSet.add(entityId);
+          } else if (parsedMeta) {
+            deletedRedirectSet.delete(entityId);
+            next.redirects[entityId] = parsedMeta;
+          }
+        }
+      }
+
+      next.deletedProductIds = Array.from(deletedProdSet);
+      next.deletedCategoryIds = Array.from(deletedCatSet);
+      next.deletedMediaIds = Array.from(deletedMediaSet);
+      next.deletedBannerIds = Array.from(deletedBannerSet);
+      next.deletedRedirectIds = Array.from(deletedRedirectSet);
+      lastSupabaseHydrateAt = now;
+    }
+  } catch (err) {
+    console.warn('[SHOP STORAGE HYDRATE WARN]', err);
+  }
+
+  memorySnapshot = next;
+  saveLocalSnapshot(next);
+  return memorySnapshot;
+}
+
+export function sanitizeSafeText(value: unknown, maxLength = 2000): string {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, maxLength);
+}
+
+export function sanitizeOptionalText(value: unknown, maxLength = 2000): string | null {
+  const cleaned = sanitizeSafeText(value, maxLength);
+  return cleaned ? cleaned : null;
+}
+
+export function isValidShopImageUrl(url: unknown): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/assets/') || trimmed.startsWith('/images/')) {
+    return !trimmed.includes('..');
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeGalleryImages(
+  input: any,
+  fallbackMainUrl?: string | null,
+  fallbackAlt?: string
+): ShopProductImage[] {
+  const rawList = Array.isArray(input) ? input : [];
+  const normalized: ShopProductImage[] = [];
+  const seenUrls = new Set<string>();
+
+  for (let i = 0; i < rawList.length; i++) {
+    const item = rawList[i];
+    if (!item || !isValidShopImageUrl(item.url)) continue;
+    const url = String(item.url).trim();
+    if (seenUrls.has(url)) continue;
+    seenUrls.add(url);
+    normalized.push({
+      id: sanitizeSafeText(item.id, 80) || uuidv4(),
+      mediaId: sanitizeOptionalText(item.mediaId, 80),
+      url,
+      altText: sanitizeSafeText(item.altText, 240) || sanitizeSafeText(fallbackAlt, 240) || 'Product image',
+      caption: sanitizeSafeText(item.caption, 300) || undefined,
+      sortOrder: typeof item.sortOrder === 'number' && Number.isFinite(item.sortOrder) ? item.sortOrder : i,
+      isMain: Boolean(item.isMain),
+    });
+  }
+
+  if (fallbackMainUrl && isValidShopImageUrl(fallbackMainUrl)) {
+    const cleanMain = fallbackMainUrl.trim();
+    const existingMainIdx = normalized.findIndex((img) => img.url === cleanMain);
+    if (existingMainIdx === -1) {
+      normalized.unshift({
+        id: uuidv4(),
+        url: cleanMain,
+        altText: sanitizeSafeText(fallbackAlt, 240) || 'Product image',
+        sortOrder: 0,
+        isMain: true,
+      });
+    } else if (!normalized.some((img) => img.isMain)) {
+      normalized[existingMainIdx].isMain = true;
+    }
+  }
+
+  if (normalized.length > 0 && !normalized.some((img) => img.isMain)) {
+    normalized[0].isMain = true;
+  }
+
+  let foundMain = false;
+  return normalized
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((img, idx) => {
+      const isMain = img.isMain && !foundMain;
+      if (isMain) foundMain = true;
+      return { ...img, sortOrder: idx, isMain };
+    });
+}
+
+export function normalizeSpecifications(input: any): ShopProductSpecifications {
+  const raw = input && typeof input === 'object' ? input : {};
+  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  const items = rawItems
+    .map((item: any) => ({
+      id: sanitizeSafeText(item?.id, 80) || uuidv4(),
+      name: sanitizeSafeText(item?.name, 120),
+      value: sanitizeSafeText(item?.value, 500),
+    }))
+    .filter((item: any) => item.name.length > 0 && item.value.length > 0);
+
+  return {
+    items,
+    deviceCompatibility: sanitizeOptionalText(raw.deviceCompatibility, 500) || undefined,
+    technicalDetails: sanitizeOptionalText(raw.technicalDetails, 4000) || undefined,
+    packageContents: sanitizeOptionalText(raw.packageContents, 1000) || undefined,
+    condition: sanitizeOptionalText(raw.condition, 160) || undefined,
+    qualityGrade: sanitizeOptionalText(raw.qualityGrade, 160) || undefined,
+    warrantyInfo: sanitizeOptionalText(raw.warrantyInfo, 500) || undefined,
+    notes: sanitizeOptionalText(raw.notes, 2000) || undefined,
+  };
+}
+
+function normalizeProductStatus(status: unknown, fallback: ShopProductStatus = 'DRAFT'): ShopProductStatus {
+  const s = String(status || '').trim().toUpperCase() as ShopProductStatus;
+  return VALID_PRODUCT_STATUSES.has(s) ? s : fallback;
+}
+
+function normalizeAvailabilityStatus(
+  status: unknown,
+  stockQuantity: number,
+  trackStock: boolean
+): ShopAvailabilityStatus {
+  const s = String(status || '').trim().toUpperCase() as ShopAvailabilityStatus;
+  if (VALID_AVAILABILITY_STATUSES.has(s)) {
+    if (trackStock && stockQuantity <= 0 && s === 'IN_STOCK') {
+      return 'OUT_OF_STOCK';
+    }
+    return s;
+  }
+  if (trackStock && stockQuantity <= 0) return 'OUT_OF_STOCK';
+  return 'ENQUIRE';
+}
+
+function normalizeCategoryRecord(raw: any, productCount = 0): ShopCategoryRecord {
+  const statusUpper = String(raw?.status || 'ACTIVE').trim().toUpperCase() as ShopCategoryStatus;
+  const status: ShopCategoryStatus = VALID_CATEGORY_STATUSES.has(statusUpper) ? statusUpper : 'ACTIVE';
+  const isArchived = Boolean(raw?.isArchived) || status === 'ARCHIVED';
+  const name = sanitizeSafeText(raw?.name, 120) || 'Unnamed Category';
+  return {
+    id: String(raw?.id || uuidv4()),
+    name,
+    slug: slugifyShopText(raw?.slug || name) || `category-${String(raw?.id || '').slice(0, 8)}`,
+    imageUrl: isValidShopImageUrl(raw?.imageUrl) ? String(raw.imageUrl).trim() : null,
+    shortDescription: sanitizeOptionalText(raw?.shortDescription, 500),
+    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Number(raw.displayOrder) : 1,
+    status: isArchived ? 'ARCHIVED' : status,
+    isArchived,
+    seoMetaTitle: sanitizeOptionalText(raw?.seoMetaTitle, 160),
+    seoMetaDescription: sanitizeOptionalText(raw?.seoMetaDescription, 320),
+    seoCanonicalSlug: raw?.seoCanonicalSlug ? slugifyShopText(raw.seoCanonicalSlug) : null,
+    productCount,
+    createdById: raw?.createdById || null,
+    updatedById: raw?.updatedById || null,
+    createdAt: raw?.createdAt || new Date().toISOString(),
+    updatedAt: raw?.updatedAt || new Date().toISOString(),
+  };
+}
+
+function normalizeProductFaqs(input: any): ShopProductFaqItem[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .map((item: any) => ({
+      id: sanitizeSafeText(item?.id, 80) || uuidv4(),
+      question: sanitizeSafeText(item?.question, 300),
+      answer: sanitizeSafeText(item?.answer, 2000),
+    }))
+    .filter((faq) => faq.question.length > 0 && faq.answer.length > 0)
+    .slice(0, 15);
+}
+
+function normalizeSeoCanonicalInput(raw: unknown): string | null {
+  const cleaned = sanitizeOptionalText(raw, 500);
+  if (!cleaned) return null;
+  if (cleaned.startsWith('/')) {
+    return `${SITE_URL}${cleaned}`;
+  }
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {}
+  return null;
+}
+
+function mergeProductRow(dbRow: any, meta: Partial<ShopProductRecord> | undefined, categoriesMap: Map<string, ShopCategoryRecord>): ShopProductRecord {
+  const merged = {
+    ...(dbRow || {}),
+    ...(meta || {}),
+  };
+
+  const name = sanitizeSafeText(merged.name, 200) || 'Untitled Product';
+  const stockQuantity = Math.max(0, Math.floor(Number(merged.stockQuantity ?? 0) || 0));
+  const trackStock = merged.trackStock !== undefined ? Boolean(merged.trackStock) : true;
+  const showPublicPrice = merged.showPublicPrice !== undefined ? Boolean(merged.showPublicPrice) : true;
+  const price = Math.max(0, Number(merged.price ?? 0) || 0);
+  const discountPrice =
+    merged.discountPrice !== null && merged.discountPrice !== undefined && Number(merged.discountPrice) > 0
+      ? Number(merged.discountPrice)
+      : null;
+
+  const matchedCategoryById = merged.categoryId ? categoriesMap.get(String(merged.categoryId)) : undefined;
+  const categoryName =
+    matchedCategoryById?.name ||
+    sanitizeSafeText(merged.category, 120) ||
+    'Uncategorized';
+
+  const gallerySource =
+    Array.isArray(merged.galleryImages)
+      ? merged.galleryImages
+      : Array.isArray(merged.galleryImagesJson)
+      ? merged.galleryImagesJson
+      : [];
+
+  const galleryImages = normalizeGalleryImages(gallerySource, merged.imageUrl, name);
+  const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
+  const imageUrl = mainImage?.url || (isValidShopImageUrl(merged.imageUrl) ? String(merged.imageUrl).trim() : null);
+
+  const specsSource = merged.specifications || merged.specificationsJson || {};
+  const specifications = normalizeSpecifications(specsSource);
+
+  const status = normalizeProductStatus(merged.status, 'DRAFT');
+  const availabilityStatus = normalizeAvailabilityStatus(merged.availabilityStatus, stockQuantity, trackStock);
+
+  const faqsSource = Array.isArray(merged.aeoFaqs)
+    ? merged.aeoFaqs
+    : Array.isArray(merged.aeoFaqsJson)
+    ? merged.aeoFaqsJson
+    : [];
+  const aeoFaqs = normalizeProductFaqs(faqsSource);
+  const ogImageUrl = isValidShopImageUrl(merged.ogImageUrl) ? String(merged.ogImageUrl).trim() : null;
+
+  return {
+    id: String(merged.id),
+    name,
+    slug: slugifyShopText(merged.slug || `${name}-${String(merged.id).slice(0, 6)}`),
+    sku: sanitizeOptionalText(merged.sku, 80),
+    categoryId: matchedCategoryById?.id || sanitizeOptionalText(merged.categoryId, 80),
+    category: categoryName,
+    brand: sanitizeOptionalText(merged.brand, 100),
+    model: sanitizeOptionalText(merged.model, 140),
+    shortDescription: sanitizeOptionalText(merged.shortDescription, 500),
+    fullDescription: sanitizeOptionalText(merged.fullDescription || merged.description, 10000),
+    description: sanitizeOptionalText(merged.fullDescription || merged.description || merged.shortDescription, 10000),
+    price,
+    discountPrice,
+    priceLabel: sanitizeOptionalText(merged.priceLabel, 120),
+    showPublicPrice,
+    availabilityStatus,
+    stockQuantity,
+    trackStock,
+    customEnquiryMessage: sanitizeOptionalText(merged.customEnquiryMessage, 500),
+    imageUrl,
+    galleryImages,
+    specifications,
+    status,
+    isFeatured: Boolean(merged.isFeatured),
+    isBestSeller: Boolean(merged.isBestSeller),
+    rating: Number(merged.rating ?? 4.8) || 4.8,
+    seoTitle: sanitizeOptionalText(merged.seoTitle, 160),
+    seoMetaDescription: sanitizeOptionalText(merged.seoMetaDescription, 320),
+    seoCanonicalUrl: normalizeSeoCanonicalInput(merged.seoCanonicalUrl),
+    focusKeyword: sanitizeOptionalText(merged.focusKeyword, 120),
+    secondaryKeywords: sanitizeOptionalText(merged.secondaryKeywords, 300),
+    ogTitle: sanitizeOptionalText(merged.ogTitle, 160),
+    ogDescription: sanitizeOptionalText(merged.ogDescription, 320),
+    ogImageUrl,
+    noIndex: Boolean(merged.noIndex),
+    aeoDirectAnswer: sanitizeOptionalText(merged.aeoDirectAnswer, 1200),
+    aeoFaqs,
+    publishedAt: merged.publishedAt || (status === 'PUBLISHED' ? merged.updatedAt || merged.createdAt : null),
+    createdById: merged.createdById || null,
+    updatedById: merged.updatedById || null,
+    createdAt: merged.createdAt || new Date().toISOString(),
+    updatedAt: merged.updatedAt || new Date().toISOString(),
+  };
+}
+
+// ============================================================================
+// PUBLIC / INTERNAL READ QUERIES
+// ============================================================================
+
+export async function listShopCategories(options?: { includeArchived?: boolean; activeOnly?: boolean }): Promise<ShopCategoryRecord[]> {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const rawCategoriesMap = new Map<string, any>();
+
+  if (shopCategoryTableSupported) {
+    try {
+      const { data, error } = await supabaseAdmin.from('ShopCategory').select('*').order('displayOrder', { ascending: true });
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          rawCategoriesMap.set(row.id, row);
+        }
+      }
+    } catch (_) {}
+  }
+
+  for (const [id, cat] of Object.entries(snapshot.categories)) {
+    if (!snapshot.deletedCategoryIds.includes(id)) {
+      rawCategoriesMap.set(id, { ...(rawCategoriesMap.get(id) || {}), ...cat });
+    }
+  }
+
+  // Count linked products accurately (excluding deleted products)
+  const products = await listShopProducts();
+  const countById = new Map<string, number>();
+  const countByName = new Map<string, number>();
+  for (const p of products) {
+    if (p.categoryId) {
+      countById.set(p.categoryId, (countById.get(p.categoryId) || 0) + 1);
+    } else if (p.category) {
+      const key = p.category.trim().toLowerCase();
+      countByName.set(key, (countByName.get(key) || 0) + 1);
+    }
+  }
+
+  let list = Array.from(rawCategoriesMap.values()).map((raw) => {
+    const base = normalizeCategoryRecord(raw, 0);
+    const byId = countById.get(base.id) || 0;
+    const byName = countByName.get(base.name.trim().toLowerCase()) || 0;
+    return {
+      ...base,
+      productCount: byId + byName,
+    };
+  });
+
+  if (!options?.includeArchived) {
+    list = list.filter((c) => !c.isArchived && c.status !== 'ARCHIVED');
+  }
+  if (options?.activeOnly) {
+    list = list.filter((c) => c.status === 'ACTIVE' && !c.isArchived);
+  }
+
+  return list.sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
+}
+
+export async function listShopProducts(filters?: {
+  status?: string;
+  categoryId?: string;
+  category?: string;
+  availabilityStatus?: string;
+  brand?: string;
+  search?: string;
+  featuredOnly?: boolean;
+  publicOnly?: boolean;
+}): Promise<ShopProductRecord[]> {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+
+  // Build categories lookup without recursion
+  const rawCatMap = new Map<string, ShopCategoryRecord>();
+  if (shopCategoryTableSupported) {
+    try {
+      const { data } = await supabaseAdmin.from('ShopCategory').select('*');
+      if (Array.isArray(data)) {
+        for (const r of data) rawCatMap.set(r.id, normalizeCategoryRecord(r));
+      }
+    } catch (_) {}
+  }
+  for (const [id, c] of Object.entries(snapshot.categories)) {
+    if (!snapshot.deletedCategoryIds.includes(id)) {
+      rawCatMap.set(id, normalizeCategoryRecord({ ...(rawCatMap.get(id) || {}), ...c }));
+    }
+  }
+
+  const dbRowsMap = new Map<string, any>();
+  try {
+    const { data, error } = await supabaseAdmin.from('Product').select('*').order('createdAt', { ascending: false });
+    if (!error && Array.isArray(data)) {
+      for (const row of data) {
+        if (!snapshot.deletedProductIds.includes(row.id)) {
+          dbRowsMap.set(row.id, row);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[SHOP PRODUCTS DB READ WARN]', err);
+  }
+
+  // Merge snapshot products that might not yet exist in DB if DB insert had partial fallback
+  for (const [id, meta] of Object.entries(snapshot.productsMeta)) {
+    if (!snapshot.deletedProductIds.includes(id) && !dbRowsMap.has(id)) {
+      dbRowsMap.set(id, meta);
+    }
+  }
+
+  let items = Array.from(dbRowsMap.entries()).map(([id, dbRow]) =>
+    mergeProductRow(dbRow, snapshot.productsMeta[id], rawCatMap)
+  );
+
+  if (filters?.publicOnly) {
+    items = items.filter((p) => p.status === 'PUBLISHED');
+  } else if (filters?.status && filters.status !== 'ALL') {
+    const targetStatus = String(filters.status).toUpperCase();
+    items = items.filter((p) => p.status === targetStatus);
+  }
+
+  if (filters?.categoryId && filters.categoryId !== 'ALL') {
+    items = items.filter((p) => p.categoryId === filters.categoryId);
+  } else if (filters?.category && filters.category !== 'ALL') {
+    const catLower = String(filters.category).trim().toLowerCase();
+    items = items.filter((p) => p.category.toLowerCase() === catLower);
+  }
+
+  if (filters?.availabilityStatus && filters.availabilityStatus !== 'ALL') {
+    const avail = String(filters.availabilityStatus).toUpperCase();
+    items = items.filter((p) => p.availabilityStatus === avail);
+  }
+
+  if (filters?.brand && filters.brand !== 'ALL') {
+    const brandLower = String(filters.brand).trim().toLowerCase();
+    items = items.filter((p) => (p.brand || '').toLowerCase() === brandLower);
+  }
+
+  if (filters?.featuredOnly) {
+    items = items.filter((p) => p.isFeatured);
+  }
+
+  if (filters?.search && filters.search.trim()) {
+    const q = filters.search.trim().toLowerCase();
+    items = items.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q) ||
+        (p.sku || '').toLowerCase().includes(q) ||
+        (p.brand || '').toLowerCase().includes(q) ||
+        (p.model || '').toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        (p.shortDescription || '').toLowerCase().includes(q)
+    );
+  }
+
+  return items.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+
+export async function getShopProductById(idOrSlug: string, publicOnly = false): Promise<ShopProductRecord | null> {
+  const all = await listShopProducts({ publicOnly });
+  return all.find((p) => p.id === idOrSlug || p.slug === idOrSlug) || null;
+}
+
+export async function getShopOverviewMetrics(): Promise<ShopOverviewMetrics> {
+  const [products, categories, media, banners, enquiries] = await Promise.all([
+    listShopProducts(),
+    listShopCategories({ includeArchived: true }),
+    listShopMedia(),
+    listShopBanners(),
+    listShopEnquiries(),
+  ]);
+
+  const totalProducts = products.length;
+  const publishedProducts = products.filter((p) => p.status === 'PUBLISHED').length;
+  const draftProducts = products.filter((p) => p.status === 'DRAFT').length;
+  const unpublishedProducts = products.filter((p) => p.status === 'UNPUBLISHED').length;
+  const archivedProducts = products.filter((p) => p.status === 'ARCHIVED').length;
+  const activeCategories = categories.filter((c) => c.status === 'ACTIVE' && !c.isArchived).length;
+  const outOfStockProducts = products.filter(
+    (p) => p.status !== 'ARCHIVED' && (p.availabilityStatus === 'OUT_OF_STOCK' || (p.trackStock && p.stockQuantity <= 0))
+  ).length;
+  const activeBanners = banners.filter((b) => isShopBannerCurrentlyEligible(b)).length;
+  const newEnquiries = enquiries.filter((e) => e.status === 'NEW').length;
+
+  const recentlyAdded = [...products]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 6);
+
+  const recentlyUpdated = [...products]
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .slice(0, 6);
+
+  return {
+    totalProducts,
+    publishedProducts,
+    draftProducts,
+    unpublishedProducts,
+    archivedProducts,
+    activeCategories,
+    totalCategories: categories.filter((c) => !c.isArchived).length,
+    outOfStockProducts,
+    totalMediaAssets: media.length,
+    activeBanners,
+    totalBanners: banners.length,
+    totalEnquiries: enquiries.length,
+    newEnquiries,
+    recentlyAdded,
+    recentlyUpdated,
+  };
+}
+
+// ============================================================================
+// PRODUCT MUTATIONS
+// ============================================================================
+
+async function generateUniqueProductSlug(baseInput: string, excludeId?: string): Promise<string> {
+  const existing = await listShopProducts();
+  const used = new Set(
+    existing.filter((p) => p.id !== excludeId).map((p) => p.slug.toLowerCase())
+  );
+  const base = slugifyShopText(baseInput) || `product-${Date.now()}`;
+  if (!used.has(base)) return base;
+  let counter = 2;
+  while (used.has(`${base}-${counter}`)) {
+    counter += 1;
+  }
+  return `${base}-${counter}`;
+}
+
+export async function createShopProduct(
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopProductRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const name = sanitizeSafeText(input?.name, 200);
+  if (!name) {
+    throw Object.assign(new Error('Product title is required.'), { status: 400 });
+  }
+
+  const existingProducts = await listShopProducts();
+  const categories = await listShopCategories({ includeArchived: true });
+
+  const requestedSlug = input?.slug ? slugifyShopText(input.slug) : '';
+  if (requestedSlug) {
+    const slugConflict = existingProducts.find((p) => p.slug.toLowerCase() === requestedSlug);
+    if (slugConflict) {
+      throw Object.assign(new Error(`Product slug "${requestedSlug}" is already in use.`), { status: 409 });
+    }
+  }
+  const slug = requestedSlug || (await generateUniqueProductSlug(name));
+
+  const sku = sanitizeOptionalText(input?.sku, 80);
+  if (sku) {
+    const skuConflict = existingProducts.find((p) => (p.sku || '').toLowerCase() === sku.toLowerCase());
+    if (skuConflict) {
+      throw Object.assign(new Error(`SKU "${sku}" is already assigned to another product.`), { status: 409 });
+    }
+  }
+
+  let categoryId = sanitizeOptionalText(input?.categoryId, 80);
+  let categoryName = sanitizeSafeText(input?.category, 120);
+  if (categoryId) {
+    const matchedCat = categories.find((c) => c.id === categoryId);
+    if (!matchedCat) {
+      throw Object.assign(new Error('Selected product category does not exist.'), { status: 400 });
+    }
+    categoryName = matchedCat.name;
+  } else if (categoryName) {
+    const matchedByName = categories.find((c) => c.name.toLowerCase() === categoryName.toLowerCase());
+    if (matchedByName) {
+      categoryId = matchedByName.id;
+      categoryName = matchedByName.name;
+    }
+  } else {
+    categoryName = 'Uncategorized';
+  }
+
+  const now = new Date().toISOString();
+  const id = uuidv4();
+  const stockQuantity = Math.max(0, Math.floor(Number(input?.stockQuantity ?? 0) || 0));
+  const trackStock = input?.trackStock !== undefined ? Boolean(input.trackStock) : true;
+  const price = input?.price !== undefined && input?.price !== null && input?.price !== ''
+    ? Math.max(0, Number(input.price) || 0)
+    : 0;
+  const discountPrice =
+    input?.discountPrice !== undefined && input?.discountPrice !== null && input?.discountPrice !== '' && Number(input.discountPrice) > 0
+      ? Number(input.discountPrice)
+      : null;
+
+  const status = normalizeProductStatus(input?.status, 'DRAFT');
+  const availabilityStatus = normalizeAvailabilityStatus(input?.availabilityStatus, stockQuantity, trackStock);
+  const galleryImages = normalizeGalleryImages(input?.galleryImages, input?.imageUrl, name);
+  const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
+  const imageUrl = mainImage?.url || (isValidShopImageUrl(input?.imageUrl) ? String(input.imageUrl).trim() : null);
+  const specifications = normalizeSpecifications(input?.specifications);
+
+  const shortDescription = sanitizeOptionalText(input?.shortDescription, 500);
+  const fullDescription = sanitizeOptionalText(input?.fullDescription ?? input?.description, 10000);
+
+  const record: ShopProductRecord = {
+    id,
+    name,
+    slug,
+    sku,
+    categoryId,
+    category: categoryName,
+    brand: sanitizeOptionalText(input?.brand, 100),
+    model: sanitizeOptionalText(input?.model, 140),
+    shortDescription,
+    fullDescription,
+    description: fullDescription || shortDescription,
+    price,
+    discountPrice,
+    priceLabel: sanitizeOptionalText(input?.priceLabel, 120),
+    showPublicPrice: input?.showPublicPrice !== undefined ? Boolean(input.showPublicPrice) : true,
+    availabilityStatus,
+    stockQuantity,
+    trackStock,
+    customEnquiryMessage: sanitizeOptionalText(input?.customEnquiryMessage, 500),
+    imageUrl,
+    galleryImages,
+    specifications,
+    status,
+    isFeatured: Boolean(input?.isFeatured),
+    isBestSeller: Boolean(input?.isBestSeller),
+    rating: 4.8,
+    seoTitle: sanitizeOptionalText(input?.seoTitle, 160),
+    seoMetaDescription: sanitizeOptionalText(input?.seoMetaDescription, 320),
+    seoCanonicalUrl: normalizeSeoCanonicalInput(input?.seoCanonicalUrl),
+    focusKeyword: sanitizeOptionalText(input?.focusKeyword, 120),
+    secondaryKeywords: sanitizeOptionalText(input?.secondaryKeywords, 300),
+    ogTitle: sanitizeOptionalText(input?.ogTitle, 160),
+    ogDescription: sanitizeOptionalText(input?.ogDescription, 320),
+    ogImageUrl: isValidShopImageUrl(input?.ogImageUrl) ? String(input.ogImageUrl).trim() : null,
+    noIndex: Boolean(input?.noIndex),
+    aeoDirectAnswer: sanitizeOptionalText(input?.aeoDirectAnswer, 1200),
+    aeoFaqs: normalizeProductFaqs(input?.aeoFaqs),
+    publishedAt: status === 'PUBLISHED' ? now : null,
+    createdById: actor?.id || null,
+    updatedById: actor?.id || null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  // Persist base columns in Supabase Product table
+  const dbPayload: Record<string, any> = {
+    id: record.id,
+    name: record.name,
+    description: record.description,
+    price: record.price,
+    discountPrice: record.discountPrice,
+    stockQuantity: record.stockQuantity,
+    category: record.category,
+    imageUrl: record.imageUrl,
+    rating: record.rating,
+    isFeatured: record.isFeatured,
+    isBestSeller: record.isBestSeller,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  };
+
+  if (extendedProductColumnsSupported) {
+    Object.assign(dbPayload, {
+      slug: record.slug,
+      sku: record.sku,
+      shortDescription: record.shortDescription,
+      fullDescription: record.fullDescription,
+      priceLabel: record.priceLabel,
+      showPublicPrice: record.showPublicPrice,
+      trackStock: record.trackStock,
+      availabilityStatus: record.availabilityStatus,
+      categoryId: record.categoryId,
+      brand: record.brand,
+      model: record.model,
+      galleryImagesJson: record.galleryImages,
+      specificationsJson: record.specifications,
+      customEnquiryMessage: record.customEnquiryMessage,
+      status: record.status,
+      publishedAt: record.publishedAt,
+      createdById: record.createdById,
+      updatedById: record.updatedById,
+    });
+  }
+
+  if (productSeoColumnsSupported) {
+    Object.assign(dbPayload, {
+      seoTitle: record.seoTitle,
+      seoMetaDescription: record.seoMetaDescription,
+      seoCanonicalUrl: record.seoCanonicalUrl,
+      focusKeyword: record.focusKeyword,
+      secondaryKeywords: record.secondaryKeywords,
+      ogTitle: record.ogTitle,
+      ogDescription: record.ogDescription,
+      ogImageUrl: record.ogImageUrl,
+      noIndex: Boolean(record.noIndex),
+      aeoDirectAnswer: record.aeoDirectAnswer,
+      aeoFaqsJson: record.aeoFaqs || [],
+    });
+  }
+
+  const { error: insertErr } = await supabaseAdmin.from('Product').insert([dbPayload]);
+  if (insertErr) {
+    console.warn('[SHOP PRODUCT INSERT WARN]', insertErr.message);
+  }
+
+  memorySnapshot.productsMeta[record.id] = record;
+  memorySnapshot.deletedProductIds = memorySnapshot.deletedProductIds.filter((d) => d !== record.id);
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_PRODUCT', 'UPSERT', record.id, record, actor);
+
+  notifyShopSeoChanged();
+  await broadcastServerChange('ShopProduct', 'CREATE', record.id, record);
+  await broadcastServerChange('Product', 'CREATE', record.id, record);
+
+  return record;
+}
+
+export async function updateShopProduct(
+  id: string,
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopProductRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const existingProducts = await listShopProducts();
+  const existing = existingProducts.find((p) => p.id === id);
+  if (!existing) {
+    throw Object.assign(new Error('Product not found.'), { status: 404 });
+  }
+
+  const categories = await listShopCategories({ includeArchived: true });
+  const name = input?.name !== undefined ? sanitizeSafeText(input.name, 200) : existing.name;
+  if (!name) {
+    throw Object.assign(new Error('Product title cannot be empty.'), { status: 400 });
+  }
+
+  let slug = existing.slug;
+  if (input?.slug !== undefined) {
+    const requestedSlug = slugifyShopText(input.slug);
+    if (!requestedSlug) {
+      throw Object.assign(new Error('Product slug cannot be empty.'), { status: 400 });
+    }
+    const slugConflict = existingProducts.find((p) => p.id !== id && p.slug.toLowerCase() === requestedSlug);
+    if (slugConflict) {
+      throw Object.assign(new Error(`Product slug "${requestedSlug}" is already in use.`), { status: 409 });
+    }
+    slug = requestedSlug;
+  }
+
+  let sku = existing.sku;
+  if (input?.sku !== undefined) {
+    sku = sanitizeOptionalText(input.sku, 80);
+    if (sku) {
+      const skuConflict = existingProducts.find(
+        (p) => p.id !== id && (p.sku || '').toLowerCase() === sku!.toLowerCase()
+      );
+      if (skuConflict) {
+        throw Object.assign(new Error(`SKU "${sku}" is already assigned to another product.`), { status: 409 });
+      }
+    }
+  }
+
+  let categoryId = input?.categoryId !== undefined ? sanitizeOptionalText(input.categoryId, 80) : existing.categoryId;
+  let categoryName = input?.category !== undefined ? sanitizeSafeText(input.category, 120) : existing.category;
+  if (input?.categoryId !== undefined) {
+    if (categoryId) {
+      const matchedCat = categories.find((c) => c.id === categoryId);
+      if (!matchedCat) {
+        throw Object.assign(new Error('Selected product category does not exist.'), { status: 400 });
+      }
+      categoryName = matchedCat.name;
+    } else if (!categoryName) {
+      categoryName = 'Uncategorized';
+    }
+  } else if (input?.category !== undefined && categoryName) {
+    const matchedByName = categories.find((c) => c.name.toLowerCase() === categoryName.toLowerCase());
+    if (matchedByName) {
+      categoryId = matchedByName.id;
+      categoryName = matchedByName.name;
+    }
+  }
+
+  const now = new Date().toISOString();
+  const stockQuantity =
+    input?.stockQuantity !== undefined
+      ? Math.max(0, Math.floor(Number(input.stockQuantity) || 0))
+      : existing.stockQuantity;
+  const trackStock = input?.trackStock !== undefined ? Boolean(input.trackStock) : existing.trackStock;
+  const price =
+    input?.price !== undefined
+      ? Math.max(0, Number(input.price) || 0)
+      : existing.price;
+  const discountPrice =
+    input?.discountPrice !== undefined
+      ? input.discountPrice !== null && input.discountPrice !== '' && Number(input.discountPrice) > 0
+        ? Number(input.discountPrice)
+        : null
+      : existing.discountPrice;
+
+  const status = input?.status !== undefined ? normalizeProductStatus(input.status, existing.status) : existing.status;
+  const availabilityStatus =
+    input?.availabilityStatus !== undefined
+      ? normalizeAvailabilityStatus(input.availabilityStatus, stockQuantity, trackStock)
+      : normalizeAvailabilityStatus(existing.availabilityStatus, stockQuantity, trackStock);
+
+  const galleryImages =
+    input?.galleryImages !== undefined || input?.imageUrl !== undefined
+      ? normalizeGalleryImages(
+          input?.galleryImages !== undefined ? input.galleryImages : existing.galleryImages,
+          input?.imageUrl !== undefined ? input.imageUrl : existing.imageUrl,
+          name
+        )
+      : existing.galleryImages;
+
+  const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
+  const imageUrl =
+    input?.imageUrl === '' && (!input?.galleryImages || input.galleryImages.length === 0)
+      ? null
+      : mainImage?.url || (input?.imageUrl !== undefined ? (isValidShopImageUrl(input.imageUrl) ? String(input.imageUrl).trim() : null) : existing.imageUrl);
+
+  const specifications =
+    input?.specifications !== undefined ? normalizeSpecifications(input.specifications) : existing.specifications;
+
+  const shortDescription =
+    input?.shortDescription !== undefined ? sanitizeOptionalText(input.shortDescription, 500) : existing.shortDescription;
+  const fullDescription =
+    input?.fullDescription !== undefined || input?.description !== undefined
+      ? sanitizeOptionalText(input?.fullDescription ?? input?.description, 10000)
+      : existing.fullDescription;
+
+  const updated: ShopProductRecord = {
+    ...existing,
+    name,
+    slug,
+    sku,
+    categoryId,
+    category: categoryName || 'Uncategorized',
+    brand: input?.brand !== undefined ? sanitizeOptionalText(input.brand, 100) : existing.brand,
+    model: input?.model !== undefined ? sanitizeOptionalText(input.model, 140) : existing.model,
+    shortDescription,
+    fullDescription,
+    description: fullDescription || shortDescription,
+    price,
+    discountPrice,
+    priceLabel: input?.priceLabel !== undefined ? sanitizeOptionalText(input.priceLabel, 120) : existing.priceLabel,
+    showPublicPrice: input?.showPublicPrice !== undefined ? Boolean(input.showPublicPrice) : existing.showPublicPrice,
+    availabilityStatus,
+    stockQuantity,
+    trackStock,
+    customEnquiryMessage:
+      input?.customEnquiryMessage !== undefined
+        ? sanitizeOptionalText(input.customEnquiryMessage, 500)
+        : existing.customEnquiryMessage,
+    imageUrl,
+    galleryImages,
+    specifications,
+    status,
+    isFeatured: input?.isFeatured !== undefined ? Boolean(input.isFeatured) : existing.isFeatured,
+    isBestSeller: input?.isBestSeller !== undefined ? Boolean(input.isBestSeller) : existing.isBestSeller,
+    seoTitle: input?.seoTitle !== undefined ? sanitizeOptionalText(input.seoTitle, 160) : existing.seoTitle,
+    seoMetaDescription:
+      input?.seoMetaDescription !== undefined
+        ? sanitizeOptionalText(input.seoMetaDescription, 320)
+        : existing.seoMetaDescription,
+    seoCanonicalUrl:
+      input?.seoCanonicalUrl !== undefined
+        ? normalizeSeoCanonicalInput(input.seoCanonicalUrl)
+        : existing.seoCanonicalUrl,
+    focusKeyword:
+      input?.focusKeyword !== undefined ? sanitizeOptionalText(input.focusKeyword, 120) : existing.focusKeyword,
+    secondaryKeywords:
+      input?.secondaryKeywords !== undefined
+        ? sanitizeOptionalText(input.secondaryKeywords, 300)
+        : existing.secondaryKeywords,
+    ogTitle: input?.ogTitle !== undefined ? sanitizeOptionalText(input.ogTitle, 160) : existing.ogTitle,
+    ogDescription:
+      input?.ogDescription !== undefined ? sanitizeOptionalText(input.ogDescription, 320) : existing.ogDescription,
+    ogImageUrl:
+      input?.ogImageUrl !== undefined
+        ? isValidShopImageUrl(input.ogImageUrl)
+          ? String(input.ogImageUrl).trim()
+          : null
+        : existing.ogImageUrl,
+    noIndex: input?.noIndex !== undefined ? Boolean(input.noIndex) : Boolean(existing.noIndex),
+    aeoDirectAnswer:
+      input?.aeoDirectAnswer !== undefined
+        ? sanitizeOptionalText(input.aeoDirectAnswer, 1200)
+        : existing.aeoDirectAnswer,
+    aeoFaqs: input?.aeoFaqs !== undefined ? normalizeProductFaqs(input.aeoFaqs) : existing.aeoFaqs || [],
+    publishedAt: status === 'PUBLISHED' ? existing.publishedAt || now : existing.publishedAt,
+    updatedById: actor?.id || existing.updatedById,
+    updatedAt: now,
+  };
+
+  const dbPayload: Record<string, any> = {
+    name: updated.name,
+    description: updated.description,
+    price: updated.price,
+    discountPrice: updated.discountPrice,
+    stockQuantity: updated.stockQuantity,
+    category: updated.category,
+    imageUrl: updated.imageUrl,
+    isFeatured: updated.isFeatured,
+    isBestSeller: updated.isBestSeller,
+    updatedAt: updated.updatedAt,
+  };
+
+  if (extendedProductColumnsSupported) {
+    Object.assign(dbPayload, {
+      slug: updated.slug,
+      sku: updated.sku,
+      shortDescription: updated.shortDescription,
+      fullDescription: updated.fullDescription,
+      priceLabel: updated.priceLabel,
+      showPublicPrice: updated.showPublicPrice,
+      trackStock: updated.trackStock,
+      availabilityStatus: updated.availabilityStatus,
+      categoryId: updated.categoryId,
+      brand: updated.brand,
+      model: updated.model,
+      galleryImagesJson: updated.galleryImages,
+      specificationsJson: updated.specifications,
+      customEnquiryMessage: updated.customEnquiryMessage,
+      status: updated.status,
+      publishedAt: updated.publishedAt,
+      updatedById: updated.updatedById,
+    });
+  }
+
+  if (productSeoColumnsSupported) {
+    Object.assign(dbPayload, {
+      seoTitle: updated.seoTitle,
+      seoMetaDescription: updated.seoMetaDescription,
+      seoCanonicalUrl: updated.seoCanonicalUrl,
+      focusKeyword: updated.focusKeyword,
+      secondaryKeywords: updated.secondaryKeywords,
+      ogTitle: updated.ogTitle,
+      ogDescription: updated.ogDescription,
+      ogImageUrl: updated.ogImageUrl,
+      noIndex: Boolean(updated.noIndex),
+      aeoDirectAnswer: updated.aeoDirectAnswer,
+      aeoFaqsJson: updated.aeoFaqs || [],
+    });
+  }
+
+  const { error: updateErr } = await supabaseAdmin.from('Product').update(dbPayload).eq('id', id);
+  if (updateErr) {
+    console.warn('[SHOP PRODUCT UPDATE WARN]', updateErr.message);
+  }
+
+  memorySnapshot.productsMeta[id] = updated;
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_PRODUCT', 'UPSERT', id, updated, actor);
+
+  if (existing.slug && updated.slug && existing.slug !== updated.slug) {
+    await upsertAutoSlugRedirect({
+      sourcePath: `/shop/${existing.slug}`,
+      targetPath: `/shop/${updated.slug}`,
+      entityType: 'PRODUCT',
+      entityId: updated.id,
+      actor,
+      notes: `Auto 301 redirect after product slug change for "${updated.name}"`,
+    });
+  }
+
+  if (updated.status === 'ARCHIVED') {
+    await deactivateRedirectsForTarget(`/shop/${updated.slug}`, actor);
+  }
+
+  notifyShopSeoChanged();
+  await broadcastServerChange('ShopProduct', 'UPDATE', id, updated);
+  await broadcastServerChange('Product', 'UPDATE', id, updated);
+
+  return updated;
+}
+
+export async function deleteShopProduct(
+  id: string,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<void> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const existing = await getShopProductById(id);
+  if (!existing) {
+    throw Object.assign(new Error('Product not found.'), { status: 404 });
+  }
+
+  const { error } = await supabaseAdmin.from('Product').delete().eq('id', id);
+  if (error) {
+    console.warn('[SHOP PRODUCT DELETE WARN]', error.message);
+  }
+
+  delete memorySnapshot.productsMeta[id];
+  if (!memorySnapshot.deletedProductIds.includes(id)) {
+    memorySnapshot.deletedProductIds.push(id);
+  }
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_PRODUCT', 'DELETE', id, { id, name: existing.name }, actor);
+  await deactivateRedirectsForTarget(`/shop/${existing.slug}`, actor);
+
+  notifyShopSeoChanged();
+  await broadcastServerChange('ShopProduct', 'DELETE', id);
+  await broadcastServerChange('Product', 'DELETE', id);
+}
+
+// ============================================================================
+// CATEGORY MUTATIONS
+// ============================================================================
+
+async function generateUniqueCategorySlug(baseInput: string, excludeId?: string): Promise<string> {
+  const existing = await listShopCategories({ includeArchived: true });
+  const used = new Set(existing.filter((c) => c.id !== excludeId).map((c) => c.slug.toLowerCase()));
+  const base = slugifyShopText(baseInput) || `category-${Date.now()}`;
+  if (!used.has(base)) return base;
+  let counter = 2;
+  while (used.has(`${base}-${counter}`)) counter += 1;
+  return `${base}-${counter}`;
+}
+
+export async function createShopCategory(
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopCategoryRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const name = sanitizeSafeText(input?.name, 120);
+  if (!name) {
+    throw Object.assign(new Error('Category name is required.'), { status: 400 });
+  }
+
+  const existing = await listShopCategories({ includeArchived: true });
+  if (existing.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+    throw Object.assign(new Error(`Category "${name}" already exists.`), { status: 409 });
+  }
+
+  const requestedSlug = input?.slug ? slugifyShopText(input.slug) : '';
+  if (requestedSlug && existing.some((c) => c.slug.toLowerCase() === requestedSlug)) {
+    throw Object.assign(new Error(`Category slug "${requestedSlug}" is already in use.`), { status: 409 });
+  }
+
+  const slug = requestedSlug || (await generateUniqueCategorySlug(name));
+  const now = new Date().toISOString();
+  const statusUpper = String(input?.status || 'ACTIVE').trim().toUpperCase() as ShopCategoryStatus;
+  const status: ShopCategoryStatus = VALID_CATEGORY_STATUSES.has(statusUpper) ? statusUpper : 'ACTIVE';
+
+  const record: ShopCategoryRecord = {
+    id: uuidv4(),
+    name,
+    slug,
+    imageUrl: isValidShopImageUrl(input?.imageUrl) ? String(input.imageUrl).trim() : null,
+    shortDescription: sanitizeOptionalText(input?.shortDescription, 500),
+    displayOrder: Number.isFinite(Number(input?.displayOrder)) ? Number(input.displayOrder) : existing.length + 1,
+    status,
+    isArchived: status === 'ARCHIVED' || Boolean(input?.isArchived),
+    seoMetaTitle: sanitizeOptionalText(input?.seoMetaTitle, 160),
+    seoMetaDescription: sanitizeOptionalText(input?.seoMetaDescription, 320),
+    seoCanonicalSlug: input?.seoCanonicalSlug ? slugifyShopText(input.seoCanonicalSlug) : null,
+    productCount: 0,
+    createdById: actor?.id || null,
+    updatedById: actor?.id || null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  if (shopCategoryTableSupported) {
+    const { productCount: _pc, ...dbCat } = record;
+    const { error } = await supabaseAdmin.from('ShopCategory').insert([dbCat]);
+    if (error) console.warn('[SHOP CATEGORY INSERT WARN]', error.message);
+  }
+
+  memorySnapshot.categories[record.id] = record;
+  memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_CATEGORY', 'UPSERT', record.id, record, actor);
+
+  notifyShopSeoChanged();
+  await broadcastServerChange('ShopCategory', 'CREATE', record.id, record);
+  return record;
+}
+
+export async function updateShopCategory(
+  id: string,
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopCategoryRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const existingList = await listShopCategories({ includeArchived: true });
+  const existing = existingList.find((c) => c.id === id);
+  if (!existing) {
+    throw Object.assign(new Error('Category not found.'), { status: 404 });
+  }
+
+  const name = input?.name !== undefined ? sanitizeSafeText(input.name, 120) : existing.name;
+  if (!name) {
+    throw Object.assign(new Error('Category name cannot be empty.'), { status: 400 });
+  }
+
+  if (existingList.some((c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase())) {
+    throw Object.assign(new Error(`Category "${name}" already exists.`), { status: 409 });
+  }
+
+  let slug = existing.slug;
+  if (input?.slug !== undefined) {
+    const requestedSlug = slugifyShopText(input.slug);
+    if (!requestedSlug) {
+      throw Object.assign(new Error('Category slug cannot be empty.'), { status: 400 });
+    }
+    if (existingList.some((c) => c.id !== id && c.slug.toLowerCase() === requestedSlug)) {
+      throw Object.assign(new Error(`Category slug "${requestedSlug}" is already in use.`), { status: 409 });
+    }
+    slug = requestedSlug;
+  }
+
+  const nextStatusRaw = input?.status !== undefined ? String(input.status).trim().toUpperCase() : existing.status;
+  const status: ShopCategoryStatus = VALID_CATEGORY_STATUSES.has(nextStatusRaw as ShopCategoryStatus)
+    ? (nextStatusRaw as ShopCategoryStatus)
+    : existing.status;
+  const isArchived =
+    input?.isArchived !== undefined ? Boolean(input.isArchived) : status === 'ARCHIVED';
+
+  const updated: ShopCategoryRecord = {
+    ...existing,
+    name,
+    slug,
+    imageUrl:
+      input?.imageUrl !== undefined
+        ? isValidShopImageUrl(input.imageUrl)
+          ? String(input.imageUrl).trim()
+          : null
+        : existing.imageUrl,
+    shortDescription:
+      input?.shortDescription !== undefined
+        ? sanitizeOptionalText(input.shortDescription, 500)
+        : existing.shortDescription,
+    displayOrder:
+      input?.displayOrder !== undefined && Number.isFinite(Number(input.displayOrder))
+        ? Number(input.displayOrder)
+        : existing.displayOrder,
+    status: isArchived ? 'ARCHIVED' : status,
+    isArchived,
+    seoMetaTitle:
+      input?.seoMetaTitle !== undefined ? sanitizeOptionalText(input.seoMetaTitle, 160) : existing.seoMetaTitle,
+    seoMetaDescription:
+      input?.seoMetaDescription !== undefined
+        ? sanitizeOptionalText(input.seoMetaDescription, 320)
+        : existing.seoMetaDescription,
+    seoCanonicalSlug:
+      input?.seoCanonicalSlug !== undefined
+        ? input.seoCanonicalSlug
+          ? slugifyShopText(input.seoCanonicalSlug)
+          : null
+        : existing.seoCanonicalSlug,
+    updatedById: actor?.id || existing.updatedById,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (shopCategoryTableSupported) {
+    const { productCount: _pc, id: _id, ...dbCat } = updated;
+    await supabaseAdmin.from('ShopCategory').update(dbCat).eq('id', id);
+  }
+
+  memorySnapshot.categories[id] = updated;
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_CATEGORY', 'UPSERT', id, updated, actor);
+
+  // If category renamed, keep linked products synchronized
+  if (existing.name !== updated.name) {
+    const products = await listShopProducts();
+    for (const prod of products) {
+      if (prod.categoryId === id || prod.category.toLowerCase() === existing.name.toLowerCase()) {
+        await updateShopProduct(
+          prod.id,
+          { categoryId: id, category: updated.name },
+          actor
+        );
+      }
+    }
+  }
+
+  if (existing.slug && updated.slug && existing.slug !== updated.slug) {
+    await upsertAutoSlugRedirect({
+      sourcePath: `/shop?category=${existing.slug}`,
+      targetPath: `/shop?category=${updated.slug}`,
+      entityType: 'CATEGORY',
+      entityId: updated.id,
+      actor,
+      notes: `Auto 301 redirect after category slug change for "${updated.name}"`,
+    });
+  }
+
+  if (updated.isArchived || updated.status === 'ARCHIVED') {
+    await deactivateRedirectsForTarget(`/shop?category=${updated.slug}`, actor);
+  }
+
+  notifyShopSeoChanged();
+  await broadcastServerChange('ShopCategory', 'UPDATE', id, updated);
+  return updated;
+}
+
+export async function deleteOrArchiveShopCategory(
+  id: string,
+  options: { reassignToCategoryId?: string | null; archiveOnly?: boolean },
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<{ action: 'ARCHIVED' | 'DELETED'; reassignedCount: number }> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const existingList = await listShopCategories({ includeArchived: true });
+  const existing = existingList.find((c) => c.id === id);
+  if (!existing) {
+    throw Object.assign(new Error('Category not found.'), { status: 404 });
+  }
+
+  const allProducts = await listShopProducts();
+  const linkedProducts = allProducts.filter(
+    (p) => p.categoryId === id || (!p.categoryId && p.category.toLowerCase() === existing.name.toLowerCase())
+  );
+
+  if (options.archiveOnly) {
+    await updateShopCategory(id, { status: 'ARCHIVED', isArchived: true }, actor);
+    return { action: 'ARCHIVED', reassignedCount: 0 };
+  }
+
+  if (linkedProducts.length > 0) {
+    if (!options.reassignToCategoryId) {
+      throw Object.assign(
+        new Error(
+          `Cannot delete "${existing.name}" because ${linkedProducts.length} product(s) are assigned to it. Reassign those products to another category or archive the category instead.`
+        ),
+        {
+          status: 409,
+          code: 'CATEGORY_HAS_PRODUCTS',
+          productCount: linkedProducts.length,
+        }
+      );
+    }
+
+    if (options.reassignToCategoryId === id) {
+      throw Object.assign(new Error('Cannot reassign products to the same category being deleted.'), { status: 400 });
+    }
+
+    const targetCategory = existingList.find((c) => c.id === options.reassignToCategoryId && !c.isArchived);
+    if (!targetCategory) {
+      throw Object.assign(new Error('Reassignment target category was not found or is archived.'), { status: 400 });
+    }
+
+    for (const prod of linkedProducts) {
+      await updateShopProduct(prod.id, { categoryId: targetCategory.id, category: targetCategory.name }, actor);
+    }
+  }
+
+  if (shopCategoryTableSupported) {
+    await supabaseAdmin.from('ShopCategory').delete().eq('id', id);
+  }
+
+  delete memorySnapshot.categories[id];
+  if (!memorySnapshot.deletedCategoryIds.includes(id)) {
+    memorySnapshot.deletedCategoryIds.push(id);
+  }
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_CATEGORY', 'DELETE', id, { id, name: existing.name }, actor);
+  await deactivateRedirectsForTarget(`/shop?category=${existing.slug}`, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange('ShopCategory', 'DELETE', id);
+
+  return { action: 'DELETED', reassignedCount: linkedProducts.length };
+}
+
+// ============================================================================
+// MEDIA LIBRARY
+// ============================================================================
+
+export async function listShopMedia(filters?: { entityType?: string; search?: string }): Promise<ShopMediaRecord[]> {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const mediaMap = new Map<string, ShopMediaRecord>();
+
+  if (shopMediaTableSupported) {
+    try {
+      const { data, error } = await supabaseAdmin.from('ShopMedia').select('*').order('createdAt', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        for (const r of data) {
+          if (!snapshot.deletedMediaIds.includes(r.id)) {
+            mediaMap.set(r.id, r);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  for (const [id, item] of Object.entries(snapshot.media)) {
+    if (!snapshot.deletedMediaIds.includes(id)) {
+      mediaMap.set(id, { ...(mediaMap.get(id) || {}), ...item });
+    }
+  }
+
+  const [products, categories, banners] = await Promise.all([
+    listShopProducts(),
+    listShopCategories({ includeArchived: true }),
+    listShopBanners(),
+  ]);
+
+  let items = Array.from(mediaMap.values()).map((asset) => {
+    const usedByTitles: string[] = [];
+    for (const p of products) {
+      const usedInProduct =
+        p.imageUrl === asset.url || p.galleryImages.some((g) => g.url === asset.url || g.mediaId === asset.id);
+      if (usedInProduct) usedByTitles.push(p.name);
+    }
+    for (const c of categories) {
+      if (c.imageUrl === asset.url) usedByTitles.push(`Category: ${c.name}`);
+    }
+    for (const b of banners) {
+      if (b.desktopImageUrl === asset.url || b.mobileImageUrl === asset.url) {
+        usedByTitles.push(`Banner: ${b.title}`);
+      }
+    }
+    return {
+      ...asset,
+      usageCount: usedByTitles.length,
+      usedByTitles,
+    };
+  });
+
+  if (filters?.entityType && filters.entityType !== 'ALL') {
+    const et = String(filters.entityType).toUpperCase();
+    items = items.filter((m) => m.entityType === et);
+  }
+
+  if (filters?.search && filters.search.trim()) {
+    const q = filters.search.trim().toLowerCase();
+    items = items.filter(
+      (m) =>
+        (m.fileName || '').toLowerCase().includes(q) ||
+        (m.altText || '').toLowerCase().includes(q) ||
+        (m.caption || '').toLowerCase().includes(q) ||
+        m.usedByTitles?.some((t) => t.toLowerCase().includes(q))
+    );
+  }
+
+  return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export async function createShopMediaRecord(
+  input: Omit<ShopMediaRecord, 'id' | 'createdAt' | 'updatedAt'>,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopMediaRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const now = new Date().toISOString();
+  const record: ShopMediaRecord = {
+    id: uuidv4(),
+    url: input.url,
+    secureUrl: input.secureUrl || input.url,
+    publicId: input.publicId || null,
+    storageProvider: input.storageProvider || 'LOCAL_STORAGE',
+    folder: input.folder || 'mts_lab/products',
+    fileName: sanitizeOptionalText(input.fileName, 200),
+    mimeType: input.mimeType,
+    format: sanitizeOptionalText(input.format, 20),
+    bytes: Number(input.bytes) || 0,
+    width: input.width ?? null,
+    height: input.height ?? null,
+    altText: sanitizeOptionalText(input.altText, 240),
+    caption: sanitizeOptionalText(input.caption, 300),
+    entityType: input.entityType || 'PRODUCT',
+    entityId: sanitizeOptionalText(input.entityId, 80),
+    uploadedById: actor?.id || null,
+    uploadedByName: actor?.name || 'Staff',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  if (shopMediaTableSupported) {
+    const { usageCount: _uc, usedByTitles: _ut, ...dbMedia } = record;
+    const { error } = await supabaseAdmin.from('ShopMedia').insert([dbMedia]);
+    if (error) console.warn('[SHOP MEDIA INSERT WARN]', error.message);
+  }
+
+  memorySnapshot.media[record.id] = record;
+  memorySnapshot.deletedMediaIds = memorySnapshot.deletedMediaIds.filter((d) => d !== record.id);
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_MEDIA', 'UPSERT', record.id, record, actor);
+  await broadcastServerChange('ShopMedia', 'CREATE', record.id, record);
+
+  return { ...record, usageCount: 0, usedByTitles: [] };
+}
+
+export async function updateShopMediaMetadata(
+  id: string,
+  input: { altText?: string | null; caption?: string | null; entityType?: 'PRODUCT' | 'CATEGORY' | 'BANNER' | 'LIBRARY' },
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopMediaRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const mediaList = await listShopMedia();
+  const existing = mediaList.find((m) => m.id === id);
+  if (!existing) {
+    throw Object.assign(new Error('Media asset not found.'), { status: 404 });
+  }
+
+  const updated: ShopMediaRecord = {
+    ...existing,
+    altText: input.altText !== undefined ? sanitizeOptionalText(input.altText, 240) : existing.altText,
+    caption: input.caption !== undefined ? sanitizeOptionalText(input.caption, 300) : existing.caption,
+    entityType: input.entityType || existing.entityType,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (shopMediaTableSupported) {
+    await supabaseAdmin
+      .from('ShopMedia')
+      .update({
+        altText: updated.altText,
+        caption: updated.caption,
+        entityType: updated.entityType,
+        updatedAt: updated.updatedAt,
+      })
+      .eq('id', id);
+  }
+
+  const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updated;
+  memorySnapshot.media[id] = cleanRecord;
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_MEDIA', 'UPSERT', id, cleanRecord, actor);
+  await broadcastServerChange('ShopMedia', 'UPDATE', id, updated);
+
+  return updated;
+}
+
+export async function deleteShopMediaAsset(
+  id: string,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<void> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const mediaList = await listShopMedia();
+  const existing = mediaList.find((m) => m.id === id);
+  if (!existing) {
+    throw Object.assign(new Error('Media asset not found.'), { status: 404 });
+  }
+
+  // Delete from storage provider safely
+  if (existing.storageProvider === 'CLOUDINARY' && existing.publicId && isCloudinaryConfigured()) {
+    try {
+      await deleteFromCloudinary(existing.publicId, 'image');
+    } catch (err) {
+      console.warn('[SHOP MEDIA CLOUDINARY DELETE WARN]', err);
+    }
+  } else if (existing.url && existing.url.startsWith('/uploads/')) {
+    const fileName = path.basename(existing.url);
+    const localPath = path.join(process.cwd(), 'uploads', fileName);
+    if (fs.existsSync(localPath)) {
+      try {
+        fs.unlinkSync(localPath);
+      } catch (_) {}
+    }
+  }
+
+  if (shopMediaTableSupported) {
+    await supabaseAdmin.from('ShopMedia').delete().eq('id', id);
+  }
+
+  delete memorySnapshot.media[id];
+  if (!memorySnapshot.deletedMediaIds.includes(id)) {
+    memorySnapshot.deletedMediaIds.push(id);
+  }
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_MEDIA', 'DELETE', id, { id, url: existing.url }, actor);
+  await broadcastServerChange('ShopMedia', 'DELETE', id);
+}
+
+// ============================================================================
+// PHASE 2: BANNER MANAGEMENT
+// ============================================================================
+
+function parseOptionalIsoDate(value: unknown, fieldName: string): string | null {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = new Date(String(value));
+  if (Number.isNaN(parsed.getTime())) {
+    throw Object.assign(new Error(`Invalid ${fieldName} date/time format.`), { status: 400 });
+  }
+  return parsed.toISOString();
+}
+
+function normalizeBannerRecord(raw: any): ShopBannerRecord {
+  const placementRaw = String(raw?.placement || 'SHOP_HERO').trim().toUpperCase() as ShopBannerPlacement;
+  const placement: ShopBannerPlacement = VALID_BANNER_PLACEMENTS.has(placementRaw)
+    ? placementRaw
+    : 'SHOP_HERO';
+
+  const statusRaw = String(raw?.status || 'ACTIVE').trim().toUpperCase() as ShopBannerStatus;
+  const status: ShopBannerStatus = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : 'ACTIVE';
+
+  const sanitizedCtaUrl = sanitizeShopCtaUrl(raw?.ctaUrl);
+  const desktopImageUrl = isValidShopImageUrl(raw?.desktopImageUrl)
+    ? String(raw.desktopImageUrl).trim()
+    : '/assets/images/shop-hero-showcase.jpg';
+  const mobileImageUrl = isValidShopImageUrl(raw?.mobileImageUrl)
+    ? String(raw.mobileImageUrl).trim()
+    : null;
+
+  return {
+    id: String(raw?.id || uuidv4()),
+    title: sanitizeSafeText(raw?.title, 180) || 'Untitled Banner',
+    subtitle: sanitizeOptionalText(raw?.subtitle, 240),
+    promotionalDescription: sanitizeOptionalText(raw?.promotionalDescription, 1200),
+    desktopImageUrl,
+    mobileImageUrl,
+    ctaText: sanitizeOptionalText(raw?.ctaText, 80),
+    ctaUrl: sanitizedCtaUrl,
+    placement,
+    categoryId: sanitizeOptionalText(raw?.categoryId, 80),
+    categoryName: sanitizeOptionalText(raw?.categoryName, 120),
+    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Number(raw.displayOrder) : 1,
+    status,
+    startsAt: raw?.startsAt ? new Date(raw.startsAt).toISOString() : null,
+    endsAt: raw?.endsAt ? new Date(raw.endsAt).toISOString() : null,
+    createdById: raw?.createdById || null,
+    updatedById: raw?.updatedById || null,
+    createdAt: raw?.createdAt || new Date().toISOString(),
+    updatedAt: raw?.updatedAt || new Date().toISOString(),
+  };
+}
+
+export async function listShopBanners(filters?: {
+  placement?: string;
+  status?: string;
+  categoryId?: string;
+  activeEligibleOnly?: boolean;
+}): Promise<ShopBannerRecord[]> {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const bannerMap = new Map<string, any>();
+
+  if (shopBannerTableSupported) {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('ShopBanner')
+        .select('*')
+        .order('displayOrder', { ascending: true });
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          if (!snapshot.deletedBannerIds.includes(row.id)) {
+            bannerMap.set(row.id, row);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  for (const [id, b] of Object.entries(snapshot.banners)) {
+    if (!snapshot.deletedBannerIds.includes(id)) {
+      bannerMap.set(id, { ...(bannerMap.get(id) || {}), ...b });
+    }
+  }
+
+  let banners = Array.from(bannerMap.values()).map(normalizeBannerRecord);
+
+  if (filters?.placement && filters.placement !== 'ALL') {
+    const targetPlacement = String(filters.placement).trim().toUpperCase();
+    banners = banners.filter((b) => b.placement === targetPlacement);
+  }
+
+  if (filters?.categoryId && filters.categoryId !== 'ALL') {
+    banners = banners.filter((b) => !b.categoryId || b.categoryId === filters.categoryId);
+  }
+
+  if (filters?.activeEligibleOnly) {
+    const now = new Date();
+    banners = banners.filter((b) => isShopBannerCurrentlyEligible(b, now));
+  } else if (filters?.status && filters.status !== 'ALL') {
+    const targetStatus = String(filters.status).trim().toUpperCase();
+    banners = banners.filter((b) => b.status === targetStatus);
+  }
+
+  return banners.sort(
+    (a, b) => a.displayOrder - b.displayOrder || new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+  );
+}
+
+export async function getShopBannerById(id: string): Promise<ShopBannerRecord | null> {
+  const banners = await listShopBanners();
+  return banners.find((b) => b.id === id) || null;
+}
+
+export async function createShopBanner(
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopBannerRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const title = sanitizeSafeText(input?.title, 180);
+  if (!title) {
+    throw Object.assign(new Error('Banner title is required.'), { status: 400 });
+  }
+
+  if (!isValidShopImageUrl(input?.desktopImageUrl)) {
+    throw Object.assign(new Error('A valid desktop banner image URL is required.'), { status: 400 });
+  }
+
+  if (input?.mobileImageUrl && !isValidShopImageUrl(input.mobileImageUrl)) {
+    throw Object.assign(new Error('Mobile banner image URL is invalid.'), { status: 400 });
+  }
+
+  const rawCtaUrl = input?.ctaUrl !== undefined && input?.ctaUrl !== null ? String(input.ctaUrl).trim() : '';
+  const ctaUrl = rawCtaUrl ? sanitizeShopCtaUrl(rawCtaUrl) : null;
+  if (rawCtaUrl && !ctaUrl) {
+    throw Object.assign(new Error('CTA destination URL must be a safe relative path or http/https URL.'), { status: 400 });
+  }
+
+  const placementRaw = String(input?.placement || 'SHOP_HERO').trim().toUpperCase() as ShopBannerPlacement;
+  if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
+    throw Object.assign(new Error('Invalid banner placement.'), { status: 400 });
+  }
+
+  const startsAt = parseOptionalIsoDate(input?.startsAt, 'start');
+  const endsAt = parseOptionalIsoDate(input?.endsAt, 'end');
+  if (startsAt && endsAt && new Date(endsAt).getTime() < new Date(startsAt).getTime()) {
+    throw Object.assign(new Error('Banner schedule end time must be after the start time.'), { status: 400 });
+  }
+
+  let categoryId = sanitizeOptionalText(input?.categoryId, 80);
+  let categoryName = sanitizeOptionalText(input?.categoryName, 120);
+  if (categoryId) {
+    const categories = await listShopCategories({ includeArchived: true });
+    const matched = categories.find((c) => c.id === categoryId);
+    if (!matched) {
+      throw Object.assign(new Error('Linked category does not exist.'), { status: 400 });
+    }
+    categoryName = matched.name;
+  }
+
+  const existing = await listShopBanners();
+  const statusRaw = String(input?.status || 'ACTIVE').trim().toUpperCase() as ShopBannerStatus;
+  const status: ShopBannerStatus = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : 'ACTIVE';
+  const now = new Date().toISOString();
+
+  const record: ShopBannerRecord = {
+    id: uuidv4(),
+    title,
+    subtitle: sanitizeOptionalText(input?.subtitle, 240),
+    promotionalDescription: sanitizeOptionalText(input?.promotionalDescription, 1200),
+    desktopImageUrl: String(input.desktopImageUrl).trim(),
+    mobileImageUrl: input?.mobileImageUrl ? String(input.mobileImageUrl).trim() : null,
+    ctaText: sanitizeOptionalText(input?.ctaText, 80),
+    ctaUrl,
+    placement: placementRaw,
+    categoryId,
+    categoryName,
+    displayOrder: Number.isFinite(Number(input?.displayOrder)) ? Number(input.displayOrder) : existing.length + 1,
+    status,
+    startsAt,
+    endsAt,
+    createdById: actor?.id || null,
+    updatedById: actor?.id || null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  if (shopBannerTableSupported) {
+    const { error } = await supabaseAdmin.from('ShopBanner').insert([record]);
+    if (error) console.warn('[SHOP BANNER INSERT WARN]', error.message);
+  }
+
+  memorySnapshot.banners[record.id] = record;
+  memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_BANNER', 'UPSERT', record.id, record, actor);
+  await broadcastServerChange('ShopBanner', 'CREATE', record.id, record);
+
+  return record;
+}
+
+export async function updateShopBanner(
+  id: string,
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopBannerRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const existing = await getShopBannerById(id);
+  if (!existing) {
+    throw Object.assign(new Error('Banner not found.'), { status: 404 });
+  }
+
+  const title = input?.title !== undefined ? sanitizeSafeText(input.title, 180) : existing.title;
+  if (!title) {
+    throw Object.assign(new Error('Banner title cannot be empty.'), { status: 400 });
+  }
+
+  const desktopImageUrl =
+    input?.desktopImageUrl !== undefined
+      ? isValidShopImageUrl(input.desktopImageUrl)
+        ? String(input.desktopImageUrl).trim()
+        : null
+      : existing.desktopImageUrl;
+  if (!desktopImageUrl) {
+    throw Object.assign(new Error('A valid desktop banner image URL is required.'), { status: 400 });
+  }
+
+  let mobileImageUrl = existing.mobileImageUrl;
+  if (input?.mobileImageUrl !== undefined) {
+    if (!input.mobileImageUrl) {
+      mobileImageUrl = null;
+    } else if (isValidShopImageUrl(input.mobileImageUrl)) {
+      mobileImageUrl = String(input.mobileImageUrl).trim();
+    } else {
+      throw Object.assign(new Error('Mobile banner image URL is invalid.'), { status: 400 });
+    }
+  }
+
+  let ctaUrl = existing.ctaUrl;
+  if (input?.ctaUrl !== undefined) {
+    const rawCtaUrl = input.ctaUrl !== null ? String(input.ctaUrl).trim() : '';
+    if (!rawCtaUrl) {
+      ctaUrl = null;
+    } else {
+      const cleaned = sanitizeShopCtaUrl(rawCtaUrl);
+      if (!cleaned) {
+        throw Object.assign(new Error('CTA destination URL must be a safe relative path or http/https URL.'), {
+          status: 400,
+        });
+      }
+      ctaUrl = cleaned;
+    }
+  }
+
+  let placement = existing.placement;
+  if (input?.placement !== undefined) {
+    const placementRaw = String(input.placement).trim().toUpperCase() as ShopBannerPlacement;
+    if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
+      throw Object.assign(new Error('Invalid banner placement.'), { status: 400 });
+    }
+    placement = placementRaw;
+  }
+
+  let status = existing.status;
+  if (input?.status !== undefined) {
+    const statusRaw = String(input.status).trim().toUpperCase() as ShopBannerStatus;
+    if (!VALID_BANNER_STATUSES.has(statusRaw)) {
+      throw Object.assign(new Error('Invalid banner status.'), { status: 400 });
+    }
+    status = statusRaw;
+  }
+
+  const startsAt = input?.startsAt !== undefined ? parseOptionalIsoDate(input.startsAt, 'start') : existing.startsAt;
+  const endsAt = input?.endsAt !== undefined ? parseOptionalIsoDate(input.endsAt, 'end') : existing.endsAt;
+  if (startsAt && endsAt && new Date(endsAt).getTime() < new Date(startsAt).getTime()) {
+    throw Object.assign(new Error('Banner schedule end time must be after the start time.'), { status: 400 });
+  }
+
+  let categoryId = input?.categoryId !== undefined ? sanitizeOptionalText(input.categoryId, 80) : existing.categoryId;
+  let categoryName =
+    input?.categoryName !== undefined ? sanitizeOptionalText(input.categoryName, 120) : existing.categoryName;
+  if (input?.categoryId !== undefined) {
+    if (categoryId) {
+      const categories = await listShopCategories({ includeArchived: true });
+      const matched = categories.find((c) => c.id === categoryId);
+      if (!matched) {
+        throw Object.assign(new Error('Linked category does not exist.'), { status: 400 });
+      }
+      categoryName = matched.name;
+    } else {
+      categoryName = null;
+    }
+  }
+
+  const updated: ShopBannerRecord = {
+    ...existing,
+    title,
+    subtitle: input?.subtitle !== undefined ? sanitizeOptionalText(input.subtitle, 240) : existing.subtitle,
+    promotionalDescription:
+      input?.promotionalDescription !== undefined
+        ? sanitizeOptionalText(input.promotionalDescription, 1200)
+        : existing.promotionalDescription,
+    desktopImageUrl,
+    mobileImageUrl,
+    ctaText: input?.ctaText !== undefined ? sanitizeOptionalText(input.ctaText, 80) : existing.ctaText,
+    ctaUrl,
+    placement,
+    categoryId,
+    categoryName,
+    displayOrder:
+      input?.displayOrder !== undefined && Number.isFinite(Number(input.displayOrder))
+        ? Number(input.displayOrder)
+        : existing.displayOrder,
+    status,
+    startsAt: startsAt || null,
+    endsAt: endsAt || null,
+    updatedById: actor?.id || existing.updatedById,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (shopBannerTableSupported) {
+    const { id: _id, ...dbBanner } = updated;
+    await supabaseAdmin.from('ShopBanner').update(dbBanner).eq('id', id);
+  }
+
+  memorySnapshot.banners[id] = updated;
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_BANNER', 'UPSERT', id, updated, actor);
+  await broadcastServerChange('ShopBanner', 'UPDATE', id, updated);
+
+  return updated;
+}
+
+export async function reorderShopBanners(
+  orderedIds: string[],
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopBannerRecord[]> {
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+    throw Object.assign(new Error('orderedIds array is required.'), { status: 400 });
+  }
+
+  const banners = await listShopBanners();
+  const byId = new Map(banners.map((b) => [b.id, b]));
+  const seen = new Set<string>();
+  const finalOrder: string[] = [];
+
+  for (const id of orderedIds) {
+    if (byId.has(id) && !seen.has(id)) {
+      seen.add(id);
+      finalOrder.push(id);
+    }
+  }
+  for (const b of banners) {
+    if (!seen.has(b.id)) finalOrder.push(b.id);
+  }
+
+  for (let idx = 0; idx < finalOrder.length; idx++) {
+    const id = finalOrder[idx];
+    const current = byId.get(id);
+    if (current && current.displayOrder !== idx + 1) {
+      await updateShopBanner(id, { displayOrder: idx + 1 }, actor);
+    }
+  }
+
+  return listShopBanners();
+}
+
+export async function deleteShopBanner(
+  id: string,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<void> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const existing = await getShopBannerById(id);
+  if (!existing) {
+    throw Object.assign(new Error('Banner not found.'), { status: 404 });
+  }
+
+  if (shopBannerTableSupported) {
+    await supabaseAdmin.from('ShopBanner').delete().eq('id', id);
+  }
+
+  delete memorySnapshot.banners[id];
+  if (!memorySnapshot.deletedBannerIds.includes(id)) {
+    memorySnapshot.deletedBannerIds.push(id);
+  }
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_BANNER', 'DELETE', id, { id, title: existing.title }, actor);
+  await broadcastServerChange('ShopBanner', 'DELETE', id);
+}
+
+// ============================================================================
+// PHASE 2: PUBLIC CATALOG, PRODUCT PROFILE & STAFF PREVIEW
+// ============================================================================
+
+export async function queryPublicShopCatalog(params?: {
+  search?: string;
+  category?: string;
+  categoryId?: string;
+  brand?: string;
+  availability?: string;
+  sort?: string;
+  featuredOnly?: boolean;
+  page?: number;
+  limit?: number;
+}): Promise<ShopPublicCatalogResponse> {
+  const [allPublished, rawCategories, activeBanners, shopConfig] = await Promise.all([
+    listShopProducts({ publicOnly: true }),
+    listShopCategories({ activeOnly: true }),
+    listShopBanners({ activeEligibleOnly: true }),
+    getShopSettings(),
+  ]);
+
+  const visiblePublished = shopConfig.store.showOutOfStockInCatalog
+    ? allPublished
+    : allPublished.filter((p) => p.availabilityStatus !== 'OUT_OF_STOCK');
+
+  const countByCatId = new Map<string, number>();
+  const countByCatName = new Map<string, number>();
+  const brandSet = new Set<string>();
+
+  for (const p of visiblePublished) {
+    if (p.categoryId) {
+      countByCatId.set(p.categoryId, (countByCatId.get(p.categoryId) || 0) + 1);
+    } else if (p.category) {
+      const k = p.category.trim().toLowerCase();
+      countByCatName.set(k, (countByCatName.get(k) || 0) + 1);
+    }
+    if (p.brand && p.brand.trim()) {
+      brandSet.add(p.brand.trim());
+    }
+  }
+
+  const categories = rawCategories.map((cat) => ({
+    ...cat,
+    productCount: (countByCatId.get(cat.id) || 0) + (countByCatName.get(cat.name.trim().toLowerCase()) || 0),
+  }));
+
+  const featuredProducts = visiblePublished
+    .filter((p) => p.isFeatured)
+    .slice(0, 8);
+
+  const latestProducts = [...visiblePublished]
+    .sort(
+      (a, b) =>
+        new Date(b.publishedAt || b.createdAt).getTime() -
+        new Date(a.publishedAt || a.createdAt).getTime()
+    )
+    .slice(0, 8);
+
+  let filtered = [...visiblePublished];
+
+  if (params?.categoryId && params.categoryId !== 'ALL') {
+    filtered = filtered.filter((p) => p.categoryId === params.categoryId);
+  } else if (params?.category && params.category !== 'ALL') {
+    const targetCat = params.category.trim().toLowerCase();
+    const matchedCat = categories.find(
+      (c) => c.slug.toLowerCase() === targetCat || c.name.toLowerCase() === targetCat
+    );
+    if (matchedCat) {
+      filtered = filtered.filter(
+        (p) => p.categoryId === matchedCat.id || p.category.toLowerCase() === matchedCat.name.toLowerCase()
+      );
+    } else {
+      filtered = filtered.filter((p) => p.category.toLowerCase() === targetCat);
+    }
+  }
+
+  if (params?.brand && params.brand !== 'ALL') {
+    const brandLower = params.brand.trim().toLowerCase();
+    filtered = filtered.filter((p) => (p.brand || '').toLowerCase() === brandLower);
+  }
+
+  if (params?.availability && params.availability !== 'ALL') {
+    const availUpper = params.availability.trim().toUpperCase();
+    filtered = filtered.filter((p) => p.availabilityStatus === availUpper);
+  }
+
+  if (params?.featuredOnly) {
+    filtered = filtered.filter((p) => p.isFeatured);
+  }
+
+  if (params?.search && params.search.trim()) {
+    const q = params.search.trim().toLowerCase();
+    filtered = filtered.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q) ||
+        (p.sku || '').toLowerCase().includes(q) ||
+        (p.brand || '').toLowerCase().includes(q) ||
+        (p.model || '').toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        (p.shortDescription || '').toLowerCase().includes(q) ||
+        (p.fullDescription || '').toLowerCase().includes(q) ||
+        (p.specifications?.deviceCompatibility || '').toLowerCase().includes(q) ||
+        (p.specifications?.technicalDetails || '').toLowerCase().includes(q) ||
+        (p.focusKeyword || '').toLowerCase().includes(q) ||
+        (p.secondaryKeywords || '').toLowerCase().includes(q)
+    );
+  }
+
+  const getComparablePublicPrice = (p: ShopProductRecord): number | null => {
+    if (!p.showPublicPrice) return null;
+    const base = Number(p.price ?? 0);
+    const disc = p.discountPrice !== null && p.discountPrice !== undefined ? Number(p.discountPrice) : null;
+    const effective = disc !== null && Number.isFinite(disc) && disc > 0 && disc < base ? disc : base;
+    return Number.isFinite(effective) && effective > 0 ? effective : null;
+  };
+
+  const hasPublicPricedProducts = visiblePublished.some((p) => getComparablePublicPrice(p) !== null);
+
+  const sortMode = String(params?.sort || 'featured').toLowerCase();
+  if (sortMode === 'latest') {
+    filtered.sort(
+      (a, b) =>
+        new Date(b.publishedAt || b.createdAt).getTime() -
+        new Date(a.publishedAt || a.createdAt).getTime()
+    );
+  } else if (sortMode === 'name_asc') {
+    filtered.sort((a, b) => a.name.localeCompare(b.name));
+  } else if (sortMode === 'name_desc') {
+    filtered.sort((a, b) => b.name.localeCompare(a.name));
+  } else if (sortMode === 'price_asc' || sortMode === 'price_desc') {
+    filtered.sort((a, b) => {
+      const pa = getComparablePublicPrice(a);
+      const pb = getComparablePublicPrice(b);
+      if (pa === null && pb === null) return a.name.localeCompare(b.name);
+      if (pa === null) return 1;
+      if (pb === null) return -1;
+      if (pa !== pb) return sortMode === 'price_asc' ? pa - pb : pb - pa;
+      return a.name.localeCompare(b.name);
+    });
+  } else {
+    filtered.sort((a, b) => {
+      if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
+      if (a.isBestSeller !== b.isBestSeller) return a.isBestSeller ? -1 : 1;
+      return (
+        new Date(b.publishedAt || b.updatedAt).getTime() -
+        new Date(a.publishedAt || a.updatedAt).getTime()
+      );
+    });
+  }
+
+  const defaultLimit = Math.min(48, Math.max(4, Math.floor(Number(shopConfig.store.defaultProductsPerPage) || 12)));
+  const page = Math.max(1, Math.floor(Number(params?.page) || 1));
+  const limit = Math.min(48, Math.max(1, Math.floor(Number(params?.limit) || defaultLimit)));
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const offset = (safePage - 1) * limit;
+
+  return {
+    products: filtered.slice(offset, offset + limit),
+    featuredProducts,
+    latestProducts,
+    categories,
+    banners: {
+      hero: activeBanners.filter((b) => b.placement === 'SHOP_HERO'),
+      promo: activeBanners.filter((b) => b.placement === 'SHOP_PROMO'),
+      categoryPromo: activeBanners.filter((b) => b.placement === 'CATEGORY_PROMO'),
+    },
+    availableBrands: Array.from(brandSet).sort((a, b) => a.localeCompare(b)),
+    totalPublishedCount: visiblePublished.length,
+    hasPublicPricedProducts,
+    pagination: {
+      page: safePage,
+      limit,
+      total,
+      totalPages,
+    },
+  };
+}
+
+export async function getPublicShopProductDetail(
+  idOrSlug: string
+): Promise<{
+  product: ShopProductRecord | null;
+  relatedProducts: ShopProductRecord[];
+  redirectTo?: string;
+  redirectStatusCode?: 301 | 302;
+} | null> {
+  const allPublished = await listShopProducts({ publicOnly: true });
+  const targetLower = String(idOrSlug || '').trim().toLowerCase();
+  const product = allPublished.find(
+    (p) => p.id.toLowerCase() === targetLower || p.slug.toLowerCase() === targetLower
+  );
+
+  if (!product) {
+    const matchedRedirect = await resolveShopRedirect(`/shop/${targetLower}`, { recordHit: false });
+    if (matchedRedirect && matchedRedirect.targetPath) {
+      return {
+        product: null,
+        relatedProducts: [],
+        redirectTo: matchedRedirect.targetPath,
+        redirectStatusCode: matchedRedirect.statusCode,
+      };
+    }
+    return null;
+  }
+
+  const others = allPublished.filter((p) => p.id !== product.id);
+  const scored = others
+    .map((candidate) => {
+      let score = 0;
+      if (product.categoryId && candidate.categoryId === product.categoryId) score += 4;
+      else if (product.category && candidate.category.toLowerCase() === product.category.toLowerCase()) score += 3;
+      if (product.brand && candidate.brand && product.brand.toLowerCase() === candidate.brand.toLowerCase()) score += 2;
+      if (candidate.isFeatured) score += 1;
+      return { candidate, score };
+    })
+    .sort((a, b) => b.score - a.score || new Date(b.candidate.updatedAt).getTime() - new Date(a.candidate.updatedAt).getTime())
+    .slice(0, 4)
+    .map((item) => item.candidate);
+
+  return {
+    product,
+    relatedProducts: scored,
+  };
+}
+
+export async function getShopStorefrontPreviewData(includeDrafts: boolean): Promise<ShopStorefrontPreviewResponse> {
+  const [allProducts, rawCategories, allBanners] = await Promise.all([
+    listShopProducts(),
+    listShopCategories({ includeArchived: false }),
+    listShopBanners(),
+  ]);
+
+  const products = includeDrafts
+    ? allProducts.filter((p) => p.status !== 'ARCHIVED')
+    : allProducts.filter((p) => p.status === 'PUBLISHED');
+
+  const countByCatId = new Map<string, number>();
+  const countByCatName = new Map<string, number>();
+  for (const p of products) {
+    if (p.categoryId) {
+      countByCatId.set(p.categoryId, (countByCatId.get(p.categoryId) || 0) + 1);
+    } else if (p.category) {
+      const k = p.category.trim().toLowerCase();
+      countByCatName.set(k, (countByCatName.get(k) || 0) + 1);
+    }
+  }
+
+  const categories = (includeDrafts ? rawCategories : rawCategories.filter((c) => c.status === 'ACTIVE')).map((cat) => ({
+    ...cat,
+    productCount: (countByCatId.get(cat.id) || 0) + (countByCatName.get(cat.name.trim().toLowerCase()) || 0),
+  }));
+
+  const now = new Date();
+  const activeEligibleBanners = allBanners.filter((b) => isShopBannerCurrentlyEligible(b, now));
+  const banners = includeDrafts ? allBanners : activeEligibleBanners;
+
+  return {
+    includeDrafts,
+    products,
+    categories,
+    banners,
+    counts: {
+      totalProducts: allProducts.length,
+      publishedProducts: allProducts.filter((p) => p.status === 'PUBLISHED').length,
+      draftProducts: allProducts.filter((p) => p.status === 'DRAFT' || p.status === 'UNPUBLISHED').length,
+      activeEligibleBanners: activeEligibleBanners.length,
+      totalBanners: allBanners.length,
+    },
+  };
+}
+
+// ============================================================================
+// PHASE 2: WHATSAPP ENQUIRY INITIATION LOGGING & STAFF INBOX
+// ============================================================================
+
+function normalizeEnquiryRecord(raw: any): ShopEnquiryRecord {
+  const statusRaw = String(raw?.status || 'NEW').trim().toUpperCase() as ShopEnquiryStatus;
+  const status: ShopEnquiryStatus = VALID_ENQUIRY_STATUSES.has(statusRaw) ? statusRaw : 'NEW';
+  const sourceRaw = String(raw?.source || 'PRODUCT_DETAIL').trim().toUpperCase() as ShopEnquirySource;
+  const source: ShopEnquirySource = VALID_ENQUIRY_SOURCES.has(sourceRaw) ? sourceRaw : 'PRODUCT_DETAIL';
+
+  return {
+    id: String(raw?.id || uuidv4()),
+    productId: sanitizeOptionalText(raw?.productId, 80),
+    productTitle: sanitizeSafeText(raw?.productTitle, 200) || 'Storefront Product Enquiry',
+    productSlug: sanitizeOptionalText(raw?.productSlug, 140),
+    productSku: sanitizeOptionalText(raw?.productSku, 80),
+    productUrl: sanitizeSafeText(raw?.productUrl, 600) || '/shop',
+    categoryName: sanitizeOptionalText(raw?.categoryName, 120),
+    whatsappNumber: sanitizeSafeText(raw?.whatsappNumber, 40) || MTS_SHOP_WHATSAPP_NUMBER,
+    whatsappMessage: sanitizeSafeText(raw?.whatsappMessage, 1200) || '',
+    source,
+    status,
+    internalNotes: sanitizeOptionalText(raw?.internalNotes, 2000),
+    handledById: raw?.handledById || null,
+    handledByName: raw?.handledByName || null,
+    createdAt: raw?.createdAt || new Date().toISOString(),
+    updatedAt: raw?.updatedAt || new Date().toISOString(),
+  };
+}
+
+export async function createShopEnquiryInitiation(input: {
+  productId?: string | null;
+  productTitle?: string | null;
+  productSlug?: string | null;
+  productSku?: string | null;
+  productUrl?: string | null;
+  categoryName?: string | null;
+  whatsappMessage?: string | null;
+  source?: string | null;
+}): Promise<ShopEnquiryRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  let matchedProduct: ShopProductRecord | null = null;
+  if (input.productId) {
+    matchedProduct = await getShopProductById(String(input.productId), true);
+  } else if (input.productSlug) {
+    matchedProduct = await getShopProductById(String(input.productSlug), true);
+  }
+
+  const productTitle =
+    matchedProduct?.name ||
+    sanitizeSafeText(input.productTitle, 200);
+
+  if (!productTitle) {
+    throw Object.assign(new Error('Product title or product identifier is required.'), { status: 400 });
+  }
+
+  const settings = await getShopSettings();
+  const rawSource = String(input.source || 'PRODUCT_DETAIL').trim().toUpperCase() as ShopEnquirySource;
+  const source: ShopEnquirySource = VALID_ENQUIRY_SOURCES.has(rawSource) ? rawSource : 'PRODUCT_DETAIL';
+  const safeUrl = sanitizeShopCtaUrl(input.productUrl) || (matchedProduct ? `/shop/${matchedProduct.slug}` : '/shop');
+  const now = new Date().toISOString();
+
+  const configuredPhone =
+    String(settings.whatsapp.whatsappNumber || MTS_SHOP_WHATSAPP_NUMBER).replace(/[^\d]/g, '') ||
+    MTS_SHOP_WHATSAPP_NUMBER;
+
+  const record: ShopEnquiryRecord = {
+    id: uuidv4(),
+    productId: matchedProduct?.id || sanitizeOptionalText(input.productId, 80),
+    productTitle,
+    productSlug: matchedProduct?.slug || sanitizeOptionalText(input.productSlug, 140),
+    productSku: matchedProduct?.sku || sanitizeOptionalText(input.productSku, 80),
+    productUrl: safeUrl,
+    categoryName: matchedProduct?.category || sanitizeOptionalText(input.categoryName, 120),
+    whatsappNumber: configuredPhone,
+    whatsappMessage:
+      sanitizeSafeText(input.whatsappMessage, 1200) ||
+      `Namaste MTS Lab, I am interested in ${productTitle}. Product link: ${safeUrl}`,
+    source,
+    status: 'NEW',
+    internalNotes: null,
+    handledById: null,
+    handledByName: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  if (shopEnquiryTableSupported) {
+    const { error } = await supabaseAdmin.from('ShopEnquiry').insert([record]);
+    if (error) console.warn('[SHOP ENQUIRY INSERT WARN]', error.message);
+  }
+
+  memorySnapshot.enquiries[record.id] = record;
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_ENQUIRY', 'UPSERT', record.id, record);
+  await broadcastServerChange('ShopEnquiry', 'CREATE', record.id, record);
+
+  return record;
+}
+
+export async function listShopEnquiries(filters?: {
+  status?: string;
+  productId?: string;
+  search?: string;
+  fromDate?: string;
+  toDate?: string;
+}): Promise<ShopEnquiryRecord[]> {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const enquiryMap = new Map<string, any>();
+
+  if (shopEnquiryTableSupported) {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('ShopEnquiry')
+        .select('*')
+        .order('createdAt', { ascending: false })
+        .limit(1000);
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          enquiryMap.set(row.id, row);
+        }
+      }
+    } catch (_) {}
+  }
+
+  for (const [id, item] of Object.entries(snapshot.enquiries)) {
+    enquiryMap.set(id, { ...(enquiryMap.get(id) || {}), ...item });
+  }
+
+  let list = Array.from(enquiryMap.values()).map(normalizeEnquiryRecord);
+
+  if (filters?.status && filters.status !== 'ALL') {
+    const targetStatus = String(filters.status).trim().toUpperCase();
+    list = list.filter((e) => e.status === targetStatus);
+  }
+
+  if (filters?.productId && filters.productId !== 'ALL') {
+    list = list.filter((e) => e.productId === filters.productId);
+  }
+
+  if (filters?.fromDate) {
+    const fromMs = new Date(`${filters.fromDate}T00:00:00.000Z`).getTime();
+    if (!Number.isNaN(fromMs)) {
+      list = list.filter((e) => new Date(e.createdAt).getTime() >= fromMs);
+    }
+  }
+
+  if (filters?.toDate) {
+    const toMs = new Date(`${filters.toDate}T23:59:59.999Z`).getTime();
+    if (!Number.isNaN(toMs)) {
+      list = list.filter((e) => new Date(e.createdAt).getTime() <= toMs);
+    }
+  }
+
+  if (filters?.search && filters.search.trim()) {
+    const q = filters.search.trim().toLowerCase();
+    list = list.filter(
+      (e) =>
+        e.productTitle.toLowerCase().includes(q) ||
+        (e.productSlug || '').toLowerCase().includes(q) ||
+        (e.productSku || '').toLowerCase().includes(q) ||
+        (e.categoryName || '').toLowerCase().includes(q) ||
+        (e.internalNotes || '').toLowerCase().includes(q)
+    );
+  }
+
+  return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export async function updateShopEnquiry(
+  id: string,
+  input: { status?: string; internalNotes?: string | null },
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopEnquiryRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const existingList = await listShopEnquiries();
+  const existing = existingList.find((e) => e.id === id);
+  if (!existing) {
+    throw Object.assign(new Error('Product enquiry record not found.'), { status: 404 });
+  }
+
+  let nextStatus = existing.status;
+  if (input.status !== undefined) {
+    const candidate = String(input.status).trim().toUpperCase() as ShopEnquiryStatus;
+    if (!VALID_ENQUIRY_STATUSES.has(candidate)) {
+      throw Object.assign(new Error('Invalid enquiry status.'), { status: 400 });
+    }
+    nextStatus = candidate;
+  }
+
+  const updated: ShopEnquiryRecord = {
+    ...existing,
+    status: nextStatus,
+    internalNotes:
+      input.internalNotes !== undefined
+        ? sanitizeOptionalText(input.internalNotes, 2000)
+        : existing.internalNotes,
+    handledById: actor?.id || existing.handledById,
+    handledByName: actor?.name || existing.handledByName,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (shopEnquiryTableSupported) {
+    await supabaseAdmin
+      .from('ShopEnquiry')
+      .update({
+        status: updated.status,
+        internalNotes: updated.internalNotes,
+        handledById: updated.handledById,
+        handledByName: updated.handledByName,
+        updatedAt: updated.updatedAt,
+      })
+      .eq('id', id);
+  }
+
+  memorySnapshot.enquiries[id] = updated;
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_ENQUIRY', 'UPSERT', id, updated, actor);
+  await broadcastServerChange('ShopEnquiry', 'UPDATE', id, updated);
+
+  return updated;
+}
+
+export async function deleteShopEnquiry(
+  id: string,
+  actor?: { id?: string; email?: string; name?: string; role?: string }
+): Promise<void> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  if (shopEnquiryTableSupported) {
+    await supabaseAdmin.from('ShopEnquiry').delete().eq('id', id);
+  }
+
+  delete memorySnapshot.enquiries[id];
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_ENQUIRY', 'DELETE', id, { id }, actor);
+  await broadcastServerChange('ShopEnquiry', 'DELETE', id);
+}
+
+// ============================================================================
+// PHASE 3: GLOBAL SHOP SETTINGS, HOMEPAGE SECTIONS, WHATSAPP CONFIG, ROBOTS
+// ============================================================================
+
+export function getDefaultShopSettings(): ShopSettingsPayload {
+  const shopSeo = STATIC_PAGES_SEO['/shop'];
+  return {
+    seo: {
+      shopSeoTitle: shopSeo.title,
+      metaDescription: shopSeo.description,
+      canonicalUrl: `${MTS_SHOP_PUBLIC_ORIGIN}/shop`,
+      ogTitle: shopSeo.title,
+      ogDescription: shopSeo.description,
+      ogImageUrl: `${MTS_SHOP_PUBLIC_ORIGIN}/mts-logo.jpg`,
+      twitterCardType: 'summary_large_image',
+      defaultProductSeoTemplate: '{productName} | {category} | MTS Lab Kathmandu',
+      defaultProductDescTemplate:
+        '{shortDescription} Genuine smartphone hardware & accessories available for enquiry at MTS Lab, New Road, Kathmandu.',
+      defaultCategorySeoTemplate: '{categoryName} Hardware & Parts | MTS Lab Shop Kathmandu',
+      allowIndexing: true,
+      allowFollowing: true,
+    },
+    homepageSections: [
+      {
+        key: 'HERO_BANNER',
+        title: 'Storefront Hero Banner',
+        subtitle: 'Primary showcase banners configured in Banner Management',
+        enabled: true,
+        displayOrder: 1,
+      },
+      {
+        key: 'CATEGORIES_STRIP',
+        title: 'Shop by Category',
+        subtitle: 'Quick category filter navigation cards',
+        enabled: true,
+        displayOrder: 2,
+      },
+      {
+        key: 'PROMO_BANNER',
+        title: 'Promotional Showcase Strip',
+        subtitle: 'Mid-page promotional campaign banners',
+        enabled: true,
+        displayOrder: 3,
+      },
+      {
+        key: 'FEATURED_PRODUCTS',
+        title: 'Featured Lab Picks',
+        subtitle: 'Curated displays, batteries, and workshop hardware',
+        enabled: true,
+        displayOrder: 4,
+      },
+      {
+        key: 'CATALOG_GRID',
+        title: 'Full Product Showcase Catalog',
+        subtitle: 'Filterable showcase catalog with direct WhatsApp enquiry',
+        enabled: true,
+        displayOrder: 5,
+      },
+      {
+        key: 'LAB_GUARANTEE',
+        title: 'Why Enquire With MTS Lab',
+        subtitle: 'New Road technician support, quality checks, and direct desk pickup',
+        enabled: true,
+        displayOrder: 6,
+      },
+    ],
+    whatsapp: {
+      whatsappNumber: MTS_SHOP_WHATSAPP_NUMBER,
+      displayPhone: MTS_SHOP_WHATSAPP_DISPLAY,
+      defaultMessageTemplate: DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE,
+      ctaButtonLabel: 'Enquire on WhatsApp',
+      enquiryIntroText:
+        'Questions about compatibility, fitting, or stock? Message our Pakosadak Lab desk directly on WhatsApp.',
+      enableInitiationTracking: true,
+    },
+    store: {
+      storefrontTitle: 'MTS Lab Hardware & Accessories Shop',
+      storefrontTagline:
+        'Explore genuine smartphone displays, batteries, cables, and precision repair tools available at our New Road, Kathmandu lab.',
+      enquiryOnlyNotice: 'Showcase & WhatsApp Enquiry Only — No Online Checkout',
+      defaultProductsPerPage: 12,
+      defaultShowPublicPrice: true,
+      showOutOfStockInCatalog: true,
+      labAddressLine: "Pakosadak, New Road (Opposite People's Plaza back gate), Kathmandu",
+      labHoursSummary: 'Sun–Fri: 10:20 AM – 6:30 PM | Sat: 10:20 AM – 6:00 PM',
+    },
+    robots: {
+      customDirectives: '',
+      allowPublicShop: true,
+      allowPublicServices: true,
+      crawlDelaySeconds: null,
+      updatedAt: null,
+    },
+    updatedAt: new Date().toISOString(),
+    updatedByName: 'System',
+  };
+}
+
+function mergeShopSettings(raw: any): ShopSettingsPayload {
+  const defaults = getDefaultShopSettings();
+  const seoSrc = raw?.seo || raw?.seoJson || {};
+  const sectionsSrc = Array.isArray(raw?.homepageSections)
+    ? raw.homepageSections
+    : Array.isArray(raw?.homepageSectionsJson)
+    ? raw.homepageSectionsJson
+    : null;
+  const waSrc = raw?.whatsapp || raw?.whatsappJson || {};
+  const storeSrc = raw?.store || raw?.storeJson || {};
+  const robotsSrc = raw?.robots || raw?.robotsJson || {};
+
+  const mergedSections: ShopHomepageSectionConfig[] = sectionsSrc
+    ? defaults.homepageSections.map((def) => {
+        const match = sectionsSrc.find((s: any) => s?.key === def.key);
+        return match
+          ? {
+              key: def.key,
+              title: sanitizeSafeText(match.title, 120) || def.title,
+              subtitle: sanitizeOptionalText(match.subtitle, 240) ?? def.subtitle,
+              enabled: match.enabled !== undefined ? Boolean(match.enabled) : def.enabled,
+              displayOrder:
+                typeof match.displayOrder === 'number' && Number.isFinite(match.displayOrder)
+                  ? match.displayOrder
+                  : def.displayOrder,
+            }
+          : def;
+      })
+    : defaults.homepageSections;
+
+  mergedSections.sort((a, b) => a.displayOrder - b.displayOrder);
+
+  return {
+    seo: {
+      shopSeoTitle: sanitizeSafeText(seoSrc.shopSeoTitle, 160) || defaults.seo.shopSeoTitle,
+      metaDescription: sanitizeSafeText(seoSrc.metaDescription, 320) || defaults.seo.metaDescription,
+      canonicalUrl:
+        normalizeSeoCanonicalInput(seoSrc.canonicalUrl) || defaults.seo.canonicalUrl,
+      ogTitle: sanitizeSafeText(seoSrc.ogTitle, 160) || sanitizeSafeText(seoSrc.shopSeoTitle, 160) || defaults.seo.ogTitle,
+      ogDescription:
+        sanitizeSafeText(seoSrc.ogDescription, 320) ||
+        sanitizeSafeText(seoSrc.metaDescription, 320) ||
+        defaults.seo.ogDescription,
+      ogImageUrl: isValidShopImageUrl(seoSrc.ogImageUrl)
+        ? String(seoSrc.ogImageUrl).trim()
+        : defaults.seo.ogImageUrl,
+      twitterCardType:
+        seoSrc.twitterCardType === 'summary' ? 'summary' : 'summary_large_image',
+      defaultProductSeoTemplate:
+        sanitizeSafeText(seoSrc.defaultProductSeoTemplate, 200) ||
+        defaults.seo.defaultProductSeoTemplate,
+      defaultProductDescTemplate:
+        sanitizeSafeText(seoSrc.defaultProductDescTemplate, 400) ||
+        defaults.seo.defaultProductDescTemplate,
+      defaultCategorySeoTemplate:
+        sanitizeSafeText(seoSrc.defaultCategorySeoTemplate, 200) ||
+        defaults.seo.defaultCategorySeoTemplate,
+      allowIndexing:
+        seoSrc.allowIndexing !== undefined ? Boolean(seoSrc.allowIndexing) : defaults.seo.allowIndexing,
+      allowFollowing:
+        seoSrc.allowFollowing !== undefined ? Boolean(seoSrc.allowFollowing) : defaults.seo.allowFollowing,
+    },
+    homepageSections: mergedSections.map((sec, idx) => ({ ...sec, displayOrder: idx + 1 })),
+    whatsapp: {
+      whatsappNumber:
+        String(waSrc.whatsappNumber || '').replace(/[^\d]/g, '') || defaults.whatsapp.whatsappNumber,
+      displayPhone: sanitizeSafeText(waSrc.displayPhone, 40) || defaults.whatsapp.displayPhone,
+      defaultMessageTemplate:
+        sanitizeSafeText(waSrc.defaultMessageTemplate, 800) ||
+        defaults.whatsapp.defaultMessageTemplate,
+      ctaButtonLabel: sanitizeSafeText(waSrc.ctaButtonLabel, 60) || defaults.whatsapp.ctaButtonLabel,
+      enquiryIntroText:
+        sanitizeSafeText(waSrc.enquiryIntroText, 400) || defaults.whatsapp.enquiryIntroText,
+      enableInitiationTracking:
+        waSrc.enableInitiationTracking !== undefined
+          ? Boolean(waSrc.enableInitiationTracking)
+          : defaults.whatsapp.enableInitiationTracking,
+    },
+    store: {
+      storefrontTitle: sanitizeSafeText(storeSrc.storefrontTitle, 160) || defaults.store.storefrontTitle,
+      storefrontTagline:
+        sanitizeSafeText(storeSrc.storefrontTagline, 400) || defaults.store.storefrontTagline,
+      enquiryOnlyNotice:
+        sanitizeSafeText(storeSrc.enquiryOnlyNotice, 160) || defaults.store.enquiryOnlyNotice,
+      defaultProductsPerPage: Math.min(
+        48,
+        Math.max(4, Math.floor(Number(storeSrc.defaultProductsPerPage) || defaults.store.defaultProductsPerPage))
+      ),
+      defaultShowPublicPrice:
+        storeSrc.defaultShowPublicPrice !== undefined
+          ? Boolean(storeSrc.defaultShowPublicPrice)
+          : defaults.store.defaultShowPublicPrice,
+      showOutOfStockInCatalog:
+        storeSrc.showOutOfStockInCatalog !== undefined
+          ? Boolean(storeSrc.showOutOfStockInCatalog)
+          : defaults.store.showOutOfStockInCatalog,
+      labAddressLine: sanitizeSafeText(storeSrc.labAddressLine, 240) || defaults.store.labAddressLine,
+      labHoursSummary:
+        sanitizeSafeText(storeSrc.labHoursSummary, 200) || defaults.store.labHoursSummary,
+    },
+    robots: {
+      customDirectives: sanitizeSafeText(robotsSrc.customDirectives, 4000),
+      allowPublicShop:
+        robotsSrc.allowPublicShop !== undefined
+          ? Boolean(robotsSrc.allowPublicShop)
+          : defaults.robots.allowPublicShop,
+      allowPublicServices:
+        robotsSrc.allowPublicServices !== undefined
+          ? Boolean(robotsSrc.allowPublicServices)
+          : defaults.robots.allowPublicServices,
+      crawlDelaySeconds:
+        robotsSrc.crawlDelaySeconds !== null &&
+        robotsSrc.crawlDelaySeconds !== undefined &&
+        Number(robotsSrc.crawlDelaySeconds) > 0
+          ? Math.min(60, Math.floor(Number(robotsSrc.crawlDelaySeconds)))
+          : null,
+      updatedAt: robotsSrc.updatedAt || null,
+    },
+    updatedAt: raw?.updatedAt || defaults.updatedAt,
+    updatedByName: raw?.updatedByName || defaults.updatedByName,
+  };
+}
+
+export async function getShopSettings(): Promise<ShopSettingsPayload> {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  let dbRow: any = null;
+
+  if (shopSettingsTableSupported) {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('ShopSettings')
+        .select('*')
+        .eq('id', 'default')
+        .maybeSingle();
+      if (!error && data) {
+        dbRow = data;
+      }
+    } catch (_) {}
+  }
+
+  return mergeShopSettings(snapshot.settings || dbRow || {});
+}
+
+export async function getPublicShopConfig(): Promise<ShopPublicConfigResponse> {
+  const full = await getShopSettings();
+  return {
+    seo: full.seo,
+    homepageSections: full.homepageSections,
+    whatsapp: full.whatsapp,
+    store: full.store,
+  };
+}
+
+export async function updateShopSettingsSection(
+  section: 'seo' | 'homepageSections' | 'whatsapp' | 'store' | 'robots' | 'all',
+  data: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopSettingsPayload> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const current = await getShopSettings();
+  const now = new Date().toISOString();
+
+  const candidate: any = {
+    seo: section === 'seo' ? { ...current.seo, ...(data || {}) } : section === 'all' && data?.seo ? { ...current.seo, ...data.seo } : current.seo,
+    homepageSections:
+      section === 'homepageSections'
+        ? Array.isArray(data)
+          ? data
+          : Array.isArray(data?.homepageSections)
+          ? data.homepageSections
+          : current.homepageSections
+        : section === 'all' && Array.isArray(data?.homepageSections)
+        ? data.homepageSections
+        : current.homepageSections,
+    whatsapp:
+      section === 'whatsapp'
+        ? { ...current.whatsapp, ...(data || {}) }
+        : section === 'all' && data?.whatsapp
+        ? { ...current.whatsapp, ...data.whatsapp }
+        : current.whatsapp,
+    store:
+      section === 'store'
+        ? { ...current.store, ...(data || {}) }
+        : section === 'all' && data?.store
+        ? { ...current.store, ...data.store }
+        : current.store,
+    robots:
+      section === 'robots'
+        ? { ...current.robots, ...(data || {}), updatedAt: now }
+        : section === 'all' && data?.robots
+        ? { ...current.robots, ...data.robots, updatedAt: now }
+        : current.robots,
+    updatedAt: now,
+    updatedByName: actor?.name || 'Admin',
+  };
+
+  const merged = mergeShopSettings(candidate);
+
+  if (shopSettingsTableSupported) {
+    const dbRow = {
+      id: 'default',
+      seoJson: merged.seo,
+      homepageSectionsJson: merged.homepageSections,
+      whatsappJson: merged.whatsapp,
+      storeJson: merged.store,
+      robotsJson: merged.robots,
+      updatedById: actor?.id || null,
+      updatedByName: merged.updatedByName,
+      updatedAt: merged.updatedAt,
+    };
+    const { error } = await supabaseAdmin.from('ShopSettings').upsert([dbRow], { onConflict: 'id' });
+    if (error) console.warn('[SHOP SETTINGS UPSERT WARN]', error.message);
+  }
+
+  memorySnapshot.settings = merged;
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_SETTINGS', 'UPSERT', 'default', merged, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange('ShopSettings', 'UPDATE', 'default', merged);
+
+  return merged;
+}
+
+// ============================================================================
+// PHASE 3: URL REDIRECT MANAGER & SAFE SLUG REDIRECT LIFECYCLE
+// ============================================================================
+
+export function normalizeShopRedirectPath(rawPath?: string | null): string | null {
+  if (!rawPath || typeof rawPath !== 'string') return null;
+  let trimmed = rawPath.trim();
+  if (!trimmed) return null;
+
+  // Reject dangerous schemes
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return null;
+  if (/^\/\//.test(trimmed)) return null;
+
+  // Strip domain if user pasted full canonical URL for our domain
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      trimmed = `${parsed.pathname}${parsed.search}`;
+    } catch {
+      return null;
+    }
+  }
+
+  if (!trimmed.startsWith('/')) {
+    trimmed = `/${trimmed}`;
+  }
+
+  const [pathOnly, queryPart] = trimmed.split('?');
+  const cleanPath = (pathOnly.replace(/\/+$/, '') || '/').toLowerCase();
+  if (queryPart && queryPart.trim()) {
+    const params = new URLSearchParams(queryPart.trim());
+    const normalizedQuery = params.toString();
+    return normalizedQuery ? `${cleanPath}?${normalizedQuery}` : cleanPath;
+  }
+  return cleanPath;
+}
+
+function normalizeRedirectRecord(raw: any): ShopRedirectRecord {
+  const statusCode = Number(raw?.statusCode) === 302 ? 302 : 301;
+  const etRaw = String(raw?.entityType || 'MANUAL').trim().toUpperCase();
+  const entityType: ShopRedirectEntityType =
+    etRaw === 'PRODUCT' || etRaw === 'CATEGORY' ? etRaw : 'MANUAL';
+
+  return {
+    id: String(raw?.id || uuidv4()),
+    sourcePath: normalizeShopRedirectPath(raw?.sourcePath) || '/shop/unknown',
+    targetPath: normalizeShopRedirectPath(raw?.targetPath) || '/shop',
+    statusCode,
+    entityType,
+    entityId: sanitizeOptionalText(raw?.entityId, 80),
+    isAuto: Boolean(raw?.isAuto),
+    isActive: raw?.isActive !== undefined ? Boolean(raw.isActive) : true,
+    hitCount: Math.max(0, Math.floor(Number(raw?.hitCount ?? 0) || 0)),
+    lastHitAt: raw?.lastHitAt || null,
+    notes: sanitizeOptionalText(raw?.notes, 300),
+    createdById: raw?.createdById || null,
+    updatedById: raw?.updatedById || null,
+    createdAt: raw?.createdAt || new Date().toISOString(),
+    updatedAt: raw?.updatedAt || new Date().toISOString(),
+  };
+}
+
+export async function listShopRedirects(): Promise<ShopRedirectRecord[]> {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const map = new Map<string, any>();
+
+  if (shopRedirectTableSupported) {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('ShopRedirect')
+        .select('*')
+        .order('updatedAt', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          if (!snapshot.deletedRedirectIds.includes(row.id)) {
+            map.set(row.id, row);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  for (const [id, rec] of Object.entries(snapshot.redirects)) {
+    if (!snapshot.deletedRedirectIds.includes(id)) {
+      map.set(id, { ...(map.get(id) || {}), ...rec });
+    }
+  }
+
+  return Array.from(map.values())
+    .map(normalizeRedirectRecord)
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+
+function assertNoRedirectLoop(
+  sourcePath: string,
+  targetPath: string,
+  existing: ShopRedirectRecord[],
+  excludeId?: string
+) {
+  if (sourcePath === targetPath) {
+    throw Object.assign(new Error('Source path and target path cannot be identical.'), { status: 400 });
+  }
+  const activeBySource = new Map<string, string>();
+  for (const r of existing) {
+    if (r.id === excludeId || !r.isActive) continue;
+    activeBySource.set(r.sourcePath, r.targetPath);
+  }
+  activeBySource.set(sourcePath, targetPath);
+
+  const visited = new Set<string>([sourcePath]);
+  let cursor = targetPath;
+  for (let hop = 0; hop < 12; hop++) {
+    if (visited.has(cursor)) {
+      throw Object.assign(
+        new Error(`Redirect rule would create a loop (${sourcePath} -> ${targetPath}).`),
+        { status: 400 }
+      );
+    }
+    visited.add(cursor);
+    const nextTarget = activeBySource.get(cursor);
+    if (!nextTarget) break;
+    cursor = nextTarget;
+  }
+}
+
+async function persistRedirectRecord(
+  record: ShopRedirectRecord,
+  actor?: { id?: string; email?: string; name?: string; role?: string }
+) {
+  if (shopRedirectTableSupported) {
+    await supabaseAdmin.from('ShopRedirect').upsert([record], { onConflict: 'id' });
+  }
+  memorySnapshot.redirects[record.id] = record;
+  memorySnapshot.deletedRedirectIds = memorySnapshot.deletedRedirectIds.filter((d) => d !== record.id);
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_REDIRECT', 'UPSERT', record.id, record, actor);
+}
+
+export async function upsertAutoSlugRedirect(params: {
+  sourcePath: string;
+  targetPath: string;
+  entityType: 'PRODUCT' | 'CATEGORY';
+  entityId: string;
+  notes?: string;
+  actor?: { id?: string; email?: string; name?: string; role?: string };
+}) {
+  const sourcePath = normalizeShopRedirectPath(params.sourcePath);
+  const targetPath = normalizeShopRedirectPath(params.targetPath);
+  if (!sourcePath || !targetPath || sourcePath === targetPath) return;
+
+  const all = await listShopRedirects();
+  const now = new Date().toISOString();
+
+  // Flatten any chains currently pointing TO sourcePath so they point straight to targetPath
+  for (const item of all) {
+    if (item.targetPath === sourcePath && item.sourcePath !== targetPath && item.isActive) {
+      const flattened: ShopRedirectRecord = {
+        ...item,
+        targetPath,
+        updatedAt: now,
+      };
+      await persistRedirectRecord(flattened, params.actor);
+    }
+  }
+
+  // If a redirect already exists from targetPath -> sourcePath (user reverted a slug back), deactivate it
+  const reverse = all.find((r) => r.sourcePath === targetPath);
+  if (reverse && reverse.isActive) {
+    await persistRedirectRecord({ ...reverse, isActive: false, updatedAt: now }, params.actor);
+  }
+
+  const existingSameSource = all.find((r) => r.sourcePath === sourcePath);
+  const record: ShopRedirectRecord = existingSameSource
+    ? {
+        ...existingSameSource,
+        targetPath,
+        statusCode: 301,
+        entityType: params.entityType,
+        entityId: params.entityId,
+        isAuto: true,
+        isActive: true,
+        notes: params.notes || existingSameSource.notes,
+        updatedById: params.actor?.id || existingSameSource.updatedById,
+        updatedAt: now,
+      }
+    : {
+        id: uuidv4(),
+        sourcePath,
+        targetPath,
+        statusCode: 301,
+        entityType: params.entityType,
+        entityId: params.entityId,
+        isAuto: true,
+        isActive: true,
+        hitCount: 0,
+        lastHitAt: null,
+        notes: params.notes || null,
+        createdById: params.actor?.id || null,
+        updatedById: params.actor?.id || null,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+  await persistRedirectRecord(record, params.actor);
+}
+
+export async function deactivateRedirectsForTarget(
+  targetPathRaw: string,
+  actor?: { id?: string; email?: string; name?: string; role?: string }
+) {
+  const targetPath = normalizeShopRedirectPath(targetPathRaw);
+  if (!targetPath) return;
+  const all = await listShopRedirects();
+  const now = new Date().toISOString();
+  for (const item of all) {
+    if (item.isActive && item.targetPath === targetPath) {
+      await persistRedirectRecord({ ...item, isActive: false, updatedAt: now }, actor);
+    }
+  }
+}
+
+export async function createShopRedirect(
+  input: {
+    sourcePath: string;
+    targetPath: string;
+    statusCode?: number;
+    entityType?: ShopRedirectEntityType;
+    isActive?: boolean;
+    notes?: string | null;
+  },
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopRedirectRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const sourcePath = normalizeShopRedirectPath(input?.sourcePath);
+  const targetPath = normalizeShopRedirectPath(input?.targetPath);
+  if (!sourcePath || !sourcePath.startsWith('/shop')) {
+    throw Object.assign(
+      new Error('Source path must be a valid relative path inside /shop (e.g. /shop/old-slug).'),
+      { status: 400 }
+    );
+  }
+  if (!targetPath) {
+    throw Object.assign(new Error('Target path must be a valid relative URL path.'), { status: 400 });
+  }
+
+  const all = await listShopRedirects();
+  if (all.some((r) => r.sourcePath === sourcePath)) {
+    throw Object.assign(new Error(`A redirect rule for "${sourcePath}" already exists.`), { status: 409 });
+  }
+
+  assertNoRedirectLoop(sourcePath, targetPath, all);
+
+  const now = new Date().toISOString();
+  const record: ShopRedirectRecord = {
+    id: uuidv4(),
+    sourcePath,
+    targetPath,
+    statusCode: Number(input?.statusCode) === 302 ? 302 : 301,
+    entityType:
+      input?.entityType === 'PRODUCT' || input?.entityType === 'CATEGORY'
+        ? input.entityType
+        : 'MANUAL',
+    entityId: null,
+    isAuto: false,
+    isActive: input?.isActive !== undefined ? Boolean(input.isActive) : true,
+    hitCount: 0,
+    lastHitAt: null,
+    notes: sanitizeOptionalText(input?.notes, 300),
+    createdById: actor?.id || null,
+    updatedById: actor?.id || null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await persistRedirectRecord(record, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange('ShopRedirect', 'CREATE', record.id, record);
+  return record;
+}
+
+export async function updateShopRedirect(
+  id: string,
+  input: {
+    sourcePath?: string;
+    targetPath?: string;
+    statusCode?: number;
+    isActive?: boolean;
+    notes?: string | null;
+  },
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<ShopRedirectRecord> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const all = await listShopRedirects();
+  const existing = all.find((r) => r.id === id);
+  if (!existing) {
+    throw Object.assign(new Error('Redirect rule not found.'), { status: 404 });
+  }
+
+  const sourcePath =
+    input?.sourcePath !== undefined ? normalizeShopRedirectPath(input.sourcePath) : existing.sourcePath;
+  const targetPath =
+    input?.targetPath !== undefined ? normalizeShopRedirectPath(input.targetPath) : existing.targetPath;
+
+  if (!sourcePath || !sourcePath.startsWith('/shop')) {
+    throw Object.assign(new Error('Source path must start with /shop.'), { status: 400 });
+  }
+  if (!targetPath) {
+    throw Object.assign(new Error('Invalid target path.'), { status: 400 });
+  }
+
+  if (all.some((r) => r.id !== id && r.sourcePath === sourcePath)) {
+    throw Object.assign(new Error(`Another redirect already exists for "${sourcePath}".`), { status: 409 });
+  }
+
+  const nextActive = input?.isActive !== undefined ? Boolean(input.isActive) : existing.isActive;
+  if (nextActive) {
+    assertNoRedirectLoop(sourcePath, targetPath, all, id);
+  }
+
+  const updated: ShopRedirectRecord = {
+    ...existing,
+    sourcePath,
+    targetPath,
+    statusCode:
+      input?.statusCode !== undefined
+        ? Number(input.statusCode) === 302
+          ? 302
+          : 301
+        : existing.statusCode,
+    isActive: nextActive,
+    notes: input?.notes !== undefined ? sanitizeOptionalText(input.notes, 300) : existing.notes,
+    updatedById: actor?.id || existing.updatedById,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await persistRedirectRecord(updated, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange('ShopRedirect', 'UPDATE', id, updated);
+  return updated;
+}
+
+export async function deleteShopRedirect(
+  id: string,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<void> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const all = await listShopRedirects();
+  const existing = all.find((r) => r.id === id);
+  if (!existing) {
+    throw Object.assign(new Error('Redirect rule not found.'), { status: 404 });
+  }
+
+  if (shopRedirectTableSupported) {
+    await supabaseAdmin.from('ShopRedirect').delete().eq('id', id);
+  }
+  delete memorySnapshot.redirects[id];
+  if (!memorySnapshot.deletedRedirectIds.includes(id)) {
+    memorySnapshot.deletedRedirectIds.push(id);
+  }
+  saveLocalSnapshot(memorySnapshot);
+  await persistAuditEntityEvent('SHOP_REDIRECT', 'DELETE', id, { id, sourcePath: existing.sourcePath }, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange('ShopRedirect', 'DELETE', id);
+}
+
+export async function resolveShopRedirect(
+  rawRequestUrlOrPath: string,
+  options?: { recordHit?: boolean }
+): Promise<ShopRedirectRecord | null> {
+  const normalizedFull = normalizeShopRedirectPath(rawRequestUrlOrPath);
+  if (!normalizedFull) return null;
+  const pathOnly = normalizedFull.split('?')[0];
+
+  const all = await listShopRedirects();
+  const activeMap = new Map<string, ShopRedirectRecord>();
+  for (const r of all) {
+    if (r.isActive) activeMap.set(r.sourcePath, r);
+  }
+
+  const direct = activeMap.get(normalizedFull) || (normalizedFull !== pathOnly ? activeMap.get(pathOnly) : undefined);
+  if (!direct) return null;
+
+  // Follow chain up to 5 hops in memory to return final destination directly
+  let finalTarget = direct.targetPath;
+  const visited = new Set<string>([direct.sourcePath]);
+  for (let i = 0; i < 5; i++) {
+    if (visited.has(finalTarget)) break;
+    visited.add(finalTarget);
+    const hop = activeMap.get(finalTarget);
+    if (!hop) break;
+    finalTarget = hop.targetPath;
+  }
+
+  const resolved: ShopRedirectRecord = { ...direct, targetPath: finalTarget };
+
+  if (options?.recordHit) {
+    const now = new Date().toISOString();
+    const bumped: ShopRedirectRecord = {
+      ...direct,
+      hitCount: (direct.hitCount || 0) + 1,
+      lastHitAt: now,
+    };
+    memorySnapshot.redirects[direct.id] = bumped;
+    saveLocalSnapshot(memorySnapshot);
+    if (shopRedirectTableSupported) {
+      supabaseAdmin
+        .from('ShopRedirect')
+        .update({ hitCount: bumped.hitCount, lastHitAt: now })
+        .eq('id', direct.id)
+        .then(
+          () => {},
+          () => {}
+        );
+    }
+  }
+
+  return resolved;
+}
+
+// ============================================================================
+// PHASE 3: ROBOTS.TXT BUILDER & ADVISORY SEO/AEO AUDIT ENGINE
+// ============================================================================
+
+export async function buildDynamicRobotsTxt(): Promise<{
+  content: string;
+  robotsConfig: ShopRobotsConfig;
+  lockedRules: string[];
+}> {
+  const settings = await getShopSettings();
+  const rc = settings.robots;
+
+  const lockedRules = [
+    'Allow: /api/public/',
+    'Disallow: /dashboard',
+    'Disallow: /dashboard/',
+    'Disallow: /login',
+    'Disallow: /forgot-password',
+    'Disallow: /reset-password',
+    'Disallow: /pending-approval',
+    'Disallow: /rejected-access',
+    'Disallow: /api/',
+  ];
+
+  // Sanitize admin custom directives so sensitive system routes can never be exposed
+  const blockedPatterns = [
+    /^allow:\s*\/dashboard/i,
+    /^allow:\s*\/login/i,
+    /^allow:\s*\/api\/(?!public\/)/i,
+    /^sitemap:/i,
+  ];
+  const customLines = (rc.customDirectives || '')
+    .split('\n')
+    .map((line) => line.replace(/[\u0000-\u001F\u007F]/g, '').trim())
+    .filter((line) => line.length > 0 && !blockedPatterns.some((re) => re.test(line)));
+
+  const lines: string[] = [
+    '# MTS Lab Kathmandu Authoritative Robots.txt',
+    'User-agent: *',
+    'Allow: /',
+    rc.allowPublicServices ? 'Allow: /services' : 'Disallow: /services',
+    rc.allowPublicShop ? 'Allow: /shop' : 'Disallow: /shop',
+    'Allow: /about',
+    'Allow: /contact',
+    'Allow: /track',
+    ...lockedRules,
+  ];
+
+  if (rc.crawlDelaySeconds && rc.crawlDelaySeconds > 0) {
+    lines.push(`Crawl-delay: ${rc.crawlDelaySeconds}`);
+  }
+
+  if (customLines.length > 0) {
+    lines.push('', '# Custom Storefront & Search Directives', ...customLines);
+  }
+
+  lines.push(
+    '',
+    '# AI Search & Answer Engine Crawlers (AEO)',
+    'User-agent: OAI-SearchBot',
+    'Allow: /',
+    rc.allowPublicShop ? 'Allow: /shop' : 'Disallow: /shop',
+    'Allow: /api/public/',
+    'Disallow: /dashboard',
+    'Disallow: /dashboard/',
+    'Disallow: /login',
+    'Disallow: /api/',
+    '',
+    'User-agent: PerplexityBot',
+    'Allow: /',
+    rc.allowPublicShop ? 'Allow: /shop' : 'Disallow: /shop',
+    'Allow: /api/public/',
+    'Disallow: /dashboard',
+    'Disallow: /dashboard/',
+    'Disallow: /login',
+    'Disallow: /api/',
+    '',
+    `Sitemap: ${SITE_URL}/sitemap.xml`,
+    ''
+  );
+
+  return {
+    content: lines.join('\n'),
+    robotsConfig: rc,
+    lockedRules,
+  };
+}
+
+export async function buildShopSeoAuditReport(): Promise<ShopSeoAuditSummary> {
+  const [products, categories, redirects, settings] = await Promise.all([
+    listShopProducts(),
+    listShopCategories({ includeArchived: false }),
+    listShopRedirects(),
+    getShopSettings(),
+  ]);
+
+  const activeProducts = products.filter((p) => p.status !== 'ARCHIVED');
+  const publishedProducts = activeProducts.filter((p) => p.status === 'PUBLISHED');
+  const indexableProducts = publishedProducts.filter((p) => !p.noIndex && settings.seo.allowIndexing);
+  const noIndexProducts = publishedProducts.filter((p) => Boolean(p.noIndex));
+
+  const items: ShopSeoIssueItem[] = [];
+  let productsMissingSeoTitle = 0;
+  let productsMissingMetaDesc = 0;
+  let productsMissingAltText = 0;
+  let productsMissingOgImage = 0;
+  let productsWithAeoAnswer = 0;
+  let productsWithFaqs = 0;
+
+  for (const prod of activeProducts) {
+    if (!prod.seoTitle?.trim()) productsMissingSeoTitle += 1;
+    if (!prod.seoMetaDescription?.trim()) productsMissingMetaDesc += 1;
+    if (!prod.imageUrl && !prod.ogImageUrl) productsMissingOgImage += 1;
+    if (prod.galleryImages.some((g) => !g.altText || g.altText.trim().length < 3)) {
+      productsMissingAltText += 1;
+    }
+    if (prod.aeoDirectAnswer?.trim()) productsWithAeoAnswer += 1;
+    const validFaqCount = (prod.aeoFaqs || []).filter((f) => f.question?.trim() && f.answer?.trim()).length;
+    if (validFaqCount > 0) productsWithFaqs += 1;
+
+    const report = validateShopProductSeoAeo(prod);
+    const specCount =
+      (prod.specifications?.items?.length || 0) +
+      (prod.specifications?.deviceCompatibility ? 1 : 0) +
+      (prod.specifications?.qualityGrade ? 1 : 0) +
+      (prod.specifications?.condition ? 1 : 0) +
+      (prod.specifications?.warrantyInfo ? 1 : 0);
+
+    items.push({
+      id: prod.id,
+      entityType: 'PRODUCT',
+      entityName: prod.name,
+      slug: prod.slug,
+      status: prod.status,
+      severity: report.severity,
+      issues: report.issues,
+      advisoryScore: report.advisoryScore,
+      hasCustomSeoTitle: Boolean(prod.seoTitle?.trim()),
+      hasCustomMetaDescription: Boolean(prod.seoMetaDescription?.trim()),
+      hasFocusKeyword: Boolean(prod.focusKeyword?.trim()),
+      hasOgImage: Boolean(prod.ogImageUrl || prod.imageUrl),
+      noIndex: Boolean(prod.noIndex),
+      hasAeoAnswer: Boolean(prod.aeoDirectAnswer?.trim()),
+      faqCount: validFaqCount,
+      specCount,
+    });
+  }
+
+  let categoriesMissingSeo = 0;
+  for (const cat of categories) {
+    const catIssues: string[] = [];
+    let catScore = 100;
+    if (!cat.seoMetaTitle?.trim()) {
+      catIssues.push('Missing category SEO title override (uses template fallback)');
+      catScore -= 15;
+    }
+    if (!cat.seoMetaDescription?.trim()) {
+      catIssues.push('Missing category meta description');
+      catScore -= 15;
+    }
+    if (!cat.shortDescription?.trim()) {
+      catIssues.push('Missing category short description');
+      catScore -= 10;
+    }
+    if (catIssues.length > 0) categoriesMissingSeo += 1;
+
+    // Preview template resolution cleanly
+    applyProductSeoTemplate(settings.seo.defaultCategorySeoTemplate, { name: cat.name, category: cat.name });
+
+    items.push({
+      id: cat.id,
+      entityType: 'CATEGORY',
+      entityName: cat.name,
+      slug: cat.slug,
+      status: cat.status,
+      severity: catScore < 75 ? 'MEDIUM' : 'INFO',
+      issues: catIssues,
+      advisoryScore: catScore,
+      hasCustomSeoTitle: Boolean(cat.seoMetaTitle?.trim()),
+      hasCustomMetaDescription: Boolean(cat.seoMetaDescription?.trim()),
+      hasFocusKeyword: Boolean(cat.seoCanonicalSlug?.trim()),
+      hasOgImage: Boolean(cat.imageUrl),
+      noIndex: cat.status !== 'ACTIVE',
+      hasAeoAnswer: Boolean(cat.shortDescription?.trim()),
+      faqCount: 0,
+      specCount: cat.productCount || 0,
+    });
+  }
+
+  const activeCategories = categories.filter((c) => c.status === 'ACTIVE' && !c.isArchived);
+  const activeRedirectsCount = redirects.filter((r) => r.isActive).length;
+
+  return {
+    totalPublishedProducts: publishedProducts.length,
+    indexableProducts: indexableProducts.length,
+    noIndexProducts: noIndexProducts.length,
+    productsMissingSeoTitle,
+    productsMissingMetaDesc,
+    productsMissingAltText,
+    productsMissingOgImage,
+    productsWithAeoAnswer,
+    productsWithFaqs,
+    totalCategories: categories.length,
+    activeCategories: activeCategories.length,
+    categoriesMissingSeo,
+    activeRedirectsCount,
+    sitemapUrlCount: indexableProducts.length + activeCategories.length + 1,
+    items: items.sort((a, b) => a.advisoryScore - b.advisoryScore),
+  };
+}
+

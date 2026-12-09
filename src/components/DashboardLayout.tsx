@@ -47,7 +47,18 @@ import {
   Building2,
   Target,
   Scale,
-  FileBarChart2
+  FileBarChart2,
+  Store,
+  Image as ImageIcon,
+  LayoutGrid,
+  FolderTree,
+  ShoppingBag,
+  Images,
+  Globe,
+  Braces,
+  FileCode2,
+  Eye,
+  MessageCircleQuestion
 } from 'lucide-react';
 import { CommandPalette } from '@/components/common/CommandPalette';
 import { KeyboardShortcutsModal } from '@/components/common/KeyboardShortcutsModal';
@@ -88,6 +99,9 @@ import {
   REVENUE_ROLES,
   REVENUE_SUB_ROUTES,
   RevenueSectionId,
+  SHOP_MANAGEMENT_ROLES,
+  SHOP_SUB_ROUTES,
+  ShopSubRouteId,
 } from '@/lib/dashboardRoutes';
 
 export { useDashboardSidebar } from '@/context/SidebarContext';
@@ -122,15 +136,23 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const isRevenuePath =
     location.pathname === '/dashboard/revenue' ||
     location.pathname.startsWith('/dashboard/revenue/');
+  const isShopPath =
+    location.pathname === '/dashboard/shop' ||
+    location.pathname.startsWith('/dashboard/shop/');
+
   const [isRevenueMenuOpen, setIsRevenueMenuOpen] = useState<boolean>(isRevenuePath);
-  const [isCollapsedRevenueOpen, setIsCollapsedRevenueOpen] = useState<boolean>(false);
+  const [isShopMenuOpen, setIsShopMenuOpen] = useState<boolean>(isShopPath);
+  const [openCollapsedFlyout, setOpenCollapsedFlyout] = useState<string | null>(null);
 
   useEffect(() => {
     if (isRevenuePath) {
       setIsRevenueMenuOpen(true);
     }
-    setIsCollapsedRevenueOpen(false);
-  }, [isRevenuePath, location.pathname]);
+    if (isShopPath) {
+      setIsShopMenuOpen(true);
+    }
+    setOpenCollapsedFlyout(null);
+  }, [isRevenuePath, isShopPath, location.pathname]);
 
   const clearFlyoutTimer = () => {
     if (flyoutCloseTimerRef.current !== null) {
@@ -139,15 +161,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const openCollapsedRevenue = () => {
+  const openCollapsedFlyoutMenu = (key: string) => {
     clearFlyoutTimer();
-    setIsCollapsedRevenueOpen(true);
+    setOpenCollapsedFlyout(key);
   };
 
-  const scheduleCloseCollapsedRevenue = () => {
+  const scheduleCloseCollapsedFlyout = (key: string) => {
     clearFlyoutTimer();
     flyoutCloseTimerRef.current = window.setTimeout(() => {
-      setIsCollapsedRevenueOpen(false);
+      setOpenCollapsedFlyout((current) => (current === key ? null : current));
     }, 140);
   };
 
@@ -398,6 +420,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         return 'Security & Surveillance';
       case 'Revenue Hub':
         return 'Revenue Hub';
+      case 'Shop Management':
+        return 'Shop Management';
       case 'Super Admin':
         return 'Super Admin Audit Console';
       case 'Theme Controller':
@@ -470,6 +494,27 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       reports: FileBarChart2,
     };
 
+    const shopIconMap: Record<ShopSubRouteId, React.ComponentType<any>> = {
+      overview: LayoutDashboard,
+      banners: ImageIcon,
+      'homepage-sections': LayoutGrid,
+      categories: FolderTree,
+      products: ShoppingBag,
+      media: Images,
+      seo: Globe,
+      aeo: Braces,
+      sitemap: FileCode2,
+      redirects: ArrowLeftRight,
+      enquiries: MessageCircleQuestion,
+      whatsapp: Smartphone,
+      settings: Settings,
+      preview: Eye,
+    };
+
+    const visibleShopSubRoutes = SHOP_SUB_ROUTES.filter((sub) =>
+      hasAnyRole(normalizedRole, sub.allowedRoles)
+    );
+
     return [
       { name: isManagerRole ? 'Manager Hub' : 'Overview', path: '/dashboard', icon: isManagerRole ? Briefcase : LayoutDashboard, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'INVENTORY_MANAGER', 'USER'], group: 'MANAGEMENT CORE' },
       { name: 'Repairs', path: '/dashboard/repairs', icon: ClipboardList, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'MANAGEMENT CORE' },
@@ -483,6 +528,23 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       { name: 'Services & Repair Prices', path: '/dashboard/repair-prices', icon: Tag, roles: ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'], group: 'OPERATIONS' },
       { name: 'Slideshow CMS', path: '/dashboard/slides', icon: Layers, roles: ['SUPER_ADMIN', 'ADMIN'], group: 'OPERATIONS' },
       { name: 'Inventory Hub', path: '/dashboard/inventory', icon: Package, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'INVENTORY_MANAGER'], group: 'OPERATIONS' },
+      {
+        name: 'Shop Management',
+        path: '/dashboard/shop',
+        submenuKey: 'shop',
+        icon: Store,
+        roles: ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'],
+        group: 'OPERATIONS',
+        children: visibleShopSubRoutes.map((sub) => ({
+          id: sub.id,
+          name: sub.label,
+          path: sub.path,
+          subGroup: sub.group,
+          phase: sub.phase,
+          isImplemented: sub.isImplemented,
+          icon: shopIconMap[sub.id],
+        })),
+      },
       { name: 'Attendance', path: '/dashboard/attendance', icon: UserCheck, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'], group: 'OPERATIONS' },
       { name: 'Repair-Related Damage', path: '/dashboard/repair-damage', icon: FileWarning, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'WARRANTY & SUPPORT' },
       { name: 'Staff Management', path: '/dashboard/staff', icon: Users, roles: ['SUPER_ADMIN'], group: 'ADMINISTRATION' },
@@ -490,8 +552,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {
         name: 'Revenue Hub',
         path: '/dashboard/revenue',
+        submenuKey: 'revenue',
         icon: BarChart3,
-        roles: [...REVENUE_ROLES],
+        roles: ['SUPER_ADMIN', 'ADMIN'],
         group: 'OPERATIONS',
         children: REVENUE_SUB_ROUTES.map((sub) => ({
           id: sub.id,
@@ -706,15 +769,38 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   const tooltipLabel = getFeatureTooltip(item);
                   const hasChildren = Array.isArray(item.children) && item.children.length > 0;
 
+                  const submenuKey = item.submenuKey || item.path;
+                  const isSubmenuOpen = submenuKey === 'shop' ? isShopMenuOpen : isRevenueMenuOpen;
+                  const toggleSubmenu = () => {
+                    if (submenuKey === 'shop') {
+                      setIsShopMenuOpen((prev) => !prev);
+                    } else {
+                      setIsRevenueMenuOpen((prev) => !prev);
+                    }
+                  };
+
+                  const childSubGroups: Array<{ title: string | null; children: any[] }> = [];
+                  if (hasChildren) {
+                    item.children.forEach((child: any) => {
+                      const groupTitle = child.subGroup || null;
+                      const last = childSubGroups[childSubGroups.length - 1];
+                      if (!last || last.title !== groupTitle) {
+                        childSubGroups.push({ title: groupTitle, children: [child] });
+                      } else {
+                        last.children.push(child);
+                      }
+                    });
+                  }
+
                   const renderExpandedSubmenu = () => {
                     if (!hasChildren) return null;
                     return (
                       <div className="space-y-1">
                         <button
                           type="button"
-                          onClick={() => setIsRevenueMenuOpen((prev) => !prev)}
-                          aria-expanded={isRevenueMenuOpen}
-                          aria-controls="revenue-hub-sidebar-submenu"
+                          onClick={toggleSubmenu}
+                          aria-expanded={isSubmenuOpen}
+                          aria-controls={submenuKey === 'shop' ? 'shop-management-sidebar-submenu' : 'revenue-hub-sidebar-submenu'}
                           className={cn(
                             "relative w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors duration-150 ease-out group min-h-[44px] md:min-h-[40px] cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                             active
@@ -725,7 +811,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           {active && (
                             <span
                               aria-hidden="true"
-                              className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
+                              className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-md bg-[var(--accent-primary)]"
                             />
                           )}
                           <span className="flex items-center gap-2.5 min-w-0">
@@ -743,59 +829,135 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           <ChevronDown
                             className={cn(
                               "h-4 w-4 shrink-0 transition-transform duration-150",
-                              isRevenueMenuOpen ? "rotate-0" : "-rotate-90",
+                              isSubmenuOpen ? "rotate-0" : "-rotate-90",
                               active ? "text-[var(--nav-active-icon)]" : "text-[var(--text-muted)]"
                             )}
                           />
                         </button>
 
-                        {isRevenueMenuOpen && (
-                          <div
-                            id="revenue-hub-sidebar-submenu"
-                            role="region"
-                            aria-label="Revenue Hub sections"
-                            className="ml-3 pl-2.5 border-l border-[var(--border-default)] space-y-0.5 py-0.5"
-                          >
-                            {item.children.map((child: any) => {
-                              const childActive = isDashboardNavItemActive(
-                                child.path,
-                                location.pathname,
-                                normalizedRole
-                              );
-                              const ChildIcon = child.icon;
-                              return (
-                                <NavLink
-                                  key={child.path}
-                                  to={child.path}
-                                  aria-current={childActive ? 'page' : undefined}
-                                  onClick={() => setIsSidebarOpen(false)}
-                                  className={cn(
-                                    "relative flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-[12px] leading-snug transition-colors duration-150 ease-out group min-h-[40px] md:min-h-[34px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
-                                    childActive
-                                      ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
-                                      : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                        {isSubmenuOpen && (
+                          submenuKey === 'shop' ? (
+                            <div
+                              id="shop-management-sidebar-submenu"
+                              role="region"
+                              aria-label={`${item.name} sections`}
+                              className="ml-3 pl-2.5 border-l border-[var(--border-default)] space-y-2 py-1"
+                            >
+                              {childSubGroups.map((subGroup, sgIdx) => (
+                                <div key={subGroup.title || `sg-${sgIdx}`} className="space-y-0.5">
+                                  {subGroup.title && (
+                                    <p className="px-2 pt-1 pb-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                                      {subGroup.title}
+                                    </p>
                                   )}
-                                >
-                                  {childActive && (
-                                    <span
-                                      aria-hidden="true"
-                                      className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
-                                    />
+                                  {subGroup.children.map((child: any) => {
+                                    const childActive = isDashboardNavItemActive(
+                                      child.path,
+                                      location.pathname,
+                                      normalizedRole
+                                    );
+                                    const ChildIcon = child.icon;
+                                    return (
+                                      <NavLink
+                                        key={child.path}
+                                        to={child.path}
+                                        aria-current={childActive ? 'page' : undefined}
+                                        onClick={() => setIsSidebarOpen(false)}
+                                        className={cn(
+                                          "relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] text-[12px] leading-snug transition-colors duration-150 ease-out group min-h-[40px] md:min-h-[34px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+                                          childActive
+                                            ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
+                                            : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                        )}
+                                      >
+                                        {childActive && (
+                                          <span
+                                            aria-hidden="true"
+                                            className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-r-md bg-[var(--accent-primary)]"
+                                          />
+                                        )}
+                                        <span className="flex items-center gap-2 min-w-0 flex-1">
+                                          <ChildIcon
+                                            strokeWidth={1.75}
+                                            className={cn(
+                                              "h-3.5 w-3.5 shrink-0 transition-colors",
+                                              childActive
+                                                ? "text-[var(--nav-active-icon)]"
+                                                : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                            )}
+                                          />
+                                          <span className="break-words min-w-0">{child.name}</span>
+                                        </span>
+                                        {child.phase && child.phase > 1 && !child.isImplemented && (
+                                          <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[var(--surface-secondary)] text-[var(--text-muted)] shrink-0">
+                                            P{child.phase}
+                                          </span>
+                                        )}
+                                      </NavLink>
+                                    );
+                                  })}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div
+                              id="revenue-hub-sidebar-submenu"
+                              role="region"
+                              aria-label={`${item.name} sections`}
+                              className="ml-3 pl-2.5 border-l border-[var(--border-default)] space-y-2 py-1"
+                            >
+                              {childSubGroups.map((subGroup, sgIdx) => (
+                                <div key={subGroup.title || `sg-${sgIdx}`} className="space-y-0.5">
+                                  {subGroup.title && (
+                                    <p className="px-2 pt-1 pb-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                                      {subGroup.title}
+                                    </p>
                                   )}
-                                  <ChildIcon
-                                    strokeWidth={1.75}
-                                    className={cn(
-                                      "h-3.5 w-3.5 shrink-0 transition-colors",
-                                      childActive
-                                        ? "text-[var(--nav-active-icon)]"
-                                        : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
-                                    )}
-                                  />
-                                  <span className="break-words min-w-0">{child.name}</span>
-                                </NavLink>
-                              );
-                            })}
-                          </div>
+                                  {subGroup.children.map((child: any) => {
+                                    const childActive = isDashboardNavItemActive(
+                                      child.path,
+                                      location.pathname,
+                                      normalizedRole
+                                    );
+                                    const ChildIcon = child.icon;
+                                    return (
+                                      <NavLink
+                                        key={child.path}
+                                        to={child.path}
+                                        aria-current={childActive ? 'page' : undefined}
+                                        onClick={() => setIsSidebarOpen(false)}
+                                        className={cn(
+                                          "relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] text-[12px] leading-snug transition-colors duration-150 ease-out group min-h-[40px] md:min-h-[34px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+                                          childActive
+                                            ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
+                                            : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                        )}
+                                      >
+                                        {childActive && (
+                                          <span
+                                            aria-hidden="true"
+                                            className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-r-md bg-[var(--accent-primary)]"
+                                          />
+                                        )}
+                                        <span className="flex items-center gap-2 min-w-0 flex-1">
+                                          <ChildIcon
+                                            strokeWidth={1.75}
+                                            className={cn(
+                                              "h-3.5 w-3.5 shrink-0 transition-colors",
+                                              childActive
+                                                ? "text-[var(--nav-active-icon)]"
+                                                : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                            )}
+                                          />
+                                          <span className="break-words min-w-0">{child.name}</span>
+                                        </span>
+                                      </NavLink>
+                                    );
+                                  })}
+                                </div>
+                              ))}
+                            </div>
+                          )
                         )}
                       </div>
                     );
@@ -803,16 +965,81 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
                   // When collapsed on desktop: Display centered feature icons with portaled right tooltips / flyout
                   if (isCollapsed) {
+                    const isFlyoutOpen = openCollapsedFlyout === submenuKey;
+                    const flyoutMenuInner = (
+                      <>
+                        <DropdownMenuGroup>
+                          <DropdownMenuLabel className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-[0.08em] text-[var(--text-muted)] flex items-center justify-between gap-2">
+                            <span>{item.name}</span>
+                            <span className="text-[9px] font-semibold normal-case tracking-normal opacity-75">
+                              {item.children?.length ?? 0} sections
+                            </span>
+                          </DropdownMenuLabel>
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator className="my-1 bg-[var(--border-default)]" />
+                        <div className="space-y-1.5 max-h-[75dvh] overflow-y-auto pr-0.5">
+                          {childSubGroups.map((subGroup, sgIdx) => (
+                            <div key={subGroup.title || `fly-${sgIdx}`} className="space-y-0.5">
+                              {subGroup.title && (
+                                <p className="px-2.5 pt-1 pb-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                                  {subGroup.title}
+                                </p>
+                              )}
+                              {subGroup.children.map((child: any) => {
+                                const childActive = isDashboardNavItemActive(
+                                  child.path,
+                                  location.pathname,
+                                  normalizedRole
+                                );
+                                const ChildIcon = child.icon;
+                                return (
+                                  <DropdownMenuItem
+                                    key={child.path}
+                                    onClick={() => {
+                                      clearFlyoutTimer();
+                                      setOpenCollapsedFlyout(null);
+                                      navigate(child.path);
+                                    }}
+                                    className={cn(
+                                      "relative flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[12.5px] cursor-pointer transition-colors",
+                                      childActive
+                                        ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold"
+                                        : "text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                    )}
+                                  >
+                                    <ChildIcon
+                                      className={cn(
+                                        "h-4 w-4 shrink-0",
+                                        childActive ? "text-[var(--nav-active-icon)]" : "text-[var(--text-muted)]"
+                                      )}
+                                    />
+                                    <span className="flex-1 leading-snug">{child.name}</span>
+                                    {child.phase && child.phase > 1 && !child.isImplemented && (
+                                      <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[var(--surface-secondary)] text-[var(--text-muted)] shrink-0">
+                                        P{child.phase}
+                                      </span>
+                                    )}
+                                    {childActive && (
+                                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--nav-active-icon)]" />
+                                    )}
+                                  </DropdownMenuItem>
+                                );
+                              })}
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    );
                     return (
                       <div key={item.path} className="relative">
                         {/* Collapsed desktop item */}
                         <div className="hidden md:block">
                           {hasChildren ? (
                             <DropdownMenu
-                              open={isCollapsedRevenueOpen}
+                              open={isFlyoutOpen}
                               onOpenChange={(open) => {
                                 clearFlyoutTimer();
-                                setIsCollapsedRevenueOpen(open);
+                                setOpenCollapsedFlyout(open ? submenuKey : null);
                               }}
                             >
                               <DropdownMenuTrigger
@@ -820,9 +1047,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                   <button
                                     type="button"
                                     aria-label={tooltipLabel}
+                                    aria-expanded={isFlyoutOpen}
                                     aria-current={active ? 'page' : undefined}
-                                    onMouseEnter={openCollapsedRevenue}
-                                    onMouseLeave={scheduleCloseCollapsedRevenue}
+                                    onMouseEnter={() => openCollapsedFlyoutMenu(submenuKey)}
+                                    onMouseLeave={() => scheduleCloseCollapsedFlyout(submenuKey)}
                                     className={cn(
                                       "relative flex items-center justify-center w-11 h-10 mx-auto rounded-[10px] transition-colors duration-150 ease-out cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                                       active
@@ -833,7 +1061,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                     {active && (
                                       <span
                                         aria-hidden="true"
-                                        className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
+                                        className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-md bg-[var(--accent-primary)]"
                                       />
                                     )}
                                     <item.icon
@@ -848,62 +1076,31 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                   </button>
                                 }
                               />
-                              <DropdownMenuContent
-                                side="right"
-                                sideOffset={14}
-                                align="start"
-                                data-testid="collapsed-revenue-flyout"
-                                onMouseEnter={openCollapsedRevenue}
-                                onMouseLeave={scheduleCloseCollapsedRevenue}
-                                className="w-64 rounded-2xl p-1.5 border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)] mts-popover-shadow"
-                              >
-                                <DropdownMenuGroup>
-                                  <DropdownMenuLabel className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-[0.08em] text-[var(--text-muted)] flex items-center justify-between gap-2">
-                                    <span>Revenue Hub</span>
-                                    <span className="text-[9px] font-semibold normal-case tracking-normal opacity-75">
-                                      9 modules
-                                    </span>
-                                  </DropdownMenuLabel>
-                                </DropdownMenuGroup>
-                                <DropdownMenuSeparator className="my-1 bg-[var(--border-default)]" />
-                                <div className="space-y-0.5 max-h-[70vh] overflow-y-auto">
-                                  {item.children.map((child: any) => {
-                                    const childActive = isDashboardNavItemActive(
-                                      child.path,
-                                      location.pathname,
-                                      normalizedRole
-                                    );
-                                    const ChildIcon = child.icon;
-                                    return (
-                                      <DropdownMenuItem
-                                        key={child.path}
-                                        onClick={() => {
-                                          clearFlyoutTimer();
-                                          setIsCollapsedRevenueOpen(false);
-                                          navigate(child.path);
-                                        }}
-                                        className={cn(
-                                          "relative flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[12.5px] cursor-pointer transition-colors",
-                                          childActive
-                                            ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold"
-                                            : "text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
-                                        )}
-                                      >
-                                        <ChildIcon
-                                          className={cn(
-                                            "h-4 w-4 shrink-0",
-                                            childActive ? "text-[var(--nav-active-icon)]" : "text-[var(--text-muted)]"
-                                          )}
-                                        />
-                                        <span className="flex-1 leading-snug">{child.name}</span>
-                                        {childActive && (
-                                          <Check className="h-3.5 w-3.5 shrink-0 text-[var(--nav-active-icon)]" />
-                                        )}
-                                      </DropdownMenuItem>
-                                    );
-                                  })}
-                                </div>
-                              </DropdownMenuContent>
+                              {submenuKey === 'shop' ? (
+                                <DropdownMenuContent
+                                  side="right"
+                                  sideOffset={14}
+                                  align="start"
+                                  data-testid="collapsed-shop-flyout"
+                                  onMouseEnter={() => openCollapsedFlyoutMenu(submenuKey)}
+                                  onMouseLeave={() => scheduleCloseCollapsedFlyout(submenuKey)}
+                                  className="w-72 max-w-[calc(100vw-88px)] rounded-2xl p-1.5 border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)] mts-popover-shadow"
+                                >
+                                  {flyoutMenuInner}
+                                </DropdownMenuContent>
+                              ) : (
+                                <DropdownMenuContent
+                                  side="right"
+                                  sideOffset={14}
+                                  align="start"
+                                  data-testid="collapsed-revenue-flyout"
+                                  onMouseEnter={() => openCollapsedFlyoutMenu(submenuKey)}
+                                  onMouseLeave={() => scheduleCloseCollapsedFlyout(submenuKey)}
+                                  className="w-72 max-w-[calc(100vw-88px)] rounded-2xl p-1.5 border border-[var(--border-default)] bg-[var(--modal-surface)] text-[var(--text-primary)] mts-popover-shadow"
+                                >
+                                  {flyoutMenuInner}
+                                </DropdownMenuContent>
+                              )}
                             </DropdownMenu>
                           ) : (
                             <Tooltip>

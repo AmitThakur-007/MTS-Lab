@@ -18,8 +18,12 @@ export interface PageSeoProps {
   description?: string;
   canonical?: string;
   noindex?: boolean;
+  nofollow?: boolean;
   ogType?: 'website' | 'article' | 'product';
+  ogTitle?: string;
+  ogDescription?: string;
   ogImage?: string;
+  twitterCard?: 'summary' | 'summary_large_image';
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
@@ -60,8 +64,12 @@ export function updateDocumentSeo({
   description,
   canonical,
   noindex = false,
+  nofollow = false,
   ogType = 'website',
+  ogTitle,
+  ogDescription,
   ogImage = `${SITE_URL}/mts-logo.jpg`,
+  twitterCard = 'summary_large_image',
   jsonLd,
 }: PageSeoProps) {
   if (typeof document === 'undefined') return;
@@ -76,8 +84,15 @@ export function updateDocumentSeo({
     setMetaTag('meta[name="description"]', 'name', 'description', description);
   }
 
-  // 3. Robots Directive (Strictly enforced: index for public pages, noindex for private/portal routes)
-  const robotsDirective = noindex ? NOINDEX_ROBOTS : INDEX_ROBOTS;
+  // 3. Robots Directive
+  const robotsDirective =
+    noindex && nofollow
+      ? NOINDEX_ROBOTS
+      : noindex
+      ? 'noindex, follow'
+      : nofollow
+      ? 'index, nofollow'
+      : INDEX_ROBOTS;
   setMetaTag('meta[name="robots"]', 'name', 'robots', robotsDirective);
 
   // 4. Canonical URL
@@ -86,17 +101,19 @@ export function updateDocumentSeo({
   }
 
   // 5. Open Graph Metadata
-  if (title) setMetaTag('meta[property="og:title"]', 'property', 'og:title', title);
-  if (description) setMetaTag('meta[property="og:description"]', 'property', 'og:description', description);
+  const resolvedOgTitle = ogTitle || title;
+  const resolvedOgDesc = ogDescription || description;
+  if (resolvedOgTitle) setMetaTag('meta[property="og:title"]', 'property', 'og:title', resolvedOgTitle);
+  if (resolvedOgDesc) setMetaTag('meta[property="og:description"]', 'property', 'og:description', resolvedOgDesc);
   if (canonical) setMetaTag('meta[property="og:url"]', 'property', 'og:url', canonical);
   setMetaTag('meta[property="og:type"]', 'property', 'og:type', ogType);
   setMetaTag('meta[property="og:image"]', 'property', 'og:image', ogImage);
   setMetaTag('meta[property="og:site_name"]', 'property', 'og:site_name', BUSINESS_NAME);
 
   // 6. Twitter Card Metadata
-  setMetaTag('meta[name="twitter:card"]', 'name', 'twitter:card', 'summary_large_image');
-  if (title) setMetaTag('meta[name="twitter:title"]', 'name', 'twitter:title', title);
-  if (description) setMetaTag('meta[name="twitter:description"]', 'name', 'twitter:description', description);
+  setMetaTag('meta[name="twitter:card"]', 'name', 'twitter:card', twitterCard);
+  if (resolvedOgTitle) setMetaTag('meta[name="twitter:title"]', 'name', 'twitter:title', resolvedOgTitle);
+  if (resolvedOgDesc) setMetaTag('meta[name="twitter:description"]', 'name', 'twitter:description', resolvedOgDesc);
   setMetaTag('meta[name="twitter:image"]', 'name', 'twitter:image', ogImage);
 
   // 7. JSON-LD Structured Data
@@ -153,6 +170,22 @@ export function RouteSeo() {
           title: `${humanName} | ${BUSINESS_NAME} Kathmandu`,
           description: `Professional ${humanName} at MTS Lab Kathmandu. Laser repair, chip-level micro-soldering & certified technician service in New Road. Hotline: 9869276668.`,
           canonical: `${SITE_URL}/services/${slug}`,
+          noindex: false,
+        });
+        return;
+      }
+    }
+
+    // 2b. Dynamic shop product profile routes (/shop/:slug)
+    if (normalizedPath.startsWith('/shop/')) {
+      const slug = normalizedPath.slice('/shop/'.length).replace(/\/+$/, '');
+      if (slug) {
+        const humanName = slugToHumanTitle(slug);
+        updateDocumentSeo({
+          title: `${humanName} | Shop | ${BUSINESS_NAME}`,
+          description: `Explore specifications, compatibility, availability and enquire on WhatsApp for ${humanName} at MTS Lab Store, New Road, Kathmandu.`,
+          canonical: `${SITE_URL}/shop/${slug}`,
+          ogType: 'product',
           noindex: false,
         });
         return;
@@ -216,8 +249,12 @@ export function PageSeo(props: PageSeoProps) {
     props.description,
     props.canonical,
     props.noindex,
+    props.nofollow,
     props.ogType,
+    props.ogTitle,
+    props.ogDescription,
     props.ogImage,
+    props.twitterCard,
     JSON.stringify(props.jsonLd),
   ]);
 

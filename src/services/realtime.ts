@@ -85,7 +85,10 @@ class RealtimeService {
         'RepairTransferRequest', 'repairtransferrequest',
         'AccessRequest', 'accessrequest',
         'RepairRelatedDamage', 'repairrelateddamage',
-        'BatteryWarranty', 'batterywarranty'
+        'BatteryWarranty', 'batterywarranty',
+        'Product', 'product',
+        'ShopCategory', 'shopcategory',
+        'ShopMedia', 'shopmedia'
       ];
 
       tablesToTrack.forEach((tableName) => {
@@ -188,6 +191,12 @@ class RealtimeService {
       aliases.push('accessrequest', 'accessrequests');
     } else if (normalized.startsWith('notification')) {
       aliases.push('notification', 'notifications');
+    } else if (
+      normalized.startsWith('shop') ||
+      normalized === 'product' ||
+      normalized === 'products'
+    ) {
+      aliases.push('shopproduct', 'shopcategory', 'shopmedia', 'product', 'products', 'shop');
     }
     return Array.from(new Set(aliases.map(a => this.normalizeEntity(a))));
   }
@@ -296,6 +305,11 @@ class RealtimeService {
         api.invalidate('/users');
         api.invalidate('/security');
         api.invalidate('/attendance');
+      } else if (incomingNormalized.startsWith('shop') || incomingNormalized.startsWith('product')) {
+        api.invalidate('/shop');
+        api.invalidate('/public/shop');
+        api.invalidate('/products');
+        api.invalidate('/public/products');
       }
     } catch (_) {}
 

@@ -252,10 +252,30 @@ export default function HeroSlider() {
   const loadSlides = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await api.get('/slides');
-      if (Array.isArray(data) && data.length > 0) {
-        setSlides(data);
-      }
+      const [slidesData, shopHeroRes] = await Promise.all([
+        api.get('/slides').catch(() => []),
+        api.get<{ banners?: any[] }>('/public/shop/banners?placement=MAIN_HOME_HERO').catch(() => ({ banners: [] })),
+      ]);
+      const baseSlides: SlideData[] = Array.isArray(slidesData) && slidesData.length > 0 ? slidesData : FALLBACK_SLIDES;
+      const shopHeroSlides: SlideData[] = Array.isArray(shopHeroRes?.banners)
+        ? shopHeroRes.banners.map((b: any) => ({
+            id: `shop-banner-${b.id}`,
+            title: b.title,
+            category: b.subtitle || 'MTS LAB — FEATURED SHOP',
+            badgeIcon: 'screen',
+            description: b.promotionalDescription || 'Explore curated parts and accessories at MTS Lab Store.',
+            imageUrl: b.desktopImageUrl,
+            mobileImageUrl: b.mobileImageUrl || null,
+            features: ['Lab Verified', 'Kathmandu Stock', 'WhatsApp Enquiry'],
+            buttonText: b.ctaText || 'Explore Shop',
+            buttonLink: b.ctaUrl || '/shop',
+            buttonSecondaryText: 'Track Repair Status',
+            buttonSecondaryLink: '/track',
+            displayOrder: b.displayOrder ?? 0,
+            status: b.status,
+          }))
+        : [];
+      setSlides([...shopHeroSlides, ...baseSlides]);
     } catch (err) {
       console.warn('[HERO SLIDER] Could not fetch live slides, keeping current view:', err);
     } finally {
@@ -268,7 +288,7 @@ export default function HeroSlider() {
   }, [loadSlides]);
 
   // Live Multi-device Real-Time Synchronization via Supabase & SSE Broadcast
-  useRealtimeSync(['homeSlide', 'slide', 'slides'], () => {
+  useRealtimeSync(['homeSlide', 'slide', 'slides', 'shopbanner'], () => {
     loadSlides();
   });
 

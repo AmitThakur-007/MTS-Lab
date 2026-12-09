@@ -28,6 +28,21 @@ import SmsCenter from './dashboard/SmsCenter';
 import SmsReports from './dashboard/SmsReports';
 import CustomerHub from './dashboard/CustomerHub';
 import CustomerProfile from './dashboard/CustomerProfile';
+import ShopOverviewPage from './dashboard/shop/ShopOverviewPage';
+import ShopProductsPage from './dashboard/shop/ShopProductsPage';
+import ShopCategoriesPage from './dashboard/shop/ShopCategoriesPage';
+import ShopMediaLibraryPage from './dashboard/shop/ShopMediaLibraryPage';
+import ShopBannersPage from './dashboard/shop/ShopBannersPage';
+import ShopHomepageSectionsPage from './dashboard/shop/ShopHomepageSectionsPage';
+import ShopEnquiriesPage from './dashboard/shop/ShopEnquiriesPage';
+import ShopSeoManagementPage from './dashboard/shop/ShopSeoManagementPage';
+import ShopAeoStructuredDataPage from './dashboard/shop/ShopAeoStructuredDataPage';
+import ShopSitemapRobotsPage from './dashboard/shop/ShopSitemapRobotsPage';
+import ShopRedirectsPage from './dashboard/shop/ShopRedirectsPage';
+import ShopWhatsappSettingsPage from './dashboard/shop/ShopWhatsappSettingsPage';
+import ShopSettingsPage from './dashboard/shop/ShopSettingsPage';
+import ShopStorefrontPreviewPage from './dashboard/shop/ShopStorefrontPreviewPage';
+import ShopPhasePlaceholderPage from './dashboard/shop/ShopPhasePlaceholderPage';
 import { useAuthStore } from '@/store/authStore';
 import {
   isTechnicianRole,
@@ -44,6 +59,9 @@ import {
   REVENUE_ROLES,
   INVENTORY_ROLES,
   TECHNICIAN_WORKSPACE_ROLES,
+  SHOP_MANAGEMENT_ROLES,
+  SHOP_ADMIN_ROLES,
+  SHOP_SUB_ROUTES,
 } from '@/lib/dashboardRoutes';
 import { ShieldAlert, Compass, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -419,6 +437,139 @@ export default function Dashboard() {
               </RoleGuard>
             }
           />
+
+          {/* Shop Management (Phase 1 Dashboard + Phase 2/3 Scheduled Routes) */}
+          <Route
+            path="shop"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopOverviewPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/overview"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopOverviewPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/categories"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopCategoriesPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/products"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopProductsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/media"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopMediaLibraryPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/banners"
+            element={
+              <RoleGuard allowedRoles={SHOP_ADMIN_ROLES}>
+                <ShopBannersPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/homepage-sections"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopHomepageSectionsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/seo"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopSeoManagementPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/aeo"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopAeoStructuredDataPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/sitemap"
+            element={
+              <RoleGuard allowedRoles={SHOP_ADMIN_ROLES}>
+                <ShopSitemapRobotsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/redirects"
+            element={
+              <RoleGuard allowedRoles={SHOP_ADMIN_ROLES}>
+                <ShopRedirectsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/enquiries"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopEnquiriesPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/whatsapp"
+            element={
+              <RoleGuard allowedRoles={SHOP_ADMIN_ROLES}>
+                <ShopWhatsappSettingsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/settings"
+            element={
+              <RoleGuard allowedRoles={SHOP_ADMIN_ROLES}>
+                <ShopSettingsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/preview"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopStorefrontPreviewPage />
+              </RoleGuard>
+            }
+          />
+          {SHOP_SUB_ROUTES.filter((sub) => !sub.isImplemented).map((sub) => (
+            <Route
+              key={sub.id}
+              path={`shop/${sub.id}`}
+              element={
+                <RoleGuard allowedRoles={sub.allowedRoles}>
+                  <ShopPhasePlaceholderPage route={sub} />
+                </RoleGuard>
+              }
+            />
+          ))}
 
           {/* Accounting, Finance & Config */}
           <Route

@@ -20,13 +20,28 @@ import {
   getServiceDirectAnswer,
   getServiceFaqs,
   getLocalBusinessJsonLd,
+  getOrganizationJsonLd,
+  getWebSiteJsonLd,
   getServicePageJsonLd,
+  getShopProductJsonLd,
+  getShopStorefrontJsonLd,
+  buildDefaultShopProductSeo,
+  resolveAbsoluteSeoImageUrl,
   getServiceFaqSubtitle,
   sanitizeServiceDescription,
   STATIC_PAGES_SEO,
   escapeHtml,
   safeJsonLdString,
 } from '../../../src/lib/seo';
+import {
+  buildDynamicRobotsTxt,
+  getPublicShopProductDetail,
+  getShopSettings,
+  listShopCategories,
+  listShopProducts,
+  onShopSeoChanged,
+  resolveShopRedirect,
+} from '../services/shopStorage';
 
 const router = Router();
 
@@ -40,9 +55,38 @@ export function invalidateSeoServicesCache() {
   lastCacheFetchTime = 0;
 }
 
+// Memory-bounded caching for dynamic sitemap
+interface CachedSitemapSnapshot {
+  generatedAt: string;
+  totalUrls: number;
+  staticCount: number;
+  serviceCount: number;
+  categoryCount: number;
+  productCount: number;
+  paginated: boolean;
+  pageCount: number;
+  mainXml: string;
+  indexXml: string;
+  shopPageXmls: string[];
+  shopUrls: Array<{ loc: string; lastmod: string | null; type: 'STOREFRONT' | 'CATEGORY' | 'PRODUCT' }>;
+}
+
+let cachedSitemapSnapshot: CachedSitemapSnapshot | null = null;
+let lastSitemapCacheAt = 0;
+
+export function invalidateShopSitemapCache() {
+  cachedSitemapSnapshot = null;
+  lastSitemapCacheAt = 0;
+}
+
+onShopSeoChanged(() => {
+  invalidateShopSitemapCache();
+});
+
 // Invalidate on repair prices change
 onRepairPricesChanged(() => {
   invalidateSeoServicesCache();
+  invalidateShopSitemapCache();
 });
 
 async function getAuthoritativeActiveServices(): Promise<ServiceLike[]> {
@@ -126,12 +170,31 @@ interface PageMetaOptions {
   description: string;
   canonicalUrl: string;
   noindex?: boolean;
+  nofollow?: boolean;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage?: string;
+  ogType?: string;
+  twitterCard?: 'summary' | 'summary_large_image';
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   bodyHtml: string;
 }
 
 function injectSeoIntoTemplate(template: string, options: PageMetaOptions): string {
-  const { title, description, canonicalUrl, noindex = false, jsonLd, bodyHtml } = options;
+  const {
+    title,
+    description,
+    canonicalUrl,
+    noindex = false,
+    nofollow = false,
+    ogTitle,
+    ogDescription,
+    ogImage,
+    ogType = 'website',
+    twitterCard = 'summary_large_image',
+    jsonLd,
+    bodyHtml,
+  } = options;
 
   let html = template;
 
@@ -143,25 +206,30 @@ function injectSeoIntoTemplate(template: string, options: PageMetaOptions): stri
     html = html.replace('</head>', `  <title>${escapedTitle}</title>\n</head>`);
   }
 
-  // Build meta tags block
   const robotsValue = noindex
     ? 'noindex, nofollow'
+    : nofollow
+    ? 'index, nofollow'
     : 'index, follow, max-snippet:-1, max-image-preview:large';
+
+  const resolvedOgTitle = escapeHtml(ogTitle || title);
+  const resolvedOgDesc = escapeHtml(ogDescription || description);
+  const resolvedOgImage = escapeHtml(resolveAbsoluteSeoImageUrl(ogImage || '/mts-logo.jpg'));
 
   const metaTags = [
     `<meta name="description" content="${escapeHtml(description)}" />`,
     `<meta name="robots" content="${robotsValue}" />`,
     `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
-    `<meta property="og:title" content="${escapedTitle}" />`,
-    `<meta property="og:description" content="${escapeHtml(description)}" />`,
+    `<meta property="og:title" content="${resolvedOgTitle}" />`,
+    `<meta property="og:description" content="${resolvedOgDesc}" />`,
     `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
-    `<meta property="og:type" content="website" />`,
-    `<meta property="og:image" content="${SITE_URL}/mts-logo.jpg" />`,
+    `<meta property="og:type" content="${escapeHtml(ogType)}" />`,
+    `<meta property="og:image" content="${resolvedOgImage}" />`,
     `<meta property="og:site_name" content="${escapeHtml(BUSINESS_NAME)}" />`,
-    `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${escapedTitle}" />`,
-    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
-    `<meta name="twitter:image" content="${SITE_URL}/mts-logo.jpg" />`,
+    `<meta name="twitter:card" content="${escapeHtml(twitterCard)}" />`,
+    `<meta name="twitter:title" content="${resolvedOgTitle}" />`,
+    `<meta name="twitter:description" content="${resolvedOgDesc}" />`,
+    `<meta name="twitter:image" content="${resolvedOgImage}" />`,
   ];
 
   if (jsonLd) {
@@ -170,13 +238,11 @@ function injectSeoIntoTemplate(template: string, options: PageMetaOptions): stri
 
   const metaString = metaTags.join('\n    ');
 
-  // Strip existing placeholder meta tags in template to prevent duplicates
+  // Strip ALL existing meta/link SEO tags in template to prevent any duplicate tags
   html = html.replace(/<meta name="description"[^>]*>/gi, '');
   html = html.replace(/<meta name="robots"[^>]*>/gi, '');
   html = html.replace(/<link rel="canonical"[^>]*>/gi, '');
-  html = html.replace(/<meta property="og:title"[^>]*>/gi, '');
-  html = html.replace(/<meta property="og:description"[^>]*>/gi, '');
-  html = html.replace(/<meta property="og:url"[^>]*>/gi, '');
+  html = html.replace(/<meta property="og:[^>]*>/gi, '');
   html = html.replace(/<meta name="twitter:[^>]*>/gi, '');
 
   html = html.replace('</head>', `    ${metaString}\n  </head>`);
@@ -233,112 +299,209 @@ function getValidW3cDate(val?: string | null): string | null {
 // ==========================================
 // 1. ROBOTS.TXT: GET /robots.txt
 // ==========================================
-router.get('/robots.txt', (req: Request, res: Response) => {
+router.get('/robots.txt', async (_req: Request, res: Response) => {
   try {
-    const publicRobots = path.join(process.cwd(), 'public', 'robots.txt');
-    if (fs.existsSync(publicRobots)) {
-      const content = fs.readFileSync(publicRobots, 'utf8');
-      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
-      return res.status(200).send(content);
-    }
-    const distRobots = path.join(process.cwd(), 'dist', 'robots.txt');
-    if (fs.existsSync(distRobots)) {
-      const content = fs.readFileSync(distRobots, 'utf8');
-      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
-      return res.status(200).send(content);
-    }
+    const { content } = await buildDynamicRobotsTxt();
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300, must-revalidate');
+    return res.status(200).send(content);
   } catch (err) {
-    console.warn('[SEO ROUTER ROBOTS.TXT READ WARN]', err);
+    console.warn('[SEO ROUTER DYNAMIC ROBOTS WARN]', err);
+    try {
+      const publicRobots = path.join(process.cwd(), 'public', 'robots.txt');
+      if (fs.existsSync(publicRobots)) {
+        const content = fs.readFileSync(publicRobots, 'utf8');
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=300');
+        return res.status(200).send(content);
+      }
+    } catch (_) {}
   }
 
-  // Authoritative inline RFC 9309 fallback
   const fallbackRobots = `# MTS Lab Kathmandu Robots Configuration\nUser-agent: *\nAllow: /\nAllow: /api/public/\nDisallow: /dashboard\nDisallow: /dashboard/\nDisallow: /login\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /pending-approval\nDisallow: /rejected-access\nDisallow: /api/\n\nUser-agent: OAI-SearchBot\nAllow: /\nAllow: /api/public/\nDisallow: /dashboard\nDisallow: /dashboard/\nDisallow: /login\nDisallow: /api/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`;
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+  res.setHeader('Cache-Control', 'public, max-age=300');
   return res.status(200).send(fallbackRobots);
 });
+
+const SITEMAP_SHOP_PAGE_SIZE = 5000;
+
+export async function generateDynamicSitemapSnapshot(forceRefresh = false): Promise<CachedSitemapSnapshot> {
+  const now = Date.now();
+  if (!forceRefresh && cachedSitemapSnapshot && now - lastSitemapCacheAt < CACHE_TTL_MS) {
+    return cachedSitemapSnapshot;
+  }
+
+  let services: ServiceLike[] = [];
+  try {
+    services = await getAuthoritativeActiveServices();
+  } catch (dbErr) {
+    console.warn('[SITEMAP NOTICE] Database services unavailable, emitting static canonical URLs:', dbErr);
+  }
+
+  const { slugToService } = buildSlugMap(services);
+  const settings = await getShopSettings();
+  const shopIndexable = settings.seo.allowIndexing && settings.robots.allowPublicShop;
+
+  const staticUrls = [
+    { path: '/', loc: `${SITE_URL}/`, priority: '1.0', changefreq: 'weekly' },
+    { path: '/services', loc: `${SITE_URL}/services`, priority: '0.9', changefreq: 'daily' },
+    { path: '/about', loc: `${SITE_URL}/about`, priority: '0.8', changefreq: 'monthly' },
+    { path: '/contact', loc: `${SITE_URL}/contact`, priority: '0.8', changefreq: 'monthly' },
+    { path: '/track', loc: `${SITE_URL}/track`, priority: '0.7', changefreq: 'monthly' },
+    ...(shopIndexable ? [{ path: '/shop', loc: `${SITE_URL}/shop`, priority: '0.85', changefreq: 'daily' }] : []),
+    { path: '/terms', loc: `${SITE_URL}/terms`, priority: '0.4', changefreq: 'yearly' },
+    { path: '/privacy', loc: `${SITE_URL}/privacy`, priority: '0.4', changefreq: 'yearly' },
+  ];
+
+  const entries: string[] = [];
+  let serviceCount = 0;
+  let categoryCount = 0;
+  let productCount = 0;
+  const shopUrls: CachedSitemapSnapshot['shopUrls'] = [];
+
+  for (const item of staticUrls) {
+    const lastmod = getStaticPageLastmod(item.path);
+    entries.push(
+      `  <url>\n    <loc>${escapeHtml(item.loc)}</loc>\n${lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : ''}    <changefreq>${item.changefreq}</changefreq>\n    <priority>${item.priority}</priority>\n  </url>`
+    );
+    if (item.path === '/shop') {
+      shopUrls.push({ loc: item.loc, lastmod, type: 'STOREFRONT' });
+    }
+  }
+
+  slugToService.forEach((svc, slug) => {
+    if (!svc || !svc.serviceName || !svc.brand || !svc.model) return;
+    if (svc.status && svc.status !== 'ACTIVE') return;
+    const cleanSlug = slug.trim().toLowerCase();
+    if (!cleanSlug || cleanSlug === 'service' || cleanSlug.includes('?') || cleanSlug.includes('#')) return;
+
+    const serviceLastmod = getValidW3cDate(svc.updatedAt) || getValidW3cDate(svc.createdAt);
+    entries.push(
+      `  <url>\n    <loc>${escapeHtml(`${SITE_URL}/services/${cleanSlug}`)}</loc>\n${serviceLastmod ? `    <lastmod>${serviceLastmod}</lastmod>\n` : ''}    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`
+    );
+    serviceCount += 1;
+  });
+
+  const shopOnlyEntries: string[] = [];
+  if (shopIndexable) {
+    try {
+      const [activeCategories, publishedShopProducts] = await Promise.all([
+        listShopCategories({ activeOnly: true }),
+        listShopProducts({ publicOnly: true }),
+      ]);
+
+      for (const cat of activeCategories) {
+        if (!cat?.slug || cat.status !== 'ACTIVE' || cat.isArchived) continue;
+        const catLoc = `${SITE_URL}/shop?category=${encodeURIComponent(cat.slug)}`;
+        const catLastmod = getValidW3cDate(cat.updatedAt) || getValidW3cDate(cat.createdAt);
+        const xmlRow = `  <url>\n    <loc>${escapeHtml(catLoc)}</loc>\n${catLastmod ? `    <lastmod>${catLastmod}</lastmod>\n` : ''}    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`;
+        entries.push(xmlRow);
+        shopOnlyEntries.push(xmlRow);
+        shopUrls.push({ loc: catLoc, lastmod: catLastmod, type: 'CATEGORY' });
+        categoryCount += 1;
+      }
+
+      for (const prod of publishedShopProducts) {
+        if (!prod?.slug || prod.status !== 'PUBLISHED' || prod.noIndex) continue;
+        const cleanProdSlug = prod.slug.trim().toLowerCase();
+        const prodLoc = `${SITE_URL}/shop/${cleanProdSlug}`;
+        const prodLastmod = getValidW3cDate(prod.updatedAt) || getValidW3cDate(prod.createdAt);
+        const xmlRow = `  <url>\n    <loc>${escapeHtml(prodLoc)}</loc>\n${prodLastmod ? `    <lastmod>${prodLastmod}</lastmod>\n` : ''}    <changefreq>weekly</changefreq>\n    <priority>0.75</priority>\n  </url>`;
+        entries.push(xmlRow);
+        shopOnlyEntries.push(xmlRow);
+        shopUrls.push({ loc: prodLoc, lastmod: prodLastmod, type: 'PRODUCT' });
+        productCount += 1;
+      }
+    } catch (shopErr) {
+      console.warn('[SITEMAP SHOP PRODUCTS WARN]', shopErr);
+    }
+  }
+
+  const mainXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>`;
+
+  const shopPageXmls: string[] = [];
+  for (let i = 0; i < shopOnlyEntries.length; i += SITEMAP_SHOP_PAGE_SIZE) {
+    const slice = shopOnlyEntries.slice(i, i + SITEMAP_SHOP_PAGE_SIZE);
+    shopPageXmls.push(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${slice.join('\n')}\n</urlset>`
+    );
+  }
+  const paginated = shopPageXmls.length > 1;
+  const indexEntries = paginated
+    ? [
+        `  <sitemap>\n    <loc>${SITE_URL}/sitemap.xml</loc>\n  </sitemap>`,
+        ...shopPageXmls.map(
+          (_xml, idx) => `  <sitemap>\n    <loc>${SITE_URL}/sitemap-shop-${idx + 1}.xml</loc>\n  </sitemap>`
+        ),
+      ]
+    : [`  <sitemap>\n    <loc>${SITE_URL}/sitemap.xml</loc>\n  </sitemap>`];
+
+  const indexXml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexEntries.join('\n')}\n</sitemapindex>`;
+
+  cachedSitemapSnapshot = {
+    generatedAt: new Date(now).toISOString(),
+    totalUrls: entries.length,
+    staticCount: staticUrls.length,
+    serviceCount,
+    categoryCount,
+    productCount,
+    paginated,
+    pageCount: Math.max(1, shopPageXmls.length),
+    mainXml,
+    indexXml,
+    shopPageXmls,
+    shopUrls: shopUrls.slice(0, 500),
+  };
+  lastSitemapCacheAt = now;
+  return cachedSitemapSnapshot;
+}
 
 // ==========================================
 // 2. SITEMAP: GET /sitemap.xml & /sitemap
 // ==========================================
-router.get(['/sitemap.xml', '/sitemap'], async (req: Request, res: Response) => {
+router.get(['/sitemap.xml', '/sitemap'], async (_req: Request, res: Response) => {
   try {
-    let services: ServiceLike[] = [];
-    try {
-      services = await getAuthoritativeActiveServices();
-    } catch (dbErr) {
-      console.warn('[SITEMAP NOTICE] Database services unavailable, emitting static canonical URLs:', dbErr);
-    }
-
-    const { slugToService } = buildSlugMap(services);
-
-    const staticUrls = [
-      { path: '/', loc: `${SITE_URL}/`, priority: '1.0', changefreq: 'weekly' },
-      { path: '/services', loc: `${SITE_URL}/services`, priority: '0.9', changefreq: 'daily' },
-      { path: '/about', loc: `${SITE_URL}/about`, priority: '0.8', changefreq: 'monthly' },
-      { path: '/contact', loc: `${SITE_URL}/contact`, priority: '0.8', changefreq: 'monthly' },
-      { path: '/track', loc: `${SITE_URL}/track`, priority: '0.7', changefreq: 'monthly' },
-      { path: '/shop', loc: `${SITE_URL}/shop`, priority: '0.7', changefreq: 'weekly' },
-      { path: '/terms', loc: `${SITE_URL}/terms`, priority: '0.4', changefreq: 'yearly' },
-      { path: '/privacy', loc: `${SITE_URL}/privacy`, priority: '0.4', changefreq: 'yearly' },
-    ];
-
-    let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
-    xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
-
-    for (const item of staticUrls) {
-      const lastmod = getStaticPageLastmod(item.path);
-      xml += `  <url>\n`;
-      xml += `    <loc>${escapeHtml(item.loc)}</loc>\n`;
-      if (lastmod) {
-        xml += `    <lastmod>${lastmod}</lastmod>\n`;
-      }
-      xml += `    <changefreq>${item.changefreq}</changefreq>\n`;
-      xml += `    <priority>${item.priority}</priority>\n`;
-      xml += `  </url>\n`;
-    }
-
-    slugToService.forEach((svc, slug) => {
-      // Validate service data integrity
-      if (!svc || !svc.serviceName || !svc.brand || !svc.model) return;
-      if (svc.status && svc.status !== 'ACTIVE') return;
-
-      const cleanSlug = slug.trim().toLowerCase();
-      // Ensure clean URL format
-      if (!cleanSlug || cleanSlug === 'service' || cleanSlug.includes('?') || cleanSlug.includes('#')) return;
-
-      const serviceLastmod = getValidW3cDate(svc.updatedAt) || getValidW3cDate(svc.createdAt);
-      xml += `  <url>\n`;
-      xml += `    <loc>${escapeHtml(`${SITE_URL}/services/${cleanSlug}`)}</loc>\n`;
-      if (serviceLastmod) {
-        xml += `    <lastmod>${serviceLastmod}</lastmod>\n`;
-      }
-      xml += `    <changefreq>weekly</changefreq>\n`;
-      xml += `    <priority>0.8</priority>\n`;
-      xml += `  </url>\n`;
-    });
-
-    xml += `</urlset>`;
-
+    const snapshot = await generateDynamicSitemapSnapshot();
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
-    return res.status(200).send(xml);
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, must-revalidate');
+    return res.status(200).send(snapshot.mainXml);
   } catch (err: any) {
     console.error('[SITEMAP GENERATION ERROR]', err);
     return res.status(500).type('text/plain').send('Failed to generate sitemap.xml');
   }
 });
 
+router.get('/sitemap-shop-:page.xml', async (req: Request, res: Response) => {
+  try {
+    const pageNum = Math.max(1, Math.floor(Number(req.params.page) || 1));
+    const snapshot = await generateDynamicSitemapSnapshot();
+    const xml = snapshot.shopPageXmls[pageNum - 1];
+    if (!xml) {
+      return res.status(404).type('text/plain').send('Sitemap shard not found');
+    }
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, must-revalidate');
+    return res.status(200).send(xml);
+  } catch {
+    return res.status(500).type('text/plain').send('Failed to generate shop sitemap shard');
+  }
+});
+
 // ==========================================
 // 3. SITEMAP INDEX: GET /sitemap-index.xml
 // ==========================================
-router.get('/sitemap-index.xml', (req: Request, res: Response) => {
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <sitemap>\n    <loc>${SITE_URL}/sitemap.xml</loc>\n  </sitemap>\n</sitemapindex>`;
-  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
-  return res.status(200).send(xml);
+router.get('/sitemap-index.xml', async (_req: Request, res: Response) => {
+  try {
+    const snapshot = await generateDynamicSitemapSnapshot();
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, must-revalidate');
+    return res.status(200).send(snapshot.indexXml);
+  } catch {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <sitemap>\n    <loc>${SITE_URL}/sitemap.xml</loc>\n  </sitemap>\n</sitemapindex>`;
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    return res.status(200).send(xml);
+  }
 });
 
 // ==========================================
@@ -704,6 +867,195 @@ router.get('/track', async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error('[SEO /track ERROR]', err);
     return res.status(500).send('Unable to render tracking page');
+  }
+});
+
+// ==========================================
+// 7. PUBLIC SHOP, REDIRECTS & PRODUCT PROFILE: GET /shop & /shop/:slug
+// ==========================================
+router.get('/shop', async (req: Request, res: Response) => {
+  try {
+    const matchedRedirect = await resolveShopRedirect(req.originalUrl || req.url, { recordHit: true });
+    if (matchedRedirect) {
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.redirect(matchedRedirect.statusCode, matchedRedirect.targetPath);
+    }
+
+    const [settings, products, categories] = await Promise.all([
+      getShopSettings(),
+      listShopProducts({ publicOnly: true }).catch(() => []),
+      listShopCategories({ activeOnly: true }).catch(() => []),
+    ]);
+
+    const title = settings.seo.shopSeoTitle || STATIC_PAGES_SEO['/shop'].title;
+    const description = settings.seo.metaDescription || STATIC_PAGES_SEO['/shop'].description;
+    const canonicalUrl = settings.seo.canonicalUrl || STATIC_PAGES_SEO['/shop'].canonical;
+    const template = getHtmlTemplate();
+
+    const catLinks = categories
+      .map(
+        (cat) =>
+          `<a href="/shop?category=${escapeHtml(cat.slug)}" style="display:inline-block;margin:0 8px 8px 0;">${escapeHtml(cat.name)}</a>`
+      )
+      .join('');
+
+    const itemsHtml = products
+      .slice(0, 24)
+      .map(
+        (prod) => `
+        <article style="border:1px solid #1e293b; border-radius:12px; padding:16px; margin-bottom:12px;">
+          <h2 style="font-size:18px; margin:0 0 6px 0;">
+            <a href="/shop/${escapeHtml(prod.slug)}">${escapeHtml(prod.name)}</a>
+          </h2>
+          ${prod.shortDescription ? `<p style="margin:4px 0;">${escapeHtml(prod.shortDescription)}</p>` : ''}
+          <p style="margin:4px 0;">Category: ${escapeHtml(prod.category)}${prod.brand ? ` | Brand: ${escapeHtml(prod.brand)}` : ''}</p>
+        </article>`
+      )
+      .join('');
+
+    const bodyHtml = `
+      <main style="max-width:960px; margin:0 auto; padding:24px 16px; font-family:system-ui,-apple-system,sans-serif;">
+        <nav aria-label="Breadcrumb"><a href="/">Home</a> &gt; <span>Shop</span></nav>
+        <h1>${escapeHtml(settings.store.storefrontTitle || title)}</h1>
+        <p>${escapeHtml(settings.store.storefrontTagline || description)}</p>
+        ${catLinks ? `<nav aria-label="Shop Categories" style="margin:16px 0;">${catLinks}</nav>` : ''}
+        <section>${itemsHtml}</section>
+      </main>
+    `;
+
+    const noindex = !settings.seo.allowIndexing;
+    const nofollow = !settings.seo.allowFollowing;
+    const html = injectSeoIntoTemplate(template, {
+      title,
+      description,
+      canonicalUrl,
+      noindex,
+      nofollow,
+      ogTitle: settings.seo.ogTitle || title,
+      ogDescription: settings.seo.ogDescription || description,
+      ogImage: settings.seo.ogImageUrl,
+      ogType: 'website',
+      twitterCard: settings.seo.twitterCardType,
+      jsonLd: getShopStorefrontJsonLd({ title, description, canonicalUrl }),
+      bodyHtml,
+    });
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader(
+      'X-Robots-Tag',
+      noindex ? 'noindex, nofollow' : nofollow ? 'index, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large'
+    );
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300');
+    return await sendSeoHtml(req, res, 200, html);
+  } catch (err: any) {
+    console.error('[SEO /shop ERROR]', err);
+    return res.status(500).send('Unable to render shop page');
+  }
+});
+
+router.get('/shop/:slug', async (req: Request, res: Response) => {
+  const reqSlug = (req.params.slug || '').trim().toLowerCase();
+  try {
+    const [detail, settings] = await Promise.all([
+      getPublicShopProductDetail(reqSlug),
+      getShopSettings(),
+    ]);
+
+    if (detail?.redirectTo && !detail.product) {
+      await resolveShopRedirect(`/shop/${reqSlug}`, { recordHit: true });
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.redirect(detail.redirectStatusCode || 301, detail.redirectTo);
+    }
+
+    const template = getHtmlTemplate();
+
+    if (!detail?.product) {
+      const notFoundHtml = injectSeoIntoTemplate(template, {
+        title: `Product Not Found | ${BUSINESS_NAME}`,
+        description: 'The requested product could not be found in the MTS Lab public catalog.',
+        canonicalUrl: `${SITE_URL}/shop/${reqSlug}`,
+        noindex: true,
+        bodyHtml: `<main style="max-width:640px;margin:40px auto;padding:24px;text-align:center;"><h1>Product Unavailable</h1><p>This product is unavailable or has been unpublished.</p><p><a href="/shop">Return to MTS Lab Shop</a></p></main>`,
+      });
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      return await sendSeoHtml(req, res, 404, notFoundHtml);
+    }
+
+    const prod = detail.product;
+    const generated = buildDefaultShopProductSeo(prod, settings.seo);
+    const title = prod.seoTitle || generated.seoTitle;
+    const description = prod.seoMetaDescription || generated.seoMetaDescription;
+    const canonicalUrl = prod.seoCanonicalUrl || generated.seoCanonicalUrl;
+    const ogTitle = prod.ogTitle || title;
+    const ogDescription = prod.ogDescription || description;
+    const ogImage = prod.ogImageUrl || prod.imageUrl || settings.seo.ogImageUrl;
+    const noindex = Boolean(prod.noIndex) || !settings.seo.allowIndexing;
+    const nofollow = !settings.seo.allowFollowing;
+    const waPhone = settings.whatsapp.whatsappNumber || '9779869276668';
+    const waDisplay = settings.whatsapp.displayPhone || '+977 9869276668';
+
+    const specsRows: string[] = [];
+    if (prod.specifications?.deviceCompatibility) {
+      specsRows.push(`<li><strong>Device Compatibility:</strong> ${escapeHtml(prod.specifications.deviceCompatibility)}</li>`);
+    }
+    if (prod.specifications?.qualityGrade) {
+      specsRows.push(`<li><strong>Quality Grade:</strong> ${escapeHtml(prod.specifications.qualityGrade)}</li>`);
+    }
+    if (prod.specifications?.condition) {
+      specsRows.push(`<li><strong>Condition:</strong> ${escapeHtml(prod.specifications.condition)}</li>`);
+    }
+    for (const s of prod.specifications?.items || []) {
+      specsRows.push(`<li><strong>${escapeHtml(s.name)}:</strong> ${escapeHtml(s.value)}</li>`);
+    }
+
+    const faqs = (prod.aeoFaqs || []).filter((f) => f.question?.trim() && f.answer?.trim());
+    const faqHtml = faqs
+      .map(
+        (faq) =>
+          `<div style="margin-top:12px;"><h3>${escapeHtml(faq.question)}</h3><p>${escapeHtml(faq.answer)}</p></div>`
+      )
+      .join('');
+
+    const bodyHtml = `
+      <main style="max-width:860px; margin:0 auto; padding:32px 16px; font-family:system-ui,-apple-system,sans-serif;">
+        <nav aria-label="Breadcrumb"><a href="/">Home</a> &gt; <a href="/shop">Shop</a> &gt; <span>${escapeHtml(prod.name)}</span></nav>
+        <h1>${escapeHtml(prod.name)}</h1>
+        ${prod.aeoDirectAnswer ? `<section aria-label="Product Quick Summary"><p>${escapeHtml(prod.aeoDirectAnswer)}</p></section>` : ''}
+        <p>${escapeHtml(description)}</p>
+        ${prod.brand || prod.model ? `<p>Brand / Model: ${escapeHtml([prod.brand, prod.model].filter(Boolean).join(' '))}</p>` : ''}
+        ${specsRows.length > 0 ? `<section><h2>Specifications</h2><ul>${specsRows.join('')}</ul></section>` : ''}
+        ${faqs.length > 0 ? `<section><h2>Frequently Asked Questions</h2>${faqHtml}</section>` : ''}
+        <p>Enquire on WhatsApp: <a href="https://wa.me/${escapeHtml(waPhone)}">WhatsApp ${escapeHtml(waDisplay)}</a></p>
+      </main>
+    `;
+
+    const html = injectSeoIntoTemplate(template, {
+      title,
+      description,
+      canonicalUrl,
+      noindex,
+      nofollow,
+      ogTitle,
+      ogDescription,
+      ogImage,
+      ogType: 'product',
+      twitterCard: settings.seo.twitterCardType,
+      jsonLd: [getOrganizationJsonLd(), getWebSiteJsonLd(), ...getShopProductJsonLd(prod)],
+      bodyHtml,
+    });
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader(
+      'X-Robots-Tag',
+      noindex ? 'noindex, nofollow' : nofollow ? 'index, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large'
+    );
+    res.setHeader('Cache-Control', 'public, max-age=180, s-maxage=300');
+    return await sendSeoHtml(req, res, 200, html);
+  } catch (err: any) {
+    console.error(`[SEO /shop/${reqSlug} ERROR]`, err);
+    return res.status(500).send('Unable to render product profile');
   }
 });
 

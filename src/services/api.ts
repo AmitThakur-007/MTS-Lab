@@ -411,9 +411,17 @@ function autoInvalidateForMutation(endpoint: string) {
   } else if (lower.includes('/attendance')) {
     invalidateMatchingCache('/attendance');
     invalidateMatchingCache('/dashboard');
+  } else if (lower.includes('/shop')) {
+    invalidateMatchingCache('/shop');
+    invalidateMatchingCache('/public/shop');
+    invalidateMatchingCache('/products');
+    invalidateMatchingCache('/public/products');
+    invalidateMatchingCache('/dashboard');
   } else if (lower.includes('/inventory') || lower.includes('/products')) {
     invalidateMatchingCache('/inventory');
     invalidateMatchingCache('/products');
+    invalidateMatchingCache('/shop');
+    invalidateMatchingCache('/public/shop');
     invalidateMatchingCache('/dashboard');
   } else if (lower.includes('/sms')) {
     invalidateMatchingCache('/sms');

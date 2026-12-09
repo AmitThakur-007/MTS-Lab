@@ -13,6 +13,7 @@ import Home from './pages/Home';
 import About from './pages/About';
 import Tracking from './pages/Tracking';
 import Shop from './pages/Shop';
+import ShopProductDetailPage from './pages/ShopProductDetailPage';
 import Services from './pages/Services';
 import ServiceDetail from './pages/ServiceDetail';
 import Contact from './pages/Contact';
@@ -130,6 +131,7 @@ export default function App() {
                   <Route path="/about" element={<About />} />
                   <Route path="/track" element={<Tracking />} />
                   <Route path="/shop" element={<Shop />} />
+                  <Route path="/shop/:slug" element={<ShopProductDetailPage />} />
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/terms" element={<Terms />} />
                   <Route path="/privacy" element={<Privacy />} />

@@ -1217,3 +1217,466 @@ export function isNoindexRoute(pathname: string): boolean {
   return false;
 }
 
+export interface ShopProductFaqSeoInput {
+  id?: string;
+  question: string;
+  answer: string;
+}
+
+export interface ShopProductSeoInput {
+  name: string;
+  slug: string;
+  sku?: string | null;
+  category?: string | null;
+  brand?: string | null;
+  model?: string | null;
+  shortDescription?: string | null;
+  fullDescription?: string | null;
+  imageUrl?: string | null;
+  ogImageUrl?: string | null;
+  galleryImages?: Array<{ url: string; altText?: string | null }>;
+  price?: number | null;
+  discountPrice?: number | null;
+  showPublicPrice?: boolean;
+  availabilityStatus?: string | null;
+  seoTitle?: string | null;
+  seoMetaDescription?: string | null;
+  seoCanonicalUrl?: string | null;
+  focusKeyword?: string | null;
+  secondaryKeywords?: string | null;
+  ogTitle?: string | null;
+  ogDescription?: string | null;
+  noIndex?: boolean;
+  aeoDirectAnswer?: string | null;
+  aeoFaqs?: ShopProductFaqSeoInput[];
+  specifications?: {
+    items?: Array<{ name: string; value: string }>;
+    deviceCompatibility?: string;
+    condition?: string;
+    qualityGrade?: string;
+    packageContents?: string;
+    warrantyInfo?: string;
+    technicalDetails?: string;
+  } | null;
+}
+
+export function resolveAbsoluteSeoImageUrl(rawImage?: string | null): string {
+  const clean = (rawImage || '/mts-logo.jpg').trim();
+  if (clean.startsWith('http://') || clean.startsWith('https://')) {
+    return clean;
+  }
+  return `${SITE_URL}${clean.startsWith('/') ? '' : '/'}${clean}`;
+}
+
+export function getOrganizationJsonLd(): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    '@id': `${SITE_URL}/#organization`,
+    name: BUSINESS_NAME,
+    legalName: BUSINESS_LEGAL_NAME,
+    url: `${SITE_URL}/`,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${SITE_URL}/mts-logo.jpg`,
+    },
+    sameAs: ['https://www.facebook.com/mtslabnepal'],
+    contactPoint: [
+      {
+        '@type': 'ContactPoint',
+        telephone: BUSINESS_PHONE_INTL,
+        contactType: 'customer service',
+        areaServed: 'NP',
+        availableLanguage: ['English', 'Nepali'],
+      },
+    ],
+  };
+}
+
+export function getWebSiteJsonLd(): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': `${SITE_URL}/#website`,
+    name: BUSINESS_NAME,
+    url: `${SITE_URL}/`,
+    publisher: {
+      '@id': `${SITE_URL}/#organization`,
+    },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${SITE_URL}/shop?search={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
+  };
+}
+
+export function getShopStorefrontJsonLd(params?: {
+  title?: string;
+  description?: string;
+  canonicalUrl?: string;
+}): Record<string, unknown>[] {
+  const shopUrl = params?.canonicalUrl || `${SITE_URL}/shop`;
+  const collectionPage: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${shopUrl}#collectionpage`,
+    name: params?.title || STATIC_PAGES_SEO['/shop'].title,
+    description: params?.description || STATIC_PAGES_SEO['/shop'].description,
+    url: shopUrl,
+    isPartOf: {
+      '@id': `${SITE_URL}/#website`,
+    },
+    about: {
+      '@id': `${SITE_URL}/#organization`,
+    },
+  };
+
+  const breadcrumbs: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: `${SITE_URL}/`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Shop',
+        item: `${SITE_URL}/shop`,
+      },
+    ],
+  };
+
+  return [getOrganizationJsonLd(), getWebSiteJsonLd(), breadcrumbs, collectionPage];
+}
+
+export function applyProductSeoTemplate(
+  template: string | undefined | null,
+  product: Pick<ShopProductSeoInput, 'name' | 'category' | 'brand' | 'model' | 'sku' | 'shortDescription'>
+): string {
+  const raw = (template || '{productName} | MTS Lab Kathmandu').trim();
+  return raw
+    .replace(/\{productName\}/g, product.name || 'Hardware Product')
+    .replace(/\{category\}/g, product.category || 'Accessories')
+    .replace(/\{brand\}/g, product.brand || '')
+    .replace(/\{model\}/g, product.model || '')
+    .replace(/\{sku\}/g, product.sku || '')
+    .replace(/\{shortDescription\}/g, product.shortDescription || '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+\|/g, ' |')
+    .trim();
+}
+
+export function buildDefaultShopProductSeo(
+  product: ShopProductSeoInput,
+  templates?: {
+    defaultProductSeoTemplate?: string | null;
+    defaultProductDescTemplate?: string | null;
+  }
+): {
+  seoTitle: string;
+  seoMetaDescription: string;
+  seoCanonicalUrl: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImageUrl: string;
+  aeoDirectAnswer: string;
+} {
+  const templatedTitle = applyProductSeoTemplate(templates?.defaultProductSeoTemplate, product);
+  const seoTitle = templatedTitle.length <= 68
+    ? templatedTitle
+    : `${product.name.slice(0, 48).trim()} | MTS Lab`.slice(0, 68);
+
+  const fallbackSummary =
+    product.shortDescription ||
+    `${product.name}${product.brand ? ` (${product.brand}${product.model ? ` ${product.model}` : ''})` : ''} available for inspection & WhatsApp enquiry at MTS Lab New Road, Kathmandu.`;
+
+  const rawDesc = templates?.defaultProductDescTemplate
+    ? applyProductSeoTemplate(templates.defaultProductDescTemplate, {
+        ...product,
+        shortDescription: product.shortDescription || fallbackSummary,
+      })
+    : fallbackSummary;
+
+  const seoMetaDescription = rawDesc.slice(0, 158).trim();
+  const seoCanonicalUrl = `${SITE_URL}/shop/${String(product.slug || '').replace(/^\/+/, '')}`;
+  const ogImageUrl = resolveAbsoluteSeoImageUrl(product.ogImageUrl || product.imageUrl);
+
+  const compatPart = product.specifications?.deviceCompatibility
+    ? ` Compatible with ${product.specifications.deviceCompatibility}.`
+    : '';
+  const pricePart =
+    product.showPublicPrice && (product.discountPrice || product.price)
+      ? ` Display price starts at NPR ${Number(product.discountPrice || product.price).toLocaleString('en-NP')}.`
+      : '';
+  const aeoDirectAnswer = `${product.name} is stocked for showcase & lab enquiry at MTS Lab (New Road, Kathmandu).${compatPart}${pricePart} Contact MTS Lab via WhatsApp for live availability, fitting options, and verification.`
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  return {
+    seoTitle,
+    seoMetaDescription,
+    seoCanonicalUrl,
+    ogTitle: seoTitle,
+    ogDescription: seoMetaDescription,
+    ogImageUrl,
+    aeoDirectAnswer,
+  };
+}
+
+export interface ShopSeoAdvisoryReport {
+  advisoryScore: number;
+  issues: string[];
+  severity: 'HIGH' | 'MEDIUM' | 'INFO';
+}
+
+export function validateShopProductSeoAeo(product: ShopProductSeoInput): ShopSeoAdvisoryReport {
+  const issues: string[] = [];
+  let score = 100;
+
+  const title = (product.seoTitle || '').trim();
+  if (!title) {
+    issues.push('Missing custom SEO title (using template fallback)');
+    score -= 12;
+  } else if (title.length < 25 || title.length > 68) {
+    issues.push(`Advisory: SEO title length is ${title.length} chars (ideal 30-65 chars)`);
+    score -= 6;
+  }
+
+  const desc = (product.seoMetaDescription || product.shortDescription || '').trim();
+  if (!desc) {
+    issues.push('Missing meta description & short description');
+    score -= 18;
+  } else if (!product.seoMetaDescription?.trim()) {
+    issues.push('Missing custom meta description (using short description fallback)');
+    score -= 8;
+  } else if (desc.length < 70 || desc.length > 160) {
+    issues.push(`Advisory: Meta description is ${desc.length} chars (ideal 80-158 chars)`);
+    score -= 5;
+  }
+
+  if (!product.focusKeyword?.trim()) {
+    issues.push('Missing primary focus keyword');
+    score -= 8;
+  }
+
+  if (!product.imageUrl && !product.ogImageUrl) {
+    issues.push('Missing product main image / Open Graph preview image');
+    score -= 18;
+  }
+
+  const missingAlt = Array.isArray(product.galleryImages)
+    ? product.galleryImages.some((img) => !img.altText || img.altText.trim().length < 3)
+    : false;
+  if (missingAlt) {
+    issues.push('One or more gallery images lack descriptive alt text');
+    score -= 8;
+  }
+
+  if (!product.aeoDirectAnswer?.trim()) {
+    issues.push('Missing AEO concise direct-answer summary');
+    score -= 10;
+  }
+
+  const validFaqs = (product.aeoFaqs || []).filter((f) => f.question?.trim() && f.answer?.trim());
+  if (validFaqs.length === 0) {
+    issues.push('No product FAQs configured for AEO FAQPage schema');
+    score -= 8;
+  }
+
+  const hasSpecs =
+    Boolean(product.specifications?.deviceCompatibility?.trim()) ||
+    Boolean(product.specifications?.qualityGrade?.trim()) ||
+    Boolean(product.specifications?.items?.length);
+  if (!hasSpecs) {
+    issues.push('No structured specifications or device compatibility filled');
+    score -= 7;
+  }
+
+  const advisoryScore = Math.max(0, Math.min(100, score));
+  const severity: 'HIGH' | 'MEDIUM' | 'INFO' =
+    advisoryScore < 65 ? 'HIGH' : advisoryScore < 85 ? 'MEDIUM' : 'INFO';
+
+  return {
+    advisoryScore,
+    issues,
+    severity,
+  };
+}
+
+export function getShopProductJsonLd(product: ShopProductSeoInput): Record<string, unknown>[] {
+  const productUrl = product.seoCanonicalUrl?.trim().startsWith('http')
+    ? product.seoCanonicalUrl.trim()
+    : `${SITE_URL}/shop/${product.slug}`;
+  const rawImage = product.ogImageUrl || product.imageUrl || '/mts-logo.jpg';
+  const absoluteImage = resolveAbsoluteSeoImageUrl(rawImage);
+
+  const imageList = Array.from(
+    new Set(
+      [
+        absoluteImage,
+        ...(product.galleryImages || []).map((img) => resolveAbsoluteSeoImageUrl(img.url)),
+      ].filter(Boolean)
+    )
+  );
+
+  const breadcrumbsJsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: `${SITE_URL}/`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Shop',
+        item: `${SITE_URL}/shop`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: product.name,
+        item: productUrl,
+      },
+    ],
+  };
+
+  const availabilityUrl =
+    product.availabilityStatus === 'OUT_OF_STOCK'
+      ? 'https://schema.org/OutOfStock'
+      : product.availabilityStatus === 'LIMITED_STOCK'
+      ? 'https://schema.org/LimitedAvailability'
+      : product.availabilityStatus === 'ON_ORDER'
+      ? 'https://schema.org/PreOrder'
+      : 'https://schema.org/InStock';
+
+  const effectivePrice =
+    product.discountPrice && product.discountPrice > 0
+      ? product.discountPrice
+      : product.price && product.price > 0
+      ? product.price
+      : null;
+
+  const additionalProperties: Array<{ '@type': 'PropertyValue'; name: string; value: string }> = [];
+  if (product.specifications?.deviceCompatibility) {
+    additionalProperties.push({
+      '@type': 'PropertyValue',
+      name: 'Device Compatibility',
+      value: product.specifications.deviceCompatibility,
+    });
+  }
+  if (product.specifications?.condition) {
+    additionalProperties.push({
+      '@type': 'PropertyValue',
+      name: 'Condition',
+      value: product.specifications.condition,
+    });
+  }
+  if (product.specifications?.qualityGrade) {
+    additionalProperties.push({
+      '@type': 'PropertyValue',
+      name: 'Quality Grade',
+      value: product.specifications.qualityGrade,
+    });
+  }
+  if (product.specifications?.packageContents) {
+    additionalProperties.push({
+      '@type': 'PropertyValue',
+      name: 'Package Contents',
+      value: product.specifications.packageContents,
+    });
+  }
+  if (product.specifications?.warrantyInfo) {
+    additionalProperties.push({
+      '@type': 'PropertyValue',
+      name: 'Warranty Information',
+      value: product.specifications.warrantyInfo,
+    });
+  }
+  if (Array.isArray(product.specifications?.items)) {
+    for (const row of product.specifications.items) {
+      if (row.name?.trim() && row.value?.trim()) {
+        additionalProperties.push({
+          '@type': 'PropertyValue',
+          name: row.name.trim(),
+          value: row.value.trim(),
+        });
+      }
+    }
+  }
+
+  const productSchema: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    '@id': `${productUrl}#product`,
+    name: product.name,
+    url: productUrl,
+    image: imageList,
+    description:
+      product.seoMetaDescription ||
+      product.aeoDirectAnswer ||
+      product.shortDescription ||
+      product.fullDescription ||
+      `${product.name} available for WhatsApp enquiry at ${BUSINESS_NAME} Kathmandu.`,
+    category: product.category || 'Smartphone Hardware & Accessories',
+    ...(product.sku ? { sku: product.sku } : {}),
+    ...(product.brand
+      ? {
+          brand: {
+            '@type': 'Brand',
+            name: product.brand,
+          },
+        }
+      : {}),
+    ...(product.model ? { model: product.model } : {}),
+    ...(additionalProperties.length > 0 ? { additionalProperty: additionalProperties } : {}),
+  };
+
+  if (product.showPublicPrice && effectivePrice) {
+    productSchema.offers = {
+      '@type': 'Offer',
+      url: productUrl,
+      priceCurrency: 'NPR',
+      price: String(effectivePrice),
+      availability: availabilityUrl,
+      seller: {
+        '@type': 'Organization',
+        '@id': `${SITE_URL}/#organization`,
+        name: BUSINESS_NAME,
+      },
+    };
+  }
+
+  const schemas: Record<string, unknown>[] = [breadcrumbsJsonLd, productSchema];
+
+  const validFaqs = (product.aeoFaqs || []).filter(
+    (item) => item && item.question?.trim() && item.answer?.trim()
+  );
+  if (validFaqs.length > 0) {
+    schemas.push({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      '@id': `${productUrl}#faqpage`,
+      mainEntity: validFaqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question.trim(),
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer.trim(),
+        },
+      })),
+    });
+  }
+
+  return schemas;
+}
+
+

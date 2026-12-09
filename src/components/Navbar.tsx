@@ -210,7 +210,10 @@ export default function Navbar() {
             } : undefined}
           >
             {navLinks.map((link) => {
-              const isActive = location.pathname === link.path;
+              const isActive =
+                location.pathname === link.path ||
+                (link.path === '/shop' && location.pathname.startsWith('/shop/')) ||
+                (link.path === '/services' && location.pathname.startsWith('/services/'));
               return (
                 <Link 
                   key={link.name} 
@@ -242,11 +245,37 @@ export default function Navbar() {
             <ThemeToggle isHeroOverlay={isHeroOverlay} />
 
             {/* Search Button */}
-            <Tooltip content="Search Repair Prices" side="bottom" sideOffset={8}>
+            <Tooltip
+              content={
+                location.pathname === '/shop' || location.pathname.startsWith('/shop/')
+                  ? 'Search Shop Hardware'
+                  : 'Search Repair Prices'
+              }
+              side="bottom"
+              sideOffset={8}
+            >
               <button 
                 id="navbar-search-repair-button"
-                onClick={() => navigate('/services?focus=search')}
-                aria-label="Search Repair Prices"
+                onClick={() => {
+                  if (location.pathname === '/shop') {
+                    const input = document.getElementById('shop-catalog-search-input') as HTMLInputElement | null;
+                    if (input) {
+                      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      input.focus();
+                      return;
+                    }
+                  }
+                  if (location.pathname.startsWith('/shop/')) {
+                    navigate('/shop?focus=search');
+                    return;
+                  }
+                  navigate('/services?focus=search');
+                }}
+                aria-label={
+                  location.pathname === '/shop' || location.pathname.startsWith('/shop/')
+                    ? 'Search Shop Hardware'
+                    : 'Search Repair Prices'
+                }
                 className={cn(
                   "w-10 h-10 rounded-full transition-all duration-300 cursor-pointer shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2",
                   isHeroOverlay
@@ -365,7 +394,10 @@ export default function Navbar() {
               {/* Navigation Links */}
               <div className="flex flex-col gap-1.5 p-5 sm:p-6 flex-1">
                 {navLinks.map((link) => {
-                  const isActive = location.pathname === link.path;
+                  const isActive =
+                    location.pathname === link.path ||
+                    (link.path === '/shop' && location.pathname.startsWith('/shop/')) ||
+                    (link.path === '/services' && location.pathname.startsWith('/services/'));
                   return (
                     <Link 
                       key={link.name} 

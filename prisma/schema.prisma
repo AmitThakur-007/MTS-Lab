@@ -188,20 +188,199 @@ model Branch {
   users     User[]
 }
 
+model ShopCategory {
+  id                 String    @id @default(uuid())
+  name               String    @unique
+  slug               String    @unique
+  imageUrl           String?
+  shortDescription   String?
+  displayOrder       Int       @default(1)
+  status             String    @default("ACTIVE") // ACTIVE, INACTIVE, ARCHIVED
+  isArchived         Boolean   @default(false)
+  seoMetaTitle       String?
+  seoMetaDescription String?
+  seoCanonicalSlug   String?
+  createdById        String?
+  updatedById        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  products           Product[]
+
+  @@index([slug])
+  @@index([status])
+  @@index([isArchived])
+  @@index([displayOrder])
+}
+
 model Product {
-  id            String   @id @default(uuid())
-  name          String
-  description   String?
-  price         Float
-  discountPrice Float?
-  stockQuantity Int      @default(0)
-  category      String
-  imageUrl      String?
-  rating        Float    @default(4.5)
-  isFeatured    Boolean  @default(false)
-  isBestSeller  Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                   String        @id @default(uuid())
+  name                 String
+  slug                 String?       @unique
+  sku                  String?       @unique
+  description          String?
+  shortDescription     String?
+  fullDescription      String?
+  price                Float         @default(0)
+  discountPrice        Float?
+  priceLabel           String?
+  showPublicPrice      Boolean       @default(true)
+  stockQuantity        Int           @default(0)
+  trackStock           Boolean       @default(true)
+  availabilityStatus   String        @default("IN_STOCK") // IN_STOCK, OUT_OF_STOCK, LIMITED_STOCK, ON_ORDER, ENQUIRE
+  category             String
+  categoryId           String?
+  brand                String?
+  model                String?
+  imageUrl             String?
+  galleryImagesJson    Json?
+  specificationsJson   Json?
+  customEnquiryMessage String?
+  status               String        @default("DRAFT") // DRAFT, PUBLISHED, UNPUBLISHED, ARCHIVED
+  rating               Float         @default(4.5)
+  isFeatured           Boolean       @default(false)
+  isBestSeller         Boolean       @default(false)
+  seoTitle             String?
+  seoMetaDescription   String?
+  seoCanonicalUrl      String?
+  focusKeyword         String?
+  secondaryKeywords    String?
+  ogTitle              String?
+  ogDescription        String?
+  ogImageUrl           String?
+  noIndex              Boolean       @default(false)
+  aeoDirectAnswer      String?
+  aeoFaqsJson          Json?
+  publishedAt          DateTime?
+  createdById          String?
+  updatedById          String?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  shopCategory         ShopCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([slug])
+  @@index([sku])
+  @@index([status])
+  @@index([categoryId])
+  @@index([category])
+  @@index([brand])
+  @@index([availabilityStatus])
+  @@index([noIndex])
+}
+
+model ShopMedia {
+  id              String   @id @default(uuid())
+  url             String
+  secureUrl       String?
+  publicId        String?
+  storageProvider String   @default("LOCAL_STORAGE") // CLOUDINARY, LOCAL_STORAGE
+  folder          String   @default("mts_lab/products")
+  fileName        String?
+  mimeType        String
+  format          String?
+  bytes           Int      @default(0)
+  width           Int?
+  height          Int?
+  altText         String?
+  caption         String?
+  entityType      String   @default("PRODUCT") // PRODUCT, CATEGORY, BANNER, LIBRARY
+  entityId        String?
+  uploadedById    String?
+  uploadedByName  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([entityType, entityId])
+  @@index([storageProvider])
+  @@index([createdAt])
+}
+
+model ShopBanner {
+  id                     String    @id @default(uuid())
+  title                  String
+  subtitle               String?
+  promotionalDescription String?
+  desktopImageUrl        String
+  mobileImageUrl         String?
+  ctaText                String?
+  ctaUrl                 String?
+  placement              String    @default("SHOP_HERO") // MAIN_HOME_HERO, SHOP_HERO, SHOP_PROMO, CATEGORY_PROMO
+  categoryId             String?
+  categoryName           String?
+  displayOrder           Int       @default(1)
+  status                 String    @default("ACTIVE") // ACTIVE, INACTIVE
+  startsAt               DateTime?
+  endsAt                 DateTime?
+  createdById            String?
+  updatedById            String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([placement])
+  @@index([status])
+  @@index([categoryId])
+  @@index([displayOrder])
+  @@index([startsAt])
+  @@index([endsAt])
+}
+
+model ShopEnquiry {
+  id              String   @id @default(uuid())
+  productId       String?
+  productTitle    String
+  productSlug     String?
+  productSku      String?
+  productUrl      String
+  categoryName    String?
+  whatsappNumber  String   @default("9779869276668")
+  whatsappMessage String
+  source          String   @default("PRODUCT_DETAIL") // PRODUCT_CARD, PRODUCT_DETAIL, BANNER_CTA, STOREFRONT
+  status          String   @default("NEW") // NEW, CONTACTED, FOLLOW_UP, RESOLVED
+  internalNotes   String?
+  handledById     String?
+  handledByName   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([productId])
+  @@index([status])
+  @@index([source])
+  @@index([createdAt])
+}
+
+model ShopSettings {
+  id                   String   @id @default("default")
+  seoJson              Json?
+  homepageSectionsJson Json?
+  whatsappJson         Json?
+  storeJson            Json?
+  robotsJson           Json?
+  updatedById          String?
+  updatedByName        String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model ShopRedirect {
+  id         String    @id @default(uuid())
+  sourcePath String    @unique
+  targetPath String
+  statusCode Int       @default(301) // 301, 302
+  entityType String    @default("MANUAL") // PRODUCT, CATEGORY, MANUAL
+  entityId   String?
+  isAuto     Boolean   @default(false)
+  isActive   Boolean   @default(true)
+  hitCount   Int       @default(0)
+  lastHitAt  DateTime?
+  notes      String?
+  createdById String?
+  updatedById String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([sourcePath])
+  @@index([isActive])
+  @@index([entityType])
+  @@index([entityId])
 }
 
 model InventoryCategory {
