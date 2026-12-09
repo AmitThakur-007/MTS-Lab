@@ -101,6 +101,8 @@ let shopEnquiryTableSupported: boolean | null = null;
 let shopSettingsTableSupported: boolean | null = null;
 let shopRedirectTableSupported: boolean | null = null;
 let lastSupabaseHydrateAt = 0;
+let schemaCapabilityDetectPromise: Promise<void> | null = null;
+let snapshotHydrationPromise: Promise<ShopFoundationSnapshot> | null = null;
 
 const shopSeoChangeListeners = new Set<() => void>();
 
@@ -180,81 +182,140 @@ function saveLocalSnapshot(snapshot: ShopFoundationSnapshot) {
   }
 }
 
-async function detectSchemaCapabilities() {
-  if (extendedProductColumnsSupported === null) {
-    try {
-      const { error } = await supabaseAdmin.from('Product').select('id,slug,sku,status').limit(1);
-      extendedProductColumnsSupported = !error;
-    } catch {
-      extendedProductColumnsSupported = false;
-    }
+async function detectSchemaCapabilities(): Promise<void> {
+  if (
+    extendedProductColumnsSupported !== null &&
+    productSeoColumnsSupported !== null &&
+    shopCategoryTableSupported !== null &&
+    shopMediaTableSupported !== null &&
+    shopBannerTableSupported !== null &&
+    shopEnquiryTableSupported !== null &&
+    shopSettingsTableSupported !== null &&
+    shopRedirectTableSupported !== null
+  ) {
+    return;
   }
 
-  if (productSeoColumnsSupported === null) {
-    try {
-      const { error } = await supabaseAdmin
-        .from('Product')
-        .select('id,seoTitle,noIndex,aeoDirectAnswer,aeoFaqsJson')
-        .limit(1);
-      productSeoColumnsSupported = !error;
-    } catch {
-      productSeoColumnsSupported = false;
-    }
+  if (schemaCapabilityDetectPromise) {
+    return schemaCapabilityDetectPromise;
   }
 
-  if (shopCategoryTableSupported === null) {
-    try {
-      const { error } = await supabaseAdmin.from('ShopCategory').select('id').limit(1);
-      shopCategoryTableSupported = !error;
-    } catch {
-      shopCategoryTableSupported = false;
-    }
-  }
+  schemaCapabilityDetectPromise = (async () => {
+    const tasks: Array<Promise<void>> = [];
 
-  if (shopMediaTableSupported === null) {
-    try {
-      const { error } = await supabaseAdmin.from('ShopMedia').select('id').limit(1);
-      shopMediaTableSupported = !error;
-    } catch {
-      shopMediaTableSupported = false;
+    if (extendedProductColumnsSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from('Product').select('id,slug,sku,status').limit(1);
+            extendedProductColumnsSupported = !error;
+          } catch {
+            extendedProductColumnsSupported = false;
+          }
+        })()
+      );
     }
-  }
 
-  if (shopBannerTableSupported === null) {
-    try {
-      const { error } = await supabaseAdmin.from('ShopBanner').select('id').limit(1);
-      shopBannerTableSupported = !error;
-    } catch {
-      shopBannerTableSupported = false;
+    if (productSeoColumnsSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin
+              .from('Product')
+              .select('id,seoTitle,noIndex,aeoDirectAnswer,aeoFaqsJson')
+              .limit(1);
+            productSeoColumnsSupported = !error;
+          } catch {
+            productSeoColumnsSupported = false;
+          }
+        })()
+      );
     }
-  }
 
-  if (shopEnquiryTableSupported === null) {
-    try {
-      const { error } = await supabaseAdmin.from('ShopEnquiry').select('id').limit(1);
-      shopEnquiryTableSupported = !error;
-    } catch {
-      shopEnquiryTableSupported = false;
+    if (shopCategoryTableSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from('ShopCategory').select('id').limit(1);
+            shopCategoryTableSupported = !error;
+          } catch {
+            shopCategoryTableSupported = false;
+          }
+        })()
+      );
     }
-  }
 
-  if (shopSettingsTableSupported === null) {
-    try {
-      const { error } = await supabaseAdmin.from('ShopSettings').select('id').limit(1);
-      shopSettingsTableSupported = !error;
-    } catch {
-      shopSettingsTableSupported = false;
+    if (shopMediaTableSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from('ShopMedia').select('id').limit(1);
+            shopMediaTableSupported = !error;
+          } catch {
+            shopMediaTableSupported = false;
+          }
+        })()
+      );
     }
-  }
 
-  if (shopRedirectTableSupported === null) {
-    try {
-      const { error } = await supabaseAdmin.from('ShopRedirect').select('id').limit(1);
-      shopRedirectTableSupported = !error;
-    } catch {
-      shopRedirectTableSupported = false;
+    if (shopBannerTableSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from('ShopBanner').select('id').limit(1);
+            shopBannerTableSupported = !error;
+          } catch {
+            shopBannerTableSupported = false;
+          }
+        })()
+      );
     }
-  }
+
+    if (shopEnquiryTableSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from('ShopEnquiry').select('id').limit(1);
+            shopEnquiryTableSupported = !error;
+          } catch {
+            shopEnquiryTableSupported = false;
+          }
+        })()
+      );
+    }
+
+    if (shopSettingsTableSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from('ShopSettings').select('id').limit(1);
+            shopSettingsTableSupported = !error;
+          } catch {
+            shopSettingsTableSupported = false;
+          }
+        })()
+      );
+    }
+
+    if (shopRedirectTableSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from('ShopRedirect').select('id').limit(1);
+            shopRedirectTableSupported = !error;
+          } catch {
+            shopRedirectTableSupported = false;
+          }
+        })()
+      );
+    }
+
+    await Promise.all(tasks);
+  })().finally(() => {
+    schemaCapabilityDetectPromise = null;
+  });
+
+  return schemaCapabilityDetectPromise;
 }
 
 async function persistAuditEntityEvent(
@@ -299,112 +360,126 @@ async function hydrateSnapshotFromSupabase(force = false): Promise<ShopFoundatio
     return memorySnapshot;
   }
 
-  const next = loadLocalSnapshot();
-
-  try {
-    const { data: logs, error } = await supabaseAdmin
-      .from('AuditLog')
-      .select('action,resource,resourceId,metadata,createdAt')
-      .in('action', ['SHOP_ENTITY_UPSERT', 'SHOP_ENTITY_DELETE'])
-      .in('resource', [
-        'SHOP_PRODUCT',
-        'SHOP_CATEGORY',
-        'SHOP_MEDIA',
-        'SHOP_BANNER',
-        'SHOP_ENQUIRY',
-        'SHOP_SETTINGS',
-        'SHOP_REDIRECT',
-      ])
-      .order('createdAt', { ascending: true })
-      .limit(3500);
-
-    if (!error && Array.isArray(logs)) {
-      const deletedProdSet = new Set(next.deletedProductIds);
-      const deletedCatSet = new Set(next.deletedCategoryIds);
-      const deletedMediaSet = new Set(next.deletedMediaIds);
-      const deletedBannerSet = new Set(next.deletedBannerIds);
-      const deletedRedirectSet = new Set(next.deletedRedirectIds);
-
-      for (const row of logs) {
-        const entityId = String(row.resourceId || '');
-        if (!entityId) continue;
-
-        let parsedMeta: any = null;
-        if (row.action === 'SHOP_ENTITY_UPSERT') {
-          try {
-            parsedMeta = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata;
-          } catch {
-            parsedMeta = null;
-          }
-        }
-
-        if (row.resource === 'SHOP_PRODUCT') {
-          if (row.action === 'SHOP_ENTITY_DELETE') {
-            delete next.productsMeta[entityId];
-            deletedProdSet.add(entityId);
-          } else if (parsedMeta) {
-            deletedProdSet.delete(entityId);
-            next.productsMeta[entityId] = parsedMeta;
-          }
-        } else if (row.resource === 'SHOP_CATEGORY') {
-          if (row.action === 'SHOP_ENTITY_DELETE') {
-            delete next.categories[entityId];
-            deletedCatSet.add(entityId);
-          } else if (parsedMeta) {
-            deletedCatSet.delete(entityId);
-            next.categories[entityId] = parsedMeta;
-          }
-        } else if (row.resource === 'SHOP_MEDIA') {
-          if (row.action === 'SHOP_ENTITY_DELETE') {
-            delete next.media[entityId];
-            deletedMediaSet.add(entityId);
-          } else if (parsedMeta) {
-            deletedMediaSet.delete(entityId);
-            next.media[entityId] = parsedMeta;
-          }
-        } else if (row.resource === 'SHOP_BANNER') {
-          if (row.action === 'SHOP_ENTITY_DELETE') {
-            delete next.banners[entityId];
-            deletedBannerSet.add(entityId);
-          } else if (parsedMeta) {
-            deletedBannerSet.delete(entityId);
-            next.banners[entityId] = parsedMeta;
-          }
-        } else if (row.resource === 'SHOP_ENQUIRY') {
-          if (row.action === 'SHOP_ENTITY_DELETE') {
-            delete next.enquiries[entityId];
-          } else if (parsedMeta) {
-            next.enquiries[entityId] = parsedMeta;
-          }
-        } else if (row.resource === 'SHOP_SETTINGS') {
-          if (row.action === 'SHOP_ENTITY_UPSERT' && parsedMeta) {
-            next.settings = parsedMeta;
-          }
-        } else if (row.resource === 'SHOP_REDIRECT') {
-          if (row.action === 'SHOP_ENTITY_DELETE') {
-            delete next.redirects[entityId];
-            deletedRedirectSet.add(entityId);
-          } else if (parsedMeta) {
-            deletedRedirectSet.delete(entityId);
-            next.redirects[entityId] = parsedMeta;
-          }
-        }
-      }
-
-      next.deletedProductIds = Array.from(deletedProdSet);
-      next.deletedCategoryIds = Array.from(deletedCatSet);
-      next.deletedMediaIds = Array.from(deletedMediaSet);
-      next.deletedBannerIds = Array.from(deletedBannerSet);
-      next.deletedRedirectIds = Array.from(deletedRedirectSet);
-      lastSupabaseHydrateAt = now;
-    }
-  } catch (err) {
-    console.warn('[SHOP STORAGE HYDRATE WARN]', err);
+  if (!force && snapshotHydrationPromise) {
+    return snapshotHydrationPromise;
   }
 
-  memorySnapshot = next;
-  saveLocalSnapshot(next);
-  return memorySnapshot;
+  const run = (async (): Promise<ShopFoundationSnapshot> => {
+    const next = loadLocalSnapshot();
+
+    try {
+      const { data: logs, error } = await supabaseAdmin
+        .from('AuditLog')
+        .select('action,resource,resourceId,metadata,createdAt')
+        .in('action', ['SHOP_ENTITY_UPSERT', 'SHOP_ENTITY_DELETE'])
+        .in('resource', [
+          'SHOP_PRODUCT',
+          'SHOP_CATEGORY',
+          'SHOP_MEDIA',
+          'SHOP_BANNER',
+          'SHOP_ENQUIRY',
+          'SHOP_SETTINGS',
+          'SHOP_REDIRECT',
+        ])
+        .order('createdAt', { ascending: true })
+        .limit(3500);
+
+      if (!error && Array.isArray(logs)) {
+        const deletedProdSet = new Set(next.deletedProductIds);
+        const deletedCatSet = new Set(next.deletedCategoryIds);
+        const deletedMediaSet = new Set(next.deletedMediaIds);
+        const deletedBannerSet = new Set(next.deletedBannerIds);
+        const deletedRedirectSet = new Set(next.deletedRedirectIds);
+
+        for (const row of logs) {
+          const entityId = String(row.resourceId || '');
+          if (!entityId) continue;
+
+          let parsedMeta: any = null;
+          if (row.action === 'SHOP_ENTITY_UPSERT') {
+            try {
+              parsedMeta = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata;
+            } catch {
+              parsedMeta = null;
+            }
+          }
+
+          if (row.resource === 'SHOP_PRODUCT') {
+            if (row.action === 'SHOP_ENTITY_DELETE') {
+              delete next.productsMeta[entityId];
+              deletedProdSet.add(entityId);
+            } else if (parsedMeta) {
+              deletedProdSet.delete(entityId);
+              next.productsMeta[entityId] = parsedMeta;
+            }
+          } else if (row.resource === 'SHOP_CATEGORY') {
+            if (row.action === 'SHOP_ENTITY_DELETE') {
+              delete next.categories[entityId];
+              deletedCatSet.add(entityId);
+            } else if (parsedMeta) {
+              deletedCatSet.delete(entityId);
+              next.categories[entityId] = parsedMeta;
+            }
+          } else if (row.resource === 'SHOP_MEDIA') {
+            if (row.action === 'SHOP_ENTITY_DELETE') {
+              delete next.media[entityId];
+              deletedMediaSet.add(entityId);
+            } else if (parsedMeta) {
+              deletedMediaSet.delete(entityId);
+              next.media[entityId] = parsedMeta;
+            }
+          } else if (row.resource === 'SHOP_BANNER') {
+            if (row.action === 'SHOP_ENTITY_DELETE') {
+              delete next.banners[entityId];
+              deletedBannerSet.add(entityId);
+            } else if (parsedMeta) {
+              deletedBannerSet.delete(entityId);
+              next.banners[entityId] = parsedMeta;
+            }
+          } else if (row.resource === 'SHOP_ENQUIRY') {
+            if (row.action === 'SHOP_ENTITY_DELETE') {
+              delete next.enquiries[entityId];
+            } else if (parsedMeta) {
+              next.enquiries[entityId] = parsedMeta;
+            }
+          } else if (row.resource === 'SHOP_SETTINGS') {
+            if (row.action === 'SHOP_ENTITY_UPSERT' && parsedMeta) {
+              next.settings = parsedMeta;
+            }
+          } else if (row.resource === 'SHOP_REDIRECT') {
+            if (row.action === 'SHOP_ENTITY_DELETE') {
+              delete next.redirects[entityId];
+              deletedRedirectSet.add(entityId);
+            } else if (parsedMeta) {
+              deletedRedirectSet.delete(entityId);
+              next.redirects[entityId] = parsedMeta;
+            }
+          }
+        }
+
+        next.deletedProductIds = Array.from(deletedProdSet);
+        next.deletedCategoryIds = Array.from(deletedCatSet);
+        next.deletedMediaIds = Array.from(deletedMediaSet);
+        next.deletedBannerIds = Array.from(deletedBannerSet);
+        next.deletedRedirectIds = Array.from(deletedRedirectSet);
+        lastSupabaseHydrateAt = Date.now();
+      }
+    } catch (err) {
+      console.warn('[SHOP STORAGE HYDRATE WARN]', err);
+    }
+
+    memorySnapshot = next;
+    saveLocalSnapshot(next);
+    return memorySnapshot;
+  })().finally(() => {
+    snapshotHydrationPromise = null;
+  });
+
+  if (!force) {
+    snapshotHydrationPromise = run;
+  }
+
+  return run;
 }
 
 export function sanitizeSafeText(value: unknown, maxLength = 2000): string {
@@ -684,7 +759,49 @@ function mergeProductRow(dbRow: any, meta: Partial<ShopProductRecord> | undefine
 // PUBLIC / INTERNAL READ QUERIES
 // ============================================================================
 
-export async function listShopCategories(options?: { includeArchived?: boolean; activeOnly?: boolean }): Promise<ShopCategoryRecord[]> {
+export function buildShopProductSearchHaystack(p: ShopProductRecord): string {
+  const specItems = Array.isArray(p.specifications?.items)
+    ? p.specifications.items.map((item) => `${item?.name || ''} ${item?.value || ''}`).join(' ')
+    : '';
+  return [
+    p.name,
+    p.slug,
+    p.sku,
+    p.brand,
+    p.model,
+    p.category,
+    p.shortDescription,
+    p.fullDescription,
+    p.priceLabel,
+    p.focusKeyword,
+    p.secondaryKeywords,
+    p.specifications?.deviceCompatibility,
+    p.specifications?.technicalDetails,
+    p.specifications?.qualityGrade,
+    p.specifications?.condition,
+    p.specifications?.packageContents,
+    p.specifications?.warrantyInfo,
+    specItems,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
+
+export function matchesShopProductSearch(p: ShopProductRecord, rawSearch?: string): boolean {
+  const q = String(rawSearch || '').trim().toLowerCase();
+  if (!q) return true;
+  const haystack = buildShopProductSearchHaystack(p);
+  if (haystack.includes(q)) return true;
+  const tokens = q.split(/\s+/).filter(Boolean);
+  return tokens.length > 0 && tokens.every((token) => haystack.includes(token));
+}
+
+export async function listShopCategories(options?: {
+  includeArchived?: boolean;
+  activeOnly?: boolean;
+  skipProductCounts?: boolean;
+}): Promise<ShopCategoryRecord[]> {
   await detectSchemaCapabilities();
   const snapshot = await hydrateSnapshotFromSupabase();
   const rawCategoriesMap = new Map<string, any>();
@@ -706,16 +823,18 @@ export async function listShopCategories(options?: { includeArchived?: boolean; 
     }
   }
 
-  // Count linked products accurately (excluding deleted products)
-  const products = await listShopProducts();
   const countById = new Map<string, number>();
   const countByName = new Map<string, number>();
-  for (const p of products) {
-    if (p.categoryId) {
-      countById.set(p.categoryId, (countById.get(p.categoryId) || 0) + 1);
-    } else if (p.category) {
-      const key = p.category.trim().toLowerCase();
-      countByName.set(key, (countByName.get(key) || 0) + 1);
+  if (!options?.skipProductCounts) {
+    // Count linked products accurately (excluding deleted products)
+    const products = await listShopProducts();
+    for (const p of products) {
+      if (p.categoryId) {
+        countById.set(p.categoryId, (countById.get(p.categoryId) || 0) + 1);
+      } else if (p.category) {
+        const key = p.category.trim().toLowerCase();
+        countByName.set(key, (countByName.get(key) || 0) + 1);
+      }
     }
   }
 
@@ -822,17 +941,7 @@ export async function listShopProducts(filters?: {
   }
 
   if (filters?.search && filters.search.trim()) {
-    const q = filters.search.trim().toLowerCase();
-    items = items.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.slug.toLowerCase().includes(q) ||
-        (p.sku || '').toLowerCase().includes(q) ||
-        (p.brand || '').toLowerCase().includes(q) ||
-        (p.model || '').toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        (p.shortDescription || '').toLowerCase().includes(q)
-    );
+    items = items.filter((p) => matchesShopProductSearch(p, filters.search));
   }
 
   return items.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
@@ -2267,15 +2376,21 @@ export async function queryPublicShopCatalog(params?: {
   category?: string;
   categoryId?: string;
   brand?: string;
+  model?: string;
   availability?: string;
+  minPrice?: number;
+  maxPrice?: number;
   sort?: string;
   featuredOnly?: boolean;
   page?: number;
   limit?: number;
 }): Promise<ShopPublicCatalogResponse> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
   const [allPublished, rawCategories, activeBanners, shopConfig] = await Promise.all([
     listShopProducts({ publicOnly: true }),
-    listShopCategories({ activeOnly: true }),
+    listShopCategories({ activeOnly: true, skipProductCounts: true }),
     listShopBanners({ activeEligibleOnly: true }),
     getShopSettings(),
   ]);
@@ -2284,9 +2399,20 @@ export async function queryPublicShopCatalog(params?: {
     ? allPublished
     : allPublished.filter((p) => p.availabilityStatus !== 'OUT_OF_STOCK');
 
+  const getComparablePublicPrice = (p: ShopProductRecord): number | null => {
+    if (!p.showPublicPrice) return null;
+    const base = Number(p.price ?? 0);
+    const disc = p.discountPrice !== null && p.discountPrice !== undefined ? Number(p.discountPrice) : null;
+    const effective = disc !== null && Number.isFinite(disc) && disc > 0 && disc < base ? disc : base;
+    return Number.isFinite(effective) && effective > 0 ? effective : null;
+  };
+
   const countByCatId = new Map<string, number>();
   const countByCatName = new Map<string, number>();
   const brandSet = new Set<string>();
+  const modelSet = new Set<string>();
+  let minObservedPrice: number | null = null;
+  let maxObservedPrice: number | null = null;
 
   for (const p of visiblePublished) {
     if (p.categoryId) {
@@ -2298,7 +2424,20 @@ export async function queryPublicShopCatalog(params?: {
     if (p.brand && p.brand.trim()) {
       brandSet.add(p.brand.trim());
     }
+    if (p.model && p.model.trim()) {
+      modelSet.add(p.model.trim());
+    }
+    const pubPrice = getComparablePublicPrice(p);
+    if (pubPrice !== null) {
+      minObservedPrice = minObservedPrice === null ? pubPrice : Math.min(minObservedPrice, pubPrice);
+      maxObservedPrice = maxObservedPrice === null ? pubPrice : Math.max(maxObservedPrice, pubPrice);
+    }
   }
+
+  const hasPublicPricedProducts = minObservedPrice !== null && maxObservedPrice !== null;
+  const priceRange = hasPublicPricedProducts
+    ? { min: minObservedPrice!, max: maxObservedPrice! }
+    : null;
 
   const categories = rawCategories.map((cat) => ({
     ...cat,
@@ -2340,6 +2479,11 @@ export async function queryPublicShopCatalog(params?: {
     filtered = filtered.filter((p) => (p.brand || '').toLowerCase() === brandLower);
   }
 
+  if (params?.model && params.model !== 'ALL') {
+    const modelLower = params.model.trim().toLowerCase();
+    filtered = filtered.filter((p) => (p.model || '').trim().toLowerCase() === modelLower);
+  }
+
   if (params?.availability && params.availability !== 'ALL') {
     const availUpper = params.availability.trim().toUpperCase();
     filtered = filtered.filter((p) => p.availabilityStatus === availUpper);
@@ -2349,34 +2493,28 @@ export async function queryPublicShopCatalog(params?: {
     filtered = filtered.filter((p) => p.isFeatured);
   }
 
-  if (params?.search && params.search.trim()) {
-    const q = params.search.trim().toLowerCase();
-    filtered = filtered.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.slug.toLowerCase().includes(q) ||
-        (p.sku || '').toLowerCase().includes(q) ||
-        (p.brand || '').toLowerCase().includes(q) ||
-        (p.model || '').toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        (p.shortDescription || '').toLowerCase().includes(q) ||
-        (p.fullDescription || '').toLowerCase().includes(q) ||
-        (p.specifications?.deviceCompatibility || '').toLowerCase().includes(q) ||
-        (p.specifications?.technicalDetails || '').toLowerCase().includes(q) ||
-        (p.focusKeyword || '').toLowerCase().includes(q) ||
-        (p.secondaryKeywords || '').toLowerCase().includes(q)
-    );
+  const minPriceFilter =
+    params?.minPrice !== undefined && Number.isFinite(Number(params.minPrice)) && Number(params.minPrice) > 0
+      ? Number(params.minPrice)
+      : null;
+  const maxPriceFilter =
+    params?.maxPrice !== undefined && Number.isFinite(Number(params.maxPrice)) && Number(params.maxPrice) > 0
+      ? Number(params.maxPrice)
+      : null;
+
+  if (minPriceFilter !== null || maxPriceFilter !== null) {
+    filtered = filtered.filter((p) => {
+      const priceVal = getComparablePublicPrice(p);
+      if (priceVal === null) return false;
+      if (minPriceFilter !== null && priceVal < minPriceFilter) return false;
+      if (maxPriceFilter !== null && priceVal > maxPriceFilter) return false;
+      return true;
+    });
   }
 
-  const getComparablePublicPrice = (p: ShopProductRecord): number | null => {
-    if (!p.showPublicPrice) return null;
-    const base = Number(p.price ?? 0);
-    const disc = p.discountPrice !== null && p.discountPrice !== undefined ? Number(p.discountPrice) : null;
-    const effective = disc !== null && Number.isFinite(disc) && disc > 0 && disc < base ? disc : base;
-    return Number.isFinite(effective) && effective > 0 ? effective : null;
-  };
-
-  const hasPublicPricedProducts = visiblePublished.some((p) => getComparablePublicPrice(p) !== null);
+  if (params?.search && params.search.trim()) {
+    filtered = filtered.filter((p) => matchesShopProductSearch(p, params.search));
+  }
 
   const sortMode = String(params?.sort || 'featured').toLowerCase();
   if (sortMode === 'latest') {
@@ -2429,8 +2567,10 @@ export async function queryPublicShopCatalog(params?: {
       categoryPromo: activeBanners.filter((b) => b.placement === 'CATEGORY_PROMO'),
     },
     availableBrands: Array.from(brandSet).sort((a, b) => a.localeCompare(b)),
+    availableModels: Array.from(modelSet).sort((a, b) => a.localeCompare(b)),
     totalPublishedCount: visiblePublished.length,
     hasPublicPricedProducts,
+    priceRange,
     pagination: {
       page: safePage,
       limit,

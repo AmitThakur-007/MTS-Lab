@@ -199,8 +199,10 @@ export interface ShopPublicCatalogResponse {
     categoryPromo: ShopBannerRecord[];
   };
   availableBrands: string[];
+  availableModels?: string[];
   totalPublishedCount?: number;
   hasPublicPricedProducts?: boolean;
+  priceRange?: { min: number; max: number } | null;
   pagination: {
     page: number;
     limit: number;

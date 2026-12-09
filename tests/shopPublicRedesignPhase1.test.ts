@@ -43,13 +43,17 @@ test('Phase 1 — MTS Lab Public Shop Frontend Redesign Verification', async (t)
     }
   });
 
-  await t.test('2. Strictly Non-Transactional WhatsApp Enquiry Showcase', () => {
+  await t.test('2. Strictly Non-Transactional WhatsApp Enquiry Showcase & No Intro Bloat', () => {
     const combined = `${shopCode}\n${pdpCode}\n${whatsappBtnCode}`;
     assert.doesNotMatch(
       combined,
       /add to cart|shopping cart|checkout|place order|pay now|credit card|esewa|khalti/i
     );
-    assert.match(shopCode, /Direct WhatsApp Enquiry Only • No Cart or Online Payment/);
+    assert.doesNotMatch(
+      shopCode,
+      /MTS Lab Hardware & Accessories Shop|Explore genuine smartphone displays, batteries, cables, and precision repair tools available at our New Road, Kathmandu lab\.|Showcase & WhatsApp Enquiry Only — No Online Checkout/,
+      'Shop must not render banned intro heading, tagline, or checkout notice outside the banner'
+    );
     assert.match(shopCode, /Enquire on WhatsApp/);
 
     const payload = buildShopWhatsAppEnquiryPayload({
@@ -70,10 +74,10 @@ test('Phase 1 — MTS Lab Public Shop Frontend Redesign Verification', async (t)
     assert.match(pdpCode, /Image unavailable/);
   });
 
-  await t.test('4. Integrated Shop search bar, Hero Carousel accessibility, Departments, and Showcase copy match spec', () => {
+  await t.test('4. Shop Search Bar, Hero Carousel Accessibility, Categories & Showcase Copy', () => {
     assert.match(
       shopCode,
-      /Search iPhone OLED displays, batteries, micro-soldering stations, flex cables, SKU\.\.\./
+      /Search products, brands, models, or part numbers\.\.\./
     );
     assert.match(shopCode, /onMouseEnter=\{\(\) => setHeroHovered\(true\)\}/);
     assert.match(shopCode, /onFocusCapture=\{\(\) => setHeroFocused\(true\)\}/);
@@ -81,12 +85,10 @@ test('Phase 1 — MTS Lab Public Shop Frontend Redesign Verification', async (t)
     assert.match(shopCode, /aria-label=\{heroManuallyPaused \? 'Resume banner rotation' : 'Pause banner rotation'\}/);
     assert.match(shopCode, /Auto ON/);
     assert.match(shopCode, /Paused/);
-    assert.match(shopCode, /BROWSE BY CATEGORY/);
-    assert.match(shopCode, /Hardware &amp; Repair Departments/);
-    assert.match(shopCode, /View All Products/);
-    assert.match(shopCode, /All Hardware/);
-    assert.match(shopCode, /MTS-Lab Verified Product Showcase/);
-    assert.match(shopCode, /verified MTS-Lab hardware items — enquiry-only showcase via WhatsApp\./);
+    assert.match(shopCode, /Product Categories/);
+    assert.match(shopCode, /View All/);
+    assert.match(shopCode, /All Products/);
+    assert.match(shopCode, /Product Showcase/);
   });
 
   await t.test('5. Honest availability fallback (missing/unknown -> Enquire for Availability) & conditional price sorting', () => {

@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
+  ChevronLeft,
   ChevronRight,
   ChevronDown,
   Package,
@@ -14,6 +15,7 @@ import {
   Tag,
   Cpu,
   HelpCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { formatNPR } from '@/lib/format';
@@ -61,28 +63,34 @@ export default function ShopProductDetailPage() {
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const galleryTouchStartXRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    const loadProduct = async () => {
+  const loadProduct = useCallback(
+    async (signal?: AbortSignal) => {
       if (!slug) {
         setNotFound(true);
+        setLoadError(null);
         setLoading(false);
         return;
       }
       setLoading(true);
       setNotFound(false);
+      setLoadError(null);
       setRedirectTo(null);
       setImageError(false);
       setImageLoaded(false);
       try {
         const [res, cfg] = await Promise.all([
           api.get<PublicProductDetailResponse>(
-            `/public/shop/products/${encodeURIComponent(slug)}`
+            `/public/shop/products/${encodeURIComponent(slug)}`,
+            signal ? { signal } : undefined
           ),
-          api.get<ShopPublicConfigResponse>('/public/shop/config').catch(() => null),
+          api
+            .get<ShopPublicConfigResponse>('/public/shop/config', signal ? { signal } : undefined)
+            .catch(() => null),
         ]);
-        if (!active) return;
+        if (signal?.aborted) return;
         if (cfg) setShopConfig(cfg);
         if (res.redirectTo && res.redirectTo.startsWith('/shop/')) {
           setRedirectTo(res.redirectTo);
@@ -106,20 +114,30 @@ export default function ShopProductDetailPage() {
         if (resolved.aeoFaqs?.length) {
           setOpenFaqId(resolved.aeoFaqs[0].id);
         }
-      } catch {
-        if (!active) return;
-        setNotFound(true);
+      } catch (err: any) {
+        if (signal?.aborted || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') {
+          return;
+        }
+        if (err?.status === 404) {
+          setNotFound(true);
+        } else {
+          setLoadError(err?.message || 'Unable to load product details right now.');
+        }
         setProduct(null);
       } finally {
-        if (active) setLoading(false);
+        if (!signal?.aborted) setLoading(false);
       }
-    };
+    },
+    [slug]
+  );
 
-    loadProduct();
+  useEffect(() => {
+    const controller = new AbortController();
+    loadProduct(controller.signal);
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [slug]);
+  }, [loadProduct]);
 
   const gallery = useMemo(() => {
     if (!product) return [];
@@ -183,6 +201,50 @@ export default function ShopProductDetailPage() {
     String(shopConfig?.whatsapp?.whatsappNumber || MTS_SHOP_WHATSAPP_NUMBER).replace(/[^\d]/g, '') ||
     MTS_SHOP_WHATSAPP_NUMBER;
 
+  if (loadError && !product) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+        <Navbar />
+        <main className="flex-1 flex items-center justify-center px-4 pt-28 pb-20">
+          <div className="max-w-lg w-full rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center space-y-5 shadow-sm">
+            <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400">
+              <AlertTriangle className="w-8 h-8" aria-hidden="true" />
+            </div>
+            <div className="space-y-2">
+              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-rose-700 dark:text-rose-400">
+                Connection Issue
+              </p>
+              <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+                Unable to Load Product Details
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {loadError}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => loadProduct()}
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-slate-900 dark:bg-[#56ccf2] text-white dark:text-[#081018] font-extrabold text-sm cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                Retry
+              </button>
+              <Link
+                to="/shop"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold text-sm"
+              >
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                Back to Shop
+              </Link>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   if (notFound || !product) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
@@ -196,7 +258,7 @@ export default function ShopProductDetailPage() {
         <Navbar />
         <main className="flex-1 flex items-center justify-center px-4 pt-28 pb-20">
           <div className="max-w-lg w-full rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center space-y-5 shadow-sm">
-            <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-[#081018] border border-slate-200 dark:border-slate-800 flex items-center justify-center mx-auto text-slate-400">
+            <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center mx-auto text-slate-400">
               <Package className="w-8 h-8" aria-hidden="true" />
             </div>
             <div className="space-y-2">
@@ -213,7 +275,7 @@ export default function ShopProductDetailPage() {
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
                 to="/shop"
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#081018] dark:bg-[#56ccf2] text-white dark:text-[#081018] font-extrabold text-sm"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-slate-900 dark:bg-[#56ccf2] text-white dark:text-[#081018] font-extrabold text-sm"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back to Shop
@@ -222,7 +284,7 @@ export default function ShopProductDetailPage() {
                 href={`https://wa.me/${fallbackWhatsapp}?text=Namaste%20MTS%20Lab%2C%20I%20am%20enquiring%20about%20a%20product%20from%20your%20store.`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#16a34a] hover:bg-[#15803d] dark:bg-[#25d366] dark:hover:bg-[#1fb958] text-white dark:text-[#081018] font-bold text-sm"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#16a34a] hover:bg-[#15803d] dark:bg-[#25d366] dark:hover:bg-[#1fb958] text-white dark:text-[#081018] font-bold text-sm"
               >
                 Enquire on WhatsApp
               </a>
@@ -311,12 +373,51 @@ export default function ShopProductDetailPage() {
 
           {/* Main 2-Column Hardware Showcase */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            {/* 2. Hardware Gallery (object-contain on clean neutral frame) */}
-            <div className="lg:col-span-6 space-y-3.5">
+            {/* 2. Hardware Gallery (object-contain on clean neutral frame + touch swipe & keyboard) */}
+            <div
+              className="lg:col-span-6 space-y-3.5"
+              tabIndex={gallery.length > 1 ? 0 : undefined}
+              onKeyDown={(e) => {
+                if (gallery.length <= 1) return;
+                const currentIdx = Math.max(0, gallery.findIndex((g) => g.url === activeImage?.url));
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault();
+                  const next = gallery[(currentIdx - 1 + gallery.length) % gallery.length];
+                  setSelectedImageUrl(next.url);
+                  setImageError(false);
+                  setImageLoaded(false);
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  const next = gallery[(currentIdx + 1) % gallery.length];
+                  setSelectedImageUrl(next.url);
+                  setImageError(false);
+                  setImageLoaded(false);
+                }
+              }}
+              onTouchStart={(e) => {
+                if (gallery.length <= 1) return;
+                galleryTouchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (gallery.length <= 1 || galleryTouchStartXRef.current === null) return;
+                const endX = e.changedTouches[0]?.clientX;
+                const startX = galleryTouchStartXRef.current;
+                galleryTouchStartXRef.current = null;
+                if (typeof endX !== 'number' || Math.abs(endX - startX) < 40) return;
+                const currentIdx = Math.max(0, gallery.findIndex((g) => g.url === activeImage?.url));
+                const next =
+                  endX > startX
+                    ? gallery[(currentIdx - 1 + gallery.length) % gallery.length]
+                    : gallery[(currentIdx + 1) % gallery.length];
+                setSelectedImageUrl(next.url);
+                setImageError(false);
+                setImageLoaded(false);
+              }}
+            >
               {!imageLoaded && activeImage?.url && !imageError && <ShopProductGallerySkeleton />}
               <div
                 className={cn(
-                  'relative aspect-square rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#081018] p-5 sm:p-8 flex items-center justify-center shadow-2xs',
+                  'relative aspect-square rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-8 flex items-center justify-center shadow-2xs',
                   !imageLoaded && activeImage?.url && !imageError && 'sr-only'
                 )}
               >
@@ -324,6 +425,7 @@ export default function ShopProductDetailPage() {
                   <img
                     src={activeImage.url}
                     alt={activeImage.altText || product.name}
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onLoad={() => setImageLoaded(true)}
                     onError={() => {
@@ -333,12 +435,45 @@ export default function ShopProductDetailPage() {
                     className="w-full h-full object-contain"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 bg-slate-50 dark:bg-[#0b121c] rounded-2xl p-6 text-center">
+                  <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 bg-slate-50 dark:bg-slate-950 rounded-2xl p-6 text-center">
                     <Package className="w-16 h-16 opacity-45" aria-hidden="true" />
                     <span className="text-xs font-semibold mt-3 text-slate-500 dark:text-slate-400">
                       Image unavailable for {product.name}
                     </span>
                   </div>
+                )}
+
+                {gallery.length > 1 && imageLoaded && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Previous product image"
+                      onClick={() => {
+                        const currentIdx = Math.max(0, gallery.findIndex((g) => g.url === activeImage?.url));
+                        const prev = gallery[(currentIdx - 1 + gallery.length) % gallery.length];
+                        setSelectedImageUrl(prev.url);
+                        setImageError(false);
+                        setImageLoaded(false);
+                      }}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-xs hover:bg-white dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next product image"
+                      onClick={() => {
+                        const currentIdx = Math.max(0, gallery.findIndex((g) => g.url === activeImage?.url));
+                        const next = gallery[(currentIdx + 1) % gallery.length];
+                        setSelectedImageUrl(next.url);
+                        setImageError(false);
+                        setImageLoaded(false);
+                      }}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-xs hover:bg-white dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </>
                 )}
               </div>
 
@@ -358,9 +493,9 @@ export default function ShopProductDetailPage() {
                         aria-label={`View image ${idx + 1} of ${product.name}`}
                         aria-pressed={isSelected}
                         className={cn(
-                          'aspect-square rounded-xl overflow-hidden border-2 p-1.5 transition-all cursor-pointer bg-white dark:bg-[#081018] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]',
+                          'aspect-square rounded-xl overflow-hidden border-2 p-1.5 transition-all cursor-pointer bg-white dark:bg-slate-900 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]',
                           isSelected
-                            ? 'border-[#38bdf8] ring-2 ring-[#38bdf8]/30'
+                            ? 'border-cyan-600 dark:border-[#38bdf8] ring-2 ring-cyan-500/20 dark:ring-[#38bdf8]/30'
                             : 'border-slate-200 dark:border-slate-800 opacity-80 hover:opacity-100'
                         )}
                       >
@@ -368,6 +503,7 @@ export default function ShopProductDetailPage() {
                           src={img.url}
                           alt={img.altText || `${product.name} view ${idx + 1}`}
                           loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-contain"
                         />
@@ -468,7 +604,7 @@ export default function ShopProductDetailPage() {
 
               {/* AEO Quick Answer Summary */}
               {product.aeoDirectAnswer && (
-                <div className="rounded-3xl border border-cyan-500/30 dark:border-[#38bdf8]/30 bg-cyan-500/5 dark:bg-[#0b121c] p-5 space-y-2">
+                <div className="rounded-3xl border border-cyan-500/30 dark:border-[#38bdf8]/30 bg-cyan-50/70 dark:bg-slate-900 p-5 space-y-2">
                   <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-[#56ccf2] flex items-center gap-1.5">
                     <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                     Quick Answer &amp; Lab Summary
@@ -502,7 +638,7 @@ export default function ShopProductDetailPage() {
               {/* Specifications & Compatibility Table */}
               {specRows.length > 0 && (
                 <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#081018] flex items-center gap-2">
+                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center gap-2">
                     <Cpu className="w-4 h-4 text-cyan-700 dark:text-[#56ccf2]" aria-hidden="true" />
                     <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
                       Specifications &amp; Compatibility
@@ -527,7 +663,7 @@ export default function ShopProductDetailPage() {
               {/* Authored AEO Product FAQs (matching FAQPage JSON-LD) */}
               {validFaqs.length > 0 && (
                 <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#081018] flex items-center gap-2">
+                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center gap-2">
                     <HelpCircle className="w-4 h-4 text-cyan-700 dark:text-[#56ccf2]" aria-hidden="true" />
                     <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
                       Frequently Asked Questions
@@ -597,13 +733,14 @@ export default function ShopProductDetailPage() {
                     >
                       <Link
                         to={`/shop/${rel.slug}`}
-                        className="aspect-[4/3] bg-slate-50 dark:bg-[#081018] border-b border-slate-100 dark:border-slate-800/80 p-3 flex items-center justify-center overflow-hidden"
+                        className="aspect-[4/3] bg-slate-50 dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800/80 p-3 flex items-center justify-center overflow-hidden"
                       >
                         {rel.imageUrl ? (
                           <img
                             src={rel.imageUrl}
                             alt={rel.name}
                             loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-contain hover:scale-[1.03] transition-transform duration-300"
                           />
@@ -633,7 +770,7 @@ export default function ShopProductDetailPage() {
                           source="PRODUCT_CARD"
                           whatsappConfig={shopConfig?.whatsapp}
                           size="sm"
-                          className="w-full"
+                          className="w-full min-h-[44px] sm:min-h-[38px]"
                         />
                       </div>
                     </div>
@@ -646,7 +783,7 @@ export default function ShopProductDetailPage() {
       </main>
 
       {/* Mobile Sticky Bottom Enquiry Bar */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#081018]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3 shadow-lg">
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3 shadow-lg">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
             {product.name}
@@ -662,7 +799,7 @@ export default function ShopProductDetailPage() {
           source="PRODUCT_DETAIL"
           whatsappConfig={shopConfig?.whatsapp}
           size="md"
-          className="shrink-0"
+          className="shrink-0 min-h-[44px]"
         />
       </div>
 

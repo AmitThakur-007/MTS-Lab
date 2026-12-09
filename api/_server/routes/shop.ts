@@ -209,7 +209,7 @@ async function handleGetPublicProductByIdOrSlug(req: Request, res: Response) {
 async function handleGetPublicCategories(_req: Request, res: Response) {
   try {
     const [categories, publishedProducts] = await Promise.all([
-      listShopCategories({ activeOnly: true }),
+      listShopCategories({ activeOnly: true, skipProductCounts: true }),
       listShopProducts({ publicOnly: true }),
     ]);
 
@@ -257,11 +257,20 @@ async function handleGetPublicCatalog(req: Request, res: Response) {
       category: req.query.category ? String(req.query.category) : undefined,
       categoryId: req.query.categoryId ? String(req.query.categoryId) : undefined,
       brand: req.query.brand ? String(req.query.brand) : undefined,
+      model: req.query.model ? String(req.query.model) : undefined,
       availability: req.query.availability ? String(req.query.availability) : undefined,
+      minPrice:
+        req.query.minPrice !== undefined && req.query.minPrice !== ''
+          ? Number(req.query.minPrice)
+          : undefined,
+      maxPrice:
+        req.query.maxPrice !== undefined && req.query.maxPrice !== ''
+          ? Number(req.query.maxPrice)
+          : undefined,
       sort: req.query.sort ? String(req.query.sort) : undefined,
       featuredOnly: String(req.query.featured || 'false') === 'true',
       page: req.query.page ? Number(req.query.page) : 1,
-      limit: req.query.limit ? Number(req.query.limit) : 12,
+      limit: req.query.limit ? Number(req.query.limit) : undefined,
     });
     return res.json(catalog);
   } catch (err: any) {
