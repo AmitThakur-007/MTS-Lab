@@ -220,3 +220,36 @@ test('7. NewRepair.tsx uses manual Model Name input, keeps manufacturer selector
   assert.match(repairsRouteSrc, /from\('Payment'\)\.insert/);
   assert.match(repairsRouteSrc, /Device model name must be 120 characters or fewer/);
 });
+
+test('8. NewRepair.tsx removes redundant header/breadcrumb elements and simplifies receiving method copy', () => {
+  const newRepairSrc = fs.readFileSync(path.join(process.cwd(), 'src/pages/dashboard/NewRepair.tsx'), 'utf-8');
+  const dashboardRoutesSrc = fs.readFileSync(path.join(process.cwd(), 'src/lib/dashboardRoutes.ts'), 'utf-8');
+
+  // Redundant header, back button, breadcrumb, and badge removed from page
+  assert.doesNotMatch(newRepairSrc, /aria-label="Go back"/);
+  assert.doesNotMatch(newRepairSrc, /New Intake & Multi-Device Registration/);
+  assert.doesNotMatch(newRepairSrc, /New Repair Intake/);
+  assert.doesNotMatch(newRepairSrc, /Register walk-in or courier devices/);
+  assert.doesNotMatch(newRepairSrc, /Multi-Device & Courier Active/);
+  assert.doesNotMatch(newRepairSrc, /<Breadcrumb\b/);
+
+  // Global top navigation still identifies Repairs > New Repair
+  assert.match(dashboardRoutesSrc, /id:\s*'repairs-new'[\s\S]*?title:\s*'New Repair'[\s\S]*?parentTitle:\s*'Repairs'/);
+
+  // Receiving method card heading & simplified Walk-in / Courier copy
+  assert.match(newRepairSrc, /<span>How was the device received\?<\/span>/);
+  assert.doesNotMatch(newRepairSrc, /Device Receiving Method/);
+  assert.doesNotMatch(newRepairSrc, /Select whether the customer delivered/);
+  assert.match(newRepairSrc, />\s*Walk-in\s*</);
+  assert.match(newRepairSrc, /Customer dropped off the device in person at the shop\./);
+  assert.match(newRepairSrc, />\s*Courier\s*</);
+  assert.match(newRepairSrc, /Device sent via courier \(NCM, Sundar, Pathao, etc\.\)\./);
+
+  // Icons & selection handlers preserved
+  assert.match(newRepairSrc, /<Truck\b/);
+  assert.match(newRepairSrc, /<User\b/);
+  assert.match(newRepairSrc, /<Package\b/);
+  assert.match(newRepairSrc, /setReceivingMethod\('WALK_IN'\)/);
+  assert.match(newRepairSrc, /setReceivingMethod\('COURIER'\)/);
+});
+

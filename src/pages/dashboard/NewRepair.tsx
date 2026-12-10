@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   User,
   Smartphone,
@@ -10,7 +10,6 @@ import {
   Hash,
   Banknote,
   Calendar,
-  ArrowLeft,
   CheckCircle2,
   Phone,
   Mail,
@@ -41,14 +40,6 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
 import {
@@ -952,69 +943,6 @@ export default function NewRepair() {
 
   return (
     <div className="w-full max-w-[1440px] min-[2400px]:max-w-[1800px] mx-auto px-3 min-[360px]:px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8 pb-20 overflow-x-clip">
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label="Go back"
-            onClick={() => navigate(-1)}
-            className="rounded-full h-11 w-11 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shrink-0 cursor-pointer"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <Breadcrumb className="min-w-0">
-            <BreadcrumbList className="flex-wrap text-xs md:text-sm">
-              <BreadcrumbItem>
-                <BreadcrumbLink
-                  render={<Link to="/dashboard" />}
-                  className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                >
-                  Dashboard
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator className="text-slate-400 dark:text-slate-600" />
-              <BreadcrumbItem>
-                <BreadcrumbLink
-                  render={<Link to="/dashboard/repairs" />}
-                  className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                >
-                  Repairs
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator className="text-slate-400 dark:text-slate-600" />
-              <BreadcrumbItem>
-                <BreadcrumbPage className="truncate font-semibold text-slate-800 dark:text-slate-200">
-                  New Intake & Multi-Device Registration
-                </BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        </div>
-
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1 min-w-0">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              New Repair Intake
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
-              Register walk-in or courier devices under unified customer profiles with unique repair numbers and warranty tracking.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <Badge
-              variant="outline"
-              className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 text-xs font-bold"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-blue-600 dark:text-blue-400" />
-              Multi-Device & Courier Active
-            </Badge>
-          </div>
-        </div>
-      </div>
-
       <form onSubmit={handleSubmit} noValidate className="space-y-6 sm:space-y-8">
         <Card className="mts-surface-card rounded-2xl border-2 border-slate-200/90 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
           <CardHeader className="mts-surface-secondary bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 p-4 sm:p-6">
@@ -1022,11 +950,8 @@ export default function NewRepair() {
               <div className="min-w-0">
                 <CardTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                   <Truck className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <span>Device Receiving Method</span>
+                  <span>How was the device received?</span>
                 </CardTitle>
-                <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                  Select whether the customer delivered the device in person or sent it remotely through courier logistics.
-                </CardDescription>
               </div>
               <Badge
                 className={cn(
@@ -1066,7 +991,7 @@ export default function NewRepair() {
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-extrabold text-sm text-slate-900 dark:text-white">
-                      Walk-in Customer
+                      Walk-in
                     </span>
                     {receivingMethod === 'WALK_IN' && (
                       <Badge className="bg-blue-600 text-white text-[10px] px-1.5 py-0.5">
@@ -1075,7 +1000,7 @@ export default function NewRepair() {
                     )}
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Customer visited MTS Lab in person to hand over the device at our New Road service counter.
+                    Customer dropped off the device in person at the shop.
                   </p>
                 </div>
               </button>
@@ -1103,7 +1028,7 @@ export default function NewRepair() {
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-extrabold text-sm text-slate-900 dark:text-white">
-                      Courier / Remote District
+                      Courier
                     </span>
                     {receivingMethod === 'COURIER' && (
                       <Badge className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5">
@@ -1112,7 +1037,7 @@ export default function NewRepair() {
                     )}
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Customer sent smartphone from another district/city via courier parcel (NCM, Sundar, Pathao, Post, etc.).
+                    Device sent via courier (NCM, Sundar, Pathao, etc.).
                   </p>
                 </div>
               </button>
