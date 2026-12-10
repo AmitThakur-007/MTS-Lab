@@ -7,7 +7,7 @@ import { FestivalDecorations } from '@/components/theme/FestivalDecorations';
 import {
   Search,
   Smartphone,
-  Battery,
+  BatteryMedium,
   Zap,
   ArrowRight,
   ShieldCheck,
@@ -17,132 +17,226 @@ import {
   Volume2,
   Cpu,
   Layers,
-  ScanLine,
-  Cable,
-  Tv,
   Droplets,
+  SquareTerminal,
   PhoneCall,
   MessageCircle,
   MapPin,
   Mail,
-  CheckCircle2,
-  HelpCircle,
-  ExternalLink,
   ChevronRight,
   History
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { motion } from 'motion/react';
 import { useNavigate, Link } from 'react-router-dom';
 
-// Popular Repair Categories with specialized icons and descriptions
+function FrontGlassIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="4" y="5" width="12" height="17" rx="2" />
+      <path d="M8 5V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-2" />
+      <path d="M12.5 6.5l3-2" />
+    </svg>
+  );
+}
+
+function VerticalLaserScanIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="5" y="2" width="14" height="20" rx="2.5" />
+      <line x1="12" y1="4.5" x2="12" y2="19.5" />
+      <path d="M8.5 12h7" />
+      <path d="M10 7.5h4" />
+      <path d="M10 16.5h4" />
+    </svg>
+  );
+}
+
+function FlexCableIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="4" y="3" width="8" height="4" rx="1" />
+      <path d="M9.5 7v2.5a1 1 0 0 0 1 1h6a1 1 0 0 1 1 1V17" />
+      <path d="M6.5 7v5.5a1 1 0 0 0 1 1h6a1 1 0 0 1 1 1V17" />
+      <rect x="12" y="17" width="8" height="4" rx="1" />
+    </svg>
+  );
+}
+
+function ScreenGlitchIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="5" y="2" width="14" height="20" rx="2.5" />
+      <path d="M12 7.5v4.5" />
+      <path d="M12 15.5h.01" />
+      <path d="M8 10h1.5" />
+      <path d="M14.5 13.5H16" />
+    </svg>
+  );
+}
+
+function BackGlassIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="5" y="2" width="14" height="20" rx="2.5" />
+      <rect x="7.5" y="4.5" width="5" height="5" rx="1.2" />
+      <path d="M9.5 17.5l5.5-5.5" />
+      <path d="M12.5 18.5l3-3" />
+    </svg>
+  );
+}
+
+// Popular Repair Categories with domain-specific icons, concise mobile labels, and desktop summaries
 const POPULAR_REPAIR_CATEGORIES = [
   {
     name: 'Display',
+    mobileLabel: 'Display',
     searchParam: 'Display',
+    desc: 'Professional smartphone display repair and replacement.',
     icon: Smartphone,
-    desc: 'Full screen replacement with genuine 120Hz AMOLED & True Tone clarity.',
-    badge: 'Popular',
-    accentColor: 'text-sky-600 bg-sky-50 border-sky-200 dark:text-sky-400 dark:bg-sky-950/60 dark:border-sky-800/80'
+    accentColor: 'text-sky-600 bg-sky-50 border-sky-200/80 dark:text-sky-400 dark:bg-sky-950/60 dark:border-sky-800/70'
   },
   {
     name: 'Front Glass',
+    mobileLabel: 'Front Glass',
     searchParam: 'Front Glass',
-    icon: Smartphone,
-    desc: 'High-precision OCA lamination replacing cracked glass while keeping original panel.',
-    badge: 'Top Pick',
-    accentColor: 'text-teal-600 bg-teal-50 border-teal-200 dark:text-teal-400 dark:bg-teal-950/60 dark:border-teal-800/80'
+    desc: 'Front glass repair while preserving the original display.',
+    icon: FrontGlassIcon,
+    accentColor: 'text-teal-600 bg-teal-50 border-teal-200/80 dark:text-teal-400 dark:bg-teal-950/60 dark:border-teal-800/70'
   },
   {
     name: 'Lining',
+    mobileLabel: 'Lining',
     searchParam: 'Lining',
-    icon: ScanLine,
-    desc: 'Specialized laser micro-welding removing green & pink vertical screen lines.',
-    badge: 'Speciality',
-    accentColor: 'text-orange-600 bg-orange-50 border-orange-200 dark:text-orange-400 dark:bg-orange-950/60 dark:border-orange-800/80'
+    desc: 'Laser micro-repair for vertical green and pink screen lines.',
+    icon: VerticalLaserScanIcon,
+    accentColor: 'text-orange-600 bg-orange-50 border-orange-200/80 dark:text-orange-400 dark:bg-orange-950/60 dark:border-orange-800/70'
   },
   {
     name: 'Flex Change',
+    mobileLabel: 'Flex Change',
     searchParam: 'Flex Change',
-    icon: Cable,
-    desc: 'FPC ribbon cable replacement restoring charging, audio, display, and power lines.',
-    badge: 'Hardware',
-    accentColor: 'text-amber-600 bg-amber-50 border-amber-200 dark:text-amber-400 dark:bg-amber-950/60 dark:border-amber-800/80'
+    desc: 'FPC ribbon cable replacement for display, touch, and power.',
+    icon: FlexCableIcon,
+    accentColor: 'text-amber-600 bg-amber-50 border-amber-200/80 dark:text-amber-400 dark:bg-amber-950/60 dark:border-amber-800/70'
   },
   {
     name: 'Green / White Screen',
+    mobileLabel: 'Green/White',
     searchParam: 'Green / White Screen',
-    icon: Tv,
-    desc: 'Display controller micro-jumper restore for post-update screen death (WSOD).',
-    badge: 'Advanced',
-    accentColor: 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/60 dark:border-emerald-800/80'
+    desc: 'Display signal recovery for green, white, or blank screens.',
+    icon: ScreenGlitchIcon,
+    accentColor: 'text-emerald-600 bg-emerald-50 border-emerald-200/80 dark:text-emerald-400 dark:bg-emerald-950/60 dark:border-emerald-800/70'
   },
   {
     name: 'Battery',
+    mobileLabel: 'Battery',
     searchParam: 'Battery',
-    icon: Battery,
-    desc: 'Certified high-capacity battery replacements with 100% health calibration.',
-    badge: 'Quick Fix',
-    accentColor: 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/60 dark:border-emerald-800/80'
+    desc: 'High-capacity battery replacement with health calibration.',
+    icon: BatteryMedium,
+    accentColor: 'text-lime-700 bg-lime-50 border-lime-200/80 dark:text-lime-400 dark:bg-lime-950/60 dark:border-lime-800/70'
   },
   {
     name: 'Charging',
+    mobileLabel: 'Charging',
     searchParam: 'Charging',
+    desc: 'USB-C and Lightning port repair for fast, safe charging.',
     icon: Zap,
-    desc: 'Type-C / Lightning port repairs, slow charging fix, and moisture fault recovery.',
-    badge: 'Essential',
-    accentColor: 'text-indigo-600 bg-indigo-50 border-indigo-200 dark:text-indigo-400 dark:bg-indigo-950/60 dark:border-indigo-800/80'
+    accentColor: 'text-indigo-600 bg-indigo-50 border-indigo-200/80 dark:text-indigo-400 dark:bg-indigo-950/60 dark:border-indigo-800/70'
   },
   {
     name: 'Camera',
+    mobileLabel: 'Camera',
     searchParam: 'Camera',
+    desc: 'Camera lens glass, OIS stabilizer, and sensor restoration.',
     icon: Camera,
-    desc: 'Lens glass replacement, OIS optical stabilizer repair, and sensor restoration.',
-    badge: 'Precision',
-    accentColor: 'text-purple-600 bg-purple-50 border-purple-200 dark:text-purple-400 dark:bg-purple-950/60 dark:border-purple-800/80'
+    accentColor: 'text-purple-600 bg-purple-50 border-purple-200/80 dark:text-purple-400 dark:bg-purple-950/60 dark:border-purple-800/70'
   },
   {
     name: 'Back Glass',
+    mobileLabel: 'Back Glass',
     searchParam: 'Back Glass',
-    icon: Layers,
-    desc: 'Laser-assisted rear panel and frame restoration without disassembling the device.',
-    badge: 'Laser Finish',
-    accentColor: 'text-slate-700 bg-slate-100 border-slate-200 dark:text-slate-300 dark:bg-slate-800 dark:border-slate-700'
+    desc: 'Precision rear housing and back glass panel replacement.',
+    icon: BackGlassIcon,
+    accentColor: 'text-slate-700 bg-slate-100 border-slate-200/90 dark:text-slate-300 dark:bg-slate-800/80 dark:border-slate-700/80'
   },
   {
     name: 'Speaker',
+    mobileLabel: 'Speaker',
     searchParam: 'Speaker',
+    desc: 'Earpiece and loudspeaker repair for clear acoustic sound.',
     icon: Volume2,
-    desc: 'Earpiece distortion fix, loudspeaker replacement, and mesh ultrasonic cleaning.',
-    badge: 'Audio',
-    accentColor: 'text-rose-600 bg-rose-50 border-rose-200 dark:text-rose-400 dark:bg-rose-950/60 dark:border-rose-800/80'
+    accentColor: 'text-rose-600 bg-rose-50 border-rose-200/80 dark:text-rose-400 dark:bg-rose-950/60 dark:border-rose-800/70'
   },
   {
     name: 'Motherboard / IC',
+    mobileLabel: 'Motherboard',
     searchParam: 'Motherboard / IC',
+    desc: 'Chip-level BGA micro-soldering and power IC repair.',
     icon: Cpu,
-    desc: 'Micro-soldering, power IC, audio IC, baseband, and liquid damage logic fix.',
-    badge: 'Master Lab',
-    accentColor: 'text-violet-600 bg-violet-50 border-violet-200 dark:text-violet-400 dark:bg-violet-950/60 dark:border-violet-800/80'
+    accentColor: 'text-violet-600 bg-violet-50 border-violet-200/80 dark:text-violet-400 dark:bg-violet-950/60 dark:border-violet-800/70'
   },
   {
     name: 'Water Damage',
+    mobileLabel: 'Water Damage',
     searchParam: 'Water Damage',
+    desc: 'Ultrasonic liquid cleaning and circuit board revival.',
     icon: Droplets,
-    desc: 'Emergency ultrasonic deoxidation, chemical corrosion cleaning, and board revive.',
-    badge: 'Revival',
-    accentColor: 'text-blue-600 bg-blue-50 border-blue-200 dark:text-blue-400 dark:bg-blue-950/60 dark:border-blue-800/80'
+    accentColor: 'text-blue-600 bg-blue-50 border-blue-200/80 dark:text-blue-400 dark:bg-blue-950/60 dark:border-blue-800/70'
   },
   {
     name: 'Software',
+    mobileLabel: 'Software',
     searchParam: 'Software',
-    icon: Cpu,
-    desc: 'Bootloop fix, official firmware flashing, data recovery, and system debugging.',
-    badge: 'Diagnostics',
-    accentColor: 'text-pink-600 bg-pink-50 border-pink-200 dark:text-pink-400 dark:bg-pink-950/60 dark:border-pink-800/80'
+    desc: 'Firmware flashing, bootloop fix, and system recovery.',
+    icon: SquareTerminal,
+    accentColor: 'text-cyan-600 bg-cyan-50 border-cyan-200/80 dark:text-cyan-400 dark:bg-cyan-950/60 dark:border-cyan-800/70'
   }
 ];
 
@@ -313,9 +407,9 @@ export default function Home() {
             </div>
 
           {/* ========================================================= */}
-          {/* 2. POPULAR REPAIR SERVICES (12 ESSENTIAL CATEGORIES)      */}
+          {/* 2. POPULAR REPAIR SERVICES (RESPONSIVE 4/5-COLUMN GRID)   */}
           {/* ========================================================= */}
-          <section id="services" className="space-y-10">
+          <section id="services" className="w-full space-y-6 sm:space-y-8">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div className="space-y-2">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 dark:bg-slate-800 text-white text-[11px] font-bold uppercase tracking-widest border border-slate-800 dark:border-slate-700">
@@ -339,48 +433,35 @@ export default function Home() {
               </Button>
             </div>
 
-            {/* 12 Category Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
-              {POPULAR_REPAIR_CATEGORIES.map((category, index) => {
+            {/* Mobile: 4-col compact square cards (icon + short label) | Desktop: 4/5-col cards (icon + title + description) */}
+            <div className="grid grid-cols-4 gap-2 sm:gap-3 md:gap-4 xl:grid-cols-5 w-full">
+              {POPULAR_REPAIR_CATEGORIES.map((category) => {
                 const IconComponent = category.icon;
                 return (
-                  <motion.div
+                  <button
                     key={category.name}
-                    initial={{ opacity: 0, y: 15 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: index * 0.03, duration: 0.3 }}
+                    type="button"
+                    onClick={() => handleCategoryClick(category.searchParam)}
+                    aria-label={`Check ${category.name} repair prices`}
+                    className="group relative w-full min-w-0 aspect-square md:aspect-auto md:h-full rounded-2xl p-1 min-[375px]:p-1.5 sm:p-2.5 md:p-5 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md dark:shadow-black/25 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/70 dark:hover:bg-slate-800/80 md:hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 flex flex-col items-center md:items-start justify-center md:justify-start text-center md:text-left gap-1 min-[375px]:gap-1.5 sm:gap-2 md:gap-3.5 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fafafa] dark:focus-visible:ring-offset-slate-950"
                   >
-                    <button
-                      onClick={() => handleCategoryClick(category.searchParam)}
-                      className="w-full text-left p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between h-full group cursor-pointer"
+                    <div
+                      className={`w-7 h-7 min-[375px]:w-8 min-[375px]:h-8 sm:w-11 sm:h-11 md:w-12 md:h-12 rounded-xl md:rounded-2xl border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${category.accentColor}`}
                     >
-                      <div className="space-y-4 w-full">
-                        <div className="flex items-center justify-between">
-                          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110 ${category.accentColor}`}>
-                            <IconComponent className="h-6 w-6" />
-                          </div>
-                          <Badge variant="outline" className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700">
-                            {category.badge}
-                          </Badge>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <h3 className="font-bold text-lg sm:text-xl text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                            {category.name}
-                          </h3>
-                          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed font-normal">
-                            {category.desc}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="pt-4 mt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
-                        <span>Check Price</span>
-                        <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                      </div>
-                    </button>
-                  </motion.div>
+                      <IconComponent className="w-4 h-4 min-[375px]:w-4.5 min-[375px]:h-4.5 sm:w-5 sm:h-5 md:w-6 md:h-6 shrink-0" aria-hidden="true" />
+                    </div>
+                    <div className="w-full min-w-0 md:space-y-1">
+                      <span className="md:hidden block w-full font-semibold text-[9px] min-[360px]:text-[10.5px] min-[375px]:text-[11px] min-[430px]:text-xs leading-[1.15] tracking-tight text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 text-center line-clamp-2 break-words transition-colors">
+                        {category.mobileLabel}
+                      </span>
+                      <span className="hidden md:block font-bold text-sm lg:text-[15px] leading-snug tracking-tight text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                        {category.name}
+                      </span>
+                      <p className="hidden md:block text-xs leading-relaxed text-slate-500 dark:text-slate-400 line-clamp-2 font-normal">
+                        {category.desc}
+                      </p>
+                    </div>
+                  </button>
                 );
               })}
             </div>
