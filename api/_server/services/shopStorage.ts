@@ -1248,6 +1248,7 @@ export async function createShopProduct(
   memorySnapshot.deletedProductIds = memorySnapshot.deletedProductIds.filter((d) => d !== record.id);
   saveLocalSnapshot(memorySnapshot);
   await persistAuditEntityEvent('SHOP_PRODUCT', 'UPSERT', record.id, record, actor);
+  await attachProductMediaReferences(record.id, record.galleryImages, record.imageUrl, actor);
 
   notifyShopSeoChanged();
   await broadcastServerChange('ShopProduct', 'CREATE', record.id, record);
@@ -1493,6 +1494,7 @@ export async function updateShopProduct(
   memorySnapshot.productsMeta[id] = updated;
   saveLocalSnapshot(memorySnapshot);
   await persistAuditEntityEvent('SHOP_PRODUCT', 'UPSERT', id, updated, actor);
+  await attachProductMediaReferences(updated.id, updated.galleryImages, updated.imageUrl, actor);
 
   if (existing.slug && updated.slug && existing.slug !== updated.slug) {
     await upsertAutoSlugRedirect({
@@ -2017,6 +2019,103 @@ export async function deleteShopMediaAsset(
   saveLocalSnapshot(memorySnapshot);
   await persistAuditEntityEvent('SHOP_MEDIA', 'DELETE', id, { id, url: existing.url }, actor);
   await broadcastServerChange('ShopMedia', 'DELETE', id);
+}
+
+async function attachProductMediaReferences(
+  productId: string,
+  galleryImages: ShopProductImage[],
+  mainImageUrl: string | null,
+  actor?: { id?: string; email?: string; name?: string; role?: string }
+): Promise<void> {
+  const referencedIds = new Set<string>();
+  const referencedUrls = new Set<string>();
+
+  for (const img of galleryImages || []) {
+    if (img?.mediaId) referencedIds.add(String(img.mediaId));
+    if (img?.url) referencedUrls.add(String(img.url).trim());
+  }
+  if (mainImageUrl) {
+    referencedUrls.add(String(mainImageUrl).trim());
+  }
+
+  if (referencedIds.size === 0 && referencedUrls.size === 0) return;
+
+  const mediaList = await listShopMedia();
+  const now = new Date().toISOString();
+
+  for (const asset of mediaList) {
+    const matches = referencedIds.has(asset.id) || referencedUrls.has(asset.url);
+    if (!matches) continue;
+    if (asset.entityType === 'PRODUCT' && !asset.entityId) {
+      const updatedAsset: ShopMediaRecord = {
+        ...asset,
+        entityId: productId,
+        updatedAt: now,
+      };
+      const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updatedAsset;
+      if (shopMediaTableSupported) {
+        try {
+          await supabaseAdmin
+            .from('ShopMedia')
+            .update({ entityId: productId, updatedAt: now })
+            .eq('id', asset.id);
+        } catch (_) {}
+      }
+      memorySnapshot.media[asset.id] = cleanRecord;
+      await persistAuditEntityEvent('SHOP_MEDIA', 'UPSERT', asset.id, cleanRecord, actor);
+    }
+  }
+  saveLocalSnapshot(memorySnapshot);
+}
+
+export async function cleanupUnattachedShopMedia(
+  mediaIds: string[],
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<{ cleanedIds: string[]; skippedIds: string[] }> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const cleanTargetIds = Array.from(
+    new Set(
+      (Array.isArray(mediaIds) ? mediaIds : [])
+        .map((id) => sanitizeSafeText(id, 80))
+        .filter(Boolean)
+    )
+  ).slice(0, 50);
+
+  if (cleanTargetIds.length === 0) {
+    return { cleanedIds: [], skippedIds: [] };
+  }
+
+  const mediaList = await listShopMedia();
+  const mediaById = new Map(mediaList.map((m) => [m.id, m]));
+  const actorRole = String(actor?.role || '').trim().toUpperCase();
+  const isAdmin = actorRole === 'SUPER_ADMIN' || actorRole === 'ADMIN' || actorRole === 'SUPERADMIN';
+
+  const cleanedIds: string[] = [];
+  const skippedIds: string[] = [];
+
+  for (const id of cleanTargetIds) {
+    const existing = mediaById.get(id);
+    if (!existing) {
+      skippedIds.push(id);
+      continue;
+    }
+
+    const isUnattachedProductAsset = existing.entityType === 'PRODUCT' && !existing.entityId;
+    const isUnusedAnywhere = (existing.usageCount ?? 0) === 0;
+    const hasOwnership = isAdmin || (actor?.id && existing.uploadedById === actor.id);
+
+    if (!isUnattachedProductAsset || !isUnusedAnywhere || !hasOwnership) {
+      skippedIds.push(id);
+      continue;
+    }
+
+    await deleteShopMediaAsset(id, actor);
+    cleanedIds.push(id);
+  }
+
+  return { cleanedIds, skippedIds };
 }
 
 // ============================================================================

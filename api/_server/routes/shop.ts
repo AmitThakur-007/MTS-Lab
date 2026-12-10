@@ -10,6 +10,7 @@ import { isCloudinaryConfigured, uploadToCloudinary } from '../services/cloudina
 import {
   buildDynamicRobotsTxt,
   buildShopSeoAuditReport,
+  cleanupUnattachedShopMedia,
   createShopBanner,
   createShopCategory,
   createShopEnquiryInitiation,
@@ -852,6 +853,22 @@ router.patch(
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
       return res.status(status).json({ error: err?.message || 'Failed to update media metadata.' });
+    }
+  }
+);
+
+router.post(
+  '/media/cleanup-unattached',
+  authenticate,
+  authorize(SHOP_ACCESS_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const mediaIds = Array.isArray(req.body?.mediaIds) ? req.body.mediaIds.map(String) : [];
+      const result = await cleanupUnattachedShopMedia(mediaIds, req.user || {});
+      return res.json({ success: true, ...result });
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to clean up unattached media.' });
     }
   }
 );

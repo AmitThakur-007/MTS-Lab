@@ -204,12 +204,20 @@ class RealtimeService {
       aliases.push('accessrequest', 'accessrequests');
     } else if (normalized.startsWith('notification')) {
       aliases.push('notification', 'notifications');
+    } else if (normalized === 'shopmedia') {
+      aliases.push('shopmedia', 'shop');
+    } else if (normalized.startsWith('shopbanner')) {
+      aliases.push('shopbanner', 'shopbanners', 'shop');
+    } else if (normalized.startsWith('shopenquir')) {
+      aliases.push('shopenquiry', 'shopenquiries', 'shop');
+    } else if (normalized === 'shopsettings' || normalized === 'shopredirect') {
+      aliases.push(normalized, 'shop');
     } else if (
       normalized.startsWith('shop') ||
       normalized === 'product' ||
       normalized === 'products'
     ) {
-      aliases.push('shopproduct', 'shopcategory', 'shopmedia', 'product', 'products', 'shop');
+      aliases.push('shopproduct', 'shopcategory', 'product', 'products', 'shop');
     }
     return Array.from(new Set(aliases.map(a => this.normalizeEntity(a))));
   }
@@ -318,6 +326,9 @@ class RealtimeService {
         api.invalidate('/users');
         api.invalidate('/security');
         api.invalidate('/attendance');
+      } else if (incomingNormalized === 'shopmedia') {
+        api.invalidate('/shop/media');
+        api.invalidate('/shop/overview');
       } else if (incomingNormalized.startsWith('shop') || incomingNormalized.startsWith('product')) {
         api.invalidate('/shop');
         api.invalidate('/public/shop');

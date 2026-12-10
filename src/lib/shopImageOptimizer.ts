@@ -156,14 +156,17 @@ export interface UploadShopImageOptions {
   entityId?: string | null;
   altText?: string;
   caption?: string;
+  onStageChange?: (stage: 'optimizing' | 'uploading') => void;
 }
 
 export async function uploadOptimizedShopImage(
   rawFile: File,
   options: UploadShopImageOptions = {}
 ): Promise<ShopMediaRecord> {
+  options.onStageChange?.('optimizing');
   const { file, width, height } = await optimizeShopImageFile(rawFile);
 
+  options.onStageChange?.('uploading');
   const formData = new FormData();
   formData.append('image', file);
   if (options.entityType) formData.append('entityType', options.entityType);
@@ -173,6 +176,10 @@ export async function uploadOptimizedShopImage(
   if (width) formData.append('width', String(width));
   if (height) formData.append('height', String(height));
 
-  const res = await api.post<{ media: ShopMediaRecord }>('/shop/media/upload', formData);
-  return res.media;
+  const res = await api.post<{ media?: ShopMediaRecord } & Partial<ShopMediaRecord>>('/shop/media/upload', formData);
+  const media = res?.media || (res?.id && res?.url ? (res as ShopMediaRecord) : null);
+  if (!media || !media.url) {
+    throw new Error('Storage provider did not confirm a valid image URL.');
+  }
+  return media;
 }

@@ -56,6 +56,12 @@ export default function ShopOverviewPage() {
   const [editProduct, setEditProduct] = useState<ShopProductRecord | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
 
+  const activeEditProduct = React.useMemo(() => {
+    if (!editProduct) return null;
+    const allKnown = [...(overview?.recentlyUpdated || []), ...(overview?.recentlyAdded || [])];
+    return allKnown.find((p) => p.id === editProduct.id) || editProduct;
+  }, [editProduct, overview]);
+
   const fetchOverview = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setError(null);
@@ -447,7 +453,7 @@ export default function ShopOverviewPage() {
       <ShopProductFormDialog
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
-        product={editProduct}
+        product={activeEditProduct}
         categories={categories}
         capabilities={capabilities}
         onSaved={() => fetchOverview(true)}

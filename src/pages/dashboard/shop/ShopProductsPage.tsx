@@ -70,6 +70,11 @@ export default function ShopProductsPage() {
   const [deleteTarget, setDeleteTarget] = useState<ShopProductRecord | null>(null);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
+  const activeEditingProduct = useMemo(() => {
+    if (!editingProduct) return null;
+    return products.find((p) => p.id === editingProduct.id) || editingProduct;
+  }, [editingProduct, products]);
+
   const fetchData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setError(null);
@@ -697,9 +702,11 @@ export default function ShopProductsPage() {
         open={isFormOpen}
         onOpenChange={(open) => {
           setIsFormOpen(open);
-          if (!open) setInitialFormTab('basic');
+          if (!open) {
+            setInitialFormTab('basic');
+          }
         }}
-        product={editingProduct}
+        product={activeEditingProduct}
         categories={categories}
         capabilities={capabilities}
         initialTab={initialFormTab}

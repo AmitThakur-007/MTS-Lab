@@ -36,7 +36,7 @@ import {
   resolveAbsoluteSeoImageUrl,
   SITE_URL,
 } from '@/lib/seo';
-import { uploadOptimizedShopImage } from '@/lib/shopImageOptimizer';
+import { uploadOptimizedShopImage, validateShopImageFile } from '@/lib/shopImageOptimizer';
 import {
   Loader2,
   Upload,
@@ -71,6 +71,15 @@ interface ShopProductFormDialogProps {
 
 type FormTab = 'basic' | 'images' | 'specs' | 'pricing' | 'seo';
 
+type UploadPhase = 'idle' | 'optimizing' | 'uploading' | 'retrying' | 'success' | 'error';
+
+interface FailedImageUpload {
+  id: string;
+  file: File;
+  replaceIdx: number | null;
+  error: string;
+}
+
 export function ShopProductFormDialog({
   open,
   onOpenChange,
@@ -84,6 +93,10 @@ export function ShopProductFormDialog({
   const [activeTab, setActiveTab] = useState<FormTab>(initialTab);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadPhase, setUploadPhase] = useState<UploadPhase>('idle');
+  const [uploadStatusText, setUploadStatusText] = useState('');
+  const [failedUploads, setFailedUploads] = useState<FailedImageUpload[]>([]);
+  const [hasRemoteUpdateNotice, setHasRemoteUpdateNotice] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
 
   // Media library picker state
@@ -93,6 +106,13 @@ export function ShopProductFormDialog({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const replaceTargetIdxRef = useRef<number | null>(null);
+  const isOpenRef = useRef(open);
+  const initializedSessionKeyRef = useRef<string | null>(null);
+  const openedProductUpdatedAtRef = useRef<string | null>(null);
+  const didSaveRef = useRef(false);
+  const categoryTouchedRef = useRef(false);
+  const sessionUploadedMediaIdsRef = useRef<Set<string>>(new Set());
+  const inFlightFileKeysRef = useRef<Set<string>>(new Set());
 
   // Basic Info
   const [name, setName] = useState('');
@@ -144,34 +164,44 @@ export function ShopProductFormDialog({
   const [aeoDirectAnswer, setAeoDirectAnswer] = useState('');
   const [aeoFaqs, setAeoFaqs] = useState<ShopProductFaqItem[]>([]);
 
-  useEffect(() => {
-    if (!open) return;
-    setActiveTab(initialTab || 'basic');
-    setShowMediaPicker(false);
+  const initializeDraftFromSource = (
+    sourceProduct: ShopProductRecord | null,
+    options: { resetTab?: boolean } = {}
+  ) => {
+    if (options.resetTab) {
+      setActiveTab(initialTab || 'basic');
+      setShowMediaPicker(false);
+    }
 
-    if (product) {
+    setUploadPhase('idle');
+    setUploadStatusText('');
+    setFailedUploads([]);
+    setHasRemoteUpdateNotice(false);
+    openedProductUpdatedAtRef.current = sourceProduct?.updatedAt || null;
+
+    if (sourceProduct) {
       setSlugTouched(true);
-      setName(product.name || '');
-      setSlug(product.slug || '');
-      setSku(product.sku || '');
-      setCategoryId(product.categoryId || '');
-      setCategoryName(product.category || categories[0]?.name || 'General');
-      setBrand(product.brand || '');
-      setModel(product.model || '');
-      setShortDescription(product.shortDescription || '');
-      setFullDescription(product.fullDescription || product.description || '');
-      setStatus(product.status || 'DRAFT');
-      setIsFeatured(Boolean(product.isFeatured));
-      setIsBestSeller(Boolean(product.isBestSeller));
+      setName(sourceProduct.name || '');
+      setSlug(sourceProduct.slug || '');
+      setSku(sourceProduct.sku || '');
+      setCategoryId(sourceProduct.categoryId || '');
+      setCategoryName(sourceProduct.category || categories[0]?.name || 'General');
+      setBrand(sourceProduct.brand || '');
+      setModel(sourceProduct.model || '');
+      setShortDescription(sourceProduct.shortDescription || '');
+      setFullDescription(sourceProduct.fullDescription || sourceProduct.description || '');
+      setStatus(sourceProduct.status || 'DRAFT');
+      setIsFeatured(Boolean(sourceProduct.isFeatured));
+      setIsBestSeller(Boolean(sourceProduct.isBestSeller));
 
-      const initialGallery = product.galleryImages?.length
-        ? product.galleryImages
-        : product.imageUrl
-        ? [{ id: `img-${Date.now()}`, url: product.imageUrl, altText: product.name, caption: '', sortOrder: 0, isMain: true }]
+      const initialGallery = sourceProduct.galleryImages?.length
+        ? sourceProduct.galleryImages.map((img, idx) => ({ ...img, sortOrder: idx }))
+        : sourceProduct.imageUrl
+        ? [{ id: `img-${Date.now()}`, url: sourceProduct.imageUrl, altText: sourceProduct.name, caption: '', sortOrder: 0, isMain: true }]
         : [];
       setGalleryImages(initialGallery);
 
-      const sp = product.specifications || { items: [] };
+      const sp = sourceProduct.specifications || { items: [] };
       setSpecItems(Array.isArray(sp.items) ? sp.items : []);
       setDeviceCompatibility(sp.deviceCompatibility || '');
       setTechnicalDetails(sp.technicalDetails || '');
@@ -181,26 +211,26 @@ export function ShopProductFormDialog({
       setWarrantyInfo(sp.warrantyInfo || '');
       setNotes(sp.notes || '');
 
-      setShowPublicPrice(Boolean(product.showPublicPrice));
-      setPrice(product.price != null ? String(product.price) : '0');
-      setDiscountPrice(product.discountPrice != null && product.discountPrice > 0 ? String(product.discountPrice) : '');
-      setPriceLabel(product.priceLabel || '');
-      setAvailabilityStatus(product.availabilityStatus || 'IN_STOCK');
-      setTrackStock(Boolean(product.trackStock));
-      setStockQuantity(product.stockQuantity != null ? String(product.stockQuantity) : '0');
-      setCustomEnquiryMessage(product.customEnquiryMessage || '');
+      setShowPublicPrice(Boolean(sourceProduct.showPublicPrice));
+      setPrice(sourceProduct.price != null ? String(sourceProduct.price) : '0');
+      setDiscountPrice(sourceProduct.discountPrice != null && sourceProduct.discountPrice > 0 ? String(sourceProduct.discountPrice) : '');
+      setPriceLabel(sourceProduct.priceLabel || '');
+      setAvailabilityStatus(sourceProduct.availabilityStatus || 'IN_STOCK');
+      setTrackStock(Boolean(sourceProduct.trackStock));
+      setStockQuantity(sourceProduct.stockQuantity != null ? String(sourceProduct.stockQuantity) : '0');
+      setCustomEnquiryMessage(sourceProduct.customEnquiryMessage || '');
 
-      setSeoTitle(product.seoTitle || '');
-      setSeoMetaDescription(product.seoMetaDescription || '');
-      setSeoCanonicalUrl(product.seoCanonicalUrl || '');
-      setFocusKeyword(product.focusKeyword || '');
-      setSecondaryKeywords(product.secondaryKeywords || '');
-      setOgTitle(product.ogTitle || '');
-      setOgDescription(product.ogDescription || '');
-      setOgImageUrl(product.ogImageUrl || '');
-      setNoIndex(Boolean(product.noIndex));
-      setAeoDirectAnswer(product.aeoDirectAnswer || '');
-      setAeoFaqs(Array.isArray(product.aeoFaqs) ? product.aeoFaqs : []);
+      setSeoTitle(sourceProduct.seoTitle || '');
+      setSeoMetaDescription(sourceProduct.seoMetaDescription || '');
+      setSeoCanonicalUrl(sourceProduct.seoCanonicalUrl || '');
+      setFocusKeyword(sourceProduct.focusKeyword || '');
+      setSecondaryKeywords(sourceProduct.secondaryKeywords || '');
+      setOgTitle(sourceProduct.ogTitle || '');
+      setOgDescription(sourceProduct.ogDescription || '');
+      setOgImageUrl(sourceProduct.ogImageUrl || '');
+      setNoIndex(Boolean(sourceProduct.noIndex));
+      setAeoDirectAnswer(sourceProduct.aeoDirectAnswer || '');
+      setAeoFaqs(Array.isArray(sourceProduct.aeoFaqs) ? sourceProduct.aeoFaqs : []);
     } else {
       const defaultCat = categories.find((c) => !c.isArchived && c.status === 'ACTIVE') || categories[0];
       setSlugTouched(false);
@@ -246,7 +276,66 @@ export function ShopProductFormDialog({
       setAeoDirectAnswer('');
       setAeoFaqs([]);
     }
-  }, [open, product, categories, initialTab]);
+  };
+
+  useEffect(() => {
+    isOpenRef.current = open;
+    if (!open) {
+      initializedSessionKeyRef.current = null;
+      inFlightFileKeysRef.current.clear();
+      return;
+    }
+
+    const nextSessionKey = product?.id ? `edit:${product.id}` : 'create';
+    if (initializedSessionKeyRef.current === nextSessionKey) {
+      // Preserve active modal draft state across background Live Sync / catalog / category refreshes.
+      if (
+        product?.id &&
+        product.updatedAt &&
+        openedProductUpdatedAtRef.current &&
+        product.updatedAt !== openedProductUpdatedAtRef.current &&
+        !didSaveRef.current
+      ) {
+        setHasRemoteUpdateNotice(true);
+      }
+      return;
+    }
+
+    initializedSessionKeyRef.current = nextSessionKey;
+    didSaveRef.current = false;
+    categoryTouchedRef.current = false;
+    sessionUploadedMediaIdsRef.current.clear();
+    initializeDraftFromSource(product, { resetTab: true });
+    // Intentionally keyed to modal open session; background updates never overwrite active draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, product, initialTab]);
+
+  // Populate initial default category cleanly if categories finish loading after Add modal opens
+  useEffect(() => {
+    if (!open || isEditing || categoryTouchedRef.current || categoryId || categories.length === 0) return;
+    const defaultCat = categories.find((c) => !c.isArchived && c.status === 'ACTIVE') || categories[0];
+    if (defaultCat) {
+      setCategoryId(defaultCat.id);
+      setCategoryName(defaultCat.name);
+    }
+  }, [open, isEditing, categoryId, categories]);
+
+  const cleanupSessionUnattachedUploads = (mediaIds: string[]) => {
+    if (mediaIds.length === 0) return;
+    api.post('/shop/media/cleanup-unattached', { mediaIds }).catch(() => {});
+  };
+
+  const handleDialogOpenChange = (nextOpen: boolean) => {
+    if (submitting) return;
+    if (!nextOpen) {
+      if (!didSaveRef.current && sessionUploadedMediaIdsRef.current.size > 0) {
+        const idsToClean = Array.from(sessionUploadedMediaIdsRef.current);
+        sessionUploadedMediaIdsRef.current.clear();
+        cleanupSessionUnattachedUploads(idsToClean);
+      }
+    }
+    onOpenChange(nextOpen);
+  };
 
   const handleNameChange = (val: string) => {
     setName(val);
@@ -256,6 +345,7 @@ export function ShopProductFormDialog({
   };
 
   const handleCategoryChange = (selectedId: string) => {
+    categoryTouchedRef.current = true;
     setCategoryId(selectedId);
     const match = categories.find((c) => c.id === selectedId);
     if (match) {
@@ -263,23 +353,65 @@ export function ShopProductFormDialog({
     }
   };
 
-  const handleFileUploadChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
-    if (files.length === 0) return;
+  const mergeUploadedAssetIntoLibrary = (media: ShopMediaRecord) => {
+    setLibraryAssets((prev) => {
+      const filtered = prev.filter((item) => item.id !== media.id && item.url !== media.url);
+      return [media, ...filtered];
+    });
+  };
 
-    const replaceIdx = replaceTargetIdxRef.current;
-    replaceTargetIdxRef.current = null;
+  const uploadSingleImageFile = async (
+    file: File,
+    replaceIdx: number | null,
+    isRetry = false
+  ): Promise<boolean> => {
+    const fileKey = `${file.name}:${file.size}:${file.lastModified}:${replaceIdx ?? 'append'}`;
+    if (inFlightFileKeysRef.current.has(fileKey)) {
+      return false;
+    }
 
-    setUploadingImage(true);
+    const validationErr = validateShopImageFile(file);
+    if (validationErr) {
+      setUploadPhase('error');
+      setUploadStatusText(validationErr);
+      toast.error(validationErr);
+      return false;
+    }
+
+    inFlightFileKeysRef.current.add(fileKey);
     try {
-      if (replaceIdx !== null && files[0]) {
-        const media = await uploadOptimizedShopImage(files[0], {
-          entityType: 'PRODUCT',
-          entityId: product?.id || null,
-          altText: galleryImages[replaceIdx]?.altText || name || 'Product image',
-          caption: galleryImages[replaceIdx]?.caption || '',
-        });
+      const media = await uploadOptimizedShopImage(file, {
+        entityType: 'PRODUCT',
+        entityId: product?.id || null,
+        altText:
+          replaceIdx !== null
+            ? galleryImages[replaceIdx]?.altText || name || 'Product image'
+            : name || file.name.replace(/\.[^.]+$/, ''),
+        caption: replaceIdx !== null ? galleryImages[replaceIdx]?.caption || '' : '',
+        onStageChange: (stage) => {
+          setUploadPhase(isRetry ? 'retrying' : stage);
+          setUploadStatusText(
+            isRetry
+              ? `Retrying upload for ${file.name}...`
+              : stage === 'optimizing'
+              ? `Optimizing ${file.name}...`
+              : `Uploading ${file.name} to persistent storage...`
+          );
+        },
+      });
+
+      if (!isOpenRef.current && !didSaveRef.current) {
+        cleanupSessionUnattachedUploads([media.id]);
+        return false;
+      }
+
+      if (!product?.id || !product.galleryImages?.some((g) => g.mediaId === media.id || g.url === media.url)) {
+        sessionUploadedMediaIdsRef.current.add(media.id);
+      }
+      mergeUploadedAssetIntoLibrary(media);
+      setFailedUploads((prev) => prev.filter((item) => item.file !== file && !(item.file.name === file.name && item.file.size === file.size && item.replaceIdx === replaceIdx)));
+
+      if (replaceIdx !== null) {
         setGalleryImages((prev) =>
           prev.map((img, i) =>
             i === replaceIdx
@@ -292,48 +424,120 @@ export function ShopProductFormDialog({
               : img
           )
         );
-        toast.success('Image replaced & optimized');
       } else {
-        const uploadedItems: ShopProductImage[] = [];
-        for (let i = 0; i < files.length; i++) {
-          const media = await uploadOptimizedShopImage(files[i], {
-            entityType: 'PRODUCT',
-            entityId: product?.id || null,
-            altText: name || files[i].name.replace(/\.[^.]+$/, ''),
-          });
-          uploadedItems.push({
-            id: `img-${Date.now()}-${i}`,
-            mediaId: media.id,
-            url: media.url,
-            altText: media.altText || name || 'Product image',
-            caption: media.caption || '',
-            sortOrder: galleryImages.length + i,
-            isMain: galleryImages.length === 0 && i === 0,
-          });
-        }
         setGalleryImages((prev) => {
-          const next = [...prev, ...uploadedItems];
-          if (!next.some((item) => item.isMain) && next.length > 0) {
-            next[0] = { ...next[0], isMain: true };
+          if (prev.some((item) => item.url === media.url || (media.id && item.mediaId === media.id))) {
+            return prev;
           }
+          const next: ShopProductImage[] = [
+            ...prev,
+            {
+              id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              mediaId: media.id,
+              url: media.url,
+              altText: media.altText || name || 'Product image',
+              caption: media.caption || '',
+              sortOrder: prev.length,
+              isMain: prev.length === 0 || !prev.some((item) => item.isMain),
+            },
+          ];
           return next.map((item, idx) => ({ ...item, sortOrder: idx }));
         });
-        toast.success(`Uploaded ${uploadedItems.length} optimized image${uploadedItems.length > 1 ? 's' : ''}`);
       }
+      return true;
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to upload image');
+      const errorMsg = err?.message || 'Failed to upload image';
+      setFailedUploads((prev) => {
+        const filtered = prev.filter(
+          (item) => !(item.file.name === file.name && item.file.size === file.size && item.replaceIdx === replaceIdx)
+        );
+        return [
+          ...filtered,
+          {
+            id: `fail-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            file,
+            replaceIdx,
+            error: errorMsg,
+          },
+        ];
+      });
+      setUploadPhase('error');
+      setUploadStatusText(`Upload failed: ${errorMsg}`);
+      toast.error(errorMsg);
+      return false;
+    } finally {
+      inFlightFileKeysRef.current.delete(fileKey);
+    }
+  };
+
+  const handleFileUploadChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const replaceIdx = replaceTargetIdxRef.current;
+    replaceTargetIdxRef.current = null;
+
+    setUploadingImage(true);
+    let successCount = 0;
+    try {
+      if (replaceIdx !== null && files[0]) {
+        const ok = await uploadSingleImageFile(files[0], replaceIdx, false);
+        if (ok) {
+          successCount = 1;
+          setUploadPhase('success');
+          setUploadStatusText('Upload successful · Image replaced');
+          toast.success('Image replaced & optimized');
+        }
+      } else {
+        for (let i = 0; i < files.length; i++) {
+          const ok = await uploadSingleImageFile(files[i], null, false);
+          if (ok) successCount += 1;
+        }
+        if (successCount > 0) {
+          setUploadPhase('success');
+          setUploadStatusText(
+            `Upload successful · Uploaded ${successCount} optimized image${successCount > 1 ? 's' : ''}`
+          );
+          toast.success(`Uploaded ${successCount} optimized image${successCount > 1 ? 's' : ''}`);
+        }
+      }
     } finally {
       setUploadingImage(false);
     }
   };
 
-  const openMediaLibraryPicker = async () => {
-    setShowMediaPicker((prev) => !prev);
-    if (libraryAssets.length > 0) return;
+  const retryFailedUpload = async (failedItem: FailedImageUpload) => {
+    if (uploadingImage) return;
+    setUploadingImage(true);
+    setUploadPhase('retrying');
+    setUploadStatusText(`Retrying upload for ${failedItem.file.name}...`);
+    try {
+      const ok = await uploadSingleImageFile(failedItem.file, failedItem.replaceIdx, true);
+      if (ok) {
+        setUploadPhase('success');
+        setUploadStatusText('Upload successful');
+        toast.success(
+          failedItem.replaceIdx !== null ? 'Image replaced & optimized' : 'Uploaded 1 optimized image'
+        );
+      }
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const fetchMediaLibraryAssets = async () => {
     setLoadingLibrary(true);
     try {
-      const res = await api.get<{ media: ShopMediaRecord[] }>('/shop/media?limit=60');
-      setLibraryAssets(res.media || []);
+      const res = await api.get<{ media: ShopMediaRecord[] }>('/shop/media?limit=100', { forceFresh: true });
+      const fetched = res.media || [];
+      setLibraryAssets((prev) => {
+        const fetchedIds = new Set(fetched.map((item) => item.id));
+        const recentSessionAssets = prev.filter(
+          (item) => sessionUploadedMediaIdsRef.current.has(item.id) && !fetchedIds.has(item.id)
+        );
+        return [...recentSessionAssets, ...fetched];
+      });
     } catch (err: any) {
       toast.error(err?.message || 'Unable to load media library');
     } finally {
@@ -341,12 +545,20 @@ export function ShopProductFormDialog({
     }
   };
 
+  const openMediaLibraryPicker = async () => {
+    const nextOpen = !showMediaPicker;
+    setShowMediaPicker(nextOpen);
+    if (!nextOpen) return;
+    await fetchMediaLibraryAssets();
+  };
+
   const addMediaFromLibrary = (asset: ShopMediaRecord) => {
+    let added = false;
     setGalleryImages((prev) => {
-      if (prev.some((g) => g.url === asset.url)) {
-        toast.info('This image is already in the gallery');
+      if (prev.some((g) => g.url === asset.url || (asset.id && g.mediaId === asset.id))) {
         return prev;
       }
+      added = true;
       const next: ShopProductImage[] = [
         ...prev,
         {
@@ -356,12 +568,16 @@ export function ShopProductFormDialog({
           altText: asset.altText || name || 'Product image',
           caption: asset.caption || '',
           sortOrder: prev.length,
-          isMain: prev.length === 0,
+          isMain: prev.length === 0 || !prev.some((item) => item.isMain),
         },
       ];
-      return next;
+      return next.map((item, idx) => ({ ...item, sortOrder: idx }));
     });
-    toast.success('Added image from Media Library');
+    if (added) {
+      toast.success('Added image from Media Library');
+    } else {
+      toast.info('This image is already in the gallery');
+    }
   };
 
   const setMainImage = (idx: number) => {
@@ -487,11 +703,26 @@ export function ShopProductFormDialog({
     setSubmitting(true);
     try {
       const response = isEditing
-        ? await api.put<{ product: ShopProductRecord }>(`/shop/products/${product!.id}`, payload)
-        : await api.post<{ product: ShopProductRecord }>('/shop/products', payload);
+        ? await api.put<{ product?: ShopProductRecord } & Partial<ShopProductRecord>>(`/shop/products/${product!.id}`, payload)
+        : await api.post<{ product?: ShopProductRecord } & Partial<ShopProductRecord>>('/shop/products', payload);
+
+      const savedProduct = (response?.product || response) as ShopProductRecord;
+      didSaveRef.current = true;
+      const keptMediaIds = new Set(
+        (savedProduct?.galleryImages || galleryImages)
+          .map((img) => img.mediaId)
+          .filter((id): id is string => Boolean(id))
+      );
+      const discardedSessionUploads = Array.from(sessionUploadedMediaIdsRef.current).filter(
+        (id) => !keptMediaIds.has(id)
+      );
+      sessionUploadedMediaIdsRef.current.clear();
+      if (discardedSessionUploads.length > 0) {
+        cleanupSessionUnattachedUploads(discardedSessionUploads);
+      }
 
       toast.success(isEditing ? 'Product updated successfully' : 'Product created successfully');
-      onSaved(response.product);
+      onSaved(savedProduct);
       onOpenChange(false);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to save product');
@@ -596,7 +827,7 @@ export function ShopProductFormDialog({
   ];
 
   return (
-    <Dialog open={open} onOpenChange={(val) => !submitting && onOpenChange(val)}>
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent className="w-[calc(100vw-24px)] max-w-4xl max-h-[92dvh] flex flex-col p-0 overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--modal-surface)]">
         <DialogHeader className="px-5 py-4 border-b border-[var(--border-default)] bg-[var(--surface-secondary)] shrink-0">
           <DialogTitle className="text-base sm:text-lg font-extrabold text-[var(--text-primary)]">
@@ -608,6 +839,38 @@ export function ShopProductFormDialog({
               : 'Add or update product details and images. Publishing and archival require Admin approval.'}
           </DialogDescription>
         </DialogHeader>
+
+        {hasRemoteUpdateNotice && isEditing && product && (
+          <div className="px-5 py-2.5 border-b border-amber-300/70 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200 min-w-0">
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>This product was updated elsewhere while you were editing. Your unsaved draft changes are preserved.</span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  initializeDraftFromSource(product, { resetTab: false });
+                  toast.info('Loaded latest saved product version');
+                }}
+                className="h-7 px-2.5 text-[11px] font-bold rounded-lg cursor-pointer"
+              >
+                Load Latest
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setHasRemoteUpdateNotice(false)}
+                className="h-7 px-2 text-[11px] font-semibold rounded-lg cursor-pointer"
+              >
+                Dismiss
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Section Tabs */}
         <div className="px-5 pt-3 pb-2 border-b border-[var(--border-subtle)] bg-[var(--surface-primary)] flex items-center gap-1.5 overflow-x-auto shrink-0">
@@ -860,16 +1123,96 @@ export function ShopProductFormDialog({
                       className="rounded-xl h-9 text-xs font-bold gap-1.5 cursor-pointer"
                     >
                       {uploadingImage ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                      {uploadingImage ? 'Uploading...' : 'Upload Images'}
+                      {uploadPhase === 'optimizing'
+                        ? 'Optimizing...'
+                        : uploadPhase === 'retrying'
+                        ? 'Retrying...'
+                        : uploadingImage
+                        ? 'Uploading...'
+                        : 'Upload Images'}
                     </Button>
                   </div>
                 </div>
 
+                {(uploadPhase === 'optimizing' ||
+                  uploadPhase === 'uploading' ||
+                  uploadPhase === 'retrying' ||
+                  uploadPhase === 'success') &&
+                  uploadStatusText && (
+                    <div
+                      className={cn(
+                        'rounded-2xl border px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold',
+                        uploadPhase === 'success'
+                          ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300'
+                          : 'border-[var(--border-default)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]'
+                      )}
+                      role="status"
+                    >
+                      {uploadPhase === 'success' ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      ) : (
+                        <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-primary)] shrink-0" />
+                      )}
+                      <span className="truncate">{uploadStatusText}</span>
+                    </div>
+                  )}
+
+                {failedUploads.length > 0 && (
+                  <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-3 space-y-2">
+                    {failedUploads.map((failed) => (
+                      <div key={failed.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-start gap-2 min-w-0 text-rose-800 dark:text-rose-200">
+                          <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <p className="font-bold truncate">Upload failed: {failed.file.name}</p>
+                            <p className="text-[11px] opacity-90">{failed.error}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={uploadingImage}
+                            onClick={() => retryFailedUpload(failed)}
+                            className="h-7 px-2.5 text-[11px] font-bold rounded-lg gap-1 cursor-pointer"
+                          >
+                            <RefreshCw className="w-3 h-3" /> Retry
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              setFailedUploads((prev) => prev.filter((item) => item.id !== failed.id))
+                            }
+                            className="h-7 px-2 text-[11px] rounded-lg cursor-pointer"
+                          >
+                            Dismiss
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {showMediaPicker && (
                   <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-3 space-y-2.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-[var(--text-primary)]">Select from Media Library</span>
-                      {loadingLibrary && <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--text-muted)]" />}
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={loadingLibrary}
+                          onClick={fetchMediaLibraryAssets}
+                          className="h-6 px-2 text-[11px] font-semibold rounded-lg gap-1 cursor-pointer"
+                        >
+                          <RefreshCw className={cn('w-3 h-3', loadingLibrary && 'animate-spin')} />
+                          Refresh
+                        </Button>
+                      </div>
                     </div>
                     {!loadingLibrary && libraryAssets.length === 0 ? (
                       <p className="text-xs text-[var(--text-muted)] py-3 text-center">
@@ -878,7 +1221,9 @@ export function ShopProductFormDialog({
                     ) : (
                       <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2 max-h-48 overflow-y-auto pr-1">
                         {libraryAssets.map((asset) => {
-                          const alreadyAdded = galleryImages.some((g) => g.url === asset.url);
+                          const alreadyAdded = galleryImages.some(
+                            (g) => g.url === asset.url || (asset.id && g.mediaId === asset.id)
+                          );
                           return (
                             <button
                               key={asset.id}
@@ -1606,7 +1951,7 @@ export function ShopProductFormDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleDialogOpenChange(false)}
               disabled={submitting}
               className="rounded-xl h-10 px-4 text-xs sm:text-sm font-bold cursor-pointer"
             >
