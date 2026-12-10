@@ -633,7 +633,7 @@ export default function HeroSlider() {
       </AnimatePresence>
 
       {/* Hero Content Container */}
-      <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-between pt-24 sm:pt-32 lg:pt-36 pb-6 sm:pb-10 relative z-10">
+      <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-between pt-24 sm:pt-32 lg:pt-36 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-10 relative z-10">
         {/* Main Slide Content */}
         <div
           className={cn(
@@ -743,98 +743,117 @@ export default function HeroSlider() {
           </AnimatePresence>
         </div>
 
-        {/* Bottom Carousel Controls: Counter, Progress Indicators, Play/Pause, and Previous/Next Buttons */}
-        <div className="flex items-center justify-between w-full pt-4">
-          {/* Left: Numeric Slide Counter & Segmented Progress Bar & Accessible Pause Toggle */}
-          <div className="flex items-center gap-3 sm:gap-5">
-            {total > 1 && (
-              <div className="flex items-baseline gap-1 font-mono select-none">
-                <span className="font-black text-white text-base sm:text-lg tracking-tight">
+        {/* Bottom-Left Unified Slideshow Controls: Counter -> Progress Bar -> Pause/Play -> Previous -> Next */}
+        {total > 1 && (
+          <div className="flex items-center justify-start w-full pt-4 pr-16 sm:pr-0">
+            <div
+              className="inline-flex items-center gap-2 min-[375px]:gap-2.5 sm:gap-3.5 max-w-full"
+              role="group"
+              aria-label="Slideshow playback and navigation controls"
+            >
+              {/* 1. Slide Counter (e.g. 01 / 02) */}
+              <div className="flex items-baseline gap-1 font-mono select-none shrink-0 tabular-nums">
+                <span className="font-black text-white text-sm min-[375px]:text-base sm:text-lg tracking-tight">
                   {String(activeIndex + 1).padStart(2, '0')}
                 </span>
                 <span className="text-slate-400 font-bold text-xs sm:text-sm">
                   / {String(total).padStart(2, '0')}
                 </span>
               </div>
-            )}
 
-            {/* Segmented Progress Indicators */}
-            {total > 1 && settings.showIndicators && (
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                {slides.map((slideItem, i) => {
-                  const isActive = activeIndex === i;
-                  return (
-                    <button
-                      key={slideItem.id || i}
-                      onClick={() => goToSlide(i)}
-                      aria-label={`Go to slide ${i + 1}: ${slideItem.title}`}
-                      className={cn(
-                        'h-1.5 sm:h-2 rounded-full transition-all duration-300 cursor-pointer overflow-hidden relative',
-                        isActive ? 'w-8 sm:w-11 bg-white/30' : 'w-4 sm:w-6 bg-white/20 hover:bg-white/40'
-                      )}
-                    >
-                      {isActive && (
-                        <div
-                          key={`progress-${activeIndex}-${progressKey}`}
-                          className="h-full bg-white rounded-full"
-                          style={{
-                            animationName:
-                              prefersReducedMotion || !settings.autoplayEnabled
-                                ? 'none'
-                                : 'heroSlideProgressAnim',
-                            animationDuration: `${autoplayDurationMs}ms`,
-                            animationTimingFunction: 'linear',
-                            animationFillMode: 'forwards',
-                            animationPlayState: isEffectivelyPaused ? 'paused' : 'running',
-                            width: prefersReducedMotion || !settings.autoplayEnabled ? '100%' : undefined,
-                          }}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+              {/* 2. Progress Indicator Bar */}
+              {settings.showIndicators && (
+                <div className="flex items-center gap-1 min-[375px]:gap-1.5 sm:gap-2 min-w-0 shrink">
+                  {slides.map((slideItem, i) => {
+                    const isActive = activeIndex === i;
+                    return (
+                      <button
+                        key={slideItem.id || i}
+                        type="button"
+                        onClick={() => goToSlide(i)}
+                        aria-label={`Go to slide ${i + 1}: ${slideItem.title}`}
+                        aria-current={isActive ? 'true' : undefined}
+                        className={cn(
+                          'h-1.5 sm:h-2 rounded-full transition-all duration-300 cursor-pointer overflow-hidden relative shrink-0',
+                          isActive
+                            ? total > 3
+                              ? 'w-5 min-[375px]:w-7 sm:w-11 bg-white/30'
+                              : 'w-7 min-[375px]:w-8 sm:w-11 bg-white/30'
+                            : total > 3
+                              ? 'w-2 min-[375px]:w-3 sm:w-6 bg-white/20 hover:bg-white/40'
+                              : 'w-3 min-[375px]:w-4 sm:w-6 bg-white/20 hover:bg-white/40'
+                        )}
+                      >
+                        {isActive && (
+                          <div
+                            key={`progress-${activeIndex}-${progressKey}`}
+                            className="h-full bg-white rounded-full"
+                            style={{
+                              animationName:
+                                prefersReducedMotion || !settings.autoplayEnabled
+                                  ? 'none'
+                                  : 'heroSlideProgressAnim',
+                              animationDuration: `${autoplayDurationMs}ms`,
+                              animationTimingFunction: 'linear',
+                              animationFillMode: 'forwards',
+                              animationPlayState: isEffectivelyPaused ? 'paused' : 'running',
+                              width: prefersReducedMotion || !settings.autoplayEnabled ? '100%' : undefined,
+                            }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-            {/* Accessible WCAG 2.2.2 Pause / Play Autoplay Toggle */}
-            {total > 1 && settings.autoplayEnabled && (
-              <Tooltip content={isManuallyPaused ? 'Resume slideshow' : 'Pause slideshow'} side="top">
-                <button
-                  type="button"
-                  onClick={() => setIsManuallyPaused((p) => !p)}
-                  aria-label={isManuallyPaused ? 'Resume automatic slideshow' : 'Pause automatic slideshow'}
-                  className="w-8 h-8 rounded-full bg-slate-900/70 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/60 flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                >
-                  {isManuallyPaused ? (
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                  ) : (
-                    <Pause className="w-3.5 h-3.5" />
+              {/* 3, 4, 5. Unified Action Controls: Pause/Play -> Previous (<) -> Next (>) */}
+              {(settings.autoplayEnabled || settings.showControls) && (
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  {/* 3. Pause / Play Autoplay Toggle */}
+                  {settings.autoplayEnabled && (
+                    <Tooltip content={isManuallyPaused ? 'Resume slideshow' : 'Pause slideshow'} side="top">
+                      <button
+                        type="button"
+                        onClick={() => setIsManuallyPaused((p) => !p)}
+                        aria-label={isManuallyPaused ? 'Resume automatic slideshow' : 'Pause automatic slideshow'}
+                        className="w-8 h-8 min-[375px]:w-9 min-[375px]:h-9 sm:w-10 sm:h-10 rounded-full bg-slate-900/80 hover:bg-slate-800/95 border border-white/15 hover:border-white/30 text-slate-200 hover:text-white flex items-center justify-center transition-all shadow-md active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white shrink-0"
+                      >
+                        {isManuallyPaused ? (
+                          <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
+                        ) : (
+                          <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        )}
+                      </button>
+                    </Tooltip>
                   )}
-                </button>
-              </Tooltip>
-            )}
-          </div>
 
-          {/* Right: Circular Navigation Previous & Next Buttons */}
-          {total > 1 && settings.showControls && (
-            <div className="flex items-center gap-2 sm:gap-3">
-              <button
-                onClick={prev}
-                aria-label="Previous Slide"
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 text-white flex items-center justify-center transition-all shadow-md active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <button
-                onClick={next}
-                aria-label="Next Slide"
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 text-white flex items-center justify-center transition-all shadow-md active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
+                  {/* 4 & 5. Previous (<) and Next (>) Navigation Buttons */}
+                  {settings.showControls && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={prev}
+                        aria-label="Previous Slide"
+                        className="w-8 h-8 min-[375px]:w-9 min-[375px]:h-9 sm:w-10 sm:h-10 rounded-full bg-slate-900/80 hover:bg-slate-800/95 border border-white/15 hover:border-white/30 text-white flex items-center justify-center transition-all shadow-md active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white shrink-0"
+                      >
+                        <ChevronLeft className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={next}
+                        aria-label="Next Slide"
+                        className="w-8 h-8 min-[375px]:w-9 min-[375px]:h-9 sm:w-10 sm:h-10 rounded-full bg-slate-900/80 hover:bg-slate-800/95 border border-white/15 hover:border-white/30 text-white flex items-center justify-center transition-all shadow-md active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white shrink-0"
+                      >
+                        <ChevronRight className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

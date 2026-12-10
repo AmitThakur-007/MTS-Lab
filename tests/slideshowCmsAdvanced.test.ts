@@ -821,5 +821,37 @@ describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration
     pubJson = await pubRes.json();
     assert.equal((pubJson.banners || []).some((b: any) => b.id === draftBanner.id), false);
   });
+
+  test('13. HeroSlider Controls Layout: Single Bottom-Left Row in Counter -> Progress -> Pause/Play -> Previous -> Next Order', () => {
+    const heroSource = fs.readFileSync(path.join(process.cwd(), 'src/components/HeroSlider.tsx'), 'utf-8');
+
+    const controlsStart = heroSource.indexOf('Bottom-Left Unified Slideshow Controls');
+    assert.notEqual(controlsStart, -1, 'Bottom-left unified controls section must exist');
+    const controlsBlock = heroSource.slice(controlsStart);
+
+    // Verify exact order of all 5 controls inside the bottom-left group
+    const idxCounter = controlsBlock.indexOf('1. Slide Counter');
+    const idxProgress = controlsBlock.indexOf('2. Progress Indicator Bar');
+    const idxPausePlay = controlsBlock.indexOf('3. Pause / Play Autoplay Toggle');
+    const idxPrev = controlsBlock.indexOf('aria-label="Previous Slide"');
+    const idxNext = controlsBlock.indexOf('aria-label="Next Slide"');
+
+    assert.ok(idxCounter !== -1 && idxProgress !== -1 && idxPausePlay !== -1 && idxPrev !== -1 && idxNext !== -1);
+    assert.ok(idxCounter < idxProgress, 'Counter must precede Progress Bar');
+    assert.ok(idxProgress < idxPausePlay, 'Progress Bar must precede Pause/Play');
+    assert.ok(idxPausePlay < idxPrev, 'Pause/Play must precede Previous button');
+    assert.ok(idxPrev < idxNext, 'Previous button must precede Next button');
+
+    // Verify single Previous and single Next button (no duplicates or bottom-right container)
+    assert.equal((heroSource.match(/aria-label="Previous Slide"/g) || []).length, 1);
+    assert.equal((heroSource.match(/aria-label="Next Slide"/g) || []).length, 1);
+    assert.equal(controlsBlock.includes('justify-between'), false);
+    assert.equal(controlsBlock.includes('justify-start'), true);
+
+    // Verify mobile WhatsApp right-side clearance and safe-area inset bottom padding
+    assert.equal(controlsBlock.includes('pr-16 sm:pr-0'), true);
+    assert.equal(heroSource.includes('env(safe-area-inset-bottom)'), true);
+  });
 });
+
 
