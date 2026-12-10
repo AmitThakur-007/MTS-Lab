@@ -503,17 +503,14 @@ describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration
     assert.equal(isPromotionalBannerPublicEligible(dupBanner), false);
   });
 
-  test('9. Strict Isolation Guard: Home page HeroSlider, Home.tsx, /api/slides, and Shop Banners remain untouched', async () => {
-    // 1. Existing Home slides endpoint remains intact & functional
+  test('9. Home Hero Connected to Slideshow CMS, Hardcoded AI Images Removed & Shop Banners Strictly Separate', async () => {
+    // 1. Legacy slides endpoint remains non-destructive if queried directly
     const legacySlidesRes = await fetch(`${baseUrl}/api/slides`);
     assert.equal(legacySlidesRes.status, 200);
     const legacySlides: any = await legacySlidesRes.json();
     assert.ok(Array.isArray(legacySlides));
 
-    const publicHomeSlidesRes = await fetch(`${baseUrl}/api/public/home-slides`);
-    assert.equal(publicHomeSlidesRes.status, 200);
-
-    // 2. Confirm Home page & HeroSlider do NOT consume PromotionalBannerSlideshow or /api/admin/slides-cms
+    // 2. HeroSlider connects directly to /public/promotional-banners, not legacy /slides or /shop/banners
     const homeSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/Home.tsx'), 'utf-8');
     const heroSource = fs.readFileSync(path.join(process.cwd(), 'src/components/HeroSlider.tsx'), 'utf-8');
     const shopBannersSource = fs.readFileSync(
@@ -524,13 +521,32 @@ describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration
       path.join(process.cwd(), 'src/pages/dashboard/SlideshowManagement.tsx'),
       'utf-8'
     );
+    const apiSource = fs.readFileSync(path.join(process.cwd(), 'src/services/api.ts'), 'utf-8');
+    const realtimeSource = fs.readFileSync(path.join(process.cwd(), 'src/services/realtime.ts'), 'utf-8');
 
-    assert.equal(homeSource.includes('PromotionalBannerSlideshow'), false);
-    assert.equal(homeSource.includes('slides-cms'), false);
-    assert.equal(heroSource.includes('promotional-banners'), false);
-    assert.equal(heroSource.includes('slides-cms'), false);
+    assert.equal(homeSource.includes('<HeroSlider'), true);
+    assert.equal(heroSource.includes('/public/promotional-banners'), true);
+    assert.equal(heroSource.includes('forceFresh: true'), true);
+    assert.equal(heroSource.includes("'/slides'"), false);
+    assert.equal(heroSource.includes('/public/shop/banners'), false);
+
+    // 3. Zero hardcoded FALLBACK_SLIDES or old AI-generated placeholder banner image paths in HeroSlider
+    assert.equal(heroSource.includes('FALLBACK_SLIDES'), false);
+    assert.equal(heroSource.includes('front_glass_repair_1786719176945.jpg'), false);
+    assert.equal(heroSource.includes('phone_repair_lab_1786719222650.jpg'), false);
+    assert.equal(heroSource.includes('display_replace_1786719191504.jpg'), false);
+    assert.equal(heroSource.includes('back_glass_fix_1786719207185.jpg'), false);
+
+    // 4. Desktop/mobile fallback + empty-state rendering + Shop Management isolation
+    assert.equal(heroSource.includes('mobileImage = currentSlide.mobileImageUrl || desktopImage'), true);
+    assert.equal(heroSource.includes('Precision Smartphone Repair'), true);
     assert.equal(shopBannersSource.includes('slides-cms'), false);
     assert.equal(cmsSource.includes('/shop/banners'), false);
+
+    // 5. Cache invalidation & realtime sync configured for Slideshow CMS entities
+    assert.equal(apiSource.includes('/public/promotional-banners'), true);
+    assert.equal(realtimeSource.includes('promotionalbanner'), true);
+    assert.equal(realtimeSource.includes('slideshowsettings'), true);
   });
 
   test('10. Exhaustive RBAC Matrix: Slideshow CMS restricted strictly to SUPER_ADMIN & ADMIN across backend, routes & UI', async () => {
@@ -670,4 +686,140 @@ describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration
     assert.match(previewSource, /DialogHeader className="[^"]*pr-12/);
     assert.match(catSource, /DialogHeader className="[^"]*pr-12/);
   });
+
+  test('12. End-to-End Home Feed Publishing Flow: Draft -> Publish -> Edit -> Order -> Schedule/Expire -> Deactivate', async () => {
+    // 1. Draft banner is hidden from public Home endpoint
+    const draftRes = await fetch(`${baseUrl}/api/admin/slides-cms/banners`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superAdminToken}`,
+      },
+      body: JSON.stringify({
+        eyebrowLabel: 'E2E DRAFT',
+        title: 'E2E Draft Banner',
+        subtitle: 'Initial Draft Subtitle',
+        desktopImageUrl: '/uploads/promo-banner-draft-check.jpg',
+        isPublished: false,
+        isActive: true,
+        displayOrder: 90,
+      }),
+    });
+    assert.equal(draftRes.status, 201);
+    const draftBanner: PromotionalBannerRecord = (await draftRes.json()).banner;
+    createdBannerIds.push(draftBanner.id);
+
+    let pubRes = await fetch(`${baseUrl}/api/public/promotional-banners`);
+    let pubJson: any = await pubRes.json();
+    assert.equal((pubJson.banners || []).some((b: any) => b.id === draftBanner.id), false);
+
+    // 2. Publish & activate -> immediately appears on Home public feed
+    const pubUpdateRes = await fetch(`${baseUrl}/api/admin/slides-cms/banners/${draftBanner.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superAdminToken}`,
+      },
+      body: JSON.stringify({ isPublished: true, isActive: true }),
+    });
+    assert.equal(pubUpdateRes.status, 200);
+
+    pubRes = await fetch(`${baseUrl}/api/public/promotional-banners`);
+    pubJson = await pubRes.json();
+    assert.equal((pubJson.banners || []).some((b: any) => b.id === draftBanner.id), true);
+
+    // 3. Edit title, subtitle, CTA & verify updated values appear immediately
+    const editRes = await fetch(`${baseUrl}/api/admin/slides-cms/banners/${draftBanner.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superAdminToken}`,
+      },
+      body: JSON.stringify({
+        title: 'E2E Updated Active Banner',
+        subtitle: 'Refreshed Subtitle',
+        ctaText: 'Book Now',
+        ctaUrl: '/services?q=OLED',
+      }),
+    });
+    assert.equal(editRes.status, 200);
+
+    pubRes = await fetch(`${baseUrl}/api/public/promotional-banners`);
+    pubJson = await pubRes.json();
+    const matchedEdited = (pubJson.banners || []).find((b: any) => b.id === draftBanner.id);
+    assert.ok(matchedEdited);
+    assert.equal(matchedEdited.title, 'E2E Updated Active Banner');
+    assert.equal(matchedEdited.subtitle, 'Refreshed Subtitle');
+    assert.equal(matchedEdited.ctaText, 'Book Now');
+    assert.equal(matchedEdited.ctaUrl, '/services?q=OLED');
+
+    // 4. Create second active banner with lower displayOrder -> appears before first banner
+    const secondRes = await fetch(`${baseUrl}/api/admin/slides-cms/banners`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superAdminToken}`,
+      },
+      body: JSON.stringify({
+        title: 'E2E Priority Banner',
+        desktopImageUrl: '/uploads/promo-banner-priority-check.jpg',
+        isPublished: true,
+        isActive: true,
+        displayOrder: 1,
+      }),
+    });
+    assert.equal(secondRes.status, 201);
+    const secondBanner: PromotionalBannerRecord = (await secondRes.json()).banner;
+    createdBannerIds.push(secondBanner.id);
+
+    pubRes = await fetch(`${baseUrl}/api/public/promotional-banners`);
+    pubJson = await pubRes.json();
+    const orders = (pubJson.banners || []).map((b: any) => b.id);
+    assert.ok(orders.includes(secondBanner.id));
+    assert.ok(orders.includes(draftBanner.id));
+    assert.ok(orders.indexOf(secondBanner.id) < orders.indexOf(draftBanner.id));
+
+    // 5. Expired banner is excluded from Home public feed
+    const expiredRes = await fetch(`${baseUrl}/api/admin/slides-cms/banners`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superAdminToken}`,
+      },
+      body: JSON.stringify({
+        title: 'E2E Expired Banner',
+        desktopImageUrl: '/uploads/promo-banner-expired-check.jpg',
+        scheduleStartDate: '2020-01-01',
+        scheduleStartTime: '00:00',
+        scheduleEndDate: '2020-01-02',
+        scheduleEndTime: '23:59',
+        isPublished: true,
+        isActive: true,
+      }),
+    });
+    assert.equal(expiredRes.status, 201);
+    const expiredBanner: PromotionalBannerRecord = (await expiredRes.json()).banner;
+    createdBannerIds.push(expiredBanner.id);
+    assert.equal(expiredBanner.lifecycleStatus, 'EXPIRED');
+
+    pubRes = await fetch(`${baseUrl}/api/public/promotional-banners`);
+    pubJson = await pubRes.json();
+    assert.equal((pubJson.banners || []).some((b: any) => b.id === expiredBanner.id), false);
+
+    // 6. Deactivate banner -> removed from Home public feed immediately
+    const deactRes = await fetch(`${baseUrl}/api/admin/slides-cms/banners/${draftBanner.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superAdminToken}`,
+      },
+      body: JSON.stringify({ isActive: false }),
+    });
+    assert.equal(deactRes.status, 200);
+
+    pubRes = await fetch(`${baseUrl}/api/public/promotional-banners`);
+    pubJson = await pubRes.json();
+    assert.equal((pubJson.banners || []).some((b: any) => b.id === draftBanner.id), false);
+  });
 });
+

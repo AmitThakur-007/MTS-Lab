@@ -205,8 +205,9 @@ async function handlePublicPromotionalBanners(req: Request, res: Response) {
         categoryId,
         sortBy: 'displayOrder',
         sortDir: 'asc',
+        forceRefresh: true,
       }),
-      getSlideshowTimingSettings(),
+      getSlideshowTimingSettings({ forceRefresh: true }),
       listBannerCategories({ activeOnly: true }),
     ]);
 

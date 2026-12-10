@@ -1,22 +1,23 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  ShieldCheck, 
-  Wrench, 
-  ArrowRight, 
-  Clock, 
-  Battery, 
-  Zap, 
-  Layers, 
-  Tv, 
-  Cpu, 
-  CheckCircle2, 
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+  Wrench,
+  ArrowRight,
+  Clock,
+  Battery,
+  Zap,
+  Layers,
+  Tv,
+  Cpu,
+  CheckCircle2,
   Smartphone,
   Activity,
   Award,
   Play,
-  Pause
+  Pause,
+  ExternalLink,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'motion/react';
@@ -25,8 +26,13 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { useRealtimeSync } from '@/services/realtime';
 import { Tooltip } from '@/components/ui/tooltip';
-
-export const AUTOPLAY_INTERVAL = 6000; // Exactly 6000ms (6 seconds) as required
+import {
+  buildBannerObjectPositionCss,
+  DEFAULT_SLIDESHOW_TIMING_SETTINGS,
+  PromotionalBannerRecord,
+  sanitizeBannerCtaUrl,
+  SlideshowTimingSettings,
+} from '@/types/promotionalBanner';
 
 export interface SlideTheme {
   accentColor: string;
@@ -37,102 +43,60 @@ export interface SlideTheme {
   textColor: string;
 }
 
-export interface SlideData {
-  id?: string;
-  title: string;
-  description: string;
-  imageUrl: string;
-  mobileImageUrl?: string | null;
-  category?: string | null;
-  badgeIcon?: string | null;
-  features?: string[] | string | null;
-  buttonText?: string;
-  buttonLink?: string;
-  buttonSecondaryText?: string | null;
-  buttonSecondaryLink?: string | null;
-  focalPoint?: string | null;
-  overlayIntensity?: 'heavy' | 'medium' | 'subtle' | null;
-  displayOrder?: number;
-  status?: string;
+interface PublicPromotionalBannersResponse {
+  banners?: PromotionalBannerRecord[];
+  settings?: SlideshowTimingSettings;
 }
 
-const FALLBACK_SLIDES: SlideData[] = [
-  {
-    id: 'default-1',
-    title: 'Front Glass Change',
-    category: 'MTS LAB — SMARTPHONE REPAIR',
-    badgeIcon: 'wrench',
-    description: 'Specialized outer glass replacement preserving your original AMOLED / OLED display and touch responsiveness.',
-    imageUrl: '/assets/images/front_glass_repair_1786719176945.jpg',
-    features: ['24-Point Tested', '60-Min Express Fix', 'Certified Techs'],
-    buttonText: 'Check Repair Price',
-    buttonLink: '/services?focus=search&q=Front+Glass',
-    buttonSecondaryText: 'Track Repair Status',
-    buttonSecondaryLink: '/track',
-    focalPoint: 'center',
-    overlayIntensity: 'heavy',
-    displayOrder: 1,
-    status: 'ACTIVE'
-  },
-  {
-    id: 'default-2',
-    title: 'Battery & Port Replacement',
-    category: 'MTS LAB — BATTERY & CHARGING',
-    badgeIcon: 'battery',
-    description: 'OEM high-capacity battery installation with battery health calibration and high-speed charging port replacement.',
-    imageUrl: '/assets/images/phone_repair_lab_1786719222650.jpg',
-    features: ['100% Health restored', '1-Year Warranty', 'Fast Charge Tested'],
-    buttonText: 'Check Repair Price',
-    buttonLink: '/services?focus=search&q=Battery',
-    buttonSecondaryText: 'Track Repair Status',
-    buttonSecondaryLink: '/track',
-    focalPoint: 'center',
-    overlayIntensity: 'heavy',
-    displayOrder: 2,
-    status: 'ACTIVE'
-  },
-  {
-    id: 'default-3',
-    title: 'Display Replacement',
-    category: 'MTS LAB — 120HZ AMOLED DISPLAY',
-    badgeIcon: 'screen',
-    description: '100% Genuine original quality screen restoration with True Tone, 120Hz ProMotion, and vibrant clarity.',
-    imageUrl: '/assets/images/display_replace_1786719191504.jpg',
-    features: ['True Tone Retained', '120Hz ProMotion', 'Zero Dead Pixels'],
-    buttonText: 'Check Repair Price',
-    buttonLink: '/services?focus=search&q=Display',
-    buttonSecondaryText: 'Track Repair Status',
-    buttonSecondaryLink: '/track',
-    focalPoint: 'center',
-    overlayIntensity: 'heavy',
-    displayOrder: 3,
-    status: 'ACTIVE'
-  },
-  {
-    id: 'default-4',
-    title: 'Back Panel / Back Glass Change',
-    category: 'MTS LAB — LASER HOUSING RESTORATION',
-    badgeIcon: 'layers',
-    description: 'Factory finish laser back panel replacement and frame restoration for Apple, Samsung, and flagship devices.',
-    imageUrl: '/assets/images/back_glass_fix_1786719207185.jpg',
-    features: ['High-Precision Laser', 'Original Magnet Array', 'Factory Finish'],
-    buttonText: 'Check Repair Price',
-    buttonLink: '/services?focus=search&q=Back+Glass',
-    buttonSecondaryText: 'Track Repair Status',
-    buttonSecondaryLink: '/track',
-    focalPoint: 'center',
-    overlayIntensity: 'heavy',
-    displayOrder: 4,
-    status: 'ACTIVE'
-  }
-];
+const DEFAULT_HERO_THEME: SlideTheme = {
+  accentColor: '#38bdf8',
+  accentGlow: 'rgba(56, 189, 248, 0.28)',
+  pillBorder: 'rgba(56, 189, 248, 0.35)',
+  glassBg: 'rgba(15, 23, 42, 0.45)',
+  headerBorder: 'rgba(56, 189, 248, 0.22)',
+  textColor: '#f0f9ff',
+};
 
-export function getSlideTheme(slide?: SlideData | null): SlideTheme {
-  const norm = ((slide?.category || '') + ' ' + (slide?.title || '')).toLowerCase();
-  
+function hexToRgba(hex: string, alpha: number): string | null {
+  const clean = (hex || '').trim().replace('#', '');
+  if (!/^[0-9a-f]{3}$|^[0-9a-f]{6}$/i.test(clean)) return null;
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function getSlideTheme(banner?: PromotionalBannerRecord | null): SlideTheme {
+  if (!banner) return DEFAULT_HERO_THEME;
+
+  const norm = `${banner.categoryName || ''} ${banner.eyebrowLabel || ''} ${banner.title || ''}`.toLowerCase();
+
+  if (banner.themeColor && /^#[0-9a-f]{3,6}$/i.test(banner.themeColor)) {
+    const glow = hexToRgba(banner.themeColor, 0.28);
+    const pillBorder = hexToRgba(banner.themeColor, 0.38);
+    const headerBorder = hexToRgba(banner.themeColor, 0.24);
+    if (glow && pillBorder && headerBorder) {
+      return {
+        accentColor: banner.themeColor,
+        accentGlow: glow,
+        pillBorder,
+        glassBg: 'rgba(15, 23, 42, 0.45)',
+        headerBorder,
+        textColor: '#f8fafc',
+      };
+    }
+  }
+
   if (norm.includes('battery') || norm.includes('charging') || norm.includes('port')) {
     return {
-      accentColor: '#10b981', // Emerald
+      accentColor: '#10b981',
       accentGlow: 'rgba(16, 185, 129, 0.28)',
       pillBorder: 'rgba(16, 185, 129, 0.35)',
       glassBg: 'rgba(6, 78, 59, 0.35)',
@@ -140,10 +104,10 @@ export function getSlideTheme(slide?: SlideData | null): SlideTheme {
       textColor: '#ecfdf5',
     };
   }
-  
+
   if (norm.includes('display') || norm.includes('amoled') || norm.includes('120hz') || norm.includes('screen')) {
     return {
-      accentColor: '#6366f1', // Indigo
+      accentColor: '#6366f1',
       accentGlow: 'rgba(99, 102, 241, 0.28)',
       pillBorder: 'rgba(99, 102, 241, 0.35)',
       glassBg: 'rgba(30, 27, 75, 0.35)',
@@ -151,10 +115,10 @@ export function getSlideTheme(slide?: SlideData | null): SlideTheme {
       textColor: '#eef2ff',
     };
   }
-  
+
   if (norm.includes('laser') || norm.includes('housing') || norm.includes('back')) {
     return {
-      accentColor: '#ec4899', // Pink / Rose
+      accentColor: '#ec4899',
       accentGlow: 'rgba(236, 72, 153, 0.28)',
       pillBorder: 'rgba(236, 72, 153, 0.35)',
       glassBg: 'rgba(80, 7, 36, 0.35)',
@@ -162,10 +126,10 @@ export function getSlideTheme(slide?: SlideData | null): SlideTheme {
       textColor: '#fdf2f8',
     };
   }
-  
+
   if (norm.includes('ic') || norm.includes('motherboard') || norm.includes('soldering') || norm.includes('chip')) {
     return {
-      accentColor: '#f59e0b', // Amber
+      accentColor: '#f59e0b',
       accentGlow: 'rgba(245, 158, 11, 0.28)',
       pillBorder: 'rgba(245, 158, 11, 0.35)',
       glassBg: 'rgba(69, 26, 3, 0.35)',
@@ -173,20 +137,12 @@ export function getSlideTheme(slide?: SlideData | null): SlideTheme {
       textColor: '#fffbeb',
     };
   }
-  
-  // Default: MTS Technical Sky Blue
-  return {
-    accentColor: '#38bdf8', // Sky
-    accentGlow: 'rgba(56, 189, 248, 0.28)',
-    pillBorder: 'rgba(56, 189, 248, 0.35)',
-    glassBg: 'rgba(15, 23, 42, 0.45)',
-    headerBorder: 'rgba(56, 189, 248, 0.22)',
-    textColor: '#f0f9ff',
-  };
+
+  return DEFAULT_HERO_THEME;
 }
 
-function getBadgeIcon(iconName?: string | null, title?: string) {
-  const norm = (iconName || title || '').toLowerCase();
+function getBadgeIcon(categoryName?: string | null, title?: string) {
+  const norm = `${categoryName || ''} ${title || ''}`.toLowerCase();
   if (norm.includes('battery')) return Battery;
   if (norm.includes('charging') || norm.includes('zap') || norm.includes('port')) return Zap;
   if (norm.includes('screen') || norm.includes('display')) return Smartphone;
@@ -210,28 +166,16 @@ function getFeatureIcon(featureText: string): React.ElementType {
   return CheckCircle2;
 }
 
-function parseFeatures(features?: string[] | string | null, title?: string): string[] {
-  if (Array.isArray(features) && features.length > 0) {
-    return features.filter(Boolean);
-  }
-  if (typeof features === 'string' && features.trim()) {
-    return features.includes(',')
-      ? features.split(',').map(f => f.trim()).filter(Boolean)
-      : [features.trim()];
-  }
-  const norm = (title || '').toLowerCase();
-  if (norm.includes('battery')) return ['100% Health restored', '1-Year Warranty', 'Fast Charge Tested'];
-  if (norm.includes('display')) return ['True Tone Retained', '120Hz ProMotion', 'Zero Dead Pixels'];
-  if (norm.includes('back')) return ['High-Precision Laser', 'Original Magnet Array', 'Factory Finish'];
-  if (norm.includes('motherboard')) return ['Micro-Soldering', 'Schematic Traced', 'Component Level'];
-  return ['24-Point Tested', '60-Min Express Fix', 'Certified Techs'];
-}
-
 export default function HeroSlider() {
-  const [slides, setSlides] = useState<SlideData[]>(FALLBACK_SLIDES);
+  const [slides, setSlides] = useState<PromotionalBannerRecord[]>([]);
+  const [settings, setSettings] = useState<SlideshowTimingSettings>(DEFAULT_SLIDESHOW_TIMING_SETTINGS);
   const [current, setCurrent] = useState(0);
   const [progressKey, setProgressKey] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [erroredImageKeys, setErroredImageKeys] = useState<Record<string, boolean>>({});
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
 
   // Interaction & Autoplay Pause State
   const [isHovered, setIsHovered] = useState(false);
@@ -248,36 +192,25 @@ export default function HeroSlider() {
   const pointerStartY = useRef<number | null>(null);
   const isDragging = useRef(false);
 
-  // Authoritative data fetch from backend API
-  const loadSlides = useCallback(async () => {
+  // Authoritative data fetch directly from Slideshow CMS public API
+  const loadSlides = useCallback(async (opts?: { silent?: boolean }) => {
+    const isSilent = Boolean(opts?.silent);
     try {
-      setLoading(true);
-      const [slidesData, shopHeroRes] = await Promise.all([
-        api.get('/slides').catch(() => []),
-        api.get<{ banners?: any[] }>('/public/shop/banners?placement=MAIN_HOME_HERO').catch(() => ({ banners: [] })),
-      ]);
-      const baseSlides: SlideData[] = Array.isArray(slidesData) && slidesData.length > 0 ? slidesData : FALLBACK_SLIDES;
-      const shopHeroSlides: SlideData[] = Array.isArray(shopHeroRes?.banners)
-        ? shopHeroRes.banners.map((b: any) => ({
-            id: `shop-banner-${b.id}`,
-            title: b.title,
-            category: b.subtitle || 'MTS LAB — FEATURED SHOP',
-            badgeIcon: 'screen',
-            description: b.promotionalDescription || 'Explore curated parts and accessories at MTS Lab Store.',
-            imageUrl: b.desktopImageUrl,
-            mobileImageUrl: b.mobileImageUrl || null,
-            features: ['Lab Verified', 'Kathmandu Stock', 'WhatsApp Enquiry'],
-            buttonText: b.ctaText || 'Explore Shop',
-            buttonLink: b.ctaUrl || '/shop',
-            buttonSecondaryText: 'Track Repair Status',
-            buttonSecondaryLink: '/track',
-            displayOrder: b.displayOrder ?? 0,
-            status: b.status,
-          }))
+      if (!isSilent) {
+        setLoading(true);
+      }
+      const data = await api.get<PublicPromotionalBannersResponse>('/public/promotional-banners', {
+        forceFresh: true,
+      });
+      const cmsBanners = Array.isArray(data?.banners)
+        ? data.banners.filter((b) => Boolean(b?.desktopImageUrl || b?.mobileImageUrl))
         : [];
-      setSlides([...shopHeroSlides, ...baseSlides]);
+      setSlides(cmsBanners);
+      if (data?.settings) {
+        setSettings(data.settings);
+      }
     } catch (err) {
-      console.warn('[HERO SLIDER] Could not fetch live slides, keeping current view:', err);
+      console.warn('[HERO SLIDER] Could not fetch Slideshow CMS banners:', err);
     } finally {
       setLoading(false);
     }
@@ -288,19 +221,43 @@ export default function HeroSlider() {
   }, [loadSlides]);
 
   // Live Multi-device Real-Time Synchronization via Supabase & SSE Broadcast
-  useRealtimeSync(['homeSlide', 'slide', 'slides', 'shopbanner'], () => {
-    loadSlides();
-  });
+  useRealtimeSync(
+    ['promotionalbanner', 'promotionalbanners', 'promotional_banner', 'bannercategory', 'slideshowsettings'],
+    () => {
+      loadSlides({ silent: true });
+    }
+  );
 
   useEffect(() => {
-    const handleFocus = () => loadSlides();
+    const handleFocus = () => loadSlides({ silent: true });
+    const handleRealtimeEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ entity?: string }>).detail;
+      const entity = String(detail?.entity || '').toLowerCase().replace(/[-_\s]/g, '');
+      if (
+        !entity ||
+        entity.startsWith('promotionalbanner') ||
+        entity.startsWith('bannercategory') ||
+        entity.startsWith('slideshowsettings')
+      ) {
+        loadSlides({ silent: true });
+      }
+    };
     window.addEventListener('focus', handleFocus);
-    window.addEventListener('mts-realtime-update', handleFocus);
+    window.addEventListener('mts-realtime-update', handleRealtimeEvent);
     return () => {
       window.removeEventListener('focus', handleFocus);
-      window.removeEventListener('mts-realtime-update', handleFocus);
+      window.removeEventListener('mts-realtime-update', handleRealtimeEvent);
     };
   }, [loadSlides]);
+
+  // Responsive viewport listener for desktop vs smartphone image variants
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncViewport = () => setIsMobileViewport(window.innerWidth < 768);
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    return () => window.removeEventListener('resize', syncViewport);
+  }, []);
 
   // Detect prefers-reduced-motion
   useEffect(() => {
@@ -322,7 +279,7 @@ export default function HeroSlider() {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
-  // Clamp active index safely
+  // Clamp active index safely whenever slides change
   useEffect(() => {
     if (slides.length > 0 && current >= slides.length) {
       setCurrent(0);
@@ -330,70 +287,87 @@ export default function HeroSlider() {
   }, [slides.length, current]);
 
   const total = slides.length;
-  const activeIndex = Math.min(current, Math.max(0, slides.length - 1));
-  const currentSlide = slides[activeIndex] || FALLBACK_SLIDES[0];
+  const activeIndex = total > 0 ? Math.min(current, total - 1) : 0;
+  const currentSlide = total > 0 ? slides[activeIndex] : null;
 
-  // Broadcast current slide theme to Navbar so it smoothly blends with active slide
+  // Broadcast current slide theme to Navbar so it smoothly blends with active hero
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const theme = getSlideTheme(currentSlide);
-    window.dispatchEvent(new CustomEvent('mts-hero-slide-change', {
-      detail: {
-        slideId: currentSlide.id,
-        title: currentSlide.title,
-        theme,
-        index: activeIndex,
-      }
-    }));
+    window.dispatchEvent(
+      new CustomEvent('mts-hero-slide-change', {
+        detail: {
+          slideId: currentSlide?.id || 'empty',
+          title: currentSlide?.title || 'MTS LAB',
+          theme,
+          index: activeIndex,
+        },
+      })
+    );
   }, [currentSlide, activeIndex]);
 
   const next = useCallback(() => {
     if (total <= 1) return;
-    setCurrent((prev) => (prev === total - 1 ? 0 : prev + 1));
-    setProgressKey(prev => prev + 1);
-  }, [total]);
+    setCurrent((prev) => {
+      if (prev >= total - 1) {
+        return settings.loop ? 0 : prev;
+      }
+      return prev + 1;
+    });
+    setProgressKey((prev) => prev + 1);
+  }, [total, settings.loop]);
 
   const prev = useCallback(() => {
     if (total <= 1) return;
-    setCurrent((prev) => (prev === 0 ? total - 1 : prev - 1));
-    setProgressKey(prev => prev + 1);
-  }, [total]);
+    setCurrent((prev) => {
+      if (prev <= 0) {
+        return settings.loop ? total - 1 : 0;
+      }
+      return prev - 1;
+    });
+    setProgressKey((prev) => prev + 1);
+  }, [total, settings.loop]);
 
   const goToSlide = (index: number) => {
     setCurrent(index);
-    setProgressKey(prev => prev + 1);
+    setProgressKey((prev) => prev + 1);
   };
 
-  // Determine effective paused state
-  const isEffectivelyPaused = 
-    isHovered || 
-    isTouching || 
-    isFocusWithin || 
-    isTabHidden || 
-    isManuallyPaused || 
+  const autoplayDurationMs = Math.max(1000, (Number(settings.slideDurationSeconds) || 5) * 1000);
+
+  // Determine effective paused state honoring Slideshow CMS timing configuration
+  const isEffectivelyPaused =
+    !settings.autoplayEnabled ||
+    (settings.pauseOnHover && isHovered) ||
+    isTouching ||
+    (settings.pauseOnFocus && isFocusWithin) ||
+    isTabHidden ||
+    isManuallyPaused ||
     prefersReducedMotion;
 
-  // Single authoritative 6000ms timer
+  // Single authoritative timer driven by Slideshow CMS timing settings
   useEffect(() => {
     if (isEffectivelyPaused || total <= 1) return;
     const timer = setInterval(() => {
       next();
-    }, AUTOPLAY_INTERVAL);
+    }, autoplayDurationMs);
     return () => clearInterval(timer);
-  }, [next, isEffectivelyPaused, total, current]);
+  }, [next, isEffectivelyPaused, total, current, autoplayDurationMs]);
 
   // Keyboard navigation
   useEffect(() => {
+    if (total <= 1) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') next();
       if (e.key === 'ArrowLeft') prev();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [next, prev]);
+  }, [next, prev, total]);
 
   // Unified Pointer Swipe Handlers
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (total <= 1) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     pointerStartX.current = e.clientX;
     pointerStartY.current = e.clientY;
@@ -406,13 +380,12 @@ export default function HeroSlider() {
     if (!isDragging.current || pointerStartX.current === null) return;
     const diffX = e.clientX - pointerStartX.current;
     const diffY = pointerStartY.current !== null ? Math.abs(e.clientY - pointerStartY.current) : 0;
-    
-    // Swipe threshold 45px, ensure horizontal motion dominates vertical scrolling
+
     if (Math.abs(diffX) > 45 && Math.abs(diffX) > diffY) {
       if (diffX < 0) next();
       else prev();
     }
-    
+
     pointerStartX.current = null;
     pointerStartY.current = null;
     isDragging.current = false;
@@ -425,13 +398,118 @@ export default function HeroSlider() {
     isDragging.current = false;
   };
 
-  const BadgeIcon = getBadgeIcon(currentSlide.badgeIcon, currentSlide.title);
-  const featuresList = parseFeatures(currentSlide.features, currentSlide.title);
-  const categoryText = currentSlide.category || 'MTS LAB — SMARTPHONE REPAIR';
+  // Initial Loading State (neutral dark skeleton preserving exact hero dimensions without hardcoded AI images)
+  if (loading && !currentSlide) {
+    return (
+      <div
+        className="relative w-full h-[100dvh] min-h-[580px] sm:min-h-[640px] lg:min-h-[720px] max-h-[1050px] overflow-hidden bg-slate-950 isolate"
+        aria-label="Loading featured slideshow"
+      >
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.12),_transparent_55%),radial-gradient(ellipse_at_bottom_left,_rgba(99,102,241,0.12),_transparent_55%)]" />
+        <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-center pt-24 sm:pt-32 lg:pt-36 pb-10 relative z-10">
+          <div className="max-w-2xl space-y-4 animate-pulse">
+            <div className="h-7 w-56 rounded-full bg-slate-800/80" />
+            <div className="h-12 sm:h-16 w-full max-w-xl rounded-2xl bg-slate-800/70" />
+            <div className="h-6 w-3/4 rounded-xl bg-slate-800/60" />
+            <div className="h-5 w-2/3 rounded-xl bg-slate-800/50" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Clean Neutral Empty State when no eligible Slideshow CMS banners exist
+  if (!currentSlide) {
+    return (
+      <div
+        className="relative w-full h-[100dvh] min-h-[580px] sm:min-h-[640px] lg:min-h-[720px] max-h-[1050px] overflow-hidden bg-slate-950 isolate select-none"
+        role="region"
+        aria-label="MTS Lab Hero Section"
+      >
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.16),_transparent_55%),radial-gradient(ellipse_at_bottom_left,_rgba(99,102,241,0.14),_transparent_55%)] pointer-events-none" />
+        <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-center pt-24 sm:pt-32 lg:pt-36 pb-10 relative z-10">
+          <div className="max-w-2xl lg:max-w-3xl space-y-4 sm:space-y-5">
+            <div
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/75 backdrop-blur-md border text-slate-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow-sm"
+              style={{ borderColor: DEFAULT_HERO_THEME.pillBorder }}
+            >
+              <Wrench className="w-3.5 h-3.5 shrink-0" style={{ color: DEFAULT_HERO_THEME.accentColor }} />
+              <span>MTS LAB — SMARTPHONE REPAIR LAB</span>
+            </div>
+
+            <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.06] text-balance drop-shadow-md">
+              Precision Smartphone Repair &amp; Refurbishment
+            </h1>
+
+            <p className="text-sm sm:text-base lg:text-lg text-slate-300 font-normal leading-relaxed max-w-xl text-balance">
+              Certified display replacement, front glass lamination, laser back glass restoration, and battery calibration in New Road, Kathmandu.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-3">
+              <Button
+                onClick={() => navigate('/services?focus=search')}
+                className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-extrabold whitespace-nowrap"
+              >
+                <span>Check Repair Price</span>
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
+              </Button>
+
+              <Button
+                onClick={() => navigate('/track')}
+                className="track-repair-status-button h-12 sm:h-13 px-7 sm:px-8 rounded-full flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-bold whitespace-nowrap"
+              >
+                <span>Track Repair Status</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const BadgeIcon = getBadgeIcon(currentSlide.categoryName, currentSlide.title);
+  const featuresList = Array.isArray(currentSlide.featureTags)
+    ? currentSlide.featureTags.filter(Boolean)
+    : [];
+  const badgeText = currentSlide.eyebrowLabel || currentSlide.categoryName;
   const currentTheme = getSlideTheme(currentSlide);
 
+  const desktopImage = currentSlide.desktopImageUrl;
+  const mobileImage = currentSlide.mobileImageUrl || desktopImage;
+  const activeImageSrc = isMobileViewport && currentSlide.mobileImageUrl ? mobileImage : desktopImage;
+  const activeViewportConfig = isMobileViewport ? currentSlide.mobileConfig : currentSlide.desktopConfig;
+  const objectPositionCss = buildBannerObjectPositionCss(activeViewportConfig);
+  const objectFitCss = activeViewportConfig?.objectFit || 'cover';
+  const imageErrorKey = `${currentSlide.id}:${activeImageSrc}`;
+  const isImageBroken = Boolean(erroredImageKeys[imageErrorKey]);
+
+  const safeCtaUrl = sanitizeBannerCtaUrl(currentSlide.ctaUrl);
+  const hasCta = Boolean(currentSlide.ctaText && safeCtaUrl);
+
+  const effectiveTransitionStyle = prefersReducedMotion ? 'none' : settings.transitionStyle;
+  const transitionDurationSec =
+    effectiveTransitionStyle === 'none'
+      ? 0
+      : Math.max(0.15, (Number(settings.transitionDurationMs) || 500) / 1000);
+
+  const alignmentClass =
+    currentSlide.textAlign === 'center'
+      ? 'items-center text-center'
+      : currentSlide.textAlign === 'right'
+      ? 'items-end text-right'
+      : 'items-start text-left';
+
+  const contentPositionClass =
+    currentSlide.contentPosition === 'center'
+      ? 'mx-auto'
+      : currentSlide.contentPosition === 'right'
+      ? 'ml-auto'
+      : '';
+
+  const overlayIntensity = currentSlide.overlayStrength || 'medium';
+
   return (
-    <div 
+    <div
       className="relative w-full h-[100dvh] min-h-[580px] sm:min-h-[640px] lg:min-h-[720px] max-h-[1050px] overflow-hidden bg-slate-950 isolate select-none touch-pan-y"
       style={{ touchAction: 'pan-y' }}
       onMouseEnter={() => setIsHovered(true)}
@@ -447,10 +525,9 @@ export default function HeroSlider() {
       }}
       role="region"
       aria-roledescription="carousel"
-      aria-label="MTS Lab Featured Highlights Hero Slideshow"
+      aria-label="MTS Lab Promotional Hero Slideshow"
       aria-live={isEffectivelyPaused ? 'polite' : 'off'}
     >
-      {/* Keyframe animation definition for synchronized 6000ms progress */}
       <style>{`
         @keyframes heroSlideProgressAnim {
           0% { width: 0%; }
@@ -461,103 +538,164 @@ export default function HeroSlider() {
       <AnimatePresence mode="wait">
         <motion.div
           key={currentSlide.id || activeIndex}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.65, ease: "easeInOut" }}
+          initial={
+            effectiveTransitionStyle === 'none'
+              ? false
+              : effectiveTransitionStyle === 'slide'
+              ? { opacity: 0.4, x: 40 }
+              : { opacity: 0 }
+          }
+          animate={{ opacity: 1, x: 0 }}
+          exit={
+            effectiveTransitionStyle === 'none'
+              ? undefined
+              : effectiveTransitionStyle === 'slide'
+              ? { opacity: 0.4, x: -40 }
+              : { opacity: 0 }
+          }
+          transition={{ duration: transitionDurationSec, ease: 'easeInOut' }}
           className="absolute inset-0"
         >
-          {/* Background Image Layer with Zoom effect and Responsive Picture */}
-          {(() => {
-            const desktopImage = currentSlide.imageUrl;
-            const mobileImage = currentSlide.mobileImageUrl || desktopImage;
-            const isMobileViewport = typeof window !== 'undefined' ? window.innerWidth < 768 : false;
-
-            return (
-              <motion.div 
-                initial={{ scale: 1.05 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: 7, ease: "easeOut" }}
-                className="absolute inset-0"
-              >
-                <picture className="w-full h-full block">
-                  {currentSlide.mobileImageUrl && (
-                    <source media="(max-width: 640px)" srcSet={mobileImage} />
+          {!isImageBroken && activeImageSrc ? (
+            <motion.div
+              initial={prefersReducedMotion ? false : { scale: 1.04 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 7, ease: 'easeOut' }}
+              className="absolute inset-0"
+            >
+              <picture className="w-full h-full block">
+                {currentSlide.mobileImageUrl && (
+                  <source media="(max-width: 767px)" srcSet={mobileImage} />
+                )}
+                <img
+                  src={activeImageSrc}
+                  alt={
+                    (isMobileViewport
+                      ? currentSlide.mobileImageMeta?.altText
+                      : currentSlide.desktopImageMeta?.altText) || currentSlide.title
+                  }
+                  className={cn(
+                    'w-full h-full block',
+                    objectFitCss === 'contain' ? 'object-contain' : 'object-cover'
                   )}
-                  <img 
-                    src={isMobileViewport && currentSlide.mobileImageUrl ? mobileImage : desktopImage} 
-                    alt={currentSlide.title}
-                    className="w-full h-full object-cover"
-                    style={{ objectPosition: currentSlide.focalPoint || 'center' }}
-                    loading={activeIndex === 0 ? 'eager' : 'lazy'}
-                  />
-                </picture>
-              </motion.div>
-            );
-          })()}
+                  style={{
+                    objectPosition: objectPositionCss,
+                    objectFit: objectFitCss,
+                  }}
+                  referrerPolicy="no-referrer"
+                  loading={activeIndex === 0 ? 'eager' : 'lazy'}
+                  decoding={activeIndex === 0 ? 'sync' : 'async'}
+                  onError={() =>
+                    setErroredImageKeys((prevState) => ({
+                      ...prevState,
+                      [imageErrorKey]: true,
+                    }))
+                  }
+                />
+              </picture>
+            </motion.div>
+          ) : (
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.18),_transparent_55%),radial-gradient(ellipse_at_bottom_left,_rgba(99,102,241,0.16),_transparent_55%)] bg-slate-950" />
+          )}
 
           {/* Top Vignette Overlay for Header Contrast */}
-          <div className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-slate-950/90 via-slate-950/50 to-transparent pointer-events-none z-1" />
+          <div className="absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-slate-950/85 via-slate-950/40 to-transparent pointer-events-none z-1" />
 
-          {/* Desktop Left-to-Right Dark Gradient Overlay (Cinematic contrast behind content) */}
-          <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/80 to-transparent pointer-events-none z-1" />
-
-          {/* Mobile Bottom-to-Top Dark Gradient Overlay (Optimized for Portrait Screens) */}
-          <div className="md:hidden absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/85 to-slate-950/30 pointer-events-none z-1" />
+          {/* Responsive Contrast Overlay matching CMS overlayStrength */}
+          {overlayIntensity !== 'none' && (
+            <>
+              <div
+                className={cn(
+                  'hidden md:block absolute inset-0 bg-gradient-to-r to-transparent pointer-events-none z-1',
+                  overlayIntensity === 'strong'
+                    ? 'from-slate-950 via-slate-950/85'
+                    : overlayIntensity === 'subtle'
+                    ? 'from-slate-950/70 via-slate-950/35'
+                    : 'from-slate-950/90 via-slate-950/65'
+                )}
+              />
+              <div
+                className={cn(
+                  'md:hidden absolute inset-0 bg-gradient-to-t pointer-events-none z-1',
+                  overlayIntensity === 'strong'
+                    ? 'from-slate-950 via-slate-950/90 to-slate-950/40'
+                    : overlayIntensity === 'subtle'
+                    ? 'from-slate-950/80 via-slate-950/45 to-slate-950/15'
+                    : 'from-slate-950/95 via-slate-950/75 to-slate-950/25'
+                )}
+              />
+            </>
+          )}
 
           {/* Bottom Vignette Overlay */}
-          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent pointer-events-none z-1" />
+          <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent pointer-events-none z-1" />
         </motion.div>
       </AnimatePresence>
 
       {/* Hero Content Container */}
       <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-between pt-24 sm:pt-32 lg:pt-36 pb-6 sm:pb-10 relative z-10">
-        
         {/* Main Slide Content */}
-        <div className="flex-1 flex flex-col justify-center max-w-2xl lg:max-w-3xl my-auto">
+        <div
+          className={cn(
+            'flex-1 flex flex-col justify-center max-w-2xl lg:max-w-3xl my-auto',
+            contentPositionClass,
+            alignmentClass
+          )}
+        >
           <AnimatePresence mode="wait">
             <motion.div
               key={currentSlide.id || activeIndex}
-              initial={{ y: 24, opacity: 0 }}
+              initial={prefersReducedMotion ? false : { y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -16, opacity: 0 }}
-              transition={{ delay: 0.1, duration: 0.45, ease: "easeOut" }}
-              className="space-y-4 sm:space-y-5"
+              exit={prefersReducedMotion ? undefined : { y: -12, opacity: 0 }}
+              transition={{ delay: 0.08, duration: 0.4, ease: 'easeOut' }}
+              className={cn('space-y-3.5 sm:space-y-4 flex flex-col', alignmentClass)}
             >
-              {/* Category Badge */}
-              <div 
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/75 dark:bg-slate-900/85 backdrop-blur-md border text-slate-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow-sm transition-all duration-500"
-                style={{ borderColor: currentTheme.pillBorder }}
-              >
-                <BadgeIcon 
-                  className="w-3.5 h-3.5 shrink-0 transition-colors duration-500" 
-                  style={{ color: currentTheme.accentColor }}
-                />
-                <span>{categoryText}</span>
-              </div>
+              {/* Eyebrow / Category Badge */}
+              {badgeText && (
+                <div
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/75 dark:bg-slate-900/85 backdrop-blur-md border text-slate-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow-sm transition-all duration-500"
+                  style={{ borderColor: currentTheme.pillBorder }}
+                >
+                  <BadgeIcon
+                    className="w-3.5 h-3.5 shrink-0 transition-colors duration-500"
+                    style={{ color: currentTheme.accentColor }}
+                  />
+                  <span>{badgeText}</span>
+                </div>
+              )}
 
               {/* Title */}
               <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.06] text-balance drop-shadow-md">
                 {currentSlide.title}
               </h1>
 
-              {/* Description */}
-              <p className="text-sm sm:text-base lg:text-lg text-slate-200/90 font-normal leading-relaxed max-w-xl text-balance drop-shadow-xs">
-                {currentSlide.description}
-              </p>
+              {/* Subtitle */}
+              {currentSlide.subtitle && (
+                <p className="text-base sm:text-xl md:text-2xl font-bold text-slate-100/95 tracking-tight text-balance drop-shadow-xs">
+                  {currentSlide.subtitle}
+                </p>
+              )}
 
-              {/* Feature Pills */}
+              {/* Promotional Description */}
+              {currentSlide.promotionalDescription && (
+                <p className="text-sm sm:text-base lg:text-lg text-slate-200/90 font-normal leading-relaxed max-w-xl text-balance drop-shadow-xs">
+                  {currentSlide.promotionalDescription}
+                </p>
+              )}
+
+              {/* Feature Tags (only rendered when configured in Slideshow CMS) */}
               {featuresList.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {featuresList.map((feat, idx) => {
                     const FeatIcon = getFeatureIcon(feat);
                     return (
-                      <span 
-                        key={idx} 
+                      <span
+                        key={`${feat}-${idx}`}
                         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/75 backdrop-blur-md border border-slate-700/60 text-xs font-semibold text-slate-200 shadow-2xs transition-all duration-300"
                       >
-                        <FeatIcon 
-                          className="w-3.5 h-3.5 shrink-0" 
+                        <FeatIcon
+                          className="w-3.5 h-3.5 shrink-0"
                           style={{ color: currentTheme.accentColor }}
                         />
                         <span>{feat}</span>
@@ -567,60 +705,72 @@ export default function HeroSlider() {
                 </div>
               )}
 
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-3">
-                <Button 
-                  onClick={() => navigate(currentSlide.buttonLink || '/services?focus=search')}
-                  className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-extrabold whitespace-nowrap"
-                  style={{
-                    boxShadow: `0 10px 30px -5px ${currentTheme.accentGlow}`
-                  }}
-                >
-                  <span>{currentSlide.buttonText || 'Check Repair Price'}</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
-                </Button>
-
-                <Button 
-                  onClick={() => navigate(currentSlide.buttonSecondaryLink || '/track')}
-                  className="track-repair-status-button h-12 sm:h-13 px-7 sm:px-8 rounded-full flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-bold whitespace-nowrap"
-                >
-                  <span>{currentSlide.buttonSecondaryText || 'Track Repair Status'}</span>
-                </Button>
-              </div>
+              {/* CTA Action (rendered when CTA text and safe destination URL are configured) */}
+              {hasCta && safeCtaUrl && (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-3">
+                  {safeCtaUrl.startsWith('/') ? (
+                    <Button
+                      onClick={() => navigate(safeCtaUrl)}
+                      className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-extrabold whitespace-nowrap"
+                      style={{
+                        boxShadow: `0 10px 30px -5px ${currentTheme.accentGlow}`,
+                      }}
+                    >
+                      <span>{currentSlide.ctaText}</span>
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
+                    </Button>
+                  ) : (
+                    <a
+                      href={safeCtaUrl}
+                      target={currentSlide.ctaOpenInNewTab ? '_blank' : '_self'}
+                      rel={currentSlide.ctaOpenInNewTab ? 'noopener noreferrer' : undefined}
+                      className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl inline-flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-extrabold whitespace-nowrap"
+                      style={{
+                        boxShadow: `0 10px 30px -5px ${currentTheme.accentGlow}`,
+                      }}
+                    >
+                      <span>{currentSlide.ctaText}</span>
+                      {currentSlide.ctaOpenInNewTab ? (
+                        <ExternalLink className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
+                      )}
+                    </a>
+                  )}
+                </div>
+              )}
             </motion.div>
           </AnimatePresence>
         </div>
 
         {/* Bottom Carousel Controls: Counter, Progress Indicators, Play/Pause, and Previous/Next Buttons */}
         <div className="flex items-center justify-between w-full pt-4">
-          
           {/* Left: Numeric Slide Counter & Segmented Progress Bar & Accessible Pause Toggle */}
           <div className="flex items-center gap-3 sm:gap-5">
-            {/* Numeric Counter e.g. 04 / 04 */}
-            <div className="flex items-baseline gap-1 font-mono select-none">
-              <span className="font-black text-white text-base sm:text-lg tracking-tight">
-                {String(activeIndex + 1).padStart(2, '0')}
-              </span>
-              <span className="text-slate-500 font-bold text-xs sm:text-sm">
-                / {String(total).padStart(2, '0')}
-              </span>
-            </div>
+            {total > 1 && (
+              <div className="flex items-baseline gap-1 font-mono select-none">
+                <span className="font-black text-white text-base sm:text-lg tracking-tight">
+                  {String(activeIndex + 1).padStart(2, '0')}
+                </span>
+                <span className="text-slate-400 font-bold text-xs sm:text-sm">
+                  / {String(total).padStart(2, '0')}
+                </span>
+              </div>
+            )}
 
             {/* Segmented Progress Indicators */}
-            {total > 1 && (
+            {total > 1 && settings.showIndicators && (
               <div className="flex items-center gap-1.5 sm:gap-2">
-                {slides.map((_, i) => {
+                {slides.map((slideItem, i) => {
                   const isActive = activeIndex === i;
                   return (
                     <button
-                      key={i}
+                      key={slideItem.id || i}
                       onClick={() => goToSlide(i)}
-                      aria-label={`Go to slide ${i + 1}`}
+                      aria-label={`Go to slide ${i + 1}: ${slideItem.title}`}
                       className={cn(
-                        "h-1.5 sm:h-2 rounded-full transition-all duration-300 cursor-pointer overflow-hidden relative",
-                        isActive 
-                          ? "w-8 sm:w-11 bg-white/30" 
-                          : "w-4 sm:w-6 bg-white/20 hover:bg-white/40"
+                        'h-1.5 sm:h-2 rounded-full transition-all duration-300 cursor-pointer overflow-hidden relative',
+                        isActive ? 'w-8 sm:w-11 bg-white/30' : 'w-4 sm:w-6 bg-white/20 hover:bg-white/40'
                       )}
                     >
                       {isActive && (
@@ -628,12 +778,15 @@ export default function HeroSlider() {
                           key={`progress-${activeIndex}-${progressKey}`}
                           className="h-full bg-white rounded-full"
                           style={{
-                            animationName: prefersReducedMotion ? 'none' : 'heroSlideProgressAnim',
-                            animationDuration: `${AUTOPLAY_INTERVAL}ms`,
+                            animationName:
+                              prefersReducedMotion || !settings.autoplayEnabled
+                                ? 'none'
+                                : 'heroSlideProgressAnim',
+                            animationDuration: `${autoplayDurationMs}ms`,
                             animationTimingFunction: 'linear',
                             animationFillMode: 'forwards',
                             animationPlayState: isEffectivelyPaused ? 'paused' : 'running',
-                            width: prefersReducedMotion ? '100%' : undefined
+                            width: prefersReducedMotion || !settings.autoplayEnabled ? '100%' : undefined,
                           }}
                         />
                       )}
@@ -644,12 +797,12 @@ export default function HeroSlider() {
             )}
 
             {/* Accessible WCAG 2.2.2 Pause / Play Autoplay Toggle */}
-            {total > 1 && (
+            {total > 1 && settings.autoplayEnabled && (
               <Tooltip content={isManuallyPaused ? 'Resume slideshow' : 'Pause slideshow'} side="top">
                 <button
                   type="button"
-                  onClick={() => setIsManuallyPaused(prev => !prev)}
-                  aria-label={isManuallyPaused ? "Resume automatic slideshow" : "Pause automatic slideshow"}
+                  onClick={() => setIsManuallyPaused((p) => !p)}
+                  aria-label={isManuallyPaused ? 'Resume automatic slideshow' : 'Pause automatic slideshow'}
                   className="w-8 h-8 rounded-full bg-slate-900/70 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/60 flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   {isManuallyPaused ? (
@@ -663,16 +816,16 @@ export default function HeroSlider() {
           </div>
 
           {/* Right: Circular Navigation Previous & Next Buttons */}
-          {total > 1 && (
+          {total > 1 && settings.showControls && (
             <div className="flex items-center gap-2 sm:gap-3">
-              <button 
+              <button
                 onClick={prev}
                 aria-label="Previous Slide"
                 className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 text-white flex items-center justify-center transition-all shadow-md active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <button 
+              <button
                 onClick={next}
                 aria-label="Next Slide"
                 className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 text-white flex items-center justify-center transition-all shadow-md active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
@@ -681,9 +834,7 @@ export default function HeroSlider() {
               </button>
             </div>
           )}
-
         </div>
-
       </div>
     </div>
   );

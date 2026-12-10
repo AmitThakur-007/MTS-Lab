@@ -448,9 +448,10 @@ function parseScheduleInputField(
 
 export async function listBannerCategories(options?: {
   activeOnly?: boolean;
+  forceRefresh?: boolean;
 }): Promise<BannerCategoryRecord[]> {
   await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  const snapshot = await hydrateSnapshotFromSupabase(Boolean(options?.forceRefresh));
   const map = new Map<string, any>();
 
   for (const seed of DEFAULT_BANNER_CATEGORY_SEEDS) {
@@ -674,9 +675,11 @@ export async function deleteBannerCategory(
 // SLIDESHOW TIMING SETTINGS
 // ============================================================================
 
-export async function getSlideshowTimingSettings(): Promise<SlideshowTimingSettings> {
+export async function getSlideshowTimingSettings(options?: {
+  forceRefresh?: boolean;
+}): Promise<SlideshowTimingSettings> {
   await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  const snapshot = await hydrateSnapshotFromSupabase(Boolean(options?.forceRefresh));
 
   if (slideshowSettingsTableSupported) {
     try {
@@ -783,9 +786,10 @@ export async function listPromotionalBanners(filters?: {
   sortBy?: 'displayOrder' | 'createdAt' | 'updatedAt';
   sortDir?: 'asc' | 'desc';
   publicOnly?: boolean;
+  forceRefresh?: boolean;
 }): Promise<PromotionalBannerRecord[]> {
   await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  const snapshot = await hydrateSnapshotFromSupabase(Boolean(filters?.forceRefresh));
   const bannerMap = new Map<string, any>();
 
   if (promoBannerTableSupported) {

@@ -426,6 +426,10 @@ function autoInvalidateForMutation(endpoint: string) {
   } else if (lower.includes('/sms')) {
     invalidateMatchingCache('/sms');
     invalidateMatchingCache('/dashboard');
+  } else if (lower.includes('/slides-cms') || lower.includes('/promotional-banners')) {
+    invalidateMatchingCache('/slides-cms');
+    invalidateMatchingCache('/admin/slides-cms');
+    invalidateMatchingCache('/public/promotional-banners');
   } else if (lower.includes('/users') || lower.includes('/staff') || lower.includes('/admin')) {
     invalidateMatchingCache('/users');
     invalidateMatchingCache('/staff');

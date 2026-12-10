@@ -187,6 +187,19 @@ class RealtimeService {
       aliases.push('customer', 'customers');
     } else if (normalized.startsWith('homeslide') || normalized.startsWith('slide')) {
       aliases.push('homeslide', 'slide', 'slides');
+    } else if (
+      normalized.startsWith('promotionalbanner') ||
+      normalized.startsWith('bannercategory') ||
+      normalized.startsWith('slideshowsettings')
+    ) {
+      aliases.push(
+        'promotionalbanner',
+        'promotionalbanners',
+        'promotional_banner',
+        'bannercategory',
+        'slideshowsettings',
+        'slidescms'
+      );
     } else if (normalized.startsWith('accessrequest')) {
       aliases.push('accessrequest', 'accessrequests');
     } else if (normalized.startsWith('notification')) {
@@ -310,6 +323,14 @@ class RealtimeService {
         api.invalidate('/public/shop');
         api.invalidate('/products');
         api.invalidate('/public/products');
+      } else if (
+        incomingNormalized.startsWith('promotionalbanner') ||
+        incomingNormalized.startsWith('bannercategory') ||
+        incomingNormalized.startsWith('slideshowsettings')
+      ) {
+        api.invalidate('/public/promotional-banners');
+        api.invalidate('/admin/slides-cms');
+        api.invalidate('/slides-cms');
       }
     } catch (_) {}
 
