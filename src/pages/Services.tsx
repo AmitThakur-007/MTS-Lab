@@ -62,6 +62,16 @@ import { useServiceCache } from '@/store/serviceCache';
 import { useRealtimeSync } from '@/services/realtime';
 import { toast } from 'sonner';
 import { Tooltip } from '@/components/ui/tooltip';
+import {
+  analyzeServiceSearchQuery,
+  searchAndFilterServices,
+  getAvailableServicesHeading,
+  formatServiceCardDisplayTitle,
+  getEmptySearchStateInfo,
+  getCleanCatalogDeviceName,
+  expandCompactModelTokens,
+  normalizeSearchText,
+} from '@/lib/serviceSearch';
 
 // Official MTS Lab Kathmandu Hub Contact Configurations
 const MTS_PHONE = '9869276668';
@@ -165,57 +175,6 @@ export const BRANDS_LIST = DEVICE_BRAND_MAPPINGS.all;
 
 // Items displayed per catalog page (divides cleanly across 2, 3, 4, 6, and 8 column layouts)
 const ITEMS_PER_PAGE = 48;
-
-// Helper to normalize strings for robust fuzzy comparison
-function normalizeText(str: string): string {
-  if (!str) return '';
-  return str
-    .toLowerCase()
-    .replace(/[^\w\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-// Smart Synonym & Alias mappings for common smartphone repair terms
-const SYNONYMS: Record<string, string[]> = {
-  screen: ['display', 'glass', 'panel', 'oled', 'amoled', 'lcd', 'green screen', 'white screen', 'lining', 'touch'],
-  display: ['screen', 'glass', 'panel', 'oled', 'amoled', 'lcd', 'green screen', 'white screen', 'lining'],
-  glass: ['screen', 'display', 'panel', 'touch', 'outer glass', 'front glass', 'back glass', 'oca'],
-  front: ['front glass', 'outer glass', 'front screen', 'glass change'],
-  outer: ['front glass', 'outer glass', 'glass change'],
-  oca: ['oca', 'glass change', 'front glass', 'outer glass', 'glass lamination'],
-  lining: ['line', 'lines', 'green line', 'pink line', 'white line', 'laser', 'laser line', 'line removal', 'screen line', 'vertical line'],
-  line: ['lining', 'lines', 'green line', 'pink line', 'white line', 'laser', 'screen line'],
-  lines: ['lining', 'line', 'green line', 'pink line', 'white line', 'laser'],
-  laser: ['lining', 'laser machine', 'line removal', 'laser bonding'],
-  flex: ['flex change', 'flex bonding', 'ribbon', 'fpc', 'display flex', 'charging flex', 'power flex'],
-  cable: ['flex', 'flex change', 'ribbon', 'wire'],
-  green: ['green screen', 'green / white screen', 'white screen', 'green line', 'green display', 'wsod', 'gsod'],
-  white: ['white screen', 'green / white screen', 'green screen', 'white display', 'white line', 'wsod', 'gsod'],
-  wsod: ['white screen', 'green screen', 'green / white screen', 'white screen of death'],
-  gsod: ['green screen', 'white screen', 'green / white screen', 'green screen of death'],
-  battery: ['drain', 'health', 'cell', 'backup', 'batt'],
-  batt: ['battery', 'drain', 'cell'],
-  charge: ['charging', 'port', 'type-c', 'lightning', 'usb', 'socket', 'plug', 'pin'],
-  charging: ['charge', 'port', 'type-c', 'lightning', 'usb', 'socket', 'pin'],
-  port: ['charging', 'charge', 'usb', 'type-c', 'lightning', 'socket'],
-  camera: ['lens', 'photo', 'sensor', 'cam', 'focus'],
-  cam: ['camera', 'lens', 'sensor'],
-  back: ['rear', 'housing', 'body', 'back glass', 'back cover', 'door', 'back panel'],
-  rear: ['back', 'back glass', 'back cover', 'housing'],
-  panel: ['back panel', 'housing', 'body'],
-  speaker: ['sound', 'audio', 'earpiece', 'ringer', 'loudspeaker', 'volume'],
-  sound: ['speaker', 'audio', 'mic', 'microphone', 'earpiece', 'ringer'],
-  audio: ['speaker', 'sound', 'mic', 'microphone', 'earpiece'],
-  mic: ['microphone', 'voice', 'sound', 'audio'],
-  microphone: ['mic', 'voice', 'sound', 'audio'],
-  board: ['motherboard', 'ic', 'chip', 'logic', 'cpu', 'short', 'dead', 'power ic'],
-  motherboard: ['board', 'ic', 'chip', 'logic', 'micro soldering', 'short'],
-  ic: ['motherboard', 'board', 'chip', 'power ic', 'charging ic', 'audio ic', 'micro soldering', 'short'],
-  water: ['liquid', 'corrosion', 'wet', 'moisture', 'drop in water'],
-  liquid: ['water', 'corrosion', 'wet', 'moisture'],
-  software: ['bootloop', 'restart', 'hang', 'logo', 'unlock', 'flash', 'update', 'os', 'stuck']
-};
 
 // Category style & icon resolver
 export function getCategoryInfo(categoryName: string, serviceName?: string) {
@@ -561,6 +520,17 @@ export default function Services() {
   // Pagination state
   const [currentPage, setCurrentPage] = useState(() => cachedFilters.currentPage || 1);
 
+  // Search UX state: live sync, auto device-tab tracking, and scroll-to-results highlight
+  const [isResultsHighlighted, setIsResultsHighlighted] = useState(false);
+  const searchAutoDeviceTypeRef = useRef<DeviceTypeId | null>(null);
+  const debounceTimerRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+  const lastWrittenUrlQueryRef = useRef<string | null>(null);
+  const pricesRef = useRef<RepairPriceItem[]>(prices);
+  pricesRef.current = prices;
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
+
   // Synchronize state back to cache store on changes
   useEffect(() => {
     setCachedFilters({
@@ -581,6 +551,18 @@ export default function Services() {
   const catalogSectionRef = useRef<HTMLElement>(null);
 
   const isAdmin = user && ['ADMIN', 'SUPER_ADMIN'].includes(user.role);
+
+  // Clean up timers on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   // Fetch active repair prices from public API with background SWR support
   const fetchPrices = useCallback(async (isBackground = false) => {
@@ -683,7 +665,7 @@ export default function Services() {
       );
       if (!isStillAvailable) {
         setSelectedBrand('All Brands');
-        const newParams = new URLSearchParams(searchParams);
+        const newParams = new URLSearchParams(searchParamsRef.current);
         newParams.delete('brand');
         setSearchParams(newParams, { replace: true });
       }
@@ -737,18 +719,133 @@ export default function Services() {
     setTimeout(checkCategoryScroll, 300);
   };
 
-  // Handle URL query parameters
+  // Smoothly scroll to Available Services results and trigger a brief subtle highlight
+  const scrollAndHighlightResults = useCallback(() => {
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    setIsResultsHighlighted(true);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setIsResultsHighlighted(false);
+      highlightTimerRef.current = null;
+    }, 1800);
+
+    window.setTimeout(() => {
+      if (!catalogSectionRef.current) return;
+      const prefersReducedMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const navEl = document.querySelector('nav');
+      const navHeight = navEl ? Math.ceil(navEl.getBoundingClientRect().height) : 80;
+      const targetTop = catalogSectionRef.current.getBoundingClientRect().top + window.scrollY - navHeight - 16;
+      window.scrollTo({
+        top: Math.max(0, targetTop),
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      });
+    }, 50);
+  }, []);
+
+  // Unified search commit handler shared by live typing debounce, Search button, Enter key, and trending chips
+  const commitSearchQuery = useCallback(
+    (
+      rawTerm: string,
+      options: { scrollToResults?: boolean; updateInput?: boolean } = {}
+    ) => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+
+      const trimmed = rawTerm.trim();
+      if (options.updateInput !== false) {
+        setSearchInput(trimmed);
+      }
+      setActiveQuery(trimmed);
+      setCurrentPage(1);
+
+      // Detect device type from query and sync device tab automatically
+      const nextParams = new URLSearchParams(searchParamsRef.current);
+      if (trimmed) {
+        const analysis = analyzeServiceSearchQuery(trimmed, pricesRef.current);
+        if (analysis.inferredDeviceType) {
+          searchAutoDeviceTypeRef.current = analysis.inferredDeviceType;
+          setSelectedDeviceType(analysis.inferredDeviceType);
+          nextParams.set('deviceType', analysis.inferredDeviceType);
+        }
+        nextParams.set('q', trimmed);
+      } else {
+        nextParams.delete('q');
+        nextParams.delete('model');
+        if (searchAutoDeviceTypeRef.current !== null) {
+          searchAutoDeviceTypeRef.current = null;
+          setSelectedDeviceType('all');
+          nextParams.delete('deviceType');
+        }
+      }
+      nextParams.delete('page');
+
+      lastWrittenUrlQueryRef.current = trimmed;
+      setSearchParams(nextParams, { replace: true });
+
+      if (trimmed && options.scrollToResults) {
+        scrollAndHighlightResults();
+      }
+    },
+    [scrollAndHighlightResults, setSearchParams]
+  );
+
+  // Live dynamic filtering as user types (debounced, without scrolling)
+  useEffect(() => {
+    const trimmedInput = searchInput.trim();
+    if (trimmedInput === activeQuery.trim()) {
+      return;
+    }
+
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+    }
+
+    const delayMs = trimmedInput === '' ? 80 : 180;
+    debounceTimerRef.current = window.setTimeout(() => {
+      commitSearchQuery(searchInput, { scrollToResults: false, updateInput: false });
+    }, delayMs);
+
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+    };
+  }, [searchInput, activeQuery, commitSearchQuery]);
+
+  // Handle URL query parameters from navigation links (Home, Navbar, shared links)
   useEffect(() => {
     const modelParam = searchParams.get('model');
-    const q = searchParams.get('q') || searchParams.get('search');
-    if (modelParam) {
-      const cleanModel = modelParam.replace(/-/g, ' ').replace(/\biphone\b/gi, 'iPhone');
-      setSearchInput(cleanModel);
-      setActiveQuery(cleanModel);
-    } else if (q !== null) {
-      setSearchInput(q);
-      setActiveQuery(q);
+    const qParam = searchParams.get('q') || searchParams.get('search');
+    const incomingQuery = modelParam
+      ? modelParam.replace(/-/g, ' ').replace(/\biphone\b/gi, 'iPhone').trim()
+      : qParam !== null
+        ? qParam.trim()
+        : null;
+
+    if (incomingQuery !== null) {
+      if (lastWrittenUrlQueryRef.current === incomingQuery) {
+        lastWrittenUrlQueryRef.current = null;
+      } else {
+        setSearchInput(incomingQuery);
+        setActiveQuery(incomingQuery);
+
+        const explicitDev = searchParams.get('deviceType') as DeviceTypeId | null;
+        if (!explicitDev && incomingQuery) {
+          const analysis = analyzeServiceSearchQuery(incomingQuery, pricesRef.current);
+          if (analysis.inferredDeviceType) {
+            searchAutoDeviceTypeRef.current = analysis.inferredDeviceType;
+            setSelectedDeviceType(analysis.inferredDeviceType);
+          }
+        }
+      }
     }
+
     const dev = searchParams.get('deviceType') as DeviceTypeId | null;
     if (dev && ['all', 'smartphone', 'laptop', 'tablet', 'tv'].includes(dev)) {
       setSelectedDeviceType(dev);
@@ -825,32 +922,11 @@ export default function Services() {
     }
   }, [isMobileSheetOpen]);
 
-  // Execute search function
+  // Execute search function (used by Search submit, Enter key, Trending chips, Autocomplete items)
   const executeSearch = (searchTerm: string) => {
-    const trimmed = searchTerm.trim();
-    setActiveQuery(trimmed);
-    setSearchInput(trimmed);
-    setCurrentPage(1);
-    
-    const newParams = new URLSearchParams(searchParams);
-    if (trimmed) {
-      newParams.set('q', trimmed);
-    } else {
-      newParams.delete('q');
-    }
-    newParams.delete('page');
-    setSearchParams(newParams, { replace: true });
-
-    if (trimmed && catalogSectionRef.current) {
-      setTimeout(() => {
-        const navOffset = 90;
-        const targetTop = catalogSectionRef.current!.getBoundingClientRect().top + window.pageYOffset - navOffset;
-        window.scrollTo({
-          top: Math.max(0, targetTop),
-          behavior: 'smooth'
-        });
-      }, 60);
-    }
+    commitSearchQuery(searchTerm, { scrollToResults: true, updateInput: true });
+    setIsSuggestionsOpen(false);
+    setSelectedSuggestionIndex(-1);
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -858,20 +934,48 @@ export default function Services() {
     executeSearch(searchInput);
   };
 
-  const handleClearSearch = () => {
+  // Centralized reset search state shared by Clear (×) button and Reset Search button
+  const resetSearchState = (options: { focusInput?: boolean } = {}) => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
     setSearchInput('');
     setActiveQuery('');
     setCurrentPage(1);
-    const newParams = new URLSearchParams(searchParams);
+    setIsSuggestionsOpen(false);
+    setSelectedSuggestionIndex(-1);
+    setIsResultsHighlighted(false);
+
+    const newParams = new URLSearchParams(searchParamsRef.current);
     newParams.delete('q');
+    newParams.delete('model');
     newParams.delete('page');
+
+    if (searchAutoDeviceTypeRef.current !== null) {
+      searchAutoDeviceTypeRef.current = null;
+      setSelectedDeviceType('all');
+      newParams.delete('deviceType');
+    }
+
+    lastWrittenUrlQueryRef.current = '';
     setSearchParams(newParams, { replace: true });
-    if (searchInputRef.current) {
-      searchInputRef.current.focus();
+
+    if (options.focusInput !== false && searchInputRef.current) {
+      searchInputRef.current.focus({ preventScroll: true });
     }
   };
 
+  const handleClearSearch = () => {
+    resetSearchState({ focusInput: true });
+  };
+
   const handleResetAllFilters = () => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    searchAutoDeviceTypeRef.current = null;
     setSearchInput('');
     setActiveQuery('');
     setSelectedBrand('All Brands');
@@ -879,15 +983,19 @@ export default function Services() {
     setSelectedDeviceType('all');
     setSortBy('recommended');
     setCurrentPage(1);
+    setIsSuggestionsOpen(false);
+    setSelectedSuggestionIndex(-1);
+    setIsResultsHighlighted(false);
+    lastWrittenUrlQueryRef.current = '';
     setSearchParams({}, { replace: true });
     if (searchInputRef.current) {
-      searchInputRef.current.focus();
+      searchInputRef.current.focus({ preventScroll: true });
     }
   };
 
   // Autocomplete Suggestions computation with Dynamic Service & Category Icons
   const autoSuggestions = useMemo(() => {
-    const query = searchInput.trim().toLowerCase();
+    const query = expandCompactModelTokens(normalizeSearchText(searchInput));
     if (!query || query.length < 2) return [];
 
     const results: {
@@ -904,34 +1012,37 @@ export default function Services() {
     const seen = new Set<string>();
 
     for (const item of prices) {
-      const fullDevice = `${item.brand} ${item.model}`;
+      const cleanDevice = getCleanCatalogDeviceName(item);
+      const cleanDeviceNorm = expandCompactModelTokens(normalizeSearchText(cleanDevice));
       const serviceName = item.serviceName || item.problem;
+      const serviceNorm = expandCompactModelTokens(normalizeSearchText(serviceName));
       const category = item.category;
+      const categoryNorm = normalizeSearchText(category);
       const catInfo = getCategoryInfo(category, serviceName);
 
-      if (fullDevice.toLowerCase().includes(query) && !seen.has(`model-${fullDevice.toLowerCase()}`)) {
-        seen.add(`model-${fullDevice.toLowerCase()}`);
+      if (cleanDeviceNorm.includes(query) && !seen.has(`model-${cleanDeviceNorm}`)) {
+        seen.add(`model-${cleanDeviceNorm}`);
         const DevIcon = item.deviceType === 'Laptop' ? Laptop 
-          : item.deviceType === 'Tablet' ? Tablet 
+          : item.deviceType === 'Tablet' || item.deviceType === 'iPad' ? Tablet 
           : item.deviceType === 'TV' || item.deviceType === 'Smart TV' ? Tv 
           : Smartphone;
         results.push({
           type: 'model',
-          title: fullDevice,
-          subtitle: `${item.brand} Hardware Series`,
-          query: fullDevice,
+          title: cleanDevice,
+          subtitle: `${item.brand === 'Iphone' ? 'Apple' : item.brand} Hardware Series`,
+          query: cleanDevice,
           icon: DevIcon,
           iconClass: 'text-indigo-600 dark:text-indigo-400',
           bgClass: 'bg-indigo-50 dark:bg-indigo-950/60'
         });
       }
 
-      if (serviceName.toLowerCase().includes(query) && !seen.has(`svc-${serviceName.toLowerCase()}`)) {
-        seen.add(`svc-${serviceName.toLowerCase()}`);
+      if (serviceNorm.includes(query) && !seen.has(`svc-${serviceNorm}`)) {
+        seen.add(`svc-${serviceNorm}`);
         results.push({
           type: 'service',
           title: serviceName,
-          subtitle: `${item.brand} ${item.model} • ${category}`,
+          subtitle: `${cleanDevice} • ${category}`,
           query: serviceName,
           icon: catInfo.icon,
           iconClass: catInfo.iconClass,
@@ -941,8 +1052,8 @@ export default function Services() {
         });
       }
 
-      if (category.toLowerCase().includes(query) && !seen.has(`cat-${category.toLowerCase()}`)) {
-        seen.add(`cat-${category.toLowerCase()}`);
+      if (categoryNorm.includes(query) && !seen.has(`cat-${categoryNorm}`)) {
+        seen.add(`cat-${categoryNorm}`);
         const catOnlyInfo = getCategoryInfo(category);
         results.push({
           type: 'category',
@@ -1006,6 +1117,7 @@ export default function Services() {
   };
 
   const handleDeviceTypeClick = (devId: DeviceTypeId) => {
+    searchAutoDeviceTypeRef.current = null;
     setSelectedDeviceType(devId);
     setCurrentPage(1);
     const newParams = new URLSearchParams(searchParams);
@@ -1030,295 +1142,40 @@ export default function Services() {
   };
 
 
-  // Smart Search & Scoring Algorithm + Category & Brand Filtering
+  // Dynamic Search Analysis, Model Recognition & Filtered/Ranked Catalog
+  const searchAnalysis = useMemo(
+    () => analyzeServiceSearchQuery(activeQuery, prices),
+    [activeQuery, prices]
+  );
+
   const filteredAndRankedPrices = useMemo(() => {
-    let list = prices;
+    return searchAndFilterServices({
+      catalogItems: prices,
+      activeQuery,
+      selectedDeviceType,
+      selectedBrand,
+      selectedCategory,
+      sortBy,
+      analysis: searchAnalysis,
+    }).items;
+  }, [prices, selectedBrand, selectedCategory, activeQuery, sortBy, selectedDeviceType, searchAnalysis]);
 
-    // 0. Filter by Device Type (All, Smartphone & iPhone, Laptop, Tablet & iPad, Smart TV)
-    if (selectedDeviceType !== 'all') {
-      list = list.filter(item => {
-        const itemType = (item.deviceType || '').toLowerCase();
-        const fullText = `${item.brand || ''} ${item.model || ''} ${item.serviceName || ''} ${item.category || ''} ${item.notes || ''}`.toLowerCase();
+  const availableServicesHeading = useMemo(
+    () => getAvailableServicesHeading(searchAnalysis),
+    [searchAnalysis]
+  );
 
-        if (selectedDeviceType === 'smartphone') {
-          if (itemType === 'smartphone' || itemType === 'phone') return true;
-          const isLaptop = fullText.includes('macbook') || fullText.includes('laptop') || fullText.includes('notebook') || fullText.includes('thinkpad');
-          const isTablet = fullText.includes('ipad') || fullText.includes('tablet') || fullText.includes('galaxy tab');
-          const isTv = fullText.includes('tv') || fullText.includes('smart tv') || fullText.includes('television') || fullText.includes('oled tv');
-          if (!itemType && !isLaptop && !isTablet && !isTv) return true;
-          return false;
-        }
-
-        if (selectedDeviceType === 'laptop') {
-          if (itemType === 'laptop') return true;
-          return fullText.includes('macbook') || fullText.includes('laptop') || fullText.includes('notebook') || fullText.includes('thinkpad');
-        }
-
-        if (selectedDeviceType === 'tablet') {
-          if (itemType === 'tablet' || itemType === 'ipad') return true;
-          return fullText.includes('ipad') || fullText.includes('tablet') || fullText.includes('galaxy tab');
-        }
-
-        if (selectedDeviceType === 'tv') {
-          if (itemType === 'smart tv' || itemType === 'tv') return true;
-          return fullText.includes('smart tv') || fullText.includes('television') || fullText.includes('oled tv') || fullText.includes('bravia');
-        }
-
-        return false;
-      });
-    }
-
-    // 1. Filter by Brand (with smart alias matching, e.g. Apple <-> Iphone)
-    if (selectedBrand !== 'All Brands') {
-      list = list.filter(item => {
-        const b = (item.brand || '').toLowerCase().trim();
-        const sel = selectedBrand.toLowerCase().trim();
-        if (b === sel) return true;
-        if (sel === 'apple' && (b === 'iphone' || b.includes('apple'))) return true;
-        if (sel === 'iphone' && (b === 'apple' || b.includes('iphone'))) return true;
-        return false;
-      });
-    }
-
-    // 2. Filter by Category
-    if (selectedCategory !== 'all') {
-      const normCat = normalizeText(selectedCategory);
-      list = list.filter(item => {
-        const itemCat = normalizeText(item.category);
-        const itemService = normalizeText(item.serviceName || '');
-        const itemProblem = normalizeText(item.problem || '');
-        const itemDesc = normalizeText(item.description || '');
-        const itemNotes = normalizeText(item.notes || '');
-
-        if (normCat === 'front glass') {
-          if (itemCat === 'front glass' || itemCat.includes('front glass')) return true;
-          if (itemCat.includes('glass') && !itemCat.includes('back') && !itemCat.includes('rear')) return true;
-          const isFrontGlassService = 
-            itemService.includes('front glass') ||
-            itemService.includes('outer glass') ||
-            itemService.includes('glass change') ||
-            itemService.includes('glass replacement') ||
-            itemService.includes('screen glass') ||
-            itemService.includes('touch glass') ||
-            itemService.includes('oca glass') ||
-            itemProblem.includes('front glass') ||
-            itemProblem.includes('outer glass') ||
-            itemDesc.includes('front glass') ||
-            itemDesc.includes('outer glass');
-          const isBackGlass = itemCat.includes('back') || itemService.includes('back glass') || itemProblem.includes('back glass');
-          return isFrontGlassService && !isBackGlass;
-        }
-
-        if (normCat === 'back glass' || normCat === 'back panel') {
-          return (
-            itemCat.includes('back') ||
-            itemCat.includes('rear') ||
-            itemCat.includes('panel') ||
-            itemService.includes('back glass') ||
-            itemService.includes('back panel') ||
-            itemService.includes('rear glass') ||
-            itemProblem.includes('back glass') ||
-            itemProblem.includes('rear glass') ||
-            itemProblem.includes('back panel')
-          );
-        }
-
-        if (normCat === 'display') {
-          return itemCat.includes('display') || itemCat.includes('screen');
-        }
-
-        if (normCat === 'lining') {
-          return (
-            itemCat === 'lining' ||
-            itemCat.includes('lining') ||
-            itemService.includes('lining') ||
-            itemService.includes('laser line') ||
-            itemProblem.includes('line') ||
-            itemProblem.includes('lining') ||
-            itemProblem.includes('laser')
-          );
-        }
-
-        if (normCat === 'flex change' || normCat === 'flex') {
-          return (
-            itemCat === 'flex change' ||
-            itemCat === 'flex' ||
-            itemCat.includes('flex') ||
-            itemService.includes('flex') ||
-            itemProblem.includes('flex')
-          );
-        }
-
-        if (normCat === 'green white screen' || (normCat.includes('green') && normCat.includes('white')) || normCat.includes('green') || normCat.includes('white')) {
-          return (
-            itemCat === 'green / white screen' ||
-            itemCat.includes('green') ||
-            itemCat.includes('white') ||
-            itemService.includes('green') ||
-            itemService.includes('white') ||
-            itemProblem.includes('green') ||
-            itemProblem.includes('white')
-          );
-        }
-
-        if (normCat === 'battery') {
-          return itemCat.includes('battery') || itemService.includes('battery') || itemProblem.includes('battery');
-        }
-
-        if (normCat === 'charging') {
-          return itemCat.includes('charging') || itemService.includes('charging') || itemProblem.includes('charging') || itemService.includes('port');
-        }
-
-        if (normCat === 'camera') {
-          return itemCat.includes('camera') || itemService.includes('camera') || itemProblem.includes('camera');
-        }
-
-        if (normCat === 'speaker') {
-          return (
-            itemCat.includes('speaker') || 
-            itemCat.includes('sound') || 
-            itemCat.includes('audio') || 
-            itemService.includes('speaker') ||
-            itemService.includes('audio') ||
-            itemService.includes('earpiece')
-          );
-        }
-
-        if (normCat === 'motherboard ic' || normCat.includes('motherboard') || normCat.includes('ic')) {
-          return (
-            itemCat.includes('motherboard') || 
-            itemCat.includes('ic') || 
-            itemCat.includes('board') ||
-            itemService.includes('ic') ||
-            itemService.includes('motherboard') ||
-            itemProblem.includes('ic')
-          );
-        }
-
-        if (normCat === 'water damage') {
-          return itemCat.includes('water') || itemCat.includes('liquid') || itemProblem.includes('water') || itemProblem.includes('liquid');
-        }
-
-        if (normCat === 'software') {
-          return itemCat.includes('software') || itemService.includes('software') || itemProblem.includes('software');
-        }
-
-        return itemCat.includes(normCat) || itemService.includes(normCat) || itemProblem.includes(normCat);
-      });
-    }
-
-    // 3. Search Query Ranking
-    const query = activeQuery.trim();
-    if (!query) {
-      return sortList(list, sortBy);
-    }
-
-    const queryNorm = normalizeText(query);
-    const tokens = queryNorm.split(' ').filter(Boolean);
-
-    const scoredItems = list.map(item => {
-      const brandNorm = normalizeText(item.brand);
-      const modelNorm = normalizeText(item.model);
-      const variantNorm = normalizeText(item.variant || '');
-      const categoryNorm = normalizeText(item.category);
-      const problemNorm = normalizeText(item.problem || '');
-      const serviceNorm = normalizeText(item.serviceName || '');
-      const descNorm = normalizeText(item.description || '');
-      const notesNorm = normalizeText(item.notes || '');
-
-      const fullDeviceName = `${brandNorm} ${modelNorm} ${variantNorm}`.trim();
-      const allText = `${fullDeviceName} ${categoryNorm} ${problemNorm} ${serviceNorm} ${descNorm} ${notesNorm}`;
-
-      let allTokensMatch = true;
-      let score = 0;
-
-      for (const token of tokens) {
-        let tokenMatched = false;
-
-        if (allText.includes(token)) {
-          tokenMatched = true;
-          if (fullDeviceName.includes(token)) score += 40;
-          if (modelNorm.includes(token)) score += 35;
-          if (serviceNorm.includes(token)) score += 30;
-          if (categoryNorm.includes(token)) score += 25;
-          if (problemNorm.includes(token)) score += 20;
-          if (descNorm.includes(token)) score += 10;
-        } else {
-          const syns = SYNONYMS[token] || [];
-          for (const syn of syns) {
-            if (allText.includes(syn)) {
-              tokenMatched = true;
-              score += 15;
-              break;
-            }
-          }
-        }
-
-        if (!tokenMatched) {
-          if (token.startsWith('s') && token.length > 2 && fullDeviceName.includes(token.substring(1))) {
-            tokenMatched = true;
-            score += 25;
-          } else if (token.startsWith('iphone') && token.length > 6) {
-            const numPart = token.replace('iphone', '').trim();
-            if (fullDeviceName.includes('iphone') && fullDeviceName.includes(numPart)) {
-              tokenMatched = true;
-              score += 35;
-            }
-          }
-        }
-
-        if (!tokenMatched) {
-          allTokensMatch = false;
-          break;
-        }
-      }
-
-      if (allTokensMatch) {
-        if (fullDeviceName === queryNorm) score += 100;
-        else if (fullDeviceName.includes(queryNorm)) score += 60;
-        if (serviceNorm.includes(queryNorm)) score += 50;
-      }
-
-      return {
-        item,
-        matches: allTokensMatch,
-        score
-      };
-    });
-
-    const matchingItems = scoredItems
-      .filter(entry => entry.matches)
-      .sort((a, b) => b.score - a.score)
-      .map(entry => entry.item);
-
-    if (sortBy !== 'recommended') {
-      return sortList(matchingItems, sortBy);
-    }
-
-    return matchingItems;
-  }, [prices, selectedBrand, selectedCategory, activeQuery, sortBy, selectedDeviceType]);
-
-  function sortList(list: RepairPriceItem[], sortKey: string): RepairPriceItem[] {
-    const copy = [...list];
-    if (sortKey === 'priceLow') {
-      return copy.sort((a, b) => {
-        const pA = a.price > 0 ? a.price : 999999;
-        const pB = b.price > 0 ? b.price : 999999;
-        return pA - pB;
-      });
-    }
-    if (sortKey === 'priceHigh') {
-      return copy.sort((a, b) => (b.price || 0) - (a.price || 0));
-    }
-    if (sortKey === 'deviceAsc') {
-      return copy.sort((a, b) => {
-        const devA = `${a.brand} ${a.model}`.toLowerCase();
-        const devB = `${b.brand} ${b.model}`.toLowerCase();
-        return devA.localeCompare(devB);
-      });
-    }
-    return copy;
-  }
+  const emptyStateInfo = useMemo(
+    () =>
+      getEmptySearchStateInfo({
+        analysis: searchAnalysis,
+        selectedBrand,
+        selectedDeviceType,
+        selectedCategory,
+        catalogItems: prices,
+      }),
+    [searchAnalysis, selectedBrand, selectedDeviceType, selectedCategory, prices]
+  );
 
   // Calculate pagination
   const totalItems = filteredAndRankedPrices.length;
@@ -1458,59 +1315,28 @@ export default function Services() {
       />
       <Navbar />
 
-      <main className="flex-1 pt-24 sm:pt-28 lg:pt-32 pb-16 px-2.5 sm:px-4 md:px-6 lg:px-8 max-w-7xl 2xl:max-w-[1600px] min-[1800px]:max-w-[1850px] mx-auto w-full space-y-4 sm:space-y-6">
-        
-        {/* Dedicated Breadcrumb Container */}
-        <div className="w-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl px-3.5 sm:px-4 py-2.5 shadow-2xs">
-          <nav 
-            aria-label="Breadcrumb" 
-            className="flex items-center text-xs sm:text-sm text-slate-500 dark:text-slate-400 gap-1.5 overflow-x-auto whitespace-nowrap py-0.5 min-w-0 max-w-full"
-          >
-            <Link to="/" className="hover:text-slate-900 dark:hover:text-white font-medium shrink-0 transition-colors">Home</Link>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-            <span 
-              className="font-bold text-slate-900 dark:text-white shrink-0"
-              aria-current="page"
-            >
-              Repair Services
-            </span>
-          </nav>
-        </div>
-        
+      <main className="flex-1 pt-[84px] sm:pt-24 lg:pt-[104px] pb-16 px-3 sm:px-4 md:px-6 lg:px-8 max-w-7xl 2xl:max-w-[1600px] min-[1800px]:max-w-[1850px] mx-auto w-full space-y-3 sm:space-y-4">
+        <h1 className="sr-only">Repair Services</h1>
+
         {/* ========================================================= */}
-        {/* 1. HERO SECTION & E-COMMERCE STYLE SERVICE SEARCH BAR      */}
+        {/* 1. COMPACT TOP SEARCH & TRENDING QUICK-FILTER SECTION     */}
         {/* ========================================================= */}
-        <section 
-          id="service-catalog-hero"
-          className="text-center max-w-3xl mx-auto space-y-3.5 pt-1 sm:pt-2"
+        <section
+          id="service-catalog-search"
+          aria-label="Search Repair Services"
+          className="w-full space-y-2.5 sm:space-y-3"
         >
-          {/* Badge Tag */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950 dark:bg-slate-900 text-white text-[11px] font-black tracking-wider uppercase shadow-xs border border-transparent dark:border-slate-800">
-            <Wrench className="w-3.5 h-3.5 text-amber-400" />
-            <span>MTS Official Service Catalog</span>
-          </div>
-
-          {/* Heading */}
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 dark:text-white">
-              Smartphone Repair Services & Pricing
-            </h1>
-            <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 font-medium max-w-xl mx-auto leading-relaxed">
-              Explore lab-certified hardware restoration services with transparent pricing and expert turnaround.
-            </p>
-          </div>
-
-          {/* Large E-Commerce Style Search Bar */}
-          <div className="pt-1.5">
+          {/* Centered Search Bar Container */}
+          <div className="max-w-3xl lg:max-w-4xl mx-auto w-full">
             <div ref={searchContainerRef} className="relative">
-              <form 
+              <form
                 id="service-search-form"
                 onSubmit={handleSearchSubmit}
-                className="relative flex items-center bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border-2 border-slate-200 dark:border-slate-700 shadow-md shadow-slate-200/50 dark:shadow-none focus-within:border-slate-950 dark:focus-within:border-slate-400 focus-within:ring-4 focus-within:ring-slate-950/5 transition-all p-1 sm:p-1.5"
+                className="relative flex items-center gap-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/95 dark:border-slate-700/90 shadow-sm shadow-slate-200/60 dark:shadow-none focus-within:border-slate-900 dark:focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-slate-900/10 dark:focus-within:ring-indigo-400/20 transition-all p-1 sm:p-1.5"
               >
-                <div className="relative flex-1 flex items-center min-h-[46px] sm:min-h-[50px] pl-3 pr-2">
-                  <Search className="w-5 h-5 text-slate-400 shrink-0 ml-1" />
-                  
+                <div className="relative flex-1 min-w-0 flex items-center min-h-[42px] sm:min-h-[44px] pl-2.5 sm:pl-3 pr-1">
+                  <Search className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
+
                   <input
                     ref={searchInputRef}
                     type="text"
@@ -1518,7 +1344,7 @@ export default function Services() {
                     name="search"
                     autoFocus
                     autoComplete="off"
-                    placeholder="Search by device model, repair type, or problem (e.g. iPhone 13, Screen, Battery)..."
+                    placeholder="Search by device model, repair type, or problem..."
                     value={searchInput}
                     onFocus={() => {
                       if (searchInput.trim().length >= 2) setIsSuggestionsOpen(true);
@@ -1553,7 +1379,7 @@ export default function Services() {
                         setIsSuggestionsOpen(false);
                       }
                     }}
-                    className="w-full h-full border-0 focus:outline-none text-base md:text-sm font-semibold px-3 bg-transparent placeholder:text-slate-400 placeholder:font-normal text-slate-950 dark:text-white"
+                    className="w-full min-w-0 h-full border-0 focus:outline-none text-base md:text-sm font-medium px-2.5 sm:px-3 bg-transparent placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:font-normal text-slate-950 dark:text-white"
                     aria-label="Search repair catalog"
                   />
 
@@ -1563,7 +1389,7 @@ export default function Services() {
                         type="button"
                         id="search-clear-btn"
                         onClick={handleClearSearch}
-                        className="flex items-center gap-1 px-2 py-1 text-xs font-bold text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg transition-all cursor-pointer mr-1 shrink-0"
+                        className="flex items-center gap-1 px-2 py-1 text-xs font-semibold text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer shrink-0"
                         aria-label="Clear search"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -1573,14 +1399,14 @@ export default function Services() {
                   )}
                 </div>
 
-                {/* Search Submit Button */}
+                {/* High-Contrast Search Submit Button */}
                 <button
                   type="submit"
                   id="search-action-btn"
-                  className="h-10 px-4 sm:px-6 rounded-xl sm:rounded-2xl bg-slate-950 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer shrink-0"
+                  className="h-9 sm:h-10 px-3 sm:px-5 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 active:scale-[0.98] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400"
                   aria-label="Search services"
                 >
-                  <Search className="w-4 h-4 text-amber-400" />
+                  <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/90 shrink-0" aria-hidden="true" />
                   <span>Search</span>
                 </button>
               </form>
@@ -1635,33 +1461,42 @@ export default function Services() {
                 </div>
               )}
             </div>
+          </div>
 
-            {/* Popular Search Suggestions Chips with Dynamic Icons */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mt-2.5 text-xs">
-              <span className="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider text-[10px] mr-0.5">
-                Trending:
+          {/* Compact Single-Row Trending Quick Filters */}
+          <div className="max-w-7xl mx-auto w-full">
+            <div
+              id="trending-search-bar"
+              className="flex items-center gap-1.5 w-fit max-w-full mx-auto overflow-x-auto no-scrollbar scroll-smooth py-0.5"
+              aria-label="Trending repair searches"
+            >
+              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0 pr-0.5 select-none">
+                TRENDING:
               </span>
-              {POPULAR_SEARCH_KEYWORDS.map(({ text, icon: ChipIcon }) => (
-                <button
-                  key={text}
-                  type="button"
-                  onClick={() => executeSearch(text)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition-all cursor-pointer border ${
-                    activeQuery.toLowerCase() === text.toLowerCase()
-                      ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-600 shadow-2xs'
-                      : 'bg-white dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-950 dark:hover:text-white'
-                  }`}
-                >
-                  <ChipIcon className="w-3 h-3 text-amber-500 shrink-0" />
-                  <span>{text}</span>
-                </button>
-              ))}
+              {POPULAR_SEARCH_KEYWORDS.map(({ text }) => {
+                const isTrendingActive = activeQuery.toLowerCase() === text.toLowerCase();
+                return (
+                  <button
+                    key={text}
+                    type="button"
+                    aria-pressed={isTrendingActive}
+                    onClick={() => executeSearch(text)}
+                    className={`inline-flex items-center h-8 px-2.5 sm:px-3 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400 ${
+                      isTrendingActive
+                        ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-500 shadow-2xs'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200/90 dark:border-slate-700/90 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-950 dark:hover:text-white active:bg-slate-200/70 dark:active:bg-slate-700'
+                    }`}
+                  >
+                    <span>{text}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Admin shortcut button if logged in */}
           {isAdmin && (
-            <div className="pt-0.5">
+            <div className="flex justify-center pt-0.5">
               <button
                 type="button"
                 onClick={() => navigate('/dashboard/repair-prices')}
@@ -1681,33 +1516,17 @@ export default function Services() {
         <section 
           id="service-filters-section"
           aria-label="Service Filters and Hardware Navigation"
-          className="space-y-3 bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs"
+          className="max-w-7xl mx-auto w-full space-y-2.5 bg-white dark:bg-slate-900 p-2.5 sm:px-3.5 sm:py-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs"
         >
-          {/* Main Top Bar: Device Selector + Filters & Brands Toggle */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          {/* Main Top Bar: Device Categories + Filters & Brands Toggle */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             
-            {/* Left: Hardware Device Form Tabs */}
+            {/* Left: Single-Row Scrollable Device Category Navigation */}
             <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between mb-1.5 sm:hidden">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                  <Smartphone className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Hardware Device</span>
-                </span>
-                {selectedDeviceType !== 'all' && (
-                  <button
-                    type="button"
-                    onClick={() => handleDeviceTypeClick('all')}
-                    className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
-                  >
-                    All Devices
-                  </button>
-                )}
-              </div>
-
               <div 
                 role="tablist" 
                 aria-label="Hardware Device Form"
-                className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none"
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth"
               >
                 {DEVICE_OPTIONS.map((dev) => {
                   const isSelected = selectedDeviceType === dev.id;
@@ -1721,13 +1540,13 @@ export default function Services() {
                         aria-controls="services-catalog-results"
                         type="button"
                         onClick={() => handleDeviceTypeClick(dev.id)}
-                        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400 select-none ${
+                        className={`flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-full text-xs font-semibold sm:font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400 select-none ${
                           isSelected
-                            ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-600 shadow-xs'
-                            : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-950 dark:hover:text-white active:scale-95'
+                            ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-500 shadow-2xs'
+                            : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-slate-200/90 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-950 dark:hover:text-white active:scale-[0.98]'
                         }`}
                       >
-                        <Icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-amber-400' : 'text-slate-400'}`} />
+                        <Icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} aria-hidden="true" />
                         <span>{dev.label}</span>
                       </button>
                     </Tooltip>
@@ -1736,8 +1555,8 @@ export default function Services() {
               </div>
             </div>
 
-            {/* Right: Filters & Brands Toggle Button (Desktop & Mobile triggers) */}
-            <div className="flex items-center gap-2 shrink-0 pt-1 lg:pt-0 border-t border-slate-100 dark:border-slate-800 lg:border-t-0">
+            {/* Right: Filters & Brands Toggle Button (Desktop, Tablet & Mobile triggers) */}
+            <div className="flex items-center gap-2 shrink-0 pt-2 md:pt-0 border-t border-slate-100 dark:border-slate-800 md:border-t-0">
               
               {/* Dynamic Toggle Button */}
               <button
@@ -1752,28 +1571,35 @@ export default function Services() {
                     setIsFiltersExpanded(prev => !prev);
                   }
                 }}
-                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 h-10 px-3.5 rounded-xl font-bold text-xs transition-all cursor-pointer border select-none ${
+                className={`flex-1 md:flex-initial inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-full font-bold text-xs whitespace-nowrap transition-colors cursor-pointer border select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400 ${
                   activeAdvancedFilterCount > 0 || isFiltersExpanded
-                    ? 'bg-slate-900 dark:bg-slate-800 text-white border-slate-900 dark:border-slate-700 shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
+                    ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-500 shadow-2xs'
+                    : 'bg-slate-50 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 border-slate-200/90 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
                 }`}
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <SlidersHorizontal
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    activeAdvancedFilterCount > 0 || isFiltersExpanded
+                      ? 'text-white'
+                      : 'text-slate-500 dark:text-slate-300'
+                  }`}
+                  aria-hidden="true"
+                />
                 <span>Filters & Brands</span>
                 
                 {/* Active Filter Counter Badge */}
                 {activeAdvancedFilterCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[11px] font-black rounded-full bg-amber-400 text-slate-950 shrink-0 shadow-2xs">
+                  <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[11px] font-black rounded-full bg-white text-slate-950 dark:bg-slate-950 dark:text-white shrink-0">
                     {activeAdvancedFilterCount}
                   </span>
                 )}
 
-                {/* Desktop Chevron Indicator */}
+                {/* Desktop & Tablet Chevron Indicator */}
                 <span className="hidden md:inline-block ml-0.5">
                   {isFiltersExpanded ? (
-                    <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                    <ChevronUp className={`w-3.5 h-3.5 ${activeAdvancedFilterCount > 0 || isFiltersExpanded ? 'text-white/90' : 'text-slate-400'}`} />
                   ) : (
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400" />
                   )}
                 </span>
               </button>
@@ -1785,9 +1611,9 @@ export default function Services() {
                     type="button"
                     onClick={handleResetAllFilters}
                     aria-label="Clear all active filters"
-                    className="h-10 px-2.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all flex items-center gap-1 cursor-pointer shrink-0"
+                    className="h-9 px-3 rounded-full text-xs font-bold text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">Clear All</span>
                   </button>
                 </Tooltip>
@@ -1886,7 +1712,7 @@ export default function Services() {
                               : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-950 dark:hover:text-white active:scale-95'
                           }`}
                         >
-                          <IconComponent className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-amber-400' : 'text-slate-500 dark:text-slate-400'}`} />
+                          <IconComponent className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
                           <span>{cat.label}</span>
                         </button>
                       );
@@ -1949,27 +1775,43 @@ export default function Services() {
         {/* ========================================================= */}
         {/* 3. CATALOG CONTROL BAR (COUNT, SORT, RESET)               */}
         {/* ========================================================= */}
-        <section ref={catalogSectionRef} className="space-y-4 scroll-mt-24">
+        <section id="services-catalog-results" ref={catalogSectionRef} className="space-y-4 scroll-mt-24">
           
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 px-1">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-lg sm:text-xl md:text-2xl font-black text-slate-950 dark:text-white tracking-tight">
-                  {activeQuery ? 'Search Results' : 'Available Services'}
+          <div
+            id="available-services-header"
+            className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 px-2.5 py-2 -mx-1.5 rounded-2xl transition-all duration-300 ${
+              isResultsHighlighted
+                ? 'bg-indigo-50/90 dark:bg-indigo-950/50 ring-2 ring-indigo-500/40 dark:ring-indigo-400/50 shadow-xs'
+                : 'bg-transparent ring-0'
+            }`}
+          >
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2
+                  id="available-services-heading"
+                  className="text-lg sm:text-xl md:text-2xl font-black text-slate-950 dark:text-white tracking-tight"
+                >
+                  {availableServicesHeading}
                 </h2>
-                <Badge variant="outline" className="font-extrabold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-xs px-2 py-0.5 shadow-2xs">
+                <Badge variant="outline" className="font-extrabold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-xs px-2 py-0.5 shadow-2xs shrink-0">
                   {totalItems} {totalItems === 1 ? 'service' : 'services'}
                 </Badge>
               </div>
               {activeQuery && (
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   Showing results for <span className="font-bold text-slate-950 dark:text-white">"{activeQuery}"</span>
+                  {searchAnalysis.recognizedRepairType && searchAnalysis.recognizedDevice && (
+                    <span> • {searchAnalysis.recognizedRepairType.label}</span>
+                  )}
+                  {searchAnalysis.recognizedProblem && searchAnalysis.recognizedDevice && (
+                    <span> • {searchAnalysis.recognizedProblem.label}</span>
+                  )}
                 </p>
               )}
             </div>
 
             {/* Sorting & Reset Controls */}
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
               <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 shadow-2xs">
                 <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
                 <span className="text-[11px] text-slate-400 dark:text-slate-500 font-normal">Sort:</span>
@@ -1985,12 +1827,27 @@ export default function Services() {
                 </select>
               </div>
 
+              {(activeQuery || searchInput.trim()) && (
+                <Button
+                  id="reset-search-btn"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => resetSearchState({ focusInput: false })}
+                  className="text-xs font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer h-8 px-2.5 shrink-0"
+                >
+                  <X className="w-3.5 h-3.5 mr-1" />
+                  Reset Search
+                </Button>
+              )}
+
               {totalActiveFilterCount > 0 && (
                 <Button
+                  type="button"
                   variant="ghost"
                   size="sm"
                   onClick={handleResetAllFilters}
-                  className="text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 rounded-xl cursor-pointer h-8 px-2.5"
+                  className="text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 rounded-xl cursor-pointer h-8 px-2.5 shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5 mr-1" />
                   Reset
@@ -2140,27 +1997,20 @@ export default function Services() {
           {/* 6. EMPTY STATE                                            */}
           {/* ========================================================= */}
           {!loading && !error && paginatedItems.length === 0 && (
-            <div className="p-8 sm:p-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-6 shadow-xs max-w-2xl mx-auto">
+            <div
+              id="services-empty-state"
+              className="p-8 sm:p-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-6 shadow-xs max-w-2xl mx-auto"
+            >
               <div className="w-14 h-14 bg-amber-50 dark:bg-amber-950/60 border border-amber-200/60 dark:border-amber-800/80 rounded-2xl flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
                 <Search className="w-7 h-7" />
               </div>
               
               <div className="space-y-2">
                 <h3 className="text-xl sm:text-2xl font-black text-slate-950 dark:text-white tracking-tight">
-                  {activeQuery 
-                    ? `No repair services found for "${activeQuery}"` 
-                    : selectedDeviceType !== 'all' || selectedCategory !== 'all' || selectedBrand !== 'All Brands'
-                      ? `No services found matching current filters`
-                      : 'No matching services found'
-                  }
+                  {emptyStateInfo.title}
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium leading-relaxed max-w-md mx-auto">
-                  {selectedDeviceType === 'laptop'
-                    ? 'No laptop services are currently cataloged online. MTS Lab Kathmandu provides comprehensive chip-level MacBook & laptop hardware repair upon physical inspection.'
-                    : selectedDeviceType === 'tv'
-                      ? 'No smart TV panel services are currently cataloged online. MTS Lab provides laser line bonding and TV panel recovery at our Kathmandu Hub.'
-                      : 'We could not find an exact match in our online catalog. Contact MTS Lab directly for an immediate free quotation on unlisted models.'
-                  }
+                  {emptyStateInfo.description}
                 </p>
 
                 {/* Active Filter Chips in Empty State */}
@@ -2197,33 +2047,57 @@ export default function Services() {
                 </span>
                 <ul className="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 list-disc list-inside">
                   <li>Check your spelling or try synonyms (e.g., <span className="font-semibold text-slate-800 dark:text-slate-200">"screen"</span> instead of <span className="font-semibold text-slate-800 dark:text-slate-200">"display"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"battery"</span> instead of <span className="font-semibold text-slate-800 dark:text-slate-200">"charging"</span>).</li>
-                  <li>Search by specific device model (e.g., <span className="font-semibold text-slate-800 dark:text-slate-200">"iPhone 13"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"S23 Ultra"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"Pixel 7"</span>).</li>
-                  <li>Search by issue or component (e.g., <span className="font-semibold text-slate-800 dark:text-slate-200">"camera"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"speaker"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"water damage"</span>).</li>
+                  <li>Search by specific device model (e.g., <span className="font-semibold text-slate-800 dark:text-slate-200">"iPhone 13"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"Samsung S23"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"MacBook Air"</span>).</li>
+                  <li>Search by issue or component (e.g., <span className="font-semibold text-slate-800 dark:text-slate-200">"green line"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"camera"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"water damage"</span>).</li>
                 </ul>
               </div>
 
               <div className="space-y-3 pt-2">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
                   <a
-                    href={`tel:${MTS_PHONE}`}
-                    className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-xs transition-all"
-                  >
-                    <PhoneCall className="w-4 h-4 text-emerald-400" />
-                    <span>Call MTS Lab ({MTS_PHONE_DISPLAY})</span>
-                  </a>
-
-                  <a
-                    href={`https://wa.me/${MTS_WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hello MTS Lab, I am looking for repair service for: ${activeQuery || selectedBrand}`)}`}
+                    id="empty-state-whatsapp-btn"
+                    href={emptyStateInfo.whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-xs transition-all"
                   >
                     <MessageCircle className="w-4 h-4" />
-                    <span>Inquire on WhatsApp</span>
+                    <span>Enquire on WhatsApp</span>
+                  </a>
+
+                  <a
+                    href={`tel:${MTS_PHONE}`}
+                    className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-xs transition-all"
+                  >
+                    <PhoneCall className="w-4 h-4 text-emerald-400" />
+                    <span>Call MTS Lab ({MTS_PHONE_DISPLAY})</span>
                   </a>
                 </div>
 
-                <div className="pt-2">
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  {emptyStateInfo.reason === 'brand_conflict' && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleBrandClick('All Brands')}
+                      className="text-xs font-bold text-slate-700 dark:text-slate-200 rounded-xl cursor-pointer"
+                    >
+                      Clear "{selectedBrand}" Brand Filter
+                    </Button>
+                  )}
+
+                  {activeQuery && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => resetSearchState({ focusInput: true })}
+                      className="text-xs font-bold text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5 mr-1" />
+                      Reset Search
+                    </Button>
+                  )}
+
                   <Button
                     variant="ghost"
                     size="sm"
@@ -2255,7 +2129,8 @@ export default function Services() {
                 {paginatedItems.map((item) => {
                   const catInfo = getCategoryInfo(item.category, item.serviceName);
                   const CategoryIcon = catInfo.icon;
-                  const fullDeviceName = `${item.brand} ${item.model}${item.variant ? ` ${item.variant}` : ''}`;
+                  const fullDeviceName = getCleanCatalogDeviceName(item);
+                  const displayServiceTitle = formatServiceCardDisplayTitle(item, searchAnalysis);
                   const isTablet = item.deviceType === 'Tablet' || item.deviceType === 'iPad';
                   const isLaptop = item.deviceType === 'Laptop';
                   const isTv = item.deviceType === 'Smart TV' || item.deviceType === 'TV';
@@ -2267,7 +2142,7 @@ export default function Services() {
                       key={item.id}
                       tabIndex={0}
                       role="link"
-                      aria-label={`View repair service details for ${item.serviceName} - ${fullDeviceName}`}
+                      aria-label={`View repair service details for ${displayServiceTitle} - ${fullDeviceName}`}
                       onClick={() => {
                         useServiceCache.getState().setScrollY(window.scrollY);
                         navigate(serviceUrl);
@@ -2313,7 +2188,7 @@ export default function Services() {
                           </div>
 
                           <h3 className="text-xs sm:text-sm font-black text-slate-950 dark:text-white tracking-tight leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-2 min-h-[2rem] sm:min-h-[2.25rem] flex items-center">
-                            {item.serviceName}
+                            {displayServiceTitle}
                           </h3>
                         </div>
                       </div>
@@ -2636,7 +2511,7 @@ export default function Services() {
                               : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 active:scale-95'
                           }`}
                         >
-                          <IconComponent className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-amber-400' : 'text-slate-400'}`} />
+                          <IconComponent className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
                           <span>{cat.label}</span>
                         </button>
                       );

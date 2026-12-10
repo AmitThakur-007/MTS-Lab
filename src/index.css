@@ -1223,6 +1223,18 @@
   box-shadow: var(--shadow-popover);
 }
 
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* ==========================================================================
    MTS Lab — Phase 2 Centralized Dashboard Surface & Control Bridge Classes
    ========================================================================== */
