@@ -1037,8 +1037,8 @@ export default function Shop() {
                       />
                       {/* Light Mode: subtle charcoal scrim strictly behind left text zone (0-36%); zero wash on devices or right side */}
                       <div className="dark:hidden absolute inset-0 pointer-events-none bg-[linear-gradient(90deg,rgba(22,24,26,0.88)_0%,rgba(22,24,26,0.72)_22%,rgba(22,24,26,0.28)_33%,rgba(22,24,26,0)_42%)]" />
-                      {/* Dark Mode: preserved theme-specific gradient */}
-                      <div className="hidden dark:block absolute inset-0 pointer-events-none bg-gradient-to-r from-[#0b0f17] via-[#0b0f17]/88 via-42% to-[#0b0f17]/10" />
+                      {/* Dark Mode: tight Obsidian scrim strictly behind left text zone (0-35%); zero veil over devices or right side */}
+                      <div className="hidden dark:block absolute inset-0 pointer-events-none bg-[linear-gradient(90deg,rgba(11,15,23,0.9)_0%,rgba(11,15,23,0.72)_22%,rgba(11,15,23,0.26)_33%,rgba(11,15,23,0)_41%)]" />
                     </div>
 
                     {/* Banner Typography & CTA Inside Unified Design (kept clear of center-right product zone) */}
@@ -1787,7 +1787,7 @@ export default function Shop() {
                       alt={promoBanner.title}
                     />
                     <div className="dark:hidden absolute inset-0 pointer-events-none bg-[linear-gradient(90deg,rgba(22,24,26,0.88)_0%,rgba(22,24,26,0.72)_22%,rgba(22,24,26,0.28)_33%,rgba(22,24,26,0)_42%)]" />
-                    <div className="hidden dark:block absolute inset-0 pointer-events-none bg-gradient-to-r from-[#0b0f17] via-[#0b0f17]/88 via-42% to-[#0b0f17]/10" />
+                    <div className="hidden dark:block absolute inset-0 pointer-events-none bg-[linear-gradient(90deg,rgba(11,15,23,0.9)_0%,rgba(11,15,23,0.72)_22%,rgba(11,15,23,0.26)_33%,rgba(11,15,23,0)_41%)]" />
                   </div>
                   <div className="relative z-10 w-full px-4 pb-5 pt-2 sm:px-6 sm:pb-6 md:px-8 md:pb-7 lg:px-10 lg:py-8 xl:px-12 lg:max-w-[335px] xl:max-w-[435px] 2xl:max-w-[485px] space-y-2">
                     {promoBanner.subtitle && (

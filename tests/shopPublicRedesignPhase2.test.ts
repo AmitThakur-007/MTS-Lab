@@ -81,6 +81,11 @@ test('Phase 2 — MTS Lab Public Shop Light/Dark, UX & Backend Search/Filter Upg
     );
     assert.match(heroSection, /dark:hidden/, 'Light Mode scrim must stay isolated from Dark Mode');
     assert.match(heroSection, /hidden dark:block/, 'Dark Mode scrim must stay preserved and isolated from Light Mode');
+    assert.doesNotMatch(
+      heroSection,
+      /via-\[#0b0f17\]\/88|via-42%|to-\[#0b0f17\]\/10/,
+      'Dark Mode hero scrim must fade to transparent before the center-right product area instead of dimming the device'
+    );
     assert.match(heroSection, /bg-slate-100/, 'Hero banner frame adapts to Light Mode surface cleanly');
 
     const promoSection = shopCode.match(/aria-label="Category Promotional Campaign"[\s\S]*?sectionEnabled\.guarantee/);
@@ -94,6 +99,11 @@ test('Phase 2 — MTS Lab Public Shop Light/Dark, UX & Backend Search/Filter Upg
       promoSection[0],
       /via-slate-100\/92|to-slate-100\/10|from-slate-100/,
       'Promo banner must never wash out product photography in Light Mode'
+    );
+    assert.doesNotMatch(
+      promoSection[0],
+      /via-\[#0b0f17\]\/88|via-42%|to-\[#0b0f17\]\/10/,
+      'Dark Mode promo scrim must fade to transparent before the center-right product area'
     );
 
     const storefrontSkeleton = skeletonsCode.match(/export function ShopPublicStorefrontSkeleton[\s\S]*?export function ShopProductProfileSkeleton/);
