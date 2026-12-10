@@ -301,12 +301,12 @@ export default function Home() {
                 <Link
                   to="/track"
                   id="home-track-repair-btn"
-                  className="inline-flex items-center justify-center gap-1.5 h-11 sm:h-12 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-950 font-bold text-xs sm:text-sm shrink-0 shadow-sm transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 h-11 sm:h-12 px-4 sm:px-5 rounded-xl border border-transparent bg-white hover:bg-slate-100 active:bg-slate-200 active:scale-[0.98] text-slate-950 dark:bg-blue-600 dark:hover:bg-blue-700 dark:active:bg-blue-800 dark:text-white font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 shadow-sm transition-all outline-none select-none cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:pointer-events-none disabled:opacity-60 aria-disabled:pointer-events-none aria-disabled:opacity-60"
                   aria-label="Track your repair status"
                 >
-                  <Search className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <Search className="w-3.5 h-3.5 text-blue-600 dark:text-white shrink-0" aria-hidden="true" />
                   <span>Track</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-500 dark:text-white shrink-0" aria-hidden="true" />
                 </Link>
               </div>
 

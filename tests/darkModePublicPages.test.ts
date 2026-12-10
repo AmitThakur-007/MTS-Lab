@@ -152,3 +152,43 @@ test('MTS Lab Official Brand & Contact Information Integrity', () => {
   // Location
   assert.ok(contactContent.includes('New Road'), 'Contact page must preserve New Road location');
 });
+
+test('Home Page Track Repair Status Button Dark Mode Contrast & Parity', () => {
+  const homePath = path.resolve(process.cwd(), 'src/pages/Home.tsx');
+  const homeContent = fs.readFileSync(homePath, 'utf8');
+
+  // Verify Find Price primary blue tokens exist for comparison
+  assert.ok(
+    homeContent.includes('id="home-quick-search-button"') &&
+      homeContent.includes('dark:bg-blue-600 dark:hover:bg-blue-700'),
+    'Find Price button must preserve primary dark blue styling'
+  );
+
+  const trackMatch = homeContent.match(/id="home-track-repair-btn"[\s\S]*?<\/Link>/);
+  assert.ok(trackMatch, 'Track button (#home-track-repair-btn) must exist in Home.tsx');
+  const trackMarkup = trackMatch[0];
+
+  // Preserves Light Mode crisp white surface & dark slate text
+  assert.ok(trackMarkup.includes('bg-white'), 'Track button must preserve light mode white background');
+  assert.ok(trackMarkup.includes('hover:bg-slate-100'), 'Track button must preserve light mode hover');
+  assert.ok(trackMarkup.includes('text-slate-950'), 'Track button must preserve light mode text contrast');
+
+  // Dark Mode matches Find Price primary blue + white text and interactive states
+  assert.ok(trackMarkup.includes('dark:bg-blue-600'), 'Track button must use dark:bg-blue-600');
+  assert.ok(trackMarkup.includes('dark:hover:bg-blue-700'), 'Track button must use dark:hover:bg-blue-700');
+  assert.ok(trackMarkup.includes('dark:active:bg-blue-800'), 'Track button must define dark:active state');
+  assert.ok(trackMarkup.includes('dark:text-white'), 'Track button text must be white in Dark Mode');
+  assert.ok(trackMarkup.includes('focus-visible:ring-2'), 'Track button must define visible focus ring');
+  assert.ok(
+    trackMarkup.includes('disabled:opacity-60') && trackMarkup.includes('aria-disabled:opacity-60'),
+    'Track button must define readable disabled state'
+  );
+
+  // Both Search and ChevronRight icons must be white in Dark Mode
+  const darkWhiteIcons = trackMarkup.match(/dark:text-white/g) || [];
+  assert.ok(
+    darkWhiteIcons.length >= 3,
+    `Track button and both icons must use dark:text-white (found ${darkWhiteIcons.length})`
+  );
+});
+

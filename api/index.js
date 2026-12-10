@@ -19578,7 +19578,7 @@ function parseScheduleInputField(isoValue, dateValue, timeValue, fieldName, defa
 }
 async function listBannerCategories(options) {
   await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  const snapshot = await hydrateSnapshotFromSupabase(Boolean(options?.forceRefresh));
   const map = /* @__PURE__ */ new Map();
   for (const seed of DEFAULT_BANNER_CATEGORY_SEEDS) {
     if (!snapshot.deletedCategoryIds.includes(seed.id)) {
@@ -19748,9 +19748,9 @@ async function deleteBannerCategory(id, actor) {
   await persistCmsAuditEvent("PROMO_CATEGORY", "DELETE", id, { id, name: existing.name }, actor);
   await broadcastServerChange("BannerCategory", "DELETE", id);
 }
-async function getSlideshowTimingSettings() {
+async function getSlideshowTimingSettings(options) {
   await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  const snapshot = await hydrateSnapshotFromSupabase(Boolean(options?.forceRefresh));
   if (slideshowSettingsTableSupported) {
     try {
       const { data, error } = await supabaseAdmin.from("SlideshowSettings").select("*").eq("id", "default").maybeSingle();
@@ -19818,7 +19818,7 @@ async function updateSlideshowTimingSettings(input, actor) {
 }
 async function listPromotionalBanners(filters) {
   await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  const snapshot = await hydrateSnapshotFromSupabase(Boolean(filters?.forceRefresh));
   const bannerMap = /* @__PURE__ */ new Map();
   if (promoBannerTableSupported) {
     try {
@@ -20377,9 +20377,10 @@ async function handlePublicPromotionalBanners(req, res) {
         publicOnly: true,
         categoryId,
         sortBy: "displayOrder",
-        sortDir: "asc"
+        sortDir: "asc",
+        forceRefresh: true
       }),
-      getSlideshowTimingSettings(),
+      getSlideshowTimingSettings({ forceRefresh: true }),
       listBannerCategories({ activeOnly: true })
     ]);
     return res.json({
