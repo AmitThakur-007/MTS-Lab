@@ -57,6 +57,7 @@ import {
   MANAGEMENT_ONLY_ROLES,
   ATTENDANCE_ROLES,
   REVENUE_ROLES,
+  SLIDESHOW_CMS_ROLES,
   INVENTORY_ROLES,
   TECHNICIAN_WORKSPACE_ROLES,
   SHOP_MANAGEMENT_ROLES,
@@ -414,7 +415,7 @@ export default function Dashboard() {
           <Route
             path="slides"
             element={
-              <RoleGuard allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+              <RoleGuard allowedRoles={SLIDESHOW_CMS_ROLES}>
                 <SlideshowManagement />
               </RoleGuard>
             }

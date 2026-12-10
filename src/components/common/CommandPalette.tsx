@@ -48,6 +48,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/lib/utils';
 import { formatDeviceName } from '@/lib/device';
 import { normalizeRole, isTechnicianRole, hasAnyRole } from '@/lib/roles';
+import { SLIDESHOW_CMS_ROLES } from '@/lib/dashboardRoutes';
 import { Tooltip } from '@/components/ui/tooltip';
 
 export interface CommandPaletteProps {
@@ -338,11 +339,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         id: 'nav-slides',
         category: 'Navigation',
         title: 'Slideshow CMS',
-        subtitle: 'Hero homepage visual banners, promotions and announcements',
+        subtitle: 'Promotional banners, media layouts & Kathmandu schedules',
         icon: Layers,
         action: () => navigate('/dashboard/slides'),
         keywords: ['slides', 'banners', 'carousel', 'cms'],
-        roles: ['SUPER_ADMIN', 'ADMIN'],
+        roles: [...SLIDESHOW_CMS_ROLES],
       },
       {
         id: 'nav-shop-overview',

@@ -1,8 +1,8 @@
 // api/_server/app.ts
 import express from "express";
 import cookieParser from "cookie-parser";
-import path15 from "path";
-import fs15 from "fs";
+import path17 from "path";
+import fs17 from "fs";
 
 // api/_server/routes/auth.ts
 import { Router } from "express";
@@ -18964,13 +18964,1873 @@ router12.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async
 });
 var slides_default = router12;
 
-// api/_server/routes/products.ts
+// api/_server/routes/slidesCms.ts
 import { Router as Router13 } from "express";
+import multer5 from "multer";
+import fs7 from "fs";
+import path7 from "path";
+import crypto4 from "crypto";
 
-// api/_server/services/shopStorage.ts
+// api/_server/services/promotionalBannersStorage.ts
 import fs6 from "fs";
 import path6 from "path";
 import { v4 as uuidv417 } from "uuid";
+
+// src/lib/nepalDate.ts
+var NEPAL_TIMEZONE2 = "Asia/Kathmandu";
+var NPT_OFFSET_MINUTES2 = 5 * 60 + 45;
+var NPT_OFFSET_MS2 = NPT_OFFSET_MINUTES2 * 60 * 1e3;
+
+// src/types/promotionalBanner.ts
+var MAX_BANNER_IMAGE_BYTES = 8 * 1024 * 1024;
+var DEFAULT_DESKTOP_IMAGE_CONFIG = {
+  width: "100%",
+  height: "420px",
+  aspectRatio: "16/5",
+  maxWidth: "100%",
+  maxHeight: "560px",
+  objectFit: "cover",
+  objectPosition: "center",
+  focalX: 50,
+  focalY: 50
+};
+var DEFAULT_MOBILE_IMAGE_CONFIG = {
+  width: "100%",
+  height: "440px",
+  aspectRatio: "3/4",
+  maxWidth: "100%",
+  maxHeight: "540px",
+  objectFit: "cover",
+  objectPosition: "center",
+  focalX: 50,
+  focalY: 50
+};
+var DEFAULT_SLIDESHOW_TIMING_SETTINGS = {
+  autoplayEnabled: true,
+  slideDurationSeconds: 5,
+  transitionStyle: "fade",
+  transitionDurationMs: 500,
+  pauseOnHover: true,
+  pauseOnFocus: true,
+  showControls: true,
+  showIndicators: true,
+  loop: true,
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  updatedByName: "System"
+};
+var DEFAULT_BANNER_CATEGORY_SEEDS = [
+  {
+    id: "cat-iphone-repair",
+    name: "iPhone Repair",
+    slug: "iphone-repair",
+    description: "Promotions for Apple iPhone screen, housing, and logic board services",
+    color: "#6366F1",
+    displayOrder: 1
+  },
+  {
+    id: "cat-samsung-repair",
+    name: "Samsung Repair",
+    slug: "samsung-repair",
+    description: "Promotions for Samsung Galaxy OLED, Fold, and Ultra devices",
+    color: "#2563EB",
+    displayOrder: 2
+  },
+  {
+    id: "cat-display-replacement",
+    name: "Display Replacement",
+    slug: "display-replacement",
+    description: "Factory-grade OLED, AMOLED, and front glass refurbishment campaigns",
+    color: "#059669",
+    displayOrder: 3
+  },
+  {
+    id: "cat-back-panel-replacement",
+    name: "Back Panel Replacement",
+    slug: "back-panel-replacement",
+    description: "Laser-calibrated rear glass and frame restoration offers",
+    color: "#0D9488",
+    displayOrder: 4
+  },
+  {
+    id: "cat-battery-replacement",
+    name: "Battery Replacement",
+    slug: "battery-replacement",
+    description: "High-capacity warranty-backed battery replacement campaigns",
+    color: "#D97706",
+    displayOrder: 5
+  },
+  {
+    id: "cat-smartphone-accessories",
+    name: "Smartphone Accessories",
+    slug: "smartphone-accessories",
+    description: "Featured chargers, cables, cases, and tempered glass bundles",
+    color: "#8B5CF6",
+    displayOrder: 6
+  },
+  {
+    id: "cat-special-promotions",
+    name: "Special Promotions",
+    slug: "special-promotions",
+    description: "Seasonal offers, festive campaigns, and limited-time repair discounts",
+    color: "#E11D48",
+    displayOrder: 7
+  },
+  {
+    id: "cat-general-announcements",
+    name: "General Announcements",
+    slug: "general-announcements",
+    description: "Lab hours, turnaround updates, and customer service notices",
+    color: "#475569",
+    displayOrder: 8
+  }
+];
+function sanitizeBannerText(value, maxLength = 2e3) {
+  if (value === null || value === void 0) return "";
+  return String(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, maxLength);
+}
+function sanitizeOptionalBannerText(value, maxLength = 2e3) {
+  const cleaned = sanitizeBannerText(value, maxLength);
+  return cleaned ? cleaned : null;
+}
+function slugifyBannerCategory(value) {
+  return String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+}
+function sanitizeBannerCtaUrl(rawUrl2) {
+  if (rawUrl2 === null || rawUrl2 === void 0) return null;
+  const trimmed = String(rawUrl2).trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 1e3) return null;
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) return null;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+function isValidBannerImageUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.length > 1500) return false;
+  if (trimmed.startsWith("/uploads/") || trimmed.startsWith("/assets/") || trimmed.startsWith("/images/")) {
+    return !trimmed.includes("..");
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+function normalizeViewportImageConfig(raw, defaults) {
+  const validFits = /* @__PURE__ */ new Set(["cover", "contain"]);
+  const validPositions = /* @__PURE__ */ new Set([
+    "center",
+    "top",
+    "bottom",
+    "left",
+    "right",
+    "custom"
+  ]);
+  const validAspects = /* @__PURE__ */ new Set([
+    "auto",
+    "16/5",
+    "21/9",
+    "16/9",
+    "2/1",
+    "4/3",
+    "3/4",
+    "4/5",
+    "9/16",
+    "1/1"
+  ]);
+  const cleanCssDim = (val, fallback) => {
+    const str = sanitizeBannerText(val, 24);
+    if (!str) return fallback;
+    if (/^(auto|100%|\d{1,4}(px|%|rem|vh|vw))$/i.test(str)) {
+      return str;
+    }
+    return fallback;
+  };
+  const clampPct = (val, fallback) => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(100, Math.max(0, Math.round(n)));
+  };
+  const fit = String(raw?.objectFit || "").toLowerCase();
+  const pos = String(raw?.objectPosition || "").toLowerCase();
+  const aspect = String(raw?.aspectRatio || "");
+  return {
+    width: cleanCssDim(raw?.width, defaults.width),
+    height: cleanCssDim(raw?.height, defaults.height),
+    aspectRatio: validAspects.has(aspect) ? aspect : defaults.aspectRatio,
+    maxWidth: cleanCssDim(raw?.maxWidth, defaults.maxWidth),
+    maxHeight: cleanCssDim(raw?.maxHeight, defaults.maxHeight),
+    objectFit: validFits.has(fit) ? fit : defaults.objectFit,
+    objectPosition: validPositions.has(pos) ? pos : defaults.objectPosition,
+    focalX: clampPct(raw?.focalX, defaults.focalX),
+    focalY: clampPct(raw?.focalY, defaults.focalY)
+  };
+}
+function parseKathmanduDateTimeToIso(dateStr, timeStr, defaultTime = "00:00") {
+  const cleanDate = sanitizeBannerText(dateStr, 20);
+  if (!cleanDate) {
+    return { iso: null };
+  }
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cleanDate);
+  if (!dateMatch) {
+    return { iso: null, error: "Date must be formatted as YYYY-MM-DD." };
+  }
+  const year = Number(dateMatch[1]);
+  const month = Number(dateMatch[2]);
+  const day = Number(dateMatch[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return { iso: null, error: "Calendar date is out of range." };
+  }
+  const checkUtc = new Date(Date.UTC(year, month - 1, day));
+  if (checkUtc.getUTCFullYear() !== year || checkUtc.getUTCMonth() !== month - 1 || checkUtc.getUTCDate() !== day) {
+    return { iso: null, error: "Invalid calendar date." };
+  }
+  const cleanTime = sanitizeBannerText(timeStr, 10) || defaultTime;
+  const timeMatch = /^(\d{2}):(\d{2})$/.exec(cleanTime);
+  if (!timeMatch) {
+    return { iso: null, error: "Time must be formatted as HH:mm." };
+  }
+  const hours = Number(timeMatch[1]);
+  const minutes = Number(timeMatch[2]);
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return { iso: null, error: "Time hours/minutes are out of range." };
+  }
+  const seconds = cleanTime === "23:59" && defaultTime === "23:59" && !timeStr ? 59 : 0;
+  const utcMs = Date.UTC(year, month - 1, day, hours, minutes, seconds, 0) - NPT_OFFSET_MS2;
+  return { iso: new Date(utcMs).toISOString() };
+}
+function computeBannerLifecycleStatus(banner, refDate = /* @__PURE__ */ new Date()) {
+  if (!banner.isPublished) {
+    return "DRAFT";
+  }
+  if (!banner.isActive) {
+    return "INACTIVE";
+  }
+  const nowMs = refDate.getTime();
+  if (banner.scheduleEndAt) {
+    const endMs = new Date(banner.scheduleEndAt).getTime();
+    if (!Number.isNaN(endMs) && nowMs >= endMs) {
+      return "EXPIRED";
+    }
+  }
+  if (banner.scheduleStartAt) {
+    const startMs = new Date(banner.scheduleStartAt).getTime();
+    if (!Number.isNaN(startMs) && nowMs < startMs) {
+      return "SCHEDULED";
+    }
+  }
+  return "ACTIVE";
+}
+function isPromotionalBannerPublicEligible(banner, refDate = /* @__PURE__ */ new Date()) {
+  if (!isValidBannerImageUrl(banner.desktopImageUrl)) return false;
+  return computeBannerLifecycleStatus(banner, refDate) === "ACTIVE";
+}
+function computeBannerStats(banners, refDate = /* @__PURE__ */ new Date()) {
+  const stats = {
+    total: banners.length,
+    active: 0,
+    scheduled: 0,
+    draft: 0,
+    expired: 0,
+    inactive: 0
+  };
+  for (const banner of banners) {
+    const status = computeBannerLifecycleStatus(banner, refDate);
+    if (status === "ACTIVE") stats.active += 1;
+    else if (status === "SCHEDULED") stats.scheduled += 1;
+    else if (status === "DRAFT") stats.draft += 1;
+    else if (status === "EXPIRED") stats.expired += 1;
+    else stats.inactive += 1;
+  }
+  return stats;
+}
+
+// api/_server/services/promotionalBannersStorage.ts
+var DATA_DIR4 = path6.join(process.cwd(), "data");
+var CMS_CACHE_FILE = path6.join(DATA_DIR4, "promotional_banners_cms.json");
+var VALID_TEXT_ALIGNS = /* @__PURE__ */ new Set(["left", "center", "right"]);
+var VALID_CONTENT_POSITIONS = /* @__PURE__ */ new Set(["left", "center", "right"]);
+var VALID_OVERLAY_STRENGTHS = /* @__PURE__ */ new Set(["none", "subtle", "medium", "strong"]);
+var VALID_TRANSITIONS = /* @__PURE__ */ new Set(["fade", "slide", "none"]);
+var promoBannerTableSupported = null;
+var promoCategoryTableSupported = null;
+var slideshowSettingsTableSupported = null;
+var schemaDetectPromise = null;
+var snapshotHydratePromise = null;
+var lastSupabaseHydrateAt = 0;
+var emptySnapshot = () => ({
+  banners: {},
+  categories: {},
+  settings: null,
+  deletedBannerIds: [],
+  deletedCategoryIds: []
+});
+var memorySnapshot = emptySnapshot();
+function ensureDataDir() {
+  if (!fs6.existsSync(DATA_DIR4)) {
+    try {
+      fs6.mkdirSync(DATA_DIR4, { recursive: true });
+    } catch (_) {
+    }
+  }
+}
+function loadLocalSnapshot() {
+  ensureDataDir();
+  try {
+    if (fs6.existsSync(CMS_CACHE_FILE)) {
+      const parsed = JSON.parse(fs6.readFileSync(CMS_CACHE_FILE, "utf-8"));
+      return {
+        banners: parsed?.banners && typeof parsed.banners === "object" ? parsed.banners : {},
+        categories: parsed?.categories && typeof parsed.categories === "object" ? parsed.categories : {},
+        settings: parsed?.settings && typeof parsed.settings === "object" ? parsed.settings : null,
+        deletedBannerIds: Array.isArray(parsed?.deletedBannerIds) ? parsed.deletedBannerIds : [],
+        deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
+        hydratedAt: parsed?.hydratedAt
+      };
+    }
+  } catch (_) {
+  }
+  return emptySnapshot();
+}
+function saveLocalSnapshot(snapshot) {
+  ensureDataDir();
+  try {
+    const tmp = `${CMS_CACHE_FILE}.${process.pid}.tmp`;
+    fs6.writeFileSync(tmp, JSON.stringify({ ...snapshot, hydratedAt: (/* @__PURE__ */ new Date()).toISOString() }, null, 2));
+    fs6.renameSync(tmp, CMS_CACHE_FILE);
+  } catch (err) {
+    console.warn("[PROMO CMS LOCAL SAVE WARN]", err);
+  }
+}
+async function detectSchemaCapabilities() {
+  if (promoBannerTableSupported !== null && promoCategoryTableSupported !== null && slideshowSettingsTableSupported !== null) {
+    return;
+  }
+  if (schemaDetectPromise) return schemaDetectPromise;
+  schemaDetectPromise = (async () => {
+    const tasks = [];
+    if (promoBannerTableSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from("PromotionalBanner").select("id").limit(1);
+            promoBannerTableSupported = !error;
+          } catch {
+            promoBannerTableSupported = false;
+          }
+        })()
+      );
+    }
+    if (promoCategoryTableSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from("BannerCategory").select("id").limit(1);
+            promoCategoryTableSupported = !error;
+          } catch {
+            promoCategoryTableSupported = false;
+          }
+        })()
+      );
+    }
+    if (slideshowSettingsTableSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from("SlideshowSettings").select("id").limit(1);
+            slideshowSettingsTableSupported = !error;
+          } catch {
+            slideshowSettingsTableSupported = false;
+          }
+        })()
+      );
+    }
+    await Promise.all(tasks);
+  })().finally(() => {
+    schemaDetectPromise = null;
+  });
+  return schemaDetectPromise;
+}
+async function persistCmsAuditEvent(resource, action, entityId, payload, actor) {
+  try {
+    await supabaseAdmin.from("AuditLog").insert([
+      {
+        id: uuidv417(),
+        userId: actor?.id || null,
+        userEmail: actor?.email || null,
+        userName: actor?.name || "System",
+        userRole: actor?.role || null,
+        action: `PROMO_CMS_ENTITY_${action}`,
+        resource,
+        resourceId: entityId,
+        status: "SUCCESS",
+        details: `${resource} ${action} (${entityId})`,
+        metadata: JSON.stringify(payload || {}),
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ]);
+  } catch (err) {
+    console.warn("[PROMO CMS AUDIT SYNC WARN]", err);
+  }
+}
+async function hydrateSnapshotFromSupabase(force = false) {
+  const now = Date.now();
+  if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4e3) {
+    return memorySnapshot;
+  }
+  if (!force && snapshotHydratePromise) {
+    return snapshotHydratePromise;
+  }
+  const run = (async () => {
+    const next = loadLocalSnapshot();
+    try {
+      const { data: logs, error } = await supabaseAdmin.from("AuditLog").select("action,resource,resourceId,metadata,createdAt").in("action", ["PROMO_CMS_ENTITY_UPSERT", "PROMO_CMS_ENTITY_DELETE"]).in("resource", ["PROMO_BANNER", "PROMO_CATEGORY", "PROMO_SETTINGS"]).order("createdAt", { ascending: true }).limit(3500);
+      if (!error && Array.isArray(logs)) {
+        const deletedBanners = new Set(next.deletedBannerIds);
+        const deletedCategories = new Set(next.deletedCategoryIds);
+        for (const row of logs) {
+          const entityId = String(row.resourceId || "");
+          if (!entityId) continue;
+          let parsedMeta = null;
+          if (row.action === "PROMO_CMS_ENTITY_UPSERT") {
+            try {
+              parsedMeta = typeof row.metadata === "string" ? JSON.parse(row.metadata) : row.metadata;
+            } catch {
+              parsedMeta = null;
+            }
+          }
+          if (row.resource === "PROMO_BANNER") {
+            if (row.action === "PROMO_CMS_ENTITY_DELETE") {
+              delete next.banners[entityId];
+              deletedBanners.add(entityId);
+            } else if (parsedMeta) {
+              deletedBanners.delete(entityId);
+              next.banners[entityId] = parsedMeta;
+            }
+          } else if (row.resource === "PROMO_CATEGORY") {
+            if (row.action === "PROMO_CMS_ENTITY_DELETE") {
+              delete next.categories[entityId];
+              deletedCategories.add(entityId);
+            } else if (parsedMeta) {
+              deletedCategories.delete(entityId);
+              next.categories[entityId] = parsedMeta;
+            }
+          } else if (row.resource === "PROMO_SETTINGS") {
+            if (row.action === "PROMO_CMS_ENTITY_UPSERT" && parsedMeta) {
+              next.settings = parsedMeta;
+            }
+          }
+        }
+        next.deletedBannerIds = Array.from(deletedBanners);
+        next.deletedCategoryIds = Array.from(deletedCategories);
+        lastSupabaseHydrateAt = Date.now();
+      }
+    } catch (err) {
+      console.warn("[PROMO CMS HYDRATE WARN]", err);
+    }
+    memorySnapshot = next;
+    saveLocalSnapshot(next);
+    return memorySnapshot;
+  })().finally(() => {
+    snapshotHydratePromise = null;
+  });
+  if (!force) {
+    snapshotHydratePromise = run;
+  }
+  return run;
+}
+function normalizeImageMeta(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  return {
+    width: Number.isFinite(Number(raw.width)) ? Number(raw.width) : null,
+    height: Number.isFinite(Number(raw.height)) ? Number(raw.height) : null,
+    bytes: Number.isFinite(Number(raw.bytes)) ? Number(raw.bytes) : null,
+    format: sanitizeOptionalBannerText(raw.format, 24),
+    mimeType: sanitizeOptionalBannerText(raw.mimeType, 60),
+    altText: sanitizeOptionalBannerText(raw.altText, 240),
+    storageProvider: raw.storageProvider === "CLOUDINARY" || raw.storageProvider === "LOCAL_STORAGE" ? raw.storageProvider : null,
+    publicId: sanitizeOptionalBannerText(raw.publicId, 240)
+  };
+}
+function normalizeCategoryRecord(raw) {
+  const name = sanitizeBannerText(raw?.name, 100) || "General Announcements";
+  return {
+    id: String(raw?.id || uuidv417()),
+    name,
+    slug: slugifyBannerCategory(raw?.slug || name) || `cat-${String(raw?.id || "").slice(0, 8)}`,
+    description: sanitizeOptionalBannerText(raw?.description, 300),
+    color: /^#[0-9a-f]{3,8}$/i.test(String(raw?.color || "")) ? String(raw.color) : "#6366F1",
+    isActive: raw?.isActive !== void 0 ? Boolean(raw.isActive) : true,
+    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Number(raw.displayOrder) : 1,
+    createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function normalizeBannerRecord(raw, now = /* @__PURE__ */ new Date()) {
+  const desktopConfig = normalizeViewportImageConfig(
+    raw?.desktopConfig || raw?.desktopConfigJson,
+    DEFAULT_DESKTOP_IMAGE_CONFIG
+  );
+  const mobileConfig = normalizeViewportImageConfig(
+    raw?.mobileConfig || raw?.mobileConfigJson,
+    DEFAULT_MOBILE_IMAGE_CONFIG
+  );
+  const textAlignRaw = String(raw?.textAlign || "left").toLowerCase();
+  const contentPosRaw = String(raw?.contentPosition || "left").toLowerCase();
+  const overlayRaw = String(raw?.overlayStrength || "medium").toLowerCase();
+  const featureTagsRaw = Array.isArray(raw?.featureTags) ? raw.featureTags : Array.isArray(raw?.featureTagsJson) ? raw.featureTagsJson : [];
+  const featureTags = featureTagsRaw.map((t) => sanitizeBannerText(t, 40)).filter(Boolean).slice(0, 6);
+  const scheduleStartAt = raw?.scheduleStartAt ? new Date(raw.scheduleStartAt).toISOString() : null;
+  const scheduleEndAt = raw?.scheduleEndAt ? new Date(raw.scheduleEndAt).toISOString() : null;
+  const isPublished = raw?.isPublished !== void 0 ? Boolean(raw.isPublished) : false;
+  const isActive = raw?.isActive !== void 0 ? Boolean(raw.isActive) : true;
+  const base = {
+    id: String(raw?.id || uuidv417()),
+    eyebrowLabel: sanitizeOptionalBannerText(raw?.eyebrowLabel, 80),
+    title: sanitizeBannerText(raw?.title, 180) || "Untitled Banner",
+    subtitle: sanitizeOptionalBannerText(raw?.subtitle, 240),
+    promotionalDescription: sanitizeOptionalBannerText(raw?.promotionalDescription, 1200),
+    ctaText: sanitizeOptionalBannerText(raw?.ctaText, 60),
+    ctaUrl: sanitizeBannerCtaUrl(raw?.ctaUrl),
+    ctaOpenInNewTab: Boolean(raw?.ctaOpenInNewTab),
+    categoryId: sanitizeOptionalBannerText(raw?.categoryId, 80),
+    categoryName: sanitizeBannerText(raw?.categoryName, 100) || "General Announcements",
+    desktopImageUrl: isValidBannerImageUrl(raw?.desktopImageUrl) ? String(raw.desktopImageUrl).trim() : "",
+    desktopImageMeta: normalizeImageMeta(raw?.desktopImageMeta || raw?.desktopImageMetaJson),
+    mobileImageUrl: isValidBannerImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null,
+    mobileImageMeta: normalizeImageMeta(raw?.mobileImageMeta || raw?.mobileImageMetaJson),
+    desktopConfig,
+    mobileConfig,
+    overlayStrength: VALID_OVERLAY_STRENGTHS.has(overlayRaw) ? overlayRaw : "medium",
+    textAlign: VALID_TEXT_ALIGNS.has(textAlignRaw) ? textAlignRaw : "left",
+    contentPosition: VALID_CONTENT_POSITIONS.has(contentPosRaw) ? contentPosRaw : "left",
+    themeColor: /^#[0-9a-f]{3,8}$/i.test(String(raw?.themeColor || "")) ? String(raw.themeColor) : "#6366F1",
+    featureTags,
+    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Math.max(1, Math.floor(Number(raw.displayOrder))) : 1,
+    isPublished,
+    isActive,
+    scheduleStartAt: scheduleStartAt && !Number.isNaN(new Date(scheduleStartAt).getTime()) ? scheduleStartAt : null,
+    scheduleEndAt: scheduleEndAt && !Number.isNaN(new Date(scheduleEndAt).getTime()) ? scheduleEndAt : null,
+    createdById: raw?.createdById || null,
+    createdByName: sanitizeOptionalBannerText(raw?.createdByName, 120),
+    updatedById: raw?.updatedById || null,
+    updatedByName: sanitizeOptionalBannerText(raw?.updatedByName, 120),
+    createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+  };
+  return {
+    ...base,
+    lifecycleStatus: computeBannerLifecycleStatus(base, now)
+  };
+}
+function normalizeTimingSettings(raw) {
+  const transitionRaw = String(raw?.transitionStyle || "fade").toLowerCase();
+  const durationNum = Number(raw?.slideDurationSeconds);
+  const transitionMs = Number(raw?.transitionDurationMs);
+  return {
+    autoplayEnabled: raw?.autoplayEnabled !== void 0 ? Boolean(raw.autoplayEnabled) : true,
+    slideDurationSeconds: Number.isFinite(durationNum) && durationNum >= 1 && durationNum <= 120 ? Math.round(durationNum) : DEFAULT_SLIDESHOW_TIMING_SETTINGS.slideDurationSeconds,
+    transitionStyle: VALID_TRANSITIONS.has(transitionRaw) ? transitionRaw : "fade",
+    transitionDurationMs: Number.isFinite(transitionMs) && transitionMs >= 0 && transitionMs <= 3e3 ? Math.round(transitionMs) : DEFAULT_SLIDESHOW_TIMING_SETTINGS.transitionDurationMs,
+    pauseOnHover: raw?.pauseOnHover !== void 0 ? Boolean(raw.pauseOnHover) : true,
+    pauseOnFocus: raw?.pauseOnFocus !== void 0 ? Boolean(raw.pauseOnFocus) : true,
+    showControls: raw?.showControls !== void 0 ? Boolean(raw.showControls) : true,
+    showIndicators: raw?.showIndicators !== void 0 ? Boolean(raw.showIndicators) : true,
+    loop: raw?.loop !== void 0 ? Boolean(raw.loop) : true,
+    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString(),
+    updatedByName: sanitizeOptionalBannerText(raw?.updatedByName, 120) || "System"
+  };
+}
+function parseScheduleInputField(isoValue, dateValue, timeValue, fieldName, defaultTime) {
+  if (dateValue !== void 0 && dateValue !== null && String(dateValue).trim() !== "") {
+    const parsed = parseKathmanduDateTimeToIso(
+      String(dateValue),
+      timeValue ? String(timeValue) : void 0,
+      defaultTime
+    );
+    if (parsed.error || !parsed.iso) {
+      throw Object.assign(new Error(`Invalid ${fieldName} schedule: ${parsed.error || "malformed date"}`), {
+        status: 400
+      });
+    }
+    return parsed.iso;
+  }
+  if (isoValue === null || isoValue === void 0 || String(isoValue).trim() === "") {
+    return null;
+  }
+  const parsedDate = new Date(String(isoValue));
+  if (Number.isNaN(parsedDate.getTime())) {
+    throw Object.assign(new Error(`Invalid ${fieldName} timestamp format.`), { status: 400 });
+  }
+  return parsedDate.toISOString();
+}
+async function listBannerCategories(options) {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const map = /* @__PURE__ */ new Map();
+  for (const seed of DEFAULT_BANNER_CATEGORY_SEEDS) {
+    if (!snapshot.deletedCategoryIds.includes(seed.id)) {
+      map.set(seed.id, {
+        ...seed,
+        isActive: true,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z"
+      });
+    }
+  }
+  if (promoCategoryTableSupported) {
+    try {
+      const { data, error } = await supabaseAdmin.from("BannerCategory").select("*").order("displayOrder", { ascending: true });
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          if (!snapshot.deletedCategoryIds.includes(row.id)) {
+            map.set(row.id, row);
+          }
+        }
+      }
+    } catch (_) {
+    }
+  }
+  for (const [id, cat] of Object.entries(snapshot.categories)) {
+    if (!snapshot.deletedCategoryIds.includes(id)) {
+      map.set(id, { ...map.get(id) || {}, ...cat });
+    }
+  }
+  const banners = await listPromotionalBanners();
+  const counts = /* @__PURE__ */ new Map();
+  for (const b of banners) {
+    if (b.categoryId) {
+      counts.set(b.categoryId, (counts.get(b.categoryId) || 0) + 1);
+    }
+  }
+  let categories = Array.from(map.values()).map((raw) => {
+    const normalized = normalizeCategoryRecord(raw);
+    return {
+      ...normalized,
+      bannerCount: counts.get(normalized.id) || 0
+    };
+  });
+  if (options?.activeOnly) {
+    categories = categories.filter((c) => c.isActive);
+  }
+  return categories.sort(
+    (a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name)
+  );
+}
+async function createBannerCategory(input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const name = sanitizeBannerText(input?.name, 100);
+  if (!name || name.length < 2) {
+    throw Object.assign(new Error("Category name must be at least 2 characters."), { status: 400 });
+  }
+  const existing = await listBannerCategories();
+  const slug = slugifyBannerCategory(input?.slug || name);
+  if (!slug) {
+    throw Object.assign(new Error("Category slug could not be generated."), { status: 400 });
+  }
+  const duplicate = existing.find(
+    (c) => c.name.toLowerCase() === name.toLowerCase() || c.slug.toLowerCase() === slug.toLowerCase()
+  );
+  if (duplicate) {
+    throw Object.assign(new Error(`Banner category "${duplicate.name}" already exists.`), { status: 409 });
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const record = normalizeCategoryRecord({
+    id: uuidv417(),
+    name,
+    slug,
+    description: input?.description,
+    color: input?.color || "#6366F1",
+    isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : true,
+    displayOrder: Number.isFinite(Number(input?.displayOrder)) ? Number(input.displayOrder) : existing.length + 1,
+    createdAt: now,
+    updatedAt: now
+  });
+  if (promoCategoryTableSupported) {
+    const { bannerCount: _bc, ...dbRow } = record;
+    await supabaseAdmin.from("BannerCategory").insert([dbRow]);
+  }
+  memorySnapshot.categories[record.id] = record;
+  memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
+  saveLocalSnapshot(memorySnapshot);
+  await persistCmsAuditEvent("PROMO_CATEGORY", "UPSERT", record.id, record, actor);
+  await broadcastServerChange("BannerCategory", "CREATE", record.id, record);
+  return { ...record, bannerCount: 0 };
+}
+async function updateBannerCategory(id, input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existingList = await listBannerCategories();
+  const existing = existingList.find((c) => c.id === id);
+  if (!existing) {
+    throw Object.assign(new Error("Banner category not found."), { status: 404 });
+  }
+  const nextName = input?.name !== void 0 ? sanitizeBannerText(input.name, 100) : existing.name;
+  if (!nextName || nextName.length < 2) {
+    throw Object.assign(new Error("Category name must be at least 2 characters."), { status: 400 });
+  }
+  const nextSlug = input?.slug !== void 0 ? slugifyBannerCategory(input.slug || nextName) : slugifyBannerCategory(nextName);
+  const conflict = existingList.find(
+    (c) => c.id !== id && (c.name.toLowerCase() === nextName.toLowerCase() || c.slug.toLowerCase() === nextSlug.toLowerCase())
+  );
+  if (conflict) {
+    throw Object.assign(new Error(`Another category named "${conflict.name}" already exists.`), {
+      status: 409
+    });
+  }
+  const updated = normalizeCategoryRecord({
+    ...existing,
+    name: nextName,
+    slug: nextSlug,
+    description: input?.description !== void 0 ? input.description : existing.description,
+    color: input?.color !== void 0 ? input.color : existing.color,
+    isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : existing.isActive,
+    displayOrder: input?.displayOrder !== void 0 && Number.isFinite(Number(input.displayOrder)) ? Number(input.displayOrder) : existing.displayOrder,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  });
+  if (promoCategoryTableSupported) {
+    const { bannerCount: _bc, id: _id, ...dbRow } = updated;
+    await supabaseAdmin.from("BannerCategory").upsert([{ id, ...dbRow }]);
+  }
+  memorySnapshot.categories[id] = updated;
+  saveLocalSnapshot(memorySnapshot);
+  await persistCmsAuditEvent("PROMO_CATEGORY", "UPSERT", id, updated, actor);
+  if (existing.name !== updated.name) {
+    const banners = await listPromotionalBanners();
+    for (const banner of banners) {
+      if (banner.categoryId === id) {
+        await updatePromotionalBanner(banner.id, { categoryId: id, categoryName: updated.name }, actor);
+      }
+    }
+  }
+  await broadcastServerChange("BannerCategory", "UPDATE", id, updated);
+  return { ...updated, bannerCount: existing.bannerCount || 0 };
+}
+async function deleteBannerCategory(id, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existingList = await listBannerCategories();
+  const existing = existingList.find((c) => c.id === id);
+  if (!existing) {
+    throw Object.assign(new Error("Banner category not found."), { status: 404 });
+  }
+  const banners = await listPromotionalBanners();
+  const inUseCount = banners.filter((b) => b.categoryId === id).length;
+  if (inUseCount > 0) {
+    throw Object.assign(
+      new Error(
+        `Cannot delete "${existing.name}" because ${inUseCount} banner(s) currently use this category. Reassign those banners first.`
+      ),
+      { status: 409 }
+    );
+  }
+  if (promoCategoryTableSupported) {
+    await supabaseAdmin.from("BannerCategory").delete().eq("id", id);
+  }
+  delete memorySnapshot.categories[id];
+  if (!memorySnapshot.deletedCategoryIds.includes(id)) {
+    memorySnapshot.deletedCategoryIds.push(id);
+  }
+  saveLocalSnapshot(memorySnapshot);
+  await persistCmsAuditEvent("PROMO_CATEGORY", "DELETE", id, { id, name: existing.name }, actor);
+  await broadcastServerChange("BannerCategory", "DELETE", id);
+}
+async function getSlideshowTimingSettings() {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  if (slideshowSettingsTableSupported) {
+    try {
+      const { data, error } = await supabaseAdmin.from("SlideshowSettings").select("*").eq("id", "default").maybeSingle();
+      if (!error && data) {
+        return normalizeTimingSettings({ ...data, ...snapshot.settings || {} });
+      }
+    } catch (_) {
+    }
+  }
+  if (snapshot.settings) {
+    return normalizeTimingSettings(snapshot.settings);
+  }
+  return normalizeTimingSettings(DEFAULT_SLIDESHOW_TIMING_SETTINGS);
+}
+async function updateSlideshowTimingSettings(input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const current = await getSlideshowTimingSettings();
+  if (input?.slideDurationSeconds !== void 0) {
+    const val = Number(input.slideDurationSeconds);
+    if (!Number.isFinite(val) || val < 1 || val > 120) {
+      throw Object.assign(new Error("Slide duration must be between 1 and 120 seconds."), {
+        status: 400
+      });
+    }
+  }
+  if (input?.transitionDurationMs !== void 0) {
+    const val = Number(input.transitionDurationMs);
+    if (!Number.isFinite(val) || val < 0 || val > 3e3) {
+      throw Object.assign(new Error("Transition duration must be between 0 and 3000 ms."), {
+        status: 400
+      });
+    }
+  }
+  if (input?.transitionStyle !== void 0) {
+    const style = String(input.transitionStyle).toLowerCase();
+    if (!VALID_TRANSITIONS.has(style)) {
+      throw Object.assign(new Error("Transition animation style must be fade, slide, or none."), {
+        status: 400
+      });
+    }
+  }
+  const next = normalizeTimingSettings({
+    ...current,
+    autoplayEnabled: input?.autoplayEnabled !== void 0 ? Boolean(input.autoplayEnabled) : current.autoplayEnabled,
+    slideDurationSeconds: input?.slideDurationSeconds !== void 0 ? Number(input.slideDurationSeconds) : current.slideDurationSeconds,
+    transitionStyle: input?.transitionStyle !== void 0 ? String(input.transitionStyle).toLowerCase() : current.transitionStyle,
+    transitionDurationMs: input?.transitionDurationMs !== void 0 ? Number(input.transitionDurationMs) : current.transitionDurationMs,
+    pauseOnHover: input?.pauseOnHover !== void 0 ? Boolean(input.pauseOnHover) : current.pauseOnHover,
+    pauseOnFocus: input?.pauseOnFocus !== void 0 ? Boolean(input.pauseOnFocus) : current.pauseOnFocus,
+    showControls: input?.showControls !== void 0 ? Boolean(input.showControls) : current.showControls,
+    showIndicators: input?.showIndicators !== void 0 ? Boolean(input.showIndicators) : current.showIndicators,
+    loop: input?.loop !== void 0 ? Boolean(input.loop) : current.loop,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    updatedByName: actor?.name || "Admin"
+  });
+  if (slideshowSettingsTableSupported) {
+    await supabaseAdmin.from("SlideshowSettings").upsert([{ id: "default", ...next }]);
+  }
+  memorySnapshot.settings = next;
+  saveLocalSnapshot(memorySnapshot);
+  await persistCmsAuditEvent("PROMO_SETTINGS", "UPSERT", "default", next, actor);
+  await broadcastServerChange("SlideshowSettings", "UPDATE", "default", next);
+  return next;
+}
+async function listPromotionalBanners(filters) {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const bannerMap = /* @__PURE__ */ new Map();
+  if (promoBannerTableSupported) {
+    try {
+      const { data, error } = await supabaseAdmin.from("PromotionalBanner").select("*").order("displayOrder", { ascending: true });
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          if (!snapshot.deletedBannerIds.includes(row.id)) {
+            bannerMap.set(row.id, row);
+          }
+        }
+      }
+    } catch (_) {
+    }
+  }
+  for (const [id, b] of Object.entries(snapshot.banners)) {
+    if (!snapshot.deletedBannerIds.includes(id)) {
+      bannerMap.set(id, { ...bannerMap.get(id) || {}, ...b });
+    }
+  }
+  const now = /* @__PURE__ */ new Date();
+  let banners = Array.from(bannerMap.values()).map((raw) => normalizeBannerRecord(raw, now));
+  if (filters?.publicOnly) {
+    banners = banners.filter((b) => isPromotionalBannerPublicEligible(b, now));
+  } else if (filters?.status && filters.status !== "ALL") {
+    const targetStatus = String(filters.status).trim().toUpperCase();
+    banners = banners.filter((b) => b.lifecycleStatus === targetStatus);
+  }
+  if (filters?.categoryId && filters.categoryId !== "ALL") {
+    banners = banners.filter((b) => b.categoryId === filters.categoryId);
+  }
+  if (filters?.search && filters.search.trim()) {
+    const q = filters.search.trim().toLowerCase();
+    banners = banners.filter(
+      (b) => [
+        b.title,
+        b.subtitle,
+        b.eyebrowLabel,
+        b.promotionalDescription,
+        b.categoryName,
+        b.ctaText,
+        ...b.featureTags
+      ].filter(Boolean).join(" ").toLowerCase().includes(q)
+    );
+  }
+  const sortBy = filters?.sortBy || "displayOrder";
+  const sortDir = filters?.sortDir || (sortBy === "createdAt" || sortBy === "updatedAt" ? "desc" : "asc");
+  const dirFactor = sortDir === "desc" ? -1 : 1;
+  return banners.sort((a, b) => {
+    if (sortBy === "createdAt") {
+      return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dirFactor;
+    }
+    if (sortBy === "updatedAt") {
+      return (new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()) * dirFactor;
+    }
+    const orderDiff = (a.displayOrder - b.displayOrder) * dirFactor;
+    if (orderDiff !== 0) return orderDiff;
+    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+  });
+}
+async function getPromotionalBannerStats() {
+  const all = await listPromotionalBanners();
+  return computeBannerStats(all);
+}
+async function getPromotionalBannerById(id) {
+  const all = await listPromotionalBanners();
+  return all.find((b) => b.id === id) || null;
+}
+async function resolveCategoryForBanner(categoryIdInput, categoryNameInput) {
+  const categories = await listBannerCategories();
+  const cleanId = sanitizeOptionalBannerText(categoryIdInput, 80);
+  if (cleanId) {
+    const byId = categories.find((c) => c.id === cleanId);
+    if (!byId) {
+      throw Object.assign(new Error("Selected banner category does not exist."), { status: 400 });
+    }
+    return { categoryId: byId.id, categoryName: byId.name };
+  }
+  const cleanName = sanitizeOptionalBannerText(categoryNameInput, 100);
+  if (cleanName) {
+    const byName = categories.find((c) => c.name.toLowerCase() === cleanName.toLowerCase());
+    if (byName) {
+      return { categoryId: byName.id, categoryName: byName.name };
+    }
+    return { categoryId: null, categoryName: cleanName };
+  }
+  const fallback = categories.find((c) => c.slug === "general-announcements") || categories[0];
+  return {
+    categoryId: fallback?.id || null,
+    categoryName: fallback?.name || "General Announcements"
+  };
+}
+function validateAndSanitizeBannerUrls(desktopImageUrlRaw, mobileImageUrlRaw, ctaUrlRaw, isPublished) {
+  const desktopStr = desktopImageUrlRaw ? String(desktopImageUrlRaw).trim() : "";
+  if (isPublished && !desktopStr) {
+    throw Object.assign(new Error("A desktop banner image is required before publishing."), {
+      status: 400
+    });
+  }
+  if (desktopStr && !isValidBannerImageUrl(desktopStr)) {
+    throw Object.assign(new Error("Desktop banner image URL is invalid."), { status: 400 });
+  }
+  const mobileStr = mobileImageUrlRaw ? String(mobileImageUrlRaw).trim() : "";
+  if (mobileStr && !isValidBannerImageUrl(mobileStr)) {
+    throw Object.assign(new Error("Mobile banner image URL is invalid."), { status: 400 });
+  }
+  const rawCta = ctaUrlRaw !== void 0 && ctaUrlRaw !== null ? String(ctaUrlRaw).trim() : "";
+  const ctaUrl = rawCta ? sanitizeBannerCtaUrl(rawCta) : null;
+  if (rawCta && !ctaUrl) {
+    throw Object.assign(
+      new Error("CTA destination URL must be an internal path (e.g. /services) or http/https URL."),
+      { status: 400 }
+    );
+  }
+  return {
+    desktopImageUrl: desktopStr,
+    mobileImageUrl: mobileStr || null,
+    ctaUrl
+  };
+}
+function toPrismaRow(record) {
+  return {
+    id: record.id,
+    eyebrowLabel: record.eyebrowLabel,
+    title: record.title,
+    subtitle: record.subtitle,
+    promotionalDescription: record.promotionalDescription,
+    ctaText: record.ctaText,
+    ctaUrl: record.ctaUrl,
+    ctaOpenInNewTab: record.ctaOpenInNewTab,
+    categoryId: record.categoryId,
+    categoryName: record.categoryName,
+    desktopImageUrl: record.desktopImageUrl,
+    desktopImageMetaJson: record.desktopImageMeta,
+    mobileImageUrl: record.mobileImageUrl,
+    mobileImageMetaJson: record.mobileImageMeta,
+    desktopConfigJson: record.desktopConfig,
+    mobileConfigJson: record.mobileConfig,
+    overlayStrength: record.overlayStrength,
+    textAlign: record.textAlign,
+    contentPosition: record.contentPosition,
+    themeColor: record.themeColor,
+    featureTagsJson: record.featureTags,
+    displayOrder: record.displayOrder,
+    isPublished: record.isPublished,
+    isActive: record.isActive,
+    scheduleStartAt: record.scheduleStartAt,
+    scheduleEndAt: record.scheduleEndAt,
+    createdById: record.createdById,
+    createdByName: record.createdByName,
+    updatedById: record.updatedById,
+    updatedByName: record.updatedByName,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt
+  };
+}
+async function createPromotionalBanner(input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const title = sanitizeBannerText(input?.title, 180);
+  if (!title) {
+    throw Object.assign(new Error("Banner title is required."), { status: 400 });
+  }
+  const isPublished = input?.isPublished !== void 0 ? Boolean(input.isPublished) : false;
+  const isActive = input?.isActive !== void 0 ? Boolean(input.isActive) : true;
+  const { desktopImageUrl, mobileImageUrl, ctaUrl } = validateAndSanitizeBannerUrls(
+    input?.desktopImageUrl,
+    input?.mobileImageUrl,
+    input?.ctaUrl,
+    isPublished
+  );
+  const scheduleStartAt = parseScheduleInputField(
+    input?.scheduleStartAt,
+    input?.scheduleStartDate,
+    input?.scheduleStartTime,
+    "start",
+    "00:00"
+  );
+  const scheduleEndAt = parseScheduleInputField(
+    input?.scheduleEndAt,
+    input?.scheduleEndDate,
+    input?.scheduleEndTime,
+    "end",
+    "23:59"
+  );
+  if (scheduleStartAt && scheduleEndAt && new Date(scheduleEndAt).getTime() <= new Date(scheduleStartAt).getTime()) {
+    throw Object.assign(
+      new Error("Schedule end date/time must be strictly after the start date/time."),
+      { status: 400 }
+    );
+  }
+  const category = await resolveCategoryForBanner(input?.categoryId, input?.categoryName);
+  const existing = await listPromotionalBanners();
+  const maxOrder = existing.reduce((max, item) => Math.max(max, item.displayOrder), 0);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const record = normalizeBannerRecord({
+    id: uuidv417(),
+    eyebrowLabel: input?.eyebrowLabel,
+    title,
+    subtitle: input?.subtitle,
+    promotionalDescription: input?.promotionalDescription,
+    ctaText: input?.ctaText,
+    ctaUrl,
+    ctaOpenInNewTab: Boolean(input?.ctaOpenInNewTab),
+    categoryId: category.categoryId,
+    categoryName: category.categoryName,
+    desktopImageUrl,
+    desktopImageMeta: input?.desktopImageMeta || {},
+    mobileImageUrl,
+    mobileImageMeta: input?.mobileImageMeta || {},
+    desktopConfig: input?.desktopConfig,
+    mobileConfig: input?.mobileConfig,
+    overlayStrength: input?.overlayStrength || "medium",
+    textAlign: input?.textAlign || "left",
+    contentPosition: input?.contentPosition || "left",
+    themeColor: input?.themeColor || "#6366F1",
+    featureTags: input?.featureTags || [],
+    displayOrder: input?.displayOrder !== void 0 && Number.isFinite(Number(input.displayOrder)) ? Math.max(1, Math.floor(Number(input.displayOrder))) : maxOrder + 1,
+    isPublished,
+    isActive,
+    scheduleStartAt,
+    scheduleEndAt,
+    createdById: actor?.id || null,
+    createdByName: actor?.name || "Admin",
+    updatedById: actor?.id || null,
+    updatedByName: actor?.name || "Admin",
+    createdAt: now,
+    updatedAt: now
+  });
+  if (promoBannerTableSupported) {
+    const { error } = await supabaseAdmin.from("PromotionalBanner").insert([toPrismaRow(record)]);
+    if (error) console.warn("[PROMO BANNER INSERT WARN]", error.message);
+  }
+  memorySnapshot.banners[record.id] = record;
+  memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
+  saveLocalSnapshot(memorySnapshot);
+  await persistCmsAuditEvent("PROMO_BANNER", "UPSERT", record.id, record, actor);
+  await broadcastServerChange("PromotionalBanner", "CREATE", record.id, record);
+  return record;
+}
+async function updatePromotionalBanner(id, input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existing = await getPromotionalBannerById(id);
+  if (!existing) {
+    throw Object.assign(new Error("Banner not found."), { status: 404 });
+  }
+  const title = input?.title !== void 0 ? sanitizeBannerText(input.title, 180) : existing.title;
+  if (!title) {
+    throw Object.assign(new Error("Banner title cannot be empty."), { status: 400 });
+  }
+  const isPublished = input?.isPublished !== void 0 ? Boolean(input.isPublished) : existing.isPublished;
+  const isActive = input?.isActive !== void 0 ? Boolean(input.isActive) : existing.isActive;
+  const { desktopImageUrl, mobileImageUrl, ctaUrl } = validateAndSanitizeBannerUrls(
+    input?.desktopImageUrl !== void 0 ? input.desktopImageUrl : existing.desktopImageUrl,
+    input?.mobileImageUrl !== void 0 ? input.mobileImageUrl : existing.mobileImageUrl,
+    input?.ctaUrl !== void 0 ? input.ctaUrl : existing.ctaUrl,
+    isPublished
+  );
+  const scheduleStartAt = input?.scheduleStartAt !== void 0 || input?.scheduleStartDate !== void 0 ? parseScheduleInputField(
+    input?.scheduleStartAt,
+    input?.scheduleStartDate,
+    input?.scheduleStartTime,
+    "start",
+    "00:00"
+  ) : existing.scheduleStartAt;
+  const scheduleEndAt = input?.scheduleEndAt !== void 0 || input?.scheduleEndDate !== void 0 ? parseScheduleInputField(
+    input?.scheduleEndAt,
+    input?.scheduleEndDate,
+    input?.scheduleEndTime,
+    "end",
+    "23:59"
+  ) : existing.scheduleEndAt;
+  if (scheduleStartAt && scheduleEndAt && new Date(scheduleEndAt).getTime() <= new Date(scheduleStartAt).getTime()) {
+    throw Object.assign(
+      new Error("Schedule end date/time must be strictly after the start date/time."),
+      { status: 400 }
+    );
+  }
+  const category = input?.categoryId !== void 0 || input?.categoryName !== void 0 ? await resolveCategoryForBanner(input?.categoryId, input?.categoryName) : { categoryId: existing.categoryId, categoryName: existing.categoryName };
+  const updated = normalizeBannerRecord({
+    ...existing,
+    eyebrowLabel: input?.eyebrowLabel !== void 0 ? input.eyebrowLabel : existing.eyebrowLabel,
+    title,
+    subtitle: input?.subtitle !== void 0 ? input.subtitle : existing.subtitle,
+    promotionalDescription: input?.promotionalDescription !== void 0 ? input.promotionalDescription : existing.promotionalDescription,
+    ctaText: input?.ctaText !== void 0 ? input.ctaText : existing.ctaText,
+    ctaUrl,
+    ctaOpenInNewTab: input?.ctaOpenInNewTab !== void 0 ? Boolean(input.ctaOpenInNewTab) : existing.ctaOpenInNewTab,
+    categoryId: category.categoryId,
+    categoryName: category.categoryName,
+    desktopImageUrl,
+    desktopImageMeta: input?.desktopImageMeta !== void 0 ? input.desktopImageMeta : desktopImageUrl === existing.desktopImageUrl ? existing.desktopImageMeta : {},
+    mobileImageUrl,
+    mobileImageMeta: input?.mobileImageMeta !== void 0 ? input.mobileImageMeta : mobileImageUrl === existing.mobileImageUrl ? existing.mobileImageMeta : {},
+    desktopConfig: input?.desktopConfig !== void 0 ? input.desktopConfig : existing.desktopConfig,
+    mobileConfig: input?.mobileConfig !== void 0 ? input.mobileConfig : existing.mobileConfig,
+    overlayStrength: input?.overlayStrength !== void 0 ? input.overlayStrength : existing.overlayStrength,
+    textAlign: input?.textAlign !== void 0 ? input.textAlign : existing.textAlign,
+    contentPosition: input?.contentPosition !== void 0 ? input.contentPosition : existing.contentPosition,
+    themeColor: input?.themeColor !== void 0 ? input.themeColor : existing.themeColor,
+    featureTags: input?.featureTags !== void 0 ? input.featureTags : existing.featureTags,
+    displayOrder: input?.displayOrder !== void 0 && Number.isFinite(Number(input.displayOrder)) ? Math.max(1, Math.floor(Number(input.displayOrder))) : existing.displayOrder,
+    isPublished,
+    isActive,
+    scheduleStartAt,
+    scheduleEndAt,
+    updatedById: actor?.id || existing.updatedById,
+    updatedByName: actor?.name || existing.updatedByName,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  });
+  if (promoBannerTableSupported) {
+    const row = toPrismaRow(updated);
+    const { id: _id, ...updateFields } = row;
+    await supabaseAdmin.from("PromotionalBanner").update(updateFields).eq("id", id);
+  }
+  memorySnapshot.banners[id] = updated;
+  saveLocalSnapshot(memorySnapshot);
+  await persistCmsAuditEvent("PROMO_BANNER", "UPSERT", id, updated, actor);
+  await broadcastServerChange("PromotionalBanner", "UPDATE", id, updated);
+  return updated;
+}
+async function duplicatePromotionalBanner(id, actor) {
+  const existing = await getPromotionalBannerById(id);
+  if (!existing) {
+    throw Object.assign(new Error("Banner not found."), { status: 404 });
+  }
+  const all = await listPromotionalBanners();
+  const maxOrder = all.reduce((max, item) => Math.max(max, item.displayOrder), 0);
+  return createPromotionalBanner(
+    {
+      ...existing,
+      title: `${existing.title} (Copy)`,
+      displayOrder: maxOrder + 1,
+      isPublished: false,
+      // Duplicated banners start safely as Drafts
+      isActive: true
+    },
+    actor
+  );
+}
+async function reorderPromotionalBanners(orderedIds, actor) {
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+    throw Object.assign(new Error("orderedIds array is required."), { status: 400 });
+  }
+  const banners = await listPromotionalBanners({ sortBy: "displayOrder", sortDir: "asc" });
+  const byId = new Map(banners.map((b) => [b.id, b]));
+  const seen = /* @__PURE__ */ new Set();
+  const finalOrder = [];
+  for (const id of orderedIds) {
+    if (byId.has(id) && !seen.has(id)) {
+      seen.add(id);
+      finalOrder.push(id);
+    }
+  }
+  for (const b of banners) {
+    if (!seen.has(b.id)) finalOrder.push(b.id);
+  }
+  for (let i = 0; i < finalOrder.length; i++) {
+    const bannerId = finalOrder[i];
+    const current = byId.get(bannerId);
+    if (current && current.displayOrder !== i + 1) {
+      await updatePromotionalBanner(bannerId, { displayOrder: i + 1 }, actor);
+    }
+  }
+  return listPromotionalBanners({ sortBy: "displayOrder", sortDir: "asc" });
+}
+async function deletePromotionalBanner(id, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existing = await getPromotionalBannerById(id);
+  if (!existing) {
+    throw Object.assign(new Error("Banner not found."), { status: 404 });
+  }
+  const all = await listPromotionalBanners();
+  const otherBanners = all.filter((b) => b.id !== id);
+  const stillReferenced = (url) => Boolean(url) && otherBanners.some((b) => b.desktopImageUrl === url || b.mobileImageUrl === url);
+  const cleanupTargets = [
+    { url: existing.desktopImageUrl, meta: existing.desktopImageMeta },
+    { url: existing.mobileImageUrl, meta: existing.mobileImageMeta }
+  ];
+  for (const target of cleanupTargets) {
+    if (!target.url || stillReferenced(target.url)) continue;
+    if (target.meta?.storageProvider === "CLOUDINARY" && target.meta.publicId && isCloudinaryConfigured()) {
+      try {
+        await deleteFromCloudinary(target.meta.publicId, "image");
+      } catch (err) {
+        console.warn("[PROMO BANNER CLOUDINARY DELETE WARN]", err);
+      }
+    } else if (target.url.startsWith("/uploads/promo-banner-")) {
+      const safeName = path6.basename(target.url);
+      const localPath = path6.join(process.cwd(), "uploads", safeName);
+      if (fs6.existsSync(localPath)) {
+        try {
+          fs6.unlinkSync(localPath);
+        } catch (_) {
+        }
+      }
+    }
+  }
+  if (promoBannerTableSupported) {
+    await supabaseAdmin.from("PromotionalBanner").delete().eq("id", id);
+  }
+  delete memorySnapshot.banners[id];
+  if (!memorySnapshot.deletedBannerIds.includes(id)) {
+    memorySnapshot.deletedBannerIds.push(id);
+  }
+  saveLocalSnapshot(memorySnapshot);
+  await persistCmsAuditEvent("PROMO_BANNER", "DELETE", id, { id, title: existing.title }, actor);
+  await broadcastServerChange("PromotionalBanner", "DELETE", id);
+}
+
+// api/_server/routes/slidesCms.ts
+var router13 = Router13();
+var publicPromotionalBannersRouter = Router13();
+var CMS_ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN"];
+var ALLOWED_BANNER_IMAGE_MIMES = /* @__PURE__ */ new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif"
+]);
+var bannerUpload = multer5({
+  storage: multer5.memoryStorage(),
+  limits: { fileSize: MAX_BANNER_IMAGE_BYTES },
+  fileFilter: (_req, file, cb) => {
+    const mime = (file.mimetype || "").toLowerCase();
+    if (ALLOWED_BANNER_IMAGE_MIMES.has(mime)) {
+      cb(null, true);
+    } else {
+      cb(
+        new Error(
+          `Unsupported image format (${file.mimetype}). Allowed formats: JPG, PNG, WEBP, AVIF, and GIF.`
+        )
+      );
+    }
+  }
+});
+function hasValidBannerImageMagicBytes(buffer, mimeType) {
+  if (!buffer || buffer.length < 12) return false;
+  const mime = (mimeType || "").toLowerCase();
+  if (mime === "image/jpeg" || mime === "image/jpg") {
+    return buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
+  }
+  if (mime === "image/png") {
+    return buffer[0] === 137 && buffer[1] === 80 && buffer[2] === 78 && buffer[3] === 71;
+  }
+  if (mime === "image/webp") {
+    return buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+  }
+  if (mime === "image/gif") {
+    const sig = buffer.subarray(0, 6).toString("ascii");
+    return sig === "GIF87a" || sig === "GIF89a";
+  }
+  if (mime === "image/avif") {
+    const boxType = buffer.subarray(4, 8).toString("ascii");
+    const brand = buffer.subarray(8, 12).toString("ascii");
+    return boxType === "ftyp" && (brand === "avif" || brand === "avis" || brand === "mif1");
+  }
+  return false;
+}
+function extractImageDimensions(buffer, mimeType) {
+  try {
+    const mime = (mimeType || "").toLowerCase();
+    if (mime === "image/png" && buffer.length >= 24) {
+      return {
+        width: buffer.readUInt32BE(16),
+        height: buffer.readUInt32BE(20)
+      };
+    }
+    if (mime === "image/gif" && buffer.length >= 10) {
+      return {
+        width: buffer.readUInt16LE(6),
+        height: buffer.readUInt16LE(8)
+      };
+    }
+    if ((mime === "image/jpeg" || mime === "image/jpg") && buffer.length >= 4) {
+      let offset = 2;
+      while (offset + 9 < buffer.length) {
+        if (buffer[offset] !== 255) {
+          offset++;
+          continue;
+        }
+        const marker = buffer[offset + 1];
+        if (marker === 192 || marker === 193 || marker === 194 || marker === 195) {
+          return {
+            height: buffer.readUInt16BE(offset + 5),
+            width: buffer.readUInt16BE(offset + 7)
+          };
+        }
+        const segLen = buffer.readUInt16BE(offset + 2);
+        if (segLen < 2) break;
+        offset += 2 + segLen;
+      }
+    }
+    if (mime === "image/webp" && buffer.length >= 30) {
+      const chunk = buffer.subarray(12, 16).toString("ascii");
+      if (chunk === "VP8X") {
+        const w = 1 + buffer.readUIntLE(24, 3);
+        const h = 1 + buffer.readUIntLE(27, 3);
+        return { width: w, height: h };
+      }
+      if (chunk === "VP8 " && buffer.length >= 30) {
+        return {
+          width: buffer.readUInt16LE(26) & 16383,
+          height: buffer.readUInt16LE(28) & 16383
+        };
+      }
+      if (chunk === "VP8L" && buffer.length >= 25) {
+        const b = buffer.readUInt32LE(21);
+        return {
+          width: (b & 16383) + 1,
+          height: (b >> 14 & 16383) + 1
+        };
+      }
+    }
+  } catch (_) {
+  }
+  return { width: null, height: null };
+}
+function saveBannerImageLocally(buffer, mimeType) {
+  const uploadsDir = path7.join(process.cwd(), "uploads");
+  if (!fs7.existsSync(uploadsDir)) {
+    fs7.mkdirSync(uploadsDir, { recursive: true });
+  }
+  const extMap = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+    "image/avif": ".avif"
+  };
+  const mime = mimeType.toLowerCase();
+  const ext = extMap[mime] || ".jpg";
+  const filename = `promo-banner-${Date.now()}-${crypto4.randomBytes(6).toString("hex")}${ext}`;
+  const fullPath = path7.join(uploadsDir, filename);
+  fs7.writeFileSync(fullPath, buffer);
+  return {
+    url: `/uploads/${filename}`,
+    publicId: filename,
+    format: ext.replace(".", ""),
+    bytes: buffer.length,
+    storageProvider: "LOCAL_STORAGE"
+  };
+}
+async function handlePublicPromotionalBanners(req, res) {
+  try {
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    const categoryId = req.query.categoryId ? String(req.query.categoryId) : void 0;
+    const [banners, settings, categories] = await Promise.all([
+      listPromotionalBanners({
+        publicOnly: true,
+        categoryId,
+        sortBy: "displayOrder",
+        sortDir: "asc"
+      }),
+      getSlideshowTimingSettings(),
+      listBannerCategories({ activeOnly: true })
+    ]);
+    return res.json({
+      banners,
+      settings,
+      categories,
+      timezone: NEPAL_TIMEZONE2,
+      generatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    });
+  } catch (err) {
+    console.error("[PUBLIC PROMO BANNERS ERROR]", err);
+    return res.status(500).json({ error: "Failed to retrieve promotional banners." });
+  }
+}
+publicPromotionalBannersRouter.get("/", handlePublicPromotionalBanners);
+router13.get("/public", handlePublicPromotionalBanners);
+router13.get(
+  "/overview",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (_req, res) => {
+    try {
+      const [banners, categories, settings, stats] = await Promise.all([
+        listPromotionalBanners({ sortBy: "displayOrder", sortDir: "asc" }),
+        listBannerCategories(),
+        getSlideshowTimingSettings(),
+        getPromotionalBannerStats()
+      ]);
+      return res.json({
+        banners,
+        categories,
+        settings,
+        stats,
+        timezone: NEPAL_TIMEZONE2
+      });
+    } catch (err) {
+      console.error("[SLIDES CMS OVERVIEW ERROR]", err);
+      return res.status(500).json({ error: "Failed to load Slideshow CMS overview." });
+    }
+  }
+);
+router13.get(
+  "/banners",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const sortByRaw = String(req.query.sortBy || "displayOrder");
+      const sortBy = sortByRaw === "createdAt" || sortByRaw === "updatedAt" ? sortByRaw : "displayOrder";
+      const sortDirRaw = String(req.query.sortDir || "").toLowerCase();
+      const sortDir = sortDirRaw === "desc" ? "desc" : sortDirRaw === "asc" ? "asc" : void 0;
+      const [banners, stats] = await Promise.all([
+        listPromotionalBanners({
+          search: req.query.search ? String(req.query.search) : void 0,
+          categoryId: req.query.categoryId ? String(req.query.categoryId) : void 0,
+          status: req.query.status ? String(req.query.status) : void 0,
+          sortBy,
+          sortDir
+        }),
+        getPromotionalBannerStats()
+      ]);
+      return res.json({ banners, total: banners.length, stats });
+    } catch (err) {
+      return res.status(500).json({ error: "Failed to retrieve promotional banners." });
+    }
+  }
+);
+router13.get(
+  "/banners/:id",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const banner = await getPromotionalBannerById(req.params.id);
+      if (!banner) {
+        return res.status(404).json({ error: "Banner not found." });
+      }
+      return res.json({ banner });
+    } catch (err) {
+      return res.status(500).json({ error: "Failed to retrieve banner." });
+    }
+  }
+);
+router13.post(
+  "/banners",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const created = await createPromotionalBanner(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "PROMO_BANNER_CREATED",
+        resource: "PromotionalBanner",
+        resourceId: created.id,
+        details: `Created promotional banner "${created.title}" [${created.lifecycleStatus}]`,
+        newValue: {
+          id: created.id,
+          title: created.title,
+          lifecycleStatus: created.lifecycleStatus,
+          categoryName: created.categoryName
+        }
+      });
+      return res.status(201).json({ ...created, banner: created });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to create promotional banner." });
+    }
+  }
+);
+router13.patch(
+  "/banners/reorder",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      const banners = await reorderPromotionalBanners(orderedIds, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "PROMO_BANNER_REORDERED",
+        resource: "PromotionalBanner",
+        details: `Updated display order for ${banners.length} promotional banner(s)`
+      });
+      return res.json({ banners, total: banners.length });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to reorder promotional banners." });
+    }
+  }
+);
+router13.put(
+  "/banners/:id",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const updated = await updatePromotionalBanner(req.params.id, req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "PROMO_BANNER_UPDATED",
+        resource: "PromotionalBanner",
+        resourceId: updated.id,
+        details: `Updated promotional banner "${updated.title}" [${updated.lifecycleStatus}]`
+      });
+      return res.json({ ...updated, banner: updated });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to update promotional banner." });
+    }
+  }
+);
+router13.post(
+  "/banners/:id/duplicate",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const cloned = await duplicatePromotionalBanner(req.params.id, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "PROMO_BANNER_DUPLICATED",
+        resource: "PromotionalBanner",
+        resourceId: cloned.id,
+        details: `Duplicated promotional banner into draft "${cloned.title}"`
+      });
+      return res.status(201).json({ ...cloned, banner: cloned });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to duplicate banner." });
+    }
+  }
+);
+router13.patch(
+  "/banners/:id/publish",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const existing = await getPromotionalBannerById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ error: "Banner not found." });
+      }
+      const nextPublished = req.body?.isPublished !== void 0 ? Boolean(req.body.isPublished) : !existing.isPublished;
+      const updated = await updatePromotionalBanner(
+        req.params.id,
+        { isPublished: nextPublished },
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: nextPublished ? "PROMO_BANNER_PUBLISHED" : "PROMO_BANNER_DRAFTED",
+        resource: "PromotionalBanner",
+        resourceId: updated.id,
+        details: `Banner "${updated.title}" set to ${updated.lifecycleStatus}`
+      });
+      return res.json({ ...updated, banner: updated });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to change publish state." });
+    }
+  }
+);
+router13.patch(
+  "/banners/:id/active",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const existing = await getPromotionalBannerById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ error: "Banner not found." });
+      }
+      const nextActive = req.body?.isActive !== void 0 ? Boolean(req.body.isActive) : !existing.isActive;
+      const updated = await updatePromotionalBanner(
+        req.params.id,
+        { isActive: nextActive },
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: nextActive ? "PROMO_BANNER_ACTIVATED" : "PROMO_BANNER_DEACTIVATED",
+        resource: "PromotionalBanner",
+        resourceId: updated.id,
+        details: `Banner "${updated.title}" active flag set to ${nextActive}`
+      });
+      return res.json({ ...updated, banner: updated });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to change active state." });
+    }
+  }
+);
+router13.delete(
+  "/banners/:id",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const existing = await getPromotionalBannerById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ error: "Banner not found." });
+      }
+      await deletePromotionalBanner(req.params.id, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "PROMO_BANNER_DELETED",
+        resource: "PromotionalBanner",
+        resourceId: req.params.id,
+        details: `Deleted promotional banner "${existing.title}"`
+      });
+      return res.json({ success: true, message: "Promotional banner deleted." });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to delete banner." });
+    }
+  }
+);
+router13.get(
+  "/categories",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (_req, res) => {
+    try {
+      const categories = await listBannerCategories();
+      return res.json({ categories, total: categories.length });
+    } catch (err) {
+      return res.status(500).json({ error: "Failed to load banner categories." });
+    }
+  }
+);
+router13.post(
+  "/categories",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const category = await createBannerCategory(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "PROMO_CATEGORY_CREATED",
+        resource: "BannerCategory",
+        resourceId: category.id,
+        details: `Created banner category "${category.name}"`
+      });
+      return res.status(201).json({ category });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to create banner category." });
+    }
+  }
+);
+router13.put(
+  "/categories/:id",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const category = await updateBannerCategory(req.params.id, req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "PROMO_CATEGORY_UPDATED",
+        resource: "BannerCategory",
+        resourceId: category.id,
+        details: `Updated banner category "${category.name}"`
+      });
+      return res.json({ category });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to update banner category." });
+    }
+  }
+);
+router13.delete(
+  "/categories/:id",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      await deleteBannerCategory(req.params.id, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "PROMO_CATEGORY_DELETED",
+        resource: "BannerCategory",
+        resourceId: req.params.id,
+        details: `Deleted banner category (${req.params.id})`
+      });
+      return res.json({ success: true });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to delete banner category." });
+    }
+  }
+);
+router13.get(
+  "/settings",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (_req, res) => {
+    try {
+      const settings = await getSlideshowTimingSettings();
+      return res.json({ settings });
+    } catch (err) {
+      return res.status(500).json({ error: "Failed to retrieve slideshow settings." });
+    }
+  }
+);
+router13.put(
+  "/settings",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  async (req, res) => {
+    try {
+      const settings = await updateSlideshowTimingSettings(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "PROMO_SLIDESHOW_SETTINGS_UPDATED",
+        resource: "SlideshowSettings",
+        resourceId: "default",
+        details: `Updated slideshow timing: autoplay=${settings.autoplayEnabled}, duration=${settings.slideDurationSeconds}s, transition=${settings.transitionStyle}`
+      });
+      return res.json({ settings });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to save slideshow settings." });
+    }
+  }
+);
+router13.post(
+  "/upload-image",
+  authenticate,
+  authorize(CMS_ADMIN_ROLES),
+  (req, res, next) => {
+    bannerUpload.fields([
+      { name: "image", maxCount: 1 },
+      { name: "file", maxCount: 1 }
+    ])(req, res, (err) => {
+      if (err) {
+        const msg = err.code === "LIMIT_FILE_SIZE" ? "Image file exceeds the 8MB maximum upload limit." : err.message || "Invalid image upload.";
+        return res.status(400).json({ error: msg });
+      }
+      const filesMap = req.files;
+      if (!req.file && filesMap) {
+        req.file = filesMap.image?.[0] || filesMap.file?.[0];
+      }
+      next();
+    });
+  },
+  async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No banner image file was provided." });
+      }
+      if (!hasValidBannerImageMagicBytes(req.file.buffer, req.file.mimetype)) {
+        return res.status(400).json({
+          error: "File signature verification failed. Please upload a valid JPG, PNG, WEBP, AVIF, or GIF image."
+        });
+      }
+      const detectedDims = extractImageDimensions(req.file.buffer, req.file.mimetype);
+      const clientWidth = Number(req.body?.width);
+      const clientHeight = Number(req.body?.height);
+      const width = detectedDims.width ?? (Number.isFinite(clientWidth) && clientWidth > 0 ? clientWidth : null);
+      const height = detectedDims.height ?? (Number.isFinite(clientHeight) && clientHeight > 0 ? clientHeight : null);
+      const viewportRaw = String(req.body?.viewport || "desktop").toLowerCase();
+      const viewport = viewportRaw === "mobile" ? "mobile" : "desktop";
+      const folder = `mts_lab/promotional-banners/${viewport}`;
+      if (isCloudinaryConfigured()) {
+        const cloudResult = await uploadToCloudinary(req.file.buffer, {
+          folder,
+          resourceType: "image"
+        });
+        await logAuditFromRequest(req, {
+          action: "PROMO_BANNER_IMAGE_UPLOADED",
+          resource: "PromotionalBannerMedia",
+          details: `Uploaded ${viewport} banner image (${req.file.originalname}) to Cloudinary`
+        });
+        return res.status(201).json({
+          success: true,
+          url: cloudResult.secure_url,
+          publicId: cloudResult.public_id,
+          format: cloudResult.format,
+          bytes: cloudResult.bytes,
+          width: cloudResult.width || width,
+          height: cloudResult.height || height,
+          mimeType: req.file.mimetype,
+          storageProvider: "CLOUDINARY",
+          viewport
+        });
+      }
+      const local = saveBannerImageLocally(req.file.buffer, req.file.mimetype);
+      await logAuditFromRequest(req, {
+        action: "PROMO_BANNER_IMAGE_UPLOADED",
+        resource: "PromotionalBannerMedia",
+        details: `Uploaded ${viewport} banner image (${req.file.originalname}) to local storage`
+      });
+      return res.status(201).json({
+        success: true,
+        url: local.url,
+        publicId: local.publicId,
+        format: local.format,
+        bytes: local.bytes,
+        width,
+        height,
+        mimeType: req.file.mimetype,
+        storageProvider: local.storageProvider,
+        viewport
+      });
+    } catch (err) {
+      console.error("[PROMO BANNER UPLOAD ERROR]", err);
+      return res.status(500).json({ error: err?.message || "Banner image upload failed." });
+    }
+  }
+);
+var slidesCms_default = router13;
+
+// api/_server/routes/products.ts
+import { Router as Router14 } from "express";
+
+// api/_server/services/shopStorage.ts
+import fs8 from "fs";
+import path8 from "path";
+import { v4 as uuidv418 } from "uuid";
 
 // src/types/shop.ts
 function normalizeShopRoleKey(role) {
@@ -20181,8 +22041,8 @@ function getShopProductJsonLd(product) {
 }
 
 // api/_server/services/shopStorage.ts
-var DATA_DIR4 = path6.join(process.cwd(), "data");
-var SHOP_CACHE_FILE = path6.join(DATA_DIR4, "shop_foundation.json");
+var DATA_DIR5 = path8.join(process.cwd(), "data");
+var SHOP_CACHE_FILE = path8.join(DATA_DIR5, "shop_foundation.json");
 var VALID_PRODUCT_STATUSES = /* @__PURE__ */ new Set(["DRAFT", "PUBLISHED", "UNPUBLISHED", "ARCHIVED"]);
 var VALID_AVAILABILITY_STATUSES = /* @__PURE__ */ new Set([
   "IN_STOCK",
@@ -20214,7 +22074,7 @@ var shopBannerTableSupported = null;
 var shopEnquiryTableSupported = null;
 var shopSettingsTableSupported = null;
 var shopRedirectTableSupported = null;
-var lastSupabaseHydrateAt = 0;
+var lastSupabaseHydrateAt2 = 0;
 var schemaCapabilityDetectPromise = null;
 var snapshotHydrationPromise = null;
 var shopSeoChangeListeners = /* @__PURE__ */ new Set();
@@ -20232,7 +22092,7 @@ function notifyShopSeoChanged() {
     }
   }
 }
-var emptySnapshot = () => ({
+var emptySnapshot2 = () => ({
   categories: {},
   productsMeta: {},
   media: {},
@@ -20246,20 +22106,20 @@ var emptySnapshot = () => ({
   deletedBannerIds: [],
   deletedRedirectIds: []
 });
-var memorySnapshot = emptySnapshot();
-function ensureDataDir() {
-  if (!fs6.existsSync(DATA_DIR4)) {
+var memorySnapshot2 = emptySnapshot2();
+function ensureDataDir2() {
+  if (!fs8.existsSync(DATA_DIR5)) {
     try {
-      fs6.mkdirSync(DATA_DIR4, { recursive: true });
+      fs8.mkdirSync(DATA_DIR5, { recursive: true });
     } catch (_) {
     }
   }
 }
-function loadLocalSnapshot() {
-  ensureDataDir();
+function loadLocalSnapshot2() {
+  ensureDataDir2();
   try {
-    if (fs6.existsSync(SHOP_CACHE_FILE)) {
-      const parsed = JSON.parse(fs6.readFileSync(SHOP_CACHE_FILE, "utf-8"));
+    if (fs8.existsSync(SHOP_CACHE_FILE)) {
+      const parsed = JSON.parse(fs8.readFileSync(SHOP_CACHE_FILE, "utf-8"));
       return {
         categories: parsed?.categories && typeof parsed.categories === "object" ? parsed.categories : {},
         productsMeta: parsed?.productsMeta && typeof parsed.productsMeta === "object" ? parsed.productsMeta : {},
@@ -20278,19 +22138,19 @@ function loadLocalSnapshot() {
     }
   } catch (_) {
   }
-  return emptySnapshot();
+  return emptySnapshot2();
 }
-function saveLocalSnapshot(snapshot) {
-  ensureDataDir();
+function saveLocalSnapshot2(snapshot) {
+  ensureDataDir2();
   try {
     const tmp = `${SHOP_CACHE_FILE}.${process.pid}.tmp`;
-    fs6.writeFileSync(tmp, JSON.stringify({ ...snapshot, hydratedAt: (/* @__PURE__ */ new Date()).toISOString() }, null, 2));
-    fs6.renameSync(tmp, SHOP_CACHE_FILE);
+    fs8.writeFileSync(tmp, JSON.stringify({ ...snapshot, hydratedAt: (/* @__PURE__ */ new Date()).toISOString() }, null, 2));
+    fs8.renameSync(tmp, SHOP_CACHE_FILE);
   } catch (err) {
     console.warn("[SHOP STORAGE LOCAL SAVE WARN]", err);
   }
 }
-async function detectSchemaCapabilities() {
+async function detectSchemaCapabilities2() {
   if (extendedProductColumnsSupported !== null && productSeoColumnsSupported !== null && shopCategoryTableSupported !== null && shopMediaTableSupported !== null && shopBannerTableSupported !== null && shopEnquiryTableSupported !== null && shopSettingsTableSupported !== null && shopRedirectTableSupported !== null) {
     return;
   }
@@ -20405,7 +22265,7 @@ async function persistAuditEntityEvent(resource, action, entityId, payload, acto
   try {
     await supabaseAdmin.from("AuditLog").insert([
       {
-        id: uuidv417(),
+        id: uuidv418(),
         userId: actor?.id || null,
         userEmail: actor?.email || null,
         userName: actor?.name || "System",
@@ -20423,16 +22283,16 @@ async function persistAuditEntityEvent(resource, action, entityId, payload, acto
     console.warn("[SHOP STORAGE AUDIT SYNC WARN]", err);
   }
 }
-async function hydrateSnapshotFromSupabase(force = false) {
+async function hydrateSnapshotFromSupabase2(force = false) {
   const now = Date.now();
-  if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4e3) {
-    return memorySnapshot;
+  if (!force && lastSupabaseHydrateAt2 > 0 && now - lastSupabaseHydrateAt2 < 4e3) {
+    return memorySnapshot2;
   }
   if (!force && snapshotHydrationPromise) {
     return snapshotHydrationPromise;
   }
   const run = (async () => {
-    const next = loadLocalSnapshot();
+    const next = loadLocalSnapshot2();
     try {
       const { data: logs, error } = await supabaseAdmin.from("AuditLog").select("action,resource,resourceId,metadata,createdAt").in("action", ["SHOP_ENTITY_UPSERT", "SHOP_ENTITY_DELETE"]).in("resource", [
         "SHOP_PRODUCT",
@@ -20517,14 +22377,14 @@ async function hydrateSnapshotFromSupabase(force = false) {
         next.deletedMediaIds = Array.from(deletedMediaSet);
         next.deletedBannerIds = Array.from(deletedBannerSet);
         next.deletedRedirectIds = Array.from(deletedRedirectSet);
-        lastSupabaseHydrateAt = Date.now();
+        lastSupabaseHydrateAt2 = Date.now();
       }
     } catch (err) {
       console.warn("[SHOP STORAGE HYDRATE WARN]", err);
     }
-    memorySnapshot = next;
-    saveLocalSnapshot(next);
-    return memorySnapshot;
+    memorySnapshot2 = next;
+    saveLocalSnapshot2(next);
+    return memorySnapshot2;
   })().finally(() => {
     snapshotHydrationPromise = null;
   });
@@ -20566,7 +22426,7 @@ function normalizeGalleryImages(input, fallbackMainUrl, fallbackAlt) {
     if (seenUrls.has(url)) continue;
     seenUrls.add(url);
     normalized.push({
-      id: sanitizeSafeText(item.id, 80) || uuidv417(),
+      id: sanitizeSafeText(item.id, 80) || uuidv418(),
       mediaId: sanitizeOptionalText(item.mediaId, 80),
       url,
       altText: sanitizeSafeText(item.altText, 240) || sanitizeSafeText(fallbackAlt, 240) || "Product image",
@@ -20580,7 +22440,7 @@ function normalizeGalleryImages(input, fallbackMainUrl, fallbackAlt) {
     const existingMainIdx = normalized.findIndex((img) => img.url === cleanMain);
     if (existingMainIdx === -1) {
       normalized.unshift({
-        id: uuidv417(),
+        id: uuidv418(),
         url: cleanMain,
         altText: sanitizeSafeText(fallbackAlt, 240) || "Product image",
         sortOrder: 0,
@@ -20604,7 +22464,7 @@ function normalizeSpecifications(input) {
   const raw = input && typeof input === "object" ? input : {};
   const rawItems = Array.isArray(raw.items) ? raw.items : [];
   const items = rawItems.map((item) => ({
-    id: sanitizeSafeText(item?.id, 80) || uuidv417(),
+    id: sanitizeSafeText(item?.id, 80) || uuidv418(),
     name: sanitizeSafeText(item?.name, 120),
     value: sanitizeSafeText(item?.value, 500)
   })).filter((item) => item.name.length > 0 && item.value.length > 0);
@@ -20634,13 +22494,13 @@ function normalizeAvailabilityStatus(status, stockQuantity, trackStock) {
   if (trackStock && stockQuantity <= 0) return "OUT_OF_STOCK";
   return "ENQUIRE";
 }
-function normalizeCategoryRecord(raw, productCount = 0) {
+function normalizeCategoryRecord2(raw, productCount = 0) {
   const statusUpper = String(raw?.status || "ACTIVE").trim().toUpperCase();
   const status = VALID_CATEGORY_STATUSES.has(statusUpper) ? statusUpper : "ACTIVE";
   const isArchived = Boolean(raw?.isArchived) || status === "ARCHIVED";
   const name = sanitizeSafeText(raw?.name, 120) || "Unnamed Category";
   return {
-    id: String(raw?.id || uuidv417()),
+    id: String(raw?.id || uuidv418()),
     name,
     slug: slugifyShopText(raw?.slug || name) || `category-${String(raw?.id || "").slice(0, 8)}`,
     imageUrl: isValidShopImageUrl(raw?.imageUrl) ? String(raw.imageUrl).trim() : null,
@@ -20661,7 +22521,7 @@ function normalizeCategoryRecord(raw, productCount = 0) {
 function normalizeProductFaqs(input) {
   if (!Array.isArray(input)) return [];
   return input.map((item) => ({
-    id: sanitizeSafeText(item?.id, 80) || uuidv417(),
+    id: sanitizeSafeText(item?.id, 80) || uuidv418(),
     question: sanitizeSafeText(item?.question, 300),
     answer: sanitizeSafeText(item?.answer, 2e3)
   })).filter((faq) => faq.question.length > 0 && faq.answer.length > 0).slice(0, 15);
@@ -20818,8 +22678,8 @@ function scoreShopProductSearchRelevance(p, rawSearch) {
   return score;
 }
 async function listShopCategories(options) {
-  await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  const snapshot = await hydrateSnapshotFromSupabase2();
   const rawCategoriesMap = /* @__PURE__ */ new Map();
   if (shopCategoryTableSupported) {
     try {
@@ -20851,7 +22711,7 @@ async function listShopCategories(options) {
     }
   }
   let list = Array.from(rawCategoriesMap.values()).map((raw) => {
-    const base = normalizeCategoryRecord(raw, 0);
+    const base = normalizeCategoryRecord2(raw, 0);
     const byId = countById.get(base.id) || 0;
     const byName = countByName.get(base.name.trim().toLowerCase()) || 0;
     return {
@@ -20868,21 +22728,21 @@ async function listShopCategories(options) {
   return list.sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
 }
 async function listShopProducts(filters) {
-  await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  const snapshot = await hydrateSnapshotFromSupabase2();
   const rawCatMap = /* @__PURE__ */ new Map();
   if (shopCategoryTableSupported) {
     try {
       const { data } = await supabaseAdmin.from("ShopCategory").select("*");
       if (Array.isArray(data)) {
-        for (const r of data) rawCatMap.set(r.id, normalizeCategoryRecord(r));
+        for (const r of data) rawCatMap.set(r.id, normalizeCategoryRecord2(r));
       }
     } catch (_) {
     }
   }
   for (const [id, c] of Object.entries(snapshot.categories)) {
     if (!snapshot.deletedCategoryIds.includes(id)) {
-      rawCatMap.set(id, normalizeCategoryRecord({ ...rawCatMap.get(id) || {}, ...c }));
+      rawCatMap.set(id, normalizeCategoryRecord2({ ...rawCatMap.get(id) || {}, ...c }));
     }
   }
   const dbRowsMap = /* @__PURE__ */ new Map();
@@ -20991,8 +22851,8 @@ async function generateUniqueProductSlug(baseInput, excludeId) {
   return `${base}-${counter}`;
 }
 async function createShopProduct(input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const name = sanitizeSafeText(input?.name, 200);
   if (!name) {
     throw Object.assign(new Error("Product title is required."), { status: 400 });
@@ -21032,7 +22892,7 @@ async function createShopProduct(input, actor) {
     categoryName = "Uncategorized";
   }
   const now = (/* @__PURE__ */ new Date()).toISOString();
-  const id = uuidv417();
+  const id = uuidv418();
   const stockQuantity = Math.max(0, Math.floor(Number(input?.stockQuantity ?? 0) || 0));
   const trackStock = input?.trackStock !== void 0 ? Boolean(input.trackStock) : true;
   const price = input?.price !== void 0 && input?.price !== null && input?.price !== "" ? Math.max(0, Number(input.price) || 0) : 0;
@@ -21145,9 +23005,9 @@ async function createShopProduct(input, actor) {
   if (insertErr) {
     console.warn("[SHOP PRODUCT INSERT WARN]", insertErr.message);
   }
-  memorySnapshot.productsMeta[record.id] = record;
-  memorySnapshot.deletedProductIds = memorySnapshot.deletedProductIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.productsMeta[record.id] = record;
+  memorySnapshot2.deletedProductIds = memorySnapshot2.deletedProductIds.filter((d) => d !== record.id);
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_PRODUCT", "UPSERT", record.id, record, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopProduct", "CREATE", record.id, record);
@@ -21155,8 +23015,8 @@ async function createShopProduct(input, actor) {
   return record;
 }
 async function updateShopProduct(id, input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const existingProducts = await listShopProducts();
   const existing = existingProducts.find((p) => p.id === id);
   if (!existing) {
@@ -21320,8 +23180,8 @@ async function updateShopProduct(id, input, actor) {
   if (updateErr) {
     console.warn("[SHOP PRODUCT UPDATE WARN]", updateErr.message);
   }
-  memorySnapshot.productsMeta[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.productsMeta[id] = updated;
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_PRODUCT", "UPSERT", id, updated, actor);
   if (existing.slug && updated.slug && existing.slug !== updated.slug) {
     await upsertAutoSlugRedirect({
@@ -21342,8 +23202,8 @@ async function updateShopProduct(id, input, actor) {
   return updated;
 }
 async function deleteShopProduct(id, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const existing = await getShopProductById(id);
   if (!existing) {
     throw Object.assign(new Error("Product not found."), { status: 404 });
@@ -21352,11 +23212,11 @@ async function deleteShopProduct(id, actor) {
   if (error) {
     console.warn("[SHOP PRODUCT DELETE WARN]", error.message);
   }
-  delete memorySnapshot.productsMeta[id];
-  if (!memorySnapshot.deletedProductIds.includes(id)) {
-    memorySnapshot.deletedProductIds.push(id);
+  delete memorySnapshot2.productsMeta[id];
+  if (!memorySnapshot2.deletedProductIds.includes(id)) {
+    memorySnapshot2.deletedProductIds.push(id);
   }
-  saveLocalSnapshot(memorySnapshot);
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_PRODUCT", "DELETE", id, { id, name: existing.name }, actor);
   await deactivateRedirectsForTarget(`/shop/${existing.slug}`, actor);
   notifyShopSeoChanged();
@@ -21373,8 +23233,8 @@ async function generateUniqueCategorySlug(baseInput, excludeId) {
   return `${base}-${counter}`;
 }
 async function createShopCategory(input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const name = sanitizeSafeText(input?.name, 120);
   if (!name) {
     throw Object.assign(new Error("Category name is required."), { status: 400 });
@@ -21392,7 +23252,7 @@ async function createShopCategory(input, actor) {
   const statusUpper = String(input?.status || "ACTIVE").trim().toUpperCase();
   const status = VALID_CATEGORY_STATUSES.has(statusUpper) ? statusUpper : "ACTIVE";
   const record = {
-    id: uuidv417(),
+    id: uuidv418(),
     name,
     slug,
     imageUrl: isValidShopImageUrl(input?.imageUrl) ? String(input.imageUrl).trim() : null,
@@ -21414,17 +23274,17 @@ async function createShopCategory(input, actor) {
     const { error } = await supabaseAdmin.from("ShopCategory").insert([dbCat]);
     if (error) console.warn("[SHOP CATEGORY INSERT WARN]", error.message);
   }
-  memorySnapshot.categories[record.id] = record;
-  memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.categories[record.id] = record;
+  memorySnapshot2.deletedCategoryIds = memorySnapshot2.deletedCategoryIds.filter((d) => d !== record.id);
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_CATEGORY", "UPSERT", record.id, record, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopCategory", "CREATE", record.id, record);
   return record;
 }
 async function updateShopCategory(id, input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const existingList = await listShopCategories({ includeArchived: true });
   const existing = existingList.find((c) => c.id === id);
   if (!existing) {
@@ -21470,8 +23330,8 @@ async function updateShopCategory(id, input, actor) {
     const { productCount: _pc, id: _id, ...dbCat } = updated;
     await supabaseAdmin.from("ShopCategory").update(dbCat).eq("id", id);
   }
-  memorySnapshot.categories[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.categories[id] = updated;
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_CATEGORY", "UPSERT", id, updated, actor);
   if (existing.name !== updated.name) {
     const products = await listShopProducts();
@@ -21503,8 +23363,8 @@ async function updateShopCategory(id, input, actor) {
   return updated;
 }
 async function deleteOrArchiveShopCategory(id, options, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const existingList = await listShopCategories({ includeArchived: true });
   const existing = existingList.find((c) => c.id === id);
   if (!existing) {
@@ -21545,11 +23405,11 @@ async function deleteOrArchiveShopCategory(id, options, actor) {
   if (shopCategoryTableSupported) {
     await supabaseAdmin.from("ShopCategory").delete().eq("id", id);
   }
-  delete memorySnapshot.categories[id];
-  if (!memorySnapshot.deletedCategoryIds.includes(id)) {
-    memorySnapshot.deletedCategoryIds.push(id);
+  delete memorySnapshot2.categories[id];
+  if (!memorySnapshot2.deletedCategoryIds.includes(id)) {
+    memorySnapshot2.deletedCategoryIds.push(id);
   }
-  saveLocalSnapshot(memorySnapshot);
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_CATEGORY", "DELETE", id, { id, name: existing.name }, actor);
   await deactivateRedirectsForTarget(`/shop?category=${existing.slug}`, actor);
   notifyShopSeoChanged();
@@ -21557,8 +23417,8 @@ async function deleteOrArchiveShopCategory(id, options, actor) {
   return { action: "DELETED", reassignedCount: linkedProducts.length };
 }
 async function listShopMedia(filters) {
-  await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  const snapshot = await hydrateSnapshotFromSupabase2();
   const mediaMap = /* @__PURE__ */ new Map();
   if (shopMediaTableSupported) {
     try {
@@ -21616,11 +23476,11 @@ async function listShopMedia(filters) {
   return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 async function createShopMediaRecord(input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const record = {
-    id: uuidv417(),
+    id: uuidv418(),
     url: input.url,
     secureUrl: input.secureUrl || input.url,
     publicId: input.publicId || null,
@@ -21646,16 +23506,16 @@ async function createShopMediaRecord(input, actor) {
     const { error } = await supabaseAdmin.from("ShopMedia").insert([dbMedia]);
     if (error) console.warn("[SHOP MEDIA INSERT WARN]", error.message);
   }
-  memorySnapshot.media[record.id] = record;
-  memorySnapshot.deletedMediaIds = memorySnapshot.deletedMediaIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.media[record.id] = record;
+  memorySnapshot2.deletedMediaIds = memorySnapshot2.deletedMediaIds.filter((d) => d !== record.id);
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_MEDIA", "UPSERT", record.id, record, actor);
   await broadcastServerChange("ShopMedia", "CREATE", record.id, record);
   return { ...record, usageCount: 0, usedByTitles: [] };
 }
 async function updateShopMediaMetadata(id, input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const mediaList = await listShopMedia();
   const existing = mediaList.find((m) => m.id === id);
   if (!existing) {
@@ -21677,15 +23537,15 @@ async function updateShopMediaMetadata(id, input, actor) {
     }).eq("id", id);
   }
   const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updated;
-  memorySnapshot.media[id] = cleanRecord;
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.media[id] = cleanRecord;
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_MEDIA", "UPSERT", id, cleanRecord, actor);
   await broadcastServerChange("ShopMedia", "UPDATE", id, updated);
   return updated;
 }
 async function deleteShopMediaAsset(id, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const mediaList = await listShopMedia();
   const existing = mediaList.find((m) => m.id === id);
   if (!existing) {
@@ -21698,11 +23558,11 @@ async function deleteShopMediaAsset(id, actor) {
       console.warn("[SHOP MEDIA CLOUDINARY DELETE WARN]", err);
     }
   } else if (existing.url && existing.url.startsWith("/uploads/")) {
-    const fileName = path6.basename(existing.url);
-    const localPath = path6.join(process.cwd(), "uploads", fileName);
-    if (fs6.existsSync(localPath)) {
+    const fileName = path8.basename(existing.url);
+    const localPath = path8.join(process.cwd(), "uploads", fileName);
+    if (fs8.existsSync(localPath)) {
       try {
-        fs6.unlinkSync(localPath);
+        fs8.unlinkSync(localPath);
       } catch (_) {
       }
     }
@@ -21710,11 +23570,11 @@ async function deleteShopMediaAsset(id, actor) {
   if (shopMediaTableSupported) {
     await supabaseAdmin.from("ShopMedia").delete().eq("id", id);
   }
-  delete memorySnapshot.media[id];
-  if (!memorySnapshot.deletedMediaIds.includes(id)) {
-    memorySnapshot.deletedMediaIds.push(id);
+  delete memorySnapshot2.media[id];
+  if (!memorySnapshot2.deletedMediaIds.includes(id)) {
+    memorySnapshot2.deletedMediaIds.push(id);
   }
-  saveLocalSnapshot(memorySnapshot);
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_MEDIA", "DELETE", id, { id, url: existing.url }, actor);
   await broadcastServerChange("ShopMedia", "DELETE", id);
 }
@@ -21726,7 +23586,7 @@ function parseOptionalIsoDate2(value, fieldName) {
   }
   return parsed.toISOString();
 }
-function normalizeBannerRecord(raw) {
+function normalizeBannerRecord2(raw) {
   const placementRaw = String(raw?.placement || "SHOP_HERO").trim().toUpperCase();
   const placement = VALID_BANNER_PLACEMENTS.has(placementRaw) ? placementRaw : "SHOP_HERO";
   const statusRaw = String(raw?.status || "ACTIVE").trim().toUpperCase();
@@ -21735,7 +23595,7 @@ function normalizeBannerRecord(raw) {
   const desktopImageUrl = isValidShopImageUrl(raw?.desktopImageUrl) ? String(raw.desktopImageUrl).trim() : "/assets/images/shop-hero-showcase.jpg";
   const mobileImageUrl = isValidShopImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null;
   return {
-    id: String(raw?.id || uuidv417()),
+    id: String(raw?.id || uuidv418()),
     title: sanitizeSafeText(raw?.title, 180) || "Untitled Banner",
     subtitle: sanitizeOptionalText(raw?.subtitle, 240),
     promotionalDescription: sanitizeOptionalText(raw?.promotionalDescription, 1200),
@@ -21757,8 +23617,8 @@ function normalizeBannerRecord(raw) {
   };
 }
 async function listShopBanners(filters) {
-  await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  const snapshot = await hydrateSnapshotFromSupabase2();
   const bannerMap = /* @__PURE__ */ new Map();
   if (shopBannerTableSupported) {
     try {
@@ -21778,7 +23638,7 @@ async function listShopBanners(filters) {
       bannerMap.set(id, { ...bannerMap.get(id) || {}, ...b });
     }
   }
-  let banners = Array.from(bannerMap.values()).map(normalizeBannerRecord);
+  let banners = Array.from(bannerMap.values()).map(normalizeBannerRecord2);
   if (filters?.placement && filters.placement !== "ALL") {
     const targetPlacement = String(filters.placement).trim().toUpperCase();
     banners = banners.filter((b) => b.placement === targetPlacement);
@@ -21802,8 +23662,8 @@ async function getShopBannerById(id) {
   return banners.find((b) => b.id === id) || null;
 }
 async function createShopBanner(input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const title = sanitizeSafeText(input?.title, 180);
   if (!title) {
     throw Object.assign(new Error("Banner title is required."), { status: 400 });
@@ -21843,7 +23703,7 @@ async function createShopBanner(input, actor) {
   const status = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : "ACTIVE";
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const record = {
-    id: uuidv417(),
+    id: uuidv418(),
     title,
     subtitle: sanitizeOptionalText(input?.subtitle, 240),
     promotionalDescription: sanitizeOptionalText(input?.promotionalDescription, 1200),
@@ -21867,16 +23727,16 @@ async function createShopBanner(input, actor) {
     const { error } = await supabaseAdmin.from("ShopBanner").insert([record]);
     if (error) console.warn("[SHOP BANNER INSERT WARN]", error.message);
   }
-  memorySnapshot.banners[record.id] = record;
-  memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.banners[record.id] = record;
+  memorySnapshot2.deletedBannerIds = memorySnapshot2.deletedBannerIds.filter((d) => d !== record.id);
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_BANNER", "UPSERT", record.id, record, actor);
   await broadcastServerChange("ShopBanner", "CREATE", record.id, record);
   return record;
 }
 async function updateShopBanner(id, input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const existing = await getShopBannerById(id);
   if (!existing) {
     throw Object.assign(new Error("Banner not found."), { status: 404 });
@@ -21972,8 +23832,8 @@ async function updateShopBanner(id, input, actor) {
     const { id: _id, ...dbBanner } = updated;
     await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
   }
-  memorySnapshot.banners[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.banners[id] = updated;
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_BANNER", "UPSERT", id, updated, actor);
   await broadcastServerChange("ShopBanner", "UPDATE", id, updated);
   return updated;
@@ -22005,8 +23865,8 @@ async function reorderShopBanners(orderedIds, actor) {
   return listShopBanners();
 }
 async function deleteShopBanner(id, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const existing = await getShopBannerById(id);
   if (!existing) {
     throw Object.assign(new Error("Banner not found."), { status: 404 });
@@ -22014,17 +23874,17 @@ async function deleteShopBanner(id, actor) {
   if (shopBannerTableSupported) {
     await supabaseAdmin.from("ShopBanner").delete().eq("id", id);
   }
-  delete memorySnapshot.banners[id];
-  if (!memorySnapshot.deletedBannerIds.includes(id)) {
-    memorySnapshot.deletedBannerIds.push(id);
+  delete memorySnapshot2.banners[id];
+  if (!memorySnapshot2.deletedBannerIds.includes(id)) {
+    memorySnapshot2.deletedBannerIds.push(id);
   }
-  saveLocalSnapshot(memorySnapshot);
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_BANNER", "DELETE", id, { id, title: existing.title }, actor);
   await broadcastServerChange("ShopBanner", "DELETE", id);
 }
 async function queryPublicShopCatalog(params) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const [allPublished, rawCategories, activeBanners, shopConfig] = await Promise.all([
     listShopProducts({ publicOnly: true }),
     listShopCategories({ activeOnly: true, skipProductCounts: true }),
@@ -22256,7 +24116,7 @@ function normalizeEnquiryRecord(raw) {
   const sourceRaw = String(raw?.source || "PRODUCT_DETAIL").trim().toUpperCase();
   const source = VALID_ENQUIRY_SOURCES.has(sourceRaw) ? sourceRaw : "PRODUCT_DETAIL";
   return {
-    id: String(raw?.id || uuidv417()),
+    id: String(raw?.id || uuidv418()),
     productId: sanitizeOptionalText(raw?.productId, 80),
     productTitle: sanitizeSafeText(raw?.productTitle, 200) || "Storefront Product Enquiry",
     productSlug: sanitizeOptionalText(raw?.productSlug, 140),
@@ -22275,8 +24135,8 @@ function normalizeEnquiryRecord(raw) {
   };
 }
 async function createShopEnquiryInitiation(input) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   let matchedProduct = null;
   if (input.productId) {
     matchedProduct = await getShopProductById(String(input.productId), true);
@@ -22294,7 +24154,7 @@ async function createShopEnquiryInitiation(input) {
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const configuredPhone = String(settings.whatsapp.whatsappNumber || MTS_SHOP_WHATSAPP_NUMBER).replace(/[^\d]/g, "") || MTS_SHOP_WHATSAPP_NUMBER;
   const record = {
-    id: uuidv417(),
+    id: uuidv418(),
     productId: matchedProduct?.id || sanitizeOptionalText(input.productId, 80),
     productTitle,
     productSlug: matchedProduct?.slug || sanitizeOptionalText(input.productSlug, 140),
@@ -22315,15 +24175,15 @@ async function createShopEnquiryInitiation(input) {
     const { error } = await supabaseAdmin.from("ShopEnquiry").insert([record]);
     if (error) console.warn("[SHOP ENQUIRY INSERT WARN]", error.message);
   }
-  memorySnapshot.enquiries[record.id] = record;
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.enquiries[record.id] = record;
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_ENQUIRY", "UPSERT", record.id, record);
   await broadcastServerChange("ShopEnquiry", "CREATE", record.id, record);
   return record;
 }
 async function listShopEnquiries(filters) {
-  await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  const snapshot = await hydrateSnapshotFromSupabase2();
   const enquiryMap = /* @__PURE__ */ new Map();
   if (shopEnquiryTableSupported) {
     try {
@@ -22368,8 +24228,8 @@ async function listShopEnquiries(filters) {
   return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 async function updateShopEnquiry(id, input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const existingList = await listShopEnquiries();
   const existing = existingList.find((e) => e.id === id);
   if (!existing) {
@@ -22400,20 +24260,20 @@ async function updateShopEnquiry(id, input, actor) {
       updatedAt: updated.updatedAt
     }).eq("id", id);
   }
-  memorySnapshot.enquiries[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.enquiries[id] = updated;
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_ENQUIRY", "UPSERT", id, updated, actor);
   await broadcastServerChange("ShopEnquiry", "UPDATE", id, updated);
   return updated;
 }
 async function deleteShopEnquiry(id, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   if (shopEnquiryTableSupported) {
     await supabaseAdmin.from("ShopEnquiry").delete().eq("id", id);
   }
-  delete memorySnapshot.enquiries[id];
-  saveLocalSnapshot(memorySnapshot);
+  delete memorySnapshot2.enquiries[id];
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_ENQUIRY", "DELETE", id, { id }, actor);
   await broadcastServerChange("ShopEnquiry", "DELETE", id);
 }
@@ -22574,8 +24434,8 @@ function mergeShopSettings(raw) {
   };
 }
 async function getShopSettings() {
-  await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  const snapshot = await hydrateSnapshotFromSupabase2();
   let dbRow = null;
   if (shopSettingsTableSupported) {
     try {
@@ -22598,8 +24458,8 @@ async function getPublicShopConfig() {
   };
 }
 async function updateShopSettingsSection(section, data, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const current = await getShopSettings();
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const candidate = {
@@ -22627,8 +24487,8 @@ async function updateShopSettingsSection(section, data, actor) {
     const { error } = await supabaseAdmin.from("ShopSettings").upsert([dbRow], { onConflict: "id" });
     if (error) console.warn("[SHOP SETTINGS UPSERT WARN]", error.message);
   }
-  memorySnapshot.settings = merged;
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.settings = merged;
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_SETTINGS", "UPSERT", "default", merged, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopSettings", "UPDATE", "default", merged);
@@ -22665,7 +24525,7 @@ function normalizeRedirectRecord(raw) {
   const etRaw = String(raw?.entityType || "MANUAL").trim().toUpperCase();
   const entityType = etRaw === "PRODUCT" || etRaw === "CATEGORY" ? etRaw : "MANUAL";
   return {
-    id: String(raw?.id || uuidv417()),
+    id: String(raw?.id || uuidv418()),
     sourcePath: normalizeShopRedirectPath(raw?.sourcePath) || "/shop/unknown",
     targetPath: normalizeShopRedirectPath(raw?.targetPath) || "/shop",
     statusCode,
@@ -22683,8 +24543,8 @@ function normalizeRedirectRecord(raw) {
   };
 }
 async function listShopRedirects() {
-  await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  const snapshot = await hydrateSnapshotFromSupabase2();
   const map = /* @__PURE__ */ new Map();
   if (shopRedirectTableSupported) {
     try {
@@ -22735,9 +24595,9 @@ async function persistRedirectRecord(record, actor) {
   if (shopRedirectTableSupported) {
     await supabaseAdmin.from("ShopRedirect").upsert([record], { onConflict: "id" });
   }
-  memorySnapshot.redirects[record.id] = record;
-  memorySnapshot.deletedRedirectIds = memorySnapshot.deletedRedirectIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  memorySnapshot2.redirects[record.id] = record;
+  memorySnapshot2.deletedRedirectIds = memorySnapshot2.deletedRedirectIds.filter((d) => d !== record.id);
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_REDIRECT", "UPSERT", record.id, record, actor);
 }
 async function upsertAutoSlugRedirect(params) {
@@ -22773,7 +24633,7 @@ async function upsertAutoSlugRedirect(params) {
     updatedById: params.actor?.id || existingSameSource.updatedById,
     updatedAt: now
   } : {
-    id: uuidv417(),
+    id: uuidv418(),
     sourcePath,
     targetPath,
     statusCode: 301,
@@ -22803,8 +24663,8 @@ async function deactivateRedirectsForTarget(targetPathRaw, actor) {
   }
 }
 async function createShopRedirect(input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const sourcePath = normalizeShopRedirectPath(input?.sourcePath);
   const targetPath = normalizeShopRedirectPath(input?.targetPath);
   if (!sourcePath || !sourcePath.startsWith("/shop")) {
@@ -22823,7 +24683,7 @@ async function createShopRedirect(input, actor) {
   assertNoRedirectLoop(sourcePath, targetPath, all);
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const record = {
-    id: uuidv417(),
+    id: uuidv418(),
     sourcePath,
     targetPath,
     statusCode: Number(input?.statusCode) === 302 ? 302 : 301,
@@ -22845,8 +24705,8 @@ async function createShopRedirect(input, actor) {
   return record;
 }
 async function updateShopRedirect(id, input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const all = await listShopRedirects();
   const existing = all.find((r) => r.id === id);
   if (!existing) {
@@ -22883,8 +24743,8 @@ async function updateShopRedirect(id, input, actor) {
   return updated;
 }
 async function deleteShopRedirect(id, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const all = await listShopRedirects();
   const existing = all.find((r) => r.id === id);
   if (!existing) {
@@ -22893,11 +24753,11 @@ async function deleteShopRedirect(id, actor) {
   if (shopRedirectTableSupported) {
     await supabaseAdmin.from("ShopRedirect").delete().eq("id", id);
   }
-  delete memorySnapshot.redirects[id];
-  if (!memorySnapshot.deletedRedirectIds.includes(id)) {
-    memorySnapshot.deletedRedirectIds.push(id);
+  delete memorySnapshot2.redirects[id];
+  if (!memorySnapshot2.deletedRedirectIds.includes(id)) {
+    memorySnapshot2.deletedRedirectIds.push(id);
   }
-  saveLocalSnapshot(memorySnapshot);
+  saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_REDIRECT", "DELETE", id, { id, sourcePath: existing.sourcePath }, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopRedirect", "DELETE", id);
@@ -22930,8 +24790,8 @@ async function resolveShopRedirect(rawRequestUrlOrPath, options) {
       hitCount: (direct.hitCount || 0) + 1,
       lastHitAt: now
     };
-    memorySnapshot.redirects[direct.id] = bumped;
-    saveLocalSnapshot(memorySnapshot);
+    memorySnapshot2.redirects[direct.id] = bumped;
+    saveLocalSnapshot2(memorySnapshot2);
     if (shopRedirectTableSupported) {
       supabaseAdmin.from("ShopRedirect").update({ hitCount: bumped.hitCount, lastHitAt: now }).eq("id", direct.id).then(
         () => {
@@ -23119,10 +24979,10 @@ async function buildShopSeoAuditReport() {
 }
 
 // api/_server/routes/products.ts
-var router13 = Router13();
+var router14 = Router14();
 var SHOP_ACCESS_ROLES = ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"];
 var SHOP_ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN"];
-router13.get(
+router14.get(
   "/",
   (req, res, next) => {
     if (req.baseUrl.includes("/public")) {
@@ -23150,7 +25010,7 @@ router13.get(
     }
   }
 );
-router13.post("/", authenticate, authorize(SHOP_ACCESS_ROLES), async (req, res) => {
+router14.post("/", authenticate, authorize(SHOP_ACCESS_ROLES), async (req, res) => {
   try {
     const role = normalizeRole(req.user?.role);
     const caps = getShopCapabilitiesForRole(role);
@@ -23170,7 +25030,7 @@ router13.post("/", authenticate, authorize(SHOP_ACCESS_ROLES), async (req, res) 
     return res.status(status).json({ error: err?.message || "Failed to create product." });
   }
 });
-router13.put("/:id", authenticate, authorize(SHOP_ACCESS_ROLES), async (req, res) => {
+router14.put("/:id", authenticate, authorize(SHOP_ACCESS_ROLES), async (req, res) => {
   try {
     const role = normalizeRole(req.user?.role);
     const caps = getShopCapabilitiesForRole(role);
@@ -23194,7 +25054,7 @@ router13.put("/:id", authenticate, authorize(SHOP_ACCESS_ROLES), async (req, res
     return res.status(status).json({ error: err?.message || "Failed to update product record." });
   }
 });
-router13.delete("/:id", authenticate, authorize(SHOP_ADMIN_ROLES), async (req, res) => {
+router14.delete("/:id", authenticate, authorize(SHOP_ADMIN_ROLES), async (req, res) => {
   try {
     await deleteShopProduct(req.params.id, req.user || {});
     return res.json({ success: true, message: "Product deleted." });
@@ -23203,20 +25063,20 @@ router13.delete("/:id", authenticate, authorize(SHOP_ADMIN_ROLES), async (req, r
     return res.status(status).json({ error: err?.message || "Failed to delete product." });
   }
 });
-var products_default = router13;
+var products_default = router14;
 
 // api/_server/routes/shop.ts
-import { Router as Router15 } from "express";
-import multer5 from "multer";
-import fs8 from "fs";
-import path8 from "path";
-import crypto4 from "crypto";
+import { Router as Router16 } from "express";
+import multer6 from "multer";
+import fs10 from "fs";
+import path10 from "path";
+import crypto5 from "crypto";
 
 // api/_server/routes/seo.ts
-import { Router as Router14 } from "express";
-import fs7 from "fs";
-import path7 from "path";
-var router14 = Router14();
+import { Router as Router15 } from "express";
+import fs9 from "fs";
+import path9 from "path";
+var router15 = Router15();
 var cachedActiveServices = null;
 var lastCacheFetchTime = 0;
 var CACHE_TTL_MS = 60 * 1e3;
@@ -23272,17 +25132,17 @@ var FALLBACK_HTML_TEMPLATE = `<!doctype html>
 function getHtmlTemplate() {
   if (process.env.NODE_ENV === "production") {
     try {
-      const prodPath = path7.join(process.cwd(), "dist", "index.html");
-      if (fs7.existsSync(prodPath)) {
-        return fs7.readFileSync(prodPath, "utf8");
+      const prodPath = path9.join(process.cwd(), "dist", "index.html");
+      if (fs9.existsSync(prodPath)) {
+        return fs9.readFileSync(prodPath, "utf8");
       }
     } catch (_) {
     }
   }
   try {
-    const devPath = path7.join(process.cwd(), "index.html");
-    if (fs7.existsSync(devPath)) {
-      return fs7.readFileSync(devPath, "utf8");
+    const devPath = path9.join(process.cwd(), "index.html");
+    if (fs9.existsSync(devPath)) {
+      return fs9.readFileSync(devPath, "utf8");
     }
   } catch (_) {
   }
@@ -23376,9 +25236,9 @@ function getStaticPageLastmod(routePath) {
   const relFile = STATIC_PAGE_FILES[routePath];
   if (relFile) {
     try {
-      const fullPath = path7.join(process.cwd(), relFile);
-      if (fs7.existsSync(fullPath)) {
-        const stat = fs7.statSync(fullPath);
+      const fullPath = path9.join(process.cwd(), relFile);
+      if (fs9.existsSync(fullPath)) {
+        const stat = fs9.statSync(fullPath);
         if (stat.mtime && !isNaN(stat.mtime.getTime())) {
           return stat.mtime.toISOString().split("T")[0];
         }
@@ -23399,7 +25259,7 @@ function getValidW3cDate(val) {
   }
   return null;
 }
-router14.get("/robots.txt", async (_req, res) => {
+router15.get("/robots.txt", async (_req, res) => {
   try {
     const { content } = await buildDynamicRobotsTxt();
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -23408,9 +25268,9 @@ router14.get("/robots.txt", async (_req, res) => {
   } catch (err) {
     console.warn("[SEO ROUTER DYNAMIC ROBOTS WARN]", err);
     try {
-      const publicRobots = path7.join(process.cwd(), "public", "robots.txt");
-      if (fs7.existsSync(publicRobots)) {
-        const content = fs7.readFileSync(publicRobots, "utf8");
+      const publicRobots = path9.join(process.cwd(), "public", "robots.txt");
+      if (fs9.existsSync(publicRobots)) {
+        const content = fs9.readFileSync(publicRobots, "utf8");
         res.setHeader("Content-Type", "text/plain; charset=utf-8");
         res.setHeader("Cache-Control", "public, max-age=300");
         return res.status(200).send(content);
@@ -23595,7 +25455,7 @@ ${indexEntries.join("\n")}
   lastSitemapCacheAt = now;
   return cachedSitemapSnapshot;
 }
-router14.get(["/sitemap.xml", "/sitemap"], async (_req, res) => {
+router15.get(["/sitemap.xml", "/sitemap"], async (_req, res) => {
   try {
     const snapshot = await generateDynamicSitemapSnapshot();
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
@@ -23606,7 +25466,7 @@ router14.get(["/sitemap.xml", "/sitemap"], async (_req, res) => {
     return res.status(500).type("text/plain").send("Failed to generate sitemap.xml");
   }
 });
-router14.get("/sitemap-shop-:page.xml", async (req, res) => {
+router15.get("/sitemap-shop-:page.xml", async (req, res) => {
   try {
     const pageNum = Math.max(1, Math.floor(Number(req.params.page) || 1));
     const snapshot = await generateDynamicSitemapSnapshot();
@@ -23621,7 +25481,7 @@ router14.get("/sitemap-shop-:page.xml", async (req, res) => {
     return res.status(500).type("text/plain").send("Failed to generate shop sitemap shard");
   }
 });
-router14.get("/sitemap-index.xml", async (_req, res) => {
+router15.get("/sitemap-index.xml", async (_req, res) => {
   try {
     const snapshot = await generateDynamicSitemapSnapshot();
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
@@ -23638,10 +25498,10 @@ router14.get("/sitemap-index.xml", async (_req, res) => {
     return res.status(200).send(xml);
   }
 });
-router14.get("/price-finder", (req, res) => {
+router15.get("/price-finder", (req, res) => {
   return res.redirect(301, "/services");
 });
-router14.get("/services", async (req, res) => {
+router15.get("/services", async (req, res) => {
   try {
     const services = await getAuthoritativeActiveServices();
     const { slugToService } = buildSlugMap(services);
@@ -23702,7 +25562,7 @@ router14.get("/services", async (req, res) => {
     return res.status(503).send("Authoritative repair service directory is temporarily unavailable.");
   }
 });
-router14.get("/services/:slug", async (req, res) => {
+router15.get("/services/:slug", async (req, res) => {
   const reqSlug = (req.params.slug || "").trim().toLowerCase();
   try {
     const services = await getAuthoritativeActiveServices();
@@ -23830,7 +25690,7 @@ router14.get("/services/:slug", async (req, res) => {
     return res.status(503).send("Authoritative repair service details are temporarily unavailable.");
   }
 });
-router14.get("/about", async (req, res) => {
+router15.get("/about", async (req, res) => {
   try {
     const seoConfig = STATIC_PAGES_SEO["/about"];
     const template = getHtmlTemplate();
@@ -23863,7 +25723,7 @@ router14.get("/about", async (req, res) => {
     return res.status(500).send("Unable to render page");
   }
 });
-router14.get("/contact", async (req, res) => {
+router15.get("/contact", async (req, res) => {
   try {
     const seoConfig = STATIC_PAGES_SEO["/contact"];
     const template = getHtmlTemplate();
@@ -23900,7 +25760,7 @@ router14.get("/contact", async (req, res) => {
     return res.status(500).send("Unable to render page");
   }
 });
-router14.get("/track", async (req, res) => {
+router15.get("/track", async (req, res) => {
   try {
     const seoConfig = STATIC_PAGES_SEO["/track"];
     const template = getHtmlTemplate();
@@ -23947,7 +25807,7 @@ router14.get("/track", async (req, res) => {
     return res.status(500).send("Unable to render tracking page");
   }
 });
-router14.get("/shop", async (req, res) => {
+router15.get("/shop", async (req, res) => {
   try {
     const matchedRedirect = await resolveShopRedirect(req.originalUrl || req.url, { recordHit: true });
     if (matchedRedirect) {
@@ -24013,7 +25873,7 @@ router14.get("/shop", async (req, res) => {
     return res.status(500).send("Unable to render shop page");
   }
 });
-router14.get("/shop/:slug", async (req, res) => {
+router15.get("/shop/:slug", async (req, res) => {
   const reqSlug = (req.params.slug || "").trim().toLowerCase();
   try {
     const [detail, settings] = await Promise.all([
@@ -24106,10 +25966,10 @@ router14.get("/shop/:slug", async (req, res) => {
     return res.status(500).send("Unable to render product profile");
   }
 });
-var seo_default = router14;
+var seo_default = router15;
 
 // api/_server/routes/shop.ts
-var router15 = Router15();
+var router16 = Router16();
 var SHOP_ACCESS_ROLES2 = ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"];
 var SHOP_ADMIN_ROLES2 = ["SUPER_ADMIN", "ADMIN"];
 var ALLOWED_SHOP_IMAGE_MIMES = /* @__PURE__ */ new Set([
@@ -24119,8 +25979,8 @@ var ALLOWED_SHOP_IMAGE_MIMES = /* @__PURE__ */ new Set([
   "image/gif"
 ]);
 var MAX_SHOP_IMAGE_BYTES = 5 * 1024 * 1024;
-var shopImageUpload = multer5({
-  storage: multer5.memoryStorage(),
+var shopImageUpload = multer6({
+  storage: multer6.memoryStorage(),
   limits: { fileSize: MAX_SHOP_IMAGE_BYTES },
   fileFilter: (_req, file, cb) => {
     if (ALLOWED_SHOP_IMAGE_MIMES.has(file.mimetype)) {
@@ -24152,9 +26012,9 @@ function hasValidImageMagicBytes(buffer, mimeType) {
   return false;
 }
 function saveShopImageLocally(buffer, mimeType) {
-  const uploadsDir = path8.join(process.cwd(), "uploads");
-  if (!fs8.existsSync(uploadsDir)) {
-    fs8.mkdirSync(uploadsDir, { recursive: true });
+  const uploadsDir = path10.join(process.cwd(), "uploads");
+  if (!fs10.existsSync(uploadsDir)) {
+    fs10.mkdirSync(uploadsDir, { recursive: true });
   }
   const extMap = {
     "image/jpeg": ".jpg",
@@ -24163,9 +26023,9 @@ function saveShopImageLocally(buffer, mimeType) {
     "image/gif": ".gif"
   };
   const ext = extMap[mimeType] || ".jpg";
-  const filename = `shop-${Date.now()}-${crypto4.randomBytes(6).toString("hex")}${ext}`;
-  const fullPath = path8.join(uploadsDir, filename);
-  fs8.writeFileSync(fullPath, buffer);
+  const filename = `shop-${Date.now()}-${crypto5.randomBytes(6).toString("hex")}${ext}`;
+  const fullPath = path10.join(uploadsDir, filename);
+  fs10.writeFileSync(fullPath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -24174,7 +26034,7 @@ function saveShopImageLocally(buffer, mimeType) {
     bytes: buffer.length
   };
 }
-var publicShopRouter = Router15();
+var publicShopRouter = Router16();
 var enquiryTrackWindowMs = 10 * 60 * 1e3;
 var enquiryTrackMaxPerWindow = 40;
 var enquiryTrackBuckets = /* @__PURE__ */ new Map();
@@ -24331,14 +26191,14 @@ publicShopRouter.get("/categories", handleGetPublicCategories);
 publicShopRouter.get("/banners", handleGetPublicBanners);
 publicShopRouter.get("/catalog", handleGetPublicCatalog);
 publicShopRouter.post("/enquiries/track", handleTrackPublicEnquiry);
-router15.get("/public/config", handleGetPublicShopConfig);
-router15.get("/public/products", handleGetPublicProducts);
-router15.get("/public/products/:idOrSlug", handleGetPublicProductByIdOrSlug);
-router15.get("/public/categories", handleGetPublicCategories);
-router15.get("/public/banners", handleGetPublicBanners);
-router15.get("/public/catalog", handleGetPublicCatalog);
-router15.post("/public/enquiries/track", handleTrackPublicEnquiry);
-router15.get(
+router16.get("/public/config", handleGetPublicShopConfig);
+router16.get("/public/products", handleGetPublicProducts);
+router16.get("/public/products/:idOrSlug", handleGetPublicProductByIdOrSlug);
+router16.get("/public/categories", handleGetPublicCategories);
+router16.get("/public/banners", handleGetPublicBanners);
+router16.get("/public/catalog", handleGetPublicCatalog);
+router16.post("/public/enquiries/track", handleTrackPublicEnquiry);
+router16.get(
   "/capabilities",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24349,7 +26209,7 @@ router15.get(
     });
   }
 );
-router15.get(
+router16.get(
   "/overview",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24362,7 +26222,7 @@ router15.get(
     }
   }
 );
-router15.get(
+router16.get(
   "/products",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24382,7 +26242,7 @@ router15.get(
     }
   }
 );
-router15.get(
+router16.get(
   "/products/:id",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24398,7 +26258,7 @@ router15.get(
     }
   }
 );
-router15.post(
+router16.post(
   "/products",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24437,7 +26297,7 @@ router15.post(
     }
   }
 );
-router15.put(
+router16.put(
   "/products/:id",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24483,7 +26343,7 @@ router15.put(
     }
   }
 );
-router15.patch(
+router16.patch(
   "/products/:id/status",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24513,7 +26373,7 @@ router15.patch(
     }
   }
 );
-router15.delete(
+router16.delete(
   "/products/:id",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24538,7 +26398,7 @@ router15.delete(
     }
   }
 );
-router15.get(
+router16.get(
   "/categories",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24552,7 +26412,7 @@ router15.get(
     }
   }
 );
-router15.post(
+router16.post(
   "/categories",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24573,7 +26433,7 @@ router15.post(
     }
   }
 );
-router15.put(
+router16.put(
   "/categories/:id",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24593,7 +26453,7 @@ router15.put(
     }
   }
 );
-router15.patch(
+router16.patch(
   "/categories/:id/archive",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24632,7 +26492,7 @@ router15.patch(
     }
   }
 );
-router15.delete(
+router16.delete(
   "/categories/:id",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24662,7 +26522,7 @@ router15.delete(
     }
   }
 );
-router15.get(
+router16.get(
   "/media",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24678,7 +26538,7 @@ router15.get(
     }
   }
 );
-router15.post(
+router16.post(
   "/media/upload",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24773,7 +26633,7 @@ router15.post(
     }
   }
 );
-router15.patch(
+router16.patch(
   "/media/:id",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24795,7 +26655,7 @@ router15.patch(
     }
   }
 );
-router15.delete(
+router16.delete(
   "/media/:id",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24815,7 +26675,7 @@ router15.delete(
     }
   }
 );
-router15.get(
+router16.get(
   "/banners",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24831,7 +26691,7 @@ router15.get(
     }
   }
 );
-router15.post(
+router16.post(
   "/banners",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24852,7 +26712,7 @@ router15.post(
     }
   }
 );
-router15.patch(
+router16.patch(
   "/banners/reorder",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24872,7 +26732,7 @@ router15.patch(
     }
   }
 );
-router15.put(
+router16.put(
   "/banners/:id",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24892,7 +26752,7 @@ router15.put(
     }
   }
 );
-router15.patch(
+router16.patch(
   "/banners/:id/status",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24917,7 +26777,7 @@ router15.patch(
     }
   }
 );
-router15.delete(
+router16.delete(
   "/banners/:id",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -24941,7 +26801,7 @@ router15.delete(
     }
   }
 );
-router15.get(
+router16.get(
   "/enquiries",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24970,7 +26830,7 @@ router15.get(
     }
   }
 );
-router15.patch(
+router16.patch(
   "/enquiries/:id",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -24997,7 +26857,7 @@ router15.patch(
     }
   }
 );
-router15.delete(
+router16.delete(
   "/enquiries/:id",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25011,7 +26871,7 @@ router15.delete(
     }
   }
 );
-router15.get(
+router16.get(
   "/preview",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -25025,7 +26885,7 @@ router15.get(
     }
   }
 );
-router15.get(
+router16.get(
   "/homepage-sections",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -25042,7 +26902,7 @@ router15.get(
     }
   }
 );
-router15.put(
+router16.put(
   "/homepage-sections",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25069,7 +26929,7 @@ router15.put(
     }
   }
 );
-router15.get(
+router16.get(
   "/seo",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -25090,7 +26950,7 @@ router15.get(
     }
   }
 );
-router15.put(
+router16.put(
   "/seo",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25116,7 +26976,7 @@ router15.put(
     }
   }
 );
-router15.get(
+router16.get(
   "/aeo",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -25149,7 +27009,7 @@ router15.get(
     }
   }
 );
-router15.post(
+router16.post(
   "/aeo/validate-jsonld",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -25203,7 +27063,7 @@ router15.post(
     }
   }
 );
-router15.get(
+router16.get(
   "/robots",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -25216,7 +27076,7 @@ router15.get(
     }
   }
 );
-router15.put(
+router16.put(
   "/robots",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25236,7 +27096,7 @@ router15.put(
     }
   }
 );
-router15.get(
+router16.get(
   "/sitemap-preview",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -25249,7 +27109,7 @@ router15.get(
     }
   }
 );
-router15.post(
+router16.post(
   "/sitemap/refresh",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25270,7 +27130,7 @@ router15.post(
     }
   }
 );
-router15.get(
+router16.get(
   "/redirects",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -25283,7 +27143,7 @@ router15.get(
     }
   }
 );
-router15.post(
+router16.post(
   "/redirects",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25303,7 +27163,7 @@ router15.post(
     }
   }
 );
-router15.put(
+router16.put(
   "/redirects/:id",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25323,7 +27183,7 @@ router15.put(
     }
   }
 );
-router15.delete(
+router16.delete(
   "/redirects/:id",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25343,7 +27203,7 @@ router15.delete(
     }
   }
 );
-router15.get(
+router16.get(
   "/whatsapp-settings",
   authenticate,
   authorize(SHOP_ACCESS_ROLES2),
@@ -25360,7 +27220,7 @@ router15.get(
     }
   }
 );
-router15.put(
+router16.put(
   "/whatsapp-settings",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25383,7 +27243,7 @@ router15.put(
     }
   }
 );
-router15.get(
+router16.get(
   "/settings",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25399,7 +27259,7 @@ router15.get(
     }
   }
 );
-router15.put(
+router16.put(
   "/settings",
   authenticate,
   authorize(SHOP_ADMIN_ROLES2),
@@ -25429,12 +27289,12 @@ router15.put(
     }
   }
 );
-var shop_default = router15;
+var shop_default = router16;
 
 // api/_server/routes/notifications.ts
-import { Router as Router16 } from "express";
-var router16 = Router16();
-router16.get("/", authenticate, async (req, res) => {
+import { Router as Router17 } from "express";
+var router17 = Router17();
+router17.get("/", authenticate, async (req, res) => {
   try {
     const unreadOnly = req.query.unreadOnly === "true";
     const limit = req.query.limit ? parseInt(req.query.limit, 10) : 50;
@@ -25450,7 +27310,7 @@ router16.get("/", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve notifications." });
   }
 });
-router16.get("/unread-count", authenticate, async (req, res) => {
+router17.get("/unread-count", authenticate, async (req, res) => {
   try {
     const { unreadCount } = await getUserNotifications(
       { id: req.user.id, role: req.user.role },
@@ -25474,9 +27334,9 @@ var handleMarkRead = async (req, res) => {
     return res.status(500).json({ error: "Failed to update notification status." });
   }
 };
-router16.post("/:id/read", authenticate, handleMarkRead);
-router16.patch("/:id/read", authenticate, handleMarkRead);
-router16.post("/mark-all-read", authenticate, async (req, res) => {
+router17.post("/:id/read", authenticate, handleMarkRead);
+router17.patch("/:id/read", authenticate, handleMarkRead);
+router17.post("/mark-all-read", authenticate, async (req, res) => {
   try {
     const count = await markAllNotificationsRead({ id: req.user.id, role: req.user.role });
     return res.json({ success: true, message: "All notifications marked as read.", markedCount: count });
@@ -25485,7 +27345,7 @@ router16.post("/mark-all-read", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to process mark all read." });
   }
 });
-router16.delete("/:id", authenticate, async (req, res) => {
+router17.delete("/:id", authenticate, async (req, res) => {
   try {
     const { id } = req.params;
     const deleted = await deleteNotification(id, { id: req.user.id, role: req.user.role });
@@ -25498,7 +27358,7 @@ router16.delete("/:id", authenticate, async (req, res) => {
     return res.status(403).json({ error: err?.message || "Failed to delete notification." });
   }
 });
-router16.post("/send-internal", authenticate, async (req, res) => {
+router17.post("/send-internal", authenticate, async (req, res) => {
   try {
     const { targetUserId, targetRole, title, message, priority = "NORMAL", link } = req.body;
     if (!title || !message) {
@@ -25526,11 +27386,11 @@ router16.post("/send-internal", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to send internal communication." });
   }
 });
-var notifications_default = router16;
+var notifications_default = router17;
 
 // api/_server/routes/dashboard.ts
-import { Router as Router17 } from "express";
-var router17 = Router17();
+import { Router as Router18 } from "express";
+var router18 = Router18();
 var ATTENDANCE_ELIGIBLE_NAV_ROLES = /* @__PURE__ */ new Set([
   "SUPER_ADMIN",
   "ADMIN",
@@ -25607,7 +27467,7 @@ function toNepalDateString2(isoDateString) {
     return "";
   }
 }
-router17.get("/overview", authenticate, async (req, res) => {
+router18.get("/overview", authenticate, async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) {
@@ -26326,7 +28186,7 @@ router17.get("/overview", authenticate, async (req, res) => {
     });
   }
 });
-router17.get("/stats", authenticate, async (req, res) => {
+router18.get("/stats", authenticate, async (req, res) => {
   try {
     const role = normalizeRole(req.user?.role || "USER");
     const isFinancialRole = ["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT"].includes(role);
@@ -26385,7 +28245,7 @@ router17.get("/stats", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve dashboard stats." });
   }
 });
-router17.get("/nav-badges", authenticate, async (req, res) => {
+router18.get("/nav-badges", authenticate, async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) {
@@ -26436,16 +28296,16 @@ router17.get("/nav-badges", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve navigation badge counts." });
   }
 });
-var dashboard_default = router17;
+var dashboard_default = router18;
 
 // api/_server/routes/revenue.ts
-import { Router as Router18 } from "express";
-import { v4 as uuidv419 } from "uuid";
+import { Router as Router19 } from "express";
+import { v4 as uuidv420 } from "uuid";
 
 // api/_server/services/financialStorage.ts
-import fs9 from "fs";
-import path9 from "path";
-import { v4 as uuidv418 } from "uuid";
+import fs11 from "fs";
+import path11 from "path";
+import { v4 as uuidv419 } from "uuid";
 
 // src/lib/format.ts
 function roundFinancial(value, decimals = 2) {
@@ -26883,7 +28743,7 @@ function summarizePortfolioKPIs(allocation) {
 }
 
 // api/_server/services/financialStorage.ts
-var DEFAULT_DATA_FILE = path9.join(process.cwd(), "data", "finance_foundation.json");
+var DEFAULT_DATA_FILE = path11.join(process.cwd(), "data", "finance_foundation.json");
 function getCurrentNepalMonth() {
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kathmandu",
@@ -26937,15 +28797,15 @@ function createFinancialStorage(options = {}) {
     auditEvents: []
   };
   function ensureDir() {
-    const dir = path9.dirname(storageFilePath);
-    if (!fs9.existsSync(dir)) {
-      fs9.mkdirSync(dir, { recursive: true });
+    const dir = path11.dirname(storageFilePath);
+    if (!fs11.existsSync(dir)) {
+      fs11.mkdirSync(dir, { recursive: true });
     }
   }
   function loadLocal() {
     try {
-      if (fs9.existsSync(storageFilePath)) {
-        const raw = fs9.readFileSync(storageFilePath, "utf-8");
+      if (fs11.existsSync(storageFilePath)) {
+        const raw = fs11.readFileSync(storageFilePath, "utf-8");
         const parsed = JSON.parse(raw);
         return {
           unitEconomics: Array.isArray(parsed.unitEconomics) ? parsed.unitEconomics : [],
@@ -26971,8 +28831,8 @@ function createFinancialStorage(options = {}) {
     try {
       ensureDir();
       const tempPath = `${storageFilePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
-      fs9.writeFileSync(tempPath, JSON.stringify(store, null, 2), "utf-8");
-      fs9.renameSync(tempPath, storageFilePath);
+      fs11.writeFileSync(tempPath, JSON.stringify(store, null, 2), "utf-8");
+      fs11.renameSync(tempPath, storageFilePath);
     } catch (err) {
       console.warn("[FINANCIAL STORAGE WRITE WARN]", err?.message || err);
     }
@@ -27100,7 +28960,7 @@ function createFinancialStorage(options = {}) {
   }
   async function recordFinancialAudit(event, actor) {
     const entry = {
-      id: uuidv418(),
+      id: uuidv419(),
       entityType: event.entityType,
       entityId: event.entityId,
       action: event.action,
@@ -27245,7 +29105,7 @@ function createFinancialStorage(options = {}) {
     const validated = buildValidatedUnitEconomicsPayload(input);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const record = {
-      id: uuidv418(),
+      id: uuidv419(),
       ...validated,
       createdById: actor?.id || null,
       updatedById: actor?.id || null,
@@ -27425,7 +29285,7 @@ function createFinancialStorage(options = {}) {
     assertNoDuplicateActiveOverhead(validated);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const record = {
-      id: uuidv418(),
+      id: uuidv419(),
       ...validated,
       createdById: actor?.id || null,
       updatedById: actor?.id || null,
@@ -27590,10 +29450,10 @@ function createFinancialStorage(options = {}) {
       customPercentages: input.customPercentages || {}
     });
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const configId = uuidv418();
+    const configId = uuidv419();
     const previousConfigs = store.allocationConfigs.map((c) => ({ ...c, items: [...c.items] }));
     const newItems = calculation.lines.map((line) => ({
-      id: uuidv418(),
+      id: uuidv419(),
       allocationConfigId: configId,
       unitEconomicsId: line.id,
       allocationPercentage: roundFinancial(line.allocationPercentage, 4),
@@ -27684,7 +29544,7 @@ function createFinancialStorage(options = {}) {
       items: []
     };
     const snapshot = {
-      id: uuidv418(),
+      id: uuidv419(),
       reportingMonth: workspace.reportingMonth,
       label,
       allocationMethod: workspace.calculation.method,
@@ -27783,7 +29643,7 @@ function createFinancialStorage(options = {}) {
 var financialStorage = createFinancialStorage();
 
 // api/_server/routes/revenue.ts
-var router18 = Router18();
+var router19 = Router19();
 var REVENUE_ANALYTICS_ROLES = ["SUPER_ADMIN", "ADMIN"];
 var REVENUE_VIEW_ROLES = ["SUPER_ADMIN", "ADMIN"];
 var ALLOWED_PAYMENT_METHODS = /* @__PURE__ */ new Set(["CASH", "ESEWA", "KHALTI", "BANK", "BANK_TRANSFER", "CARD", "OTHER"]);
@@ -28053,7 +29913,7 @@ function extractPartsCost(partsUsed, _estimatedCost = 0, inventoryMap) {
   }
   return { partsCost: roundFinancial(cost, 2), partsSummary: summary };
 }
-router18.get("/overview", authenticate, async (req, res) => {
+router19.get("/overview", authenticate, async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) {
@@ -28577,7 +30437,7 @@ router18.get("/overview", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Internal financial calculation failure: " + (err.message || err) });
   }
 });
-router18.get("/repairs", authenticate, async (req, res) => {
+router19.get("/repairs", authenticate, async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) {
@@ -28771,7 +30631,7 @@ router18.get("/repairs", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve repair profitability ledger." });
   }
 });
-router18.post("/payments", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.post("/payments", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) {
@@ -28822,7 +30682,7 @@ router18.post("/payments", authenticate, authorize(REVENUE_ANALYTICS_ROLES), asy
     const currentEstCost = Number(repair.estimatedCost || 0);
     const newTotalPaid = roundFinancial(currentTotalPaid + payAmount, 2);
     const newPaymentStatus = newTotalPaid >= currentEstCost && currentEstCost > 0 ? "PAID" : newTotalPaid > 0 ? "PARTIAL" : "UNPAID";
-    const paymentId = uuidv419();
+    const paymentId = uuidv420();
     const { error: payInsertErr } = await supabaseAdmin.from("Payment").insert({
       id: paymentId,
       repairId,
@@ -28904,7 +30764,7 @@ router18.post("/payments", authenticate, authorize(REVENUE_ANALYTICS_ROLES), asy
     return res.status(500).json({ error: "Failed to record payment." });
   }
 });
-router18.get("/transactions", authenticate, async (req, res) => {
+router19.get("/transactions", authenticate, async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) {
@@ -29009,7 +30869,7 @@ function getActor(req) {
     role: req.user?.role || null
   };
 }
-router18.get("/catalog-sources", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (_req, res) => {
+router19.get("/catalog-sources", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (_req, res) => {
   try {
     const [repairPricesRes, productsRes, inventoryRes] = await Promise.all([
       supabaseAdmin.from("RepairPrice").select("id, brand, model, category, serviceName, problem, price, status").eq("status", "ACTIVE").limit(400),
@@ -29027,7 +30887,7 @@ router18.get("/catalog-sources", authenticate, authorize(REVENUE_ANALYTICS_ROLES
     return res.status(500).json({ error: "Failed to load existing catalog items." });
   }
 });
-router18.get("/unit-economics", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.get("/unit-economics", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const reportingMonth = req.query.reportingMonth || getCurrentNepalMonth();
     const category = req.query.category || "ALL";
@@ -29044,7 +30904,7 @@ router18.get("/unit-economics", authenticate, authorize(REVENUE_ANALYTICS_ROLES)
     return res.status(400).json({ error: err.message || "Failed to fetch unit economics records." });
   }
 });
-router18.post("/unit-economics", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.post("/unit-economics", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const created = await financialStorage.createUnitEconomics(req.body, getActor(req));
     return res.status(201).json({ success: true, item: created });
@@ -29052,7 +30912,7 @@ router18.post("/unit-economics", authenticate, authorize(REVENUE_ANALYTICS_ROLES
     return res.status(400).json({ error: err.message || "Failed to create unit economics record." });
   }
 });
-router18.put("/unit-economics/:id", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.put("/unit-economics/:id", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const updated = await financialStorage.updateUnitEconomics(req.params.id, req.body, getActor(req));
     return res.json({ success: true, item: updated });
@@ -29061,7 +30921,7 @@ router18.put("/unit-economics/:id", authenticate, authorize(REVENUE_ANALYTICS_RO
     return res.status(status).json({ error: err.message || "Failed to update unit economics record." });
   }
 });
-router18.delete("/unit-economics/:id", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.delete("/unit-economics/:id", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const archived = await financialStorage.archiveUnitEconomics(req.params.id, getActor(req));
     return res.json({ success: true, item: archived });
@@ -29070,7 +30930,7 @@ router18.delete("/unit-economics/:id", authenticate, authorize(REVENUE_ANALYTICS
     return res.status(status).json({ error: err.message || "Failed to archive unit economics record." });
   }
 });
-router18.get("/overhead", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.get("/overhead", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const accountingPeriod = req.query.accountingPeriod || getCurrentNepalMonth();
     const category = req.query.category || "ALL";
@@ -29087,7 +30947,7 @@ router18.get("/overhead", authenticate, authorize(REVENUE_ANALYTICS_ROLES), asyn
     return res.status(400).json({ error: err.message || "Failed to fetch monthly fixed overhead." });
   }
 });
-router18.post("/overhead", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.post("/overhead", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const created = await financialStorage.createFixedOverhead(req.body, getActor(req));
     return res.status(201).json({ success: true, item: created });
@@ -29096,7 +30956,7 @@ router18.post("/overhead", authenticate, authorize(REVENUE_ANALYTICS_ROLES), asy
     return res.status(status).json({ error: err.message || "Failed to create overhead expense." });
   }
 });
-router18.put("/overhead/:id", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.put("/overhead/:id", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const updated = await financialStorage.updateFixedOverhead(req.params.id, req.body, getActor(req));
     return res.json({ success: true, item: updated });
@@ -29106,7 +30966,7 @@ router18.put("/overhead/:id", authenticate, authorize(REVENUE_ANALYTICS_ROLES), 
     return res.status(status).json({ error: msg || "Failed to update overhead expense." });
   }
 });
-router18.patch("/overhead/:id/status", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.patch("/overhead/:id/status", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const nextStatus = req.body?.status;
     if (!["ACTIVE", "INACTIVE", "ARCHIVED"].includes(nextStatus)) {
@@ -29120,7 +30980,7 @@ router18.patch("/overhead/:id/status", authenticate, authorize(REVENUE_ANALYTICS
     return res.status(status).json({ error: msg || "Failed to update overhead status." });
   }
 });
-router18.get("/allocation", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.get("/allocation", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const reportingMonth = req.query.reportingMonth || getCurrentNepalMonth();
     const expenseTypeScope = req.query.expenseTypeScope;
@@ -29135,7 +30995,7 @@ router18.get("/allocation", authenticate, authorize(REVENUE_ANALYTICS_ROLES), as
     return res.status(400).json({ error: err.message || "Failed to load overhead allocation workspace." });
   }
 });
-router18.put("/allocation", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.put("/allocation", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const {
       reportingMonth,
@@ -29166,7 +31026,7 @@ router18.put("/allocation", authenticate, authorize(REVENUE_ANALYTICS_ROLES), as
     return res.status(400).json({ error: err.message || "Failed to save overhead allocation." });
   }
 });
-router18.get("/snapshots", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.get("/snapshots", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const reportingMonth = req.query.reportingMonth || "ALL";
     const snapshots = await financialStorage.listSnapshots(reportingMonth);
@@ -29175,7 +31035,7 @@ router18.get("/snapshots", authenticate, authorize(REVENUE_ANALYTICS_ROLES), asy
     return res.status(500).json({ error: err.message || "Failed to list historical snapshots." });
   }
 });
-router18.post("/snapshots", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.post("/snapshots", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const { reportingMonth, label, expenseTypeScope, volumeScope } = req.body || {};
     const snapshot = await financialStorage.createFinancialSnapshot(
@@ -29192,7 +31052,7 @@ router18.post("/snapshots", authenticate, authorize(REVENUE_ANALYTICS_ROLES), as
     return res.status(400).json({ error: err.message || "Failed to create financial snapshot." });
   }
 });
-router18.get("/audit-logs", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.get("/audit-logs", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const limit = parseInt(String(req.query.limit || "100"), 10) || 100;
     const events = await financialStorage.listFinancialAuditEvents(limit);
@@ -29201,7 +31061,7 @@ router18.get("/audit-logs", authenticate, authorize(REVENUE_ANALYTICS_ROLES), as
     return res.status(500).json({ error: err.message || "Failed to load financial audit trail." });
   }
 });
-router18.get("/reports", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
+router19.get("/reports", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (req, res) => {
   try {
     const reportingMonthRaw = String(req.query.reportingMonth || getCurrentNepalMonth()).trim();
     const reportingMonth = isValidReportingMonth(reportingMonthRaw) ? reportingMonthRaw : getCurrentNepalMonth();
@@ -29390,20 +31250,20 @@ router18.get("/reports", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async
     return res.status(500).json({ error: err.message || "Failed to generate structured financial reports." });
   }
 });
-var revenue_default = router18;
+var revenue_default = router19;
 
 // api/_server/routes/superAdmin.ts
-import { Router as Router19 } from "express";
-import path12 from "path";
-import fs12 from "fs";
-import crypto5 from "crypto";
+import { Router as Router20 } from "express";
+import path14 from "path";
+import fs14 from "fs";
+import crypto6 from "crypto";
 import bcrypt3 from "bcryptjs";
-import multer6 from "multer";
-import { v4 as uuidv421 } from "uuid";
+import multer7 from "multer";
+import { v4 as uuidv422 } from "uuid";
 
 // api/_server/services/systemThemeService.ts
-import fs10 from "fs";
-import path10 from "path";
+import fs12 from "fs";
+import path12 from "path";
 var VALID_THEMES = [
   "light",
   "dark",
@@ -29448,12 +31308,12 @@ var cachedConfig = null;
 function getConfigCandidatePaths() {
   const paths = [];
   try {
-    paths.push(path10.join(process.cwd(), "data", "system_theme.json"));
+    paths.push(path12.join(process.cwd(), "data", "system_theme.json"));
   } catch (_) {
   }
   try {
     const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
-    paths.push(path10.join(tmpDir, "system_theme.json"));
+    paths.push(path12.join(tmpDir, "system_theme.json"));
   } catch (_) {
   }
   return paths;
@@ -29462,11 +31322,11 @@ function persistToFile(config2) {
   const candidates = getConfigCandidatePaths();
   for (const filePath of candidates) {
     try {
-      const dir = path10.dirname(filePath);
-      if (!fs10.existsSync(dir)) {
-        fs10.mkdirSync(dir, { recursive: true });
+      const dir = path12.dirname(filePath);
+      if (!fs12.existsSync(dir)) {
+        fs12.mkdirSync(dir, { recursive: true });
       }
-      fs10.writeFileSync(filePath, JSON.stringify(config2, null, 2), "utf-8");
+      fs12.writeFileSync(filePath, JSON.stringify(config2, null, 2), "utf-8");
     } catch (_) {
     }
   }
@@ -29475,8 +31335,8 @@ function readFromFile() {
   const candidates = getConfigCandidatePaths();
   for (const filePath of candidates) {
     try {
-      if (fs10.existsSync(filePath)) {
-        const raw = fs10.readFileSync(filePath, "utf-8");
+      if (fs12.existsSync(filePath)) {
+        const raw = fs12.readFileSync(filePath, "utf-8");
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
           return parsed;
@@ -29641,14 +31501,14 @@ async function updateSystemThemeConfig(updates, user) {
 }
 
 // api/_server/services/protectedAuditStorage.ts
-import path11 from "path";
-import fs11 from "fs";
-import { v4 as uuidv420 } from "uuid";
-var DATA_DIR5 = path11.join(process.cwd(), "data");
-var PROTECTED_AUDIT_FILE = path11.join(DATA_DIR5, "protected_audit_evidence.json");
-if (!fs11.existsSync(DATA_DIR5)) {
+import path13 from "path";
+import fs13 from "fs";
+import { v4 as uuidv421 } from "uuid";
+var DATA_DIR6 = path13.join(process.cwd(), "data");
+var PROTECTED_AUDIT_FILE = path13.join(DATA_DIR6, "protected_audit_evidence.json");
+if (!fs13.existsSync(DATA_DIR6)) {
   try {
-    fs11.mkdirSync(DATA_DIR5, { recursive: true });
+    fs13.mkdirSync(DATA_DIR6, { recursive: true });
   } catch (e) {
     console.warn("[PROTECTED AUDIT DIR INIT WARN]", e);
   }
@@ -29657,8 +31517,8 @@ var evidenceCache = [];
 var isLoaded = false;
 function loadProtectedAuditFile() {
   try {
-    if (fs11.existsSync(PROTECTED_AUDIT_FILE)) {
-      const content = fs11.readFileSync(PROTECTED_AUDIT_FILE, "utf-8");
+    if (fs13.existsSync(PROTECTED_AUDIT_FILE)) {
+      const content = fs13.readFileSync(PROTECTED_AUDIT_FILE, "utf-8");
       return JSON.parse(content);
     }
   } catch (err) {
@@ -29669,8 +31529,8 @@ function loadProtectedAuditFile() {
 function persistProtectedAuditFile(records) {
   try {
     const tempPath = `${PROTECTED_AUDIT_FILE}.tmp.${Date.now()}`;
-    fs11.writeFileSync(tempPath, JSON.stringify(records, null, 2), "utf-8");
-    fs11.renameSync(tempPath, PROTECTED_AUDIT_FILE);
+    fs13.writeFileSync(tempPath, JSON.stringify(records, null, 2), "utf-8");
+    fs13.renameSync(tempPath, PROTECTED_AUDIT_FILE);
   } catch (err) {
     console.error("[PROTECTED AUDIT WRITE ERROR]", err);
   }
@@ -29684,7 +31544,7 @@ function ensureInitialized() {
 async function recordProtectedDeletionAudit(data) {
   ensureInitialized();
   const record = {
-    id: uuidv420(),
+    id: uuidv421(),
     timestamp: (/* @__PURE__ */ new Date()).toISOString(),
     actorId: data.actorId,
     actorEmail: data.actorEmail || null,
@@ -29956,9 +31816,9 @@ async function clearLogCategoryRecords(scope, actor, meta = {}) {
 }
 
 // api/_server/routes/superAdmin.ts
-var router19 = Router19();
-var upload4 = multer6({ storage: multer6.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
-router19.get("/audit-logs", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
+var router20 = Router20();
+var upload4 = multer7({ storage: multer7.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
+router20.get("/audit-logs", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
     const { action, resource, userId, role, status, search, page = "1", limit = "15", startDate, endDate } = req.query;
     let pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -30093,7 +31953,7 @@ router19.get("/audit-logs", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), a
     return res.status(500).json({ success: false, error: "Failed to retrieve system audit logs." });
   }
 });
-router19.get("/deletion-history", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
+router20.get("/deletion-history", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
     const { data: logs, error } = await supabaseAdmin.from("AuditLog").select("*").ilike("action", "%DELETE%").order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(500);
     const protectedEvidence = await getProtectedAuditEvidence(200);
@@ -30120,7 +31980,7 @@ router19.get("/deletion-history", authenticate, authorize(["SUPER_ADMIN", "ADMIN
     return res.status(500).json({ error: "Failed to retrieve deletion records." });
   }
 });
-router19.get("/protected-audit-evidence", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+router20.get("/protected-audit-evidence", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const evidence = await getProtectedAuditEvidence(100);
     return res.json({ success: true, evidence, total: evidence.length });
@@ -30128,7 +31988,7 @@ router19.get("/protected-audit-evidence", authenticate, authorize(["SUPER_ADMIN"
     return res.status(500).json({ error: "Failed to fetch protected audit evidence." });
   }
 });
-router19.delete("/audit-logs/:id", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+router20.delete("/audit-logs/:id", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { id } = req.params;
     const { reason, category } = req.body || {};
@@ -30155,7 +32015,7 @@ router19.delete("/audit-logs/:id", authenticate, authorize(["SUPER_ADMIN"]), asy
     return res.status(500).json({ error: "Internal Server Error", message: "Failed to delete audit log record." });
   }
 });
-router19.post("/audit-logs/bulk-delete", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+router20.post("/audit-logs/bulk-delete", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { ids, reason, category } = req.body || {};
     const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
@@ -30178,7 +32038,7 @@ router19.post("/audit-logs/bulk-delete", authenticate, authorize(["SUPER_ADMIN"]
     return res.status(500).json({ error: "Internal Server Error", message: "Failed to bulk-delete audit log records." });
   }
 });
-router19.post("/audit-logs/clear", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+router20.post("/audit-logs/clear", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { category, userId, startDate, endDate, confirmPhrase, reason } = req.body || {};
     const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
@@ -30210,7 +32070,7 @@ router19.post("/audit-logs/clear", authenticate, authorize(["SUPER_ADMIN"]), asy
     return res.status(500).json({ error: "Internal Server Error", message: "Failed to clear log records." });
   }
 });
-router19.post("/delete-data", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+router20.post("/delete-data", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { table, ids, reason } = req.body;
     if (!table || !ids || !Array.isArray(ids) || ids.length === 0) {
@@ -30248,7 +32108,7 @@ router19.post("/delete-data", authenticate, authorize(["SUPER_ADMIN"]), async (r
   }
 });
 var memoryShareStore = [];
-router19.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
+router20.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
     const listMap = /* @__PURE__ */ new Map();
     for (const item of memoryShareStore) {
@@ -30310,11 +32170,11 @@ router19.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADM
     return res.json({ success: true, data: [], items: [] });
   }
 });
-router19.post(["/applet", "/share/applet", "/"], authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
+router20.post(["/applet", "/share/applet", "/"], authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
     const { title, description, permissions, expiresAt, appletName, visibility, sharingTarget, allowFork } = req.body;
-    const shareId = uuidv421();
-    const shareToken = uuidv421().replace(/-/g, "");
+    const shareId = uuidv422();
+    const shareToken = uuidv422().replace(/-/g, "");
     const cleanTitle = title || appletName || "MTS Lab System";
     const cleanVisibility = visibility || "PUBLIC";
     const cleanPermissions = permissions || (cleanVisibility === "PUBLIC" ? ["READ"] : ["TEAM_READ"]);
@@ -30411,7 +32271,7 @@ function validateImageSignature(buffer) {
   }
   return { valid: false };
 }
-router19.post(
+router20.post(
   ["/team/update-photo", "/update-photo"],
   authenticate,
   authorize(["SUPER_ADMIN", "ADMIN"]),
@@ -30446,48 +32306,48 @@ router19.post(
         });
       }
       const filename = targetConfig.filename;
-      const publicDir = path12.join(process.cwd(), "public", "images", "team");
-      if (!fs12.existsSync(publicDir)) {
-        fs12.mkdirSync(publicDir, { recursive: true });
+      const publicDir = path14.join(process.cwd(), "public", "images", "team");
+      if (!fs14.existsSync(publicDir)) {
+        fs14.mkdirSync(publicDir, { recursive: true });
       }
-      const publicFilePath = path12.join(publicDir, filename);
-      const tempFilename = `.${filename}.${Date.now()}-${uuidv421().substring(0, 8)}.tmp`;
-      const tempFilePath = path12.join(publicDir, tempFilename);
+      const publicFilePath = path14.join(publicDir, filename);
+      const tempFilename = `.${filename}.${Date.now()}-${uuidv422().substring(0, 8)}.tmp`;
+      const tempFilePath = path14.join(publicDir, tempFilename);
       try {
-        fs12.writeFileSync(tempFilePath, fileBuffer);
-        if (!fs12.existsSync(tempFilePath) || fs12.statSync(tempFilePath).size !== fileBuffer.length) {
+        fs14.writeFileSync(tempFilePath, fileBuffer);
+        if (!fs14.existsSync(tempFilePath) || fs14.statSync(tempFilePath).size !== fileBuffer.length) {
           throw new Error("Verification of written temporary image failed.");
         }
-        fs12.renameSync(tempFilePath, publicFilePath);
+        fs14.renameSync(tempFilePath, publicFilePath);
       } catch (writeErr) {
-        if (fs12.existsSync(tempFilePath)) {
+        if (fs14.existsSync(tempFilePath)) {
           try {
-            fs12.unlinkSync(tempFilePath);
+            fs14.unlinkSync(tempFilePath);
           } catch (_) {
           }
         }
         console.error("[LEADERSHIP PHOTO STORAGE ERROR]", writeErr?.message || writeErr);
         return res.status(500).json({ error: "Failed to safely store the new leadership photo." });
       }
-      const distRoot = path12.join(process.cwd(), "dist");
-      if (fs12.existsSync(distRoot)) {
+      const distRoot = path14.join(process.cwd(), "dist");
+      if (fs14.existsSync(distRoot)) {
         try {
-          const distDir = path12.join(distRoot, "images", "team");
-          if (!fs12.existsSync(distDir)) {
-            fs12.mkdirSync(distDir, { recursive: true });
+          const distDir = path14.join(distRoot, "images", "team");
+          if (!fs14.existsSync(distDir)) {
+            fs14.mkdirSync(distDir, { recursive: true });
           }
-          const distFilePath = path12.join(distDir, filename);
-          const distTemp = path12.join(distDir, tempFilename);
-          fs12.writeFileSync(distTemp, fileBuffer);
-          fs12.renameSync(distTemp, distFilePath);
+          const distFilePath = path14.join(distDir, filename);
+          const distTemp = path14.join(distDir, tempFilename);
+          fs14.writeFileSync(distTemp, fileBuffer);
+          fs14.renameSync(distTemp, distFilePath);
         } catch (_) {
         }
       }
-      const assetDir = path12.join(process.cwd(), "src", "assets", "team");
-      if (fs12.existsSync(assetDir)) {
+      const assetDir = path14.join(process.cwd(), "src", "assets", "team");
+      if (fs14.existsSync(assetDir)) {
         try {
-          const assetFilePath = path12.join(assetDir, filename);
-          fs12.writeFileSync(assetFilePath, fileBuffer);
+          const assetFilePath = path14.join(assetDir, filename);
+          fs14.writeFileSync(assetFilePath, fileBuffer);
         } catch (_) {
         }
       }
@@ -30520,7 +32380,7 @@ router19.post(
     }
   }
 );
-router19.get("/system-theme", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (_req, res) => {
+router20.get("/system-theme", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (_req, res) => {
   try {
     const config2 = await getSystemThemeConfigAsync();
     return res.json(config2);
@@ -30533,7 +32393,7 @@ router19.get("/system-theme", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]),
     }
   }
 });
-router19.post("/system-theme", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+router20.post("/system-theme", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const {
       activeTheme,
@@ -30639,7 +32499,7 @@ function maskSuperAdminEmail(email) {
   if (local.length <= 2) return `${local[0] || "*"}***@${domain}`;
   return `${local[0]}***${local[local.length - 1]}@${domain}`;
 }
-router19.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+router20.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { currentPassword } = req.body || {};
     if (!currentPassword) {
@@ -30665,9 +32525,9 @@ router19.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]),
       return res.status(401).json({ error: "Current password is incorrect." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").eq("isUsed", false);
-    const code = crypto5.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto5.createHash("sha256").update(code).digest("hex");
-    const ticketId = uuidv421();
+    const code = crypto6.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto6.createHash("sha256").update(code).digest("hex");
+    const ticketId = uuidv422();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
       {
@@ -30722,7 +32582,7 @@ router19.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]),
     return res.status(500).json({ error: "Failed to initiate Super Admin email change." });
   }
 });
-router19.post("/change-email/verify-current", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+router20.post("/change-email/verify-current", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { currentTicket, code, newEmail } = req.body || {};
     if (!currentTicket || !code || !newEmail) {
@@ -30742,7 +32602,7 @@ router19.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Verification code has expired." });
     }
-    const inputHash = crypto5.createHash("sha256").update(cleanCode).digest("hex");
+    const inputHash = crypto6.createHash("sha256").update(cleanCode).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -30753,9 +32613,9 @@ router19.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       return res.status(409).json({ error: "Another staff account already uses this email address." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
-    const newCode = crypto5.randomInt(1e5, 1e6).toString();
-    const newCodeHash = crypto5.createHash("sha256").update(newCode).digest("hex");
-    const newTicket = uuidv421();
+    const newCode = crypto6.randomInt(1e5, 1e6).toString();
+    const newCodeHash = crypto6.createHash("sha256").update(newCode).digest("hex");
+    const newTicket = uuidv422();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("User").update({
       emailChangePending: normalizedNewEmail,
@@ -30804,7 +32664,7 @@ router19.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
     return res.status(500).json({ error: "Failed to verify current email code." });
   }
 });
-router19.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
+router20.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { newEmailTicket, code } = req.body || {};
     if (!newEmailTicket || !code) {
@@ -30818,7 +32678,7 @@ router19.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]),
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Confirmation code has expired." });
     }
-    const inputHash = crypto5.createHash("sha256").update(String(code).trim()).digest("hex");
+    const inputHash = crypto6.createHash("sha256").update(String(code).trim()).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -30881,15 +32741,15 @@ router19.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]),
     return res.status(500).json({ error: "Failed to finalize email change." });
   }
 });
-var superAdmin_default = router19;
+var superAdmin_default = router20;
 
 // api/_server/routes/security.ts
-import { Router as Router20 } from "express";
-import { v4 as uuidv422 } from "uuid";
-var router20 = Router20();
-router20.use(authenticate);
-router20.use(authorize(["SUPER_ADMIN", "ADMIN"]));
-router20.get("/stats", async (req, res) => {
+import { Router as Router21 } from "express";
+import { v4 as uuidv423 } from "uuid";
+var router21 = Router21();
+router21.use(authenticate);
+router21.use(authorize(["SUPER_ADMIN", "ADMIN"]));
+router21.get("/stats", async (req, res) => {
   try {
     const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1e3).toISOString();
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1e3).toISOString();
@@ -30931,7 +32791,7 @@ router20.get("/stats", async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch security metrics." });
   }
 });
-router20.get("/active-staff", async (req, res) => {
+router21.get("/active-staff", async (req, res) => {
   try {
     const { data: staffList, error: staffErr } = await supabaseAdmin.from("User").select(`
         id, name, email, username, role, department, phoneNumber, branchId,
@@ -30980,7 +32840,7 @@ router20.get("/active-staff", async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch active staff list." });
   }
 });
-router20.get("/devices", async (req, res) => {
+router21.get("/devices", async (req, res) => {
   try {
     const { status, search, userId } = req.query;
     let query = supabaseAdmin.from("ApprovedDevice").select(`
@@ -31012,7 +32872,7 @@ router20.get("/devices", async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch registered devices." });
   }
 });
-router20.post("/devices/:id/revoke", async (req, res) => {
+router21.post("/devices/:id/revoke", async (req, res) => {
   try {
     const { id } = req.params;
     const { reason } = req.body;
@@ -31061,7 +32921,7 @@ router20.post("/devices/:id/revoke", async (req, res) => {
     return res.status(500).json({ error: "Failed to revoke device authorization." });
   }
 });
-router20.post("/devices/:id/approve", async (req, res) => {
+router21.post("/devices/:id/approve", async (req, res) => {
   try {
     const { id } = req.params;
     const { data: device, error: devErr } = await supabaseAdmin.from("ApprovedDevice").select("*, user:User (id, name, email, role)").eq("id", id).maybeSingle();
@@ -31110,7 +32970,7 @@ router20.post("/devices/:id/approve", async (req, res) => {
     return res.status(500).json({ error: "Failed to authorize device." });
   }
 });
-router20.delete("/devices/:id", async (req, res) => {
+router21.delete("/devices/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const { data: device } = await supabaseAdmin.from("ApprovedDevice").select("*").eq("id", id).maybeSingle();
@@ -31135,7 +32995,7 @@ router20.delete("/devices/:id", async (req, res) => {
     return res.status(500).json({ error: "Failed to remove device record." });
   }
 });
-router20.get("/activity-timeline", async (req, res) => {
+router21.get("/activity-timeline", async (req, res) => {
   try {
     let page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(Math.max(1, parseInt(req.query.limit, 10) || 25), 100);
@@ -31251,7 +33111,7 @@ router20.get("/activity-timeline", async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch activity logs." });
   }
 });
-router20.delete("/activity-timeline/:id", authorize(["SUPER_ADMIN"]), async (req, res) => {
+router21.delete("/activity-timeline/:id", authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { id } = req.params;
     const { reason, category } = req.body || {};
@@ -31278,7 +33138,7 @@ router20.delete("/activity-timeline/:id", authorize(["SUPER_ADMIN"]), async (req
     return res.status(500).json({ error: "Internal Server Error", message: "Failed to delete activity log record." });
   }
 });
-router20.post("/activity-timeline/bulk-delete", authorize(["SUPER_ADMIN"]), async (req, res) => {
+router21.post("/activity-timeline/bulk-delete", authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { ids, reason, category } = req.body || {};
     const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
@@ -31301,7 +33161,7 @@ router20.post("/activity-timeline/bulk-delete", authorize(["SUPER_ADMIN"]), asyn
     return res.status(500).json({ error: "Internal Server Error", message: "Failed to bulk-delete activity records." });
   }
 });
-router20.post("/activity-timeline/clear", authorize(["SUPER_ADMIN"]), async (req, res) => {
+router21.post("/activity-timeline/clear", authorize(["SUPER_ADMIN"]), async (req, res) => {
   try {
     const { category, userId, startDate, endDate, confirmPhrase, reason } = req.body || {};
     const ipAddress = req.ip || req.headers["x-forwarded-for"] || null;
@@ -31362,8 +33222,8 @@ var handleGetAccessRequests = async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch access requests." });
   }
 };
-router20.get("/access-requests", handleGetAccessRequests);
-router20.get("/", handleGetAccessRequests);
+router21.get("/access-requests", handleGetAccessRequests);
+router21.get("/", handleGetAccessRequests);
 var handleApproveAccessRequest = async (req, res) => {
   try {
     const { id } = req.params;
@@ -31406,7 +33266,7 @@ var handleApproveAccessRequest = async (req, res) => {
           } else {
             await supabaseAdmin.from("ApprovedDevice").insert([
               {
-                id: uuidv422(),
+                id: uuidv423(),
                 userId: existingUser.id,
                 deviceIdentifier: accessReq.deviceIdentifier,
                 deviceName: accessReq.deviceName || "Workstation",
@@ -31472,8 +33332,8 @@ var handleApproveAccessRequest = async (req, res) => {
     return res.status(500).json({ error: "Failed to approve access request." });
   }
 };
-router20.post("/access-requests/:id/approve", handleApproveAccessRequest);
-router20.post("/:id/approve", handleApproveAccessRequest);
+router21.post("/access-requests/:id/approve", handleApproveAccessRequest);
+router21.post("/:id/approve", handleApproveAccessRequest);
 var handleRejectAccessRequest = async (req, res) => {
   try {
     const { id } = req.params;
@@ -31540,8 +33400,8 @@ var handleRejectAccessRequest = async (req, res) => {
     return res.status(500).json({ error: "Failed to reject access request." });
   }
 };
-router20.post("/access-requests/:id/reject", handleRejectAccessRequest);
-router20.post("/:id/reject", handleRejectAccessRequest);
+router21.post("/access-requests/:id/reject", handleRejectAccessRequest);
+router21.post("/:id/reject", handleRejectAccessRequest);
 var handleResetAttempts = async (req, res) => {
   try {
     const { id } = req.params;
@@ -31579,8 +33439,8 @@ var handleResetAttempts = async (req, res) => {
     return res.status(500).json({ error: "Failed to reset attempts." });
   }
 };
-router20.post("/access-requests/:id/reset-attempts", handleResetAttempts);
-router20.post("/:id/reset-attempts", handleResetAttempts);
+router21.post("/access-requests/:id/reset-attempts", handleResetAttempts);
+router21.post("/:id/reset-attempts", handleResetAttempts);
 var handleSystemRepair = async (req, res) => {
   try {
     let repairedCount = 0;
@@ -31603,7 +33463,7 @@ var handleSystemRepair = async (req, res) => {
         if (!dev) {
           await supabaseAdmin.from("ApprovedDevice").insert([
             {
-              id: uuidv422(),
+              id: uuidv423(),
               userId: usr.id,
               deviceIdentifier: `legacy_${usr.id.substring(0, 8)}`,
               deviceName: "Primary Workstation",
@@ -31641,17 +33501,17 @@ var handleSystemRepair = async (req, res) => {
     return res.status(500).json({ error: "Failed to run security system repair." });
   }
 };
-router20.post("/access-requests/system-repair", handleSystemRepair);
-router20.post("/system-repair", handleSystemRepair);
-var security_default = router20;
+router21.post("/access-requests/system-repair", handleSystemRepair);
+router21.post("/system-repair", handleSystemRepair);
+var security_default = router21;
 
 // api/_server/routes/upload.ts
-import { Router as Router21 } from "express";
-import multer7 from "multer";
-import fs13 from "fs";
-import path13 from "path";
-import crypto6 from "crypto";
-var router21 = Router21();
+import { Router as Router22 } from "express";
+import multer8 from "multer";
+import fs15 from "fs";
+import path15 from "path";
+import crypto7 from "crypto";
+var router22 = Router22();
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set([
   "image/jpeg",
   "image/png",
@@ -31672,8 +33532,8 @@ var ALLOWED_FOLDERS = /* @__PURE__ */ new Set([
   "mts_lab/documents",
   "mts_lab/test"
 ]);
-var upload5 = multer7({
-  storage: multer7.memoryStorage(),
+var upload5 = multer8({
+  storage: multer8.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
   // 25MB
   fileFilter: (req, file, cb) => {
@@ -31685,17 +33545,17 @@ var upload5 = multer7({
   }
 });
 function saveFileLocally(buffer, originalName, mimeType) {
-  const uploadsDir = path13.join(process.cwd(), "uploads");
-  if (!fs13.existsSync(uploadsDir)) {
+  const uploadsDir = path15.join(process.cwd(), "uploads");
+  if (!fs15.existsSync(uploadsDir)) {
     try {
-      fs13.mkdirSync(uploadsDir, { recursive: true });
+      fs15.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
-  const ext = path13.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
-  const filename = `${Date.now()}-${crypto6.randomBytes(6).toString("hex")}${ext}`;
-  const filePath = path13.join(uploadsDir, filename);
-  fs13.writeFileSync(filePath, buffer);
+  const ext = path15.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
+  const filename = `${Date.now()}-${crypto7.randomBytes(6).toString("hex")}${ext}`;
+  const filePath = path15.join(uploadsDir, filename);
+  fs15.writeFileSync(filePath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -31706,10 +33566,10 @@ function saveFileLocally(buffer, originalName, mimeType) {
   };
 }
 function saveBase64Locally(base64Data) {
-  const uploadsDir = path13.join(process.cwd(), "uploads");
-  if (!fs13.existsSync(uploadsDir)) {
+  const uploadsDir = path15.join(process.cwd(), "uploads");
+  if (!fs15.existsSync(uploadsDir)) {
     try {
-      fs13.mkdirSync(uploadsDir, { recursive: true });
+      fs15.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
@@ -31725,9 +33585,9 @@ function saveBase64Locally(base64Data) {
   } else {
     buffer = Buffer.from(base64Data, "base64");
   }
-  const filename = `${Date.now()}-${crypto6.randomBytes(6).toString("hex")}${ext}`;
-  const filePath = path13.join(uploadsDir, filename);
-  fs13.writeFileSync(filePath, buffer);
+  const filename = `${Date.now()}-${crypto7.randomBytes(6).toString("hex")}${ext}`;
+  const filePath = path15.join(uploadsDir, filename);
+  fs15.writeFileSync(filePath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -31737,7 +33597,7 @@ function saveBase64Locally(base64Data) {
     resourceType: isPdf ? "raw" : "image"
   };
 }
-router21.get("/status", async (req, res) => {
+router22.get("/status", async (req, res) => {
   try {
     const status = await pingCloudinary();
     return res.json({
@@ -31754,7 +33614,7 @@ router21.get("/status", async (req, res) => {
     });
   }
 });
-router21.post("/test", authenticate, async (req, res) => {
+router22.post("/test", authenticate, async (req, res) => {
   try {
     const isConfigured2 = isCloudinaryConfigured();
     if (!isConfigured2) {
@@ -31781,7 +33641,7 @@ router21.post("/test", authenticate, async (req, res) => {
     });
   }
 });
-router21.get("/documents", authenticate, async (req, res) => {
+router22.get("/documents", authenticate, async (req, res) => {
   try {
     const referenceNumber = (req.query.referenceNumber || "").trim();
     const docType = (req.query.docType || "").trim().toUpperCase();
@@ -31822,7 +33682,7 @@ router21.get("/documents", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve documents." });
   }
 });
-router21.post("/", authenticate, upload5.single("file"), async (req, res) => {
+router22.post("/", authenticate, upload5.single("file"), async (req, res) => {
   try {
     const useCloudinary = isCloudinaryConfigured();
     let folder = (req.query.folder || req.body?.folder || "mts_lab").trim();
@@ -31900,7 +33760,7 @@ router21.post("/", authenticate, upload5.single("file"), async (req, res) => {
     });
   }
 });
-router21.post("/pdf", authenticate, upload5.single("file"), async (req, res) => {
+router22.post("/pdf", authenticate, upload5.single("file"), async (req, res) => {
   try {
     const useCloudinary = isCloudinaryConfigured();
     const docType = (req.body?.docType || req.query.docType || "GENERAL").toUpperCase();
@@ -31989,7 +33849,7 @@ router21.post("/pdf", authenticate, upload5.single("file"), async (req, res) => 
     });
   }
 });
-router21.delete("/", authenticate, async (req, res) => {
+router22.delete("/", authenticate, async (req, res) => {
   try {
     const { publicId, url, resourceType = "image" } = req.body;
     const target = publicId || (url ? extractPublicIdFromUrl(url) : null);
@@ -32008,12 +33868,12 @@ router21.delete("/", authenticate, async (req, res) => {
     });
   }
 });
-var upload_default = router21;
+var upload_default = router22;
 
 // api/_server/routes/events.ts
-import { Router as Router22 } from "express";
-var router22 = Router22();
-router22.get("/", (req, res) => {
+import { Router as Router23 } from "express";
+var router23 = Router23();
+router23.get("/", (req, res) => {
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
   const acceptsSSE = req.headers.accept && req.headers.accept.includes("text/event-stream");
   if (acceptsSSE) {
@@ -32033,7 +33893,7 @@ data: ${JSON.stringify({ status: "connected", engine: "supabase", timestamp: Dat
     timestamp: Date.now()
   });
 });
-router22.get("/recent", (req, res) => {
+router23.get("/recent", (req, res) => {
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
   const since = req.query.since ? parseInt(String(req.query.since), 10) : 0;
   const events = getRecentEvents(since);
@@ -32044,20 +33904,20 @@ router22.get("/recent", (req, res) => {
     serverTimestamp: Date.now()
   });
 });
-var events_default = router22;
+var events_default = router23;
 
 // api/_server/routes/public.ts
-import { Router as Router23 } from "express";
+import { Router as Router24 } from "express";
 
 // api/_server/services/trackingExpiration.ts
-var NEPAL_TIMEZONE2 = "Asia/Kathmandu";
+var NEPAL_TIMEZONE3 = "Asia/Kathmandu";
 function toNepalDateString3(val) {
   if (!val) return "";
   try {
     const d = new Date(val);
     if (isNaN(d.getTime())) return "";
     return new Intl.DateTimeFormat("en-CA", {
-      timeZone: NEPAL_TIMEZONE2,
+      timeZone: NEPAL_TIMEZONE3,
       year: "numeric",
       month: "2-digit",
       day: "2-digit"
@@ -32135,7 +33995,7 @@ function filterPubliclyTrackableRepairs(repairs, allLogs = [], referenceDate = /
 }
 
 // api/_server/services/publicTrackingService.ts
-var NEPAL_TIMEZONE3 = "Asia/Kathmandu";
+var NEPAL_TIMEZONE4 = "Asia/Kathmandu";
 var TRACKING_ERROR_MESSAGES = {
   MISSING_REQUIRED_FIELDS: "Please enter your repair number and registered phone number.",
   INVALID_INPUT: "Please check the information and try again.",
@@ -32267,7 +34127,7 @@ function formatNepalTimestamp(val) {
     const d = new Date(val);
     if (isNaN(d.getTime())) return "";
     return new Intl.DateTimeFormat("en-GB", {
-      timeZone: NEPAL_TIMEZONE3,
+      timeZone: NEPAL_TIMEZONE4,
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -32520,7 +34380,7 @@ function sanitizePublicRepairRecord(rep, allExplicitLogs = []) {
     batteryWarrantyExpiry: rep.batteryWarrantyExpiry || void 0,
     createdAt: rep.createdAt || void 0,
     updatedAt: rep.updatedAt || void 0,
-    timezone: NEPAL_TIMEZONE3,
+    timezone: NEPAL_TIMEZONE4,
     logs
   };
 }
@@ -32782,10 +34642,10 @@ async function executePublicRepairTracking(params) {
 }
 
 // api/_server/routes/public.ts
-import fs14 from "fs";
-import path14 from "path";
-import crypto7 from "crypto";
-var router23 = Router23();
+import fs16 from "fs";
+import path16 from "path";
+import crypto8 from "crypto";
+var router24 = Router24();
 var handlePublicSlides = async (req, res) => {
   try {
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0");
@@ -32798,8 +34658,8 @@ var handlePublicSlides = async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve public slides." });
   }
 };
-router23.get("/slides", handlePublicSlides);
-router23.get("/home-slides", handlePublicSlides);
+router24.get("/slides", handlePublicSlides);
+router24.get("/home-slides", handlePublicSlides);
 var handlePublicSlideById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -32817,8 +34677,8 @@ var handlePublicSlideById = async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve slide." });
   }
 };
-router23.get("/slides/:id", handlePublicSlideById);
-router23.get("/home-slides/:id", handlePublicSlideById);
+router24.get("/slides/:id", handlePublicSlideById);
+router24.get("/home-slides/:id", handlePublicSlideById);
 var handlePublicTrack = async (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
   res.setHeader("Pragma", "no-cache");
@@ -32841,10 +34701,10 @@ var handlePublicTrack = async (req, res) => {
   }
   return res.status(result.statusCode).json(result.body);
 };
-router23.get("/track", handlePublicTrack);
-router23.post("/track", handlePublicTrack);
-router23.get("/public/track", handlePublicTrack);
-router23.post("/public/track", handlePublicTrack);
+router24.get("/track", handlePublicTrack);
+router24.post("/track", handlePublicTrack);
+router24.get("/public/track", handlePublicTrack);
+router24.post("/public/track", handlePublicTrack);
 var inquiryRateMap = /* @__PURE__ */ new Map();
 var INQUIRY_MAX_PER_WINDOW = 5;
 var INQUIRY_WINDOW_MS = 10 * 60 * 1e3;
@@ -32872,24 +34732,24 @@ function checkInquiryRateLimit(ip, phone, messageHash) {
 function escapeHtml2(str) {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
-var INQUIRIES_FILE = path14.join(process.cwd(), "data", "inquiries.json");
+var INQUIRIES_FILE = path16.join(process.cwd(), "data", "inquiries.json");
 function saveInquiryRecord(inquiry) {
   try {
-    const dataDir = path14.join(process.cwd(), "data");
-    if (!fs14.existsSync(dataDir)) {
-      fs14.mkdirSync(dataDir, { recursive: true });
+    const dataDir = path16.join(process.cwd(), "data");
+    if (!fs16.existsSync(dataDir)) {
+      fs16.mkdirSync(dataDir, { recursive: true });
     }
     let list = [];
-    if (fs14.existsSync(INQUIRIES_FILE)) {
+    if (fs16.existsSync(INQUIRIES_FILE)) {
       try {
-        list = JSON.parse(fs14.readFileSync(INQUIRIES_FILE, "utf8"));
+        list = JSON.parse(fs16.readFileSync(INQUIRIES_FILE, "utf8"));
       } catch {
         list = [];
       }
     }
     list.unshift(inquiry);
     if (list.length > 300) list = list.slice(0, 300);
-    fs14.writeFileSync(INQUIRIES_FILE, JSON.stringify(list, null, 2), "utf8");
+    fs16.writeFileSync(INQUIRIES_FILE, JSON.stringify(list, null, 2), "utf8");
   } catch (err) {
     console.warn("[INQUIRY STORAGE WARN]", err);
   }
@@ -32927,7 +34787,7 @@ var handlePublicContact = async (req, res) => {
     const cleanSubject = typeof subject === "string" && subject.trim().length > 0 ? subject.trim().slice(0, 150) : "General Inquiry";
     const cleanMessage = message.trim().slice(0, 3e3);
     const clientIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "unknown";
-    const messageHash = crypto7.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
+    const messageHash = crypto8.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
     const rateCheck = checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
     if (!rateCheck.allowed) {
       if (rateCheck.isDuplicate) {
@@ -33067,9 +34927,9 @@ var handlePublicContact = async (req, res) => {
     return res.status(500).json({ error: "Failed to submit inquiry. Please call our hotline directly." });
   }
 };
-router23.post("/contact", handlePublicContact);
-router23.post("/public/contact", handlePublicContact);
-router23.get("/manager/stats", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT", "HEAD_TECHNICIAN", "LEAD_TECHNICIAN", "TECHNICIAN", "TECHNICAL_ASSISTANT", "RECEPTIONIST"]), async (req, res) => {
+router24.post("/contact", handlePublicContact);
+router24.post("/public/contact", handlePublicContact);
+router24.get("/manager/stats", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT", "HEAD_TECHNICIAN", "LEAD_TECHNICIAN", "TECHNICIAN", "TECHNICAL_ASSISTANT", "RECEPTIONIST"]), async (req, res) => {
   try {
     const role = (req.user?.role || "").toUpperCase().replace(/\s+/g, "_");
     const isFinancialRole = ["SUPER_ADMIN", "SUPERADMIN", "ADMIN", "MANAGER", "ACCOUNTANT"].includes(role);
@@ -33126,7 +34986,7 @@ router23.get("/manager/stats", authenticate, authorize(["SUPER_ADMIN", "ADMIN", 
     return res.status(500).json({ error: "Failed to compute manager stats." });
   }
 });
-router23.get("/manager/workload", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]), async (req, res) => {
+router24.get("/manager/workload", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]), async (req, res) => {
   try {
     const { data: staff } = await supabaseAdmin.from("User").select("id, name, role, department").in("role", ["TECHNICIAN", "LEAD_TECHNICIAN", "HEAD_TECHNICIAN", "TECHNICAL_ASSISTANT"]).is("deletedAt", null);
     const { data: repairs } = await supabaseAdmin.from("Repair").select("technicianId, status, priority").not("status", "in", '("COMPLETED","DELIVERED","CANCELLED")');
@@ -33168,7 +35028,7 @@ router23.get("/manager/workload", authenticate, authorize(["SUPER_ADMIN", "ADMIN
     return res.status(500).json({ error: "Failed to calculate technician workloads." });
   }
 });
-router23.get("/dashboard/stats", authenticate, async (req, res) => {
+router24.get("/dashboard/stats", authenticate, async (req, res) => {
   try {
     const role = (req.user?.role || "").toUpperCase().replace(/\s+/g, "_");
     const isFinancialRole = ["SUPER_ADMIN", "SUPERADMIN", "ADMIN", "MANAGER", "ACCOUNTANT"].includes(role);
@@ -33238,14 +35098,14 @@ var handleGetSystemTheme = async (_req, res) => {
     }
   }
 };
-router23.get("/system-theme", handleGetSystemTheme);
-router23.get("/public/system-theme", handleGetSystemTheme);
-var public_default = router23;
+router24.get("/system-theme", handleGetSystemTheme);
+router24.get("/public/system-theme", handleGetSystemTheme);
+var public_default = router24;
 
 // api/_server/routes/sms.ts
-import { Router as Router24 } from "express";
-import { v4 as uuidv423 } from "uuid";
-var router24 = Router24();
+import { Router as Router25 } from "express";
+import { v4 as uuidv424 } from "uuid";
+var router25 = Router25();
 var SMS_SEND_ROLES = ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"];
 var SMS_REPORT_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"];
 var SMS_VIEW_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"];
@@ -33283,7 +35143,7 @@ function parsePositiveInt(val, fallback) {
   const n = parseInt(val, 10);
   return Number.isFinite(n) && n >= 1 ? n : fallback;
 }
-router24.get("/stats", authenticate, authorize(SMS_REPORT_ROLES), async (req, res) => {
+router25.get("/stats", authenticate, authorize(SMS_REPORT_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
     const {
@@ -33331,7 +35191,7 @@ router24.get("/stats", authenticate, authorize(SMS_REPORT_ROLES), async (req, re
     return res.status(500).json({ error: "Failed to calculate SMS statistics." });
   }
 });
-router24.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+router25.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
     const {
@@ -33388,7 +35248,7 @@ router24.get("/notifications", authenticate, authorize(SMS_VIEW_ROLES), async (r
     return res.status(500).json({ error: "Failed to retrieve SMS notifications." });
   }
 });
-router24.get("/notifications/export", authenticate, authorize(SMS_REPORT_ROLES), async (req, res) => {
+router25.get("/notifications/export", authenticate, authorize(SMS_REPORT_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
     const { search, status, channel, staffId, metric, filterPreset, startDate, endDate } = req.query;
@@ -33418,7 +35278,7 @@ router24.get("/notifications/export", authenticate, authorize(SMS_REPORT_ROLES),
     return res.status(500).json({ error: "Failed to export SMS notifications." });
   }
 });
-router24.get("/pending-confirmations", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+router25.get("/pending-confirmations", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
     const pending = getPendingConfirmations();
@@ -33459,7 +35319,7 @@ router24.get("/pending-confirmations", authenticate, authorize(SMS_VIEW_ROLES), 
     return res.status(500).json({ error: "Failed to retrieve pending confirmations." });
   }
 });
-router24.get("/customer/:id", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+router25.get("/customer/:id", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
     const { id } = req.params;
@@ -33478,7 +35338,7 @@ router24.get("/customer/:id", authenticate, authorize(SMS_VIEW_ROLES), async (re
     return res.status(500).json({ error: "Failed to retrieve customer notification records." });
   }
 });
-router24.get("/pending-repairs", authenticate, authorize(SMS_VIEW_ROLES), async (_req, res) => {
+router25.get("/pending-repairs", authenticate, authorize(SMS_VIEW_ROLES), async (_req, res) => {
   try {
     const { data: repairs, error } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status, priority, createdAt, updatedAt").in("status", ["REPAIRED", "READY_FOR_PICKUP", "READY", "READY_FOR_DELIVERY"]).order("updatedAt", { ascending: false }).limit(100);
     if (error) {
@@ -33517,7 +35377,7 @@ router24.get("/pending-repairs", authenticate, authorize(SMS_VIEW_ROLES), async 
     return res.status(500).json({ error: "Failed to load pending repaired devices." });
   }
 });
-router24.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+router25.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
     const {
@@ -33658,7 +35518,7 @@ router24.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async
     return res.status(500).json({ error: "Failed to retrieve repaired devices." });
   }
 });
-router24.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+router25.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
     const {
@@ -33813,7 +35673,7 @@ router24.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async
     return res.status(500).json({ error: "Failed to retrieve received devices." });
   }
 });
-router24.get("/repair/:id", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
+router25.get("/repair/:id", authenticate, authorize(SMS_VIEW_ROLES), async (req, res) => {
   try {
     await ensureSmsStorageSynced();
     const { id } = req.params;
@@ -33855,7 +35715,7 @@ router24.get("/repair/:id", authenticate, authorize(SMS_VIEW_ROLES), async (req,
     return res.status(500).json({ error: "Failed to inspect repair notification status." });
   }
 });
-router24.post("/prepare", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
+router25.post("/prepare", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
   try {
     const { repairId } = req.body;
     if (!repairId) {
@@ -33893,7 +35753,7 @@ router24.post("/prepare", authenticate, authorize(SMS_SEND_ROLES), async (req, r
     return res.status(500).json({ error: err.message || "Failed to prepare SMS notification." });
   }
 });
-router24.post("/open", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
+router25.post("/open", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
   try {
     const {
       repairId,
@@ -33988,7 +35848,7 @@ router24.post("/open", authenticate, authorize(SMS_SEND_ROLES), async (req, res)
     return res.status(500).json({ error: err.message || "Failed to open messaging workflow." });
   }
 });
-router24.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
+router25.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
   try {
     const {
       smsRecordId,
@@ -34052,7 +35912,7 @@ router24.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, r
     if (!updated) {
       return res.status(404).json({ error: "Notification record could not be updated in the database." });
     }
-    const logId = uuidv423();
+    const logId = uuidv424();
     try {
       const channelLabel = updated.channel === "WHATSAPP" ? "WhatsApp" : updated.channel === "WINDOWS_PHONE_LINK" ? "Windows Phone Link" : updated.channel === "SMS_PROTOCOL" ? "SMS Protocol" : "SMS";
       await supabaseAdmin.from("RepairLog").insert([
@@ -34098,7 +35958,7 @@ router24.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, r
     return res.status(500).json({ error: err.message || "Failed to confirm SMS notification." });
   }
 });
-router24.post("/resend", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
+router25.post("/resend", authenticate, authorize(SMS_SEND_ROLES), async (req, res) => {
   try {
     const { repairId, customMessage, channel = "WINDOWS_PHONE_LINK", notes } = req.body;
     if (!repairId) {
@@ -34164,13 +36024,13 @@ router24.post("/resend", authenticate, authorize(SMS_SEND_ROLES), async (req, re
     return res.status(500).json({ error: err.message || "Failed to resend SMS." });
   }
 });
-var sms_default = router24;
+var sms_default = router25;
 
 // api/_server/routes/technicianManager.ts
-import { Router as Router25 } from "express";
-import { v4 as uuidv424 } from "uuid";
-var router25 = Router25();
-router25.use(authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]));
+import { Router as Router26 } from "express";
+import { v4 as uuidv425 } from "uuid";
+var router26 = Router26();
+router26.use(authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]));
 var TECHNICIAN_ROLES = [
   "HEAD_TECHNICIAN",
   "LEAD_TECHNICIAN",
@@ -34234,7 +36094,7 @@ function calculateWorkloadStatus(activeCount) {
     dotColor: "bg-rose-500"
   };
 }
-router25.get("/overview", async (req, res) => {
+router26.get("/overview", async (req, res) => {
   try {
     const { data: techUsers, error: techErr } = await supabaseAdmin.from("User").select("id, name, email, role, phoneNumber, department, profileImage, isActive, lastLoginAt, createdAt").is("deletedAt", null).in("role", TECHNICIAN_ROLES).order("name", { ascending: true });
     if (techErr) {
@@ -34386,7 +36246,7 @@ router25.get("/overview", async (req, res) => {
     return res.status(500).json({ error: "Failed to generate technician manager overview." });
   }
 });
-router25.get("/transfers", async (req, res) => {
+router26.get("/transfers", async (req, res) => {
   try {
     const { status, search, preset, startDate, endDate } = req.query;
     const allRequests = await getAllTransferRequests();
@@ -34455,7 +36315,7 @@ router25.get("/transfers", async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve transfer requests." });
   }
 });
-router25.post("/transfers/:id/respond", async (req, res) => {
+router26.post("/transfers/:id/respond", async (req, res) => {
   try {
     const { id } = req.params;
     const { action, responseNote } = req.body;
@@ -34486,7 +36346,7 @@ router25.post("/transfers/:id/respond", async (req, res) => {
     return res.status(500).json({ error: err.message || "Failed to process transfer request." });
   }
 });
-router25.post("/direct-transfer", async (req, res) => {
+router26.post("/direct-transfer", async (req, res) => {
   try {
     const { repairId, targetTechnicianId, reason, priority } = req.body;
     if (!repairId) {
@@ -34516,7 +36376,7 @@ router25.post("/direct-transfer", async (req, res) => {
     return res.status(500).json({ error: err.message || "Failed to reassign repair." });
   }
 });
-router25.post("/assign", async (req, res) => {
+router26.post("/assign", async (req, res) => {
   try {
     const { repairId, technicianId, notes, priority } = req.body;
     if (!repairId) {
@@ -34552,7 +36412,7 @@ router25.post("/assign", async (req, res) => {
       console.error("[ASSIGN TECH ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update technician assignment in database." });
     }
-    const logId = uuidv424();
+    const logId = uuidv425();
     try {
       const logMessage = targetTech ? `Assigned to ${targetTech.name} (${targetTech.role.replace(/_/g, " ")}) by ${req.user.name}${notes ? `. Note: ${notes.trim()}` : ""}` : `Repair unassigned by ${req.user.name}${notes ? `. Note: ${notes.trim()}` : ""}`;
       await supabaseAdmin.from("RepairLog").insert([
@@ -34622,7 +36482,7 @@ router25.post("/assign", async (req, res) => {
     return res.status(500).json({ error: err.message || "Failed to update repair assignment." });
   }
 });
-router25.post("/priority", async (req, res) => {
+router26.post("/priority", async (req, res) => {
   try {
     const { repairId, priority, reason } = req.body;
     if (!repairId) {
@@ -34647,7 +36507,7 @@ router25.post("/priority", async (req, res) => {
       console.error("[UPDATE PRIORITY ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update repair priority in database." });
     }
-    const logId = uuidv424();
+    const logId = uuidv425();
     try {
       const priorityLabel = {
         URGENT: "\u{1F534} URGENT",
@@ -34718,7 +36578,7 @@ router25.post("/priority", async (req, res) => {
     return res.status(500).json({ error: err.message || "Failed to update repair priority." });
   }
 });
-router25.get("/repairs", async (req, res) => {
+router26.get("/repairs", async (req, res) => {
   try {
     const {
       search,
@@ -34808,7 +36668,7 @@ router25.get("/repairs", async (req, res) => {
     return res.status(500).json({ error: "Failed to query repairs." });
   }
 });
-var technicianManager_default = router25;
+var technicianManager_default = router26;
 
 // api/_server/app.ts
 function createApp() {
@@ -34825,18 +36685,18 @@ function createApp() {
   });
   getSystemThemeConfigAsync().catch(() => {
   });
-  const uploadsDir = path15.join(process.cwd(), "uploads");
-  if (!fs15.existsSync(uploadsDir)) {
+  const uploadsDir = path17.join(process.cwd(), "uploads");
+  if (!fs17.existsSync(uploadsDir)) {
     try {
-      fs15.mkdirSync(uploadsDir, { recursive: true });
+      fs17.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
   app.use("/uploads", express.static(uploadsDir));
-  const publicAssetsImagesDir = path15.join(process.cwd(), "public", "assets", "images");
-  if (!fs15.existsSync(publicAssetsImagesDir)) {
+  const publicAssetsImagesDir = path17.join(process.cwd(), "public", "assets", "images");
+  if (!fs17.existsSync(publicAssetsImagesDir)) {
     try {
-      fs15.mkdirSync(publicAssetsImagesDir, { recursive: true });
+      fs17.mkdirSync(publicAssetsImagesDir, { recursive: true });
     } catch (_) {
     }
   }
@@ -34867,6 +36727,9 @@ function createApp() {
   app.use("/api/public/repair-prices", repairPrices_default);
   app.use("/api/slides", slides_default);
   app.use("/api/admin/slides", slides_default);
+  app.use("/api/admin/slides-cms", slidesCms_default);
+  app.use("/api/slides-cms", slidesCms_default);
+  app.use("/api/public/promotional-banners", publicPromotionalBannersRouter);
   app.use("/api/products", products_default);
   app.use("/api/public/products", products_default);
   app.use("/api/shop", shop_default);

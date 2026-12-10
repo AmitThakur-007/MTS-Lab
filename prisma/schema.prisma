@@ -1056,4 +1056,75 @@ model FinancialAuditEvent {
   @@index([createdAt])
 }
 
+model BannerCategory {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  slug         String   @unique
+  description  String?
+  color        String   @default("#6366F1")
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([displayOrder])
+}
+
+model PromotionalBanner {
+  id                     String    @id @default(uuid())
+  eyebrowLabel           String?
+  title                  String
+  subtitle               String?
+  promotionalDescription String?
+  ctaText                String?
+  ctaUrl                 String?
+  ctaOpenInNewTab        Boolean   @default(false)
+  categoryId             String?
+  categoryName           String    @default("General Announcements")
+  desktopImageUrl        String
+  desktopImageMetaJson   Json?
+  mobileImageUrl         String?
+  mobileImageMetaJson    Json?
+  desktopConfigJson      Json?
+  mobileConfigJson       Json?
+  overlayStrength        String    @default("medium")
+  textAlign              String    @default("left")
+  contentPosition        String    @default("left")
+  themeColor             String    @default("#6366F1")
+  featureTagsJson        Json?
+  displayOrder           Int       @default(1)
+  isPublished            Boolean   @default(false)
+  isActive               Boolean   @default(true)
+  scheduleStartAt        DateTime?
+  scheduleEndAt          DateTime?
+  createdById            String?
+  createdByName          String?
+  updatedById            String?
+  updatedByName          String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([isPublished, isActive])
+  @@index([categoryId])
+  @@index([displayOrder])
+  @@index([scheduleStartAt, scheduleEndAt])
+}
+
+model SlideshowSettings {
+  id                   String   @id @default("default")
+  autoplayEnabled      Boolean  @default(true)
+  slideDurationSeconds Int      @default(5)
+  transitionStyle      String   @default("fade")
+  transitionDurationMs Int      @default(500)
+  pauseOnHover         Boolean  @default(true)
+  pauseOnFocus         Boolean  @default(true)
+  showControls         Boolean  @default(true)
+  showIndicators       Boolean  @default(true)
+  loop                 Boolean  @default(true)
+  updatedByName        String?
+  updatedAt            DateTime @updatedAt
+}
+
+
 

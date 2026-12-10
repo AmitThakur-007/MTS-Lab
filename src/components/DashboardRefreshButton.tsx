@@ -17,6 +17,7 @@ export interface DashboardRefreshButtonProps {
   className?: string;
   label?: string;
   refreshingLabel?: string;
+  alwaysShowLiveBadge?: boolean;
 }
 
 export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
@@ -29,7 +30,8 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
   variant = 'outline',
   className,
   label = 'Refresh Data',
-  refreshingLabel = 'Syncing...'
+  refreshingLabel = 'Syncing...',
+  alwaysShowLiveBadge = false,
 }) => {
   const [internalRefreshing, setInternalRefreshing] = useState(false);
   const [internalLastUpdated, setInternalLastUpdated] = useState<Date>(new Date());
@@ -98,7 +100,7 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
     : '--:--:--';
 
   return (
-    <div className={cn("inline-flex items-center gap-1.5 sm:gap-2 max-w-full shrink-0", className)}>
+    <div className={cn("inline-flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 max-w-full", className)}>
       {/* Live Synchronization Status Indicator */}
       {showLiveBadge && (
         <Tooltip
@@ -118,7 +120,8 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
         >
           <div 
             className={cn(
-              "hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-bold transition-all duration-300 shadow-xs select-none shrink-0",
+              alwaysShowLiveBadge ? "inline-flex" : "hidden md:inline-flex",
+              "items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full border text-[11px] font-bold transition-all duration-300 shadow-xs select-none shrink-0 whitespace-nowrap",
               isRefreshing
                 ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] border-[var(--accent-border)]"
                 : justSynced
@@ -173,8 +176,8 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
           onClick={handleRefresh}
           aria-label={isRefreshing ? refreshingLabel : label}
           className={cn(
-            "rounded-xl font-semibold tracking-tight transition-all active:scale-95 shadow-xs flex items-center gap-1.5 sm:gap-2 select-none shrink-0 cursor-pointer",
-            size === 'sm' ? "h-9 px-3 text-xs" : size === 'lg' ? "h-12 sm:h-14 px-5 sm:px-6 text-sm sm:text-base" : "h-9 sm:h-10 px-3.5 text-xs sm:text-sm",
+            "rounded-xl font-semibold tracking-tight transition-all active:scale-95 shadow-xs flex items-center gap-1.5 sm:gap-2 select-none shrink-0 whitespace-nowrap cursor-pointer",
+            size === 'sm' ? "h-9 px-3 text-xs" : size === 'lg' ? "h-12 sm:h-14 px-5 sm:px-6 text-sm sm:text-base" : "h-9 sm:h-10 px-3 sm:px-3.5 text-xs sm:text-sm",
             variant === 'outline' && "bg-[var(--btn-secondary-bg)] hover:bg-[var(--btn-secondary-hover)] border-[var(--border-default)] text-[var(--btn-secondary-text)] shadow-xs",
             isRefreshing && "opacity-80 cursor-not-allowed"
           )}
@@ -192,7 +195,7 @@ export const DashboardRefreshButton: React.FC<DashboardRefreshButtonProps> = ({
 
           {/* Small Timestamp Badge */}
           {showLastUpdated && lastUpdated && (
-            <span className="hidden lg:inline-block text-[10px] font-medium font-mono text-[var(--text-muted)] border-l border-[var(--border-default)] pl-2 ml-0.5 tracking-tight">
+            <span className="hidden xl:inline-block text-[10px] font-medium font-mono tabular-nums text-[var(--text-muted)] border-l border-[var(--border-default)] pl-2 ml-0.5 tracking-tight">
               {formattedTime}
             </span>
           )}

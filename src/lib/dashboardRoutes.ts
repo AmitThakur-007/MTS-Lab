@@ -80,6 +80,11 @@ export const REVENUE_ROLES = [
   'ADMIN',
 ] as const;
 
+export const SLIDESHOW_CMS_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+] as const;
+
 export type RevenueSectionId =
   | 'repairs'
   | 'journal'
@@ -316,7 +321,7 @@ export const DASHBOARD_ROUTE_TABLE: readonly DashboardRouteMeta[] = [
     id: 'slides',
     title: 'Slideshow CMS',
     navPath: '/dashboard/slides',
-    allowedRoles: ['SUPER_ADMIN', 'ADMIN'],
+    allowedRoles: SLIDESHOW_CMS_ROLES,
     exactPaths: ['/dashboard/slides'],
     isKnownRoute: true,
   },

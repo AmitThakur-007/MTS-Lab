@@ -97,6 +97,7 @@ import {
   resolveDashboardRouteMeta,
   isDashboardNavItemActive,
   REVENUE_ROLES,
+  SLIDESHOW_CMS_ROLES,
   REVENUE_SUB_ROUTES,
   RevenueSectionId,
   SHOP_MANAGEMENT_ROLES,
@@ -526,7 +527,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       { name: 'Courier Hub', path: '/dashboard/courier', icon: Truck, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'OPERATIONS' },
       { name: 'Battery Warranty Hub', path: '/dashboard/battery-warranty', icon: BatteryCharging, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'], group: 'WARRANTY & SUPPORT' },
       { name: 'Services & Repair Prices', path: '/dashboard/repair-prices', icon: Tag, roles: ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'], group: 'OPERATIONS' },
-      { name: 'Slideshow CMS', path: '/dashboard/slides', icon: Layers, roles: ['SUPER_ADMIN', 'ADMIN'], group: 'OPERATIONS' },
+      { name: 'Slideshow CMS', path: '/dashboard/slides', icon: Layers, roles: [...SLIDESHOW_CMS_ROLES], group: 'OPERATIONS' },
       { name: 'Inventory Hub', path: '/dashboard/inventory', icon: Package, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'INVENTORY_MANAGER'], group: 'OPERATIONS' },
       {
         name: 'Shop Management',
@@ -1351,11 +1352,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Layout Area — flex-1 smoothly adapts when sidebar collapses/expands */}
-      <main className="flex-1 flex flex-col min-w-0 max-w-full bg-[var(--workspace-background)] md:m-2 lg:m-3 md:rounded-2xl lg:rounded-3xl md:mts-shell-card md:border border-[var(--border-default)] overflow-x-clip overflow-y-hidden relative transition-colors">
+      <main className="flex-1 flex flex-col min-w-0 max-w-full bg-[var(--workspace-background)] md:m-2 lg:m-2.5 xl:m-3 md:rounded-2xl lg:rounded-3xl md:mts-shell-card md:border border-[var(--border-default)] overflow-x-clip overflow-y-hidden relative transition-colors">
         
         {/* Clean, Responsive Shared Dashboard Header */}
         <header className="pt-[env(safe-area-inset-top)] bg-[var(--surface-primary)]/95 backdrop-blur-md border-b border-[var(--border-default)] shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
-          <div className="h-16 sm:h-[70px] flex items-center justify-between px-2.5 sm:px-5 lg:px-7 gap-1.5 sm:gap-3.5 w-full min-w-0">
+          <div className="h-16 sm:h-[70px] flex items-center justify-between px-2.5 sm:px-4 md:px-5 xl:px-6 gap-1.5 sm:gap-2.5 lg:gap-3 w-full min-w-0">
           
           {/* Left: Mobile Drawer Trigger + Dynamic Active Module Title & Optional Breadcrumb */}
           <div className="flex items-center min-w-0 gap-1.5 sm:gap-3 flex-1">
@@ -1408,7 +1409,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Right: Quick Search + Help + Festival Indicator + Theme Selector + Notifications + User Account */}
-          <div className="flex items-center justify-end gap-1 sm:gap-2 min-w-0 shrink-0">
+          <div className="flex items-center justify-end gap-1 sm:gap-1.5 lg:gap-2 min-w-0 shrink-0">
             {/* Quick Command Palette Trigger (Cmd+K) */}
             <Tooltip
               content={
@@ -1428,7 +1429,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 aria-label="Open Command Palette"
               >
                 <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                <span className="hidden lg:inline">Quick Search...</span>
+                <span className={cn("hidden", isCollapsed ? "lg:inline" : "xl:inline")}>Quick Search...</span>
                 <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-md text-[var(--text-secondary)]">
                   ⌘K
                 </kbd>
@@ -1785,7 +1786,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </div>
                 
                 {/* Name and Role on Desktop */}
-                <div className="hidden sm:flex flex-col items-start text-left min-w-0 max-w-[105px] lg:max-w-[140px] xl:max-w-[160px]">
+                <div
+                  className={cn(
+                    "hidden sm:flex flex-col items-start text-left min-w-0",
+                    isCollapsed
+                      ? "max-w-[105px] lg:max-w-[140px] xl:max-w-[160px]"
+                      : "md:hidden lg:flex lg:max-w-[120px] xl:max-w-[160px]"
+                  )}
+                >
                   <span className="text-xs font-extrabold text-[var(--text-primary)] truncate w-full leading-tight">
                     {user?.name || 'Staff User'}
                   </span>
@@ -1868,8 +1876,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
         {/* Viewport Content Area */}
         <div className={cn(
-          "flex-1 overflow-y-auto overflow-x-clip p-3 sm:p-5 min-w-0 w-full max-w-full transition-all",
-          isCollapsed ? "lg:p-7 xl:p-8" : "lg:p-5 xl:p-6"
+          "flex-1 overflow-y-auto overflow-x-clip p-3 sm:p-4 min-w-0 w-full max-w-full transition-all",
+          isCollapsed ? "md:p-5 lg:p-6 xl:p-7" : "md:p-4 lg:p-5 xl:p-6"
         )}>
           <div className="max-w-7xl 2xl:max-w-[1600px] min-[1920px]:max-w-[1800px] mx-auto w-full min-w-0">
             <FestivalDecorations />

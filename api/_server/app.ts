@@ -14,6 +14,7 @@ import attendanceRoutes from './routes/attendance';
 import repairDamageRoutes from './routes/repairDamage';
 import repairPricesRoutes from './routes/repairPrices';
 import slidesRoutes from './routes/slides';
+import slidesCmsRoutes, { publicPromotionalBannersRouter } from './routes/slidesCms';
 import productsRoutes from './routes/products';
 import shopRoutes, { publicShopRouter } from './routes/shop';
 import notificationsRoutes from './routes/notifications';
@@ -93,6 +94,9 @@ export function createApp() {
   app.use('/api/public/repair-prices', repairPricesRoutes);
   app.use('/api/slides', slidesRoutes);
   app.use('/api/admin/slides', slidesRoutes);
+  app.use('/api/admin/slides-cms', slidesCmsRoutes);
+  app.use('/api/slides-cms', slidesCmsRoutes);
+  app.use('/api/public/promotional-banners', publicPromotionalBannersRouter);
   app.use('/api/products', productsRoutes);
   app.use('/api/public/products', productsRoutes);
   app.use('/api/shop', shopRoutes);
