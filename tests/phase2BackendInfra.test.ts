@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import http from 'node:http';
 import zlib from 'node:zlib';
 import express from 'express';
@@ -451,4 +453,65 @@ test('Optimistic UI helper updates state immediately and rolls back cleanly on s
   assert.equal(successOutcome.success, true);
   assert.equal(successOutcome.rolledBack, false);
   assert.equal(state[1].isRead, true);
+});
+
+test('Production bundle manualChunks avoids circular ESM chunk cycles and emits valid CSS/JS assets', async () => {
+  const viteCfgMod = await import('../vite.config');
+  const viteCfgFactory = viteCfgMod.default as unknown as () => any;
+  const viteCfg = viteCfgFactory();
+  const manualChunks = viteCfg.build.rollupOptions.output.manualChunks as (id: string) => string | undefined;
+
+  assert.equal(manualChunks('/app/node_modules/react/index.js'), 'vendor-react');
+  assert.equal(manualChunks('/app/node_modules/react-dom/client.js'), 'vendor-react');
+  assert.equal(manualChunks('/app/node_modules/scheduler/index.js'), 'vendor-react');
+  // Must NOT trap @base-ui/react or @floating-ui/react-dom inside vendor-react
+  assert.equal(manualChunks('/app/node_modules/@base-ui/react/esm/index.js'), 'vendor-ui');
+  assert.equal(manualChunks('/app/node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs'), 'vendor-ui');
+  assert.equal(manualChunks('/app/node_modules/next-themes/dist/index.mjs'), undefined);
+
+  const distDir = path.resolve(process.cwd(), 'dist');
+  const indexHtmlPath = path.join(distDir, 'index.html');
+  if (fs.existsSync(indexHtmlPath)) {
+    const html = fs.readFileSync(indexHtmlPath, 'utf8');
+    const cssAssets = [...html.matchAll(/href="(\/assets\/[^"]+\.css)"/g)].map((m) => m[1]);
+    const jsAssets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]);
+    assert.ok(cssAssets.length >= 1, 'Expected built stylesheet link in dist/index.html');
+    assert.ok(jsAssets.length >= 1, 'Expected built module scripts in dist/index.html');
+    for (const rel of [...cssAssets, ...jsAssets]) {
+      assert.ok(fs.existsSync(path.join(distDir, rel)), `Missing referenced asset: ${rel}`);
+    }
+
+    const assetsDir = path.join(distDir, 'assets');
+    const jsFiles = fs.readdirSync(assetsDir).filter((f) => f.endsWith('.js'));
+    const graph: Record<string, string[]> = {};
+    for (const f of jsFiles) {
+      const content = fs.readFileSync(path.join(assetsDir, f), 'utf8');
+      const deps = new Set<string>();
+      for (const m of content.matchAll(/(?:import|from)\s*"(\.\/[^"]+\.js)"/g)) {
+        deps.add(m[1].slice(2));
+      }
+      graph[f] = [...deps];
+    }
+
+    const reactChunk = jsFiles.find((f) => f.startsWith('vendor-react-'));
+    assert.ok(reactChunk, 'Expected vendor-react chunk in dist/assets');
+    assert.deepEqual(graph[reactChunk!], [], 'vendor-react must have zero outgoing chunk imports');
+
+    const visited = new Set<string>();
+    const stack = new Set<string>();
+    const cycles: string[][] = [];
+    const dfs = (node: string, trail: string[]) => {
+      visited.add(node);
+      stack.add(node);
+      for (const nxt of graph[node] || []) {
+        if (!visited.has(nxt)) dfs(nxt, [...trail, nxt]);
+        else if (stack.has(nxt)) cycles.push([...trail.slice(trail.indexOf(nxt)), nxt]);
+      }
+      stack.delete(node);
+    };
+    for (const f of jsFiles) {
+      if (!visited.has(f)) dfs(f, [f]);
+    }
+    assert.equal(cycles.length, 0, `Unexpected circular JS chunk cycles: ${JSON.stringify(cycles)}`);
+  }
 });

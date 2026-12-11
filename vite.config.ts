@@ -7,6 +7,19 @@ import { defineConfig } from 'vite';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function getNodeModulePackageName(id: string): string | null {
+  const normalized = id.replace(/\\/g, '/');
+  const marker = '/node_modules/';
+  const idx = normalized.lastIndexOf(marker);
+  if (idx === -1) return null;
+  const rest = normalized.slice(idx + marker.length);
+  if (rest.startsWith('@')) {
+    const parts = rest.split('/');
+    return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : null;
+  }
+  return rest.split('/')[0] || null;
+}
+
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
@@ -19,46 +32,50 @@ export default defineConfig(() => {
             if (id.includes('/src/components/common/ErrorState')) {
               return 'ui-feedback';
             }
-            if (id.includes('node_modules')) {
-              if (
-                id.includes('/react/') ||
-                id.includes('/react-dom/') ||
-                id.includes('/react-router') ||
-                id.includes('/scheduler/')
-              ) {
-                return 'vendor-react';
-              }
-              if (id.includes('lucide-react')) {
-                return 'vendor-lucide';
-              }
-              if (id.includes('date-fns')) {
-                return 'vendor-datefns';
-              }
-              if (id.includes('recharts') || id.includes('d3-') || id.includes('victory-')) {
-                return 'vendor-charts';
-              }
-              if (id.includes('jspdf') || id.includes('html2canvas') || id.includes('canvg')) {
-                return 'vendor-pdf';
-              }
-              if (id.includes('/motion/') || id.includes('framer-motion')) {
-                return 'vendor-motion';
-              }
-              if (id.includes('@supabase')) {
-                return 'vendor-supabase';
-              }
-              if (id.includes('@tanstack')) {
-                return 'vendor-table';
-              }
-              if (id.includes('@radix-ui') || id.includes('@base-ui') || id.includes('sonner')) {
-                return 'vendor-ui';
-              }
-              return 'vendor';
+            const pkg = getNodeModulePackageName(id);
+            if (!pkg) return;
+
+            if (pkg === 'react' || pkg === 'react-dom' || pkg === 'scheduler') {
+              return 'vendor-react';
+            }
+            if (pkg === 'react-router' || pkg === 'react-router-dom') {
+              return 'vendor-router';
+            }
+            if (pkg === 'lucide-react') {
+              return 'vendor-lucide';
+            }
+            if (pkg === 'date-fns') {
+              return 'vendor-datefns';
+            }
+            if (pkg === 'recharts' || pkg.startsWith('d3-') || pkg.startsWith('victory-')) {
+              return 'vendor-charts';
+            }
+            if (pkg === 'jspdf' || pkg === 'jspdf-autotable' || pkg === 'html2canvas' || pkg === 'canvg') {
+              return 'vendor-pdf';
+            }
+            if (pkg === 'motion' || pkg === 'framer-motion' || pkg === 'motion-dom' || pkg === 'motion-utils') {
+              return 'vendor-motion';
+            }
+            if (pkg.startsWith('@supabase/')) {
+              return 'vendor-supabase';
+            }
+            if (pkg.startsWith('@tanstack/')) {
+              return 'vendor-table';
+            }
+            if (
+              pkg.startsWith('@radix-ui/') ||
+              pkg.startsWith('@base-ui/') ||
+              pkg.startsWith('@floating-ui/') ||
+              pkg === 'sonner'
+            ) {
+              return 'vendor-ui';
             }
           },
         },
       },
     },
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': path.resolve(__dirname, './src'),
       },

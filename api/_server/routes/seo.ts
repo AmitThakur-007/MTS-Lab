@@ -574,7 +574,7 @@ router.get('/services', async (req: Request, res: Response) => {
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1, max-image-preview:large');
-    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=600, must-revalidate');
     return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error('[SEO /services ERROR]', err);
@@ -723,7 +723,7 @@ router.get('/services/:slug', async (req: Request, res: Response) => {
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1, max-image-preview:large');
-    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=600, must-revalidate');
     return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error(`[SEO /services/${reqSlug} ERROR]`, err);
@@ -763,7 +763,7 @@ router.get('/about', async (req: Request, res: Response) => {
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1, max-image-preview:large');
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, must-revalidate');
     return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error('[SEO /about ERROR]', err);
@@ -807,7 +807,7 @@ router.get('/contact', async (req: Request, res: Response) => {
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1, max-image-preview:large');
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, must-revalidate');
     return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error('[SEO /contact ERROR]', err);
@@ -862,7 +862,7 @@ router.get('/track', async (req: Request, res: Response) => {
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('X-Robots-Tag', hasCustomerQuery ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large');
-    res.setHeader('Cache-Control', hasCustomerQuery ? 'no-store, max-age=0' : 'public, max-age=3600, s-maxage=3600');
+    res.setHeader('Cache-Control', hasCustomerQuery ? 'no-store, max-age=0' : 'public, max-age=0, s-maxage=3600, must-revalidate');
     return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error('[SEO /track ERROR]', err);
@@ -945,7 +945,7 @@ router.get('/shop', async (req: Request, res: Response) => {
       'X-Robots-Tag',
       noindex ? 'noindex, nofollow' : nofollow ? 'index, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large'
     );
-    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, must-revalidate');
     return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error('[SEO /shop ERROR]', err);
@@ -1051,7 +1051,7 @@ router.get('/shop/:slug', async (req: Request, res: Response) => {
       'X-Robots-Tag',
       noindex ? 'noindex, nofollow' : nofollow ? 'index, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large'
     );
-    res.setHeader('Cache-Control', 'public, max-age=180, s-maxage=300');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, must-revalidate');
     return await sendSeoHtml(req, res, 200, html);
   } catch (err: any) {
     console.error(`[SEO /shop/${reqSlug} ERROR]`, err);
