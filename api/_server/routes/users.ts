@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
-import { authenticate, AuthRequest } from '../middleware/auth';
+import { authenticate, AuthRequest, invalidateAuthCache } from '../middleware/auth';
 import { authorize, normalizeRole } from '../middleware/rbac';
 import { broadcastServerChange } from '../services/realtimeSync';
 import { logAudit, logAuditFromRequest } from '../services/auditService';
@@ -283,6 +283,7 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     });
 
     const { password: _pw, ...safeUpdated } = updated;
+    invalidateAuthCache(id);
     await broadcastServerChange('User', 'UPDATE', id, safeUpdated);
 
     return res.json(safeUpdated);
@@ -429,6 +430,7 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (
       newValue: { isActive: false, accountStatus: 'DISABLED' },
     });
 
+    invalidateAuthCache(id);
     await broadcastServerChange('User', 'DELETE', id);
 
     return res.json({ success: true, message: 'Staff member account safely deactivated.' });

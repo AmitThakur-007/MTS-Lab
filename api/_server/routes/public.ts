@@ -10,6 +10,8 @@ import { getSystemThemeConfig, getSystemThemeConfigAsync } from '../services/sys
 import { computeRepairDashboardStats } from '../services/repairStatsService';
 import { executePublicRepairTracking } from '../services/publicTrackingService';
 import { normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
+import { serverCache, sendJsonWithEtag } from '../services/serverCache';
+import { recordWebVital } from '../services/telemetryService';
 import fs from 'fs';
 
 import path from 'path';
@@ -20,12 +22,15 @@ const router = Router();
 // 0. Public Slides Endpoints (GET /api/public/slides, /api/public/home-slides)
 const handlePublicSlides = async (req: Request, res: Response) => {
   try {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-
-    const slides = await getSlides(true);
-    return res.json(slides || []);
+    const { value: slides, status: cacheStatus } = await serverCache.getOrSet(
+      'public-slides:list',
+      { namespace: 'public-slides', ttlMs: 30_000, staleTtlMs: 120_000 },
+      async () => (await getSlides(true)) || []
+    );
+    return sendJsonWithEtag(req, res, slides, {
+      cacheControl: 'public, max-age=15, s-maxage=60, stale-while-revalidate=300',
+      cacheStatus,
+    });
   } catch (err: any) {
     console.error('[PUBLIC SLIDES EXCEPTION]', err);
     return res.status(500).json({ error: 'Failed to retrieve public slides.' });
@@ -41,12 +46,18 @@ const handlePublicSlideById = async (req: Request, res: Response) => {
     if (!id || id === 'undefined' || id === 'null') {
       return res.status(400).json({ error: 'Valid slide ID is required.' });
     }
-    const slide = await getSlideById(id);
+    const { value: slide, status: cacheStatus } = await serverCache.getOrSet(
+      `public-slides:id:${id}`,
+      { namespace: 'public-slides', ttlMs: 30_000, staleTtlMs: 120_000 },
+      () => getSlideById(id)
+    );
     if (!slide) {
       return res.status(404).json({ error: `Slide with ID '${id}' not found.` });
     }
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-    return res.json(slide);
+    return sendJsonWithEtag(req, res, slide, {
+      cacheControl: 'public, max-age=15, s-maxage=60, stale-while-revalidate=300',
+      cacheStatus,
+    });
   } catch (err: any) {
     console.error('[PUBLIC SLIDE BY ID EXCEPTION]', err);
     return res.status(500).json({ error: 'Failed to retrieve slide.' });
@@ -553,11 +564,17 @@ router.get('/dashboard/stats', authenticate, async (req: AuthRequest, res: Respo
 });
 
 // GET /api/public/system-theme and /api/system-theme
-const handleGetSystemTheme = async (_req: Request, res: Response) => {
+const handleGetSystemTheme = async (req: Request, res: Response) => {
   try {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-    const themeConfig = await getSystemThemeConfigAsync();
-    return res.json(themeConfig);
+    const { value: themeConfig, status: cacheStatus } = await serverCache.getOrSet(
+      'system-theme:config',
+      { namespace: 'system-theme', ttlMs: 30_000, staleTtlMs: 120_000 },
+      () => getSystemThemeConfigAsync()
+    );
+    return sendJsonWithEtag(req, res, themeConfig, {
+      cacheControl: 'public, max-age=15, s-maxage=60, stale-while-revalidate=300',
+      cacheStatus,
+    });
   } catch (err: any) {
     try {
       const fallback = getSystemThemeConfig();
@@ -570,5 +587,52 @@ const handleGetSystemTheme = async (_req: Request, res: Response) => {
 
 router.get('/system-theme', handleGetSystemTheme);
 router.get('/public/system-theme', handleGetSystemTheme);
+
+// POST /api/public/vitals — Zero-PII Real-User Web Vitals Telemetry Ingestion
+const vitalsRateMap = new Map<string, { count: number; resetAt: number }>();
+
+const handlePostWebVitals = (req: Request, res: Response) => {
+  try {
+    const ip =
+      ((req.headers['x-forwarded-for'] as string) || req.ip || 'unknown')
+        .split(',')[0]
+        .trim()
+        .slice(0, 64);
+    const now = Date.now();
+    const bucket = vitalsRateMap.get(ip);
+    if (!bucket || now > bucket.resetAt) {
+      vitalsRateMap.set(ip, { count: 1, resetAt: now + 60_000 });
+      if (vitalsRateMap.size > 2000) {
+        for (const [k, v] of vitalsRateMap.entries()) {
+          if (now > v.resetAt) vitalsRateMap.delete(k);
+        }
+      }
+    } else if (bucket.count >= 60) {
+      return res.status(429).json({ accepted: 0 });
+    } else {
+      bucket.count += 1;
+    }
+
+    const body = req.body;
+    const rawList: unknown[] = Array.isArray(body?.metrics)
+      ? body.metrics
+      : body && typeof body === 'object'
+        ? [body]
+        : [];
+
+    let accepted = 0;
+    for (const item of rawList.slice(0, 12)) {
+      if (item && typeof item === 'object' && recordWebVital(item as Record<string, unknown>)) {
+        accepted += 1;
+      }
+    }
+    return res.status(202).json({ accepted });
+  } catch {
+    return res.status(400).json({ accepted: 0 });
+  }
+};
+
+router.post('/vitals', handlePostWebVitals);
+router.post('/public/vitals', handlePostWebVitals);
 
 export default router;

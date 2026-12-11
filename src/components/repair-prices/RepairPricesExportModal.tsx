@@ -20,6 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/services/api';
+import { enqueueExportJob } from '@/hooks/useBackgroundJobs';
 import { toast } from 'sonner';
 import type { RepairPriceRecord } from '@/pages/dashboard/RepairPrices';
 
@@ -255,54 +256,78 @@ export default function RepairPricesExportModal({
     });
   };
 
-  const handleExport = async () => {
+  const buildExportParamsObject = () => {
+    const payload: Record<string, string> = {
+      format,
+      scope,
+      status: exportStatus,
+      sortBy,
+    };
+    if (globalSearch.trim() && (scope === 'filtered' || scope === 'current_view')) {
+      payload.search = globalSearch.trim();
+    }
+    if (scope === 'current_view' && !globalSearch.trim()) {
+      if (currentPath[0]) payload.currentBrand = currentPath[0];
+      if (currentPath[1]) payload.currentModel = currentPath[1];
+      if (currentPath[2]) payload.currentCategory = currentPath[2];
+    }
+    if (scope === 'brands') {
+      payload.brands = Array.from(selectedBrands).join(',');
+    }
+    if (scope === 'models') {
+      payload.models = Array.from(selectedModels).join(',');
+    }
+    if (scope === 'categories') {
+      payload.categories = Array.from(selectedCategories).join(',');
+    }
+    if (scope === 'selected') {
+      payload.ids = Array.from(selectedServiceIds).join(',');
+    }
+    return payload;
+  };
+
+  const validateScopeSelections = () => {
     setErrorMsg(null);
     if (scope === 'brands' && selectedBrands.size === 0) {
       setErrorMsg('Please select at least one brand to export.');
-      return;
+      return false;
     }
     if (scope === 'models' && selectedModels.size === 0) {
       setErrorMsg('Please select at least one model to export.');
-      return;
+      return false;
     }
     if (scope === 'categories' && selectedCategories.size === 0) {
       setErrorMsg('Please select at least one category to export.');
-      return;
+      return false;
     }
     if (scope === 'selected' && selectedServiceIds.size === 0) {
       setErrorMsg('No services are currently selected in the table.');
-      return;
+      return false;
     }
+    return true;
+  };
+
+  const handleQueueExport = async () => {
+    if (!validateScopeSelections()) return;
+    try {
+      setIsExporting(true);
+      await enqueueExportJob('REPAIR_PRICES_EXPORT', buildExportParamsObject());
+      onOpenChange(false);
+    } catch (err: any) {
+      const msg = err?.message || 'Failed to queue background export.';
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExport = async () => {
+    if (!validateScopeSelections()) return;
 
     try {
       setIsExporting(true);
-      const params = new URLSearchParams();
-      params.set('format', format);
-      params.set('scope', scope);
-      params.set('status', exportStatus);
-      params.set('sortBy', sortBy);
-
-      if (globalSearch.trim() && (scope === 'filtered' || scope === 'current_view')) {
-        params.set('search', globalSearch.trim());
-      }
-      if (scope === 'current_view' && !globalSearch.trim()) {
-        if (currentPath[0]) params.set('currentBrand', currentPath[0]);
-        if (currentPath[1]) params.set('currentModel', currentPath[1]);
-        if (currentPath[2]) params.set('currentCategory', currentPath[2]);
-      }
-      if (scope === 'brands') {
-        params.set('brands', Array.from(selectedBrands).join(','));
-      }
-      if (scope === 'models') {
-        params.set('models', Array.from(selectedModels).join(','));
-      }
-      if (scope === 'categories') {
-        params.set('categories', Array.from(selectedCategories).join(','));
-      }
-      if (scope === 'selected') {
-        params.set('ids', Array.from(selectedServiceIds).join(','));
-      }
-
+      const params = new URLSearchParams(buildExportParamsObject());
       const dateStr = new Date().toISOString().slice(0, 10);
       await api.download(
         `/repair-prices/export?${params.toString()}`,
@@ -674,6 +699,15 @@ export default function RepairPricesExportModal({
           >
             <X className="w-3.5 h-3.5 mr-1.5" />
             Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleQueueExport}
+            disabled={isExporting}
+            className="rounded-xl h-10 px-4 text-xs font-bold border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+          >
+            Queue in Background
           </Button>
           <Button
             type="button"

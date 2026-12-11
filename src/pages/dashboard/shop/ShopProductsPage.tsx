@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom';
 import { api } from '@/services/api';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useOptimisticAction } from '@/hooks/useOptimisticAction';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import { useDashboardSidebar } from '@/context/SidebarContext';
@@ -73,6 +74,10 @@ export default function ShopProductsPage() {
   const [deleteTarget, setDeleteTarget] = useState<ShopProductRecord | null>(null);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const fetchSeqRef = useRef(0);
+  const optimisticProductAction = useOptimisticAction<
+    ShopProductRecord[],
+    { product: ShopProductRecord; nextStatus: ShopProductStatus }
+  >();
 
   const activeEditingProduct = useMemo(() => {
     if (!editingProduct) return null;
@@ -158,14 +163,29 @@ export default function ShopProductsPage() {
   );
 
   const handleStatusChange = async (product: ShopProductRecord, nextStatus: ShopProductStatus) => {
-    if (!capabilities.canPublishProducts) return;
+    if (!capabilities.canPublishProducts || updatingStatusId === product.id) return;
     setUpdatingStatusId(product.id);
     try {
-      await api.patch(`/shop/products/${product.id}/status`, { status: nextStatus });
-      toast.success(`Product marked as ${SHOP_PRODUCT_STATUS_LABELS[nextStatus]}`);
-      await fetchData(true);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to update product status');
+      await optimisticProductAction.execute(
+        {
+          currentState: products,
+          updateLocalState: setProducts,
+          optimisticTransform: (prev, payload) =>
+            prev.map((p) =>
+              p.id === payload.product.id ? { ...p, status: payload.nextStatus } : p
+            ),
+          serverMutation: (payload) =>
+            api.patch(`/shop/products/${payload.product.id}/status`, {
+              status: payload.nextStatus,
+            }),
+          successMessage: `Product marked as ${SHOP_PRODUCT_STATUS_LABELS[nextStatus]}`,
+          errorMessage: (err) => err?.message || 'Failed to update product status',
+          onSuccess: () => {
+            fetchData(true);
+          },
+        },
+        { product, nextStatus }
+      );
     } finally {
       setUpdatingStatusId(null);
     }

@@ -2,6 +2,7 @@ import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { initWebVitalsTelemetry } from '@/lib/webVitals';
 
 // Performance Optimization: Ensure touchstart and touchmove event listeners
 // default to { passive: true } when passive is unspecified, preventing scroll-blocking
@@ -30,6 +31,8 @@ if (typeof window !== 'undefined' && typeof EventTarget !== 'undefined') {
     return originalAddEventListener.call(this, type, listener, modOptions as AddEventListenerOptions);
   };
 }
+
+initWebVitalsTelemetry();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

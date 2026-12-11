@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin, supabasePublic, config } from '../config/supabase';
-import { authenticate, AuthRequest } from '../middleware/auth';
+import { authenticate, AuthRequest, invalidateAuthCache } from '../middleware/auth';
 import { logAudit } from '../services/auditService';
 import { sendEmail } from '../services/emailService';
 import { broadcastServerChange } from '../services/realtimeSync';
@@ -736,6 +736,7 @@ router.post('/logout', async (req: Request, res: Response) => {
       try {
         const decoded = jwt.verify(token, config.jwtSecret) as any;
         if (decoded && decoded.id) {
+          invalidateAuthCache(decoded.id);
           if (deviceIdentifier) {
             try {
               await supabaseAdmin
@@ -1015,6 +1016,7 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
     try {
       await supabaseAdmin.from('Session').delete().eq('userId', req.user!.id);
     } catch (_) {}
+    invalidateAuthCache(req.user!.id);
 
     await logAudit({
       userId: req.user!.id,
@@ -1524,6 +1526,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
     try {
       await supabaseAdmin.from('Session').delete().eq('userId', user.id);
     } catch (_) { }
+    invalidateAuthCache(user.id);
 
     // Mark token ID as consumed immediately
     markResetTokenConsumed(decoded.tokenId);
@@ -1743,6 +1746,7 @@ router.delete('/sessions-revoke-other', authenticate, async (req: AuthRequest, r
 router.post('/logout-all', authenticate, async (req: AuthRequest, res: Response) => {
   try {
     if (req.user) {
+      invalidateAuthCache(req.user.id);
       try {
         await supabaseAdmin.from('Session').delete().eq('userId', req.user.id);
         await broadcastServerChange('session', 'DELETE', 'all', { userId: req.user.id });

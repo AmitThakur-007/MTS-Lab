@@ -75,6 +75,7 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { api } from '@/services/api';
+import { enqueueExportJob } from '@/hooks/useBackgroundJobs';
 import { useAuthStore } from '@/store/authStore';
 import { useRepairCache } from '@/store/repairCache';
 import { toast } from 'sonner';
@@ -397,19 +398,25 @@ export default function Repairs() {
 
     setExportingExcel(true);
     try {
-      const params = new URLSearchParams();
-      if (search.trim()) params.append('search', search.trim());
-      if (activeStatusTab !== 'ALL') params.append('status', activeStatusTab);
-      if (selectedTechnicianFilter !== 'ALL') params.append('technicianId', selectedTechnicianFilter);
-      if (selectedBrandFilter !== 'ALL') params.append('brand', selectedBrandFilter);
+      const exportParams: Record<string, string> = {};
+      if (search.trim()) exportParams.search = search.trim();
+      if (activeStatusTab !== 'ALL') exportParams.status = activeStatusTab;
+      if (selectedTechnicianFilter !== 'ALL') exportParams.technicianId = selectedTechnicianFilter;
+      if (selectedBrandFilter !== 'ALL') exportParams.brand = selectedBrandFilter;
       if (dateFilterPreset !== 'ALL') {
-        params.append('preset', dateFilterPreset);
+        exportParams.preset = dateFilterPreset;
         if (dateFilterPreset === 'CUSTOM') {
-          if (customStartDate) params.append('startDate', customStartDate);
-          if (customEndDate) params.append('endDate', customEndDate);
+          if (customStartDate) exportParams.startDate = customStartDate;
+          if (customEndDate) exportParams.endDate = customEndDate;
         }
       }
 
+      if (totalFilteredCount > 250) {
+        await enqueueExportJob('REPAIRS_EXPORT', exportParams);
+        return;
+      }
+
+      const params = new URLSearchParams(exportParams);
       const filename = `MTS_Lab_Repairs_${format(new Date(), 'yyyy-MM-dd')}.xlsx`;
       await api.download(`/repairs/export?${params.toString()}`, filename);
 

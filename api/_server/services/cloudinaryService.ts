@@ -1,7 +1,14 @@
 import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
 import { config } from '../config/supabase';
+import { retryIdempotent, withTimeout } from './resilientClient';
 
 let isConfigured = false;
+const CLOUDINARY_PING_TIMEOUT_MS = 5_000;
+const CLOUDINARY_UPLOAD_TIMEOUT_MS = 20_000;
+const CLOUDINARY_DELETE_TIMEOUT_MS = 8_000;
+const PING_CACHE_TTL_MS = 30_000;
+
+let cachedPing: { expiresAt: number; payload: { connected: boolean; cloudName: string; status: string; rateLimit?: any; error?: string } } | null = null;
 
 /**
  * Lazily configures Cloudinary SDK with latest environment variables
@@ -44,7 +51,7 @@ export function isCloudinaryConfigured(): boolean {
 }
 
 /**
- * Pings Cloudinary API to verify active credentials and connectivity
+ * Pings Cloudinary API to verify active credentials and connectivity (cached 30s)
  */
 export async function pingCloudinary(): Promise<{
   connected: boolean;
@@ -63,10 +70,17 @@ export async function pingCloudinary(): Promise<{
     };
   }
 
+  if (cachedPing && Date.now() < cachedPing.expiresAt) {
+    return cachedPing.payload;
+  }
+
   try {
-    const pingResult = await cloudinary.api.ping();
+    const pingResult = await retryIdempotent(
+      () => cloudinary.api.ping(),
+      { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_PING_TIMEOUT_MS, label: 'cloudinary-ping' }
+    );
     const creds = config.getCloudinaryCredentials();
-    return {
+    const payload = {
       connected: true,
       cloudName: creds.cloudName || cloudinary.config().cloud_name || '',
       status: pingResult.status || 'ok',
@@ -76,6 +90,8 @@ export async function pingCloudinary(): Promise<{
         resetAt: pingResult.rate_limit_reset_at,
       },
     };
+    cachedPing = { expiresAt: Date.now() + PING_CACHE_TTL_MS, payload };
+    return payload;
   } catch (err: any) {
     const creds = config.getCloudinaryCredentials();
     return {
@@ -105,23 +121,30 @@ export async function testCloudinaryUpload(): Promise<{
   }
 
   const start = Date.now();
-  // 1x1 transparent GIF base64
   const testPixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   const testPublicId = `mts_lab/test/test_ping_${Date.now()}`;
 
   try {
-    const uploadResult = await cloudinary.uploader.upload(testPixel, {
-      folder: 'mts_lab/test',
-      public_id: testPublicId,
-      overwrite: true,
-      tags: ['mts_lab', 'test', 'health_check'],
-    });
+    const uploadResult = await withTimeout(
+      () =>
+        cloudinary.uploader.upload(testPixel, {
+          folder: 'mts_lab/test',
+          public_id: testPublicId,
+          overwrite: true,
+          tags: ['mts_lab', 'test', 'health_check'],
+        }),
+      CLOUDINARY_UPLOAD_TIMEOUT_MS,
+      'cloudinary-test-upload'
+    );
 
     const latencyMs = Date.now() - start;
 
-    // Clean up immediately
     try {
-      await cloudinary.uploader.destroy(uploadResult.public_id);
+      await withTimeout(
+        () => cloudinary.uploader.destroy(uploadResult.public_id),
+        CLOUDINARY_DELETE_TIMEOUT_MS,
+        'cloudinary-test-cleanup'
+      );
     } catch (_) { }
 
     return {
@@ -147,8 +170,36 @@ export interface UploadOptions {
   tags?: string[];
 }
 
+function uploadBufferOnce(fileBuffer: Buffer, opts: UploadOptions, fallbackType: 'image' | 'raw' | 'auto'): Promise<UploadApiResponse> {
+  const folder = opts.folder || 'mts_lab';
+  const rType = opts.resourceType || fallbackType || 'auto';
+  return withTimeout(
+    () =>
+      new Promise<UploadApiResponse>((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+          {
+            folder,
+            resource_type: rType,
+            public_id: opts.publicId,
+            overwrite: opts.overwrite ?? false,
+            tags: opts.tags,
+          },
+          (error, result) => {
+            if (error || !result) {
+              return reject(error || new Error('Cloudinary upload failed.'));
+            }
+            resolve(result);
+          }
+        );
+        uploadStream.end(fileBuffer);
+      }),
+    CLOUDINARY_UPLOAD_TIMEOUT_MS,
+    'cloudinary-upload-stream'
+  );
+}
+
 /**
- * Uploads a binary buffer to Cloudinary with collision protection
+ * Uploads a binary buffer to Cloudinary with bounded timeout and idempotent retry only when publicId+overwrite is explicit.
  */
 export async function uploadToCloudinary(
   fileBuffer: Buffer,
@@ -164,27 +215,13 @@ export async function uploadToCloudinary(
       ? { folder: folderOrOptions, resourceType }
       : folderOrOptions;
 
-  const folder = opts.folder || 'mts_lab';
-  const rType = opts.resourceType || resourceType || 'auto';
-
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder,
-        resource_type: rType,
-        public_id: opts.publicId,
-        overwrite: opts.overwrite ?? false,
-        tags: opts.tags,
-      },
-      (error, result) => {
-        if (error || !result) {
-          return reject(error || new Error('Cloudinary upload failed.'));
-        }
-        resolve(result);
-      }
+  if (opts.publicId && opts.overwrite) {
+    return retryIdempotent(
+      () => uploadBufferOnce(fileBuffer, opts, resourceType),
+      { retries: 1, baseDelayMs: 250, timeoutMs: CLOUDINARY_UPLOAD_TIMEOUT_MS, label: 'cloudinary-idempotent-upload' }
     );
-    uploadStream.end(fileBuffer);
-  });
+  }
+  return uploadBufferOnce(fileBuffer, opts, resourceType);
 }
 
 /**
@@ -205,13 +242,24 @@ export async function uploadBase64ToCloudinary(
 
   const folder = opts.folder || 'mts_lab';
 
-  return cloudinary.uploader.upload(base64Data, {
-    folder,
-    resource_type: opts.resourceType || 'auto',
-    public_id: opts.publicId,
-    overwrite: opts.overwrite ?? false,
-    tags: opts.tags,
-  });
+  const exec = () =>
+    cloudinary.uploader.upload(base64Data, {
+      folder,
+      resource_type: opts.resourceType || 'auto',
+      public_id: opts.publicId,
+      overwrite: opts.overwrite ?? false,
+      tags: opts.tags,
+    });
+
+  if (opts.publicId && opts.overwrite) {
+    return retryIdempotent(exec, {
+      retries: 1,
+      baseDelayMs: 250,
+      timeoutMs: CLOUDINARY_UPLOAD_TIMEOUT_MS,
+      label: 'cloudinary-idempotent-base64-upload',
+    });
+  }
+  return withTimeout(exec, CLOUDINARY_UPLOAD_TIMEOUT_MS, 'cloudinary-base64-upload');
 }
 
 /**
@@ -310,19 +358,27 @@ export async function deleteFromCloudinary(
   }
 
   try {
-    const res = await cloudinary.uploader.destroy(publicId, {
-      resource_type: resourceType,
-    });
+    const res = await retryIdempotent(
+      () =>
+        cloudinary.uploader.destroy(publicId, {
+          resource_type: resourceType,
+        }),
+      { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_DELETE_TIMEOUT_MS, label: 'cloudinary-destroy' }
+    );
     // If result was "not found" under 'image', try 'raw'
     if (res.result === 'not found' && resourceType === 'image') {
-      const rawRes = await cloudinary.uploader.destroy(publicId, {
-        resource_type: 'raw',
-      });
+      const rawRes = await retryIdempotent(
+        () =>
+          cloudinary.uploader.destroy(publicId, {
+            resource_type: 'raw',
+          }),
+        { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_DELETE_TIMEOUT_MS, label: 'cloudinary-destroy-raw' }
+      );
       return { result: rawRes.result, publicId };
     }
     return { result: res.result, publicId };
   } catch (err: any) {
-    console.error(`[CLOUDINARY DELETE ERROR: ${publicId}]`, err);
+    console.error(`[CLOUDINARY DELETE ERROR: ${publicId}]`, err?.message || err);
     throw err;
   }
 }

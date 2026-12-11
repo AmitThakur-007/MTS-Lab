@@ -109,6 +109,37 @@ async function getSystemAuthToken(): Promise<string | null> {
   return adminLoginPromise;
 }
 
+const TRACK_FETCH_TIMEOUT_MS = 8_000;
+
+async function resilientTrackFetch(url: any, options: any = {}): Promise<Response> {
+  const method = String(options?.method || 'GET').toUpperCase();
+  const maxAttempts = method === 'GET' || method === 'HEAD' ? 2 : 1;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error('Supabase track query timed out')), TRACK_FETCH_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      if (attempt < maxAttempts - 1 && [408, 429, 502, 503, 504].includes(response.status)) {
+        try {
+          await response.arrayBuffer();
+        } catch (_) {}
+        await new Promise((r) => setTimeout(r, 150));
+        continue;
+      }
+      return response;
+    } catch (err) {
+      lastError = err;
+      if (attempt >= maxAttempts - 1) throw err;
+      await new Promise((r) => setTimeout(r, 150));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastError;
+}
+
 const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY, {
   auth: {
     persistSession: false,
@@ -122,11 +153,11 @@ const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROL
           if (token) {
             const headers = new Headers(options.headers || {});
             headers.set('Authorization', `Bearer ${token}`);
-            options.headers = headers;
+            options = { ...options, headers };
           }
         } catch (_) {}
       }
-      return fetch(url, options);
+      return resilientTrackFetch(url, options);
     },
   },
 });

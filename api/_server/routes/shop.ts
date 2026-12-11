@@ -7,6 +7,7 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize, normalizeRole } from '../middleware/rbac';
 import { logAuditFromRequest } from '../services/auditService';
 import { isCloudinaryConfigured, uploadToCloudinary } from '../services/cloudinaryService';
+import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import {
   buildDynamicRobotsTxt,
   buildShopSeoAuditReport,
@@ -166,17 +167,28 @@ function checkEnquiryTrackRateLimit(req: Request): boolean {
   return true;
 }
 
+const PUBLIC_SHOP_CACHE_CONTROL = 'public, max-age=15, s-maxage=60, stale-while-revalidate=300';
+
 async function handleGetPublicProducts(req: Request, res: Response) {
   try {
-    const products = await listShopProducts({
-      publicOnly: true,
-      category: req.query.category ? String(req.query.category) : undefined,
-      categoryId: req.query.categoryId ? String(req.query.categoryId) : undefined,
-      brand: req.query.brand ? String(req.query.brand) : undefined,
-      availabilityStatus: req.query.availability ? String(req.query.availability) : undefined,
-      search: req.query.search ? String(req.query.search) : undefined,
+    const cacheKey = `shop-public:products:${String(req.query.category || '')}:${String(req.query.categoryId || '')}:${String(req.query.brand || '')}:${String(req.query.availability || '')}:${String(req.query.search || '').slice(0, 80)}`;
+    const { value: products, status: cacheStatus } = await serverCache.getOrSet(
+      cacheKey,
+      { namespace: 'shop-public', ttlMs: 30_000, staleTtlMs: 120_000 },
+      () =>
+        listShopProducts({
+          publicOnly: true,
+          category: req.query.category ? String(req.query.category) : undefined,
+          categoryId: req.query.categoryId ? String(req.query.categoryId) : undefined,
+          brand: req.query.brand ? String(req.query.brand) : undefined,
+          availabilityStatus: req.query.availability ? String(req.query.availability) : undefined,
+          search: req.query.search ? String(req.query.search) : undefined,
+        })
+    );
+    return sendJsonWithEtag(req, res, products, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus,
     });
-    return res.json(products);
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to retrieve public shop products.' });
   }
@@ -184,55 +196,79 @@ async function handleGetPublicProducts(req: Request, res: Response) {
 
 async function handleGetPublicProductByIdOrSlug(req: Request, res: Response) {
   try {
-    const detail = await getPublicShopProductDetail(req.params.idOrSlug);
+    const slugKey = String(req.params.idOrSlug || '');
+    const { value: detail, status: cacheStatus } = await serverCache.getOrSet(
+      `shop-public:detail:${slugKey}`,
+      { namespace: 'shop-public', ttlMs: 30_000, staleTtlMs: 120_000 },
+      () => getPublicShopProductDetail(slugKey)
+    );
     if (!detail) {
       return res.status(404).json({ error: 'Published product not found.' });
     }
     if (detail.redirectTo && !detail.product) {
-      return res.json({
-        redirectTo: detail.redirectTo,
-        statusCode: detail.redirectStatusCode || 301,
-      });
+      return sendJsonWithEtag(
+        req,
+        res,
+        {
+          redirectTo: detail.redirectTo,
+          statusCode: detail.redirectStatusCode || 301,
+        },
+        { cacheControl: PUBLIC_SHOP_CACHE_CONTROL, cacheStatus }
+      );
     }
     if (!detail.product) {
       return res.status(404).json({ error: 'Published product not found.' });
     }
-    return res.json({
-      ...detail.product,
-      product: detail.product,
-      relatedProducts: detail.relatedProducts,
-    });
+    return sendJsonWithEtag(
+      req,
+      res,
+      {
+        ...detail.product,
+        product: detail.product,
+        relatedProducts: detail.relatedProducts,
+      },
+      { cacheControl: PUBLIC_SHOP_CACHE_CONTROL, cacheStatus }
+    );
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to retrieve product details.' });
   }
 }
 
-async function handleGetPublicCategories(_req: Request, res: Response) {
+async function handleGetPublicCategories(req: Request, res: Response) {
   try {
-    const [categories, publishedProducts] = await Promise.all([
-      listShopCategories({ activeOnly: true, skipProductCounts: true }),
-      listShopProducts({ publicOnly: true }),
-    ]);
+    const { value: mapped, status: cacheStatus } = await serverCache.getOrSet(
+      'shop-public:categories',
+      { namespace: 'shop-public', ttlMs: 30_000, staleTtlMs: 120_000 },
+      async () => {
+        const [categories, publishedProducts] = await Promise.all([
+          listShopCategories({ activeOnly: true, skipProductCounts: true }),
+          listShopProducts({ publicOnly: true }),
+        ]);
 
-    const publishedCounts = new Map<string, number>();
-    const publishedCountsByName = new Map<string, number>();
-    for (const p of publishedProducts) {
-      if (p.categoryId) {
-        publishedCounts.set(p.categoryId, (publishedCounts.get(p.categoryId) || 0) + 1);
-      } else if (p.category) {
-        const k = p.category.trim().toLowerCase();
-        publishedCountsByName.set(k, (publishedCountsByName.get(k) || 0) + 1);
+        const publishedCounts = new Map<string, number>();
+        const publishedCountsByName = new Map<string, number>();
+        for (const p of publishedProducts) {
+          if (p.categoryId) {
+            publishedCounts.set(p.categoryId, (publishedCounts.get(p.categoryId) || 0) + 1);
+          } else if (p.category) {
+            const k = p.category.trim().toLowerCase();
+            publishedCountsByName.set(k, (publishedCountsByName.get(k) || 0) + 1);
+          }
+        }
+
+        return categories.map((cat) => ({
+          ...cat,
+          productCount:
+            (publishedCounts.get(cat.id) || 0) +
+            (publishedCountsByName.get(cat.name.trim().toLowerCase()) || 0),
+        }));
       }
-    }
-
-    return res.json(
-      categories.map((cat) => ({
-        ...cat,
-        productCount:
-          (publishedCounts.get(cat.id) || 0) +
-          (publishedCountsByName.get(cat.name.trim().toLowerCase()) || 0),
-      }))
     );
+
+    return sendJsonWithEtag(req, res, mapped, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus,
+    });
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to retrieve public shop categories.' });
   }
@@ -240,12 +276,21 @@ async function handleGetPublicCategories(_req: Request, res: Response) {
 
 async function handleGetPublicBanners(req: Request, res: Response) {
   try {
-    const banners = await listShopBanners({
-      placement: req.query.placement ? String(req.query.placement) : undefined,
-      categoryId: req.query.categoryId ? String(req.query.categoryId) : undefined,
-      activeEligibleOnly: true,
+    const cacheKey = `shop-public:banners:${String(req.query.placement || '')}:${String(req.query.categoryId || '')}`;
+    const { value: banners, status: cacheStatus } = await serverCache.getOrSet(
+      cacheKey,
+      { namespace: 'shop-public', ttlMs: 30_000, staleTtlMs: 120_000 },
+      () =>
+        listShopBanners({
+          placement: req.query.placement ? String(req.query.placement) : undefined,
+          categoryId: req.query.categoryId ? String(req.query.categoryId) : undefined,
+          activeEligibleOnly: true,
+        })
+    );
+    return sendJsonWithEtag(req, res, banners, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus,
     });
-    return res.json(banners);
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to retrieve public shop banners.' });
   }
@@ -253,27 +298,36 @@ async function handleGetPublicBanners(req: Request, res: Response) {
 
 async function handleGetPublicCatalog(req: Request, res: Response) {
   try {
-    const catalog = await queryPublicShopCatalog({
-      search: req.query.search ? String(req.query.search) : undefined,
-      category: req.query.category ? String(req.query.category) : undefined,
-      categoryId: req.query.categoryId ? String(req.query.categoryId) : undefined,
-      brand: req.query.brand ? String(req.query.brand) : undefined,
-      model: req.query.model ? String(req.query.model) : undefined,
-      availability: req.query.availability ? String(req.query.availability) : undefined,
-      minPrice:
-        req.query.minPrice !== undefined && req.query.minPrice !== ''
-          ? Number(req.query.minPrice)
-          : undefined,
-      maxPrice:
-        req.query.maxPrice !== undefined && req.query.maxPrice !== ''
-          ? Number(req.query.maxPrice)
-          : undefined,
-      sort: req.query.sort ? String(req.query.sort) : undefined,
-      featuredOnly: String(req.query.featured || 'false') === 'true',
-      page: req.query.page ? Number(req.query.page) : 1,
-      limit: req.query.limit ? Number(req.query.limit) : undefined,
+    const cacheKey = `shop-public:catalog:${String(req.query.search || '').slice(0, 60)}:${String(req.query.category || '')}:${String(req.query.categoryId || '')}:${String(req.query.brand || '')}:${String(req.query.model || '')}:${String(req.query.availability || '')}:${String(req.query.minPrice || '')}:${String(req.query.maxPrice || '')}:${String(req.query.sort || '')}:${String(req.query.featured || '')}:${String(req.query.page || '1')}:${String(req.query.limit || '')}`;
+    const { value: catalog, status: cacheStatus } = await serverCache.getOrSet(
+      cacheKey,
+      { namespace: 'shop-public', ttlMs: 30_000, staleTtlMs: 120_000 },
+      () =>
+        queryPublicShopCatalog({
+          search: req.query.search ? String(req.query.search) : undefined,
+          category: req.query.category ? String(req.query.category) : undefined,
+          categoryId: req.query.categoryId ? String(req.query.categoryId) : undefined,
+          brand: req.query.brand ? String(req.query.brand) : undefined,
+          model: req.query.model ? String(req.query.model) : undefined,
+          availability: req.query.availability ? String(req.query.availability) : undefined,
+          minPrice:
+            req.query.minPrice !== undefined && req.query.minPrice !== ''
+              ? Number(req.query.minPrice)
+              : undefined,
+          maxPrice:
+            req.query.maxPrice !== undefined && req.query.maxPrice !== ''
+              ? Number(req.query.maxPrice)
+              : undefined,
+          sort: req.query.sort ? String(req.query.sort) : undefined,
+          featuredOnly: String(req.query.featured || 'false') === 'true',
+          page: req.query.page ? Number(req.query.page) : 1,
+          limit: req.query.limit ? Number(req.query.limit) : undefined,
+        })
+    );
+    return sendJsonWithEtag(req, res, catalog, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus,
     });
-    return res.json(catalog);
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to retrieve public shop storefront catalog.' });
   }
@@ -301,10 +355,17 @@ async function handleTrackPublicEnquiry(req: Request, res: Response) {
   }
 }
 
-async function handleGetPublicShopConfig(_req: Request, res: Response) {
+async function handleGetPublicShopConfig(req: Request, res: Response) {
   try {
-    const config = await getPublicShopConfig();
-    return res.json(config);
+    const { value: config, status: cacheStatus } = await serverCache.getOrSet(
+      'shop-public:config',
+      { namespace: 'shop-public', ttlMs: 30_000, staleTtlMs: 120_000 },
+      () => getPublicShopConfig()
+    );
+    return sendJsonWithEtag(req, res, config, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus,
+    });
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to retrieve storefront configuration.' });
   }

@@ -2,6 +2,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
+import { serverCache } from './serverCache';
 
 export interface RealtimeServerEvent {
   entity: string;
@@ -36,6 +37,28 @@ export function getRecentEvents(sinceTimestamp: number = 0): RealtimeServerEvent
   return recentEventsBuffer.filter((e) => e.timestamp > sinceTimestamp);
 }
 
+function invalidateCachesForEntity(entityLower: string): void {
+  if (entityLower.includes('repairprice')) {
+    serverCache.invalidateNamespace('repair-prices');
+  }
+  if (entityLower.includes('shop') || entityLower === 'product') {
+    serverCache.invalidateNamespace('shop-public');
+  }
+  if (
+    entityLower.includes('promotionalbanner') ||
+    entityLower.includes('bannercategory') ||
+    entityLower.includes('slideshowsettings')
+  ) {
+    serverCache.invalidateNamespace('promo-banners');
+  }
+  if (entityLower.includes('homeslide') || entityLower === 'slide') {
+    serverCache.invalidateNamespace('public-slides');
+  }
+  if (entityLower === 'system_theme') {
+    serverCache.invalidateNamespace('system-theme');
+  }
+}
+
 /**
  * Broadcast change to Supabase Realtime channel via explicit REST httpSend()
  * and append synchronously to the in-memory recovery buffer.
@@ -47,6 +70,8 @@ export async function broadcastServerChange(
   data?: any
 ): Promise<void> {
   const entityLower = entityName.toLowerCase();
+  invalidateCachesForEntity(entityLower);
+
   const payload: RealtimeServerEvent = {
     entity: entityLower,
     action,

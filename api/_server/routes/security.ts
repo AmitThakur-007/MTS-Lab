@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
-import { authenticate, AuthRequest } from '../middleware/auth';
+import { authenticate, AuthRequest, invalidateAuthCache } from '../middleware/auth';
 import { authorize } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
 import { broadcastServerChange } from '../services/realtimeSync';
@@ -239,6 +239,7 @@ router.post('/devices/:id/revoke', async (req: AuthRequest, res: Response) => {
       .eq('id', id);
 
     if (updateErr) throw updateErr;
+    invalidateAuthCache(device.userId);
 
     // Log security audit event
     await logAudit({

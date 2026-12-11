@@ -70,6 +70,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/services/api';
+import { enqueueExportJob } from '@/hooks/useBackgroundJobs';
 import { toast } from 'sonner';
 import { format, formatDistanceToNow, isPast, isFuture, addDays } from 'date-fns';
 import { useAuthStore } from '@/store/authStore';
@@ -366,16 +367,22 @@ export default function BatteryWarrantyManagement() {
 
     setExportingExcel(true);
     try {
-      const params = new URLSearchParams();
-      if (searchQuery.trim()) params.append('search', searchQuery.trim());
-      if (statusFilter !== 'ALL') params.append('status', statusFilter);
-      if (periodFilter !== 'ALL') params.append('period', periodFilter);
-      if (dateFilter !== 'ALL') params.append('dateFilter', dateFilter);
+      const exportParams: Record<string, string> = {};
+      if (searchQuery.trim()) exportParams.search = searchQuery.trim();
+      if (statusFilter !== 'ALL') exportParams.status = statusFilter;
+      if (periodFilter !== 'ALL') exportParams.period = periodFilter;
+      if (dateFilter !== 'ALL') exportParams.dateFilter = dateFilter;
       if (dateFilter === 'CUSTOM') {
-        if (startDate) params.append('startDate', startDate);
-        if (endDate) params.append('endDate', endDate);
+        if (startDate) exportParams.startDate = startDate;
+        if (endDate) exportParams.endDate = endDate;
       }
 
+      if (totalRecords > 250) {
+        await enqueueExportJob('BATTERY_WARRANTIES_EXPORT', exportParams);
+        return;
+      }
+
+      const params = new URLSearchParams(exportParams);
       const filename = `MTS_Lab_Battery_Warranties_${format(new Date(), 'yyyy-MM-dd')}.xlsx`;
       await api.download(`/battery-warranties/export?${params.toString()}`, filename);
 

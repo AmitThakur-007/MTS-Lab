@@ -7,6 +7,7 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize } from '../middleware/rbac';
 import { logAuditFromRequest } from '../services/auditService';
 import { isCloudinaryConfigured, uploadToCloudinary } from '../services/cloudinaryService';
+import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import {
   createBannerCategory,
   createPromotionalBanner,
@@ -194,29 +195,37 @@ function saveBannerImageLocally(buffer: Buffer, mimeType: string) {
 
 async function handlePublicPromotionalBanners(req: Request, res: Response) {
   try {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-
     const categoryId = req.query.categoryId ? String(req.query.categoryId) : undefined;
-    const [banners, settings, categories] = await Promise.all([
-      listPromotionalBanners({
-        publicOnly: true,
-        categoryId,
-        sortBy: 'displayOrder',
-        sortDir: 'asc',
-        forceRefresh: true,
-      }),
-      getSlideshowTimingSettings({ forceRefresh: true }),
-      listBannerCategories({ activeOnly: true }),
-    ]);
+    const cacheKey = `promo-banners:${categoryId || 'all'}`;
 
-    return res.json({
-      banners,
-      settings,
-      categories,
-      timezone: NEPAL_TIMEZONE,
-      generatedAt: new Date().toISOString(),
+    const { value: payload, status: cacheStatus } = await serverCache.getOrSet(
+      cacheKey,
+      { namespace: 'promo-banners', ttlMs: 30_000, staleTtlMs: 120_000 },
+      async () => {
+        const [banners, settings, categories] = await Promise.all([
+          listPromotionalBanners({
+            publicOnly: true,
+            categoryId,
+            sortBy: 'displayOrder',
+            sortDir: 'asc',
+          }),
+          getSlideshowTimingSettings(),
+          listBannerCategories({ activeOnly: true }),
+        ]);
+
+        return {
+          banners,
+          settings,
+          categories,
+          timezone: NEPAL_TIMEZONE,
+          generatedAt: new Date().toISOString(),
+        };
+      }
+    );
+
+    return sendJsonWithEtag(req, res, payload, {
+      cacheControl: 'public, max-age=15, s-maxage=60, stale-while-revalidate=300',
+      cacheStatus,
     });
   } catch (err: any) {
     console.error('[PUBLIC PROMO BANNERS ERROR]', err);

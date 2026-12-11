@@ -423,37 +423,77 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
       query = query.eq('branchId', branchFilter);
     }
 
-    const { data: repairsData, error: repairsErr } = await query;
+    const tfUpper = (timeframe || 'THIS_MONTH').toUpperCase();
+    const targetPeriodMonth =
+      tfUpper === 'LAST_MONTH' || tfUpper === 'SELECTED_MONTH'
+        ? startDate.slice(0, 7)
+        : tfUpper === 'CUSTOM' && startDate && endDate && startDate.slice(0, 7) === endDate.slice(0, 7)
+        ? startDate.slice(0, 7)
+        : reportingMonthParam && isValidReportingMonth(reportingMonthParam)
+        ? reportingMonthParam.trim()
+        : currentMonthStr;
+
+    const canViewCompanyOverhead = REVENUE_ANALYTICS_ROLES.includes(userRole);
+    const needsMultiMonthActualOverhead =
+      canViewCompanyOverhead &&
+      (tfUpper === 'THIS_YEAR' ||
+        tfUpper === 'ALL' ||
+        (tfUpper === 'CUSTOM' && Boolean(startDate && endDate) && startDate.slice(0, 7) !== endDate.slice(0, 7)));
+
+    const [
+      { data: repairsData, error: repairsErr },
+      damageResult,
+      { data: usersData },
+      { data: inventoryItems },
+      periodOverheadRes,
+      multiMonthActualRes,
+      allocationWorkspace,
+    ] = await Promise.all([
+      query,
+      initializeDamageStorage().then(() =>
+        queryDamageRecords({
+          includeArchived: false,
+          startDate,
+          endDate,
+          limit: 2000,
+        })
+      ),
+      supabaseAdmin.from('User').select('id, name, email, role, department').eq('isActive', true),
+      supabaseAdmin.from('InventoryItem').select('id, name, brand, model, purchasePrice, sellingPrice, category'),
+      canViewCompanyOverhead
+        ? financialStorage.listFixedOverhead({
+            accountingPeriod: targetPeriodMonth,
+            status: 'ACTIVE',
+          })
+        : Promise.resolve({
+            summary: {
+              actualMonthlyOverhead: 0,
+              budgetedMonthlyOverhead: 0,
+              totalMonthlyOverhead: 0,
+              totalAnnualEquivalent: 0,
+              activeItemsCount: 0,
+              categories: [],
+              items: [],
+            },
+          }),
+      needsMultiMonthActualOverhead
+        ? financialStorage.listFixedOverhead({ status: 'ACTIVE', expenseType: 'ACTUAL' })
+        : Promise.resolve(null),
+      canViewCompanyOverhead
+        ? financialStorage.getAllocationWorkspace({ reportingMonth: targetPeriodMonth })
+        : Promise.resolve(null),
+    ]);
+
     if (repairsErr) {
       console.error('[REVENUE REPAIRS QUERY ERROR]', repairsErr);
       return res.status(500).json({ error: 'Failed to retrieve repair financial records' });
     }
 
     const allRepairs = Array.isArray(repairsData) ? repairsData : [];
-
-    // 2. Fetch Damage Records for loss calculation (scoped if technician/branch/repair filters active)
-    await initializeDamageStorage();
-    const damageResult = await queryDamageRecords({
-      includeArchived: false,
-      startDate,
-      endDate,
-      limit: 2000,
-    });
     const rawDamageRecords = Array.isArray(damageResult) ? damageResult : (damageResult?.records || []);
-
-    // 3. Fetch Users (Staff Directory) for technician names
-    const { data: usersData } = await supabaseAdmin
-      .from('User')
-      .select('id, name, email, role, department')
-      .eq('isActive', true);
 
     const staffMap = new Map<string, any>();
     (usersData || []).forEach(u => staffMap.set(u.id, u));
-
-    // 4. Fetch Inventory Items for parts valuation benchmarking
-    const { data: inventoryItems } = await supabaseAdmin
-      .from('InventoryItem')
-      .select('id, name, brand, model, purchasePrice, sellingPrice, category');
 
     const inventoryMap = new Map<string, any>();
     (inventoryItems || []).forEach(item => inventoryMap.set(item.id, item));
@@ -686,33 +726,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
     }
 
     // Operating Expenses from Authoritative Monthly Fixed Overhead (ACTIVE ACTUAL entries)
-    const tfUpper = (timeframe || 'THIS_MONTH').toUpperCase();
-    const targetPeriodMonth =
-      tfUpper === 'LAST_MONTH' || tfUpper === 'SELECTED_MONTH'
-        ? startDate.slice(0, 7)
-        : tfUpper === 'CUSTOM' && startDate && endDate && startDate.slice(0, 7) === endDate.slice(0, 7)
-        ? startDate.slice(0, 7)
-        : reportingMonthParam && isValidReportingMonth(reportingMonthParam)
-        ? reportingMonthParam.trim()
-        : currentMonthStr;
-
-    const canViewCompanyOverhead = REVENUE_ANALYTICS_ROLES.includes(userRole);
-    const { summary: periodOverheadSummary } = canViewCompanyOverhead
-      ? await financialStorage.listFixedOverhead({
-          accountingPeriod: targetPeriodMonth,
-          status: 'ACTIVE',
-        })
-      : {
-          summary: {
-            actualMonthlyOverhead: 0,
-            budgetedMonthlyOverhead: 0,
-            totalMonthlyOverhead: 0,
-            totalAnnualEquivalent: 0,
-            activeItemsCount: 0,
-            categories: [],
-            items: [],
-          },
-        };
+    const { summary: periodOverheadSummary } = periodOverheadRes;
 
     let operatingExpenses = 0;
     const isMonthlyOrLongerScope =
@@ -729,11 +743,8 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
       } else if (tfUpper === 'CUSTOM' && startDate && endDate) {
         if (startDate.slice(0, 7) === endDate.slice(0, 7)) {
           operatingExpenses = roundFinancial(periodOverheadSummary.actualMonthlyOverhead, 2);
-        } else {
-          const { expenses: allActiveActual } = await financialStorage.listFixedOverhead({
-            status: 'ACTIVE',
-            expenseType: 'ACTUAL',
-          });
+        } else if (multiMonthActualRes) {
+          const allActiveActual = multiMonthActualRes.expenses;
           const startMonth = startDate.slice(0, 7);
           const endMonth = endDate.slice(0, 7);
           operatingExpenses = roundFinancial(
@@ -743,11 +754,8 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
             2
           );
         }
-      } else if (tfUpper === 'THIS_YEAR' || tfUpper === 'ALL') {
-        const { expenses: allActiveActual } = await financialStorage.listFixedOverhead({
-          status: 'ACTIVE',
-          expenseType: 'ACTUAL',
-        });
+      } else if ((tfUpper === 'THIS_YEAR' || tfUpper === 'ALL') && multiMonthActualRes) {
+        const allActiveActual = multiMonthActualRes.expenses;
         const startMonth = startDate.slice(0, 7);
         const endMonth = endDate.slice(0, 7);
         operatingExpenses = roundFinancial(
@@ -819,12 +827,31 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
         prevParts += extractPartsCost(r.partsUsed, est, inventoryMap).partsCost;
       });
 
-      const prevDamageRes = await queryDamageRecords({
-        includeArchived: false,
-        startDate: previousStartDate,
-        endDate: previousEndDate,
-        limit: 1000,
-      });
+      const needsPrevMonthOh =
+        canViewCompanyOverhead &&
+        (tfUpper === 'THIS_MONTH' || tfUpper === 'LAST_MONTH' || tfUpper === 'SELECTED_MONTH');
+      const needsPrevYearOh = canViewCompanyOverhead && tfUpper === 'THIS_YEAR' && !multiMonthActualRes;
+
+      const [prevDamageRes, prevOhRes] = await Promise.all([
+        queryDamageRecords({
+          includeArchived: false,
+          startDate: previousStartDate,
+          endDate: previousEndDate,
+          limit: 1000,
+        }),
+        needsPrevMonthOh
+          ? financialStorage.listFixedOverhead({
+              accountingPeriod: previousStartDate.slice(0, 7),
+              status: 'ACTIVE',
+            })
+          : needsPrevYearOh
+          ? financialStorage.listFixedOverhead({
+              status: 'ACTIVE',
+              expenseType: 'ACTUAL',
+            })
+          : Promise.resolve(null),
+      ]);
+
       const rawPrevDamages: any[] = Array.isArray(prevDamageRes) ? prevDamageRes : (prevDamageRes?.records || []);
       const prevScopedIds = new Set(prevRepairs.map((r) => r.id));
       const prevScopedNums = new Set(prevRepairs.map((r) => r.repairNumber).filter(Boolean));
@@ -849,17 +876,10 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
 
       let prevOverhead = 0;
       if (canViewCompanyOverhead) {
-        if (tfUpper === 'THIS_MONTH' || tfUpper === 'LAST_MONTH' || tfUpper === 'SELECTED_MONTH') {
-          const { summary: prevOhSummary } = await financialStorage.listFixedOverhead({
-            accountingPeriod: previousStartDate.slice(0, 7),
-            status: 'ACTIVE',
-          });
-          prevOverhead = roundFinancial(prevOhSummary.actualMonthlyOverhead, 2);
+        if (needsPrevMonthOh && prevOhRes) {
+          prevOverhead = roundFinancial(prevOhRes.summary.actualMonthlyOverhead, 2);
         } else if (tfUpper === 'THIS_YEAR') {
-          const { expenses: prevActual } = await financialStorage.listFixedOverhead({
-            status: 'ACTIVE',
-            expenseType: 'ACTUAL',
-          });
+          const prevActual = multiMonthActualRes?.expenses || prevOhRes?.expenses || [];
           const pStartMonth = previousStartDate.slice(0, 7);
           const pEndMonth = previousEndDate.slice(0, 7);
           prevOverhead = roundFinancial(
@@ -896,11 +916,6 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
     }
 
     // Phase 1 Portfolio Summary (restricted to finance-authorized roles)
-    const allocationWorkspace = canViewCompanyOverhead
-      ? await financialStorage.getAllocationWorkspace({
-          reportingMonth: targetPeriodMonth,
-        })
-      : null;
     const portfolioSummary = allocationWorkspace
       ? summarizePortfolioKPIs(allocationWorkspace.calculation)
       : null;
@@ -1091,30 +1106,30 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
       query = query.eq('technicianId', techFilter);
     }
 
-    const { data: repairsData, error } = await query;
+    const [
+      { data: repairsData, error },
+      { data: usersData },
+      { data: inventoryItems },
+      damageResult,
+    ] = await Promise.all([
+      query,
+      supabaseAdmin.from('User').select('id, name, email, role'),
+      supabaseAdmin.from('InventoryItem').select('id, purchasePrice'),
+      initializeDamageStorage().then(() => queryDamageRecords({ includeArchived: false, limit: 2000 })),
+    ]);
+
     if (error) {
       return res.status(500).json({ error: error.message });
     }
 
     const rawList = Array.isArray(repairsData) ? repairsData : [];
 
-    // Fetch Staff Directory for names
-    const { data: usersData } = await supabaseAdmin
-      .from('User')
-      .select('id, name, email, role');
     const staffMap = new Map<string, any>();
     (usersData || []).forEach((u) => staffMap.set(u.id, u));
 
-    // Fetch Inventory Items for parts purchasePrice fallback
-    const { data: inventoryItems } = await supabaseAdmin
-      .from('InventoryItem')
-      .select('id, purchasePrice');
     const inventoryMap = new Map<string, any>();
     (inventoryItems || []).forEach((item) => inventoryMap.set(item.id, item));
 
-    // Fetch Damage Records for repair-level damage deduction
-    await initializeDamageStorage();
-    const damageResult = await queryDamageRecords({ includeArchived: false, limit: 2000 });
     const damageRecords = Array.isArray(damageResult) ? damageResult : (damageResult?.records || []);
     const damageByRepair = new Map<string, number>();
     damageRecords.forEach((d: any) => {
@@ -1822,13 +1837,6 @@ router.get('/reports', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (
     const prevYr = mo === 1 ? yr - 1 : yr;
     const previousMonth = `${prevYr}-${String(prevMo).padStart(2, '0')}`;
 
-    const [currentWorkspace, previousWorkspace, allOverheadData, allUnitEconomics] = await Promise.all([
-      financialStorage.getAllocationWorkspace({ reportingMonth }),
-      financialStorage.getAllocationWorkspace({ reportingMonth: previousMonth }),
-      financialStorage.listFixedOverhead({ status: 'ALL' }),
-      financialStorage.listUnitEconomics({ reportingMonth: 'ALL', includeInactive: false }),
-    ]);
-
     // Repair ledger actuals for reportingMonth (Asia/Kathmandu dates, UTC-buffered DB scan)
     const { startDate, endDate } = getNepalDateRange('SELECTED_MONTH', undefined, undefined, reportingMonth);
     const reportBounds = getUtcBufferedIsoBounds(startDate, endDate);
@@ -1841,10 +1849,23 @@ router.get('/reports', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (
     if (reportBounds.endIso) {
       reportRepairQuery = reportRepairQuery.lte('createdAt', reportBounds.endIso);
     }
-    const { data: repairsInDb } = await reportRepairQuery;
-    const { data: inventoryItems } = await supabaseAdmin
-      .from('InventoryItem')
-      .select('id, purchasePrice');
+
+    const [
+      currentWorkspace,
+      previousWorkspace,
+      allOverheadData,
+      allUnitEconomics,
+      { data: repairsInDb },
+      { data: inventoryItems },
+    ] = await Promise.all([
+      financialStorage.getAllocationWorkspace({ reportingMonth }),
+      financialStorage.getAllocationWorkspace({ reportingMonth: previousMonth }),
+      financialStorage.listFixedOverhead({ status: 'ALL' }),
+      financialStorage.listUnitEconomics({ reportingMonth: 'ALL', includeInactive: false }),
+      reportRepairQuery,
+      supabaseAdmin.from('InventoryItem').select('id, purchasePrice'),
+    ]);
+
     const inventoryMap = new Map<string, any>();
     (inventoryItems || []).forEach((it: any) => inventoryMap.set(it.id, it));
 

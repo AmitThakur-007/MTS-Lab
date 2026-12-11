@@ -89,6 +89,7 @@ import { Badge } from '@/components/ui/badge';
 import { api } from '@/services/api';
 import { format } from 'date-fns';
 import { NavCountBadge } from '@/components/common/NavCountBadge';
+import { BackgroundJobsTray } from '@/components/common/BackgroundJobsTray';
 import { useNavigationBadges, resolveBadgeCountForNavItem } from '@/hooks/useNavigationBadges';
 import { useAppTheme } from '@/context/ThemeContext';
 import { SidebarProvider, useDashboardSidebar } from '@/context/SidebarContext';
@@ -1658,6 +1659,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+
+            {/* Background Export Jobs Tray (visible when exports are queued/ready) */}
+            <BackgroundJobsTray />
 
             {/* Notification Bell Dropdown */}
             <DropdownMenu>

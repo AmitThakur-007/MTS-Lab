@@ -3,6 +3,7 @@ import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
 import { broadcastServerChange } from './realtimeSync';
+import { serverCache } from './serverCache';
 import { deleteFromCloudinary, isCloudinaryConfigured } from './cloudinaryService';
 import {
   DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE,
@@ -114,6 +115,7 @@ export function onShopSeoChanged(listener: () => void): () => void {
 }
 
 export function notifyShopSeoChanged() {
+  serverCache.invalidateNamespace('shop-public');
   for (const fn of shopSeoChangeListeners) {
     try {
       fn();

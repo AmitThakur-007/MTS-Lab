@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '@/services/api';
 import { useRealtimeSync } from '@/services/realtime';
 import { normalizeBadgeCount } from '@/components/common/NavCountBadge';
+import { toast } from 'sonner';
 import {
   normalizeRole,
   isTechnicianRole as checkTechnicianRole,
@@ -103,6 +104,13 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
   const hasValidatedCountsRef = useRef(false);
   const localRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastVisibilityRefreshRef = useRef(0);
+  const notificationsRef = useRef<any[]>([]);
+  const countsRef = useRef<NavigationBadgeCounts>(ZERO_BADGE_COUNTS);
+  const inFlightNotificationIdsRef = useRef<Set<string>>(new Set());
+  const markingAllInFlightRef = useRef(false);
+
+  notificationsRef.current = notifications;
+  countsRef.current = counts;
 
   // Clear counts immediately when user changes or logs out to prevent cross-session leakage
   useEffect(() => {
@@ -214,24 +222,64 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
   }, [userId, refreshBadges]);
 
   const markAllNotificationsRead = useCallback(async () => {
-    await api.post('/notifications/mark-all-read', {});
+    if (markingAllInFlightRef.current) return;
+    markingAllInFlightRef.current = true;
+
+    const previousNotifications = notificationsRef.current;
+    const previousCounts = countsRef.current;
+
+    // Immediate optimistic update
     setNotifications((prev) =>
       Array.isArray(prev) ? prev.map((n) => ({ ...n, isRead: true, read: true })) : []
     );
     setCounts((prev) => ({ ...prev, unreadNotifications: 0 }));
+
+    try {
+      await api.post('/notifications/mark-all-read', {});
+    } catch (err: any) {
+      // Exact rollback on failure
+      setNotifications(previousNotifications);
+      setCounts(previousCounts);
+      toast.error(err?.message || 'Could not mark notifications as read.');
+      throw err;
+    } finally {
+      markingAllInFlightRef.current = false;
+    }
   }, []);
 
   const markNotificationRead = useCallback(async (notificationId: string) => {
-    await api.post(`/notifications/${notificationId}/read`, {});
+    if (!notificationId || inFlightNotificationIdsRef.current.has(notificationId)) return;
+    inFlightNotificationIdsRef.current.add(notificationId);
+
+    const previousNotifications = notificationsRef.current;
+    const previousCounts = countsRef.current;
+    const target = previousNotifications.find((n) => n.id === notificationId);
+    const wasUnread = Boolean(target && !target.isRead && !target.read);
+
+    // Immediate optimistic update
     setNotifications((prev) =>
       Array.isArray(prev)
         ? prev.map((n) => (n.id === notificationId ? { ...n, isRead: true, read: true } : n))
         : []
     );
-    setCounts((prev) => ({
-      ...prev,
-      unreadNotifications: Math.max(0, prev.unreadNotifications - 1),
-    }));
+    if (wasUnread) {
+      setCounts((prev) => ({
+        ...prev,
+        unreadNotifications: Math.max(0, prev.unreadNotifications - 1),
+      }));
+    }
+
+    try {
+      await api.post(`/notifications/${notificationId}/read`, {});
+    } catch (err: any) {
+      // Exact rollback on failure
+      setNotifications(previousNotifications);
+      setCounts(previousCounts);
+      toast.error(err?.message || 'Failed to mark notification as read.');
+      throw err;
+    } finally {
+      inFlightNotificationIdsRef.current.delete(notificationId);
+    }
   }, []);
 
   return {

@@ -8,6 +8,7 @@ import { supabaseAdmin } from '../config/supabase';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize } from '../middleware/rbac';
 import { logAuditFromRequest } from '../services/auditService';
+import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { sanitizeServiceDescription } from '../../../src/lib/warrantyPolicy';
 import {
   IMPORT_MAX_FILE_SIZE_BYTES,
@@ -142,6 +143,7 @@ export function onRepairPricesChanged(fn: () => void) {
   priceChangeListeners.push(fn);
 }
 export function notifyRepairPricesChanged() {
+  serverCache.invalidateNamespace('repair-prices');
   priceChangeListeners.forEach((fn) => {
     try { fn(); } catch (_) {}
   });
@@ -223,145 +225,192 @@ function sendSpreadsheetBuffer(
 // 0. BULK EXPORT & IMPORT WORKFLOW (Placed before /:id)
 // ==========================================
 
+export class ExportValidationError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+}
+
+export interface RepairPricesExportParams {
+  format?: string;
+  scope?: string;
+  status?: string;
+  search?: string;
+  sortBy?: string;
+  brands?: unknown;
+  models?: unknown;
+  categories?: unknown;
+  ids?: unknown;
+  currentBrand?: string;
+  currentModel?: string;
+  currentCategory?: string;
+}
+
+export async function exportRepairPricesFile(params: RepairPricesExportParams = {}) {
+  const rawFormat = String(params.format || 'xlsx').toLowerCase();
+  const format: ExportFormat = rawFormat === 'csv' ? 'csv' : 'xlsx';
+  const scope = String(params.scope || 'all').toLowerCase() as ExportScope;
+  const statusParam = String(params.status || 'ALL').toUpperCase();
+  const searchParam = String(params.search || '').trim();
+  const sortBy = String(params.sortBy || 'name');
+
+  const selectedBrands = parseCommaOrArrayParam(params.brands);
+  const selectedModels = parseCommaOrArrayParam(params.models);
+  const selectedCategories = parseCommaOrArrayParam(params.categories);
+  const selectedIds = new Set(parseCommaOrArrayParam(params.ids));
+
+  const currentBrand = String(params.currentBrand || '').trim();
+  const currentModel = String(params.currentModel || '').trim();
+  const currentCategory = String(params.currentCategory || '').trim();
+
+  let records = await loadAllRepairPricesSnapshot(getOverlayContext());
+
+  if (statusParam === 'ACTIVE' || statusParam === 'INACTIVE') {
+    records = records.filter((r) => String(r.status || 'ACTIVE').toUpperCase() === statusParam);
+  }
+
+  if (scope === 'selected') {
+    if (selectedIds.size === 0) {
+      throw new ExportValidationError('No selected records specified for export.', 400);
+    }
+    records = records.filter((r) => selectedIds.has(String(r.id)));
+  } else if (scope === 'brands') {
+    if (selectedBrands.length === 0) {
+      throw new ExportValidationError('Select at least one brand to export.', 400);
+    }
+    const brandSet = new Set(selectedBrands.map((b) => b.toLowerCase()));
+    records = records.filter((r) => brandSet.has(String(r.brand || '').trim().toLowerCase()));
+  } else if (scope === 'models') {
+    if (selectedModels.length === 0) {
+      throw new ExportValidationError('Select at least one model to export.', 400);
+    }
+    const modelSet = new Set(selectedModels.map((m) => m.toLowerCase()));
+    records = records.filter((r) => {
+      const modelOnly = String(r.model || '').trim().toLowerCase();
+      const brandModel = `${String(r.brand || '').trim()}::${String(r.model || '').trim()}`.toLowerCase();
+      return modelSet.has(modelOnly) || modelSet.has(brandModel);
+    });
+  } else if (scope === 'categories') {
+    if (selectedCategories.length === 0) {
+      throw new ExportValidationError('Select at least one service category to export.', 400);
+    }
+    const catSet = new Set(selectedCategories.map((c) => c.toLowerCase()));
+    records = records.filter((r) => catSet.has(String(r.category || '').trim().toLowerCase()));
+  } else if (scope === 'current_view') {
+    if (searchParam) {
+      const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
+      records = records.filter((item) => {
+        const text = [
+          item.brand,
+          item.model,
+          item.variant || '',
+          item.category,
+          item.problem || '',
+          item.serviceName || '',
+          item.description || '',
+          item.notes || '',
+          String(item.price ?? ''),
+        ]
+          .join(' ')
+          .toLowerCase();
+        return queryTokens.every((t) => text.includes(t));
+      });
+    } else {
+      if (currentBrand) {
+        records = records.filter((r) => String(r.brand || '').toLowerCase() === currentBrand.toLowerCase());
+      }
+      if (currentModel) {
+        records = records.filter((r) => String(r.model || '').toLowerCase() === currentModel.toLowerCase());
+      }
+      if (currentCategory) {
+        records = records.filter((r) => String(r.category || '').toLowerCase() === currentCategory.toLowerCase());
+      }
+    }
+  } else if (scope === 'filtered') {
+    if (searchParam) {
+      const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
+      records = records.filter((item) => {
+        const text = [
+          item.brand,
+          item.model,
+          item.variant || '',
+          item.category,
+          item.problem || '',
+          item.serviceName || '',
+          item.description || '',
+          item.notes || '',
+          String(item.price ?? ''),
+        ]
+          .join(' ')
+          .toLowerCase();
+        return queryTokens.every((t) => text.includes(t));
+      });
+    }
+  }
+
+  records = [...records].sort((a, b) => {
+    if (sortBy === 'priceAsc') return Number(a.price || 0) - Number(b.price || 0);
+    if (sortBy === 'priceDesc') return Number(b.price || 0) - Number(a.price || 0);
+    if (sortBy === 'updatedAt') {
+      const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+      const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+      return dateB - dateA;
+    }
+    const brandCmp = String(a.brand || '').localeCompare(String(b.brand || ''));
+    if (brandCmp !== 0) return brandCmp;
+    const modelCmp = String(a.model || '').localeCompare(String(b.model || ''));
+    if (modelCmp !== 0) return modelCmp;
+    return String(a.serviceName || a.problem || '').localeCompare(String(b.serviceName || b.problem || ''));
+  });
+
+  const exported = await buildExportFile(records, format);
+  return {
+    ...exported,
+    format,
+    scope,
+    statusParam,
+    rowCount: records.length,
+  };
+}
+
 // GET /api/repair-prices/export
 router.get('/export', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
-    const rawFormat = String(req.query.format || 'xlsx').toLowerCase();
-    const format: ExportFormat = rawFormat === 'csv' ? 'csv' : 'xlsx';
-    const scope = String(req.query.scope || 'all').toLowerCase() as ExportScope;
-    const statusParam = String(req.query.status || 'ALL').toUpperCase();
-    const searchParam = String(req.query.search || '').trim();
-    const sortBy = String(req.query.sortBy || 'name');
-
-    const selectedBrands = parseCommaOrArrayParam(req.query.brands);
-    const selectedModels = parseCommaOrArrayParam(req.query.models);
-    const selectedCategories = parseCommaOrArrayParam(req.query.categories);
-    const selectedIds = new Set(parseCommaOrArrayParam(req.query.ids));
-
-    const currentBrand = String(req.query.currentBrand || '').trim();
-    const currentModel = String(req.query.currentModel || '').trim();
-    const currentCategory = String(req.query.currentCategory || '').trim();
-
-    let records = await loadAllRepairPricesSnapshot(getOverlayContext());
-
-    // Status filter
-    if (statusParam === 'ACTIVE' || statusParam === 'INACTIVE') {
-      records = records.filter((r) => String(r.status || 'ACTIVE').toUpperCase() === statusParam);
-    }
-
-    // Scope filter
-    if (scope === 'selected') {
-      if (selectedIds.size === 0) {
-        return res.status(400).json({ error: 'No selected records specified for export.' });
-      }
-      records = records.filter((r) => selectedIds.has(String(r.id)));
-    } else if (scope === 'brands') {
-      if (selectedBrands.length === 0) {
-        return res.status(400).json({ error: 'Select at least one brand to export.' });
-      }
-      const brandSet = new Set(selectedBrands.map((b) => b.toLowerCase()));
-      records = records.filter((r) => brandSet.has(String(r.brand || '').trim().toLowerCase()));
-    } else if (scope === 'models') {
-      if (selectedModels.length === 0) {
-        return res.status(400).json({ error: 'Select at least one model to export.' });
-      }
-      const modelSet = new Set(selectedModels.map((m) => m.toLowerCase()));
-      records = records.filter((r) => {
-        const modelOnly = String(r.model || '').trim().toLowerCase();
-        const brandModel = `${String(r.brand || '').trim()}::${String(r.model || '').trim()}`.toLowerCase();
-        return modelSet.has(modelOnly) || modelSet.has(brandModel);
-      });
-    } else if (scope === 'categories') {
-      if (selectedCategories.length === 0) {
-        return res.status(400).json({ error: 'Select at least one service category to export.' });
-      }
-      const catSet = new Set(selectedCategories.map((c) => c.toLowerCase()));
-      records = records.filter((r) => catSet.has(String(r.category || '').trim().toLowerCase()));
-    } else if (scope === 'current_view') {
-      if (searchParam) {
-        const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
-        records = records.filter((item) => {
-          const text = [
-            item.brand,
-            item.model,
-            item.variant || '',
-            item.category,
-            item.problem || '',
-            item.serviceName || '',
-            item.description || '',
-            item.notes || '',
-            String(item.price ?? ''),
-          ]
-            .join(' ')
-            .toLowerCase();
-          return queryTokens.every((t) => text.includes(t));
-        });
-      } else {
-        if (currentBrand) {
-          records = records.filter((r) => String(r.brand || '').toLowerCase() === currentBrand.toLowerCase());
-        }
-        if (currentModel) {
-          records = records.filter((r) => String(r.model || '').toLowerCase() === currentModel.toLowerCase());
-        }
-        if (currentCategory) {
-          records = records.filter((r) => String(r.category || '').toLowerCase() === currentCategory.toLowerCase());
-        }
-      }
-    } else if (scope === 'filtered') {
-      if (searchParam) {
-        const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
-        records = records.filter((item) => {
-          const text = [
-            item.brand,
-            item.model,
-            item.variant || '',
-            item.category,
-            item.problem || '',
-            item.serviceName || '',
-            item.description || '',
-            item.notes || '',
-            String(item.price ?? ''),
-          ]
-            .join(' ')
-            .toLowerCase();
-          return queryTokens.every((t) => text.includes(t));
-        });
-      }
-    }
-
-    // Apply matching sort order
-    records = [...records].sort((a, b) => {
-      if (sortBy === 'priceAsc') return Number(a.price || 0) - Number(b.price || 0);
-      if (sortBy === 'priceDesc') return Number(b.price || 0) - Number(a.price || 0);
-      if (sortBy === 'updatedAt') {
-        const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
-        const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
-        return dateB - dateA;
-      }
-      const brandCmp = String(a.brand || '').localeCompare(String(b.brand || ''));
-      if (brandCmp !== 0) return brandCmp;
-      const modelCmp = String(a.model || '').localeCompare(String(b.model || ''));
-      if (modelCmp !== 0) return modelCmp;
-      return String(a.serviceName || a.problem || '').localeCompare(String(b.serviceName || b.problem || ''));
+    const exported = await exportRepairPricesFile({
+      format: req.query.format as string | undefined,
+      scope: req.query.scope as string | undefined,
+      status: req.query.status as string | undefined,
+      search: req.query.search as string | undefined,
+      sortBy: req.query.sortBy as string | undefined,
+      brands: req.query.brands,
+      models: req.query.models,
+      categories: req.query.categories,
+      ids: req.query.ids,
+      currentBrand: req.query.currentBrand as string | undefined,
+      currentModel: req.query.currentModel as string | undefined,
+      currentCategory: req.query.currentCategory as string | undefined,
     });
-
-    const exported = await buildExportFile(records, format);
 
     await logAuditFromRequest(req, {
       action: 'EXPORT',
       resource: 'RepairPrice',
       status: 'SUCCESS',
       details: {
-        format,
-        scope,
-        statusFilter: statusParam,
-        recordCount: records.length,
+        format: exported.format,
+        scope: exported.scope,
+        statusFilter: exported.statusParam,
+        recordCount: exported.rowCount,
         filename: exported.filename,
       },
     });
 
-    return sendSpreadsheetBuffer(res, exported, format);
+    return sendSpreadsheetBuffer(res, exported, exported.format);
   } catch (err: any) {
+    if (err instanceof ExportValidationError) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
     console.error('[REPAIR PRICES EXPORT ERROR]', err);
     return res.status(500).json({ error: err.message || 'Failed to export repair prices.' });
   }
@@ -1050,90 +1099,105 @@ const handleGetPrices = async (req: Request, res: Response) => {
   try {
     const { brand, model, category, search, status, deviceType } = req.query;
     const isPublic = req.path.includes('/public/') || req.baseUrl.includes('/public');
-    let query = supabaseAdmin.from('RepairPrice').select('*');
 
-    if (status && status !== 'ALL') {
-      query = query.eq('status', String(status));
-    } else if (isPublic) {
-      query = query.eq('status', 'ACTIVE');
-    }
+    const computePrices = async () => {
+      let query = supabaseAdmin.from('RepairPrice').select('*');
 
-    if (brand && brand !== 'ALL') query = query.eq('brand', String(brand));
-    if (model && model !== 'ALL') query = query.eq('model', String(model));
-    if (category && category !== 'ALL') query = query.eq('category', String(category));
-
-    if (search) {
-      const safeSearch = String(search).replace(/[,%()]/g, ' ').trim();
-      if (safeSearch) {
-        query = query.or(`brand.ilike.%${safeSearch}%,model.ilike.%${safeSearch}%,serviceName.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,problem.ilike.%${safeSearch}%`);
+      if (status && status !== 'ALL') {
+        query = query.eq('status', String(status));
+      } else if (isPublic) {
+        query = query.eq('status', 'ACTIVE');
       }
-    }
 
-    const { data: rawPrices, error } = await query.order('brand', { ascending: true }).order('model', { ascending: true });
+      if (brand && brand !== 'ALL') query = query.eq('brand', String(brand));
+      if (model && model !== 'ALL') query = query.eq('model', String(model));
+      if (category && category !== 'ALL') query = query.eq('category', String(category));
 
-    if (error) {
-      console.error('[REPAIR PRICES GET ERROR]', error);
-      return res.status(500).json({ error: 'Failed to fetch repair prices.' });
-    }
-
-    // Merge in-memory overlay excluding permanently deleted IDs
-    const existingMap = new Map<string, any>();
-    (rawPrices || []).forEach((p: any) => {
-      if (!deletedPriceIds.has(p.id)) {
-        existingMap.set(p.id, p);
-      }
-    });
-
-    inMemoryPricesOverlay.forEach((val, id) => {
-      if (!deletedPriceIds.has(id)) {
-        existingMap.set(id, { ...(existingMap.get(id) || {}), ...val });
-      }
-    });
-
-    let allMerged = Array.from(existingMap.values());
-    if (brand && brand !== 'ALL') allMerged = allMerged.filter((p) => normSeg(p.brand) === normSeg(String(brand)));
-    if (model && model !== 'ALL') allMerged = allMerged.filter((p) => normSeg(p.model) === normSeg(String(model)));
-    if (category && category !== 'ALL') allMerged = allMerged.filter((p) => normSeg(p.category) === normSeg(String(category)));
-    if (status && status !== 'ALL') {
-      allMerged = allMerged.filter((p) => p.status === String(status));
-    } else if (isPublic) {
-      allMerged = allMerged.filter((p) => p.status === 'ACTIVE');
-    }
-    if (search) {
-      const tokens = String(search).toLowerCase().trim().split(/\s+/).filter(Boolean);
-      allMerged = allMerged.filter((p) => {
-        const haystack = [p.brand, p.model, p.variant, p.serviceName, p.category, p.problem, p.description]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        return tokens.every((t) => haystack.includes(t));
-      });
-    }
-
-    let parsedPrices = allMerged.map((item: any) => parseServiceItem(item, isPublic));
-
-    // Optional deviceType filtering
-    if (deviceType && deviceType !== 'ALL' && deviceType !== 'all') {
-      const targetDevice = String(deviceType).toLowerCase().trim();
-      parsedPrices = parsedPrices.filter((item: any) => {
-        const itemType = (item.deviceType || 'Smartphone').toLowerCase();
-        if (targetDevice === 'tablet') {
-          return itemType === 'tablet' || itemType === 'ipad';
+      if (search) {
+        const safeSearch = String(search).replace(/[,%()]/g, ' ').trim();
+        if (safeSearch) {
+          query = query.or(`brand.ilike.%${safeSearch}%,model.ilike.%${safeSearch}%,serviceName.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,problem.ilike.%${safeSearch}%`);
         }
-        if (targetDevice === 'tv' || targetDevice === 'smart tv') {
-          return itemType === 'smart tv' || itemType === 'tv';
+      }
+
+      const { data: rawPrices, error } = await query.order('brand', { ascending: true }).order('model', { ascending: true });
+
+      if (error) {
+        throw error;
+      }
+
+      // Merge in-memory overlay excluding permanently deleted IDs
+      const existingMap = new Map<string, any>();
+      (rawPrices || []).forEach((p: any) => {
+        if (!deletedPriceIds.has(p.id)) {
+          existingMap.set(p.id, p);
         }
-        return itemType === targetDevice;
       });
-    }
+
+      inMemoryPricesOverlay.forEach((val, id) => {
+        if (!deletedPriceIds.has(id)) {
+          existingMap.set(id, { ...(existingMap.get(id) || {}), ...val });
+        }
+      });
+
+      let allMerged = Array.from(existingMap.values());
+      if (brand && brand !== 'ALL') allMerged = allMerged.filter((p) => normSeg(p.brand) === normSeg(String(brand)));
+      if (model && model !== 'ALL') allMerged = allMerged.filter((p) => normSeg(p.model) === normSeg(String(model)));
+      if (category && category !== 'ALL') allMerged = allMerged.filter((p) => normSeg(p.category) === normSeg(String(category)));
+      if (status && status !== 'ALL') {
+        allMerged = allMerged.filter((p) => p.status === String(status));
+      } else if (isPublic) {
+        allMerged = allMerged.filter((p) => p.status === 'ACTIVE');
+      }
+      if (search) {
+        const tokens = String(search).toLowerCase().trim().split(/\s+/).filter(Boolean);
+        allMerged = allMerged.filter((p) => {
+          const haystack = [p.brand, p.model, p.variant, p.serviceName, p.category, p.problem, p.description]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          return tokens.every((t) => haystack.includes(t));
+        });
+      }
+
+      let parsedPrices = allMerged.map((item: any) => parseServiceItem(item, isPublic));
+
+      // Optional deviceType filtering
+      if (deviceType && deviceType !== 'ALL' && deviceType !== 'all') {
+        const targetDevice = String(deviceType).toLowerCase().trim();
+        parsedPrices = parsedPrices.filter((item: any) => {
+          const itemType = (item.deviceType || 'Smartphone').toLowerCase();
+          if (targetDevice === 'tablet') {
+            return itemType === 'tablet' || itemType === 'ipad';
+          }
+          if (targetDevice === 'tv' || targetDevice === 'smart tv') {
+            return itemType === 'smart tv' || itemType === 'tv';
+          }
+          return itemType === targetDevice;
+        });
+      }
+
+      return parsedPrices;
+    };
 
     if (isPublic) {
-      res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=30');
-    } else {
-      res.setHeader('Cache-Control', 'private, no-cache');
+      const cacheKey = `repair-prices:${String(brand || '')}:${String(model || '')}:${String(category || '')}:${String(deviceType || '')}:${String(search || '').slice(0, 80)}:${String(status || '')}`;
+      const { value: parsedPrices, status: cacheStatus } = await serverCache.getOrSet(
+        cacheKey,
+        { namespace: 'repair-prices', ttlMs: 30_000, staleTtlMs: 120_000 },
+        computePrices
+      );
+      return sendJsonWithEtag(req, res, parsedPrices, {
+        cacheControl: 'public, max-age=15, s-maxage=60, stale-while-revalidate=300',
+        cacheStatus,
+      });
     }
+
+    const parsedPrices = await computePrices();
+    res.setHeader('Cache-Control', 'private, no-cache');
     return res.json(parsedPrices);
   } catch (err: any) {
+    console.error('[REPAIR PRICES GET ERROR]', err);
     return res.status(500).json({ error: 'Failed to retrieve repair pricing directory.' });
   }
 };

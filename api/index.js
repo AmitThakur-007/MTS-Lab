@@ -8,12 +8,398 @@ import fs17 from "fs";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt2 from "jsonwebtoken";
-import crypto2 from "crypto";
+import crypto5 from "crypto";
 import { v4 as uuidv42 } from "uuid";
 
 // api/_server/config/supabase.ts
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
+
+// api/_server/services/resilientClient.ts
+var ExternalTimeoutError = class extends Error {
+  constructor(operation, timeoutMs) {
+    super(`${operation} timed out after ${timeoutMs}ms`);
+    this.name = "ExternalTimeoutError";
+    this.operation = operation;
+    this.timeoutMs = timeoutMs;
+  }
+};
+var TRANSIENT_HTTP_STATUSES = /* @__PURE__ */ new Set([408, 429, 502, 503, 504]);
+var TRANSIENT_ERROR_CODES = /* @__PURE__ */ new Set([
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EPIPE",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "UND_ERR_SOCKET"
+]);
+function isTransientExternalError(err, httpStatus) {
+  const errObj = err && typeof err === "object" ? err : void 0;
+  const resolvedStatus = typeof httpStatus === "number" ? httpStatus : typeof errObj?.status === "number" ? errObj.status : typeof errObj?.statusCode === "number" ? errObj.statusCode : void 0;
+  if (typeof resolvedStatus === "number" && TRANSIENT_HTTP_STATUSES.has(resolvedStatus)) {
+    return true;
+  }
+  if (!errObj) return false;
+  const anyErr = errObj;
+  if (anyErr.name === "AbortError" || anyErr instanceof ExternalTimeoutError) {
+    return true;
+  }
+  const code = String(anyErr.code || anyErr.cause?.code || "").toUpperCase();
+  if (code && TRANSIENT_ERROR_CODES.has(code)) {
+    return true;
+  }
+  const message = String(anyErr.message || "").toLowerCase();
+  return message.includes("fetch failed") || message.includes("network error") || message.includes("socket hang up") || message.includes("timed out") || message.includes("econnreset");
+}
+async function withTimeout(operationOrPromise, timeoutMs, label) {
+  const safeTimeout = Math.max(100, timeoutMs);
+  let timer = null;
+  const promise = typeof operationOrPromise === "function" ? operationOrPromise() : operationOrPromise;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new ExternalTimeoutError(label, safeTimeout)), safeTimeout);
+        if (typeof timer.unref === "function") {
+          timer.unref();
+        }
+      })
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+async function sleepWithBackoff(attemptIndex, baseDelayMs = 150, maxDelayMs = 2500) {
+  const exp = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attemptIndex));
+  const jitter = Math.floor(Math.random() * Math.min(100, exp * 0.25 + 25));
+  await new Promise((resolve) => {
+    const t = setTimeout(resolve, exp + jitter);
+    if (typeof t.unref === "function") t.unref();
+  });
+}
+async function fetchWithResilience(input, options = {}) {
+  const {
+    timeoutMs = 1e4,
+    retries = 2,
+    retryDelayMs = 180,
+    idempotent,
+    label = "external-fetch",
+    signal: callerSignal,
+    ...fetchInit
+  } = options;
+  const method = String(fetchInit.method || "GET").toUpperCase();
+  const isSafeToRetry = idempotent === true || idempotent !== false && (method === "GET" || method === "HEAD");
+  const maxAttempts = isSafeToRetry ? Math.max(1, retries + 1) : 1;
+  let lastError;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    let timedOut = false;
+    const onCallerAbort = () => controller.abort(callerSignal?.reason);
+    if (callerSignal) {
+      if (callerSignal.aborted) {
+        throw callerSignal.reason || new DOMException("Aborted", "AbortError");
+      }
+      callerSignal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort(new ExternalTimeoutError(label, timeoutMs));
+    }, Math.max(100, timeoutMs));
+    if (typeof timer.unref === "function") {
+      timer.unref();
+    }
+    try {
+      const response = await fetch(input, {
+        ...fetchInit,
+        signal: controller.signal
+      });
+      if (!isSafeToRetry || attempt === maxAttempts - 1 || !isTransientExternalError(null, response.status)) {
+        return response;
+      }
+      try {
+        await response.arrayBuffer();
+      } catch {
+      }
+      lastError = new Error(`Transient HTTP ${response.status} from ${label}`);
+    } catch (err) {
+      if (callerSignal?.aborted && !timedOut) {
+        throw err;
+      }
+      lastError = timedOut ? new ExternalTimeoutError(label, timeoutMs) : err;
+      if (!isSafeToRetry || attempt === maxAttempts - 1 || !isTransientExternalError(lastError)) {
+        throw lastError;
+      }
+    } finally {
+      clearTimeout(timer);
+      if (callerSignal) {
+        callerSignal.removeEventListener("abort", onCallerAbort);
+      }
+    }
+    await sleepWithBackoff(attempt, retryDelayMs);
+  }
+  throw lastError instanceof Error ? lastError : new Error(`${label} failed`);
+}
+async function retryIdempotent(operation, options = {}) {
+  const retries = Math.max(0, options.retries ?? options.maxRetries ?? 2);
+  const baseDelayMs = options.baseDelayMs ?? 180;
+  const timeoutMs = options.timeoutMs ?? 1e4;
+  const label = options.label ?? "idempotent-operation";
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await withTimeout(operation, timeoutMs, label);
+    } catch (err) {
+      lastError = err;
+      if (attempt >= retries || !isTransientExternalError(err)) {
+        throw err;
+      }
+      await sleepWithBackoff(attempt, baseDelayMs);
+    }
+  }
+  throw lastError;
+}
+
+// api/_server/services/telemetryService.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+import crypto2 from "node:crypto";
+var MAX_REQUEST_METRICS = 500;
+var MAX_SLOW_METRICS = 100;
+var MAX_WEB_VITALS = 500;
+var SLOW_REQUEST_THRESHOLD_MS = 500;
+var telemetryStorage = new AsyncLocalStorage();
+var requestMetrics = [];
+var slowRequests = [];
+var webVitalsMetrics = [];
+function pushBounded(arr, item, max) {
+  arr.push(item);
+  if (arr.length > max) {
+    arr.splice(0, arr.length - max);
+  }
+}
+function recordDbQueryTelemetry(durationMs) {
+  const store = telemetryStorage.getStore();
+  if (!store || !Number.isFinite(durationMs) || durationMs < 0) return;
+  store.dbMs += durationMs;
+  store.dbQueries += 1;
+}
+function setTelemetryAuthMs(durationMs) {
+  const store = telemetryStorage.getStore();
+  if (!store || !Number.isFinite(durationMs) || durationMs < 0) return;
+  store.authMs += durationMs;
+}
+function setTelemetryCacheStatus(status) {
+  const store = telemetryStorage.getStore();
+  if (!store) return;
+  store.cacheStatus = status;
+}
+function normalizeRouteTemplate(rawPath) {
+  const clean = String(rawPath || "/").split("?")[0].split("#")[0];
+  return clean.replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/gi, "/:id").replace(/\/\d+(?=\/|$)/g, "/:num").replace(/\/MTS-\d{4}-\d+/gi, "/:repairNumber").replace(/\/BW-\d{4}-\d+/gi, "/:warrantyNumber").slice(0, 120) || "/";
+}
+function sanitizeIncomingRequestId(raw) {
+  if (typeof raw !== "string") return crypto2.randomUUID();
+  const trimmed = raw.trim();
+  if (/^[a-zA-Z0-9._-]{8,64}$/.test(trimmed)) {
+    return trimmed;
+  }
+  return crypto2.randomUUID();
+}
+function formatServerTimingHeader(ctx, totalMs) {
+  const parts = [
+    `total;dur=${totalMs.toFixed(1)}`,
+    `db;dur=${ctx.dbMs.toFixed(1)};desc="${ctx.dbQueries}q"`
+  ];
+  if (ctx.authMs > 0) {
+    parts.push(`auth;dur=${ctx.authMs.toFixed(1)}`);
+  }
+  parts.push(`cache;desc="${ctx.cacheStatus}"`);
+  return parts.join(", ");
+}
+function telemetryMiddleware(req, res, next) {
+  const requestId = sanitizeIncomingRequestId(req.headers["x-request-id"]);
+  const ctx = {
+    requestId,
+    startTimeNs: process.hrtime.bigint(),
+    authMs: 0,
+    dbMs: 0,
+    dbQueries: 0,
+    cacheStatus: "BYPASS"
+  };
+  res.setHeader("x-request-id", requestId);
+  const originalWriteHead = res.writeHead.bind(res);
+  let headerInjected = false;
+  res.writeHead = function(statusCode, ...rest) {
+    if (!headerInjected && !res.headersSent) {
+      headerInjected = true;
+      const elapsedMs = Number(process.hrtime.bigint() - ctx.startTimeNs) / 1e6;
+      try {
+        res.setHeader("Server-Timing", formatServerTimingHeader(ctx, elapsedMs));
+      } catch {
+      }
+    }
+    return originalWriteHead(statusCode, ...rest);
+  };
+  res.on("finish", () => {
+    const durationMs = Number((Number(process.hrtime.bigint() - ctx.startTimeNs) / 1e6).toFixed(2));
+    const matchedRoute = req.route?.path && typeof req.route.path === "string" ? `${req.baseUrl || ""}${req.route.path}` : normalizeRouteTemplate(req.originalUrl || req.url || req.path);
+    const record = {
+      requestId,
+      method: req.method,
+      route: matchedRoute,
+      status: res.statusCode,
+      durationMs,
+      dbMs: Number(ctx.dbMs.toFixed(2)),
+      dbQueries: ctx.dbQueries,
+      authMs: Number(ctx.authMs.toFixed(2)),
+      cacheStatus: ctx.cacheStatus,
+      timestamp: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    pushBounded(requestMetrics, record, MAX_REQUEST_METRICS);
+    if (durationMs >= SLOW_REQUEST_THRESHOLD_MS) {
+      pushBounded(slowRequests, record, MAX_SLOW_METRICS);
+    }
+  });
+  telemetryStorage.run(ctx, () => next());
+}
+var VALID_VITALS = /* @__PURE__ */ new Set(["LCP", "INP", "CLS", "FCP", "TTFB"]);
+var VALID_RATINGS = /* @__PURE__ */ new Set(["good", "needs-improvement", "poor"]);
+var VALID_DEVICES = /* @__PURE__ */ new Set(["mobile", "tablet", "desktop"]);
+function computeRating(name, value) {
+  switch (name) {
+    case "LCP":
+      return value <= 2500 ? "good" : value <= 4e3 ? "needs-improvement" : "poor";
+    case "INP":
+      return value <= 200 ? "good" : value <= 500 ? "needs-improvement" : "poor";
+    case "CLS":
+      return value <= 0.1 ? "good" : value <= 0.25 ? "needs-improvement" : "poor";
+    case "FCP":
+      return value <= 1800 ? "good" : value <= 3e3 ? "needs-improvement" : "poor";
+    case "TTFB":
+      return value <= 800 ? "good" : value <= 1800 ? "needs-improvement" : "poor";
+  }
+}
+function recordWebVital(raw) {
+  const nameRaw = String(raw?.name || "").toUpperCase().trim();
+  if (!VALID_VITALS.has(nameRaw)) return null;
+  const valueNum = Number(raw?.value);
+  if (!Number.isFinite(valueNum) || valueNum < 0 || valueNum > 12e4) return null;
+  const deviceRaw = String(raw?.deviceType || "desktop").toLowerCase().trim();
+  const deviceType = VALID_DEVICES.has(deviceRaw) ? deviceRaw : "desktop";
+  const ratingRaw = String(raw?.rating || "").toLowerCase().trim();
+  const rating = VALID_RATINGS.has(ratingRaw) ? ratingRaw : computeRating(nameRaw, valueNum);
+  const connRaw = String(raw?.connectionType || "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24) || "unknown";
+  const entry = {
+    name: nameRaw,
+    value: nameRaw === "CLS" ? Number(valueNum.toFixed(4)) : Number(valueNum.toFixed(2)),
+    rating,
+    route: normalizeRouteTemplate(String(raw?.route || "/")),
+    deviceType,
+    connectionType: connRaw,
+    timestamp: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  pushBounded(webVitalsMetrics, entry, MAX_WEB_VITALS);
+  return entry;
+}
+function computePercentile(sortedValues, percentile) {
+  if (sortedValues.length === 0) return 0;
+  const idx = Math.min(
+    sortedValues.length - 1,
+    Math.max(0, Math.ceil(percentile / 100 * sortedValues.length) - 1)
+  );
+  return Number(sortedValues[idx].toFixed(2));
+}
+function getPerformanceSummary() {
+  const durations = requestMetrics.map((m) => m.durationMs).sort((a, b) => a - b);
+  const totalRequests = requestMetrics.length;
+  const errorCount = requestMetrics.filter((m) => m.status >= 500).length;
+  const clientErrorCount = requestMetrics.filter((m) => m.status >= 400 && m.status < 500).length;
+  const avgDbMs = totalRequests > 0 ? Number((requestMetrics.reduce((s, m) => s + m.dbMs, 0) / totalRequests).toFixed(2)) : 0;
+  const avgAuthMs = totalRequests > 0 ? Number((requestMetrics.reduce((s, m) => s + m.authMs, 0) / totalRequests).toFixed(2)) : 0;
+  let cacheHits = 0;
+  let cacheMisses = 0;
+  let cacheStale = 0;
+  for (const m of requestMetrics) {
+    if (m.cacheStatus === "HIT") cacheHits += 1;
+    else if (m.cacheStatus === "MISS") cacheMisses += 1;
+    else if (m.cacheStatus === "STALE") cacheStale += 1;
+  }
+  const cacheTotal = cacheHits + cacheMisses + cacheStale;
+  const byRouteMap = /* @__PURE__ */ new Map();
+  for (const m of requestMetrics) {
+    const key = `${m.method} ${m.route}`;
+    const list = byRouteMap.get(key) || [];
+    list.push(m);
+    byRouteMap.set(key, list);
+  }
+  const byRoute = Array.from(byRouteMap.entries()).map(([routeKey, list]) => {
+    const sorted = list.map((x) => x.durationMs).sort((a, b) => a - b);
+    const errCount = list.filter((x) => x.status >= 500).length;
+    const routeAvgDb = list.reduce((s, x) => s + x.dbMs, 0) / list.length;
+    return {
+      route: routeKey,
+      count: list.length,
+      p50Ms: computePercentile(sorted, 50),
+      p75Ms: computePercentile(sorted, 75),
+      p95Ms: computePercentile(sorted, 95),
+      avgDbMs: Number(routeAvgDb.toFixed(2)),
+      errorRate: Number((errCount / list.length * 100).toFixed(2))
+    };
+  }).sort((a, b) => b.count - a.count || b.p95Ms - a.p95Ms).slice(0, 25);
+  const summarizeVitals = (entries) => {
+    const names = ["LCP", "INP", "CLS", "FCP", "TTFB"];
+    const result = {};
+    for (const n of names) {
+      const subset = entries.filter((e) => e.name === n);
+      const vals = subset.map((e) => e.value).sort((a, b) => a - b);
+      const good = subset.filter((e) => e.rating === "good").length;
+      result[n] = {
+        count: subset.length,
+        p50: computePercentile(vals, 50),
+        p75: computePercentile(vals, 75),
+        p95: computePercentile(vals, 95),
+        goodRate: subset.length > 0 ? Number((good / subset.length * 100).toFixed(1)) : 0
+      };
+    }
+    return result;
+  };
+  return {
+    generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    slowThresholdMs: SLOW_REQUEST_THRESHOLD_MS,
+    summary: {
+      totalRequests,
+      errorCount,
+      clientErrorCount,
+      errorRate: totalRequests > 0 ? Number((errorCount / totalRequests * 100).toFixed(2)) : 0,
+      p50Ms: computePercentile(durations, 50),
+      p75Ms: computePercentile(durations, 75),
+      p95Ms: computePercentile(durations, 95),
+      avgDbMs,
+      avgAuthMs,
+      slowRequestsCount: slowRequests.length,
+      cacheHits,
+      cacheMisses,
+      cacheStale,
+      cacheHitRatio: cacheTotal > 0 ? Number(((cacheHits + cacheStale) / cacheTotal * 100).toFixed(1)) : 0
+    },
+    byRoute,
+    slowRequests: [...slowRequests].reverse().slice(0, 30),
+    webVitals: {
+      totalSamples: webVitalsMetrics.length,
+      overall: summarizeVitals(webVitalsMetrics),
+      byDevice: {
+        mobile: summarizeVitals(webVitalsMetrics.filter((e) => e.deviceType === "mobile")),
+        tablet: summarizeVitals(webVitalsMetrics.filter((e) => e.deviceType === "tablet")),
+        desktop: summarizeVitals(webVitalsMetrics.filter((e) => e.deviceType === "desktop"))
+      }
+    }
+  };
+}
+
+// api/_server/config/supabase.ts
 dotenv.config();
 var PRODUCTION_SUPABASE_URL = "https://pirynpugkiurjobrqiqg.supabase.co";
 var PRODUCTION_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w";
@@ -22,6 +408,8 @@ var SUPABASE_URL = !rawUrl || rawUrl.includes("your-project") || rawUrl.includes
 var rawKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
 var SUPABASE_ANON_KEY = !rawKey || rawKey.includes("...") || rawKey.length < 50 ? PRODUCTION_SUPABASE_ANON_KEY : rawKey;
 var SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY.includes("...") && process.env.SUPABASE_SERVICE_ROLE_KEY.length > 50 ? process.env.SUPABASE_SERVICE_ROLE_KEY : void 0;
+var SUPABASE_QUERY_TIMEOUT_MS = 12e3;
+var SUPABASE_AUTH_TIMEOUT_MS = 6e3;
 var cachedAdminAuthToken = null;
 var adminAuthTokenExpiresAt = 0;
 var adminLoginPromise = null;
@@ -36,7 +424,16 @@ async function getSystemAuthToken() {
   adminLoginPromise = (async () => {
     try {
       const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false }
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: {
+          fetch: (url, options = {}) => fetchWithResilience(url, {
+            ...options,
+            timeoutMs: SUPABASE_AUTH_TIMEOUT_MS,
+            retries: 0,
+            idempotent: false,
+            label: "supabase-system-auth"
+          })
+        }
       });
       const authAttempts = [
         { email: "admin@mtslab.com", password: "admin123" },
@@ -45,7 +442,11 @@ async function getSystemAuthToken() {
       ];
       for (const cred of authAttempts) {
         try {
-          const { data, error } = await authClient.auth.signInWithPassword(cred);
+          const { data, error } = await withTimeout(
+            () => authClient.auth.signInWithPassword(cred),
+            SUPABASE_AUTH_TIMEOUT_MS,
+            "supabase-system-signin"
+          );
           if (!error && data?.session?.access_token) {
             cachedAdminAuthToken = data.session.access_token;
             const expiresIn = data.session.expires_in || 3600;
@@ -65,6 +466,31 @@ async function getSystemAuthToken() {
   })();
   return adminLoginPromise;
 }
+async function timedSupabaseFetch(url, options = {}, attachAdminToken) {
+  if (attachAdminToken && !SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const token = await getSystemAuthToken();
+      if (token) {
+        const headers = new Headers(options.headers || {});
+        headers.set("Authorization", `Bearer ${token}`);
+        options = { ...options, headers };
+      }
+    } catch (_) {
+    }
+  }
+  const startedAt = performance.now();
+  try {
+    return await fetchWithResilience(url, {
+      ...options,
+      timeoutMs: SUPABASE_QUERY_TIMEOUT_MS,
+      retries: 2,
+      retryDelayMs: 120,
+      label: "supabase-postgrest"
+    });
+  } finally {
+    recordDbQueryTelemetry(performance.now() - startedAt);
+  }
+}
 var supabaseAdmin = createClient(
   SUPABASE_URL,
   SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY,
@@ -74,20 +500,7 @@ var supabaseAdmin = createClient(
       autoRefreshToken: false
     },
     global: {
-      fetch: async (url, options = {}) => {
-        if (!SUPABASE_SERVICE_ROLE_KEY) {
-          try {
-            const token = await getSystemAuthToken();
-            if (token) {
-              const headers = new Headers(options.headers || {});
-              headers.set("Authorization", `Bearer ${token}`);
-              options.headers = headers;
-            }
-          } catch (_) {
-          }
-        }
-        return fetch(url, options);
-      }
+      fetch: (url, options = {}) => timedSupabaseFetch(url, options, true)
     }
   }
 );
@@ -98,6 +511,9 @@ var supabasePublic = createClient(
     auth: {
       persistSession: false,
       autoRefreshToken: false
+    },
+    global: {
+      fetch: (url, options = {}) => timedSupabaseFetch(url, options, false)
     }
   }
 );
@@ -146,8 +562,84 @@ var config = {
 };
 
 // api/_server/middleware/auth.ts
+import crypto3 from "node:crypto";
 import jwt from "jsonwebtoken";
+var AUTH_USER_COLUMNS = "id, email, name, role, branchId, phoneNumber, department, address, profileImage, accountStatus, isActive, emailVerified, twoFactorEnabled";
+var AUTH_CACHE_TTL_MS = 15e3;
+var AUTH_CACHE_MAX = 500;
+var PRESENCE_THROTTLE_MS = 6e4;
+var tokenAuthCache = /* @__PURE__ */ new Map();
+var lastPresenceUpdateMap = /* @__PURE__ */ new Map();
+function hashToken(token) {
+  return crypto3.createHash("sha256").update(token).digest("hex");
+}
+function extractJwtExpMs(token) {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+    if (typeof payload?.exp === "number" && Number.isFinite(payload.exp)) {
+      return payload.exp * 1e3;
+    }
+  } catch {
+  }
+  return null;
+}
+function invalidateAuthCache(userId) {
+  if (!userId) {
+    tokenAuthCache.clear();
+    return;
+  }
+  for (const [k, entry] of tokenAuthCache.entries()) {
+    if (entry.userId === userId) {
+      tokenAuthCache.delete(k);
+    }
+  }
+}
+function setCachedAuth(tokenHash, entry) {
+  const now = Date.now();
+  for (const [k, existing] of tokenAuthCache.entries()) {
+    if (now >= existing.cacheExpiresAt) tokenAuthCache.delete(k);
+  }
+  while (tokenAuthCache.size >= AUTH_CACHE_MAX) {
+    const oldest = tokenAuthCache.keys().next().value;
+    if (!oldest) break;
+    tokenAuthCache.delete(oldest);
+  }
+  tokenAuthCache.set(tokenHash, entry);
+}
+function maybeUpdatePresence(userId, deviceIdentifier, req) {
+  const now = Date.now();
+  const userKey = `u:${userId}`;
+  const lastUserTouch = lastPresenceUpdateMap.get(userKey) || 0;
+  const nowIso = new Date(now).toISOString();
+  if (now - lastUserTouch >= PRESENCE_THROTTLE_MS) {
+    lastPresenceUpdateMap.set(userKey, now);
+    if (lastPresenceUpdateMap.size > 2e3) {
+      const oldest = lastPresenceUpdateMap.keys().next().value;
+      if (oldest) lastPresenceUpdateMap.delete(oldest);
+    }
+    Promise.resolve(supabaseAdmin.from("User").update({ lastActiveAt: nowIso }).eq("id", userId)).catch(() => {
+    });
+  }
+  if (deviceIdentifier) {
+    const devKey = `d:${userId}:${deviceIdentifier}`;
+    const lastDevTouch = lastPresenceUpdateMap.get(devKey) || 0;
+    if (now - lastDevTouch >= PRESENCE_THROTTLE_MS) {
+      lastPresenceUpdateMap.set(devKey, now);
+      Promise.resolve(
+        supabaseAdmin.from("ApprovedDevice").update({
+          lastUsedAt: nowIso,
+          ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+          userAgent: req.headers["user-agent"] || null
+        }).eq("userId", userId).eq("deviceIdentifier", deviceIdentifier)
+      ).catch(() => {
+      });
+    }
+  }
+}
 async function authenticate(req, res, next) {
+  const authStartedAt = performance.now();
   try {
     const authHeader = req.headers.authorization;
     let token = "";
@@ -162,37 +654,72 @@ async function authenticate(req, res, next) {
         message: "Authentication token missing or invalid."
       });
     }
+    const tokenHash = hashToken(token);
+    const deviceIdentifier = req.headers["x-device-identifier"] || req.body?.deviceIdentifier || req.query?.deviceIdentifier;
+    const now = Date.now();
+    const cached = tokenAuthCache.get(tokenHash);
+    if (cached && now < cached.cacheExpiresAt && (cached.tokenExpiresAtMs === null || now < cached.tokenExpiresAtMs)) {
+      if (deviceIdentifier) {
+        if (cached.revokedDevices.has(deviceIdentifier)) {
+          return res.status(403).json({
+            error: "DeviceBlocked",
+            message: "This device has been revoked or blocked from accessing MTS Lab by a security administrator."
+          });
+        }
+        const deviceCheckedUntil = cached.checkedDevices.get(deviceIdentifier) || 0;
+        if (now >= deviceCheckedUntil) {
+          try {
+            const { data: devRecord } = await supabaseAdmin.from("ApprovedDevice").select("status, deviceName").eq("userId", cached.userId).eq("deviceIdentifier", deviceIdentifier).maybeSingle();
+            if (devRecord && (devRecord.status === "REVOKED" || devRecord.status === "BLOCKED")) {
+              cached.revokedDevices.add(deviceIdentifier);
+              return res.status(403).json({
+                error: "DeviceBlocked",
+                message: `This device (${devRecord.deviceName || "Unidentified Hardware"}) has been revoked or blocked from accessing MTS Lab by a security administrator.`
+              });
+            }
+            cached.checkedDevices.set(deviceIdentifier, now + AUTH_CACHE_TTL_MS);
+          } catch {
+          }
+        }
+      }
+      maybeUpdatePresence(cached.userId, deviceIdentifier, req);
+      req.user = { ...cached.user };
+      return next();
+    }
     let userEmail = null;
     let authUid = null;
+    let tokenExpiresAtMs = extractJwtExpMs(token);
+    let verifiedLocally = false;
     try {
-      const { data: supabaseUser, error } = await supabasePublic.auth.getUser(token);
-      if (!error && supabaseUser?.user) {
-        userEmail = supabaseUser.user.email || null;
-        authUid = supabaseUser.user.id;
-      }
-    } catch (_) {
-    }
-    if (!userEmail && !authUid) {
-      try {
-        const decoded = jwt.verify(token, config.jwtSecret);
-        if (decoded) {
-          userEmail = decoded.email || null;
-          authUid = decoded.id || decoded.sub || null;
+      const decoded = jwt.verify(token, config.jwtSecret);
+      if (decoded) {
+        userEmail = decoded.email || null;
+        authUid = decoded.id || decoded.sub || null;
+        if (typeof decoded.exp === "number") {
+          tokenExpiresAtMs = decoded.exp * 1e3;
         }
-      } catch (jwtErr) {
-        return res.status(401).json({
-          error: "Unauthorized",
-          message: "Invalid or expired session token. Please log in again."
-        });
+        verifiedLocally = Boolean(userEmail || authUid);
+      }
+    } catch {
+      verifiedLocally = false;
+    }
+    if (!verifiedLocally) {
+      try {
+        const { data: supabaseUser, error } = await supabasePublic.auth.getUser(token);
+        if (!error && supabaseUser?.user) {
+          userEmail = supabaseUser.user.email || null;
+          authUid = supabaseUser.user.id;
+        }
+      } catch (_) {
       }
     }
     if (!userEmail && !authUid) {
       return res.status(401).json({
         error: "Unauthorized",
-        message: "Could not resolve authentication identity."
+        message: "Invalid or expired session token. Please log in again."
       });
     }
-    let query = supabaseAdmin.from("User").select("*").is("deletedAt", null);
+    let query = supabaseAdmin.from("User").select(AUTH_USER_COLUMNS).is("deletedAt", null);
     if (userEmail) {
       query = query.eq("email", userEmail.toLowerCase());
     } else if (authUid) {
@@ -200,7 +727,7 @@ async function authenticate(req, res, next) {
     }
     let { data: users, error: dbError } = await query.limit(1);
     if ((!users || users.length === 0) && authUid && userEmail) {
-      const { data: uidUsers } = await supabaseAdmin.from("User").select("*").or(`id.eq.${authUid},supabaseUid.eq.${authUid}`).is("deletedAt", null).limit(1);
+      const { data: uidUsers } = await supabaseAdmin.from("User").select(AUTH_USER_COLUMNS).or(`id.eq.${authUid},supabaseUid.eq.${authUid}`).is("deletedAt", null).limit(1);
       if (uidUsers && uidUsers.length > 0) {
         users = uidUsers;
         dbError = null;
@@ -214,12 +741,13 @@ async function authenticate(req, res, next) {
     }
     const dbUser = users[0];
     if (dbUser.accountStatus === "REJECTED" || dbUser.accountStatus === "DISABLED" || dbUser.isActive === false) {
+      invalidateAuthCache(dbUser.id);
       return res.status(403).json({
         error: "Forbidden",
         message: "Your account is disabled or access has been revoked. Contact administrator."
       });
     }
-    const deviceIdentifier = req.headers["x-device-identifier"] || req.body?.deviceIdentifier || req.query?.deviceIdentifier;
+    const checkedDevices = /* @__PURE__ */ new Map();
     if (deviceIdentifier) {
       try {
         const { data: devRecord } = await supabaseAdmin.from("ApprovedDevice").select("status, deviceName").eq("userId", dbUser.id).eq("deviceIdentifier", deviceIdentifier).maybeSingle();
@@ -229,21 +757,12 @@ async function authenticate(req, res, next) {
             message: `This device (${devRecord.deviceName || "Unidentified Hardware"}) has been revoked or blocked from accessing MTS Lab by a security administrator.`
           });
         }
-      } catch (devCheckErr) {
+        checkedDevices.set(deviceIdentifier, Date.now() + AUTH_CACHE_TTL_MS);
+      } catch {
       }
     }
-    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-    Promise.resolve(supabaseAdmin.from("User").update({ lastActiveAt: nowIso }).eq("id", dbUser.id)).catch(() => {
-    });
-    if (deviceIdentifier) {
-      Promise.resolve(supabaseAdmin.from("ApprovedDevice").update({
-        lastUsedAt: nowIso,
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
-        userAgent: req.headers["user-agent"] || null
-      }).eq("userId", dbUser.id).eq("deviceIdentifier", deviceIdentifier)).catch(() => {
-      });
-    }
-    req.user = {
+    maybeUpdatePresence(dbUser.id, deviceIdentifier, req);
+    const authenticatedUser = {
       id: dbUser.id,
       email: dbUser.email,
       name: dbUser.name,
@@ -258,18 +777,159 @@ async function authenticate(req, res, next) {
       emailVerified: dbUser.emailVerified,
       twoFactorEnabled: dbUser.twoFactorEnabled
     };
+    const cacheUntil = Math.min(
+      Date.now() + AUTH_CACHE_TTL_MS,
+      tokenExpiresAtMs ?? Date.now() + AUTH_CACHE_TTL_MS
+    );
+    setCachedAuth(tokenHash, {
+      user: authenticatedUser,
+      userId: dbUser.id,
+      cacheExpiresAt: cacheUntil,
+      tokenExpiresAtMs,
+      revokedDevices: /* @__PURE__ */ new Set(),
+      checkedDevices
+    });
+    req.user = authenticatedUser;
     return next();
   } catch (err) {
-    console.error("[AUTHENTICATION MIDDLEWARE ERROR]", err);
+    console.error("[AUTHENTICATION MIDDLEWARE ERROR]", err?.message || err);
     return res.status(500).json({
       error: "Internal Server Error",
       message: "Failed to authenticate user request."
     });
+  } finally {
+    setTelemetryAuthMs(performance.now() - authStartedAt);
   }
 }
 
 // api/_server/services/auditService.ts
 import { v4 as uuidv4 } from "uuid";
+
+// api/_server/services/serverCache.ts
+import crypto4 from "node:crypto";
+var MAX_CACHE_ENTRIES = 250;
+var BoundedSwrCache = class {
+  constructor() {
+    this.store = /* @__PURE__ */ new Map();
+    this.inFlight = /* @__PURE__ */ new Map();
+  }
+  get size() {
+    return this.store.size;
+  }
+  evictIfNeeded() {
+    const now = Date.now();
+    for (const [k, entry] of this.store.entries()) {
+      if (now > entry.staleUntil) {
+        this.store.delete(k);
+      }
+    }
+    while (this.store.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = this.store.keys().next().value;
+      if (!oldestKey) break;
+      this.store.delete(oldestKey);
+    }
+  }
+  async getOrSet(key, options, fetcher) {
+    const now = Date.now();
+    const existing = this.store.get(key);
+    const namespace = options.namespace || key.split(":")[0] || "default";
+    const staleWindow = options.staleTtlMs ?? options.ttlMs * 2;
+    if (existing) {
+      if (now <= existing.freshUntil) {
+        this.store.delete(key);
+        this.store.set(key, existing);
+        setTelemetryCacheStatus("HIT");
+        return { value: existing.value, status: "HIT" };
+      }
+      if (now <= existing.staleUntil) {
+        if (!this.inFlight.has(key)) {
+          const refreshPromise = Promise.resolve().then(() => fetcher()).then((fresh) => {
+            this.set(key, fresh, { ttlMs: options.ttlMs, staleTtlMs: staleWindow, namespace });
+            return fresh;
+          }).catch((err) => {
+            console.warn(`[CACHE SWR REFRESH WARN: ${key}]`, err?.message || err);
+          }).finally(() => {
+            this.inFlight.delete(key);
+          });
+          this.inFlight.set(key, refreshPromise);
+        }
+        setTelemetryCacheStatus("STALE");
+        return { value: existing.value, status: "STALE" };
+      }
+      this.store.delete(key);
+    }
+    let pending = this.inFlight.get(key);
+    if (!pending) {
+      pending = Promise.resolve().then(() => fetcher()).then((fresh) => {
+        this.set(key, fresh, { ttlMs: options.ttlMs, staleTtlMs: staleWindow, namespace });
+        return fresh;
+      }).finally(() => {
+        this.inFlight.delete(key);
+      });
+      this.inFlight.set(key, pending);
+    }
+    const value = await pending;
+    setTelemetryCacheStatus("MISS");
+    return { value, status: "MISS" };
+  }
+  set(key, value, options) {
+    this.evictIfNeeded();
+    const now = Date.now();
+    const staleWindow = options.staleTtlMs ?? options.ttlMs * 2;
+    this.store.delete(key);
+    this.store.set(key, {
+      value,
+      freshUntil: now + Math.max(100, options.ttlMs),
+      staleUntil: now + Math.max(100, options.ttlMs + staleWindow),
+      namespace: options.namespace || key.split(":")[0] || "default"
+    });
+  }
+  invalidatePrefix(keyOrPrefix) {
+    let removed = 0;
+    for (const k of this.store.keys()) {
+      if (k === keyOrPrefix || k.startsWith(keyOrPrefix)) {
+        this.store.delete(k);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+  invalidateNamespace(namespace) {
+    let removed = 0;
+    for (const [k, entry] of this.store.entries()) {
+      if (entry.namespace === namespace || k.startsWith(`${namespace}:`)) {
+        this.store.delete(k);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+  clear() {
+    this.store.clear();
+    this.inFlight.clear();
+  }
+};
+var serverCache = new BoundedSwrCache();
+function computeWeakEtag(serializedJson) {
+  const hash = crypto4.createHash("sha1").update(serializedJson).digest("base64url").slice(0, 16);
+  return `W/"${hash}-${serializedJson.length}"`;
+}
+function sendJsonWithEtag(req, res, payload, options) {
+  const serialized = JSON.stringify(payload);
+  const etag = computeWeakEtag(serialized);
+  res.setHeader("Cache-Control", options.cacheControl);
+  res.setHeader("ETag", etag);
+  res.setHeader("Vary", "Accept-Encoding");
+  if (options.cacheStatus) {
+    res.setHeader("X-Cache", options.cacheStatus);
+    setTelemetryCacheStatus(options.cacheStatus);
+  }
+  const ifNoneMatch = String(req.headers["if-none-match"] || "").trim();
+  if (ifNoneMatch && (ifNoneMatch === etag || ifNoneMatch.split(",").map((s) => s.trim()).includes(etag))) {
+    return res.status(304).end();
+  }
+  return res.status(options.statusCode || 200).type("application/json").send(serialized);
+}
 
 // api/_server/services/realtimeSync.ts
 var REALTIME_CHANNEL_NAME = "mts_app_db_changes";
@@ -284,8 +944,26 @@ function getRecentEvents(sinceTimestamp = 0) {
   }
   return recentEventsBuffer.filter((e) => e.timestamp > sinceTimestamp);
 }
+function invalidateCachesForEntity(entityLower) {
+  if (entityLower.includes("repairprice")) {
+    serverCache.invalidateNamespace("repair-prices");
+  }
+  if (entityLower.includes("shop") || entityLower === "product") {
+    serverCache.invalidateNamespace("shop-public");
+  }
+  if (entityLower.includes("promotionalbanner") || entityLower.includes("bannercategory") || entityLower.includes("slideshowsettings")) {
+    serverCache.invalidateNamespace("promo-banners");
+  }
+  if (entityLower.includes("homeslide") || entityLower === "slide") {
+    serverCache.invalidateNamespace("public-slides");
+  }
+  if (entityLower === "system_theme") {
+    serverCache.invalidateNamespace("system-theme");
+  }
+}
 async function broadcastServerChange(entityName, action, id, data) {
   const entityLower = entityName.toLowerCase();
+  invalidateCachesForEntity(entityLower);
   const payload = {
     entity: entityLower,
     action,
@@ -413,109 +1091,164 @@ async function logAuditFromRequest(req, entry) {
 // api/_server/services/emailService.ts
 import { Resend } from "resend";
 import nodemailer from "nodemailer";
+var EMAIL_TIMEOUT_MS = 1e4;
+var cachedResendKey = null;
+var cachedResendClient = null;
+var cachedSmtpKey = null;
+var cachedSmtpTransporter = null;
+var cachedGmailKey = null;
+var cachedGmailTransporter = null;
 var cachedTestTransporter = null;
+function getResendClient(apiKey) {
+  if (!cachedResendClient || cachedResendKey !== apiKey) {
+    cachedResendKey = apiKey;
+    cachedResendClient = new Resend(apiKey);
+  }
+  return cachedResendClient;
+}
+function getSmtpTransporter() {
+  const host = process.env.SMTP_HOST || "";
+  const port = process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 587;
+  const secure = process.env.SMTP_SECURE === "true" || port === 465;
+  const user = process.env.SMTP_USER || "";
+  const pass = process.env.SMTP_PASS || "";
+  const key = `${host}:${port}:${secure}:${user}:${pass.length}`;
+  if (!cachedSmtpTransporter || cachedSmtpKey !== key) {
+    cachedSmtpKey = key;
+    cachedSmtpTransporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      connectionTimeout: EMAIL_TIMEOUT_MS,
+      greetingTimeout: EMAIL_TIMEOUT_MS,
+      socketTimeout: EMAIL_TIMEOUT_MS,
+      auth: { user, pass }
+    });
+  }
+  return cachedSmtpTransporter;
+}
+function getGmailTransporter() {
+  const user = process.env.GMAIL_USER || "";
+  const pass = process.env.GMAIL_APP_PASSWORD || "";
+  const key = `${user}:${pass.length}`;
+  if (!cachedGmailTransporter || cachedGmailKey !== key) {
+    cachedGmailKey = key;
+    cachedGmailTransporter = nodemailer.createTransport({
+      service: "gmail",
+      connectionTimeout: EMAIL_TIMEOUT_MS,
+      greetingTimeout: EMAIL_TIMEOUT_MS,
+      socketTimeout: EMAIL_TIMEOUT_MS,
+      auth: { user, pass }
+    });
+  }
+  return cachedGmailTransporter;
+}
 async function sendEmailDetailed(options) {
   const fromAddress = process.env.SMTP_FROM || "MTS Lab Support <support@mobiletechnologystation.com.np>";
   const resendApiKey = process.env.RESEND_API_KEY;
   if (resendApiKey && resendApiKey.trim().length > 0) {
     try {
-      const resend = new Resend(resendApiKey.trim());
-      const { data, error } = await resend.emails.send({
-        from: fromAddress,
-        to: options.to,
-        subject: options.subject,
-        html: options.html,
-        text: options.text,
-        attachments: options.attachments?.map((att) => ({
-          filename: att.filename,
-          content: att.content
-        }))
-      });
+      const resend = getResendClient(resendApiKey.trim());
+      const { data, error } = await withTimeout(
+        () => resend.emails.send({
+          from: fromAddress,
+          to: options.to,
+          subject: options.subject,
+          html: options.html,
+          text: options.text,
+          attachments: options.attachments?.map((att) => ({
+            filename: att.filename,
+            content: att.content
+          }))
+        }),
+        EMAIL_TIMEOUT_MS,
+        "resend-send-email"
+      );
       if (error) {
-        console.error("[RESEND ERROR] Failed to send email:", error);
+        console.error("[RESEND ERROR] Failed to send email:", error.message);
         return { success: false, status: "failed", provider: "resend", error: error.message };
       }
-      console.log(`[EMAIL SUCCESS via Resend] Sent to ${options.to}, id: ${data?.id}`);
       return { success: true, status: "sent", provider: "resend", messageId: data?.id };
     } catch (err) {
-      console.error("[RESEND EXCEPTION]", err);
+      console.error("[RESEND EXCEPTION]", err?.message || "Resend dispatch error");
       return { success: false, status: "failed", provider: "resend", error: err?.message || "Resend error" };
     }
   }
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
     try {
-      const port = process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 587;
-      const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port,
-        secure: process.env.SMTP_SECURE === "true" || port === 465,
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS
-        }
-      });
-      const info = await transporter.sendMail({
-        from: fromAddress,
-        to: options.to,
-        subject: options.subject,
-        html: options.html,
-        text: options.text,
-        attachments: options.attachments
-      });
-      console.log(`[EMAIL SUCCESS via SMTP] Sent to ${options.to}, id: ${info.messageId}`);
+      const transporter = getSmtpTransporter();
+      const info = await withTimeout(
+        () => transporter.sendMail({
+          from: fromAddress,
+          to: options.to,
+          subject: options.subject,
+          html: options.html,
+          text: options.text,
+          attachments: options.attachments
+        }),
+        EMAIL_TIMEOUT_MS,
+        "smtp-send-email"
+      );
       return { success: true, status: "sent", provider: "smtp", messageId: info.messageId };
     } catch (err) {
-      console.error("[SMTP EXCEPTION]", err);
+      console.error("[SMTP EXCEPTION]", err?.message || "SMTP dispatch error");
       return { success: false, status: "failed", provider: "smtp", error: err?.message || "SMTP error" };
     }
   }
   if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
     try {
-      const transporter = nodemailer.createTransport({
-        service: "gmail",
-        auth: {
-          user: process.env.GMAIL_USER,
-          pass: process.env.GMAIL_APP_PASSWORD
-        }
-      });
-      const info = await transporter.sendMail({
-        from: fromAddress,
-        to: options.to,
-        subject: options.subject,
-        html: options.html,
-        text: options.text,
-        attachments: options.attachments
-      });
-      console.log(`[EMAIL SUCCESS via Gmail] Sent to ${options.to}, id: ${info.messageId}`);
+      const transporter = getGmailTransporter();
+      const info = await withTimeout(
+        () => transporter.sendMail({
+          from: fromAddress,
+          to: options.to,
+          subject: options.subject,
+          html: options.html,
+          text: options.text,
+          attachments: options.attachments
+        }),
+        EMAIL_TIMEOUT_MS,
+        "gmail-send-email"
+      );
       return { success: true, status: "sent", provider: "gmail", messageId: info.messageId };
     } catch (err) {
-      console.error("[GMAIL EXCEPTION]", err);
+      console.error("[GMAIL EXCEPTION]", err?.message || "Gmail dispatch error");
       return { success: false, status: "failed", provider: "gmail", error: err?.message || "Gmail error" };
     }
   }
   try {
     if (!cachedTestTransporter) {
-      const testAccount = await nodemailer.createTestAccount();
+      const testAccount = await withTimeout(
+        () => nodemailer.createTestAccount(),
+        EMAIL_TIMEOUT_MS,
+        "ethereal-create-account"
+      );
       cachedTestTransporter = nodemailer.createTransport({
         host: testAccount.smtp.host,
         port: testAccount.smtp.port,
         secure: testAccount.smtp.secure,
+        connectionTimeout: EMAIL_TIMEOUT_MS,
+        greetingTimeout: EMAIL_TIMEOUT_MS,
+        socketTimeout: EMAIL_TIMEOUT_MS,
         auth: {
           user: testAccount.user,
           pass: testAccount.pass
         }
       });
     }
-    const info = await cachedTestTransporter.sendMail({
-      from: fromAddress,
-      to: options.to,
-      subject: options.subject,
-      html: options.html,
-      text: options.text,
-      attachments: options.attachments
-    });
+    const info = await withTimeout(
+      () => cachedTestTransporter.sendMail({
+        from: fromAddress,
+        to: options.to,
+        subject: options.subject,
+        html: options.html,
+        text: options.text,
+        attachments: options.attachments
+      }),
+      EMAIL_TIMEOUT_MS,
+      "ethereal-send-email"
+    );
     const preview = nodemailer.getTestMessageUrl(info) || void 0;
-    console.log(`[EMAIL DISPATCHED via Ethereal SMTP] Message ID: ${info.messageId} | Preview: ${preview}`);
     return {
       success: true,
       status: "sent",
@@ -524,7 +1257,7 @@ async function sendEmailDetailed(options) {
       previewUrl: preview
     };
   } catch (err) {
-    console.error("[TEST EMAIL DISPATCH ERROR]", err);
+    console.error("[TEST EMAIL DISPATCH ERROR]", err?.message || err);
     return {
       success: false,
       status: "failed",
@@ -788,7 +1521,7 @@ router.post("/login", async (req, res) => {
     const is2FA = user.twoFactorEnabled === true || user.twoFactorEnabled === "true" || user.twoFactorEnabled === 1;
     if (is2FA) {
       const code = Math.floor(1e5 + Math.random() * 9e5).toString();
-      const codeHash = crypto2.createHash("sha256").update(code).digest("hex");
+      const codeHash = crypto5.createHash("sha256").update(code).digest("hex");
       const mfaTicket = uuidv42();
       const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
       await supabaseAdmin.from("OTPVerification").insert([
@@ -895,7 +1628,7 @@ router.post("/2fa/verify", async (req, res) => {
     if (!code) {
       return res.status(400).json({ error: "Verification code is required." });
     }
-    const inputHash = crypto2.createHash("sha256").update(String(code).trim()).digest("hex");
+    const inputHash = crypto5.createHash("sha256").update(String(code).trim()).digest("hex");
     let query = supabaseAdmin.from("OTPVerification").select("*").eq("purpose", "LOGIN_2FA").eq("isUsed", false);
     if (mfaTicket) {
       query = query.eq("id", mfaTicket);
@@ -1008,7 +1741,7 @@ router.post("/2fa/resend", async (req, res) => {
     }
     const otp = otps[0];
     const code = Math.floor(1e5 + Math.random() * 9e5).toString();
-    const codeHash = crypto2.createHash("sha256").update(code).digest("hex");
+    const codeHash = crypto5.createHash("sha256").update(code).digest("hex");
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").update({ codeHash, expiresAt, isUsed: false, attempts: 0 }).eq("id", otp.id);
     await sendEmail({
@@ -1103,6 +1836,7 @@ router.post("/logout", async (req, res) => {
       try {
         const decoded = jwt2.verify(token, config.jwtSecret);
         if (decoded && decoded.id) {
+          invalidateAuthCache(decoded.id);
           if (deviceIdentifier) {
             try {
               await supabaseAdmin.from("Session").delete().eq("userId", decoded.id).eq("deviceIdentifier", deviceIdentifier);
@@ -1218,8 +1952,8 @@ router.post("/password-change/request", authenticate, async (req, res) => {
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "PASSWORD_CHANGE").eq("isUsed", false);
     const pwdTicket = uuidv42();
-    const code = crypto2.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto2.createHash("sha256").update(code).digest("hex");
+    const code = crypto5.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto5.createHash("sha256").update(code).digest("hex");
     const expiresAtMs = Date.now() + 10 * 60 * 1e3;
     const newPasswordHash = await bcrypt.hash(newPassword, 10);
     pendingPasswordChanges.set(pwdTicket, {
@@ -1290,7 +2024,7 @@ router.post("/password-change/confirm", authenticate, async (req, res) => {
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Verification code has expired." });
     }
-    const inputHash = crypto2.createHash("sha256").update(String(code).trim()).digest("hex");
+    const inputHash = crypto5.createHash("sha256").update(String(code).trim()).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -1311,6 +2045,7 @@ router.post("/password-change/confirm", authenticate, async (req, res) => {
       await supabaseAdmin.from("Session").delete().eq("userId", req.user.id);
     } catch (_) {
     }
+    invalidateAuthCache(req.user.id);
     await logAudit({
       userId: req.user.id,
       userEmail: req.user.email,
@@ -1442,8 +2177,8 @@ router.post("/forgot-password", async (req, res) => {
       }
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "PASSWORD_RESET").eq("isUsed", false);
-    const secureCode = crypto2.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto2.createHash("sha256").update(secureCode).digest("hex");
+    const secureCode = crypto5.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto5.createHash("sha256").update(secureCode).digest("hex");
     const otpId = uuidv42();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
@@ -1542,7 +2277,7 @@ router.post("/verify-otp", async (req, res) => {
     if (!/^\d{6}$/.test(cleanCode)) {
       return res.status(400).json({ error: "Please enter a valid 6-digit recovery code." });
     }
-    const inputHash = crypto2.createHash("sha256").update(cleanCode).digest("hex");
+    const inputHash = crypto5.createHash("sha256").update(cleanCode).digest("hex");
     let query = supabaseAdmin.from("OTPVerification").select("*").eq("purpose", "PASSWORD_RESET");
     if (resetTicket) {
       query = query.eq("id", resetTicket);
@@ -1690,6 +2425,7 @@ router.post("/reset-password", async (req, res) => {
       await supabaseAdmin.from("Session").delete().eq("userId", user.id);
     } catch (_) {
     }
+    invalidateAuthCache(user.id);
     markResetTokenConsumed(decoded.tokenId);
     await logAudit({
       userId: user.id,
@@ -1849,6 +2585,7 @@ router.delete("/sessions-revoke-other", authenticate, async (req, res) => {
 router.post("/logout-all", authenticate, async (req, res) => {
   try {
     if (req.user) {
+      invalidateAuthCache(req.user.id);
       try {
         await supabaseAdmin.from("Session").delete().eq("userId", req.user.id);
         await broadcastServerChange("session", "DELETE", "all", { userId: req.user.id });
@@ -2136,6 +2873,7 @@ router2.patch("/:id", authenticate, async (req, res) => {
       newValue: { name: updated.name, role: updated.role, department: updated.department, phoneNumber: updated.phoneNumber }
     });
     const { password: _pw, ...safeUpdated } = updated;
+    invalidateAuthCache(id);
     await broadcastServerChange("User", "UPDATE", id, safeUpdated);
     return res.json(safeUpdated);
   } catch (err) {
@@ -2244,6 +2982,7 @@ router2.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async 
       previousValue: { email: user?.email, role: user?.role, isActive: true, accountStatus: "ACTIVE" },
       newValue: { isActive: false, accountStatus: "DISABLED" }
     });
+    invalidateAuthCache(id);
     await broadcastServerChange("User", "DELETE", id);
     return res.json({ success: true, message: "Staff member account safely deactivated." });
   } catch (err) {
@@ -5737,112 +6476,130 @@ router3.get("/technician/completed-work", authenticate, authorize(["SUPER_ADMIN"
     return res.status(500).json({ error: "Failed to retrieve technician completed work." });
   }
 });
+async function exportRepairsExcelBuffer(params = {}) {
+  const { status, search, startDate, endDate, preset, technicianId } = params;
+  let effectiveStart = startDate ? String(startDate) : void 0;
+  let effectiveEnd = endDate ? String(endDate) : void 0;
+  if (preset && preset !== "ALL") {
+    const bounds = getNptIsoBoundsForPreset(preset, effectiveStart, effectiveEnd);
+    if (bounds.startIso) effectiveStart = bounds.startIso;
+    if (bounds.endIso) effectiveEnd = bounds.endIso;
+  } else if (effectiveStart || effectiveEnd) {
+    const bounds = getNptIsoBoundsForPreset("CUSTOM", effectiveStart, effectiveEnd);
+    if (bounds.startIso) effectiveStart = bounds.startIso;
+    if (bounds.endIso) effectiveEnd = bounds.endIso;
+  }
+  const allRepairs = [];
+  const CHUNK = 1e3;
+  let offset = 0;
+  while (true) {
+    let query = supabaseAdmin.from("Repair").select("*, technician:User!Repair_technicianId_fkey(name)").order("createdAt", { ascending: false }).range(offset, offset + CHUNK - 1);
+    if (status && status !== "ALL") {
+      const statusList = expandStatusFilterValues(status);
+      if (statusList.length === 1) {
+        query = query.eq("status", statusList[0]);
+      } else if (statusList.length > 1) {
+        query = query.in("status", statusList);
+      }
+    }
+    if (technicianId && technicianId !== "ALL") {
+      if (String(technicianId).toLowerCase() === "unassigned" || technicianId === "null") {
+        query = query.is("technicianId", null);
+      } else {
+        query = query.eq("technicianId", String(technicianId));
+      }
+    }
+    const exportBrand = params.brand || params.deviceBrand;
+    if (exportBrand && String(exportBrand).toUpperCase() !== "ALL") {
+      const brandTerms = getBrandSearchIlikeTerms(String(exportBrand)).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean);
+      if (brandTerms.length > 0) {
+        query = query.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(","));
+      }
+    }
+    if (effectiveStart) query = query.gte("createdAt", effectiveStart);
+    if (effectiveEnd) query = query.lt("createdAt", effectiveEnd);
+    if (search) {
+      const s = String(search).trim().replace(/[,()]/g, " ");
+      if (s) {
+        const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+        query = query.or([
+          `repairNumber.ilike.%${s}%`,
+          `customerName.ilike.%${s}%`,
+          `customerPhone.ilike.%${s}%`,
+          ...brandSearchClauses,
+          `deviceModel.ilike.%${s}%`,
+          `imeiNumber.ilike.%${s}%`
+        ].join(","));
+      }
+    }
+    const { data: batch, error } = await query;
+    if (error) {
+      throw new Error(error.message || "Failed to query repairs for export.");
+    }
+    if (!batch || batch.length === 0) break;
+    allRepairs.push(...batch);
+    if (batch.length < CHUNK) break;
+    offset += batch.length;
+  }
+  const formatNptDateTime = (iso) => {
+    if (!iso) return "";
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kathmandu",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).format(new Date(iso)).replace(",", "");
+    } catch {
+      return "";
+    }
+  };
+  const rows = allRepairs.map((r) => ({
+    "Repair Number": r.repairNumber,
+    "Customer Name": r.customerName,
+    "Phone": r.customerPhone,
+    "Device Brand": normalizeDeviceBrand(r.deviceBrand) || r.deviceBrand,
+    "Device Model": r.deviceModel,
+    "IMEI": r.imeiNumber || "N/A",
+    "Problem": r.problemDescription,
+    "Status": r.status,
+    "Priority": r.priority || "NORMAL",
+    "Estimated Cost (NPR)": Number(r.estimatedCost || 0),
+    "Advance Paid (NPR)": Number(r.advancePaid || 0),
+    "Total Paid (NPR)": Number(r.totalPaid ?? r.advancePaid ?? 0),
+    "Payment Status": r.paymentStatus || "UNPAID",
+    "Technician": r.technician?.name || "Unassigned",
+    "Created (NPT)": formatNptDateTime(r.createdAt)
+  }));
+  const buffer = createExcelBuffer("Repairs", rows);
+  const dateStamp = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kathmandu" }).format(/* @__PURE__ */ new Date());
+  return {
+    buffer,
+    filename: `MTS_Repairs_${dateStamp}.xlsx`,
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    rowCount: rows.length
+  };
+}
 router3.get("/export", authenticate, authorize(REPAIR_EXPORT_ROLES), async (req, res) => {
   try {
-    const { status, search, startDate, endDate, preset, technicianId } = req.query;
-    let effectiveStart = startDate ? String(startDate) : void 0;
-    let effectiveEnd = endDate ? String(endDate) : void 0;
-    if (preset && preset !== "ALL") {
-      const bounds = getNptIsoBoundsForPreset(preset, effectiveStart, effectiveEnd);
-      if (bounds.startIso) effectiveStart = bounds.startIso;
-      if (bounds.endIso) effectiveEnd = bounds.endIso;
-    } else if (effectiveStart || effectiveEnd) {
-      const bounds = getNptIsoBoundsForPreset("CUSTOM", effectiveStart, effectiveEnd);
-      if (bounds.startIso) effectiveStart = bounds.startIso;
-      if (bounds.endIso) effectiveEnd = bounds.endIso;
-    }
-    const allRepairs = [];
-    const CHUNK = 1e3;
-    let offset = 0;
-    while (true) {
-      let query = supabaseAdmin.from("Repair").select("*, technician:User!Repair_technicianId_fkey(name)").order("createdAt", { ascending: false }).range(offset, offset + CHUNK - 1);
-      if (status && status !== "ALL") {
-        const statusList = expandStatusFilterValues(status);
-        if (statusList.length === 1) {
-          query = query.eq("status", statusList[0]);
-        } else if (statusList.length > 1) {
-          query = query.in("status", statusList);
-        }
-      }
-      if (technicianId && technicianId !== "ALL") {
-        if (String(technicianId).toLowerCase() === "unassigned" || technicianId === "null") {
-          query = query.is("technicianId", null);
-        } else {
-          query = query.eq("technicianId", String(technicianId));
-        }
-      }
-      const exportBrand = req.query.brand || req.query.deviceBrand;
-      if (exportBrand && String(exportBrand).toUpperCase() !== "ALL") {
-        const brandTerms = getBrandSearchIlikeTerms(String(exportBrand)).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean);
-        if (brandTerms.length > 0) {
-          query = query.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(","));
-        }
-      }
-      if (effectiveStart) query = query.gte("createdAt", effectiveStart);
-      if (effectiveEnd) query = query.lt("createdAt", effectiveEnd);
-      if (search) {
-        const s = String(search).trim().replace(/[,()]/g, " ");
-        if (s) {
-          const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
-          query = query.or([
-            `repairNumber.ilike.%${s}%`,
-            `customerName.ilike.%${s}%`,
-            `customerPhone.ilike.%${s}%`,
-            ...brandSearchClauses,
-            `deviceModel.ilike.%${s}%`,
-            `imeiNumber.ilike.%${s}%`
-          ].join(","));
-        }
-      }
-      const { data: batch, error } = await query;
-      if (error) {
-        console.error("[REPAIRS EXPORT ERROR]", error);
-        return res.status(500).json({ error: "Failed to export repairs." });
-      }
-      if (!batch || batch.length === 0) break;
-      allRepairs.push(...batch);
-      if (batch.length < CHUNK) break;
-      offset += batch.length;
-    }
-    const formatNptDateTime = (iso) => {
-      if (!iso) return "";
-      try {
-        return new Intl.DateTimeFormat("en-CA", {
-          timeZone: "Asia/Kathmandu",
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false
-        }).format(new Date(iso)).replace(",", "");
-      } catch {
-        return "";
-      }
-    };
-    const rows = allRepairs.map((r) => ({
-      "Repair Number": r.repairNumber,
-      "Customer Name": r.customerName,
-      "Phone": r.customerPhone,
-      "Device Brand": normalizeDeviceBrand(r.deviceBrand) || r.deviceBrand,
-      "Device Model": r.deviceModel,
-      "IMEI": r.imeiNumber || "N/A",
-      "Problem": r.problemDescription,
-      "Status": r.status,
-      "Priority": r.priority || "NORMAL",
-      "Estimated Cost (NPR)": Number(r.estimatedCost || 0),
-      "Advance Paid (NPR)": Number(r.advancePaid || 0),
-      "Total Paid (NPR)": Number(r.totalPaid ?? r.advancePaid ?? 0),
-      "Payment Status": r.paymentStatus || "UNPAID",
-      "Technician": r.technician?.name || "Unassigned",
-      "Created (NPT)": formatNptDateTime(r.createdAt)
-    }));
-    const buffer = createExcelBuffer("Repairs", rows);
-    const dateStamp = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kathmandu" }).format(/* @__PURE__ */ new Date());
-    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="MTS_Repairs_${dateStamp}.xlsx"`);
-    return res.send(buffer);
+    const result = await exportRepairsExcelBuffer({
+      status: req.query.status,
+      search: req.query.search,
+      startDate: req.query.startDate,
+      endDate: req.query.endDate,
+      preset: req.query.preset,
+      technicianId: req.query.technicianId,
+      brand: req.query.brand,
+      deviceBrand: req.query.deviceBrand
+    });
+    res.setHeader("Content-Type", result.contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
+    return res.send(result.buffer);
   } catch (err) {
+    console.error("[REPAIRS EXPORT ERROR]", err);
     return res.status(500).json({ error: "Failed to export repairs." });
   }
 });
@@ -11770,7 +12527,7 @@ var couriers_default = router7;
 
 // api/_server/routes/batteryWarranties.ts
 import { Router as Router8 } from "express";
-import crypto3 from "crypto";
+import crypto6 from "crypto";
 import { v4 as uuidv411 } from "uuid";
 import multer2 from "multer";
 
@@ -11889,19 +12646,25 @@ router8.get("/", authenticate, async (req, res) => {
     } = req.query;
     const { todayStr, yesterdayStr } = getAuthoritativeNepalDates();
     const activeDateFilter = String(dateFilter || datePreset || "ALL").toUpperCase();
-    const { data: rawWarranties, error } = await supabaseAdmin.from("BatteryWarranty").select("*").order("createdAt", { ascending: false }).order("id", { ascending: false });
+    const [
+      { data: rawWarranties, error },
+      { data: allRepairs },
+      { data: allClaims }
+    ] = await Promise.all([
+      supabaseAdmin.from("BatteryWarranty").select("*").order("createdAt", { ascending: false }).order("id", { ascending: false }),
+      supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, customerAddress, customerEmail, status, hasBatteryWarranty, batteryWarrantyPeriod, batteryType, createdAt"),
+      supabaseAdmin.from("BatteryWarrantyClaim").select("*").order("claimDate", { ascending: false })
+    ]);
     if (error) {
       console.error("[BATTERY WARRANTIES ERROR]", error);
       return res.status(500).json({ error: error.message || "Failed to fetch battery warranties." });
     }
-    const { data: allRepairs } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, customerAddress, customerEmail, status, hasBatteryWarranty, batteryWarrantyPeriod, batteryType, createdAt");
     const repairMap = /* @__PURE__ */ new Map();
     const repairWarrantyMap = /* @__PURE__ */ new Map();
     (allRepairs || []).forEach((r) => {
       repairMap.set(r.id, r);
       repairWarrantyMap.set(r.id, r.hasBatteryWarranty === true || r.hasBatteryWarranty === "true");
     });
-    const { data: allClaims } = await supabaseAdmin.from("BatteryWarrantyClaim").select("*").order("claimDate", { ascending: false });
     const claimsByWarrantyId = /* @__PURE__ */ new Map();
     (allClaims || []).forEach((c) => {
       const list = claimsByWarrantyId.get(c.warrantyId) || [];
@@ -12070,96 +12833,119 @@ router8.get("/", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to load warranties." });
   }
 });
-router8.get("/export", authenticate, async (req, res) => {
-  try {
-    const {
-      status,
-      period,
-      search,
-      dateFilter,
-      datePreset,
-      startDate,
-      endDate
-    } = req.query;
-    const { todayStr, yesterdayStr } = getAuthoritativeNepalDates();
-    const activeDateFilter = String(dateFilter || datePreset || "ALL").toUpperCase();
-    const { data: rawWarranties } = await supabaseAdmin.from("BatteryWarranty").select("*").order("createdAt", { ascending: false });
-    const { data: allRepairs } = await supabaseAdmin.from("Repair").select("id, customerAddress, customerEmail, hasBatteryWarranty");
-    const repairMap = /* @__PURE__ */ new Map();
-    const repairWarrantyMap = /* @__PURE__ */ new Map();
-    (allRepairs || []).forEach((r) => {
-      repairMap.set(r.id, r);
-      repairWarrantyMap.set(r.id, r.hasBatteryWarranty === true || r.hasBatteryWarranty === "true");
-    });
-    const validWarranties = (rawWarranties || []).filter((w) => {
-      if (w.repairId) {
-        return repairWarrantyMap.get(w.repairId) !== false;
-      }
-      return true;
-    });
-    let filtered = validWarranties.map((w) => {
-      const linked = w.repairId ? repairMap.get(w.repairId) : null;
-      const months = parseWarrantyDurationMonths2(w.warrantyPeriod);
-      const nepalRegDate = toNepalDateString(w.registrationDate || w.createdAt);
-      return {
-        ...w,
-        customerAddress: w.customerAddress || linked?.customerAddress || "",
-        customerEmail: w.customerEmail || linked?.customerEmail || "",
-        warrantyPeriodMonths: months,
-        warrantyPeriodLabel: formatWarrantyPeriodLabel(months),
-        nepalRegDate
-      };
-    });
-    if (activeDateFilter === "TODAY") {
-      filtered = filtered.filter((w) => w.nepalRegDate === todayStr);
-    } else if (activeDateFilter === "YESTERDAY") {
-      filtered = filtered.filter((w) => w.nepalRegDate === yesterdayStr);
-    } else if (activeDateFilter === "CUSTOM" || startDate && endDate) {
-      const sDateStr = startDate ? String(startDate).slice(0, 10) : "";
-      const eDateStr = endDate ? String(endDate).slice(0, 10) : sDateStr;
-      if (sDateStr) {
-        filtered = filtered.filter((w) => {
-          const itemDate = w.nepalRegDate;
-          if (!itemDate) return false;
-          if (eDateStr) return itemDate >= sDateStr && itemDate <= eDateStr;
-          return itemDate >= sDateStr;
-        });
-      }
+async function exportBatteryWarrantiesExcelBuffer(params = {}) {
+  const {
+    status,
+    period,
+    search,
+    dateFilter,
+    datePreset,
+    startDate,
+    endDate
+  } = params;
+  const { todayStr, yesterdayStr } = getAuthoritativeNepalDates();
+  const activeDateFilter = String(dateFilter || datePreset || "ALL").toUpperCase();
+  const [{ data: rawWarranties, error: warrantErr }, { data: allRepairs }] = await Promise.all([
+    supabaseAdmin.from("BatteryWarranty").select("*").order("createdAt", { ascending: false }),
+    supabaseAdmin.from("Repair").select("id, customerAddress, customerEmail, hasBatteryWarranty")
+  ]);
+  if (warrantErr) {
+    throw new Error(warrantErr.message || "Failed to fetch battery warranties for export.");
+  }
+  const repairMap = /* @__PURE__ */ new Map();
+  const repairWarrantyMap = /* @__PURE__ */ new Map();
+  (allRepairs || []).forEach((r) => {
+    repairMap.set(r.id, r);
+    repairWarrantyMap.set(r.id, r.hasBatteryWarranty === true || r.hasBatteryWarranty === "true");
+  });
+  const validWarranties = (rawWarranties || []).filter((w) => {
+    if (w.repairId) {
+      return repairWarrantyMap.get(w.repairId) !== false;
     }
-    if (status && status !== "ALL") {
-      filtered = filtered.filter((w) => (w.status || "").toUpperCase() === String(status).toUpperCase());
-    }
-    if (period && period !== "ALL") {
-      const targetMonths = parseWarrantyDurationMonths2(period);
-      filtered = filtered.filter((w) => w.warrantyPeriodMonths === targetMonths);
-    }
-    if (search) {
-      const q = String(search).trim().toLowerCase();
+    return true;
+  });
+  let filtered = validWarranties.map((w) => {
+    const linked = w.repairId ? repairMap.get(w.repairId) : null;
+    const months = parseWarrantyDurationMonths2(w.warrantyPeriod);
+    const nepalRegDate = toNepalDateString(w.registrationDate || w.createdAt);
+    return {
+      ...w,
+      customerAddress: w.customerAddress || linked?.customerAddress || "",
+      customerEmail: w.customerEmail || linked?.customerEmail || "",
+      warrantyPeriodMonths: months,
+      warrantyPeriodLabel: formatWarrantyPeriodLabel(months),
+      nepalRegDate
+    };
+  });
+  if (activeDateFilter === "TODAY") {
+    filtered = filtered.filter((w) => w.nepalRegDate === todayStr);
+  } else if (activeDateFilter === "YESTERDAY") {
+    filtered = filtered.filter((w) => w.nepalRegDate === yesterdayStr);
+  } else if (activeDateFilter === "CUSTOM" || startDate && endDate) {
+    const sDateStr = startDate ? String(startDate).slice(0, 10) : "";
+    const eDateStr = endDate ? String(endDate).slice(0, 10) : sDateStr;
+    if (sDateStr) {
       filtered = filtered.filter((w) => {
-        return (w.warrantyNumber || "").toLowerCase().includes(q) || (w.repairNumber || "").toLowerCase().includes(q) || (w.customerName || "").toLowerCase().includes(q) || (w.customerPhone || "").toLowerCase().includes(q) || matchesDeviceSearchQuery(w.deviceBrand, w.deviceModel, q);
+        const itemDate = w.nepalRegDate;
+        if (!itemDate) return false;
+        if (eDateStr) return itemDate >= sDateStr && itemDate <= eDateStr;
+        return itemDate >= sDateStr;
       });
     }
-    const rows = filtered.map((w) => ({
-      "Warranty Number": w.warrantyNumber,
-      "Repair Number": w.repairNumber || "\u2014",
-      "Customer Name": w.customerName,
-      "Customer Phone": w.customerPhone,
-      "Customer Address": w.customerAddress || "\u2014",
-      "Customer Email": w.customerEmail || "\u2014",
-      "Device Brand": normalizeDeviceBrand(w.deviceBrand) || w.deviceBrand,
-      "Device Model": w.deviceModel,
-      "IMEI Number": w.imeiNumber || "\u2014",
-      "Battery Type": w.batteryType || "Original OEM",
-      "Warranty Duration": w.warrantyPeriodLabel,
-      "Registration Date": w.registrationDate ? new Date(w.registrationDate).toISOString().split("T")[0] : "",
-      "Expiry Date": w.expiryDate ? new Date(w.expiryDate).toISOString().split("T")[0] : "",
-      "Status": w.status,
-      "Claims Count": w.claimCount || 0
-    }));
-    const buffer = createExcelBuffer("Battery Warranties", rows);
-    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="MTS_Battery_Warranties_${(/* @__PURE__ */ new Date()).toISOString().split("T")[0]}.xlsx"`);
-    return res.send(buffer);
+  }
+  if (status && status !== "ALL") {
+    filtered = filtered.filter((w) => (w.status || "").toUpperCase() === String(status).toUpperCase());
+  }
+  if (period && period !== "ALL") {
+    const targetMonths = parseWarrantyDurationMonths2(period);
+    filtered = filtered.filter((w) => w.warrantyPeriodMonths === targetMonths);
+  }
+  if (search) {
+    const q = String(search).trim().toLowerCase();
+    filtered = filtered.filter((w) => {
+      return (w.warrantyNumber || "").toLowerCase().includes(q) || (w.repairNumber || "").toLowerCase().includes(q) || (w.customerName || "").toLowerCase().includes(q) || (w.customerPhone || "").toLowerCase().includes(q) || matchesDeviceSearchQuery(w.deviceBrand, w.deviceModel, q);
+    });
+  }
+  const rows = filtered.map((w) => ({
+    "Warranty Number": w.warrantyNumber,
+    "Repair Number": w.repairNumber || "\u2014",
+    "Customer Name": w.customerName,
+    "Customer Phone": w.customerPhone,
+    "Customer Address": w.customerAddress || "\u2014",
+    "Customer Email": w.customerEmail || "\u2014",
+    "Device Brand": normalizeDeviceBrand(w.deviceBrand) || w.deviceBrand,
+    "Device Model": w.deviceModel,
+    "IMEI Number": w.imeiNumber || "\u2014",
+    "Battery Type": w.batteryType || "Original OEM",
+    "Warranty Duration": w.warrantyPeriodLabel,
+    "Registration Date": w.registrationDate ? new Date(w.registrationDate).toISOString().split("T")[0] : "",
+    "Expiry Date": w.expiryDate ? new Date(w.expiryDate).toISOString().split("T")[0] : "",
+    "Status": w.status,
+    "Claims Count": w.claimCount || 0
+  }));
+  const buffer = createExcelBuffer("Battery Warranties", rows);
+  const filename = `MTS_Battery_Warranties_${(/* @__PURE__ */ new Date()).toISOString().split("T")[0]}.xlsx`;
+  return {
+    buffer,
+    filename,
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    rowCount: rows.length
+  };
+}
+router8.get("/export", authenticate, async (req, res) => {
+  try {
+    const result = await exportBatteryWarrantiesExcelBuffer({
+      status: req.query.status,
+      period: req.query.period,
+      search: req.query.search,
+      dateFilter: req.query.dateFilter,
+      datePreset: req.query.datePreset,
+      startDate: req.query.startDate,
+      endDate: req.query.endDate
+    });
+    res.setHeader("Content-Type", result.contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
+    return res.send(result.buffer);
   } catch (err) {
     console.error("[EXPORT BATTERY WARRANTIES ERROR]", err);
     return res.status(500).json({ error: "Failed to export battery warranties." });
@@ -12321,12 +13107,11 @@ router8.get("/:id", authenticate, async (req, res) => {
     if (error || !warranty) {
       return res.status(404).json({ error: "Battery warranty not found." });
     }
-    const { data: claims } = await supabaseAdmin.from("BatteryWarrantyClaim").select("*").eq("warrantyId", id).order("claimDate", { ascending: false });
-    let linkedRepair = null;
-    if (warranty.repairId) {
-      const { data: r } = await supabaseAdmin.from("Repair").select("*").eq("id", warranty.repairId).single();
-      linkedRepair = r;
-    }
+    const [{ data: claims }, linkedRepairRes] = await Promise.all([
+      supabaseAdmin.from("BatteryWarrantyClaim").select("*").eq("warrantyId", id).order("claimDate", { ascending: false }),
+      warranty.repairId ? supabaseAdmin.from("Repair").select("*").eq("id", warranty.repairId).single() : Promise.resolve({ data: null })
+    ]);
+    const linkedRepair = linkedRepairRes?.data ?? null;
     const months = parseWarrantyDurationMonths2(warranty.warrantyPeriod);
     return res.json({
       ...warranty,
@@ -12554,8 +13339,8 @@ router8.post("/delete-2fa/request", authenticate, authorize(["SUPER_ADMIN"]), as
       }
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", userId).eq("purpose", "WARRANTY_DELETION_2FA").eq("isUsed", false);
-    const generatedCode = crypto3.randomInt(1e5, 999999).toString();
-    const codeHash = crypto3.createHash("sha256").update(generatedCode).digest("hex");
+    const generatedCode = crypto6.randomInt(1e5, 999999).toString();
+    const codeHash = crypto6.createHash("sha256").update(generatedCode).digest("hex");
     const expiresAt = new Date(Date.now() + 5 * 60 * 1e3).toISOString();
     const otpId = uuidv411();
     const { error: insertErr } = await supabaseAdmin.from("OTPVerification").insert([{
@@ -12680,7 +13465,7 @@ async function verifyAndExecuteWarrantyDeletion(req, res, ids, code, ticket) {
       error: "Maximum verification attempts exceeded. Please request a fresh 2FA code."
     });
   }
-  const inputHash = crypto3.createHash("sha256").update(trimmedCode).digest("hex");
+  const inputHash = crypto6.createHash("sha256").update(trimmedCode).digest("hex");
   if (otp.codeHash !== inputHash) {
     const attempts = (otp.attempts || 0) + 1;
     await supabaseAdmin.from("OTPVerification").update({ attempts }).eq("id", otp.id);
@@ -16890,6 +17675,7 @@ function onRepairPricesChanged(fn) {
   priceChangeListeners.push(fn);
 }
 function notifyRepairPricesChanged() {
+  serverCache.invalidateNamespace("repair-prices");
   priceChangeListeners.forEach((fn) => {
     try {
       fn();
@@ -16946,128 +17732,160 @@ function sendSpreadsheetBuffer(res, file, format) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   return res.status(200).end(buf);
 }
+var ExportValidationError = class extends Error {
+  constructor(message, statusCode = 400) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+};
+async function exportRepairPricesFile(params = {}) {
+  const rawFormat = String(params.format || "xlsx").toLowerCase();
+  const format = rawFormat === "csv" ? "csv" : "xlsx";
+  const scope = String(params.scope || "all").toLowerCase();
+  const statusParam = String(params.status || "ALL").toUpperCase();
+  const searchParam = String(params.search || "").trim();
+  const sortBy = String(params.sortBy || "name");
+  const selectedBrands = parseCommaOrArrayParam(params.brands);
+  const selectedModels = parseCommaOrArrayParam(params.models);
+  const selectedCategories = parseCommaOrArrayParam(params.categories);
+  const selectedIds = new Set(parseCommaOrArrayParam(params.ids));
+  const currentBrand = String(params.currentBrand || "").trim();
+  const currentModel = String(params.currentModel || "").trim();
+  const currentCategory = String(params.currentCategory || "").trim();
+  let records = await loadAllRepairPricesSnapshot(getOverlayContext());
+  if (statusParam === "ACTIVE" || statusParam === "INACTIVE") {
+    records = records.filter((r) => String(r.status || "ACTIVE").toUpperCase() === statusParam);
+  }
+  if (scope === "selected") {
+    if (selectedIds.size === 0) {
+      throw new ExportValidationError("No selected records specified for export.", 400);
+    }
+    records = records.filter((r) => selectedIds.has(String(r.id)));
+  } else if (scope === "brands") {
+    if (selectedBrands.length === 0) {
+      throw new ExportValidationError("Select at least one brand to export.", 400);
+    }
+    const brandSet = new Set(selectedBrands.map((b) => b.toLowerCase()));
+    records = records.filter((r) => brandSet.has(String(r.brand || "").trim().toLowerCase()));
+  } else if (scope === "models") {
+    if (selectedModels.length === 0) {
+      throw new ExportValidationError("Select at least one model to export.", 400);
+    }
+    const modelSet = new Set(selectedModels.map((m) => m.toLowerCase()));
+    records = records.filter((r) => {
+      const modelOnly = String(r.model || "").trim().toLowerCase();
+      const brandModel = `${String(r.brand || "").trim()}::${String(r.model || "").trim()}`.toLowerCase();
+      return modelSet.has(modelOnly) || modelSet.has(brandModel);
+    });
+  } else if (scope === "categories") {
+    if (selectedCategories.length === 0) {
+      throw new ExportValidationError("Select at least one service category to export.", 400);
+    }
+    const catSet = new Set(selectedCategories.map((c) => c.toLowerCase()));
+    records = records.filter((r) => catSet.has(String(r.category || "").trim().toLowerCase()));
+  } else if (scope === "current_view") {
+    if (searchParam) {
+      const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
+      records = records.filter((item) => {
+        const text = [
+          item.brand,
+          item.model,
+          item.variant || "",
+          item.category,
+          item.problem || "",
+          item.serviceName || "",
+          item.description || "",
+          item.notes || "",
+          String(item.price ?? "")
+        ].join(" ").toLowerCase();
+        return queryTokens.every((t) => text.includes(t));
+      });
+    } else {
+      if (currentBrand) {
+        records = records.filter((r) => String(r.brand || "").toLowerCase() === currentBrand.toLowerCase());
+      }
+      if (currentModel) {
+        records = records.filter((r) => String(r.model || "").toLowerCase() === currentModel.toLowerCase());
+      }
+      if (currentCategory) {
+        records = records.filter((r) => String(r.category || "").toLowerCase() === currentCategory.toLowerCase());
+      }
+    }
+  } else if (scope === "filtered") {
+    if (searchParam) {
+      const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
+      records = records.filter((item) => {
+        const text = [
+          item.brand,
+          item.model,
+          item.variant || "",
+          item.category,
+          item.problem || "",
+          item.serviceName || "",
+          item.description || "",
+          item.notes || "",
+          String(item.price ?? "")
+        ].join(" ").toLowerCase();
+        return queryTokens.every((t) => text.includes(t));
+      });
+    }
+  }
+  records = [...records].sort((a, b) => {
+    if (sortBy === "priceAsc") return Number(a.price || 0) - Number(b.price || 0);
+    if (sortBy === "priceDesc") return Number(b.price || 0) - Number(a.price || 0);
+    if (sortBy === "updatedAt") {
+      const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+      const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+      return dateB - dateA;
+    }
+    const brandCmp = String(a.brand || "").localeCompare(String(b.brand || ""));
+    if (brandCmp !== 0) return brandCmp;
+    const modelCmp = String(a.model || "").localeCompare(String(b.model || ""));
+    if (modelCmp !== 0) return modelCmp;
+    return String(a.serviceName || a.problem || "").localeCompare(String(b.serviceName || b.problem || ""));
+  });
+  const exported = await buildExportFile(records, format);
+  return {
+    ...exported,
+    format,
+    scope,
+    statusParam,
+    rowCount: records.length
+  };
+}
 router11.get("/export", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"]), async (req, res) => {
   try {
-    const rawFormat = String(req.query.format || "xlsx").toLowerCase();
-    const format = rawFormat === "csv" ? "csv" : "xlsx";
-    const scope = String(req.query.scope || "all").toLowerCase();
-    const statusParam = String(req.query.status || "ALL").toUpperCase();
-    const searchParam = String(req.query.search || "").trim();
-    const sortBy = String(req.query.sortBy || "name");
-    const selectedBrands = parseCommaOrArrayParam(req.query.brands);
-    const selectedModels = parseCommaOrArrayParam(req.query.models);
-    const selectedCategories = parseCommaOrArrayParam(req.query.categories);
-    const selectedIds = new Set(parseCommaOrArrayParam(req.query.ids));
-    const currentBrand = String(req.query.currentBrand || "").trim();
-    const currentModel = String(req.query.currentModel || "").trim();
-    const currentCategory = String(req.query.currentCategory || "").trim();
-    let records = await loadAllRepairPricesSnapshot(getOverlayContext());
-    if (statusParam === "ACTIVE" || statusParam === "INACTIVE") {
-      records = records.filter((r) => String(r.status || "ACTIVE").toUpperCase() === statusParam);
-    }
-    if (scope === "selected") {
-      if (selectedIds.size === 0) {
-        return res.status(400).json({ error: "No selected records specified for export." });
-      }
-      records = records.filter((r) => selectedIds.has(String(r.id)));
-    } else if (scope === "brands") {
-      if (selectedBrands.length === 0) {
-        return res.status(400).json({ error: "Select at least one brand to export." });
-      }
-      const brandSet = new Set(selectedBrands.map((b) => b.toLowerCase()));
-      records = records.filter((r) => brandSet.has(String(r.brand || "").trim().toLowerCase()));
-    } else if (scope === "models") {
-      if (selectedModels.length === 0) {
-        return res.status(400).json({ error: "Select at least one model to export." });
-      }
-      const modelSet = new Set(selectedModels.map((m) => m.toLowerCase()));
-      records = records.filter((r) => {
-        const modelOnly = String(r.model || "").trim().toLowerCase();
-        const brandModel = `${String(r.brand || "").trim()}::${String(r.model || "").trim()}`.toLowerCase();
-        return modelSet.has(modelOnly) || modelSet.has(brandModel);
-      });
-    } else if (scope === "categories") {
-      if (selectedCategories.length === 0) {
-        return res.status(400).json({ error: "Select at least one service category to export." });
-      }
-      const catSet = new Set(selectedCategories.map((c) => c.toLowerCase()));
-      records = records.filter((r) => catSet.has(String(r.category || "").trim().toLowerCase()));
-    } else if (scope === "current_view") {
-      if (searchParam) {
-        const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
-        records = records.filter((item) => {
-          const text = [
-            item.brand,
-            item.model,
-            item.variant || "",
-            item.category,
-            item.problem || "",
-            item.serviceName || "",
-            item.description || "",
-            item.notes || "",
-            String(item.price ?? "")
-          ].join(" ").toLowerCase();
-          return queryTokens.every((t) => text.includes(t));
-        });
-      } else {
-        if (currentBrand) {
-          records = records.filter((r) => String(r.brand || "").toLowerCase() === currentBrand.toLowerCase());
-        }
-        if (currentModel) {
-          records = records.filter((r) => String(r.model || "").toLowerCase() === currentModel.toLowerCase());
-        }
-        if (currentCategory) {
-          records = records.filter((r) => String(r.category || "").toLowerCase() === currentCategory.toLowerCase());
-        }
-      }
-    } else if (scope === "filtered") {
-      if (searchParam) {
-        const queryTokens = searchParam.toLowerCase().split(/\s+/).filter(Boolean);
-        records = records.filter((item) => {
-          const text = [
-            item.brand,
-            item.model,
-            item.variant || "",
-            item.category,
-            item.problem || "",
-            item.serviceName || "",
-            item.description || "",
-            item.notes || "",
-            String(item.price ?? "")
-          ].join(" ").toLowerCase();
-          return queryTokens.every((t) => text.includes(t));
-        });
-      }
-    }
-    records = [...records].sort((a, b) => {
-      if (sortBy === "priceAsc") return Number(a.price || 0) - Number(b.price || 0);
-      if (sortBy === "priceDesc") return Number(b.price || 0) - Number(a.price || 0);
-      if (sortBy === "updatedAt") {
-        const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
-        const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
-        return dateB - dateA;
-      }
-      const brandCmp = String(a.brand || "").localeCompare(String(b.brand || ""));
-      if (brandCmp !== 0) return brandCmp;
-      const modelCmp = String(a.model || "").localeCompare(String(b.model || ""));
-      if (modelCmp !== 0) return modelCmp;
-      return String(a.serviceName || a.problem || "").localeCompare(String(b.serviceName || b.problem || ""));
+    const exported = await exportRepairPricesFile({
+      format: req.query.format,
+      scope: req.query.scope,
+      status: req.query.status,
+      search: req.query.search,
+      sortBy: req.query.sortBy,
+      brands: req.query.brands,
+      models: req.query.models,
+      categories: req.query.categories,
+      ids: req.query.ids,
+      currentBrand: req.query.currentBrand,
+      currentModel: req.query.currentModel,
+      currentCategory: req.query.currentCategory
     });
-    const exported = await buildExportFile(records, format);
     await logAuditFromRequest(req, {
       action: "EXPORT",
       resource: "RepairPrice",
       status: "SUCCESS",
       details: {
-        format,
-        scope,
-        statusFilter: statusParam,
-        recordCount: records.length,
+        format: exported.format,
+        scope: exported.scope,
+        statusFilter: exported.statusParam,
+        recordCount: exported.rowCount,
         filename: exported.filename
       }
     });
-    return sendSpreadsheetBuffer(res, exported, format);
+    return sendSpreadsheetBuffer(res, exported, exported.format);
   } catch (err) {
+    if (err instanceof ExportValidationError) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
     console.error("[REPAIR PRICES EXPORT ERROR]", err);
     return res.status(500).json({ error: err.message || "Failed to export repair prices." });
   }
@@ -17591,74 +18409,86 @@ var handleGetPrices = async (req, res) => {
   try {
     const { brand, model, category, search, status, deviceType } = req.query;
     const isPublic = req.path.includes("/public/") || req.baseUrl.includes("/public");
-    let query = supabaseAdmin.from("RepairPrice").select("*");
-    if (status && status !== "ALL") {
-      query = query.eq("status", String(status));
-    } else if (isPublic) {
-      query = query.eq("status", "ACTIVE");
-    }
-    if (brand && brand !== "ALL") query = query.eq("brand", String(brand));
-    if (model && model !== "ALL") query = query.eq("model", String(model));
-    if (category && category !== "ALL") query = query.eq("category", String(category));
-    if (search) {
-      const safeSearch = String(search).replace(/[,%()]/g, " ").trim();
-      if (safeSearch) {
-        query = query.or(`brand.ilike.%${safeSearch}%,model.ilike.%${safeSearch}%,serviceName.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,problem.ilike.%${safeSearch}%`);
+    const computePrices = async () => {
+      let query = supabaseAdmin.from("RepairPrice").select("*");
+      if (status && status !== "ALL") {
+        query = query.eq("status", String(status));
+      } else if (isPublic) {
+        query = query.eq("status", "ACTIVE");
       }
-    }
-    const { data: rawPrices, error } = await query.order("brand", { ascending: true }).order("model", { ascending: true });
-    if (error) {
-      console.error("[REPAIR PRICES GET ERROR]", error);
-      return res.status(500).json({ error: "Failed to fetch repair prices." });
-    }
-    const existingMap = /* @__PURE__ */ new Map();
-    (rawPrices || []).forEach((p) => {
-      if (!deletedPriceIds.has(p.id)) {
-        existingMap.set(p.id, p);
-      }
-    });
-    inMemoryPricesOverlay.forEach((val, id) => {
-      if (!deletedPriceIds.has(id)) {
-        existingMap.set(id, { ...existingMap.get(id) || {}, ...val });
-      }
-    });
-    let allMerged = Array.from(existingMap.values());
-    if (brand && brand !== "ALL") allMerged = allMerged.filter((p) => normSeg(p.brand) === normSeg(String(brand)));
-    if (model && model !== "ALL") allMerged = allMerged.filter((p) => normSeg(p.model) === normSeg(String(model)));
-    if (category && category !== "ALL") allMerged = allMerged.filter((p) => normSeg(p.category) === normSeg(String(category)));
-    if (status && status !== "ALL") {
-      allMerged = allMerged.filter((p) => p.status === String(status));
-    } else if (isPublic) {
-      allMerged = allMerged.filter((p) => p.status === "ACTIVE");
-    }
-    if (search) {
-      const tokens = String(search).toLowerCase().trim().split(/\s+/).filter(Boolean);
-      allMerged = allMerged.filter((p) => {
-        const haystack = [p.brand, p.model, p.variant, p.serviceName, p.category, p.problem, p.description].filter(Boolean).join(" ").toLowerCase();
-        return tokens.every((t) => haystack.includes(t));
-      });
-    }
-    let parsedPrices = allMerged.map((item) => parseServiceItem2(item, isPublic));
-    if (deviceType && deviceType !== "ALL" && deviceType !== "all") {
-      const targetDevice = String(deviceType).toLowerCase().trim();
-      parsedPrices = parsedPrices.filter((item) => {
-        const itemType = (item.deviceType || "Smartphone").toLowerCase();
-        if (targetDevice === "tablet") {
-          return itemType === "tablet" || itemType === "ipad";
+      if (brand && brand !== "ALL") query = query.eq("brand", String(brand));
+      if (model && model !== "ALL") query = query.eq("model", String(model));
+      if (category && category !== "ALL") query = query.eq("category", String(category));
+      if (search) {
+        const safeSearch = String(search).replace(/[,%()]/g, " ").trim();
+        if (safeSearch) {
+          query = query.or(`brand.ilike.%${safeSearch}%,model.ilike.%${safeSearch}%,serviceName.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,problem.ilike.%${safeSearch}%`);
         }
-        if (targetDevice === "tv" || targetDevice === "smart tv") {
-          return itemType === "smart tv" || itemType === "tv";
+      }
+      const { data: rawPrices, error } = await query.order("brand", { ascending: true }).order("model", { ascending: true });
+      if (error) {
+        throw error;
+      }
+      const existingMap = /* @__PURE__ */ new Map();
+      (rawPrices || []).forEach((p) => {
+        if (!deletedPriceIds.has(p.id)) {
+          existingMap.set(p.id, p);
         }
-        return itemType === targetDevice;
       });
-    }
+      inMemoryPricesOverlay.forEach((val, id) => {
+        if (!deletedPriceIds.has(id)) {
+          existingMap.set(id, { ...existingMap.get(id) || {}, ...val });
+        }
+      });
+      let allMerged = Array.from(existingMap.values());
+      if (brand && brand !== "ALL") allMerged = allMerged.filter((p) => normSeg(p.brand) === normSeg(String(brand)));
+      if (model && model !== "ALL") allMerged = allMerged.filter((p) => normSeg(p.model) === normSeg(String(model)));
+      if (category && category !== "ALL") allMerged = allMerged.filter((p) => normSeg(p.category) === normSeg(String(category)));
+      if (status && status !== "ALL") {
+        allMerged = allMerged.filter((p) => p.status === String(status));
+      } else if (isPublic) {
+        allMerged = allMerged.filter((p) => p.status === "ACTIVE");
+      }
+      if (search) {
+        const tokens = String(search).toLowerCase().trim().split(/\s+/).filter(Boolean);
+        allMerged = allMerged.filter((p) => {
+          const haystack = [p.brand, p.model, p.variant, p.serviceName, p.category, p.problem, p.description].filter(Boolean).join(" ").toLowerCase();
+          return tokens.every((t) => haystack.includes(t));
+        });
+      }
+      let parsedPrices2 = allMerged.map((item) => parseServiceItem2(item, isPublic));
+      if (deviceType && deviceType !== "ALL" && deviceType !== "all") {
+        const targetDevice = String(deviceType).toLowerCase().trim();
+        parsedPrices2 = parsedPrices2.filter((item) => {
+          const itemType = (item.deviceType || "Smartphone").toLowerCase();
+          if (targetDevice === "tablet") {
+            return itemType === "tablet" || itemType === "ipad";
+          }
+          if (targetDevice === "tv" || targetDevice === "smart tv") {
+            return itemType === "smart tv" || itemType === "tv";
+          }
+          return itemType === targetDevice;
+        });
+      }
+      return parsedPrices2;
+    };
     if (isPublic) {
-      res.setHeader("Cache-Control", "public, max-age=10, stale-while-revalidate=30");
-    } else {
-      res.setHeader("Cache-Control", "private, no-cache");
+      const cacheKey = `repair-prices:${String(brand || "")}:${String(model || "")}:${String(category || "")}:${String(deviceType || "")}:${String(search || "").slice(0, 80)}:${String(status || "")}`;
+      const { value: parsedPrices2, status: cacheStatus } = await serverCache.getOrSet(
+        cacheKey,
+        { namespace: "repair-prices", ttlMs: 3e4, staleTtlMs: 12e4 },
+        computePrices
+      );
+      return sendJsonWithEtag(req, res, parsedPrices2, {
+        cacheControl: "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
+        cacheStatus
+      });
     }
+    const parsedPrices = await computePrices();
+    res.setHeader("Cache-Control", "private, no-cache");
     return res.json(parsedPrices);
   } catch (err) {
+    console.error("[REPAIR PRICES GET ERROR]", err);
     return res.status(500).json({ error: "Failed to retrieve repair pricing directory." });
   }
 };
@@ -17985,6 +18815,11 @@ import path5 from "path";
 // api/_server/services/cloudinaryService.ts
 import { v2 as cloudinary } from "cloudinary";
 var isConfigured = false;
+var CLOUDINARY_PING_TIMEOUT_MS = 5e3;
+var CLOUDINARY_UPLOAD_TIMEOUT_MS = 2e4;
+var CLOUDINARY_DELETE_TIMEOUT_MS = 8e3;
+var PING_CACHE_TTL_MS = 3e4;
+var cachedPing = null;
 function ensureCloudinaryConfigured() {
   const creds = config.getCloudinaryCredentials();
   if (creds.cloudName && creds.apiKey && creds.apiSecret) {
@@ -18022,10 +18857,16 @@ async function pingCloudinary() {
       error: "Cloudinary credentials (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET or CLOUDINARY_URL) are not set."
     };
   }
+  if (cachedPing && Date.now() < cachedPing.expiresAt) {
+    return cachedPing.payload;
+  }
   try {
-    const pingResult = await cloudinary.api.ping();
+    const pingResult = await retryIdempotent(
+      () => cloudinary.api.ping(),
+      { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_PING_TIMEOUT_MS, label: "cloudinary-ping" }
+    );
     const creds = config.getCloudinaryCredentials();
-    return {
+    const payload = {
       connected: true,
       cloudName: creds.cloudName || cloudinary.config().cloud_name || "",
       status: pingResult.status || "ok",
@@ -18035,6 +18876,8 @@ async function pingCloudinary() {
         resetAt: pingResult.rate_limit_reset_at
       }
     };
+    cachedPing = { expiresAt: Date.now() + PING_CACHE_TTL_MS, payload };
+    return payload;
   } catch (err) {
     const creds = config.getCloudinaryCredentials();
     return {
@@ -18056,15 +18899,23 @@ async function testCloudinaryUpload() {
   const testPixel = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
   const testPublicId = `mts_lab/test/test_ping_${Date.now()}`;
   try {
-    const uploadResult = await cloudinary.uploader.upload(testPixel, {
-      folder: "mts_lab/test",
-      public_id: testPublicId,
-      overwrite: true,
-      tags: ["mts_lab", "test", "health_check"]
-    });
+    const uploadResult = await withTimeout(
+      () => cloudinary.uploader.upload(testPixel, {
+        folder: "mts_lab/test",
+        public_id: testPublicId,
+        overwrite: true,
+        tags: ["mts_lab", "test", "health_check"]
+      }),
+      CLOUDINARY_UPLOAD_TIMEOUT_MS,
+      "cloudinary-test-upload"
+    );
     const latencyMs = Date.now() - start;
     try {
-      await cloudinary.uploader.destroy(uploadResult.public_id);
+      await withTimeout(
+        () => cloudinary.uploader.destroy(uploadResult.public_id),
+        CLOUDINARY_DELETE_TIMEOUT_MS,
+        "cloudinary-test-cleanup"
+      );
     } catch (_) {
     }
     return {
@@ -18081,31 +18932,44 @@ async function testCloudinaryUpload() {
     };
   }
 }
+function uploadBufferOnce(fileBuffer, opts, fallbackType) {
+  const folder = opts.folder || "mts_lab";
+  const rType = opts.resourceType || fallbackType || "auto";
+  return withTimeout(
+    () => new Promise((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder,
+          resource_type: rType,
+          public_id: opts.publicId,
+          overwrite: opts.overwrite ?? false,
+          tags: opts.tags
+        },
+        (error, result) => {
+          if (error || !result) {
+            return reject(error || new Error("Cloudinary upload failed."));
+          }
+          resolve(result);
+        }
+      );
+      uploadStream.end(fileBuffer);
+    }),
+    CLOUDINARY_UPLOAD_TIMEOUT_MS,
+    "cloudinary-upload-stream"
+  );
+}
 async function uploadToCloudinary(fileBuffer, folderOrOptions = "mts_lab", resourceType = "auto") {
   if (!ensureCloudinaryConfigured()) {
     throw new Error("Cloudinary is not configured. Missing API credentials.");
   }
   const opts = typeof folderOrOptions === "string" ? { folder: folderOrOptions, resourceType } : folderOrOptions;
-  const folder = opts.folder || "mts_lab";
-  const rType = opts.resourceType || resourceType || "auto";
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder,
-        resource_type: rType,
-        public_id: opts.publicId,
-        overwrite: opts.overwrite ?? false,
-        tags: opts.tags
-      },
-      (error, result) => {
-        if (error || !result) {
-          return reject(error || new Error("Cloudinary upload failed."));
-        }
-        resolve(result);
-      }
+  if (opts.publicId && opts.overwrite) {
+    return retryIdempotent(
+      () => uploadBufferOnce(fileBuffer, opts, resourceType),
+      { retries: 1, baseDelayMs: 250, timeoutMs: CLOUDINARY_UPLOAD_TIMEOUT_MS, label: "cloudinary-idempotent-upload" }
     );
-    uploadStream.end(fileBuffer);
-  });
+  }
+  return uploadBufferOnce(fileBuffer, opts, resourceType);
 }
 async function uploadBase64ToCloudinary(base64Data, folderOrOptions = "mts_lab") {
   if (!ensureCloudinaryConfigured()) {
@@ -18113,13 +18977,22 @@ async function uploadBase64ToCloudinary(base64Data, folderOrOptions = "mts_lab")
   }
   const opts = typeof folderOrOptions === "string" ? { folder: folderOrOptions } : folderOrOptions;
   const folder = opts.folder || "mts_lab";
-  return cloudinary.uploader.upload(base64Data, {
+  const exec = () => cloudinary.uploader.upload(base64Data, {
     folder,
     resource_type: opts.resourceType || "auto",
     public_id: opts.publicId,
     overwrite: opts.overwrite ?? false,
     tags: opts.tags
   });
+  if (opts.publicId && opts.overwrite) {
+    return retryIdempotent(exec, {
+      retries: 1,
+      baseDelayMs: 250,
+      timeoutMs: CLOUDINARY_UPLOAD_TIMEOUT_MS,
+      label: "cloudinary-idempotent-base64-upload"
+    });
+  }
+  return withTimeout(exec, CLOUDINARY_UPLOAD_TIMEOUT_MS, "cloudinary-base64-upload");
 }
 async function uploadPdfToCloudinary(pdfInput, docType = "GENERAL", referenceId) {
   if (!ensureCloudinaryConfigured()) {
@@ -18185,18 +19058,24 @@ async function deleteFromCloudinary(publicIdOrUrl, resourceType = "image") {
     throw new Error("Permission denied: Asset is outside MTS Lab root.");
   }
   try {
-    const res = await cloudinary.uploader.destroy(publicId, {
-      resource_type: resourceType
-    });
+    const res = await retryIdempotent(
+      () => cloudinary.uploader.destroy(publicId, {
+        resource_type: resourceType
+      }),
+      { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_DELETE_TIMEOUT_MS, label: "cloudinary-destroy" }
+    );
     if (res.result === "not found" && resourceType === "image") {
-      const rawRes = await cloudinary.uploader.destroy(publicId, {
-        resource_type: "raw"
-      });
+      const rawRes = await retryIdempotent(
+        () => cloudinary.uploader.destroy(publicId, {
+          resource_type: "raw"
+        }),
+        { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_DELETE_TIMEOUT_MS, label: "cloudinary-destroy-raw" }
+      );
       return { result: rawRes.result, publicId };
     }
     return { result: res.result, publicId };
   } catch (err) {
-    console.error(`[CLOUDINARY DELETE ERROR: ${publicId}]`, err);
+    console.error(`[CLOUDINARY DELETE ERROR: ${publicId}]`, err?.message || err);
     throw err;
   }
 }
@@ -18977,7 +19856,7 @@ import { Router as Router13 } from "express";
 import multer5 from "multer";
 import fs7 from "fs";
 import path7 from "path";
-import crypto4 from "crypto";
+import crypto7 from "crypto";
 
 // api/_server/services/promotionalBannersStorage.ts
 import fs6 from "fs";
@@ -20363,7 +21242,7 @@ function saveBannerImageLocally(buffer, mimeType) {
   };
   const mime = mimeType.toLowerCase();
   const ext = extMap[mime] || ".jpg";
-  const filename = `promo-banner-${Date.now()}-${crypto4.randomBytes(6).toString("hex")}${ext}`;
+  const filename = `promo-banner-${Date.now()}-${crypto7.randomBytes(6).toString("hex")}${ext}`;
   const fullPath = path7.join(uploadsDir, filename);
   fs7.writeFileSync(fullPath, buffer);
   return {
@@ -20376,27 +21255,34 @@ function saveBannerImageLocally(buffer, mimeType) {
 }
 async function handlePublicPromotionalBanners(req, res) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0");
-    res.setHeader("Pragma", "no-cache");
-    res.setHeader("Expires", "0");
     const categoryId = req.query.categoryId ? String(req.query.categoryId) : void 0;
-    const [banners, settings, categories] = await Promise.all([
-      listPromotionalBanners({
-        publicOnly: true,
-        categoryId,
-        sortBy: "displayOrder",
-        sortDir: "asc",
-        forceRefresh: true
-      }),
-      getSlideshowTimingSettings({ forceRefresh: true }),
-      listBannerCategories({ activeOnly: true })
-    ]);
-    return res.json({
-      banners,
-      settings,
-      categories,
-      timezone: NEPAL_TIMEZONE2,
-      generatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    const cacheKey = `promo-banners:${categoryId || "all"}`;
+    const { value: payload, status: cacheStatus } = await serverCache.getOrSet(
+      cacheKey,
+      { namespace: "promo-banners", ttlMs: 3e4, staleTtlMs: 12e4 },
+      async () => {
+        const [banners, settings, categories] = await Promise.all([
+          listPromotionalBanners({
+            publicOnly: true,
+            categoryId,
+            sortBy: "displayOrder",
+            sortDir: "asc"
+          }),
+          getSlideshowTimingSettings(),
+          listBannerCategories({ activeOnly: true })
+        ]);
+        return {
+          banners,
+          settings,
+          categories,
+          timezone: NEPAL_TIMEZONE2,
+          generatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+      }
+    );
+    return sendJsonWithEtag(req, res, payload, {
+      cacheControl: "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
+      cacheStatus
     });
   } catch (err) {
     console.error("[PUBLIC PROMO BANNERS ERROR]", err);
@@ -22094,6 +22980,7 @@ function onShopSeoChanged(listener) {
   };
 }
 function notifyShopSeoChanged() {
+  serverCache.invalidateNamespace("shop-public");
   for (const fn of shopSeoChangeListeners) {
     try {
       fn();
@@ -25083,12 +25970,29 @@ router14.get(
     try {
       const isPublicRequest = req.baseUrl.includes("/public");
       const { category, search, status } = req.query;
+      if (isPublicRequest) {
+        const cacheKey = `shop-public:v1products:${String(category || "")}:${String(search || "").slice(0, 80)}`;
+        const { value: products2, status: cacheStatus } = await serverCache.getOrSet(
+          cacheKey,
+          { namespace: "shop-public", ttlMs: 3e4, staleTtlMs: 12e4 },
+          () => listShopProducts({
+            publicOnly: true,
+            category: category && category !== "ALL" ? String(category) : void 0,
+            search: search ? String(search) : void 0
+          })
+        );
+        return sendJsonWithEtag(req, res, products2, {
+          cacheControl: "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
+          cacheStatus
+        });
+      }
       const products = await listShopProducts({
-        publicOnly: isPublicRequest,
-        status: !isPublicRequest && status ? String(status) : void 0,
+        publicOnly: false,
+        status: status ? String(status) : void 0,
         category: category && category !== "ALL" ? String(category) : void 0,
         search: search ? String(search) : void 0
       });
+      res.setHeader("Cache-Control", "private, no-cache");
       return res.json(products);
     } catch (err) {
       return res.status(500).json({ error: "Failed to retrieve products." });
@@ -25155,7 +26059,7 @@ import { Router as Router16 } from "express";
 import multer6 from "multer";
 import fs10 from "fs";
 import path10 from "path";
-import crypto5 from "crypto";
+import crypto8 from "crypto";
 
 // api/_server/routes/seo.ts
 import { Router as Router15 } from "express";
@@ -26108,7 +27012,7 @@ function saveShopImageLocally(buffer, mimeType) {
     "image/gif": ".gif"
   };
   const ext = extMap[mimeType] || ".jpg";
-  const filename = `shop-${Date.now()}-${crypto5.randomBytes(6).toString("hex")}${ext}`;
+  const filename = `shop-${Date.now()}-${crypto8.randomBytes(6).toString("hex")}${ext}`;
   const fullPath = path10.join(uploadsDir, filename);
   fs10.writeFileSync(fullPath, buffer);
   return {
@@ -26142,100 +27046,148 @@ function checkEnquiryTrackRateLimit(req) {
   entry.count += 1;
   return true;
 }
+var PUBLIC_SHOP_CACHE_CONTROL = "public, max-age=15, s-maxage=60, stale-while-revalidate=300";
 async function handleGetPublicProducts(req, res) {
   try {
-    const products = await listShopProducts({
-      publicOnly: true,
-      category: req.query.category ? String(req.query.category) : void 0,
-      categoryId: req.query.categoryId ? String(req.query.categoryId) : void 0,
-      brand: req.query.brand ? String(req.query.brand) : void 0,
-      availabilityStatus: req.query.availability ? String(req.query.availability) : void 0,
-      search: req.query.search ? String(req.query.search) : void 0
+    const cacheKey = `shop-public:products:${String(req.query.category || "")}:${String(req.query.categoryId || "")}:${String(req.query.brand || "")}:${String(req.query.availability || "")}:${String(req.query.search || "").slice(0, 80)}`;
+    const { value: products, status: cacheStatus } = await serverCache.getOrSet(
+      cacheKey,
+      { namespace: "shop-public", ttlMs: 3e4, staleTtlMs: 12e4 },
+      () => listShopProducts({
+        publicOnly: true,
+        category: req.query.category ? String(req.query.category) : void 0,
+        categoryId: req.query.categoryId ? String(req.query.categoryId) : void 0,
+        brand: req.query.brand ? String(req.query.brand) : void 0,
+        availabilityStatus: req.query.availability ? String(req.query.availability) : void 0,
+        search: req.query.search ? String(req.query.search) : void 0
+      })
+    );
+    return sendJsonWithEtag(req, res, products, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus
     });
-    return res.json(products);
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve public shop products." });
   }
 }
 async function handleGetPublicProductByIdOrSlug(req, res) {
   try {
-    const detail = await getPublicShopProductDetail(req.params.idOrSlug);
+    const slugKey = String(req.params.idOrSlug || "");
+    const { value: detail, status: cacheStatus } = await serverCache.getOrSet(
+      `shop-public:detail:${slugKey}`,
+      { namespace: "shop-public", ttlMs: 3e4, staleTtlMs: 12e4 },
+      () => getPublicShopProductDetail(slugKey)
+    );
     if (!detail) {
       return res.status(404).json({ error: "Published product not found." });
     }
     if (detail.redirectTo && !detail.product) {
-      return res.json({
-        redirectTo: detail.redirectTo,
-        statusCode: detail.redirectStatusCode || 301
-      });
+      return sendJsonWithEtag(
+        req,
+        res,
+        {
+          redirectTo: detail.redirectTo,
+          statusCode: detail.redirectStatusCode || 301
+        },
+        { cacheControl: PUBLIC_SHOP_CACHE_CONTROL, cacheStatus }
+      );
     }
     if (!detail.product) {
       return res.status(404).json({ error: "Published product not found." });
     }
-    return res.json({
-      ...detail.product,
-      product: detail.product,
-      relatedProducts: detail.relatedProducts
-    });
+    return sendJsonWithEtag(
+      req,
+      res,
+      {
+        ...detail.product,
+        product: detail.product,
+        relatedProducts: detail.relatedProducts
+      },
+      { cacheControl: PUBLIC_SHOP_CACHE_CONTROL, cacheStatus }
+    );
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve product details." });
   }
 }
-async function handleGetPublicCategories(_req, res) {
+async function handleGetPublicCategories(req, res) {
   try {
-    const [categories, publishedProducts] = await Promise.all([
-      listShopCategories({ activeOnly: true, skipProductCounts: true }),
-      listShopProducts({ publicOnly: true })
-    ]);
-    const publishedCounts = /* @__PURE__ */ new Map();
-    const publishedCountsByName = /* @__PURE__ */ new Map();
-    for (const p of publishedProducts) {
-      if (p.categoryId) {
-        publishedCounts.set(p.categoryId, (publishedCounts.get(p.categoryId) || 0) + 1);
-      } else if (p.category) {
-        const k = p.category.trim().toLowerCase();
-        publishedCountsByName.set(k, (publishedCountsByName.get(k) || 0) + 1);
+    const { value: mapped, status: cacheStatus } = await serverCache.getOrSet(
+      "shop-public:categories",
+      { namespace: "shop-public", ttlMs: 3e4, staleTtlMs: 12e4 },
+      async () => {
+        const [categories, publishedProducts] = await Promise.all([
+          listShopCategories({ activeOnly: true, skipProductCounts: true }),
+          listShopProducts({ publicOnly: true })
+        ]);
+        const publishedCounts = /* @__PURE__ */ new Map();
+        const publishedCountsByName = /* @__PURE__ */ new Map();
+        for (const p of publishedProducts) {
+          if (p.categoryId) {
+            publishedCounts.set(p.categoryId, (publishedCounts.get(p.categoryId) || 0) + 1);
+          } else if (p.category) {
+            const k = p.category.trim().toLowerCase();
+            publishedCountsByName.set(k, (publishedCountsByName.get(k) || 0) + 1);
+          }
+        }
+        return categories.map((cat) => ({
+          ...cat,
+          productCount: (publishedCounts.get(cat.id) || 0) + (publishedCountsByName.get(cat.name.trim().toLowerCase()) || 0)
+        }));
       }
-    }
-    return res.json(
-      categories.map((cat) => ({
-        ...cat,
-        productCount: (publishedCounts.get(cat.id) || 0) + (publishedCountsByName.get(cat.name.trim().toLowerCase()) || 0)
-      }))
     );
+    return sendJsonWithEtag(req, res, mapped, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus
+    });
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve public shop categories." });
   }
 }
 async function handleGetPublicBanners(req, res) {
   try {
-    const banners = await listShopBanners({
-      placement: req.query.placement ? String(req.query.placement) : void 0,
-      categoryId: req.query.categoryId ? String(req.query.categoryId) : void 0,
-      activeEligibleOnly: true
+    const cacheKey = `shop-public:banners:${String(req.query.placement || "")}:${String(req.query.categoryId || "")}`;
+    const { value: banners, status: cacheStatus } = await serverCache.getOrSet(
+      cacheKey,
+      { namespace: "shop-public", ttlMs: 3e4, staleTtlMs: 12e4 },
+      () => listShopBanners({
+        placement: req.query.placement ? String(req.query.placement) : void 0,
+        categoryId: req.query.categoryId ? String(req.query.categoryId) : void 0,
+        activeEligibleOnly: true
+      })
+    );
+    return sendJsonWithEtag(req, res, banners, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus
     });
-    return res.json(banners);
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve public shop banners." });
   }
 }
 async function handleGetPublicCatalog(req, res) {
   try {
-    const catalog = await queryPublicShopCatalog({
-      search: req.query.search ? String(req.query.search) : void 0,
-      category: req.query.category ? String(req.query.category) : void 0,
-      categoryId: req.query.categoryId ? String(req.query.categoryId) : void 0,
-      brand: req.query.brand ? String(req.query.brand) : void 0,
-      model: req.query.model ? String(req.query.model) : void 0,
-      availability: req.query.availability ? String(req.query.availability) : void 0,
-      minPrice: req.query.minPrice !== void 0 && req.query.minPrice !== "" ? Number(req.query.minPrice) : void 0,
-      maxPrice: req.query.maxPrice !== void 0 && req.query.maxPrice !== "" ? Number(req.query.maxPrice) : void 0,
-      sort: req.query.sort ? String(req.query.sort) : void 0,
-      featuredOnly: String(req.query.featured || "false") === "true",
-      page: req.query.page ? Number(req.query.page) : 1,
-      limit: req.query.limit ? Number(req.query.limit) : void 0
+    const cacheKey = `shop-public:catalog:${String(req.query.search || "").slice(0, 60)}:${String(req.query.category || "")}:${String(req.query.categoryId || "")}:${String(req.query.brand || "")}:${String(req.query.model || "")}:${String(req.query.availability || "")}:${String(req.query.minPrice || "")}:${String(req.query.maxPrice || "")}:${String(req.query.sort || "")}:${String(req.query.featured || "")}:${String(req.query.page || "1")}:${String(req.query.limit || "")}`;
+    const { value: catalog, status: cacheStatus } = await serverCache.getOrSet(
+      cacheKey,
+      { namespace: "shop-public", ttlMs: 3e4, staleTtlMs: 12e4 },
+      () => queryPublicShopCatalog({
+        search: req.query.search ? String(req.query.search) : void 0,
+        category: req.query.category ? String(req.query.category) : void 0,
+        categoryId: req.query.categoryId ? String(req.query.categoryId) : void 0,
+        brand: req.query.brand ? String(req.query.brand) : void 0,
+        model: req.query.model ? String(req.query.model) : void 0,
+        availability: req.query.availability ? String(req.query.availability) : void 0,
+        minPrice: req.query.minPrice !== void 0 && req.query.minPrice !== "" ? Number(req.query.minPrice) : void 0,
+        maxPrice: req.query.maxPrice !== void 0 && req.query.maxPrice !== "" ? Number(req.query.maxPrice) : void 0,
+        sort: req.query.sort ? String(req.query.sort) : void 0,
+        featuredOnly: String(req.query.featured || "false") === "true",
+        page: req.query.page ? Number(req.query.page) : 1,
+        limit: req.query.limit ? Number(req.query.limit) : void 0
+      })
+    );
+    return sendJsonWithEtag(req, res, catalog, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus
     });
-    return res.json(catalog);
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve public shop storefront catalog." });
   }
@@ -26261,10 +27213,17 @@ async function handleTrackPublicEnquiry(req, res) {
     return res.status(status).json({ error: err?.message || "Failed to record enquiry initiation." });
   }
 }
-async function handleGetPublicShopConfig(_req, res) {
+async function handleGetPublicShopConfig(req, res) {
   try {
-    const config2 = await getPublicShopConfig();
-    return res.json(config2);
+    const { value: config2, status: cacheStatus } = await serverCache.getOrSet(
+      "shop-public:config",
+      { namespace: "shop-public", ttlMs: 3e4, staleTtlMs: 12e4 },
+      () => getPublicShopConfig()
+    );
+    return sendJsonWithEtag(req, res, config2, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus
+    });
   } catch (err) {
     return res.status(500).json({ error: "Failed to retrieve storefront configuration." });
   }
@@ -30085,24 +31044,55 @@ router19.get("/overview", authenticate, async (req, res) => {
     if (branchFilter && branchFilter !== "ALL") {
       query = query.eq("branchId", branchFilter);
     }
-    const { data: repairsData, error: repairsErr } = await query;
+    const tfUpper = (timeframe || "THIS_MONTH").toUpperCase();
+    const targetPeriodMonth = tfUpper === "LAST_MONTH" || tfUpper === "SELECTED_MONTH" ? startDate.slice(0, 7) : tfUpper === "CUSTOM" && startDate && endDate && startDate.slice(0, 7) === endDate.slice(0, 7) ? startDate.slice(0, 7) : reportingMonthParam && isValidReportingMonth(reportingMonthParam) ? reportingMonthParam.trim() : currentMonthStr;
+    const canViewCompanyOverhead = REVENUE_ANALYTICS_ROLES.includes(userRole);
+    const needsMultiMonthActualOverhead = canViewCompanyOverhead && (tfUpper === "THIS_YEAR" || tfUpper === "ALL" || tfUpper === "CUSTOM" && Boolean(startDate && endDate) && startDate.slice(0, 7) !== endDate.slice(0, 7));
+    const [
+      { data: repairsData, error: repairsErr },
+      damageResult,
+      { data: usersData },
+      { data: inventoryItems },
+      periodOverheadRes,
+      multiMonthActualRes,
+      allocationWorkspace
+    ] = await Promise.all([
+      query,
+      initializeDamageStorage().then(
+        () => queryDamageRecords({
+          includeArchived: false,
+          startDate,
+          endDate,
+          limit: 2e3
+        })
+      ),
+      supabaseAdmin.from("User").select("id, name, email, role, department").eq("isActive", true),
+      supabaseAdmin.from("InventoryItem").select("id, name, brand, model, purchasePrice, sellingPrice, category"),
+      canViewCompanyOverhead ? financialStorage.listFixedOverhead({
+        accountingPeriod: targetPeriodMonth,
+        status: "ACTIVE"
+      }) : Promise.resolve({
+        summary: {
+          actualMonthlyOverhead: 0,
+          budgetedMonthlyOverhead: 0,
+          totalMonthlyOverhead: 0,
+          totalAnnualEquivalent: 0,
+          activeItemsCount: 0,
+          categories: [],
+          items: []
+        }
+      }),
+      needsMultiMonthActualOverhead ? financialStorage.listFixedOverhead({ status: "ACTIVE", expenseType: "ACTUAL" }) : Promise.resolve(null),
+      canViewCompanyOverhead ? financialStorage.getAllocationWorkspace({ reportingMonth: targetPeriodMonth }) : Promise.resolve(null)
+    ]);
     if (repairsErr) {
       console.error("[REVENUE REPAIRS QUERY ERROR]", repairsErr);
       return res.status(500).json({ error: "Failed to retrieve repair financial records" });
     }
     const allRepairs = Array.isArray(repairsData) ? repairsData : [];
-    await initializeDamageStorage();
-    const damageResult = await queryDamageRecords({
-      includeArchived: false,
-      startDate,
-      endDate,
-      limit: 2e3
-    });
     const rawDamageRecords = Array.isArray(damageResult) ? damageResult : damageResult?.records || [];
-    const { data: usersData } = await supabaseAdmin.from("User").select("id, name, email, role, department").eq("isActive", true);
     const staffMap = /* @__PURE__ */ new Map();
     (usersData || []).forEach((u) => staffMap.set(u.id, u));
-    const { data: inventoryItems } = await supabaseAdmin.from("InventoryItem").select("id, name, brand, model, purchasePrice, sellingPrice, category");
     const inventoryMap = /* @__PURE__ */ new Map();
     (inventoryItems || []).forEach((item) => inventoryMap.set(item.id, item));
     const filteredRepairs = allRepairs.filter((r) => {
@@ -30279,23 +31269,7 @@ router19.get("/overview", authenticate, async (req, res) => {
         count: 0
       });
     }
-    const tfUpper = (timeframe || "THIS_MONTH").toUpperCase();
-    const targetPeriodMonth = tfUpper === "LAST_MONTH" || tfUpper === "SELECTED_MONTH" ? startDate.slice(0, 7) : tfUpper === "CUSTOM" && startDate && endDate && startDate.slice(0, 7) === endDate.slice(0, 7) ? startDate.slice(0, 7) : reportingMonthParam && isValidReportingMonth(reportingMonthParam) ? reportingMonthParam.trim() : currentMonthStr;
-    const canViewCompanyOverhead = REVENUE_ANALYTICS_ROLES.includes(userRole);
-    const { summary: periodOverheadSummary } = canViewCompanyOverhead ? await financialStorage.listFixedOverhead({
-      accountingPeriod: targetPeriodMonth,
-      status: "ACTIVE"
-    }) : {
-      summary: {
-        actualMonthlyOverhead: 0,
-        budgetedMonthlyOverhead: 0,
-        totalMonthlyOverhead: 0,
-        totalAnnualEquivalent: 0,
-        activeItemsCount: 0,
-        categories: [],
-        items: []
-      }
-    };
+    const { summary: periodOverheadSummary } = periodOverheadRes;
     let operatingExpenses = 0;
     const isMonthlyOrLongerScope = tfUpper === "THIS_MONTH" || tfUpper === "LAST_MONTH" || tfUpper === "SELECTED_MONTH" || tfUpper === "THIS_YEAR" || tfUpper === "ALL" || tfUpper === "CUSTOM" && Boolean(startDate && endDate);
     if (canViewCompanyOverhead) {
@@ -30304,11 +31278,8 @@ router19.get("/overview", authenticate, async (req, res) => {
       } else if (tfUpper === "CUSTOM" && startDate && endDate) {
         if (startDate.slice(0, 7) === endDate.slice(0, 7)) {
           operatingExpenses = roundFinancial(periodOverheadSummary.actualMonthlyOverhead, 2);
-        } else {
-          const { expenses: allActiveActual } = await financialStorage.listFixedOverhead({
-            status: "ACTIVE",
-            expenseType: "ACTUAL"
-          });
+        } else if (multiMonthActualRes) {
+          const allActiveActual = multiMonthActualRes.expenses;
           const startMonth = startDate.slice(0, 7);
           const endMonth = endDate.slice(0, 7);
           operatingExpenses = roundFinancial(
@@ -30316,11 +31287,8 @@ router19.get("/overview", authenticate, async (req, res) => {
             2
           );
         }
-      } else if (tfUpper === "THIS_YEAR" || tfUpper === "ALL") {
-        const { expenses: allActiveActual } = await financialStorage.listFixedOverhead({
-          status: "ACTIVE",
-          expenseType: "ACTUAL"
-        });
+      } else if ((tfUpper === "THIS_YEAR" || tfUpper === "ALL") && multiMonthActualRes) {
+        const allActiveActual = multiMonthActualRes.expenses;
         const startMonth = startDate.slice(0, 7);
         const endMonth = endDate.slice(0, 7);
         operatingExpenses = roundFinancial(
@@ -30382,12 +31350,23 @@ router19.get("/overview", authenticate, async (req, res) => {
         prevRev += paid;
         prevParts += extractPartsCost(r.partsUsed, est, inventoryMap).partsCost;
       });
-      const prevDamageRes = await queryDamageRecords({
-        includeArchived: false,
-        startDate: previousStartDate,
-        endDate: previousEndDate,
-        limit: 1e3
-      });
+      const needsPrevMonthOh = canViewCompanyOverhead && (tfUpper === "THIS_MONTH" || tfUpper === "LAST_MONTH" || tfUpper === "SELECTED_MONTH");
+      const needsPrevYearOh = canViewCompanyOverhead && tfUpper === "THIS_YEAR" && !multiMonthActualRes;
+      const [prevDamageRes, prevOhRes] = await Promise.all([
+        queryDamageRecords({
+          includeArchived: false,
+          startDate: previousStartDate,
+          endDate: previousEndDate,
+          limit: 1e3
+        }),
+        needsPrevMonthOh ? financialStorage.listFixedOverhead({
+          accountingPeriod: previousStartDate.slice(0, 7),
+          status: "ACTIVE"
+        }) : needsPrevYearOh ? financialStorage.listFixedOverhead({
+          status: "ACTIVE",
+          expenseType: "ACTUAL"
+        }) : Promise.resolve(null)
+      ]);
       const rawPrevDamages = Array.isArray(prevDamageRes) ? prevDamageRes : prevDamageRes?.records || [];
       const prevScopedIds = new Set(prevRepairs.map((r) => r.id));
       const prevScopedNums = new Set(prevRepairs.map((r) => r.repairNumber).filter(Boolean));
@@ -30404,17 +31383,10 @@ router19.get("/overview", authenticate, async (req, res) => {
       const prevDmgCost = prevDamages.reduce((s, d) => s + Number(d.estimatedCost || 0), 0);
       let prevOverhead = 0;
       if (canViewCompanyOverhead) {
-        if (tfUpper === "THIS_MONTH" || tfUpper === "LAST_MONTH" || tfUpper === "SELECTED_MONTH") {
-          const { summary: prevOhSummary } = await financialStorage.listFixedOverhead({
-            accountingPeriod: previousStartDate.slice(0, 7),
-            status: "ACTIVE"
-          });
-          prevOverhead = roundFinancial(prevOhSummary.actualMonthlyOverhead, 2);
+        if (needsPrevMonthOh && prevOhRes) {
+          prevOverhead = roundFinancial(prevOhRes.summary.actualMonthlyOverhead, 2);
         } else if (tfUpper === "THIS_YEAR") {
-          const { expenses: prevActual } = await financialStorage.listFixedOverhead({
-            status: "ACTIVE",
-            expenseType: "ACTUAL"
-          });
+          const prevActual = multiMonthActualRes?.expenses || prevOhRes?.expenses || [];
           const pStartMonth = previousStartDate.slice(0, 7);
           const pEndMonth = previousEndDate.slice(0, 7);
           prevOverhead = roundFinancial(
@@ -30443,9 +31415,6 @@ router19.get("/overview", authenticate, async (req, res) => {
         previousRepairsCount: prevRepairs.length
       };
     }
-    const allocationWorkspace = canViewCompanyOverhead ? await financialStorage.getAllocationWorkspace({
-      reportingMonth: targetPeriodMonth
-    }) : null;
     const portfolioSummary = allocationWorkspace ? summarizePortfolioKPIs(allocationWorkspace.calculation) : null;
     const categoryBreakdown = Array.from(categoryStatsMap.values()).sort((a, b) => b.revenue - a.revenue).map((c) => ({
       ...c,
@@ -30600,19 +31569,25 @@ router19.get("/repairs", authenticate, async (req, res) => {
     if (techFilter && techFilter !== "ALL") {
       query = query.eq("technicianId", techFilter);
     }
-    const { data: repairsData, error } = await query;
+    const [
+      { data: repairsData, error },
+      { data: usersData },
+      { data: inventoryItems },
+      damageResult
+    ] = await Promise.all([
+      query,
+      supabaseAdmin.from("User").select("id, name, email, role"),
+      supabaseAdmin.from("InventoryItem").select("id, purchasePrice"),
+      initializeDamageStorage().then(() => queryDamageRecords({ includeArchived: false, limit: 2e3 }))
+    ]);
     if (error) {
       return res.status(500).json({ error: error.message });
     }
     const rawList = Array.isArray(repairsData) ? repairsData : [];
-    const { data: usersData } = await supabaseAdmin.from("User").select("id, name, email, role");
     const staffMap = /* @__PURE__ */ new Map();
     (usersData || []).forEach((u) => staffMap.set(u.id, u));
-    const { data: inventoryItems } = await supabaseAdmin.from("InventoryItem").select("id, purchasePrice");
     const inventoryMap = /* @__PURE__ */ new Map();
     (inventoryItems || []).forEach((item) => inventoryMap.set(item.id, item));
-    await initializeDamageStorage();
-    const damageResult = await queryDamageRecords({ includeArchived: false, limit: 2e3 });
     const damageRecords = Array.isArray(damageResult) ? damageResult : damageResult?.records || [];
     const damageByRepair = /* @__PURE__ */ new Map();
     damageRecords.forEach((d) => {
@@ -31171,12 +32146,6 @@ router19.get("/reports", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async
     const prevMo = mo === 1 ? 12 : mo - 1;
     const prevYr = mo === 1 ? yr - 1 : yr;
     const previousMonth = `${prevYr}-${String(prevMo).padStart(2, "0")}`;
-    const [currentWorkspace, previousWorkspace, allOverheadData, allUnitEconomics] = await Promise.all([
-      financialStorage.getAllocationWorkspace({ reportingMonth }),
-      financialStorage.getAllocationWorkspace({ reportingMonth: previousMonth }),
-      financialStorage.listFixedOverhead({ status: "ALL" }),
-      financialStorage.listUnitEconomics({ reportingMonth: "ALL", includeInactive: false })
-    ]);
     const { startDate, endDate } = getNepalDateRange("SELECTED_MONTH", void 0, void 0, reportingMonth);
     const reportBounds = getUtcBufferedIsoBounds(startDate, endDate);
     let reportRepairQuery = supabaseAdmin.from("Repair").select("id, totalPaid, estimatedCost, partsUsed, problemDescription, deviceBrand, createdAt, status");
@@ -31186,8 +32155,21 @@ router19.get("/reports", authenticate, authorize(REVENUE_ANALYTICS_ROLES), async
     if (reportBounds.endIso) {
       reportRepairQuery = reportRepairQuery.lte("createdAt", reportBounds.endIso);
     }
-    const { data: repairsInDb } = await reportRepairQuery;
-    const { data: inventoryItems } = await supabaseAdmin.from("InventoryItem").select("id, purchasePrice");
+    const [
+      currentWorkspace,
+      previousWorkspace,
+      allOverheadData,
+      allUnitEconomics,
+      { data: repairsInDb },
+      { data: inventoryItems }
+    ] = await Promise.all([
+      financialStorage.getAllocationWorkspace({ reportingMonth }),
+      financialStorage.getAllocationWorkspace({ reportingMonth: previousMonth }),
+      financialStorage.listFixedOverhead({ status: "ALL" }),
+      financialStorage.listUnitEconomics({ reportingMonth: "ALL", includeInactive: false }),
+      reportRepairQuery,
+      supabaseAdmin.from("InventoryItem").select("id, purchasePrice")
+    ]);
     const inventoryMap = /* @__PURE__ */ new Map();
     (inventoryItems || []).forEach((it) => inventoryMap.set(it.id, it));
     const monthRepairs = (repairsInDb || []).filter((r) => {
@@ -31356,7 +32338,7 @@ var revenue_default = router19;
 import { Router as Router20 } from "express";
 import path14 from "path";
 import fs14 from "fs";
-import crypto6 from "crypto";
+import crypto9 from "crypto";
 import bcrypt3 from "bcryptjs";
 import multer7 from "multer";
 import { v4 as uuidv422 } from "uuid";
@@ -32625,8 +33607,8 @@ router20.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]),
       return res.status(401).json({ error: "Current password is incorrect." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").eq("isUsed", false);
-    const code = crypto6.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto6.createHash("sha256").update(code).digest("hex");
+    const code = crypto9.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto9.createHash("sha256").update(code).digest("hex");
     const ticketId = uuidv422();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
@@ -32702,7 +33684,7 @@ router20.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Verification code has expired." });
     }
-    const inputHash = crypto6.createHash("sha256").update(cleanCode).digest("hex");
+    const inputHash = crypto9.createHash("sha256").update(cleanCode).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -32713,8 +33695,8 @@ router20.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       return res.status(409).json({ error: "Another staff account already uses this email address." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
-    const newCode = crypto6.randomInt(1e5, 1e6).toString();
-    const newCodeHash = crypto6.createHash("sha256").update(newCode).digest("hex");
+    const newCode = crypto9.randomInt(1e5, 1e6).toString();
+    const newCodeHash = crypto9.createHash("sha256").update(newCode).digest("hex");
     const newTicket = uuidv422();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("User").update({
@@ -32778,7 +33760,7 @@ router20.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]),
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Confirmation code has expired." });
     }
-    const inputHash = crypto6.createHash("sha256").update(String(code).trim()).digest("hex");
+    const inputHash = crypto9.createHash("sha256").update(String(code).trim()).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -32839,6 +33821,18 @@ router20.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]),
   } catch (err) {
     console.error("[SUPERADMIN CONFIRM EMAIL ERROR]", err);
     return res.status(500).json({ error: "Failed to finalize email change." });
+  }
+});
+router20.get("/performance", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), (_req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({
+      success: true,
+      ...getPerformanceSummary()
+    });
+  } catch (err) {
+    console.error("[ADMIN PERFORMANCE TELEMETRY ERROR]", err?.message || err);
+    return res.status(500).json({ error: "Failed to retrieve performance telemetry." });
   }
 });
 var superAdmin_default = router20;
@@ -32987,6 +33981,7 @@ router21.post("/devices/:id/revoke", async (req, res) => {
       updatedAt: nowIso
     }).eq("id", id);
     if (updateErr) throw updateErr;
+    invalidateAuthCache(device.userId);
     await logAudit({
       userId: req.user?.id,
       userEmail: req.user?.email,
@@ -33610,7 +34605,7 @@ import { Router as Router22 } from "express";
 import multer8 from "multer";
 import fs15 from "fs";
 import path15 from "path";
-import crypto7 from "crypto";
+import crypto10 from "crypto";
 var router22 = Router22();
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set([
   "image/jpeg",
@@ -33653,7 +34648,7 @@ function saveFileLocally(buffer, originalName, mimeType) {
     }
   }
   const ext = path15.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
-  const filename = `${Date.now()}-${crypto7.randomBytes(6).toString("hex")}${ext}`;
+  const filename = `${Date.now()}-${crypto10.randomBytes(6).toString("hex")}${ext}`;
   const filePath = path15.join(uploadsDir, filename);
   fs15.writeFileSync(filePath, buffer);
   return {
@@ -33685,7 +34680,7 @@ function saveBase64Locally(base64Data) {
   } else {
     buffer = Buffer.from(base64Data, "base64");
   }
-  const filename = `${Date.now()}-${crypto7.randomBytes(6).toString("hex")}${ext}`;
+  const filename = `${Date.now()}-${crypto10.randomBytes(6).toString("hex")}${ext}`;
   const filePath = path15.join(uploadsDir, filename);
   fs15.writeFileSync(filePath, buffer);
   return {
@@ -34744,15 +35739,19 @@ async function executePublicRepairTracking(params) {
 // api/_server/routes/public.ts
 import fs16 from "fs";
 import path16 from "path";
-import crypto8 from "crypto";
+import crypto11 from "crypto";
 var router24 = Router24();
 var handlePublicSlides = async (req, res) => {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0");
-    res.setHeader("Pragma", "no-cache");
-    res.setHeader("Expires", "0");
-    const slides = await getSlides(true);
-    return res.json(slides || []);
+    const { value: slides, status: cacheStatus } = await serverCache.getOrSet(
+      "public-slides:list",
+      { namespace: "public-slides", ttlMs: 3e4, staleTtlMs: 12e4 },
+      async () => await getSlides(true) || []
+    );
+    return sendJsonWithEtag(req, res, slides, {
+      cacheControl: "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
+      cacheStatus
+    });
   } catch (err) {
     console.error("[PUBLIC SLIDES EXCEPTION]", err);
     return res.status(500).json({ error: "Failed to retrieve public slides." });
@@ -34766,12 +35765,18 @@ var handlePublicSlideById = async (req, res) => {
     if (!id || id === "undefined" || id === "null") {
       return res.status(400).json({ error: "Valid slide ID is required." });
     }
-    const slide = await getSlideById(id);
+    const { value: slide, status: cacheStatus } = await serverCache.getOrSet(
+      `public-slides:id:${id}`,
+      { namespace: "public-slides", ttlMs: 3e4, staleTtlMs: 12e4 },
+      () => getSlideById(id)
+    );
     if (!slide) {
       return res.status(404).json({ error: `Slide with ID '${id}' not found.` });
     }
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0");
-    return res.json(slide);
+    return sendJsonWithEtag(req, res, slide, {
+      cacheControl: "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
+      cacheStatus
+    });
   } catch (err) {
     console.error("[PUBLIC SLIDE BY ID EXCEPTION]", err);
     return res.status(500).json({ error: "Failed to retrieve slide." });
@@ -34887,7 +35892,7 @@ var handlePublicContact = async (req, res) => {
     const cleanSubject = typeof subject === "string" && subject.trim().length > 0 ? subject.trim().slice(0, 150) : "General Inquiry";
     const cleanMessage = message.trim().slice(0, 3e3);
     const clientIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "unknown";
-    const messageHash = crypto8.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
+    const messageHash = crypto11.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
     const rateCheck = checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
     if (!rateCheck.allowed) {
       if (rateCheck.isDuplicate) {
@@ -35186,11 +36191,17 @@ router24.get("/dashboard/stats", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve dashboard overview." });
   }
 });
-var handleGetSystemTheme = async (_req, res) => {
+var handleGetSystemTheme = async (req, res) => {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0");
-    const themeConfig = await getSystemThemeConfigAsync();
-    return res.json(themeConfig);
+    const { value: themeConfig, status: cacheStatus } = await serverCache.getOrSet(
+      "system-theme:config",
+      { namespace: "system-theme", ttlMs: 3e4, staleTtlMs: 12e4 },
+      () => getSystemThemeConfigAsync()
+    );
+    return sendJsonWithEtag(req, res, themeConfig, {
+      cacheControl: "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
+      cacheStatus
+    });
   } catch (err) {
     try {
       const fallback = getSystemThemeConfig();
@@ -35202,6 +36213,39 @@ var handleGetSystemTheme = async (_req, res) => {
 };
 router24.get("/system-theme", handleGetSystemTheme);
 router24.get("/public/system-theme", handleGetSystemTheme);
+var vitalsRateMap = /* @__PURE__ */ new Map();
+var handlePostWebVitals = (req, res) => {
+  try {
+    const ip = (req.headers["x-forwarded-for"] || req.ip || "unknown").split(",")[0].trim().slice(0, 64);
+    const now = Date.now();
+    const bucket = vitalsRateMap.get(ip);
+    if (!bucket || now > bucket.resetAt) {
+      vitalsRateMap.set(ip, { count: 1, resetAt: now + 6e4 });
+      if (vitalsRateMap.size > 2e3) {
+        for (const [k, v] of vitalsRateMap.entries()) {
+          if (now > v.resetAt) vitalsRateMap.delete(k);
+        }
+      }
+    } else if (bucket.count >= 60) {
+      return res.status(429).json({ accepted: 0 });
+    } else {
+      bucket.count += 1;
+    }
+    const body = req.body;
+    const rawList = Array.isArray(body?.metrics) ? body.metrics : body && typeof body === "object" ? [body] : [];
+    let accepted = 0;
+    for (const item of rawList.slice(0, 12)) {
+      if (item && typeof item === "object" && recordWebVital(item)) {
+        accepted += 1;
+      }
+    }
+    return res.status(202).json({ accepted });
+  } catch {
+    return res.status(400).json({ accepted: 0 });
+  }
+};
+router24.post("/vitals", handlePostWebVitals);
+router24.post("/public/vitals", handlePostWebVitals);
 var public_default = router24;
 
 // api/_server/routes/sms.ts
@@ -36772,9 +37816,635 @@ router26.get("/repairs", async (req, res) => {
 });
 var technicianManager_default = router26;
 
+// api/_server/routes/jobs.ts
+import { Router as Router27 } from "express";
+
+// api/_server/services/backgroundJobs.ts
+import crypto12 from "node:crypto";
+import { v4 as uuidv426 } from "uuid";
+var JOB_ROLE_REQUIREMENTS = {
+  REPAIR_PRICES_EXPORT: ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"],
+  REPAIRS_EXPORT: ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST", "ACCOUNTANT"],
+  BATTERY_WARRANTIES_EXPORT: [
+    "SUPER_ADMIN",
+    "ADMIN",
+    "MANAGER",
+    "RECEPTIONIST",
+    "ACCOUNTANT",
+    "LEAD_TECHNICIAN",
+    "TECHNICIAN",
+    "TECHNICAL_ASSISTANT",
+    "STAFF"
+  ]
+};
+var JOB_LABELS = {
+  REPAIR_PRICES_EXPORT: "Repair Price Directory Export",
+  REPAIRS_EXPORT: "Repair Tickets Export",
+  BATTERY_WARRANTIES_EXPORT: "Battery Warranties Export"
+};
+var MAX_CONCURRENT_JOBS = 2;
+var MAX_STORED_JOBS = 100;
+var ARTIFACT_TTL_MS = 15 * 60 * 1e3;
+var MAX_ARTIFACT_STORE_BYTES = 25 * 1024 * 1024;
+var jobsMap = /* @__PURE__ */ new Map();
+var artifactsMap = /* @__PURE__ */ new Map();
+var pendingQueue = [];
+var activeWorkers = 0;
+var customHandlers = /* @__PURE__ */ new Map();
+function isRoleAuthorizedForJobType(role, type) {
+  const normalized = normalizeRole(role || "");
+  const allowed = JOB_ROLE_REQUIREMENTS[type];
+  return Array.isArray(allowed) && allowed.includes(normalized);
+}
+function canUserAccessJob(actor, job) {
+  if (job.createdById === actor.id) return true;
+  const role = normalizeRole(actor.role || "");
+  return role === "SUPER_ADMIN" || role === "ADMIN";
+}
+function canonicalizeParams(input) {
+  if (input === null || input === void 0) return null;
+  if (Array.isArray(input)) return input.map(canonicalizeParams);
+  if (typeof input === "object") {
+    const sorted = {};
+    for (const k of Object.keys(input).sort()) {
+      const val = input[k];
+      if (val !== void 0 && val !== "") {
+        sorted[k] = canonicalizeParams(val);
+      }
+    }
+    return sorted;
+  }
+  return input;
+}
+function buildDedupeKey(userId, type, params) {
+  return crypto12.createHash("sha256").update(JSON.stringify({ userId, type, params: canonicalizeParams(params) })).digest("hex");
+}
+function pruneArtifacts() {
+  const now = Date.now();
+  for (const [jobId, artifact] of artifactsMap.entries()) {
+    if (artifact.expiresAt <= now) {
+      artifactsMap.delete(jobId);
+      const job = jobsMap.get(jobId);
+      if (job) job.downloadAvailable = false;
+    }
+  }
+  let totalBytes = 0;
+  for (const artifact of artifactsMap.values()) {
+    totalBytes += artifact.sizeBytes;
+  }
+  if (totalBytes > MAX_ARTIFACT_STORE_BYTES) {
+    for (const [jobId, artifact] of artifactsMap.entries()) {
+      if (totalBytes <= MAX_ARTIFACT_STORE_BYTES) break;
+      artifactsMap.delete(jobId);
+      totalBytes -= artifact.sizeBytes;
+      const job = jobsMap.get(jobId);
+      if (job) job.downloadAvailable = false;
+    }
+  }
+}
+function pruneOldJobs() {
+  if (jobsMap.size <= MAX_STORED_JOBS) return;
+  for (const [jobId, job] of jobsMap.entries()) {
+    if (jobsMap.size <= MAX_STORED_JOBS) break;
+    if (job.status === "COMPLETED" || job.status === "FAILED") {
+      jobsMap.delete(jobId);
+      artifactsMap.delete(jobId);
+    }
+  }
+}
+function toPublicView(job, deduplicated = false) {
+  const artifact = artifactsMap.get(job.id);
+  const downloadAvailable = Boolean(artifact && artifact.expiresAt > Date.now() && job.status === "COMPLETED");
+  return {
+    id: job.id,
+    type: job.type,
+    label: job.label,
+    status: job.status,
+    createdById: job.createdById,
+    createdByName: job.createdByName,
+    attempts: job.attempts,
+    maxAttempts: job.maxAttempts,
+    createdAt: job.createdAt,
+    startedAt: job.startedAt,
+    completedAt: job.completedAt,
+    filename: job.filename,
+    contentType: job.contentType,
+    sizeBytes: job.sizeBytes,
+    rowCount: job.rowCount,
+    error: job.error,
+    downloadAvailable,
+    ...deduplicated ? { deduplicated: true } : {}
+  };
+}
+function isTransientJobError(err) {
+  const status = err?.status || err?.statusCode;
+  if (status === 400 || status === 401 || status === 403 || status === 404 || status === 422) {
+    return false;
+  }
+  const msg = String(err?.message || "").toLowerCase();
+  if (msg.includes("validation") || msg.includes("unauthorized") || msg.includes("forbidden") || msg.includes("select at least one") || msg.includes("no selected records")) {
+    return false;
+  }
+  return true;
+}
+async function runJobHandler(job) {
+  const custom = customHandlers.get(job.type);
+  if (custom) {
+    return custom(job.params, job.actor);
+  }
+  switch (job.type) {
+    case "REPAIR_PRICES_EXPORT": {
+      const res = await exportRepairPricesFile(job.params);
+      return {
+        buffer: res.buffer,
+        filename: res.filename,
+        contentType: res.contentType,
+        rowCount: res.rowCount
+      };
+    }
+    case "REPAIRS_EXPORT": {
+      return exportRepairsExcelBuffer(job.params);
+    }
+    case "BATTERY_WARRANTIES_EXPORT": {
+      return exportBatteryWarrantiesExcelBuffer(job.params);
+    }
+    default:
+      throw new Error(`Unsupported background job type: ${job.type}`);
+  }
+}
+async function executeJob(jobId) {
+  const job = jobsMap.get(jobId);
+  if (!job) return;
+  job.status = "PROCESSING";
+  job.startedAt = job.startedAt || (/* @__PURE__ */ new Date()).toISOString();
+  job.error = void 0;
+  while (job.attempts < job.maxAttempts) {
+    job.attempts += 1;
+    try {
+      const result = await runJobHandler(job);
+      const artifact = {
+        buffer: result.buffer,
+        filename: result.filename,
+        contentType: result.contentType,
+        sizeBytes: result.buffer.length,
+        rowCount: result.rowCount,
+        expiresAt: Date.now() + ARTIFACT_TTL_MS
+      };
+      artifactsMap.set(job.id, artifact);
+      pruneArtifacts();
+      job.status = "COMPLETED";
+      job.completedAt = (/* @__PURE__ */ new Date()).toISOString();
+      job.filename = artifact.filename;
+      job.contentType = artifact.contentType;
+      job.sizeBytes = artifact.sizeBytes;
+      job.rowCount = artifact.rowCount;
+      job.downloadAvailable = true;
+      job.error = void 0;
+      logAudit({
+        userId: job.actor.id,
+        userEmail: job.actor.email,
+        userName: job.actor.name,
+        userRole: job.actor.role,
+        action: "BACKGROUND_JOB_COMPLETED",
+        resource: "BackgroundJob",
+        resourceId: job.id,
+        status: "SUCCESS",
+        details: {
+          type: job.type,
+          filename: job.filename,
+          sizeBytes: job.sizeBytes,
+          rowCount: job.rowCount,
+          attempts: job.attempts
+        }
+      }).catch(() => {
+      });
+      return;
+    } catch (err) {
+      const message = err?.message || "Background job execution failed.";
+      const canRetry = job.attempts < job.maxAttempts && isTransientJobError(err);
+      console.error(
+        `[BACKGROUND_JOB] id=${job.id} type=${job.type} attempt=${job.attempts}/${job.maxAttempts} error=${message}`
+      );
+      if (canRetry) {
+        const delayMs = 200 * Math.pow(2, job.attempts - 1);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+      job.status = "FAILED";
+      job.completedAt = (/* @__PURE__ */ new Date()).toISOString();
+      job.error = message;
+      job.downloadAvailable = false;
+      logAudit({
+        userId: job.actor.id,
+        userEmail: job.actor.email,
+        userName: job.actor.name,
+        userRole: job.actor.role,
+        action: "BACKGROUND_JOB_FAILED",
+        resource: "BackgroundJob",
+        resourceId: job.id,
+        status: "FAILED",
+        details: {
+          type: job.type,
+          error: message,
+          attempts: job.attempts
+        }
+      }).catch(() => {
+      });
+      return;
+    }
+  }
+}
+function scheduleDrain() {
+  if (activeWorkers >= MAX_CONCURRENT_JOBS || pendingQueue.length === 0) {
+    return;
+  }
+  while (activeWorkers < MAX_CONCURRENT_JOBS && pendingQueue.length > 0) {
+    const nextJobId = pendingQueue.shift();
+    if (!nextJobId) continue;
+    activeWorkers += 1;
+    Promise.resolve().then(() => executeJob(nextJobId)).catch((err) => {
+      console.error(`[BACKGROUND_JOB] unhandled worker crash id=${nextJobId}:`, err);
+    }).finally(() => {
+      activeWorkers = Math.max(0, activeWorkers - 1);
+      scheduleDrain();
+    });
+  }
+}
+function enqueueBackgroundJob(type, params, actor, options = {}) {
+  const dedupeKey = buildDedupeKey(actor.id, type, params || {});
+  for (const existing of jobsMap.values()) {
+    if (existing.dedupeKey === dedupeKey && (existing.status === "QUEUED" || existing.status === "PROCESSING")) {
+      return { job: toPublicView(existing, true), deduplicated: true };
+    }
+  }
+  const maxAttempts = Math.min(5, Math.max(1, options.maxAttempts ?? 3));
+  const job = {
+    id: uuidv426(),
+    type,
+    label: JOB_LABELS[type] || type,
+    status: "QUEUED",
+    createdById: actor.id,
+    createdByName: actor.name,
+    attempts: 0,
+    maxAttempts,
+    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+    downloadAvailable: false,
+    params: { ...params || {} },
+    dedupeKey,
+    actor
+  };
+  jobsMap.set(job.id, job);
+  pruneOldJobs();
+  pendingQueue.push(job.id);
+  logAudit({
+    userId: actor.id,
+    userEmail: actor.email,
+    userName: actor.name,
+    userRole: actor.role,
+    action: "BACKGROUND_JOB_QUEUED",
+    resource: "BackgroundJob",
+    resourceId: job.id,
+    status: "SUCCESS",
+    details: { type: job.type }
+  }).catch(() => {
+  });
+  process.nextTick(() => {
+    scheduleDrain();
+  });
+  return { job: toPublicView(job, false), deduplicated: false };
+}
+function listBackgroundJobsForActor(actor) {
+  pruneArtifacts();
+  const isAdmin = ["SUPER_ADMIN", "ADMIN"].includes(normalizeRole(actor.role || ""));
+  return Array.from(jobsMap.values()).filter((job) => isAdmin ? canUserAccessJob(actor, job) : job.createdById === actor.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30).map((j) => toPublicView(j));
+}
+function getBackgroundJobForActor(jobId, actor) {
+  pruneArtifacts();
+  const job = jobsMap.get(jobId);
+  if (!job) return { status: "NOT_FOUND" };
+  if (!canUserAccessJob(actor, job)) return { status: "FORBIDDEN" };
+  return { status: "OK", job: toPublicView(job) };
+}
+function getBackgroundJobArtifactForActor(jobId, actor) {
+  pruneArtifacts();
+  const job = jobsMap.get(jobId);
+  if (!job) return { status: "NOT_FOUND" };
+  if (!canUserAccessJob(actor, job)) return { status: "FORBIDDEN" };
+  if (job.status !== "COMPLETED") return { status: "NOT_READY" };
+  const artifact = artifactsMap.get(jobId);
+  if (!artifact || artifact.expiresAt <= Date.now()) {
+    job.downloadAvailable = false;
+    return { status: "EXPIRED" };
+  }
+  return { status: "OK", job: toPublicView(job), artifact };
+}
+function retryBackgroundJobForActor(jobId, actor) {
+  const job = jobsMap.get(jobId);
+  if (!job) return { status: "NOT_FOUND" };
+  if (!canUserAccessJob(actor, job)) return { status: "FORBIDDEN" };
+  if (job.status !== "FAILED") return { status: "INVALID_STATE" };
+  job.status = "QUEUED";
+  job.attempts = 0;
+  job.completedAt = void 0;
+  job.error = void 0;
+  job.downloadAvailable = false;
+  pendingQueue.push(job.id);
+  process.nextTick(() => {
+    scheduleDrain();
+  });
+  return { status: "OK", job: toPublicView(job) };
+}
+
+// api/_server/routes/jobs.ts
+var router27 = Router27();
+var SUPPORTED_JOB_TYPES = /* @__PURE__ */ new Set([
+  "REPAIR_PRICES_EXPORT",
+  "REPAIRS_EXPORT",
+  "BATTERY_WARRANTIES_EXPORT"
+]);
+function getActorFromReq(req) {
+  return {
+    id: req.user.id,
+    email: req.user.email,
+    name: req.user.name,
+    role: req.user.role
+  };
+}
+router27.post("/enqueue", authenticate, (req, res) => {
+  const rawType = String(req.body?.type || "").toUpperCase().trim();
+  if (!SUPPORTED_JOB_TYPES.has(rawType)) {
+    return res.status(400).json({
+      success: false,
+      error: `Unsupported background job type "${rawType}".`
+    });
+  }
+  const actor = getActorFromReq(req);
+  if (!isRoleAuthorizedForJobType(actor.role, rawType)) {
+    return res.status(403).json({
+      success: false,
+      error: "Forbidden: Your role is not authorized to queue this job."
+    });
+  }
+  const rawParams = req.body?.params && typeof req.body.params === "object" ? req.body.params : {};
+  const { job, deduplicated } = enqueueBackgroundJob(rawType, rawParams, actor);
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(202).json({
+    success: true,
+    queued: true,
+    deduplicated,
+    job,
+    message: "Export queued successfully. You can continue working while the report is generated."
+  });
+});
+router27.get("/", authenticate, (req, res) => {
+  const actor = getActorFromReq(req);
+  const jobs = listBackgroundJobsForActor(actor);
+  res.setHeader("Cache-Control", "no-store");
+  return res.json({ success: true, jobs });
+});
+router27.get("/:id", authenticate, (req, res) => {
+  const actor = getActorFromReq(req);
+  const outcome = getBackgroundJobForActor(req.params.id, actor);
+  res.setHeader("Cache-Control", "no-store");
+  if (outcome.status === "NOT_FOUND") {
+    return res.status(404).json({ success: false, error: "Background job not found." });
+  }
+  if (outcome.status === "FORBIDDEN") {
+    return res.status(403).json({ success: false, error: "Forbidden: You do not have access to this job." });
+  }
+  if (outcome.status !== "OK") {
+    return res.status(400).json({ success: false, error: "Unable to retrieve background job." });
+  }
+  return res.json({ success: true, job: outcome.job });
+});
+router27.post("/:id/retry", authenticate, (req, res) => {
+  const actor = getActorFromReq(req);
+  const outcome = retryBackgroundJobForActor(req.params.id, actor);
+  res.setHeader("Cache-Control", "no-store");
+  if (outcome.status === "NOT_FOUND") {
+    return res.status(404).json({ success: false, error: "Background job not found." });
+  }
+  if (outcome.status === "FORBIDDEN") {
+    return res.status(403).json({ success: false, error: "Forbidden: You cannot retry this job." });
+  }
+  if (outcome.status === "INVALID_STATE") {
+    return res.status(409).json({ success: false, error: "Only failed jobs can be retried." });
+  }
+  if (outcome.status !== "OK") {
+    return res.status(400).json({ success: false, error: "Unable to retry background job." });
+  }
+  return res.status(202).json({
+    success: true,
+    queued: true,
+    job: outcome.job,
+    message: "Export re-queued successfully. You can continue working while the report is generated."
+  });
+});
+router27.get("/:id/download", authenticate, (req, res) => {
+  const actor = getActorFromReq(req);
+  const outcome = getBackgroundJobArtifactForActor(req.params.id, actor);
+  if (outcome.status === "NOT_FOUND") {
+    return res.status(404).json({ success: false, error: "Background job not found." });
+  }
+  if (outcome.status === "FORBIDDEN") {
+    return res.status(403).json({ success: false, error: "Forbidden: You do not have access to this job file." });
+  }
+  if (outcome.status === "NOT_READY") {
+    return res.status(409).json({ success: false, error: "Export is still being generated." });
+  }
+  if (outcome.status === "EXPIRED") {
+    return res.status(410).json({
+      success: false,
+      error: "Export file has expired from temporary cache. Please trigger a fresh export."
+    });
+  }
+  if (outcome.status !== "OK") {
+    return res.status(400).json({ success: false, error: "Unable to download export." });
+  }
+  const { artifact } = outcome;
+  const safeName = artifact.filename.replace(/["\\\r\n]/g, "_");
+  res.setHeader("Content-Type", artifact.contentType);
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`
+  );
+  res.setHeader("Content-Length", String(artifact.sizeBytes));
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  return res.status(200).end(artifact.buffer);
+});
+var jobs_default = router27;
+
+// api/_server/middleware/compression.ts
+import zlib from "node:zlib";
+var MIN_COMPRESS_BYTES = 1024;
+var MAX_BUFFER_BYTES = 5 * 1024 * 1024;
+function isCompressibleContentType(rawType) {
+  if (!rawType) return true;
+  const ct = String(rawType).toLowerCase().split(";")[0].trim();
+  if (!ct) return true;
+  if (ct === "text/event-stream" || ct.startsWith("application/vnd.openxmlformats-") || ct.startsWith("image/") || ct.startsWith("video/") || ct.startsWith("audio/") || ct.startsWith("font/") || ct === "application/pdf" || ct === "application/zip" || ct === "application/gzip" || ct === "application/octet-stream") {
+    return false;
+  }
+  if (ct.startsWith("text/") || ct === "application/json" || ct.endsWith("+json") || ct === "application/javascript" || ct === "application/xml" || ct.endsWith("+xml") || ct === "image/svg+xml" || ct === "application/x-www-form-urlencoded") {
+    return true;
+  }
+  return false;
+}
+function chooseEncoding(acceptEncodingHeader) {
+  const header = Array.isArray(acceptEncodingHeader) ? acceptEncodingHeader.join(",").toLowerCase() : String(acceptEncodingHeader || "").toLowerCase();
+  if (!header) return null;
+  if (/\bbr\b/.test(header)) return "br";
+  if (/\bgzip\b/.test(header)) return "gzip";
+  return null;
+}
+function createCompressionMiddleware(options = {}) {
+  const threshold = options.thresholdBytes ?? MIN_COMPRESS_BYTES;
+  return function compressionMiddleware(req, res, next) {
+    if (!options.allowUnderVercelEnv && process.env.VERCEL) {
+      return next();
+    }
+    if (req.method === "HEAD" || req.method === "OPTIONS") {
+      return next();
+    }
+    const reqPath = req.path || req.url || "";
+    if (reqPath.startsWith("/api/events")) {
+      return next();
+    }
+    const encoding = chooseEncoding(req.headers["accept-encoding"]);
+    if (!encoding) {
+      return next();
+    }
+    res.vary("Accept-Encoding");
+    const origWrite = res.write.bind(res);
+    const origEnd = res.end.bind(res);
+    const origWriteHead = res.writeHead.bind(res);
+    let passthrough = false;
+    let totalBytes = 0;
+    const chunks = [];
+    let pendingStatusCode;
+    let pendingStatusMessage;
+    function shouldSkipCompression() {
+      const status = pendingStatusCode ?? res.statusCode;
+      if (status < 200 || status === 204 || status === 304) return true;
+      if (res.getHeader("content-encoding")) return true;
+      if (!isCompressibleContentType(res.getHeader("content-type"))) return true;
+      return false;
+    }
+    function flushPassthrough() {
+      if (passthrough) return;
+      passthrough = true;
+      if (pendingStatusCode !== void 0) {
+        if (pendingStatusMessage !== void 0) {
+          origWriteHead(pendingStatusCode, pendingStatusMessage);
+        } else {
+          origWriteHead(pendingStatusCode);
+        }
+        pendingStatusCode = void 0;
+      }
+      for (const c of chunks) {
+        origWrite(c);
+      }
+      chunks.length = 0;
+    }
+    res.writeHead = function(statusCode, reasonOrHeaders, maybeHeaders) {
+      if (passthrough) {
+        return origWriteHead(statusCode, reasonOrHeaders, maybeHeaders);
+      }
+      pendingStatusCode = statusCode;
+      let headersObj;
+      if (typeof reasonOrHeaders === "string") {
+        pendingStatusMessage = reasonOrHeaders;
+        if (maybeHeaders && typeof maybeHeaders === "object") headersObj = maybeHeaders;
+      } else if (reasonOrHeaders && typeof reasonOrHeaders === "object") {
+        headersObj = reasonOrHeaders;
+      }
+      if (headersObj) {
+        for (const [k, v] of Object.entries(headersObj)) {
+          if (v !== void 0) res.setHeader(k, v);
+        }
+      }
+      if (shouldSkipCompression()) {
+        flushPassthrough();
+      }
+      return res;
+    };
+    res.write = function(chunk, encOrCb, cb) {
+      const callback = typeof encOrCb === "function" ? encOrCb : typeof cb === "function" ? cb : void 0;
+      if (passthrough) {
+        return origWrite(chunk, encOrCb, cb);
+      }
+      if (shouldSkipCompression()) {
+        flushPassthrough();
+        return origWrite(chunk, encOrCb, cb);
+      }
+      if (chunk !== void 0 && chunk !== null) {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), typeof encOrCb === "string" ? encOrCb : "utf8");
+        totalBytes += buf.length;
+        if (totalBytes > MAX_BUFFER_BYTES) {
+          flushPassthrough();
+          return origWrite(buf, callback);
+        }
+        chunks.push(buf);
+      }
+      if (callback) callback();
+      return true;
+    };
+    res.end = function(chunk, encOrCb, cb) {
+      const callback = typeof encOrCb === "function" ? encOrCb : typeof cb === "function" ? cb : void 0;
+      if (passthrough) {
+        return origEnd(chunk, encOrCb, cb);
+      }
+      if (chunk !== void 0 && chunk !== null && typeof chunk !== "function") {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), typeof encOrCb === "string" ? encOrCb : "utf8");
+        totalBytes += buf.length;
+        chunks.push(buf);
+      }
+      if (shouldSkipCompression() || totalBytes < threshold || totalBytes > MAX_BUFFER_BYTES) {
+        flushPassthrough();
+        return origEnd(void 0, callback);
+      }
+      const rawBuffer = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, totalBytes);
+      chunks.length = 0;
+      try {
+        const compressed = encoding === "br" ? zlib.brotliCompressSync(rawBuffer, {
+          params: {
+            [zlib.constants.BROTLI_PARAM_QUALITY]: 4,
+            [zlib.constants.BROTLI_PARAM_SIZE_HINT]: rawBuffer.length
+          }
+        }) : zlib.gzipSync(rawBuffer, { level: 6 });
+        if (compressed.length >= rawBuffer.length) {
+          if (pendingStatusCode !== void 0) {
+            origWriteHead(pendingStatusCode, pendingStatusMessage);
+            pendingStatusCode = void 0;
+          }
+          return origEnd(rawBuffer, callback);
+        }
+        res.removeHeader("Content-Length");
+        res.setHeader("Content-Encoding", encoding);
+        res.setHeader("Content-Length", String(compressed.length));
+        if (pendingStatusCode !== void 0) {
+          origWriteHead(pendingStatusCode, pendingStatusMessage);
+          pendingStatusCode = void 0;
+        }
+        return origEnd(compressed, callback);
+      } catch {
+        if (pendingStatusCode !== void 0) {
+          origWriteHead(pendingStatusCode, pendingStatusMessage);
+          pendingStatusCode = void 0;
+        }
+        return origEnd(rawBuffer, callback);
+      }
+    };
+    return next();
+  };
+}
+
 // api/_server/app.ts
 function createApp() {
   const app = express();
+  app.use(telemetryMiddleware);
+  app.use(createCompressionMiddleware());
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));
   app.use(cookieParser());
@@ -36856,6 +38526,7 @@ function createApp() {
   app.use("/api/sms", sms_default);
   app.use("/api/technician-manager", technicianManager_default);
   app.use("/api/technicians-manager", technicianManager_default);
+  app.use("/api/jobs", jobs_default);
   app.use("/api/public", public_default);
   app.use("/api", public_default);
   app.use("/", seo_default);

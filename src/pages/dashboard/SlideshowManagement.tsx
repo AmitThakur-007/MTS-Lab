@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
+import { useOptimisticAction } from '@/hooks/useOptimisticAction';
 import { useRealtimeSync } from '@/services/realtime';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { useAuthStore } from '@/store/authStore';
@@ -148,6 +149,10 @@ export default function SlideshowManagement() {
   const [deleteTarget, setDeleteTarget] = useState<PromotionalBannerRecord | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
+  const optimisticBannerAction = useOptimisticAction<
+    PromotionalBannerRecord[],
+    { banner: PromotionalBannerRecord; nextValue: boolean }
+  >();
 
   const fetchOverview = useCallback(
     async (silent = false) => {
@@ -278,32 +283,80 @@ export default function SlideshowManagement() {
   };
 
   const handleTogglePublish = async (banner: PromotionalBannerRecord) => {
+    if (busyId === banner.id) return;
+    const nextPublished = !banner.isPublished;
     setBusyId(banner.id);
     try {
-      const nextPublished = !banner.isPublished;
-      await api.patch(`/admin/slides-cms/banners/${banner.id}/publish`, {
-        isPublished: nextPublished,
-      });
-      toast.success(nextPublished ? 'Banner published' : 'Banner moved to Draft');
-      await fetchOverview(true);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to change publish status');
+      await optimisticBannerAction.execute(
+        {
+          currentState: banners,
+          updateLocalState: setBanners,
+          optimisticTransform: (prev, payload) =>
+            prev.map((b) =>
+              b.id === payload.banner.id
+                ? {
+                    ...b,
+                    isPublished: payload.nextValue,
+                    lifecycleStatus: !payload.nextValue
+                      ? 'DRAFT'
+                      : b.isActive
+                      ? 'ACTIVE'
+                      : 'INACTIVE',
+                  }
+                : b
+            ),
+          serverMutation: (payload) =>
+            api.patch(`/admin/slides-cms/banners/${payload.banner.id}/publish`, {
+              isPublished: payload.nextValue,
+            }),
+          successMessage: nextPublished ? 'Banner published' : 'Banner moved to Draft',
+          errorMessage: (err) => err?.message || 'Failed to change publish status',
+          onSuccess: () => {
+            fetchOverview(true);
+          },
+        },
+        { banner, nextValue: nextPublished }
+      );
     } finally {
       setBusyId(null);
     }
   };
 
   const handleToggleActive = async (banner: PromotionalBannerRecord) => {
+    if (busyId === banner.id) return;
+    const nextActive = !banner.isActive;
     setBusyId(banner.id);
     try {
-      const nextActive = !banner.isActive;
-      await api.patch(`/admin/slides-cms/banners/${banner.id}/active`, {
-        isActive: nextActive,
-      });
-      toast.success(nextActive ? 'Banner activated' : 'Banner deactivated');
-      await fetchOverview(true);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to update active status');
+      await optimisticBannerAction.execute(
+        {
+          currentState: banners,
+          updateLocalState: setBanners,
+          optimisticTransform: (prev, payload) =>
+            prev.map((b) =>
+              b.id === payload.banner.id
+                ? {
+                    ...b,
+                    isActive: payload.nextValue,
+                    lifecycleStatus: !b.isPublished
+                      ? 'DRAFT'
+                      : payload.nextValue
+                      ? 'ACTIVE'
+                      : 'INACTIVE',
+                  }
+                : b
+            ),
+          serverMutation: (payload) =>
+            api.patch(`/admin/slides-cms/banners/${payload.banner.id}/active`, {
+              isActive: payload.nextValue,
+            }),
+          successMessage: nextActive ? 'Banner activated' : 'Banner deactivated',
+          errorMessage: (err) => err?.message || 'Failed to update active status',
+          onSuccess: () => {
+            fetchOverview(true);
+          },
+        },
+        { banner, nextValue: nextActive }
+      );
     } finally {
       setBusyId(null);
     }

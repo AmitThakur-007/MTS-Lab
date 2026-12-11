@@ -174,22 +174,30 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
     const { todayStr, yesterdayStr } = getAuthoritativeNepalDates();
     const activeDateFilter = String(dateFilter || datePreset || 'ALL').toUpperCase();
 
-    // 1. Fetch all warranty records with deterministic secondary sort key
-    const { data: rawWarranties, error } = await supabaseAdmin
-      .from('BatteryWarranty')
-      .select('*')
-      .order('createdAt', { ascending: false })
-      .order('id', { ascending: false });
+    // 1-3. Fetch warranties, repair validation metadata, and claims in parallel
+    const [
+      { data: rawWarranties, error },
+      { data: allRepairs },
+      { data: allClaims },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from('BatteryWarranty')
+        .select('*')
+        .order('createdAt', { ascending: false })
+        .order('id', { ascending: false }),
+      supabaseAdmin
+        .from('Repair')
+        .select('id, repairNumber, customerId, customerName, customerPhone, customerAddress, customerEmail, status, hasBatteryWarranty, batteryWarrantyPeriod, batteryType, createdAt'),
+      supabaseAdmin
+        .from('BatteryWarrantyClaim')
+        .select('*')
+        .order('claimDate', { ascending: false }),
+    ]);
 
     if (error) {
       console.error('[BATTERY WARRANTIES ERROR]', error);
       return res.status(500).json({ error: error.message || 'Failed to fetch battery warranties.' });
     }
-
-    // 2. Fetch repairs & customer details to verify warranty validity and enrich address/status
-    const { data: allRepairs } = await supabaseAdmin
-      .from('Repair')
-      .select('id, repairNumber, customerId, customerName, customerPhone, customerAddress, customerEmail, status, hasBatteryWarranty, batteryWarrantyPeriod, batteryType, createdAt');
 
     const repairMap = new Map<string, any>();
     const repairWarrantyMap = new Map<string, boolean>();
@@ -197,12 +205,6 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       repairMap.set(r.id, r);
       repairWarrantyMap.set(r.id, r.hasBatteryWarranty === true || r.hasBatteryWarranty === 'true');
     });
-
-    // 3. Fetch all claims
-    const { data: allClaims } = await supabaseAdmin
-      .from('BatteryWarrantyClaim')
-      .select('*')
-      .order('claimDate', { ascending: false });
 
     const claimsByWarrantyId = new Map<string, any[]>();
     (allClaims || []).forEach((c: any) => {
@@ -421,121 +423,154 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
   }
 });
 
+export interface BatteryWarrantiesExportParams {
+  status?: string;
+  period?: string;
+  search?: string;
+  dateFilter?: string;
+  datePreset?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export async function exportBatteryWarrantiesExcelBuffer(params: BatteryWarrantiesExportParams = {}) {
+  const {
+    status,
+    period,
+    search,
+    dateFilter,
+    datePreset,
+    startDate,
+    endDate,
+  } = params;
+
+  const { todayStr, yesterdayStr } = getAuthoritativeNepalDates();
+  const activeDateFilter = String(dateFilter || datePreset || 'ALL').toUpperCase();
+
+  const [{ data: rawWarranties, error: warrantErr }, { data: allRepairs }] = await Promise.all([
+    supabaseAdmin
+      .from('BatteryWarranty')
+      .select('*')
+      .order('createdAt', { ascending: false }),
+    supabaseAdmin
+      .from('Repair')
+      .select('id, customerAddress, customerEmail, hasBatteryWarranty'),
+  ]);
+
+  if (warrantErr) {
+    throw new Error(warrantErr.message || 'Failed to fetch battery warranties for export.');
+  }
+
+  const repairMap = new Map<string, any>();
+  const repairWarrantyMap = new Map<string, boolean>();
+  (allRepairs || []).forEach((r: any) => {
+    repairMap.set(r.id, r);
+    repairWarrantyMap.set(r.id, r.hasBatteryWarranty === true || r.hasBatteryWarranty === 'true');
+  });
+
+  const validWarranties = (rawWarranties || []).filter((w: any) => {
+    if (w.repairId) {
+      return repairWarrantyMap.get(w.repairId) !== false;
+    }
+    return true;
+  });
+
+  let filtered = validWarranties.map((w: any) => {
+    const linked = w.repairId ? repairMap.get(w.repairId) : null;
+    const months = parseWarrantyDurationMonths(w.warrantyPeriod);
+    const nepalRegDate = toNepalDateString(w.registrationDate || w.createdAt);
+    return {
+      ...w,
+      customerAddress: w.customerAddress || linked?.customerAddress || '',
+      customerEmail: w.customerEmail || linked?.customerEmail || '',
+      warrantyPeriodMonths: months,
+      warrantyPeriodLabel: formatWarrantyPeriodLabel(months),
+      nepalRegDate,
+    };
+  });
+
+  if (activeDateFilter === 'TODAY') {
+    filtered = filtered.filter((w) => w.nepalRegDate === todayStr);
+  } else if (activeDateFilter === 'YESTERDAY') {
+    filtered = filtered.filter((w) => w.nepalRegDate === yesterdayStr);
+  } else if (activeDateFilter === 'CUSTOM' || (startDate && endDate)) {
+    const sDateStr = startDate ? String(startDate).slice(0, 10) : '';
+    const eDateStr = endDate ? String(endDate).slice(0, 10) : sDateStr;
+    if (sDateStr) {
+      filtered = filtered.filter((w) => {
+        const itemDate = w.nepalRegDate;
+        if (!itemDate) return false;
+        if (eDateStr) return itemDate >= sDateStr && itemDate <= eDateStr;
+        return itemDate >= sDateStr;
+      });
+    }
+  }
+
+  if (status && status !== 'ALL') {
+    filtered = filtered.filter((w) => (w.status || '').toUpperCase() === String(status).toUpperCase());
+  }
+
+  if (period && period !== 'ALL') {
+    const targetMonths = parseWarrantyDurationMonths(period);
+    filtered = filtered.filter((w) => w.warrantyPeriodMonths === targetMonths);
+  }
+
+  if (search) {
+    const q = String(search).trim().toLowerCase();
+    filtered = filtered.filter((w) => {
+      return (
+        (w.warrantyNumber || '').toLowerCase().includes(q) ||
+        (w.repairNumber || '').toLowerCase().includes(q) ||
+        (w.customerName || '').toLowerCase().includes(q) ||
+        (w.customerPhone || '').toLowerCase().includes(q) ||
+        matchesDeviceSearchQuery(w.deviceBrand, w.deviceModel, q)
+      );
+    });
+  }
+
+  const rows = filtered.map((w: any) => ({
+    'Warranty Number': w.warrantyNumber,
+    'Repair Number': w.repairNumber || '—',
+    'Customer Name': w.customerName,
+    'Customer Phone': w.customerPhone,
+    'Customer Address': w.customerAddress || '—',
+    'Customer Email': w.customerEmail || '—',
+    'Device Brand': normalizeDeviceBrand(w.deviceBrand) || w.deviceBrand,
+    'Device Model': w.deviceModel,
+    'IMEI Number': w.imeiNumber || '—',
+    'Battery Type': w.batteryType || 'Original OEM',
+    'Warranty Duration': w.warrantyPeriodLabel,
+    'Registration Date': w.registrationDate ? new Date(w.registrationDate).toISOString().split('T')[0] : '',
+    'Expiry Date': w.expiryDate ? new Date(w.expiryDate).toISOString().split('T')[0] : '',
+    'Status': w.status,
+    'Claims Count': w.claimCount || 0,
+  }));
+
+  const buffer = createExcelBuffer('Battery Warranties', rows);
+  const filename = `MTS_Battery_Warranties_${new Date().toISOString().split('T')[0]}.xlsx`;
+  return {
+    buffer,
+    filename,
+    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    rowCount: rows.length,
+  };
+}
+
 // 2. GET /api/battery-warranties/export — Export filtered warranty records to Excel
 router.get('/export', authenticate, async (req: AuthRequest, res: Response) => {
   try {
-    const {
-      status,
-      period,
-      search,
-      dateFilter,
-      datePreset,
-      startDate,
-      endDate,
-    } = req.query;
-
-    const { todayStr, yesterdayStr } = getAuthoritativeNepalDates();
-    const activeDateFilter = String(dateFilter || datePreset || 'ALL').toUpperCase();
-
-    const { data: rawWarranties } = await supabaseAdmin
-      .from('BatteryWarranty')
-      .select('*')
-      .order('createdAt', { ascending: false });
-
-    const { data: allRepairs } = await supabaseAdmin
-      .from('Repair')
-      .select('id, customerAddress, customerEmail, hasBatteryWarranty');
-
-    const repairMap = new Map<string, any>();
-    const repairWarrantyMap = new Map<string, boolean>();
-    (allRepairs || []).forEach((r: any) => {
-      repairMap.set(r.id, r);
-      repairWarrantyMap.set(r.id, r.hasBatteryWarranty === true || r.hasBatteryWarranty === 'true');
+    const result = await exportBatteryWarrantiesExcelBuffer({
+      status: req.query.status as string | undefined,
+      period: req.query.period as string | undefined,
+      search: req.query.search as string | undefined,
+      dateFilter: req.query.dateFilter as string | undefined,
+      datePreset: req.query.datePreset as string | undefined,
+      startDate: req.query.startDate as string | undefined,
+      endDate: req.query.endDate as string | undefined,
     });
-
-    const validWarranties = (rawWarranties || []).filter((w: any) => {
-      if (w.repairId) {
-        return repairWarrantyMap.get(w.repairId) !== false;
-      }
-      return true;
-    });
-
-    let filtered = validWarranties.map((w: any) => {
-      const linked = w.repairId ? repairMap.get(w.repairId) : null;
-      const months = parseWarrantyDurationMonths(w.warrantyPeriod);
-      const nepalRegDate = toNepalDateString(w.registrationDate || w.createdAt);
-      return {
-        ...w,
-        customerAddress: w.customerAddress || linked?.customerAddress || '',
-        customerEmail: w.customerEmail || linked?.customerEmail || '',
-        warrantyPeriodMonths: months,
-        warrantyPeriodLabel: formatWarrantyPeriodLabel(months),
-        nepalRegDate,
-      };
-    });
-
-    // Apply date filters
-    if (activeDateFilter === 'TODAY') {
-      filtered = filtered.filter((w) => w.nepalRegDate === todayStr);
-    } else if (activeDateFilter === 'YESTERDAY') {
-      filtered = filtered.filter((w) => w.nepalRegDate === yesterdayStr);
-    } else if (activeDateFilter === 'CUSTOM' || (startDate && endDate)) {
-      const sDateStr = startDate ? String(startDate).slice(0, 10) : '';
-      const eDateStr = endDate ? String(endDate).slice(0, 10) : sDateStr;
-      if (sDateStr) {
-        filtered = filtered.filter((w) => {
-          const itemDate = w.nepalRegDate;
-          if (!itemDate) return false;
-          if (eDateStr) return itemDate >= sDateStr && itemDate <= eDateStr;
-          return itemDate >= sDateStr;
-        });
-      }
-    }
-
-    if (status && status !== 'ALL') {
-      filtered = filtered.filter((w) => (w.status || '').toUpperCase() === String(status).toUpperCase());
-    }
-
-    if (period && period !== 'ALL') {
-      const targetMonths = parseWarrantyDurationMonths(period);
-      filtered = filtered.filter((w) => w.warrantyPeriodMonths === targetMonths);
-    }
-
-    if (search) {
-      const q = String(search).trim().toLowerCase();
-      filtered = filtered.filter((w) => {
-        return (
-          (w.warrantyNumber || '').toLowerCase().includes(q) ||
-          (w.repairNumber || '').toLowerCase().includes(q) ||
-          (w.customerName || '').toLowerCase().includes(q) ||
-          (w.customerPhone || '').toLowerCase().includes(q) ||
-          matchesDeviceSearchQuery(w.deviceBrand, w.deviceModel, q)
-        );
-      });
-    }
-
-    const rows = filtered.map((w: any) => ({
-      'Warranty Number': w.warrantyNumber,
-      'Repair Number': w.repairNumber || '—',
-      'Customer Name': w.customerName,
-      'Customer Phone': w.customerPhone,
-      'Customer Address': w.customerAddress || '—',
-      'Customer Email': w.customerEmail || '—',
-      'Device Brand': normalizeDeviceBrand(w.deviceBrand) || w.deviceBrand,
-      'Device Model': w.deviceModel,
-      'IMEI Number': w.imeiNumber || '—',
-      'Battery Type': w.batteryType || 'Original OEM',
-      'Warranty Duration': w.warrantyPeriodLabel,
-      'Registration Date': w.registrationDate ? new Date(w.registrationDate).toISOString().split('T')[0] : '',
-      'Expiry Date': w.expiryDate ? new Date(w.expiryDate).toISOString().split('T')[0] : '',
-      'Status': w.status,
-      'Claims Count': w.claimCount || 0,
-    }));
-
-    const buffer = createExcelBuffer('Battery Warranties', rows);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="MTS_Battery_Warranties_${new Date().toISOString().split('T')[0]}.xlsx"`);
-    return res.send(buffer);
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    return res.send(result.buffer);
   } catch (err: any) {
     console.error('[EXPORT BATTERY WARRANTIES ERROR]', err);
     return res.status(500).json({ error: 'Failed to export battery warranties.' });
@@ -724,17 +759,18 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ error: 'Battery warranty not found.' });
     }
 
-    const { data: claims } = await supabaseAdmin
-      .from('BatteryWarrantyClaim')
-      .select('*')
-      .eq('warrantyId', id)
-      .order('claimDate', { ascending: false });
+    const [{ data: claims }, linkedRepairRes] = await Promise.all([
+      supabaseAdmin
+        .from('BatteryWarrantyClaim')
+        .select('*')
+        .eq('warrantyId', id)
+        .order('claimDate', { ascending: false }),
+      warranty.repairId
+        ? supabaseAdmin.from('Repair').select('*').eq('id', warranty.repairId).single()
+        : Promise.resolve({ data: null }),
+    ]);
 
-    let linkedRepair = null;
-    if (warranty.repairId) {
-      const { data: r } = await supabaseAdmin.from('Repair').select('*').eq('id', warranty.repairId).single();
-      linkedRepair = r;
-    }
+    const linkedRepair = linkedRepairRes?.data ?? null;
 
     const months = parseWarrantyDurationMonths(warranty.warrantyPeriod);
 

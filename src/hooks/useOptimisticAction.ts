@@ -10,6 +10,33 @@ export interface OptimisticActionOptions<TState, TPayload, TResult = any> {
   onError?: (error: any, rollbackState: TState, payload: TPayload) => void;
   successMessage?: string | ((result: TResult) => string);
   errorMessage?: string | ((error: any) => string);
+  silentToast?: boolean;
+}
+
+/**
+ * Pure deterministic optimistic transition helper with automatic rollback.
+ */
+export async function executeOptimisticTransition<TState, TPayload, TResult = any>(
+  options: Omit<OptimisticActionOptions<TState, TPayload, TResult>, 'successMessage' | 'errorMessage' | 'silentToast'>,
+  payload: TPayload
+): Promise<{ success: boolean; data?: TResult; error?: any; rolledBack: boolean }> {
+  const previousState = options.currentState;
+  const optimisticState = options.optimisticTransform(previousState, payload);
+  options.updateLocalState(optimisticState);
+
+  try {
+    const result = await options.serverMutation(payload);
+    if (options.onSuccess) {
+      options.onSuccess(result, payload);
+    }
+    return { success: true, data: result, rolledBack: false };
+  } catch (err: any) {
+    options.updateLocalState(previousState);
+    if (options.onError) {
+      options.onError(err, previousState, payload);
+    }
+    return { success: false, error: err, rolledBack: true };
+  }
 }
 
 /**
@@ -29,57 +56,41 @@ export function useOptimisticAction<TState, TPayload, TResult = any>() {
         return { success: false, error: new Error('Action already in progress') };
       }
 
-      const {
-        currentState,
-        updateLocalState,
-        optimisticTransform,
-        serverMutation,
-        onSuccess,
-        onError,
-        successMessage,
-        errorMessage,
-      } = options;
-
-      // 1. Snapshot previous state for rollback
-      const previousState = currentState;
-
-      // 2. Apply optimistic transform immediately
-      const nextOptimisticState = optimisticTransform(previousState, payload);
-      updateLocalState(nextOptimisticState);
-
       isExecutingRef.current = true;
       setIsMutating(true);
 
       try {
-        // 3. Dispatch authoritative server mutation
-        const result = await serverMutation(payload);
+        const outcome = await executeOptimisticTransition(
+          {
+            currentState: options.currentState,
+            updateLocalState: options.updateLocalState,
+            optimisticTransform: options.optimisticTransform,
+            serverMutation: options.serverMutation,
+            onSuccess: options.onSuccess,
+            onError: options.onError,
+          },
+          payload
+        );
 
-        // 4. Fire success hook and notification
-        if (onSuccess) {
-          onSuccess(result, payload);
-        }
-        if (successMessage) {
-          const msg = typeof successMessage === 'function' ? successMessage(result) : successMessage;
-          toast.success(msg);
-        }
-
-        return { success: true, data: result };
-      } catch (err: any) {
-        // 5. Rollback on failure
-        updateLocalState(previousState);
-
-        const errorMsg =
-          typeof errorMessage === 'function'
-            ? errorMessage(err)
-            : errorMessage || err?.message || 'Action failed. Rolling back changes.';
-
-        toast.error(errorMsg);
-
-        if (onError) {
-          onError(err, previousState, payload);
+        if (outcome.success) {
+          if (!options.silentToast && options.successMessage) {
+            const msg =
+              typeof options.successMessage === 'function'
+                ? options.successMessage(outcome.data as TResult)
+                : options.successMessage;
+            toast.success(msg);
+          }
+          return { success: true, data: outcome.data };
         }
 
-        return { success: false, error: err };
+        if (!options.silentToast) {
+          const errorMsg =
+            typeof options.errorMessage === 'function'
+              ? options.errorMessage(outcome.error)
+              : options.errorMessage || outcome.error?.message || 'Action failed. Rolling back changes.';
+          toast.error(errorMsg);
+        }
+        return { success: false, error: outcome.error };
       } finally {
         isExecutingRef.current = false;
         setIsMutating(false);

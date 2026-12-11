@@ -28,11 +28,16 @@ import publicRoutes from './routes/public';
 import seoRoutes from './routes/seo';
 import smsRoutes from './routes/sms';
 import technicianManagerRoutes from './routes/technicianManager';
+import jobsRoutes from './routes/jobs';
 import { getSystemThemeConfigAsync } from './services/systemThemeService';
 import { supabaseAdmin } from './config/supabase';
+import { telemetryMiddleware } from './services/telemetryService';
+import { createCompressionMiddleware } from './middleware/compression';
 
 export function createApp() {
   const app = express();
+  app.use(telemetryMiddleware);
+  app.use(createCompressionMiddleware());
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
   app.use(cookieParser());
@@ -122,6 +127,7 @@ export function createApp() {
   app.use('/api/sms', smsRoutes);
   app.use('/api/technician-manager', technicianManagerRoutes);
   app.use('/api/technicians-manager', technicianManagerRoutes);
+  app.use('/api/jobs', jobsRoutes);
   app.use('/api/public', publicRoutes);
   app.use('/api', publicRoutes);
 

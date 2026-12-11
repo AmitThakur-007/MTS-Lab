@@ -1,5 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
+import { fetchWithResilience, withTimeout } from '../services/resilientClient';
+import { recordDbQueryTelemetry } from '../services/telemetryService';
 
 dotenv.config();
 
@@ -21,6 +23,9 @@ const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY && !pro
   ? process.env.SUPABASE_SERVICE_ROLE_KEY
   : undefined;
 
+const SUPABASE_QUERY_TIMEOUT_MS = 12_000;
+const SUPABASE_AUTH_TIMEOUT_MS = 6_000;
+
 // Token cache for server-side authenticated database operations when service_role key is not configured
 let cachedAdminAuthToken: string | null = null;
 let adminAuthTokenExpiresAt: number = 0;
@@ -38,7 +43,17 @@ export async function getSystemAuthToken(): Promise<string | null> {
   adminLoginPromise = (async () => {
     try {
       const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false }
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: {
+          fetch: (url: any, options: any = {}) =>
+            fetchWithResilience(url, {
+              ...options,
+              timeoutMs: SUPABASE_AUTH_TIMEOUT_MS,
+              retries: 0,
+              idempotent: false,
+              label: 'supabase-system-auth',
+            }),
+        },
       });
       // System administrative accounts for backend database operations
       const authAttempts = [
@@ -49,7 +64,11 @@ export async function getSystemAuthToken(): Promise<string | null> {
 
       for (const cred of authAttempts) {
         try {
-          const { data, error } = await authClient.auth.signInWithPassword(cred);
+          const { data, error } = await withTimeout(
+            () => authClient.auth.signInWithPassword(cred),
+            SUPABASE_AUTH_TIMEOUT_MS,
+            'supabase-system-signin'
+          );
           if (!error && data?.session?.access_token) {
             cachedAdminAuthToken = data.session.access_token;
             // Cache token, expiring 60 seconds before actual expiry
@@ -71,6 +90,32 @@ export async function getSystemAuthToken(): Promise<string | null> {
   return adminLoginPromise;
 }
 
+async function timedSupabaseFetch(url: any, options: any = {}, attachAdminToken: boolean): Promise<Response> {
+  if (attachAdminToken && !SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const token = await getSystemAuthToken();
+      if (token) {
+        const headers = new Headers(options.headers || {});
+        headers.set('Authorization', `Bearer ${token}`);
+        options = { ...options, headers };
+      }
+    } catch (_) { }
+  }
+
+  const startedAt = performance.now();
+  try {
+    return await fetchWithResilience(url, {
+      ...options,
+      timeoutMs: SUPABASE_QUERY_TIMEOUT_MS,
+      retries: 2,
+      retryDelayMs: 120,
+      label: 'supabase-postgrest',
+    });
+  } finally {
+    recordDbQueryTelemetry(performance.now() - startedAt);
+  }
+}
+
 // Authoritative Server-Side Supabase Client (Service Role for Admin DB operations, Anon fallback with auto-authenticated token)
 export const supabaseAdmin: SupabaseClient = createClient(
   SUPABASE_URL,
@@ -81,19 +126,7 @@ export const supabaseAdmin: SupabaseClient = createClient(
       autoRefreshToken: false,
     },
     global: {
-      fetch: async (url: any, options: any = {}) => {
-        if (!SUPABASE_SERVICE_ROLE_KEY) {
-          try {
-            const token = await getSystemAuthToken();
-            if (token) {
-              const headers = new Headers(options.headers || {});
-              headers.set('Authorization', `Bearer ${token}`);
-              options.headers = headers;
-            }
-          } catch (_) { }
-        }
-        return fetch(url, options);
-      },
+      fetch: (url: any, options: any = {}) => timedSupabaseFetch(url, options, true),
     },
   }
 );
@@ -106,6 +139,9 @@ export const supabasePublic: SupabaseClient = createClient(
     auth: {
       persistSession: false,
       autoRefreshToken: false,
+    },
+    global: {
+      fetch: (url: any, options: any = {}) => timedSupabaseFetch(url, options, false),
     },
   }
 );

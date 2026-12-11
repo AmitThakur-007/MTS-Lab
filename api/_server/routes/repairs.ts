@@ -851,137 +851,167 @@ router.get('/technician/completed-work', authenticate, authorize(['SUPER_ADMIN',
   }
 });
 
+export interface RepairsExportParams {
+  status?: string | string[];
+  search?: string;
+  startDate?: string;
+  endDate?: string;
+  preset?: string;
+  technicianId?: string;
+  brand?: string;
+  deviceBrand?: string;
+}
+
+export async function exportRepairsExcelBuffer(params: RepairsExportParams = {}) {
+  const { status, search, startDate, endDate, preset, technicianId } = params;
+
+  let effectiveStart = startDate ? String(startDate) : undefined;
+  let effectiveEnd = endDate ? String(endDate) : undefined;
+
+  if (preset && preset !== 'ALL') {
+    const bounds = getNptIsoBoundsForPreset(preset as DateFilterPreset, effectiveStart, effectiveEnd);
+    if (bounds.startIso) effectiveStart = bounds.startIso;
+    if (bounds.endIso) effectiveEnd = bounds.endIso;
+  } else if (effectiveStart || effectiveEnd) {
+    const bounds = getNptIsoBoundsForPreset('CUSTOM', effectiveStart, effectiveEnd);
+    if (bounds.startIso) effectiveStart = bounds.startIso;
+    if (bounds.endIso) effectiveEnd = bounds.endIso;
+  }
+
+  const allRepairs: any[] = [];
+  const CHUNK = 1000;
+  let offset = 0;
+
+  while (true) {
+    let query = supabaseAdmin
+      .from('Repair')
+      .select('*, technician:User!Repair_technicianId_fkey(name)')
+      .order('createdAt', { ascending: false })
+      .range(offset, offset + CHUNK - 1);
+
+    if (status && status !== 'ALL') {
+      const statusList = expandStatusFilterValues(status);
+      if (statusList.length === 1) {
+        query = query.eq('status', statusList[0]);
+      } else if (statusList.length > 1) {
+        query = query.in('status', statusList);
+      }
+    }
+
+    if (technicianId && technicianId !== 'ALL') {
+      if (String(technicianId).toLowerCase() === 'unassigned' || technicianId === 'null') {
+        query = query.is('technicianId', null);
+      } else {
+        query = query.eq('technicianId', String(technicianId));
+      }
+    }
+
+    const exportBrand = params.brand || params.deviceBrand;
+    if (exportBrand && String(exportBrand).toUpperCase() !== 'ALL') {
+      const brandTerms = getBrandSearchIlikeTerms(String(exportBrand))
+        .map((t) => t.replace(/[,()]/g, ' ').trim())
+        .filter(Boolean);
+      if (brandTerms.length > 0) {
+        query = query.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(','));
+      }
+    }
+
+    if (effectiveStart) query = query.gte('createdAt', effectiveStart);
+    if (effectiveEnd) query = query.lt('createdAt', effectiveEnd);
+
+    if (search) {
+      const s = String(search).trim().replace(/[,()]/g, ' ');
+      if (s) {
+        const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s)))
+          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .filter(Boolean)
+          .map((t) => `deviceBrand.ilike.%${t}%`);
+        query = query.or([
+          `repairNumber.ilike.%${s}%`,
+          `customerName.ilike.%${s}%`,
+          `customerPhone.ilike.%${s}%`,
+          ...brandSearchClauses,
+          `deviceModel.ilike.%${s}%`,
+          `imeiNumber.ilike.%${s}%`,
+        ].join(','));
+      }
+    }
+
+    const { data: batch, error } = await query;
+    if (error) {
+      throw new Error(error.message || 'Failed to query repairs for export.');
+    }
+    if (!batch || batch.length === 0) break;
+    allRepairs.push(...batch);
+    if (batch.length < CHUNK) break;
+    offset += batch.length;
+  }
+
+  const formatNptDateTime = (iso?: string | null) => {
+    if (!iso) return '';
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kathmandu',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(new Date(iso)).replace(',', '');
+    } catch {
+      return '';
+    }
+  };
+
+  const rows = allRepairs.map((r: any) => ({
+    'Repair Number': r.repairNumber,
+    'Customer Name': r.customerName,
+    'Phone': r.customerPhone,
+    'Device Brand': normalizeDeviceBrand(r.deviceBrand) || r.deviceBrand,
+    'Device Model': r.deviceModel,
+    'IMEI': r.imeiNumber || 'N/A',
+    'Problem': r.problemDescription,
+    'Status': r.status,
+    'Priority': r.priority || 'NORMAL',
+    'Estimated Cost (NPR)': Number(r.estimatedCost || 0),
+    'Advance Paid (NPR)': Number(r.advancePaid || 0),
+    'Total Paid (NPR)': Number(r.totalPaid ?? r.advancePaid ?? 0),
+    'Payment Status': r.paymentStatus || 'UNPAID',
+    'Technician': r.technician?.name || 'Unassigned',
+    'Created (NPT)': formatNptDateTime(r.createdAt),
+  }));
+
+  const buffer = createExcelBuffer('Repairs', rows);
+  const dateStamp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu' }).format(new Date());
+  return {
+    buffer,
+    filename: `MTS_Repairs_${dateStamp}.xlsx`,
+    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    rowCount: rows.length,
+  };
+}
+
 // ----------------------------------------------------
 // 2. GET /export — Export repairs to Excel (filtered & NPT-calibrated)
 // ----------------------------------------------------
 router.get('/export', authenticate, authorize(REPAIR_EXPORT_ROLES), async (req: AuthRequest, res: Response) => {
   try {
-    const { status, search, startDate, endDate, preset, technicianId } = req.query;
-
-    let effectiveStart = startDate ? String(startDate) : undefined;
-    let effectiveEnd = endDate ? String(endDate) : undefined;
-
-    if (preset && preset !== 'ALL') {
-      const bounds = getNptIsoBoundsForPreset(preset as DateFilterPreset, effectiveStart, effectiveEnd);
-      if (bounds.startIso) effectiveStart = bounds.startIso;
-      if (bounds.endIso) effectiveEnd = bounds.endIso;
-    } else if (effectiveStart || effectiveEnd) {
-      const bounds = getNptIsoBoundsForPreset('CUSTOM', effectiveStart, effectiveEnd);
-      if (bounds.startIso) effectiveStart = bounds.startIso;
-      if (bounds.endIso) effectiveEnd = bounds.endIso;
-    }
-
-    const allRepairs: any[] = [];
-    const CHUNK = 1000;
-    let offset = 0;
-
-    while (true) {
-      let query = supabaseAdmin
-        .from('Repair')
-        .select('*, technician:User!Repair_technicianId_fkey(name)')
-        .order('createdAt', { ascending: false })
-        .range(offset, offset + CHUNK - 1);
-
-      if (status && status !== 'ALL') {
-        const statusList = expandStatusFilterValues(status as string | string[]);
-        if (statusList.length === 1) {
-          query = query.eq('status', statusList[0]);
-        } else if (statusList.length > 1) {
-          query = query.in('status', statusList);
-        }
-      }
-
-      if (technicianId && technicianId !== 'ALL') {
-        if (String(technicianId).toLowerCase() === 'unassigned' || technicianId === 'null') {
-          query = query.is('technicianId', null);
-        } else {
-          query = query.eq('technicianId', String(technicianId));
-        }
-      }
-
-      const exportBrand = (req.query.brand || req.query.deviceBrand) as string | undefined;
-      if (exportBrand && String(exportBrand).toUpperCase() !== 'ALL') {
-        const brandTerms = getBrandSearchIlikeTerms(String(exportBrand))
-          .map((t) => t.replace(/[,()]/g, ' ').trim())
-          .filter(Boolean);
-        if (brandTerms.length > 0) {
-          query = query.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(','));
-        }
-      }
-
-      if (effectiveStart) query = query.gte('createdAt', effectiveStart);
-      if (effectiveEnd) query = query.lt('createdAt', effectiveEnd);
-
-      if (search) {
-        const s = String(search).trim().replace(/[,()]/g, ' ');
-        if (s) {
-          const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s)))
-            .map((t) => t.replace(/[,()]/g, ' ').trim())
-            .filter(Boolean)
-            .map((t) => `deviceBrand.ilike.%${t}%`);
-          query = query.or([
-            `repairNumber.ilike.%${s}%`,
-            `customerName.ilike.%${s}%`,
-            `customerPhone.ilike.%${s}%`,
-            ...brandSearchClauses,
-            `deviceModel.ilike.%${s}%`,
-            `imeiNumber.ilike.%${s}%`,
-          ].join(','));
-        }
-      }
-
-      const { data: batch, error } = await query;
-      if (error) {
-        console.error('[REPAIRS EXPORT ERROR]', error);
-        return res.status(500).json({ error: 'Failed to export repairs.' });
-      }
-      if (!batch || batch.length === 0) break;
-      allRepairs.push(...batch);
-      if (batch.length < CHUNK) break;
-      offset += batch.length;
-    }
-
-    const formatNptDateTime = (iso?: string | null) => {
-      if (!iso) return '';
-      try {
-        return new Intl.DateTimeFormat('en-CA', {
-          timeZone: 'Asia/Kathmandu',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false,
-        }).format(new Date(iso)).replace(',', '');
-      } catch {
-        return '';
-      }
-    };
-
-    const rows = allRepairs.map((r: any) => ({
-      'Repair Number': r.repairNumber,
-      'Customer Name': r.customerName,
-      'Phone': r.customerPhone,
-      'Device Brand': normalizeDeviceBrand(r.deviceBrand) || r.deviceBrand,
-      'Device Model': r.deviceModel,
-      'IMEI': r.imeiNumber || 'N/A',
-      'Problem': r.problemDescription,
-      'Status': r.status,
-      'Priority': r.priority || 'NORMAL',
-      'Estimated Cost (NPR)': Number(r.estimatedCost || 0),
-      'Advance Paid (NPR)': Number(r.advancePaid || 0),
-      'Total Paid (NPR)': Number(r.totalPaid ?? r.advancePaid ?? 0),
-      'Payment Status': r.paymentStatus || 'UNPAID',
-      'Technician': r.technician?.name || 'Unassigned',
-      'Created (NPT)': formatNptDateTime(r.createdAt)
-    }));
-
-    const buffer = createExcelBuffer('Repairs', rows);
-    const dateStamp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu' }).format(new Date());
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="MTS_Repairs_${dateStamp}.xlsx"`);
-    return res.send(buffer);
+    const result = await exportRepairsExcelBuffer({
+      status: req.query.status as string | string[] | undefined,
+      search: req.query.search as string | undefined,
+      startDate: req.query.startDate as string | undefined,
+      endDate: req.query.endDate as string | undefined,
+      preset: req.query.preset as string | undefined,
+      technicianId: req.query.technicianId as string | undefined,
+      brand: req.query.brand as string | undefined,
+      deviceBrand: req.query.deviceBrand as string | undefined,
+    });
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    return res.send(result.buffer);
   } catch (err: any) {
+    console.error('[REPAIRS EXPORT ERROR]', err);
     return res.status(500).json({ error: 'Failed to export repairs.' });
   }
 });

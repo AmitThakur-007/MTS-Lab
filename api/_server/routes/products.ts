@@ -9,6 +9,7 @@ import {
   updateShopProduct,
 } from '../services/shopStorage';
 import { getShopCapabilitiesForRole } from '../../../src/types/shop';
+import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 
 const router = Router();
 const SHOP_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'];
@@ -30,18 +31,38 @@ router.get(
       const isPublicRequest = req.baseUrl.includes('/public');
       const { category, search, status } = req.query;
 
-    const products = await listShopProducts({
-      publicOnly: isPublicRequest,
-      status: !isPublicRequest && status ? String(status) : undefined,
-      category: category && category !== 'ALL' ? String(category) : undefined,
-      search: search ? String(search) : undefined,
-    });
+      if (isPublicRequest) {
+        const cacheKey = `shop-public:v1products:${String(category || '')}:${String(search || '').slice(0, 80)}`;
+        const { value: products, status: cacheStatus } = await serverCache.getOrSet(
+          cacheKey,
+          { namespace: 'shop-public', ttlMs: 30_000, staleTtlMs: 120_000 },
+          () =>
+            listShopProducts({
+              publicOnly: true,
+              category: category && category !== 'ALL' ? String(category) : undefined,
+              search: search ? String(search) : undefined,
+            })
+        );
+        return sendJsonWithEtag(req, res, products, {
+          cacheControl: 'public, max-age=15, s-maxage=60, stale-while-revalidate=300',
+          cacheStatus,
+        });
+      }
 
-    return res.json(products);
-  } catch (err: any) {
-    return res.status(500).json({ error: 'Failed to retrieve products.' });
+      const products = await listShopProducts({
+        publicOnly: false,
+        status: status ? String(status) : undefined,
+        category: category && category !== 'ALL' ? String(category) : undefined,
+        search: search ? String(search) : undefined,
+      });
+
+      res.setHeader('Cache-Control', 'private, no-cache');
+      return res.json(products);
+    } catch (err: any) {
+      return res.status(500).json({ error: 'Failed to retrieve products.' });
+    }
   }
-});
+);
 
 // POST /api/products
 router.post('/', authenticate, authorize(SHOP_ACCESS_ROLES), async (req: AuthRequest, res: Response) => {

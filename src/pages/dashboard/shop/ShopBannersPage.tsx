@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { api } from '@/services/api';
+import { useOptimisticAction } from '@/hooks/useOptimisticAction';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import { useDashboardSidebar } from '@/context/SidebarContext';
@@ -109,6 +110,10 @@ export default function ShopBannersPage() {
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [deleteTarget, setDeleteTarget] = useState<ShopBannerRecord | null>(null);
   const [reordering, setReordering] = useState(false);
+  const optimisticStatusAction = useOptimisticAction<
+    ShopBannerRecord[],
+    { banner: ShopBannerRecord; nextStatus: 'ACTIVE' | 'INACTIVE' }
+  >();
 
   const fetchBanners = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -157,19 +162,31 @@ export default function ShopBannersPage() {
 
   const handleToggleStatus = async (banner: ShopBannerRecord) => {
     const nextStatus = banner.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-    try {
-      await api.patch(`/shop/banners/${banner.id}/status`, { status: nextStatus });
-      toast.success(`Banner set to ${nextStatus === 'ACTIVE' ? 'Active' : 'Inactive'}`);
-      await fetchBanners(true);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to toggle banner status');
-    }
+    await optimisticStatusAction.execute(
+      {
+        currentState: banners,
+        updateLocalState: setBanners,
+        optimisticTransform: (prev, payload) =>
+          prev.map((b) =>
+            b.id === payload.banner.id ? { ...b, status: payload.nextStatus } : b
+          ),
+        serverMutation: (payload) =>
+          api.patch(`/shop/banners/${payload.banner.id}/status`, { status: payload.nextStatus }),
+        successMessage: `Banner set to ${nextStatus === 'ACTIVE' ? 'Active' : 'Inactive'}`,
+        errorMessage: (err) => err?.message || 'Failed to toggle banner status',
+        onSuccess: () => {
+          fetchBanners(true);
+        },
+      },
+      { banner, nextStatus }
+    );
   };
 
   const handleMoveOrder = async (index: number, direction: -1 | 1) => {
     const targetIdx = index + direction;
     if (targetIdx < 0 || targetIdx >= banners.length || reordering) return;
 
+    const previousBanners = banners;
     const reordered = [...banners];
     const [moved] = reordered.splice(index, 1);
     reordered.splice(targetIdx, 0, moved);
@@ -183,8 +200,8 @@ export default function ShopBannersPage() {
       toast.success('Banner display order updated');
       await fetchBanners(true);
     } catch (err: any) {
+      setBanners(previousBanners);
       toast.error(err?.message || 'Failed to reorder banners');
-      await fetchBanners(true);
     } finally {
       setReordering(false);
     }

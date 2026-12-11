@@ -22,6 +22,7 @@ import {
   ValidationError 
 } from '../services/logDeletionService';
 import { getProtectedAuditEvidence } from '../services/protectedAuditStorage';
+import { getPerformanceSummary } from '../services/telemetryService';
 
 const router = Router();
 
@@ -1231,6 +1232,20 @@ router.post('/change-email/confirm', authenticate, authorize(['SUPER_ADMIN']), a
   } catch (err: any) {
     console.error('[SUPERADMIN CONFIRM EMAIL ERROR]', err);
     return res.status(500).json({ error: 'Failed to finalize email change.' });
+  }
+});
+
+// 11. GET /api/admin/performance — Real-time Server Latency, Cache & Web Vitals Telemetry
+router.get('/performance', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), (_req: AuthRequest, res: Response) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      success: true,
+      ...getPerformanceSummary(),
+    });
+  } catch (err: any) {
+    console.error('[ADMIN PERFORMANCE TELEMETRY ERROR]', err?.message || err);
+    return res.status(500).json({ error: 'Failed to retrieve performance telemetry.' });
   }
 });
 
