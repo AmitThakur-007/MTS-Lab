@@ -16,12 +16,41 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
+            if (id.includes('/src/components/common/ErrorState')) {
+              return 'ui-feedback';
+            }
             if (id.includes('node_modules')) {
+              if (
+                id.includes('/react/') ||
+                id.includes('/react-dom/') ||
+                id.includes('/react-router') ||
+                id.includes('/scheduler/')
+              ) {
+                return 'vendor-react';
+              }
               if (id.includes('lucide-react')) {
                 return 'vendor-lucide';
               }
               if (id.includes('date-fns')) {
                 return 'vendor-datefns';
+              }
+              if (id.includes('recharts') || id.includes('d3-') || id.includes('victory-')) {
+                return 'vendor-charts';
+              }
+              if (id.includes('jspdf') || id.includes('html2canvas') || id.includes('canvg')) {
+                return 'vendor-pdf';
+              }
+              if (id.includes('/motion/') || id.includes('framer-motion')) {
+                return 'vendor-motion';
+              }
+              if (id.includes('@supabase')) {
+                return 'vendor-supabase';
+              }
+              if (id.includes('@tanstack')) {
+                return 'vendor-table';
+              }
+              if (id.includes('@radix-ui') || id.includes('@base-ui') || id.includes('sonner')) {
+                return 'vendor-ui';
               }
               return 'vendor';
             }

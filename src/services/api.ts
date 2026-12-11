@@ -1,4 +1,4 @@
-import { useAuthStore } from '@/store/authStore';
+import { registerSessionResetHandler, useAuthStore } from '@/store/authStore';
 import { getDeviceIdentifier } from '@/lib/device';
 
 const API_BASE = '/api';
@@ -444,6 +444,13 @@ function autoInvalidateForMutation(endpoint: string) {
   emitBadgeRefresh(endpoint);
 }
 
+function buildScopedCacheKey(url: string): string {
+  const isPublic = url.startsWith('/public/') || url === '/public' || url === '/health';
+  if (isPublic) return `pub:${url}`;
+  const uid = useAuthStore.getState().user?.id || 'anon';
+  return `u:${uid}:${url}`;
+}
+
 export const api = {
   get: <T = any>(endpoint: string, options?: ApiGetOptions): Promise<T> => {
     let url = endpoint;
@@ -462,35 +469,36 @@ export const api = {
 
     const ttl = options?.ttl ?? DEFAULT_API_TTL_MS;
     const forceFresh = Boolean(options?.forceFresh);
+    const cacheKey = buildScopedCacheKey(url);
 
     // 1. Check in-memory query cache if not forcing fresh fetch
     if (!forceFresh) {
-      const cached = queryCache.get(url);
+      const cached = queryCache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < ttl) {
         return Promise.resolve(cached.data as T);
       }
     }
 
     // 2. In-flight request deduplication: reuse running promise when no custom AbortSignal is supplied
-    if (!options?.signal && inFlightRequests.has(url)) {
-      return inFlightRequests.get(url)!;
+    if (!options?.signal && inFlightRequests.has(cacheKey)) {
+      return inFlightRequests.get(cacheKey)!;
     }
 
     const promise = request<T>(url, options?.signal ? { signal: options.signal } : {})
       .then((data) => {
         if (data !== null && data !== undefined) {
-          queryCache.set(url, { data, timestamp: Date.now() });
+          queryCache.set(cacheKey, { data, timestamp: Date.now() });
         }
         return data;
       })
       .finally(() => {
         if (!options?.signal) {
-          inFlightRequests.delete(url);
+          inFlightRequests.delete(cacheKey);
         }
       });
 
     if (!options?.signal) {
-      inFlightRequests.set(url, promise);
+      inFlightRequests.set(cacheKey, promise);
     }
     return promise;
   },
@@ -700,3 +708,7 @@ export const api = {
     return res;
   },
 };
+
+registerSessionResetHandler(() => {
+  api.clearCache();
+});

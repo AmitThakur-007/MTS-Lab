@@ -27,6 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { useAuthStore } from '@/store/authStore';
 import { toast } from 'sonner';
 import { Tooltip } from '@/components/ui/tooltip';
+import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
 
 const mtsLogo = '/images/mts-lab-logo.png';
 const sabitaPhoto = '/images/team/sabita-thakur.jpg';
@@ -200,11 +201,19 @@ export default function About() {
             {/* Prominent Official MTS Logo Container */}
             <div className="inline-block relative">
               <div className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-3xl p-2 bg-white shadow-2xl shadow-indigo-500/20 border-2 border-indigo-400/30 mx-auto flex items-center justify-center overflow-hidden transition-transform duration-300 hover:scale-105">
-                <img
-                  src={mtsLogo}
-                  alt="MTS Lab Official Logo"
-                  className="w-full h-full object-contain rounded-2xl"
-                />
+                <picture className="w-full h-full block">
+                  <source srcSet="/images/mts-lab-logo.webp" type="image/webp" />
+                  <img
+                    src={mtsLogo}
+                    alt="MTS Lab Official Logo"
+                    width={128}
+                    height={128}
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority="high"
+                    className="w-full h-full object-contain rounded-2xl"
+                  />
+                </picture>
               </div>
             </div>
 
@@ -241,11 +250,18 @@ export default function About() {
             {/* Header Identity Card */}
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5 pb-6 border-b border-slate-100 dark:border-slate-800">
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white dark:bg-slate-800 p-1.5 shadow-sm border border-slate-200/80 dark:border-slate-700 shrink-0 flex items-center justify-center overflow-hidden">
-                <img
-                  src={mtsLogo}
-                  alt="MTS Lab Logo"
-                  className="w-full h-full object-contain rounded-xl"
-                />
+                <picture className="w-full h-full block">
+                  <source srcSet="/images/mts-lab-logo.webp" type="image/webp" />
+                  <img
+                    src={mtsLogo}
+                    alt="MTS Lab Logo"
+                    width={80}
+                    height={80}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-contain rounded-xl"
+                  />
+                </picture>
               </div>
               <div className="text-center sm:text-left space-y-1.5 min-w-0">
                 <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-black uppercase tracking-wider border border-indigo-100/70 dark:border-indigo-800">
@@ -486,18 +502,25 @@ export default function About() {
                       )}
                     </div>
                   ) : (
-                    <img
-                      src={photoOverrides[getTargetKey(leader.shortRole)] || leader.image}
-                      alt={leader.alt}
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      onError={() => {
-                        const targetKey = getTargetKey(leader.shortRole);
-                        setImgErrors(prev => ({ ...prev, [targetKey]: true }));
-                      }}
-                      className={`w-full h-full object-cover ${leader.objectPosition} group-hover:scale-105 transition-transform duration-500 ease-out`}
-                    />
+                    <picture className="w-full h-full block">
+                      {!photoOverrides[getTargetKey(leader.shortRole)] && getLocalWebpSource(leader.image) && (
+                        <source srcSet={getLocalWebpSource(leader.image)} type="image/webp" />
+                      )}
+                      <img
+                        src={optimizeImageUrl(photoOverrides[getTargetKey(leader.shortRole)] || leader.image, { width: 800 })}
+                        alt={leader.alt}
+                        width={800}
+                        height={1000}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        onError={() => {
+                          const targetKey = getTargetKey(leader.shortRole);
+                          setImgErrors(prev => ({ ...prev, [targetKey]: true }));
+                        }}
+                        className={`w-full h-full object-cover ${leader.objectPosition} group-hover:scale-105 transition-transform duration-500 ease-out`}
+                      />
+                    </picture>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/25 via-transparent to-transparent pointer-events-none" />
 

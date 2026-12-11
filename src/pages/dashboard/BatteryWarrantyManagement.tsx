@@ -624,9 +624,9 @@ export default function BatteryWarrantyManagement() {
   };
 
   // Download PDF
-  const handleDownloadPdf = (warranty: any) => {
+  const handleDownloadPdf = async (warranty: any) => {
     try {
-      downloadWarrantyCertificatePdf(warranty);
+      await downloadWarrantyCertificatePdf(warranty);
       toast.success(`Downloaded warranty certificate #${warranty.warrantyNumber}`);
     } catch (err: any) {
       console.error(err);

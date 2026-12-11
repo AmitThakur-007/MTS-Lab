@@ -53,11 +53,22 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+    let rafId: number | null = null;
+    const syncScroll = () => {
+      rafId = null;
+      const next = window.scrollY > 20;
+      setIsScrolled((prev) => (prev === next ? prev : next));
     };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(syncScroll);
+    };
+    syncScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Close mobile menu on route path change
@@ -240,12 +251,19 @@ export default function Navbar() {
             className="site-logo flex items-center gap-2.5 sm:gap-3 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 rounded-xl py-1 transition-opacity hover:opacity-95 cursor-pointer group"
             aria-label="MTS LAB — Mobile Technology Station"
           >
-            <img 
-              src="/images/mts-lab-logo.png"
-              alt="MTS LAB — Mobile Technology Station"
-              className="site-logo-image w-8 h-8 sm:w-9 sm:h-9 max-h-12 object-contain shrink-0 drop-shadow-md select-none transition-transform group-hover:scale-105"
-              loading="eager"
-            />
+            <picture className="shrink-0">
+              <source srcSet="/images/mts-lab-logo.webp" type="image/webp" />
+              <img 
+                src="/images/mts-lab-logo.png"
+                alt="MTS LAB — Mobile Technology Station"
+                width={36}
+                height={36}
+                decoding="async"
+                fetchPriority="high"
+                className="site-logo-image w-8 h-8 sm:w-9 sm:h-9 max-h-12 object-contain shrink-0 drop-shadow-md select-none transition-transform group-hover:scale-105"
+                loading="eager"
+              />
+            </picture>
             <div className="flex items-baseline tracking-tight select-none">
               <span className={cn(
                 "font-black text-xl sm:text-2xl tracking-tight transition-colors duration-500",
@@ -411,11 +429,18 @@ export default function Navbar() {
                   className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg py-0.5"
                   aria-label="MTS LAB Home"
                 >
-                  <img
-                    src="/images/mts-lab-logo.png"
-                    alt="MTS LAB"
-                    className="w-8 h-8 object-contain shrink-0 drop-shadow-xs"
-                  />
+                  <picture className="shrink-0">
+                    <source srcSet="/images/mts-lab-logo.webp" type="image/webp" />
+                    <img
+                      src="/images/mts-lab-logo.png"
+                      alt="MTS LAB"
+                      width={32}
+                      height={32}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-8 h-8 object-contain shrink-0 drop-shadow-xs"
+                    />
+                  </picture>
                   <div className="flex items-baseline tracking-tight select-none">
                     <span className="font-black text-xl text-slate-950 dark:text-white">MTS</span>
                     <span className="font-normal text-xl text-slate-500 dark:text-slate-400 ml-1.5">LAB</span>

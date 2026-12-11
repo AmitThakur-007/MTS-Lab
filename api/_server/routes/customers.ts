@@ -53,40 +53,40 @@ async function generateCustomerId(): Promise<string> {
 // 1. GET /api/customers/stats - Overview statistics for Super Admin, Admin, Manager & Receptionist
 router.get('/stats', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']), async (req: AuthRequest, res: Response) => {
   try {
-    // Total active customers
-    const { count: totalActive } = await supabaseAdmin
-      .from('Customer')
-      .select('*', { count: 'exact', head: true })
-      .eq('archived', false);
-
-    // Total archived customers
-    const { count: totalArchived } = await supabaseAdmin
-      .from('Customer')
-      .select('*', { count: 'exact', head: true })
-      .eq('archived', true);
-
-    // Added Today (since midnight UTC / Nepal time)
     const now = new Date();
     const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)).toISOString();
-    const { count: addedToday } = await supabaseAdmin
-      .from('Customer')
-      .select('*', { count: 'exact', head: true })
-      .eq('archived', false)
-      .gte('createdAt', startOfToday);
-
-    // Added This Month (since 1st of current month)
     const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0)).toISOString();
-    const { count: addedThisMonth } = await supabaseAdmin
-      .from('Customer')
-      .select('*', { count: 'exact', head: true })
-      .eq('archived', false)
-      .gte('createdAt', startOfMonth);
 
-    // Customers with repair history (customers that have at least 1 repair)
-    const { data: customerRepairCounts, error: repairError } = await supabaseAdmin
-      .from('Customer')
-      .select('id, repairs:Repair(count)')
-      .eq('archived', false);
+    const [
+      { count: totalActive },
+      { count: totalArchived },
+      { count: addedToday },
+      { count: addedThisMonth },
+      { data: customerRepairCounts, error: repairError },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from('Customer')
+        .select('id', { count: 'exact', head: true })
+        .eq('archived', false),
+      supabaseAdmin
+        .from('Customer')
+        .select('id', { count: 'exact', head: true })
+        .eq('archived', true),
+      supabaseAdmin
+        .from('Customer')
+        .select('id', { count: 'exact', head: true })
+        .eq('archived', false)
+        .gte('createdAt', startOfToday),
+      supabaseAdmin
+        .from('Customer')
+        .select('id', { count: 'exact', head: true })
+        .eq('archived', false)
+        .gte('createdAt', startOfMonth),
+      supabaseAdmin
+        .from('Customer')
+        .select('id, repairs:Repair(count)')
+        .eq('archived', false),
+    ]);
 
     let withRepairs = 0;
     let returningCustomers = 0;
@@ -346,7 +346,10 @@ router.get('/search', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER'
 
     const term = String(q).trim();
     const cleaned = cleanNepalPhone(term);
-    let query = supabaseAdmin.from('Customer').select('*').eq('archived', false);
+    let query = supabaseAdmin
+      .from('Customer')
+      .select('id, customerId, name, phone, alternativePhone, email, district, municipality, address, landmark')
+      .eq('archived', false);
 
     if (cleaned && cleaned.length >= 3 && cleaned !== term) {
       query = query.or(`phone.ilike.%${term}%,phone.ilike.%${cleaned}%,name.ilike.%${term}%,customerId.ilike.%${term}%`);

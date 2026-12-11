@@ -102,6 +102,7 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
   const activeUserKeyRef = useRef(userKey);
   const hasValidatedCountsRef = useRef(false);
   const localRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastVisibilityRefreshRef = useRef(0);
 
   // Clear counts immediately when user changes or logs out to prevent cross-session leakage
   useEffect(() => {
@@ -113,7 +114,7 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
     setStatus(userKey ? 'loading' : 'idle');
   }, [userKey]);
 
-  const refreshBadges = useCallback(async () => {
+  const refreshBadges = useCallback(async (opts?: { force?: boolean }) => {
     if (!userId) {
       setCounts(ZERO_BADGE_COUNTS);
       setNotifications([]);
@@ -123,20 +124,16 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
 
     const expectedUserKey = `${userId}:${normalizedRole}`;
     const seq = ++requestSeqRef.current;
+    const force = Boolean(opts?.force);
 
     if (!hasValidatedCountsRef.current) {
       setStatus('loading');
     }
 
+    const fetchOptions = force ? { forceFresh: true, ttl: 0 } : { ttl: 4000 };
     const [badgesRes, notifRes] = await Promise.allSettled([
-      api.get<Partial<NavigationBadgeCounts>>('/dashboard/nav-badges', {
-        forceFresh: true,
-        ttl: 0,
-      }),
-      api.get<any>('/notifications', {
-        forceFresh: true,
-        ttl: 0,
-      }),
+      api.get<Partial<NavigationBadgeCounts>>('/dashboard/nav-badges', fetchOptions),
+      api.get<any>('/notifications', fetchOptions),
     ]);
 
     // Ignore stale responses from previous requests or previous user sessions
@@ -171,15 +168,15 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
     }
   }, [userId, normalizedRole]);
 
-  // Initial fetch on mount or user change
+  // Initial fetch on mount or user change (benefits from 4s in-flight/TTL cache deduplication)
   useEffect(() => {
     if (!userKey) return;
-    refreshBadges();
+    refreshBadges({ force: false });
   }, [userKey, refreshBadges]);
 
   // Real-time cross-device synchronization via Supabase Realtime
   useRealtimeSync(BADGE_REALTIME_ENTITIES, () => {
-    refreshBadges();
+    refreshBadges({ force: true });
   }, { enabled: Boolean(userId) });
 
   // Instant refresh on same-client mutations (mark read, approve, reject, assign, transfer, etc.)
@@ -191,13 +188,16 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
         clearTimeout(localRefreshTimerRef.current);
       }
       localRefreshTimerRef.current = setTimeout(() => {
-        refreshBadges();
+        refreshBadges({ force: true });
       }, 100);
     };
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        refreshBadges();
+        const now = Date.now();
+        if (now - lastVisibilityRefreshRef.current < 15000) return;
+        lastVisibilityRefreshRef.current = now;
+        refreshBadges({ force: false });
       }
     };
 

@@ -258,8 +258,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     refreshGlobalTheme();
 
-    // Periodic safety check every 45s to ensure synchronized themes across staff workstations
-    const interval = setInterval(refreshGlobalTheme, 45000);
+    // Periodic safety check every 45s on visible tabs to keep staff workstations synchronized
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      refreshGlobalTheme();
+    }, 45000);
     return () => clearInterval(interval);
   }, [refreshGlobalTheme]);
 
@@ -490,28 +493,48 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setPreviewTheme(f as ThemeId | null);
   }, []);
 
+  const contextValue = useMemo<ThemeContextType>(
+    () => ({
+      userPreference,
+      globalTheme,
+      effectiveTheme,
+      isFestivalEnforced,
+      isScheduledActive,
+      previewTheme,
+      setPreviewTheme,
+      previewFestival,
+      setPreviewFestival,
+      setUserPreference,
+      applyGlobalTheme,
+      resetToDefault,
+      cancelPreview,
+      setGlobalFestival,
+      refreshGlobalTheme,
+      isThemeLoading,
+      themeError,
+    }),
+    [
+      userPreference,
+      globalTheme,
+      effectiveTheme,
+      isFestivalEnforced,
+      isScheduledActive,
+      previewTheme,
+      previewFestival,
+      setPreviewFestival,
+      setUserPreference,
+      applyGlobalTheme,
+      resetToDefault,
+      cancelPreview,
+      setGlobalFestival,
+      refreshGlobalTheme,
+      isThemeLoading,
+      themeError,
+    ]
+  );
+
   return (
-    <ThemeContext.Provider
-      value={{
-        userPreference,
-        globalTheme,
-        effectiveTheme,
-        isFestivalEnforced,
-        isScheduledActive,
-        previewTheme,
-        setPreviewTheme,
-        previewFestival,
-        setPreviewFestival,
-        setUserPreference,
-        applyGlobalTheme,
-        resetToDefault,
-        cancelPreview,
-        setGlobalFestival,
-        refreshGlobalTheme,
-        isThemeLoading,
-        themeError,
-      }}
-    >
+    <ThemeContext.Provider value={contextValue}>
       {children}
     </ThemeContext.Provider>
   );

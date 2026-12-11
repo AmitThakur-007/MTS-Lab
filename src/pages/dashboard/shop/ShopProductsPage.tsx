@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '@/services/api';
+import { useDebounce } from '@/hooks/useDebounce';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import { useDashboardSidebar } from '@/context/SidebarContext';
@@ -57,6 +58,8 @@ export default function ShopProductsPage() {
 
   // Filters & Pagination
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchTerm = useDebounce(searchTerm, 250);
+  const effectiveSearchTerm = searchTerm.trim() === '' ? '' : debouncedSearchTerm;
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [availabilityFilter, setAvailabilityFilter] = useState<string>('ALL');
@@ -69,6 +72,7 @@ export default function ShopProductsPage() {
   const [previewProduct, setPreviewProduct] = useState<ShopProductRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ShopProductRecord | null>(null);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
+  const fetchSeqRef = useRef(0);
 
   const activeEditingProduct = useMemo(() => {
     if (!editingProduct) return null;
@@ -76,20 +80,25 @@ export default function ShopProductsPage() {
   }, [editingProduct, products]);
 
   const fetchData = useCallback(async (silent = false) => {
+    const seq = ++fetchSeqRef.current;
     if (!silent) setLoading(true);
     setError(null);
     try {
       const [prodRes, catRes] = await Promise.all([
-        api.get<{ products: ShopProductRecord[] }>('/shop/products'),
-        api.get<{ categories: ShopCategoryRecord[] }>('/shop/categories?includeArchived=true'),
+        api.get<{ products: ShopProductRecord[] }>('/shop/products', silent ? { forceFresh: true } : undefined),
+        api.get<{ categories: ShopCategoryRecord[] }>('/shop/categories?includeArchived=true', silent ? { forceFresh: true } : undefined),
       ]);
+      if (seq !== fetchSeqRef.current) return;
       setProducts(prodRes.products || []);
       setCategories(catRes.categories || []);
       setLastUpdated(new Date());
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       setError(err?.message || 'Failed to load shop products.');
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -122,7 +131,7 @@ export default function ShopProductsPage() {
   });
 
   const filteredProducts = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = effectiveSearchTerm.trim().toLowerCase();
     return products.filter((p) => {
       if (statusFilter !== 'ALL' && p.status !== statusFilter) return false;
       if (categoryFilter !== 'ALL' && p.category !== categoryFilter && p.categoryId !== categoryFilter) {
@@ -135,11 +144,11 @@ export default function ShopProductsPage() {
       }
       return true;
     });
-  }, [products, searchTerm, statusFilter, categoryFilter, availabilityFilter]);
+  }, [products, effectiveSearchTerm, statusFilter, categoryFilter, availabilityFilter]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, statusFilter, categoryFilter, availabilityFilter]);
+  }, [effectiveSearchTerm, statusFilter, categoryFilter, availabilityFilter]);
 
   const safePage = clampPage(currentPage, filteredProducts.length, DEFAULT_DASHBOARD_PAGE_SIZE);
   const { data: paginatedProducts } = paginateArray(

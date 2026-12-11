@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import {
   Calendar as CalendarIcon,
@@ -47,23 +47,25 @@ import { generateFinancialPLReport, exportToCSV } from '@/services/reportService
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { toast } from 'sonner';
 
-// Child components
+// Child components (heavy Recharts & secondary tabs loaded on demand)
 import RevenueSummaryCards from '@/components/revenue/RevenueSummaryCards';
-import RevenueCharts from '@/components/revenue/RevenueCharts';
 import RepairProfitabilityTable from '@/components/revenue/RepairProfitabilityTable';
-import FinancialTransactionsJournal from '@/components/revenue/FinancialTransactionsJournal';
-import UnitEconomicsManager from '@/components/revenue/UnitEconomicsManager';
-import FixedOverheadManager from '@/components/revenue/FixedOverheadManager';
-import OverheadAllocationStudio from '@/components/revenue/OverheadAllocationStudio';
-import ProductProfitabilityTable from '@/components/revenue/ProductProfitabilityTable';
-import BreakEvenForecastingStudio from '@/components/revenue/BreakEvenForecastingStudio';
-import FinancialReportsHub from '@/components/revenue/FinancialReportsHub';
+const RevenueCharts = lazy(() => import('@/components/revenue/RevenueCharts'));
+const FinancialTransactionsJournal = lazy(() => import('@/components/revenue/FinancialTransactionsJournal'));
+const UnitEconomicsManager = lazy(() => import('@/components/revenue/UnitEconomicsManager'));
+const FixedOverheadManager = lazy(() => import('@/components/revenue/FixedOverheadManager'));
+const OverheadAllocationStudio = lazy(() => import('@/components/revenue/OverheadAllocationStudio'));
+const ProductProfitabilityTable = lazy(() => import('@/components/revenue/ProductProfitabilityTable'));
+const BreakEvenForecastingStudio = lazy(() => import('@/components/revenue/BreakEvenForecastingStudio'));
+const FinancialReportsHub = lazy(() => import('@/components/revenue/FinancialReportsHub'));
 import { hasAnyRole } from '@/lib/roles';
 import { REVENUE_ROLES, REVENUE_SUB_ROUTES, RevenueSectionId } from '@/lib/dashboardRoutes';
 import { useDashboardCache } from '@/store/dashboardCache';
 import {
   RevenueOverviewSkeleton,
   LossMarginIntelligenceSkeleton,
+  ChartSkeleton,
+  TableSkeleton,
 } from '@/components/common/SkeletonLoaders';
 
 const SECTION_ICON_MAP: Record<RevenueSectionId, React.ComponentType<{ className?: string }>> = {
@@ -190,19 +192,23 @@ export default function Revenue() {
   };
 
   // Export Executive PDF P&L Statement
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     if (!overviewData?.summary) {
       return toast.error('No financial data available to export');
     }
 
-    generateFinancialPLReport(
-      overviewData.summary,
-      overviewData.categoryBreakdown || [],
-      overviewData.brandBreakdown || [],
-      overviewData.technicianPerformance || [],
-      getTimeframeLabel(timeframe)
-    );
-    toast.success('Official Financial Statement PDF downloaded');
+    try {
+      await generateFinancialPLReport(
+        overviewData.summary,
+        overviewData.categoryBreakdown || [],
+        overviewData.brandBreakdown || [],
+        overviewData.technicianPerformance || [],
+        getTimeframeLabel(timeframe)
+      );
+      toast.success('Official Financial Statement PDF downloaded');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to generate Financial Statement PDF');
+    }
   };
 
   // Export Financial Summary CSV
@@ -437,13 +443,15 @@ export default function Revenue() {
             timeframeLabel={getTimeframeLabel(timeframe)}
           />
 
-          <RevenueCharts
-            trend={overviewData?.trend || []}
-            categoryBreakdown={overviewData?.categoryBreakdown || []}
-            brandBreakdown={overviewData?.brandBreakdown || []}
-            technicianPerformance={overviewData?.technicianPerformance || []}
-            grossRevenue={summary.grossRevenue}
-          />
+          <Suspense fallback={<div className="grid grid-cols-1 lg:grid-cols-2 gap-4"><ChartSkeleton /><ChartSkeleton /></div>}>
+            <RevenueCharts
+              trend={overviewData?.trend || []}
+              categoryBreakdown={overviewData?.categoryBreakdown || []}
+              brandBreakdown={overviewData?.brandBreakdown || []}
+              technicianPerformance={overviewData?.technicianPerformance || []}
+              grossRevenue={summary.grossRevenue}
+            />
+          </Suspense>
         </div>
       )}
 
@@ -490,7 +498,9 @@ export default function Revenue() {
 
         {/* Sub-Route 2: Financial Transactions Journal */}
         {activeSection === 'journal' && (
-          <FinancialTransactionsJournal />
+          <Suspense fallback={<TableSkeleton rows={6} columns={5} />}>
+            <FinancialTransactionsJournal />
+          </Suspense>
         )}
 
         {/* Sub-Route 3: Financial & Loss Intelligence */}
@@ -564,60 +574,72 @@ export default function Revenue() {
 
         {/* Sub-Route 4: Product / Service Profitability Table & Breakdown */}
         {activeSection === 'profitability' && (
-          <ProductProfitabilityTable
-            reportingMonth={reportingMonth}
-            onReportingMonthChange={setReportingMonth}
-            canEdit={isAuthorized}
-            refreshSignal={foundationRefreshSignal}
-            onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
-          />
+          <Suspense fallback={<TableSkeleton rows={6} columns={6} />}>
+            <ProductProfitabilityTable
+              reportingMonth={reportingMonth}
+              onReportingMonthChange={setReportingMonth}
+              canEdit={isAuthorized}
+              refreshSignal={foundationRefreshSignal}
+              onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
+            />
+          </Suspense>
         )}
 
         {/* Sub-Route 5: Product / Service Unit Economics & Calculator */}
         {activeSection === 'unit-economics' && (
-          <UnitEconomicsManager
-            reportingMonth={reportingMonth}
-            onReportingMonthChange={setReportingMonth}
-            canEdit={isAuthorized}
-            onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
-          />
+          <Suspense fallback={<TableSkeleton rows={5} columns={5} />}>
+            <UnitEconomicsManager
+              reportingMonth={reportingMonth}
+              onReportingMonthChange={setReportingMonth}
+              canEdit={isAuthorized}
+              onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
+            />
+          </Suspense>
         )}
 
         {/* Sub-Route 6: Monthly Fixed Overhead Management */}
         {activeSection === 'overhead' && (
-          <FixedOverheadManager
-            accountingPeriod={reportingMonth}
-            onAccountingPeriodChange={setReportingMonth}
-            canEdit={isAuthorized}
-            onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
-          />
+          <Suspense fallback={<TableSkeleton rows={5} columns={4} />}>
+            <FixedOverheadManager
+              accountingPeriod={reportingMonth}
+              onAccountingPeriodChange={setReportingMonth}
+              canEdit={isAuthorized}
+              onDataChanged={() => setFoundationRefreshSignal((s) => s + 1)}
+            />
+          </Suspense>
         )}
 
         {/* Sub-Route 7: Break-Even, Sensitivity & Target Pricing Studio */}
         {activeSection === 'breakeven' && (
-          <BreakEvenForecastingStudio
-            reportingMonth={reportingMonth}
-            onReportingMonthChange={setReportingMonth}
-            refreshSignal={foundationRefreshSignal}
-          />
+          <Suspense fallback={<ChartSkeleton height="h-80" />}>
+            <BreakEvenForecastingStudio
+              reportingMonth={reportingMonth}
+              onReportingMonthChange={setReportingMonth}
+              refreshSignal={foundationRefreshSignal}
+            />
+          </Suspense>
         )}
 
         {/* Sub-Route 8: Multi-Product Overhead Allocation & P&L */}
         {activeSection === 'allocation' && (
-          <OverheadAllocationStudio
-            reportingMonth={reportingMonth}
-            onReportingMonthChange={setReportingMonth}
-            refreshSignal={foundationRefreshSignal}
-          />
+          <Suspense fallback={<TableSkeleton rows={6} columns={5} />}>
+            <OverheadAllocationStudio
+              reportingMonth={reportingMonth}
+              onReportingMonthChange={setReportingMonth}
+              refreshSignal={foundationRefreshSignal}
+            />
+          </Suspense>
         )}
 
         {/* Sub-Route 9: Structured Financial Reports Hub */}
         {activeSection === 'reports' && (
-          <FinancialReportsHub
-            reportingMonth={reportingMonth}
-            onReportingMonthChange={setReportingMonth}
-            refreshSignal={foundationRefreshSignal}
-          />
+          <Suspense fallback={<div className="space-y-4"><ChartSkeleton /><TableSkeleton rows={5} columns={5} /></div>}>
+            <FinancialReportsHub
+              reportingMonth={reportingMonth}
+              onReportingMonthChange={setReportingMonth}
+              refreshSignal={foundationRefreshSignal}
+            />
+          </Suspense>
         )}
       </div>
     </div>

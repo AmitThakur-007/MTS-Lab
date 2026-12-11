@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { formatNPR } from '@/lib/format';
+import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
 import { cn } from '@/lib/utils';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -422,18 +423,27 @@ export default function ShopProductDetailPage() {
                 )}
               >
                 {activeImage?.url && !imageError ? (
-                  <img
-                    src={activeImage.url}
-                    alt={activeImage.altText || product.name}
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    onLoad={() => setImageLoaded(true)}
-                    onError={() => {
-                      setImageError(true);
-                      setImageLoaded(true);
-                    }}
-                    className="w-full h-full object-contain"
-                  />
+                  <picture className="w-full h-full flex items-center justify-center">
+                    {getLocalWebpSource(activeImage.url) && (
+                      <source srcSet={getLocalWebpSource(activeImage.url)} type="image/webp" />
+                    )}
+                    <img
+                      src={optimizeImageUrl(activeImage.url, { width: 960 })}
+                      alt={activeImage.altText || product.name}
+                      width={900}
+                      height={900}
+                      loading="eager"
+                      decoding="async"
+                      fetchPriority="high"
+                      referrerPolicy="no-referrer"
+                      onLoad={() => setImageLoaded(true)}
+                      onError={() => {
+                        setImageError(true);
+                        setImageLoaded(true);
+                      }}
+                      className="w-full h-full object-contain"
+                    />
+                  </picture>
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 bg-slate-50 dark:bg-slate-950 rounded-2xl p-6 text-center">
                     <Package className="w-16 h-16 opacity-45" aria-hidden="true" />
@@ -500,8 +510,10 @@ export default function ShopProductDetailPage() {
                         )}
                       >
                         <img
-                          src={img.url}
+                          src={optimizeImageUrl(img.url, { width: 240 })}
                           alt={img.altText || `${product.name} view ${idx + 1}`}
+                          width={160}
+                          height={160}
                           loading="lazy"
                           decoding="async"
                           referrerPolicy="no-referrer"

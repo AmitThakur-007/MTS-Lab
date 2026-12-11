@@ -220,10 +220,14 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
     toast.success('Profitability Report CSV downloaded');
   };
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     if (!reportData) return;
-    generatePhase2PortfolioReportPDF(reportData);
-    toast.success('Management Financial Reports PDF downloaded');
+    try {
+      await generatePhase2PortfolioReportPDF(reportData);
+      toast.success('Management Financial Reports PDF downloaded');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to generate management reports PDF');
+    }
   };
 
   const revRep = reportData?.revenueReport;

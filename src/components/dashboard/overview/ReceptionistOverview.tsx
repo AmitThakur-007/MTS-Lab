@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Layers,
@@ -14,8 +14,12 @@ import {
 } from 'lucide-react';
 import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
-import { StatusDistributionChart } from './StatusDistributionChart';
+import { ChartSkeleton } from '@/components/common/SkeletonLoaders';
 import { ReadyForPickupWidget } from './ReadyForPickupWidget';
+
+const StatusDistributionChart = lazy(() =>
+  import('./StatusDistributionChart').then((m) => ({ default: m.StatusDistributionChart }))
+);
 import { RecentRepairsWidget } from './RecentRepairsWidget';
 import { Button } from '@/components/ui/button';
 
@@ -105,7 +109,9 @@ export const ReceptionistOverview: React.FC<ReceptionistOverviewProps> = ({ data
 
       {/* 3. Pipeline Status & Ready For Pickup Handover Queue */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+        <Suspense fallback={<ChartSkeleton />}>
+          <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+        </Suspense>
         <ReadyForPickupWidget repairs={queues.readyForPickupQueue} />
       </div>
 

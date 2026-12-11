@@ -1,5 +1,4 @@
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import type { jsPDF as JsPDFInstance } from 'jspdf';
 import { format } from 'date-fns';
 import { api } from '@/services/api';
 import { formatDeviceName, normalizeDeviceBrand } from '@/lib/device';
@@ -47,7 +46,12 @@ export function formatWarrantyDurationShort(period?: string | null): string {
  * Builds the jsPDF document for the MTS Lab Battery Warranty Certificate
  * Strict Rule: Excludes any pricing, fees, or internal costs.
  */
-export function buildWarrantyCertificatePdf(warranty: BatteryWarrantyData): jsPDF {
+export async function buildWarrantyCertificatePdf(warranty: BatteryWarrantyData): Promise<JsPDFInstance> {
+  const [{ jsPDF }, autoTableMod] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  const autoTable = autoTableMod.default;
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -280,8 +284,8 @@ export function buildWarrantyCertificatePdf(warranty: BatteryWarrantyData): jsPD
 /**
  * Triggers instant download of the PDF certificate in browser
  */
-export function downloadWarrantyCertificatePdf(warranty: BatteryWarrantyData): void {
-  const doc = buildWarrantyCertificatePdf(warranty);
+export async function downloadWarrantyCertificatePdf(warranty: BatteryWarrantyData): Promise<void> {
+  const doc = await buildWarrantyCertificatePdf(warranty);
   const cleanName = (warranty.customerName || 'Customer').replace(/[^a-zA-Z0-9]/g, '_');
   const filename = `MTS_Warranty_Certificate_${warranty.warrantyNumber}_${cleanName}.pdf`;
   doc.save(filename);
@@ -290,16 +294,16 @@ export function downloadWarrantyCertificatePdf(warranty: BatteryWarrantyData): v
 /**
  * Returns a Blob for preview or email attachment
  */
-export function getWarrantyCertificateBlob(warranty: BatteryWarrantyData): Blob {
-  const doc = buildWarrantyCertificatePdf(warranty);
+export async function getWarrantyCertificateBlob(warranty: BatteryWarrantyData): Promise<Blob> {
+  const doc = await buildWarrantyCertificatePdf(warranty);
   return doc.output('blob');
 }
 
 /**
  * Returns a Data URL for in-app iframe/embed preview
  */
-export function getWarrantyCertificateDataUrl(warranty: BatteryWarrantyData): string {
-  const doc = buildWarrantyCertificatePdf(warranty);
+export async function getWarrantyCertificateDataUrl(warranty: BatteryWarrantyData): Promise<string> {
+  const doc = await buildWarrantyCertificatePdf(warranty);
   return doc.output('datauristring');
 }
 
@@ -350,7 +354,7 @@ export async function uploadWarrantyCertificateToCloudinary(
   error?: string;
 }> {
   try {
-    const pdfBase64 = getWarrantyCertificateDataUrl(warranty);
+    const pdfBase64 = await getWarrantyCertificateDataUrl(warranty);
     const res = await api.post('/upload/pdf', {
       pdfBase64,
       docType: 'BATTERY_WARRANTY',

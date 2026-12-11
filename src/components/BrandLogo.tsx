@@ -88,19 +88,23 @@ export default function BrandLogo({
   };
 
   const imageElement = !imageError ? (
-    <img
-      src={OFFICIAL_LOGO_SRC}
-      alt={alt}
-      width={dims.px}
-      height={dims.px}
-      onError={handleImageError}
-      loading="eager"
-      className={cn(
-        dims.box,
-        'object-contain select-none shrink-0 transition-transform duration-300',
-        imgClassName
-      )}
-    />
+    <picture className="shrink-0">
+      <source srcSet="/images/mts-lab-logo.webp" type="image/webp" />
+      <img
+        src={OFFICIAL_LOGO_SRC}
+        alt={alt}
+        width={dims.px}
+        height={dims.px}
+        onError={handleImageError}
+        loading="eager"
+        decoding="async"
+        className={cn(
+          dims.box,
+          'object-contain select-none shrink-0 transition-transform duration-300',
+          imgClassName
+        )}
+      />
+    </picture>
   ) : (
     /* High-fidelity Vector Fallback Emblem */
     <svg

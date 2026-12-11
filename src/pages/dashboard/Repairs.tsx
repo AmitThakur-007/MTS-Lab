@@ -1904,7 +1904,15 @@ export default function Repairs() {
                                   </DropdownMenuItem>
 
                                   <DropdownMenuItem
-                                    onClick={() => generateRepairReport([repair], `REPAIR JOB #${repair.repairNumber}`, { hideFinancials: isRestrictedBasicTech })}
+                                    onClick={() => {
+                                      void generateRepairReport(
+                                        [repair],
+                                        `REPAIR JOB #${repair.repairNumber}`,
+                                        { hideFinancials: isRestrictedBasicTech }
+                                      ).catch((err) => {
+                                        console.error('[REPAIR PDF EXPORT ERROR]', err);
+                                      });
+                                    }}
                                     className="h-9 px-3 rounded-xl font-medium text-xs cursor-pointer gap-2"
                                   >
                                     <Printer className="h-3.5 w-3.5" /> Download Job PDF

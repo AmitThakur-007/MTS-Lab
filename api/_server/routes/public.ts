@@ -514,16 +514,17 @@ router.get('/dashboard/stats', authenticate, async (req: AuthRequest, res: Respo
       });
     }
 
-    const stats = await computeRepairDashboardStats({
-      preset: (req.query.preset as any) || 'ALL',
-      startDate: req.query.startDate ? String(req.query.startDate) : undefined,
-      endDate: req.query.endDate ? String(req.query.endDate) : undefined,
-      userRole: req.user?.role,
-      userId: req.user?.id
-    });
-
-    const { count: totalCustomers } = await supabaseAdmin.from('Customer').select('*', { count: 'exact', head: true });
-    const { count: totalStaff } = await supabaseAdmin.from('User').select('*', { count: 'exact', head: true }).is('deletedAt', null);
+    const [stats, { count: totalCustomers }, { count: totalStaff }] = await Promise.all([
+      computeRepairDashboardStats({
+        preset: (req.query.preset as any) || 'ALL',
+        startDate: req.query.startDate ? String(req.query.startDate) : undefined,
+        endDate: req.query.endDate ? String(req.query.endDate) : undefined,
+        userRole: req.user?.role,
+        userId: req.user?.id
+      }),
+      supabaseAdmin.from('Customer').select('id', { count: 'exact', head: true }),
+      supabaseAdmin.from('User').select('id', { count: 'exact', head: true }).is('deletedAt', null),
+    ]);
 
     const safeMetrics = isFinancialRole
       ? stats.metrics

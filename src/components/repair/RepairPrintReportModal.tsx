@@ -151,13 +151,13 @@ export function RepairPrintReportModal({
     }
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (rows.length === 0) {
       toast.error('No repair records available to export.');
       return;
     }
     try {
-      generateRepairReport(
+      await generateRepairReport(
         rows,
         `Repair Workorder Report (${scope === 'CURRENT_PAGE' ? 'Current Page' : 'All Filtered'})`,
         {

@@ -502,7 +502,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
     const buildBaseQuery = () => {
       let q = supabaseAdmin
         .from('Repair')
-        .select('*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, role, email)', { count: 'exact' });
+        .select('*, customer:Customer(id, customerId, name, phone, alternativePhone, email, district, municipality, address, landmark), technician:User!Repair_technicianId_fkey(id, name, role, email)', { count: 'exact' });
 
       if (isBasicTech || isAssignedToMeOnly || (isTechRole && scopeStr === 'active' && !technicianId)) {
         q = q.eq('technicianId', req.user!.id);

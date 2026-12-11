@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Wrench,
@@ -14,8 +14,12 @@ import {
 } from 'lucide-react';
 import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
-import { StatusDistributionChart } from './StatusDistributionChart';
+import { ChartSkeleton } from '@/components/common/SkeletonLoaders';
 import { UrgentRepairsWidget } from './UrgentRepairsWidget';
+
+const StatusDistributionChart = lazy(() =>
+  import('./StatusDistributionChart').then((m) => ({ default: m.StatusDistributionChart }))
+);
 import { TechnicianWorkloadWidget } from './TechnicianWorkloadWidget';
 import { RecentRepairsWidget } from './RecentRepairsWidget';
 import { Button } from '@/components/ui/button';
@@ -80,7 +84,9 @@ export const HeadTechnicianOverview: React.FC<HeadTechnicianOverviewProps> = ({ 
 
       {/* 2. Bench Pipeline Status & Technician Workload */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+        <Suspense fallback={<ChartSkeleton />}>
+          <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+        </Suspense>
         <TechnicianWorkloadWidget workload={queues.technicianWorkload} />
       </div>
 

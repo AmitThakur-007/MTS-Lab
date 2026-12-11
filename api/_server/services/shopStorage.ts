@@ -854,15 +854,26 @@ export async function listShopCategories(options?: {
   const snapshot = await hydrateSnapshotFromSupabase();
   const rawCategoriesMap = new Map<string, any>();
 
-  if (shopCategoryTableSupported) {
+  const fetchCategories = async () => {
+    if (!shopCategoryTableSupported) return [] as any[];
     try {
-      const { data, error } = await supabaseAdmin.from('ShopCategory').select('*').order('displayOrder', { ascending: true });
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          rawCategoriesMap.set(row.id, row);
-        }
-      }
-    } catch (_) {}
+      const { data, error } = await supabaseAdmin
+        .from('ShopCategory')
+        .select('*')
+        .order('displayOrder', { ascending: true });
+      return !error && Array.isArray(data) ? data : [];
+    } catch (_) {
+      return [] as any[];
+    }
+  };
+
+  const [dbCategories, productsForCounts] = await Promise.all([
+    fetchCategories(),
+    options?.skipProductCounts ? Promise.resolve([] as ShopProductRecord[]) : listShopProducts(),
+  ]);
+
+  for (const row of dbCategories) {
+    rawCategoriesMap.set(row.id, row);
   }
 
   for (const [id, cat] of Object.entries(snapshot.categories)) {
@@ -875,8 +886,7 @@ export async function listShopCategories(options?: {
   const countByName = new Map<string, number>();
   if (!options?.skipProductCounts) {
     // Count linked products accurately (excluding deleted products)
-    const products = await listShopProducts();
-    for (const p of products) {
+    for (const p of productsForCounts) {
       if (p.categoryId) {
         countById.set(p.categoryId, (countById.get(p.categoryId) || 0) + 1);
       } else if (p.category) {
@@ -1003,7 +1013,7 @@ export async function getShopProductById(idOrSlug: string, publicOnly = false): 
 export async function getShopOverviewMetrics(): Promise<ShopOverviewMetrics> {
   const [products, categories, media, banners, enquiries] = await Promise.all([
     listShopProducts(),
-    listShopCategories({ includeArchived: true }),
+    listShopCategories({ includeArchived: true, skipProductCounts: true }),
     listShopMedia(),
     listShopBanners(),
     listShopEnquiries(),

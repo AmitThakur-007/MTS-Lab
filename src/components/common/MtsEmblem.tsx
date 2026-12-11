@@ -10,15 +10,19 @@ export default function MtsEmblem({ className = "w-9 h-9 sm:w-10 sm:h-10", size 
 
   if (!imageError) {
     return (
-      <img
-        src="/images/mts-lab-logo.png"
-        alt="MTS LAB Official Logo"
-        width={size}
-        height={size}
-        onError={() => setImageError(true)}
-        className={`${className} object-contain select-none shrink-0 drop-shadow-md`}
-        loading="eager"
-      />
+      <picture className="shrink-0">
+        <source srcSet="/images/mts-lab-logo.webp" type="image/webp" />
+        <img
+          src="/images/mts-lab-logo.png"
+          alt="MTS LAB Official Logo"
+          width={size}
+          height={size}
+          onError={() => setImageError(true)}
+          className={`${className} object-contain select-none shrink-0 drop-shadow-md`}
+          loading="eager"
+          decoding="async"
+        />
+      </picture>
     );
   }
 

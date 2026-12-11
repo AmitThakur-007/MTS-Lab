@@ -50,6 +50,7 @@ import {
   ShopSearchResultsSkeleton,
 } from '@/components/shop/ShopSkeletons';
 import { ShopWhatsAppButton } from '@/components/shop/ShopWhatsAppButton';
+import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
 import { cn } from '@/lib/utils';
 import {
   MTS_SHOP_WHATSAPP_NUMBER,
@@ -169,16 +170,24 @@ function ProductImageWithFallback({
     );
   }
 
+  const webpSrc = getLocalWebpSource(src);
+  const optimizedSrc = optimizeImageUrl(src, { width: 640 });
+
   return (
-    <img
-      src={src}
-      alt={alt}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      onError={() => setErrored(true)}
-      className={cn('w-full h-full object-contain', className)}
-    />
+    <picture className="w-full h-full flex items-center justify-center">
+      {webpSrc && <source srcSet={webpSrc} type="image/webp" />}
+      <img
+        src={optimizedSrc}
+        alt={alt}
+        width={640}
+        height={480}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setErrored(true)}
+        className={cn('w-full h-full object-contain', className)}
+      />
+    </picture>
   );
 }
 
@@ -210,12 +219,21 @@ function BannerPictureWithFallback({
     );
   }
 
+  const desktopWebp = getLocalWebpSource(desktopUrl);
+  const mobileWebp = getLocalWebpSource(mobileUrl);
+  const optimizedDesktop = optimizeImageUrl(desktopUrl, { width: 1600 });
+  const optimizedMobile = mobileUrl ? optimizeImageUrl(mobileUrl, { width: 900 }) : undefined;
+
   return (
     <picture className="w-full h-full block">
-      {mobileUrl && <source media="(max-width: 767px)" srcSet={mobileUrl} />}
+      {mobileWebp && <source media="(max-width: 767px)" srcSet={mobileWebp} type="image/webp" />}
+      {optimizedMobile && <source media="(max-width: 767px)" srcSet={optimizedMobile} />}
+      {desktopWebp && <source srcSet={desktopWebp} type="image/webp" />}
       <img
-        src={desktopUrl}
+        src={optimizedDesktop}
         alt={alt}
+        width={1376}
+        height={768}
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
         fetchPriority={eager ? 'high' : 'auto'}

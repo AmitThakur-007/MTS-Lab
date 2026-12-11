@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import BrandLogo from '@/components/BrandLogo';
 import { 
@@ -60,8 +60,14 @@ import {
   Eye,
   MessageCircleQuestion
 } from 'lucide-react';
-import { CommandPalette } from '@/components/common/CommandPalette';
-import { KeyboardShortcutsModal } from '@/components/common/KeyboardShortcutsModal';
+const CommandPalette = lazy(() =>
+  import('@/components/common/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+);
+const KeyboardShortcutsModal = lazy(() =>
+  import('@/components/common/KeyboardShortcutsModal').then((m) => ({
+    default: m.KeyboardShortcutsModal,
+  }))
+);
 import { RoleTierBadge } from '@/components/common/RoleTierBadge';
 import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/lib/utils';
@@ -69,7 +75,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { TooltipShortcut, getModifierKeyLabel } from '@/components/ui/tooltip';
-import { FestivalDecorations } from '@/components/theme/FestivalDecorations';
+const FestivalDecorations = lazy(() => import('@/components/theme/FestivalDecorations'));
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -1880,14 +1886,26 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           isCollapsed ? "md:p-5 lg:p-6 xl:p-7" : "md:p-4 lg:p-5 xl:p-6"
         )}>
           <div className="max-w-7xl 2xl:max-w-[1600px] min-[1920px]:max-w-[1800px] mx-auto w-full min-w-0">
-            <FestivalDecorations />
+            {(isFestivalEnforced || Boolean(previewFestival)) && (
+              <Suspense fallback={null}>
+                <FestivalDecorations />
+              </Suspense>
+            )}
             {children}
           </div>
         </div>
 
-        {/* Global Command Palette and Keyboard Shortcuts Modal */}
-        <CommandPalette open={isCommandPaletteOpen} onOpenChange={setIsCommandPaletteOpen} />
-        <KeyboardShortcutsModal open={isShortcutsOpen} onOpenChange={setIsShortcutsOpen} />
+        {/* Global Command Palette and Keyboard Shortcuts Modal (loaded on demand) */}
+        {isCommandPaletteOpen && (
+          <Suspense fallback={null}>
+            <CommandPalette open={isCommandPaletteOpen} onOpenChange={setIsCommandPaletteOpen} />
+          </Suspense>
+        )}
+        {isShortcutsOpen && (
+          <Suspense fallback={null}>
+            <KeyboardShortcutsModal open={isShortcutsOpen} onOpenChange={setIsShortcutsOpen} />
+          </Suspense>
+        )}
       </main>
     </div>
   );

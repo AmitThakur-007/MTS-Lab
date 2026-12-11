@@ -200,7 +200,10 @@ export const ServiceSlipModal: React.FC<ServiceSlipModalProps> = ({
       toast.success(`Downloaded Service Slip (${fileName})`);
     } catch (err: any) {
       console.error('[DOWNLOAD SERVICE SLIP ERROR]', err);
-      const fallbackSuccess = generateVectorSlipPdf(currentBill, `MTS-Service-Slip-${currentBill.devices[0]?.repairNumber || 'bill'}.pdf`);
+      const fallbackSuccess = await generateVectorSlipPdf(
+        currentBill,
+        `MTS-Service-Slip-${currentBill.devices[0]?.repairNumber || 'bill'}.pdf`
+      );
       if (fallbackSuccess) {
         toast.success('Downloaded Service Slip PDF (Standard Format)');
       } else {

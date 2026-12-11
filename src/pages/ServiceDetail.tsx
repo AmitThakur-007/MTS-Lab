@@ -186,9 +186,30 @@ export default function ServiceDetail() {
           noindex={false}
         />
         <Navbar />
-        <main className="flex-1 max-w-5xl w-full mx-auto px-4 pt-28 pb-16 flex flex-col items-center justify-center space-y-4">
-          <div className="w-10 h-10 border-3 border-slate-300 dark:border-slate-700 border-t-slate-900 dark:border-t-white rounded-full animate-spin" />
-          <p className="text-slate-600 dark:text-slate-400 font-medium text-sm">Loading service specification...</p>
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-28 pb-16 space-y-8 animate-pulse" aria-busy="true" aria-label="Loading service specification">
+          <div className="flex items-center gap-2">
+            <div className="h-4 w-24 rounded-md bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-4 rounded-md bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-32 rounded-md bg-slate-200 dark:bg-slate-800" />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-7 space-y-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8">
+              <div className="h-6 w-36 rounded-full bg-slate-200 dark:bg-slate-800" />
+              <div className="h-10 w-5/6 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-full rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-4/5 rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <div className="h-20 rounded-2xl bg-slate-100 dark:bg-slate-800/80" />
+                <div className="h-20 rounded-2xl bg-slate-100 dark:bg-slate-800/80" />
+              </div>
+            </div>
+            <div className="lg:col-span-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+              <div className="h-5 w-32 rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <div className="h-11 w-40 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-12 w-full rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-11 w-full rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+            </div>
+          </div>
         </main>
         <Footer />
       </div>
@@ -254,9 +275,13 @@ export default function ServiceDetail() {
           noindex={false}
         />
         <Navbar />
-        <main className="flex-1 max-w-5xl w-full mx-auto px-4 pt-28 pb-16 flex flex-col items-center justify-center space-y-4">
-          <div className="w-10 h-10 border-3 border-slate-300 dark:border-slate-700 border-t-slate-900 dark:border-t-white rounded-full animate-spin" />
-          <p className="text-slate-600 dark:text-slate-400 font-medium text-sm">Redirecting to verified service specification...</p>
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-28 pb-16 space-y-8 animate-pulse" aria-busy="true" aria-label="Redirecting to verified service specification">
+          <div className="h-5 w-48 rounded-md bg-slate-200 dark:bg-slate-800" />
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-4">
+            <div className="h-9 w-2/3 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-5/6 rounded-lg bg-slate-200 dark:bg-slate-800" />
+            <div className="h-24 w-full rounded-2xl bg-slate-100 dark:bg-slate-800/80" />
+          </div>
         </main>
         <Footer />
       </div>

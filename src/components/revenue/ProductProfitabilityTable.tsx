@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import {
   Search,
   RefreshCw,
@@ -41,8 +41,13 @@ import { paginateArray, clampPage } from '@/lib/pagination';
 import { Pagination } from '@/components/common/Pagination';
 import { ProductProfitabilitySkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
-import { ProductProfitabilityDetailModal } from './ProductProfitabilityDetailModal';
 import { toast } from 'sonner';
+
+const ProductProfitabilityDetailModal = lazy(() =>
+  import('./ProductProfitabilityDetailModal').then((m) => ({
+    default: m.ProductProfitabilityDetailModal,
+  }))
+);
 
 interface ProductProfitabilityTableProps {
   reportingMonth: string;
@@ -624,15 +629,19 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
       </CardContent>
 
       {/* Product / Service Profitability Detail Modal */}
-      <ProductProfitabilityDetailModal
-        open={Boolean(detailLine)}
-        onClose={() => setDetailLine(null)}
-        line={detailLine}
-        rawRecord={detailLine ? rawMap.get(detailLine.id) : null}
-        allocationMethod={calculation?.method}
-        canEdit={canEdit}
-        onEditRequested={openQuickEdit}
-      />
+      {detailLine && (
+        <Suspense fallback={null}>
+          <ProductProfitabilityDetailModal
+            open={Boolean(detailLine)}
+            onClose={() => setDetailLine(null)}
+            line={detailLine}
+            rawRecord={rawMap.get(detailLine.id)}
+            allocationMethod={calculation?.method}
+            canEdit={canEdit}
+            onEditRequested={openQuickEdit}
+          />
+        </Suspense>
+      )}
 
       {/* Permission-Aware Quick Edit Modal */}
       <Dialog open={Boolean(editingRaw)} onOpenChange={(open) => !open && setEditingRaw(null)}>

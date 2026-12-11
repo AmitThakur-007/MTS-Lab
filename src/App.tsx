@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useParams } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -8,37 +8,64 @@ import ScrollToTop from './components/common/ScrollToTop';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { normalizeRole, hasAnyRole } from '@/lib/roles';
 
-// Pages
+// Critical landing route kept eager for fast LCP
 import Home from './pages/Home';
-import About from './pages/About';
-import Tracking from './pages/Tracking';
-import Shop from './pages/Shop';
-import ShopProductDetailPage from './pages/ShopProductDetailPage';
-import Services from './pages/Services';
-import ServiceDetail from './pages/ServiceDetail';
-import Contact from './pages/Contact';
-import Login from './pages/Login';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import PendingApproval from './pages/PendingApproval';
-import RejectedAccess from './pages/RejectedAccess';
-import Terms from './pages/Terms';
-import Privacy from './pages/Privacy';
-import Dashboard from './pages/Dashboard';
-import NotFound from './pages/NotFound';
 import { RouteSeo } from '@/components/Seo';
 import { ThemeProvider } from '@/context/ThemeContext';
-
 import BrandLogo from '@/components/BrandLogo';
-import WhatsAppChatWidget from '@/components/common/WhatsAppChatWidget';
+
+// Lazy-loaded secondary public & auth routes
+const About = lazy(() => import('./pages/About'));
+const Tracking = lazy(() => import('./pages/Tracking'));
+const Shop = lazy(() => import('./pages/Shop'));
+const ShopProductDetailPage = lazy(() => import('./pages/ShopProductDetailPage'));
+const Services = lazy(() => import('./pages/Services'));
+const ServiceDetail = lazy(() => import('./pages/ServiceDetail'));
+const Contact = lazy(() => import('./pages/Contact'));
+const Login = lazy(() => import('./pages/Login'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const PendingApproval = lazy(() => import('./pages/PendingApproval'));
+const RejectedAccess = lazy(() => import('./pages/RejectedAccess'));
+const Terms = lazy(() => import('./pages/Terms'));
+const Privacy = lazy(() => import('./pages/Privacy'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+const WhatsAppChatWidget = lazy(() => import('@/components/common/WhatsAppChatWidget'));
+
+function RouteSkeletonFallback() {
+  return (
+    <div
+      className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col"
+      aria-label="Loading page"
+    >
+      <div className="h-16 sm:h-20 border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 px-4 sm:px-8 flex items-center justify-between">
+        <div className="h-8 w-32 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
+        <div className="hidden lg:flex items-center gap-2">
+          <div className="h-8 w-64 rounded-full bg-slate-200/80 dark:bg-slate-800/80 animate-pulse" />
+        </div>
+        <div className="h-9 w-24 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse" />
+      </div>
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6 flex-1 animate-pulse">
+        <div className="h-8 w-64 max-w-full rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-4 w-96 max-w-full rounded-lg bg-slate-200/80 dark:bg-slate-800/70" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
+          <div className="h-44 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800" />
+          <div className="h-44 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800" />
+          <div className="h-44 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 hidden md:block" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function SessionRestoringLoader() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-100">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <div className="flex flex-col items-center gap-4">
         <BrandLogo variant="icon" size="xl" imgClassName="w-16 h-16 animate-pulse" />
-        <div className="flex items-center gap-2.5 text-slate-400 text-sm font-medium">
-          <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping" />
+        <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-400 text-sm font-medium">
+          <span className="w-2.5 h-2.5 rounded-full bg-cyan-500 animate-ping" />
           <span>Restoring secure session...</span>
         </div>
       </div>
@@ -105,10 +132,30 @@ function DirectRepairRedirect() {
 }
 
 function PublicSiteLayout() {
+  const [mountChat, setMountChat] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => setMountChat(true), { timeout: 2200 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setMountChat(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <>
       <Outlet />
-      <WhatsAppChatWidget />
+      {mountChat && (
+        <Suspense fallback={null}>
+          <WhatsAppChatWidget />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -122,59 +169,61 @@ export default function App() {
           <ScrollToTop />
           <div className="min-h-screen bg-background text-foreground font-sans antialiased transition-colors">
             <ErrorBoundary>
-              <Routes>
-                {/* Public Routes — WhatsApp widget mounted strictly within public layout */}
-                <Route element={<PublicSiteLayout />}>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/services" element={<Services />} />
-                  <Route path="/services/:slug" element={<ServiceDetail />} />
-                  <Route path="/about" element={<About />} />
-                  <Route path="/track" element={<Tracking />} />
-                  <Route path="/shop" element={<Shop />} />
-                  <Route path="/shop/:slug" element={<ShopProductDetailPage />} />
-                  <Route path="/contact" element={<Contact />} />
-                  <Route path="/terms" element={<Terms />} />
-                  <Route path="/privacy" element={<Privacy />} />
-                  <Route path="/login" element={<Login />} />
-                  <Route path="/forgot-password" element={<ForgotPassword />} />
-                  <Route path="/reset-password" element={<ResetPassword />} />
-                  <Route path="*" element={<NotFound />} />
-                </Route>
+              <Suspense fallback={<RouteSkeletonFallback />}>
+                <Routes>
+                  {/* Public Routes — WhatsApp widget mounted strictly within public layout */}
+                  <Route element={<PublicSiteLayout />}>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/services" element={<Services />} />
+                    <Route path="/services/:slug" element={<ServiceDetail />} />
+                    <Route path="/about" element={<About />} />
+                    <Route path="/track" element={<Tracking />} />
+                    <Route path="/shop" element={<Shop />} />
+                    <Route path="/shop/:slug" element={<ShopProductDetailPage />} />
+                    <Route path="/contact" element={<Contact />} />
+                    <Route path="/terms" element={<Terms />} />
+                    <Route path="/privacy" element={<Privacy />} />
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/forgot-password" element={<ForgotPassword />} />
+                    <Route path="/reset-password" element={<ResetPassword />} />
+                    <Route path="*" element={<NotFound />} />
+                  </Route>
 
-                <Route path="/price-finder" element={<Navigate to="/services" replace />} />
-                <Route path="/pending-approval" element={<PendingApproval />} />
-                <Route path="/rejected-access" element={<RejectedAccess />} />
+                  <Route path="/price-finder" element={<Navigate to="/services" replace />} />
+                  <Route path="/pending-approval" element={<PendingApproval />} />
+                  <Route path="/rejected-access" element={<RejectedAccess />} />
 
-                {/* Direct Repair Route (Deep Linking) */}
-                <Route
-                  path="/repairs/:id"
-                  element={
-                    <ProtectedRoute>
-                      <DirectRepairRedirect />
-                    </ProtectedRoute>
-                  }
-                />
+                  {/* Direct Repair Route (Deep Linking) */}
+                  <Route
+                    path="/repairs/:id"
+                    element={
+                      <ProtectedRoute>
+                        <DirectRepairRedirect />
+                      </ProtectedRoute>
+                    }
+                  />
 
-                {/* Protected Dashboard Routes */}
-                <Route 
-                  path="/dashboard/*" 
-                  element={
-                    <ProtectedRoute>
-                      <Dashboard />
-                    </ProtectedRoute>
-                  } 
-                />
+                  {/* Protected Dashboard Routes */}
+                  <Route 
+                    path="/dashboard/*" 
+                    element={
+                      <ProtectedRoute>
+                        <Dashboard />
+                      </ProtectedRoute>
+                    } 
+                  />
 
-                {/* Protected Dedicated Technician Workspace Routes */}
-                <Route 
-                  path="/technician/*" 
-                  element={
-                    <ProtectedRoute roles={['SUPER_ADMIN', 'ADMIN', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT']}>
-                      <Dashboard />
-                    </ProtectedRoute>
-                  } 
-                />
-              </Routes>
+                  {/* Protected Dedicated Technician Workspace Routes */}
+                  <Route 
+                    path="/technician/*" 
+                    element={
+                      <ProtectedRoute roles={['SUPER_ADMIN', 'ADMIN', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT']}>
+                        <Dashboard />
+                      </ProtectedRoute>
+                    } 
+                  />
+                </Routes>
+              </Suspense>
             </ErrorBoundary>
             <Toaster position="top-right" richColors />
           </div>

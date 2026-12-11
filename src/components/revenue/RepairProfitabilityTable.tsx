@@ -191,12 +191,16 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
     toast.success('CSV Export downloaded successfully');
   };
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     if (repairs.length === 0) {
       return toast.error('No repairs to export');
     }
-    generateRepairProfitabilityReport(repairs, `Repair Profitability Ledger (${timeframe})`);
-    toast.success('PDF Ledger generated');
+    try {
+      await generateRepairProfitabilityReport(repairs, `Repair Profitability Ledger (${timeframe})`);
+      toast.success('PDF Ledger generated');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to generate PDF ledger');
+    }
   };
 
   const isInitialLoading = loading && !hasLoaded;

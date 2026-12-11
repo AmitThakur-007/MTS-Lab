@@ -49,6 +49,13 @@ export function createApp() {
   // Asynchronously pre-hydrate system theme from persistent store
   getSystemThemeConfigAsync().catch(() => {});
 
+  const staticMediaCacheOptions: Parameters<typeof express.static>[1] = {
+    maxAge: '7d',
+    setHeaders: (res) => {
+      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000');
+    },
+  };
+
   // Static uploads directory
   const uploadsDir = path.join(process.cwd(), 'uploads');
   if (!fs.existsSync(uploadsDir)) {
@@ -56,7 +63,7 @@ export function createApp() {
       fs.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) { }
   }
-  app.use('/uploads', express.static(uploadsDir));
+  app.use('/uploads', express.static(uploadsDir, staticMediaCacheOptions));
 
   // Static assets/images directory (ensures slideshow images are served in both dev & production)
   const publicAssetsImagesDir = path.join(process.cwd(), 'public', 'assets', 'images');
@@ -65,8 +72,8 @@ export function createApp() {
       fs.mkdirSync(publicAssetsImagesDir, { recursive: true });
     } catch (_) { }
   }
-  app.use('/assets/images', express.static(publicAssetsImagesDir));
-  app.use('/public/assets/images', express.static(publicAssetsImagesDir));
+  app.use('/assets/images', express.static(publicAssetsImagesDir, staticMediaCacheOptions));
+  app.use('/public/assets/images', express.static(publicAssetsImagesDir, staticMediaCacheOptions));
 
   // Mount API routes
   app.use('/api/auth', authRoutes);

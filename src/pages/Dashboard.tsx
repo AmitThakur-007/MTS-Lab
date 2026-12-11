@@ -1,48 +1,73 @@
-import React, { useMemo } from 'react';
+import React, { Suspense, lazy, useMemo } from 'react';
 import { Routes, Route, Outlet, useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/DashboardLayout';
 import InactivityGuard from '@/components/InactivityGuard';
-import Overview from './dashboard/Overview';
-import Repairs from './dashboard/Repairs';
-import RepairDetails from './dashboard/RepairDetails';
-import NewRepair from './dashboard/NewRepair';
-import BatteryWarrantyManagement from './dashboard/BatteryWarrantyManagement';
-import Staff from './dashboard/Staff';
-import Inventory from './dashboard/Inventory';
-import RepairPrices from './dashboard/RepairPrices';
-import SlideshowManagement from './dashboard/SlideshowManagement';
-import Settings from './dashboard/Settings';
-import Revenue from './dashboard/Revenue';
-import SuperAdmin from './dashboard/SuperAdmin';
-import ThemeController from './dashboard/ThemeController';
-import SecuritySurveillance from './dashboard/SecuritySurveillance';
-import TechnicianOverview from '@/pages/technician/TechnicianOverview';
-import TechnicianRepairs from '@/pages/technician/TechnicianRepairs';
-import TechnicianTransfers from '@/pages/technician/TechnicianTransfers';
-import ManagerDashboard from './dashboard/ManagerDashboard';
-import TechnicianManager from './dashboard/TechnicianManager';
-import Attendance from './dashboard/Attendance';
-import CourierManagement from './dashboard/CourierManagement';
-import RepairRelatedDamage from './dashboard/RepairRelatedDamage';
-import SmsCenter from './dashboard/SmsCenter';
-import SmsReports from './dashboard/SmsReports';
 import CustomerHub from './dashboard/CustomerHub';
 import CustomerProfile from './dashboard/CustomerProfile';
-import ShopOverviewPage from './dashboard/shop/ShopOverviewPage';
-import ShopProductsPage from './dashboard/shop/ShopProductsPage';
-import ShopCategoriesPage from './dashboard/shop/ShopCategoriesPage';
-import ShopMediaLibraryPage from './dashboard/shop/ShopMediaLibraryPage';
-import ShopBannersPage from './dashboard/shop/ShopBannersPage';
-import ShopHomepageSectionsPage from './dashboard/shop/ShopHomepageSectionsPage';
-import ShopEnquiriesPage from './dashboard/shop/ShopEnquiriesPage';
-import ShopSeoManagementPage from './dashboard/shop/ShopSeoManagementPage';
-import ShopAeoStructuredDataPage from './dashboard/shop/ShopAeoStructuredDataPage';
-import ShopSitemapRobotsPage from './dashboard/shop/ShopSitemapRobotsPage';
-import ShopRedirectsPage from './dashboard/shop/ShopRedirectsPage';
-import ShopWhatsappSettingsPage from './dashboard/shop/ShopWhatsappSettingsPage';
-import ShopSettingsPage from './dashboard/shop/ShopSettingsPage';
-import ShopStorefrontPreviewPage from './dashboard/shop/ShopStorefrontPreviewPage';
-import ShopPhasePlaceholderPage from './dashboard/shop/ShopPhasePlaceholderPage';
+
+const Overview = lazy(() => import('./dashboard/Overview'));
+const Repairs = lazy(() => import('./dashboard/Repairs'));
+const RepairDetails = lazy(() => import('./dashboard/RepairDetails'));
+const NewRepair = lazy(() => import('./dashboard/NewRepair'));
+const BatteryWarrantyManagement = lazy(() => import('./dashboard/BatteryWarrantyManagement'));
+const Staff = lazy(() => import('./dashboard/Staff'));
+const Inventory = lazy(() => import('./dashboard/Inventory'));
+const RepairPrices = lazy(() => import('./dashboard/RepairPrices'));
+const SlideshowManagement = lazy(() => import('./dashboard/SlideshowManagement'));
+const Settings = lazy(() => import('./dashboard/Settings'));
+const Revenue = lazy(() => import('./dashboard/Revenue'));
+const SuperAdmin = lazy(() => import('./dashboard/SuperAdmin'));
+const ThemeController = lazy(() => import('./dashboard/ThemeController'));
+const SecuritySurveillance = lazy(() => import('./dashboard/SecuritySurveillance'));
+const TechnicianOverview = lazy(() => import('@/pages/technician/TechnicianOverview'));
+const TechnicianRepairs = lazy(() => import('@/pages/technician/TechnicianRepairs'));
+const TechnicianTransfers = lazy(() => import('@/pages/technician/TechnicianTransfers'));
+const ManagerDashboard = lazy(() => import('./dashboard/ManagerDashboard'));
+const TechnicianManager = lazy(() => import('./dashboard/TechnicianManager'));
+const Attendance = lazy(() => import('./dashboard/Attendance'));
+const CourierManagement = lazy(() => import('./dashboard/CourierManagement'));
+const RepairRelatedDamage = lazy(() => import('./dashboard/RepairRelatedDamage'));
+const SmsCenter = lazy(() => import('./dashboard/SmsCenter'));
+const SmsReports = lazy(() => import('./dashboard/SmsReports'));
+const ShopOverviewPage = lazy(() => import('./dashboard/shop/ShopOverviewPage'));
+const ShopProductsPage = lazy(() => import('./dashboard/shop/ShopProductsPage'));
+const ShopCategoriesPage = lazy(() => import('./dashboard/shop/ShopCategoriesPage'));
+const ShopMediaLibraryPage = lazy(() => import('./dashboard/shop/ShopMediaLibraryPage'));
+const ShopBannersPage = lazy(() => import('./dashboard/shop/ShopBannersPage'));
+const ShopHomepageSectionsPage = lazy(() => import('./dashboard/shop/ShopHomepageSectionsPage'));
+const ShopEnquiriesPage = lazy(() => import('./dashboard/shop/ShopEnquiriesPage'));
+const ShopSeoManagementPage = lazy(() => import('./dashboard/shop/ShopSeoManagementPage'));
+const ShopAeoStructuredDataPage = lazy(() => import('./dashboard/shop/ShopAeoStructuredDataPage'));
+const ShopSitemapRobotsPage = lazy(() => import('./dashboard/shop/ShopSitemapRobotsPage'));
+const ShopRedirectsPage = lazy(() => import('./dashboard/shop/ShopRedirectsPage'));
+const ShopWhatsappSettingsPage = lazy(() => import('./dashboard/shop/ShopWhatsappSettingsPage'));
+const ShopSettingsPage = lazy(() => import('./dashboard/shop/ShopSettingsPage'));
+const ShopStorefrontPreviewPage = lazy(() => import('./dashboard/shop/ShopStorefrontPreviewPage'));
+const ShopPhasePlaceholderPage = lazy(() => import('./dashboard/shop/ShopPhasePlaceholderPage'));
+
+function DashboardRouteFallback() {
+  return (
+    <div className="max-w-7xl 2xl:max-w-[1600px] w-full mx-auto px-1 sm:px-4 py-4 sm:py-6 space-y-5 animate-pulse" aria-label="Loading dashboard module">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-2">
+          <div className="h-7 w-52 rounded-xl bg-slate-200 dark:bg-slate-800" />
+          <div className="h-3.5 w-72 rounded-lg bg-slate-200/80 dark:bg-slate-800/70" />
+        </div>
+        <div className="h-9 w-28 rounded-xl bg-slate-200 dark:bg-slate-800" />
+      </div>
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="h-28 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
+            <div className="h-3 w-24 rounded bg-slate-200 dark:bg-slate-800" />
+            <div className="h-7 w-16 rounded bg-slate-200 dark:bg-slate-800" />
+            <div className="h-2.5 w-32 rounded bg-slate-200/70 dark:bg-slate-800/70" />
+          </div>
+        ))}
+      </div>
+      <div className="h-72 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" />
+    </div>
+  );
+}
 import { useAuthStore } from '@/store/authStore';
 import {
   isTechnicianRole,
@@ -179,6 +204,7 @@ export default function Dashboard() {
     <InactivityGuard>
       <DashboardLayout>
         <Routes>
+          <Route element={<Suspense fallback={<DashboardRouteFallback />}><Outlet /></Suspense>}>
           {/* Default Role-Based Index Landing */}
           <Route index element={defaultElement} />
 
@@ -630,6 +656,7 @@ export default function Dashboard() {
 
           {/* Dedicated Dashboard 404 Fallback Route */}
           <Route path="*" element={<DashboardNotFound />} />
+          </Route>
         </Routes>
       </DashboardLayout>
     </InactivityGuard>

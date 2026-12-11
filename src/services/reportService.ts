@@ -1,15 +1,22 @@
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import type { jsPDF as JsPDFInstance } from 'jspdf';
 import { formatDeviceName } from '../lib/device';
 import { formatNepalDateTime, toNepalDateString } from '../lib/nepalDate';
 import { formatNPR } from '../lib/format';
 
 // Extending jsPDF with autotable type
-interface jsPDFWithAutoTable extends jsPDF {
-  autoTable: (options: any) => jsPDF;
+interface jsPDFWithAutoTable extends JsPDFInstance {
+  autoTable: (options: any) => JsPDFInstance;
 }
 
-const runAutoTable = (doc: jsPDFWithAutoTable, options: any) => {
+async function loadPdfModules() {
+  const [{ jsPDF }, autoTableMod] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  return { jsPDF, autoTable: autoTableMod.default };
+}
+
+const runAutoTable = (doc: jsPDFWithAutoTable, autoTable: any, options: any) => {
   if (typeof doc.autoTable === 'function') {
     return doc.autoTable(options);
   }
@@ -21,7 +28,8 @@ export interface RepairReportOptions {
   hideFinancials?: boolean;
 }
 
-export const generateRepairReport = (data: any[], title: string, options: RepairReportOptions = {}) => {
+export const generateRepairReport = async (data: any[], title: string, options: RepairReportOptions = {}) => {
+  const { jsPDF, autoTable } = await loadPdfModules();
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }) as jsPDFWithAutoTable;
   const timestamp = formatNepalDateTime(new Date());
   const hideFinancials = Boolean(options.hideFinancials);
@@ -92,7 +100,7 @@ export const generateRepairReport = (data: any[], title: string, options: Repair
     return row;
   });
 
-  runAutoTable(doc, {
+  runAutoTable(doc, autoTable, {
     startY: 56,
     head: headRow,
     body: tableRows.length > 0 ? tableRows : [['—', 'No matching repair records', '—', '—', '—', '—', ...(hideFinancials ? [] : ['—'])]],
@@ -178,13 +186,14 @@ export const generateRepairReport = (data: any[], title: string, options: Repair
 /**
  * Generate Comprehensive Financial & Profit/Loss (P&L) PDF Report
  */
-export const generateFinancialPLReport = (
+export const generateFinancialPLReport = async (
   summary: any,
   categoryBreakdown: any[],
   brandBreakdown: any[],
   technicianPerformance: any[],
   timeframeLabel: string
 ) => {
+  const { jsPDF, autoTable } = await loadPdfModules();
   const doc = new jsPDF() as jsPDFWithAutoTable;
   const timestamp = formatNepalDateTime(new Date());
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -235,7 +244,7 @@ export const generateFinancialPLReport = (
     ['Total Repair Jobs in Period', `${summary?.totalRepairsCount || 0} (${summary?.completedRepairsCount || 0} Delivered/Ready)`],
   ];
 
-  runAutoTable(doc, {
+  runAutoTable(doc, autoTable, {
     startY: 63,
     head: [['METRIC', 'AUTHORITATIVE VALUE']],
     body: summaryRows,
@@ -267,7 +276,7 @@ export const generateFinancialPLReport = (
     `${c.margin || 0}%`,
   ]);
 
-  runAutoTable(doc, {
+  runAutoTable(doc, autoTable, {
     startY: currentY + 5,
     head: [['SERVICE CATEGORY', 'VOLUME', 'REVENUE', 'PARTS COST', 'GROSS PROFIT', 'MARGIN']],
     body: categoryRows.length > 0 ? categoryRows : [['No category data', '-', '-', '-', '-', '-']],
@@ -305,7 +314,7 @@ export const generateFinancialPLReport = (
     formatNPR(t.profit || 0),
   ]);
 
-  runAutoTable(doc, {
+  runAutoTable(doc, autoTable, {
     startY: currentY + 5,
     head: [['STAFF NAME', 'ROLE', 'COMPLETED JOBS', 'REVENUE GENERATED', 'NET CONTRIBUTION']],
     body: techRows.length > 0 ? techRows : [['No staff data', '-', '-', '-', '-']],
@@ -338,7 +347,8 @@ export const generateFinancialPLReport = (
 /**
  * Generate Repair-Level Profitability PDF Report
  */
-export const generateRepairProfitabilityReport = (repairs: any[], title: string) => {
+export const generateRepairProfitabilityReport = async (repairs: any[], title: string) => {
+  const { jsPDF, autoTable } = await loadPdfModules();
   const doc = new jsPDF() as jsPDFWithAutoTable;
   const timestamp = formatNepalDateTime(new Date());
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -378,7 +388,7 @@ export const generateRepairProfitabilityReport = (repairs: any[], title: string)
     r.paymentStatus || 'UNPAID',
   ]);
 
-  runAutoTable(doc, {
+  runAutoTable(doc, autoTable, {
     startY: 58,
     head: [['JOB #', 'CUSTOMER / DEVICE', 'QUOTED', 'COLLECTED', 'PARTS', 'DAMAGE', 'PROFIT', 'MARGIN', 'PAYMENT']],
     body: tableRows,
@@ -440,7 +450,8 @@ export const exportToCSV = (filename: string, headers: string[], rows: (string |
 /**
  * Generate Phase 2 Structured Management Financial Reports PDF (NPR)
  */
-export const generatePhase2PortfolioReportPDF = (reportData: any) => {
+export const generatePhase2PortfolioReportPDF = async (reportData: any) => {
+  const { jsPDF, autoTable } = await loadPdfModules();
   const doc = new jsPDF() as jsPDFWithAutoTable;
   const timestamp = formatNepalDateTime(new Date());
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -477,7 +488,7 @@ export const generatePhase2PortfolioReportPDF = (reportData: any) => {
   doc.setFont('helvetica', 'bold');
   doc.text('1. REVENUE, OVERHEAD & PROFITABILITY SUMMARY', 18, 54);
 
-  runAutoTable(doc, {
+  runAutoTable(doc, autoTable, {
     startY: 59,
     head: [['METRIC', 'AMOUNT / VALUE']],
     body: [
@@ -521,7 +532,7 @@ export const generatePhase2PortfolioReportPDF = (reportData: any) => {
       : 'N/A',
   ]);
 
-  runAutoTable(doc, {
+  runAutoTable(doc, autoTable, {
     startY: nextY + 5,
     head: [['PRODUCT / SERVICE', 'UNITS', 'REVENUE', 'DIRECT COST', 'ALLOC. OH', 'NET PROFIT', 'MARGIN']],
     body: productRows.length > 0 ? productRows : [['No active lines configured', '-', '-', '-', '-', '-', '-']],
@@ -550,7 +561,7 @@ export const generatePhase2PortfolioReportPDF = (reportData: any) => {
     formatNPR(item.monthlyEquivalent || 0),
   ]);
 
-  runAutoTable(doc, {
+  runAutoTable(doc, autoTable, {
     startY: nextY + 5,
     head: [['EXPENSE', 'CATEGORY', 'CLASSIFICATION', 'RECORDED', 'MONTHLY EQUIV.']],
     body: overheadRows.length > 0 ? overheadRows : [['No active overhead items', '-', '-', '-', '-']],

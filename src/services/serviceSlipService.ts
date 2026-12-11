@@ -1,5 +1,3 @@
-import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
 import { api } from '@/services/api';
 import { formatDeviceName } from '@/lib/device';
 
@@ -128,11 +126,12 @@ function sanitizeElementStyles(root: HTMLElement) {
  * Used if html2canvas is restricted or encounters unexpected canvas taint errors in a browser.
  * Ensures Service Slip PDF download NEVER fails under any circumstance.
  */
-export function generateVectorSlipPdf(
+export async function generateVectorSlipPdf(
   data: ServiceSlipData,
   fileName: string = 'MTS-Lab-Service-Slip.pdf'
-): boolean {
+): Promise<boolean> {
   try {
+    const { jsPDF } = await import('jspdf');
     const pdf = new jsPDF({
       orientation: 'landscape',
       unit: 'mm',
@@ -357,6 +356,10 @@ export async function downloadServiceSlipPdf(
   document.body.appendChild(wrapper);
 
   try {
+    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+      import('html2canvas'),
+      import('jspdf'),
+    ]);
     const canvas = await html2canvas(clone, {
       scale: 2.8, // 280 DPI ultra-crisp vector clarity for English & Devanagari text
       useCORS: true,
@@ -460,6 +463,10 @@ export async function generateServiceSlipPdfBase64(
   document.body.appendChild(wrapper);
 
   try {
+    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+      import('html2canvas'),
+      import('jspdf'),
+    ]);
     const canvas = await html2canvas(cloned, {
       scale: 2,
       useCORS: true,
@@ -487,6 +494,7 @@ export async function generateServiceSlipPdfBase64(
   } catch (err) {
     console.warn('[SERVICE SLIP PDF BASE64 RASTER ERROR, USING VECTOR]', err);
     if (slipDataFallback) {
+      const { jsPDF } = await import('jspdf');
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
       // Minimal vector rendering fallback
       doc.text(`MTS LAB SERVICE SLIP: ${slipDataFallback.billNumber || 'SLIP'}`, 20, 20);

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { api } from '@/services/api';
+import { useDebounce } from '@/hooks/useDebounce';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
@@ -8,6 +9,7 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { DestructiveConfirmDialog } from '@/components/common/DestructiveConfirmDialog';
 import { ShopMediaLibrarySkeleton } from '@/components/shop/ShopSkeletons';
 import { uploadOptimizedShopImage } from '@/lib/shopImageOptimizer';
+import { optimizeImageUrl } from '@/lib/imageOptimization';
 import {
   Dialog,
   DialogContent,
@@ -54,6 +56,8 @@ export default function ShopMediaLibraryPage() {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchTerm = useDebounce(searchTerm, 250);
+  const effectiveSearchTerm = searchTerm.trim() === '' ? '' : debouncedSearchTerm;
   const [entityFilter, setEntityFilter] = useState<string>('ALL');
   const [uploading, setUploading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -68,18 +72,27 @@ export default function ShopMediaLibraryPage() {
   const [deleteTarget, setDeleteTarget] = useState<ShopMediaRecord | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const fetchSeqRef = useRef(0);
 
   const fetchMedia = useCallback(async (silent = false) => {
+    const seq = ++fetchSeqRef.current;
     if (!silent) setLoading(true);
     setError(null);
     try {
-      const res = await api.get<{ media: ShopMediaRecord[] }>('/shop/media?limit=200');
+      const res = await api.get<{ media: ShopMediaRecord[] }>(
+        '/shop/media?limit=200',
+        silent ? { forceFresh: true } : undefined
+      );
+      if (seq !== fetchSeqRef.current) return;
       setMediaItems(res.media || []);
       setLastUpdated(new Date());
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       setError(err?.message || 'Failed to load Media Library.');
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -160,7 +173,7 @@ export default function ShopMediaLibraryPage() {
   };
 
   const filteredMedia = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = effectiveSearchTerm.trim().toLowerCase();
     return mediaItems.filter((m) => {
       if (entityFilter !== 'ALL' && m.entityType !== entityFilter) return false;
       if (q) {
@@ -169,7 +182,7 @@ export default function ShopMediaLibraryPage() {
       }
       return true;
     });
-  }, [mediaItems, searchTerm, entityFilter]);
+  }, [mediaItems, effectiveSearchTerm, entityFilter]);
 
   return (
     <div className="space-y-5 min-w-0">
@@ -277,10 +290,11 @@ export default function ShopMediaLibraryPage() {
             >
               <div className="relative h-44 bg-[var(--surface-secondary)] border-b border-[var(--border-subtle)] flex items-center justify-center overflow-hidden">
                 <img
-                  src={asset.url}
+                  src={optimizeImageUrl(asset.url, { width: 420 })}
                   alt={asset.altText || asset.fileName || 'Shop media'}
                   className="w-full h-full object-contain p-2"
                   loading="lazy"
+                  decoding="async"
                 />
                 <Badge
                   variant="secondary"

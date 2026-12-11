@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import OperatingHours from '@/components/OperatingHours';
 import HeroSlider from '@/components/HeroSlider';
-import { FestivalDecorations } from '@/components/theme/FestivalDecorations';
+import { useAppTheme } from '@/context/ThemeContext';
+
+const FestivalDecorations = lazy(() => import('@/components/theme/FestivalDecorations'));
 import {
   Search,
   Smartphone,
@@ -210,6 +212,7 @@ const WORKFLOW_STEPS = [
 
 export default function Home() {
   const [quickSearch, setQuickSearch] = useState('');
+  const { isFestivalEnforced, previewTheme } = useAppTheme();
   const navigate = useNavigate();
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -238,7 +241,11 @@ export default function Home() {
 
       <main className="px-4 sm:px-8 lg:px-12 pb-24">
         <div className="max-w-7xl mx-auto space-y-20 sm:space-y-28 pt-8 sm:pt-12">
-          <FestivalDecorations />
+          {(isFestivalEnforced || Boolean(previewTheme)) && (
+            <Suspense fallback={null}>
+              <FestivalDecorations />
+            </Suspense>
+          )}
 
           {/* Quick Actions Bar below Hero: Price Finder & Track Repair */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">

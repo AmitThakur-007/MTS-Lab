@@ -5471,7 +5471,7 @@ router3.get("/", authenticate, async (req, res) => {
     );
     const offset = (pageNum - 1) * limitNum;
     const buildBaseQuery = () => {
-      let q = supabaseAdmin.from("Repair").select("*, customer:Customer(*), technician:User!Repair_technicianId_fkey(id, name, role, email)", { count: "exact" });
+      let q = supabaseAdmin.from("Repair").select("*, customer:Customer(id, customerId, name, phone, alternativePhone, email, district, municipality, address, landmark), technician:User!Repair_technicianId_fkey(id, name, role, email)", { count: "exact" });
       if (isBasicTech || isAssignedToMeOnly || isTechRole && scopeStr === "active" && !technicianId) {
         q = q.eq("technicianId", req.user.id);
         q = q.not("status", "in", '("CANCELLED","CANNOT_REPAIR")');
@@ -8180,14 +8180,22 @@ async function generateCustomerId() {
 }
 router5.get("/stats", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (req, res) => {
   try {
-    const { count: totalActive } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false);
-    const { count: totalArchived } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", true);
     const now = /* @__PURE__ */ new Date();
     const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)).toISOString();
-    const { count: addedToday } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false).gte("createdAt", startOfToday);
     const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0)).toISOString();
-    const { count: addedThisMonth } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true }).eq("archived", false).gte("createdAt", startOfMonth);
-    const { data: customerRepairCounts, error: repairError } = await supabaseAdmin.from("Customer").select("id, repairs:Repair(count)").eq("archived", false);
+    const [
+      { count: totalActive },
+      { count: totalArchived },
+      { count: addedToday },
+      { count: addedThisMonth },
+      { data: customerRepairCounts, error: repairError }
+    ] = await Promise.all([
+      supabaseAdmin.from("Customer").select("id", { count: "exact", head: true }).eq("archived", false),
+      supabaseAdmin.from("Customer").select("id", { count: "exact", head: true }).eq("archived", true),
+      supabaseAdmin.from("Customer").select("id", { count: "exact", head: true }).eq("archived", false).gte("createdAt", startOfToday),
+      supabaseAdmin.from("Customer").select("id", { count: "exact", head: true }).eq("archived", false).gte("createdAt", startOfMonth),
+      supabaseAdmin.from("Customer").select("id, repairs:Repair(count)").eq("archived", false)
+    ]);
     let withRepairs = 0;
     let returningCustomers = 0;
     if (!repairError && Array.isArray(customerRepairCounts)) {
@@ -8392,7 +8400,7 @@ router5.get("/search", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER
     }
     const term = String(q).trim();
     const cleaned = cleanNepalPhone(term);
-    let query = supabaseAdmin.from("Customer").select("*").eq("archived", false);
+    let query = supabaseAdmin.from("Customer").select("id, customerId, name, phone, alternativePhone, email, district, municipality, address, landmark").eq("archived", false);
     if (cleaned && cleaned.length >= 3 && cleaned !== term) {
       query = query.or(`phone.ilike.%${term}%,phone.ilike.%${cleaned}%,name.ilike.%${term}%,customerId.ilike.%${term}%`);
     } else {
@@ -22682,16 +22690,21 @@ async function listShopCategories(options) {
   await detectSchemaCapabilities2();
   const snapshot = await hydrateSnapshotFromSupabase2();
   const rawCategoriesMap = /* @__PURE__ */ new Map();
-  if (shopCategoryTableSupported) {
+  const fetchCategories = async () => {
+    if (!shopCategoryTableSupported) return [];
     try {
       const { data, error } = await supabaseAdmin.from("ShopCategory").select("*").order("displayOrder", { ascending: true });
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          rawCategoriesMap.set(row.id, row);
-        }
-      }
+      return !error && Array.isArray(data) ? data : [];
     } catch (_) {
+      return [];
     }
+  };
+  const [dbCategories, productsForCounts] = await Promise.all([
+    fetchCategories(),
+    options?.skipProductCounts ? Promise.resolve([]) : listShopProducts()
+  ]);
+  for (const row of dbCategories) {
+    rawCategoriesMap.set(row.id, row);
   }
   for (const [id, cat] of Object.entries(snapshot.categories)) {
     if (!snapshot.deletedCategoryIds.includes(id)) {
@@ -22701,8 +22714,7 @@ async function listShopCategories(options) {
   const countById = /* @__PURE__ */ new Map();
   const countByName = /* @__PURE__ */ new Map();
   if (!options?.skipProductCounts) {
-    const products = await listShopProducts();
-    for (const p of products) {
+    for (const p of productsForCounts) {
       if (p.categoryId) {
         countById.set(p.categoryId, (countById.get(p.categoryId) || 0) + 1);
       } else if (p.category) {
@@ -22802,7 +22814,7 @@ async function getShopProductById(idOrSlug, publicOnly = false) {
 async function getShopOverviewMetrics() {
   const [products, categories, media, banners, enquiries] = await Promise.all([
     listShopProducts(),
-    listShopCategories({ includeArchived: true }),
+    listShopCategories({ includeArchived: true, skipProductCounts: true }),
     listShopMedia(),
     listShopBanners(),
     listShopEnquiries()
@@ -23010,6 +23022,7 @@ async function createShopProduct(input, actor) {
   memorySnapshot2.deletedProductIds = memorySnapshot2.deletedProductIds.filter((d) => d !== record.id);
   saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_PRODUCT", "UPSERT", record.id, record, actor);
+  await attachProductMediaReferences(record.id, record.galleryImages, record.imageUrl, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopProduct", "CREATE", record.id, record);
   await broadcastServerChange("Product", "CREATE", record.id, record);
@@ -23184,6 +23197,7 @@ async function updateShopProduct(id, input, actor) {
   memorySnapshot2.productsMeta[id] = updated;
   saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_PRODUCT", "UPSERT", id, updated, actor);
+  await attachProductMediaReferences(updated.id, updated.galleryImages, updated.imageUrl, actor);
   if (existing.slug && updated.slug && existing.slug !== updated.slug) {
     await upsertAutoSlugRedirect({
       sourcePath: `/shop/${existing.slug}`,
@@ -23578,6 +23592,76 @@ async function deleteShopMediaAsset(id, actor) {
   saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_MEDIA", "DELETE", id, { id, url: existing.url }, actor);
   await broadcastServerChange("ShopMedia", "DELETE", id);
+}
+async function attachProductMediaReferences(productId, galleryImages, mainImageUrl, actor) {
+  const referencedIds = /* @__PURE__ */ new Set();
+  const referencedUrls = /* @__PURE__ */ new Set();
+  for (const img of galleryImages || []) {
+    if (img?.mediaId) referencedIds.add(String(img.mediaId));
+    if (img?.url) referencedUrls.add(String(img.url).trim());
+  }
+  if (mainImageUrl) {
+    referencedUrls.add(String(mainImageUrl).trim());
+  }
+  if (referencedIds.size === 0 && referencedUrls.size === 0) return;
+  const mediaList = await listShopMedia();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  for (const asset of mediaList) {
+    const matches = referencedIds.has(asset.id) || referencedUrls.has(asset.url);
+    if (!matches) continue;
+    if (asset.entityType === "PRODUCT" && !asset.entityId) {
+      const updatedAsset = {
+        ...asset,
+        entityId: productId,
+        updatedAt: now
+      };
+      const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updatedAsset;
+      if (shopMediaTableSupported) {
+        try {
+          await supabaseAdmin.from("ShopMedia").update({ entityId: productId, updatedAt: now }).eq("id", asset.id);
+        } catch (_) {
+        }
+      }
+      memorySnapshot2.media[asset.id] = cleanRecord;
+      await persistAuditEntityEvent("SHOP_MEDIA", "UPSERT", asset.id, cleanRecord, actor);
+    }
+  }
+  saveLocalSnapshot2(memorySnapshot2);
+}
+async function cleanupUnattachedShopMedia(mediaIds, actor) {
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
+  const cleanTargetIds = Array.from(
+    new Set(
+      (Array.isArray(mediaIds) ? mediaIds : []).map((id) => sanitizeSafeText(id, 80)).filter(Boolean)
+    )
+  ).slice(0, 50);
+  if (cleanTargetIds.length === 0) {
+    return { cleanedIds: [], skippedIds: [] };
+  }
+  const mediaList = await listShopMedia();
+  const mediaById = new Map(mediaList.map((m) => [m.id, m]));
+  const actorRole = String(actor?.role || "").trim().toUpperCase();
+  const isAdmin = actorRole === "SUPER_ADMIN" || actorRole === "ADMIN" || actorRole === "SUPERADMIN";
+  const cleanedIds = [];
+  const skippedIds = [];
+  for (const id of cleanTargetIds) {
+    const existing = mediaById.get(id);
+    if (!existing) {
+      skippedIds.push(id);
+      continue;
+    }
+    const isUnattachedProductAsset = existing.entityType === "PRODUCT" && !existing.entityId;
+    const isUnusedAnywhere = (existing.usageCount ?? 0) === 0;
+    const hasOwnership = isAdmin || actor?.id && existing.uploadedById === actor.id;
+    if (!isUnattachedProductAsset || !isUnusedAnywhere || !hasOwnership) {
+      skippedIds.push(id);
+      continue;
+    }
+    await deleteShopMediaAsset(id, actor);
+    cleanedIds.push(id);
+  }
+  return { cleanedIds, skippedIds };
 }
 function parseOptionalIsoDate2(value, fieldName) {
   if (value === null || value === void 0 || value === "") return null;
@@ -26653,6 +26737,21 @@ router16.patch(
     } catch (err) {
       const status = typeof err?.status === "number" ? err.status : 500;
       return res.status(status).json({ error: err?.message || "Failed to update media metadata." });
+    }
+  }
+);
+router16.post(
+  "/media/cleanup-unattached",
+  authenticate,
+  authorize(SHOP_ACCESS_ROLES2),
+  async (req, res) => {
+    try {
+      const mediaIds = Array.isArray(req.body?.mediaIds) ? req.body.mediaIds.map(String) : [];
+      const result = await cleanupUnattachedShopMedia(mediaIds, req.user || {});
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to clean up unattached media." });
     }
   }
 );
@@ -35054,15 +35153,17 @@ router24.get("/dashboard/stats", authenticate, async (req, res) => {
         userAssigned: null
       });
     }
-    const stats = await computeRepairDashboardStats({
-      preset: req.query.preset || "ALL",
-      startDate: req.query.startDate ? String(req.query.startDate) : void 0,
-      endDate: req.query.endDate ? String(req.query.endDate) : void 0,
-      userRole: req.user?.role,
-      userId: req.user?.id
-    });
-    const { count: totalCustomers } = await supabaseAdmin.from("Customer").select("*", { count: "exact", head: true });
-    const { count: totalStaff } = await supabaseAdmin.from("User").select("*", { count: "exact", head: true }).is("deletedAt", null);
+    const [stats, { count: totalCustomers }, { count: totalStaff }] = await Promise.all([
+      computeRepairDashboardStats({
+        preset: req.query.preset || "ALL",
+        startDate: req.query.startDate ? String(req.query.startDate) : void 0,
+        endDate: req.query.endDate ? String(req.query.endDate) : void 0,
+        userRole: req.user?.role,
+        userId: req.user?.id
+      }),
+      supabaseAdmin.from("Customer").select("id", { count: "exact", head: true }),
+      supabaseAdmin.from("User").select("id", { count: "exact", head: true }).is("deletedAt", null)
+    ]);
     const safeMetrics = isFinancialRole ? stats.metrics : {
       ...stats.metrics,
       totalRevenue: 0,
@@ -36686,6 +36787,12 @@ function createApp() {
   });
   getSystemThemeConfigAsync().catch(() => {
   });
+  const staticMediaCacheOptions = {
+    maxAge: "7d",
+    setHeaders: (res) => {
+      res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000");
+    }
+  };
   const uploadsDir = path17.join(process.cwd(), "uploads");
   if (!fs17.existsSync(uploadsDir)) {
     try {
@@ -36693,7 +36800,7 @@ function createApp() {
     } catch (_) {
     }
   }
-  app.use("/uploads", express.static(uploadsDir));
+  app.use("/uploads", express.static(uploadsDir, staticMediaCacheOptions));
   const publicAssetsImagesDir = path17.join(process.cwd(), "public", "assets", "images");
   if (!fs17.existsSync(publicAssetsImagesDir)) {
     try {
@@ -36701,8 +36808,8 @@ function createApp() {
     } catch (_) {
     }
   }
-  app.use("/assets/images", express.static(publicAssetsImagesDir));
-  app.use("/public/assets/images", express.static(publicAssetsImagesDir));
+  app.use("/assets/images", express.static(publicAssetsImagesDir, staticMediaCacheOptions));
+  app.use("/public/assets/images", express.static(publicAssetsImagesDir, staticMediaCacheOptions));
   app.use("/api/auth", auth_default);
   app.use("/api/users", users_default);
   app.use("/api/user", users_default);

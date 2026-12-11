@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Wrench,
@@ -16,10 +16,16 @@ import {
 } from 'lucide-react';
 import { OverviewData } from './types';
 import { OverviewStatCard } from './OverviewStatCard';
-import { RepairTrendsChart } from './RepairTrendsChart';
 import { BrandDistributionWidget } from './BrandDistributionWidget';
-import { StatusDistributionChart } from './StatusDistributionChart';
+import { ChartSkeleton } from '@/components/common/SkeletonLoaders';
 import { UrgentRepairsWidget } from './UrgentRepairsWidget';
+
+const RepairTrendsChart = lazy(() =>
+  import('./RepairTrendsChart').then((m) => ({ default: m.RepairTrendsChart }))
+);
+const StatusDistributionChart = lazy(() =>
+  import('./StatusDistributionChart').then((m) => ({ default: m.StatusDistributionChart }))
+);
 import { AttendanceSummaryWidget } from './AttendanceSummaryWidget';
 import { RecentRepairsWidget } from './RecentRepairsWidget';
 import { TechnicianWorkloadWidget } from './TechnicianWorkloadWidget';
@@ -134,8 +140,12 @@ export const SuperAdminOverview: React.FC<SuperAdminOverviewProps> = ({ data }) 
 
       {/* 3. Charts Row: 7-Day Intake Trend, Status Distribution & Top Device Brands */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <RepairTrendsChart data={data.charts.intakeTrends} totalWeekCount={totalWeekIntake} />
-        <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+        <Suspense fallback={<ChartSkeleton />}>
+          <RepairTrendsChart data={data.charts.intakeTrends} totalWeekCount={totalWeekIntake} />
+        </Suspense>
+        <Suspense fallback={<ChartSkeleton />}>
+          <StatusDistributionChart statusBreakdown={data.charts.statusBreakdown} />
+        </Suspense>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

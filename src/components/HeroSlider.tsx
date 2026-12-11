@@ -26,6 +26,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { useRealtimeSync } from '@/services/realtime';
 import { Tooltip } from '@/components/ui/tooltip';
+import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
 import {
   buildBannerObjectPositionCss,
   DEFAULT_SLIDESHOW_TIMING_SETTINGS,
@@ -187,21 +188,25 @@ export default function HeroSlider() {
 
   const navigate = useNavigate();
 
-  // Unified Pointer Swipe Tracking for Multi-device Responsiveness
+  // Unified Pointer Swipe Tracking & focus fetch cooldown
   const pointerStartX = useRef<number | null>(null);
   const pointerStartY = useRef<number | null>(null);
   const isDragging = useRef(false);
+  const lastFetchAtRef = useRef<number>(0);
 
   // Authoritative data fetch directly from Slideshow CMS public API
-  const loadSlides = useCallback(async (opts?: { silent?: boolean }) => {
+  const loadSlides = useCallback(async (opts?: { silent?: boolean; force?: boolean }) => {
     const isSilent = Boolean(opts?.silent);
+    const shouldForce = opts?.force !== false;
     try {
       if (!isSilent) {
         setLoading(true);
       }
-      const data = await api.get<PublicPromotionalBannersResponse>('/public/promotional-banners', {
-        forceFresh: true,
-      });
+      lastFetchAtRef.current = Date.now();
+      const data = await api.get<PublicPromotionalBannersResponse>(
+        '/public/promotional-banners',
+        shouldForce ? { forceFresh: true } : { ttl: 30000 }
+      );
       const cmsBanners = Array.isArray(data?.banners)
         ? data.banners.filter((b) => Boolean(b?.desktopImageUrl || b?.mobileImageUrl))
         : [];
@@ -217,19 +222,22 @@ export default function HeroSlider() {
   }, []);
 
   useEffect(() => {
-    loadSlides();
+    loadSlides({ force: false });
   }, [loadSlides]);
 
   // Live Multi-device Real-Time Synchronization via Supabase & SSE Broadcast
   useRealtimeSync(
     ['promotionalbanner', 'promotionalbanners', 'promotional_banner', 'bannercategory', 'slideshowsettings'],
     () => {
-      loadSlides({ silent: true });
+      loadSlides({ silent: true, force: true });
     }
   );
 
   useEffect(() => {
-    const handleFocus = () => loadSlides({ silent: true });
+    const handleFocus = () => {
+      if (Date.now() - lastFetchAtRef.current < 30000) return;
+      loadSlides({ silent: true, force: true });
+    };
     const handleRealtimeEvent = (e: Event) => {
       const detail = (e as CustomEvent<{ entity?: string }>).detail;
       const entity = String(detail?.entity || '').toLowerCase().replace(/[-_\s]/g, '');
@@ -239,7 +247,7 @@ export default function HeroSlider() {
         entity.startsWith('bannercategory') ||
         entity.startsWith('slideshowsettings')
       ) {
-        loadSlides({ silent: true });
+        loadSlides({ silent: true, force: true });
       }
     };
     window.addEventListener('focus', handleFocus);
@@ -250,13 +258,14 @@ export default function HeroSlider() {
     };
   }, [loadSlides]);
 
-  // Responsive viewport listener for desktop vs smartphone image variants
+  // Responsive viewport listener for desktop vs smartphone image variants via matchMedia
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const syncViewport = () => setIsMobileViewport(window.innerWidth < 768);
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const syncViewport = () => setIsMobileViewport(mq.matches);
     syncViewport();
-    window.addEventListener('resize', syncViewport);
-    return () => window.removeEventListener('resize', syncViewport);
+    mq.addEventListener('change', syncViewport);
+    return () => mq.removeEventListener('change', syncViewport);
   }, []);
 
   // Detect prefers-reduced-motion
@@ -477,6 +486,12 @@ export default function HeroSlider() {
   const desktopImage = currentSlide.desktopImageUrl;
   const mobileImage = currentSlide.mobileImageUrl || desktopImage;
   const activeImageSrc = isMobileViewport && currentSlide.mobileImageUrl ? mobileImage : desktopImage;
+  const optimizedActiveSrc = optimizeImageUrl(activeImageSrc, {
+    width: isMobileViewport ? 960 : 1920,
+  });
+  const optimizedMobileSrc = optimizeImageUrl(mobileImage, { width: 960 });
+  const localWebpSrc = getLocalWebpSource(activeImageSrc);
+  const localMobileWebpSrc = getLocalWebpSource(mobileImage);
   const activeViewportConfig = isMobileViewport ? currentSlide.mobileConfig : currentSlide.desktopConfig;
   const objectPositionCss = buildBannerObjectPositionCss(activeViewportConfig);
   const objectFitCss = activeViewportConfig?.objectFit || 'cover';
@@ -564,16 +579,24 @@ export default function HeroSlider() {
               className="absolute inset-0"
             >
               <picture className="w-full h-full block">
+                {localMobileWebpSrc && (
+                  <source media="(max-width: 767px)" srcSet={localMobileWebpSrc} type="image/webp" />
+                )}
                 {currentSlide.mobileImageUrl && (
-                  <source media="(max-width: 767px)" srcSet={mobileImage} />
+                  <source media="(max-width: 767px)" srcSet={optimizedMobileSrc} />
+                )}
+                {localWebpSrc && (
+                  <source srcSet={localWebpSrc} type="image/webp" />
                 )}
                 <img
-                  src={activeImageSrc}
+                  src={optimizedActiveSrc}
                   alt={
                     (isMobileViewport
                       ? currentSlide.mobileImageMeta?.altText
                       : currentSlide.desktopImageMeta?.altText) || currentSlide.title
                   }
+                  width={1376}
+                  height={768}
                   className={cn(
                     'w-full h-full block',
                     objectFitCss === 'contain' ? 'object-contain' : 'object-cover'
@@ -585,6 +608,7 @@ export default function HeroSlider() {
                   referrerPolicy="no-referrer"
                   loading={activeIndex === 0 ? 'eager' : 'lazy'}
                   decoding={activeIndex === 0 ? 'sync' : 'async'}
+                  fetchPriority={activeIndex === 0 ? 'high' : 'auto'}
                   onError={() =>
                     setErroredImageKeys((prevState) => ({
                       ...prevState,

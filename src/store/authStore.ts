@@ -29,38 +29,60 @@ interface AuthState {
   logout: () => void;
 }
 
+const sessionResetHandlers = new Set<() => void>();
+
+export function registerSessionResetHandler(handler: () => void): () => void {
+  sessionResetHandlers.add(handler);
+  return () => {
+    sessionResetHandlers.delete(handler);
+  };
+}
+
+function flushAllUserCaches() {
+  try {
+    useRepairCache.getState().clear();
+    useDashboardCache.getState().clearAll();
+  } catch {}
+  sessionResetHandlers.forEach((handler) => {
+    try {
+      handler();
+    } catch {}
+  });
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: null,
       token: null,
       refreshToken: null,
       hasHydrated: false,
       setHasHydrated: (hasHydrated) => set({ hasHydrated }),
       setAuth: (user, token, refreshToken) => {
+        const previousUserId = get().user?.id;
+        if (previousUserId && user?.id && previousUserId !== user.id) {
+          flushAllUserCaches();
+        }
         try {
           localStorage.setItem('mts_last_activity', String(Date.now()));
         } catch {}
-        set((state) => ({ 
-          user, 
-          token, 
-          refreshToken: refreshToken !== undefined ? refreshToken : state.refreshToken 
+        set((state) => ({
+          user,
+          token,
+          refreshToken: refreshToken !== undefined ? refreshToken : state.refreshToken,
         }));
       },
-      updateUser: (partialUser) => set((state) => ({ 
-        user: state.user ? { ...state.user, ...partialUser } : null 
-      })),
+      updateUser: (partialUser) =>
+        set((state) => ({
+          user: state.user ? { ...state.user, ...partialUser } : null,
+        })),
       setToken: (token) => set({ token }),
       setRefreshToken: (refreshToken) => set({ refreshToken }),
       logout: () => {
         try {
           localStorage.removeItem('mts_last_activity');
         } catch {}
-        try {
-          useRepairCache.getState().clear();
-          useDashboardCache.getState().clearAll();
-          import('@/services/api').then(({ api }) => api.clearCache()).catch(() => {});
-        } catch {}
+        flushAllUserCaches();
         set({ user: null, token: null, refreshToken: null });
       },
     }),
