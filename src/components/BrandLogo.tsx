@@ -51,6 +51,13 @@ export interface BrandLogoProps {
   subtitle?: string;
 
   /**
+   * Emblem rendering style:
+   * - 'official': Official full-color brand asset (default)
+   * - 'vector': Minimalist 1.75px stroke-based outline SVG emblem
+   */
+  emblemStyle?: 'official' | 'vector';
+
+  /**
    * Callback on image load error
    */
   onError?: () => void;
@@ -77,6 +84,7 @@ export default function BrandLogo({
   theme = 'auto',
   alt = OFFICIAL_LOGO_ALT,
   subtitle,
+  emblemStyle = 'official',
   onError,
 }: BrandLogoProps) {
   const [imageError, setImageError] = useState(false);
@@ -87,7 +95,32 @@ export default function BrandLogo({
     if (onError) onError();
   };
 
-  const imageElement = !imageError ? (
+  const imageElement = emblemStyle === 'vector' ? (
+    <span
+      className={cn(
+        dims.box,
+        'inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-[#1F2937] bg-white dark:bg-[#111827] text-slate-900 dark:text-cyan-400 shadow-2xs shrink-0 select-none transition-colors',
+        imgClassName
+      )}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="w-5 h-5"
+        aria-hidden="true"
+      >
+        <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+        <path d="M10.5 5.25h3" />
+        <rect x="9.75" y="9.25" width="4.5" height="4.5" rx="0.75" />
+        <path d="M12 7.5v1.75M12 13.75v1.75M8.25 11.5h1.5M14.25 11.5h1.5" />
+        <path d="M10.5 18.5h3" />
+      </svg>
+    </span>
+  ) : !imageError ? (
     <picture className="shrink-0">
       <source srcSet="/images/mts-lab-logo.webp" type="image/webp" />
       <img

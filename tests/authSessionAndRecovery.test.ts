@@ -147,7 +147,7 @@ test('8. Login and ForgotPassword use generic placeholders without staff-specifi
 
   // Verify generic placeholders
   assert.ok(
-    loginContent.includes('placeholder="Enter your email or username"'),
+    loginContent.includes('placeholder="Enter your work email or username"'),
     'Login email/username field has generic placeholder'
   );
   assert.ok(

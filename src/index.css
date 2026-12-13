@@ -1308,6 +1308,38 @@
 }
 
 /* ==========================================================================
+   MTS Lab — Login Page Subtle Architectural Grid & Radial Ambient Layers
+   ========================================================================== */
+.mts-login-grid {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.11) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 78% 68% at 50% 45%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 78% 68% at 50% 45%, #000 30%, transparent 100%);
+}
+
+.dark .mts-login-grid {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+}
+
+.mts-login-radial {
+  background: radial-gradient(
+    circle at 50% 44%,
+    rgba(8, 145, 178, 0.08) 0%,
+    rgba(15, 23, 42, 0.025) 42%,
+    transparent 70%
+  );
+}
+
+.dark .mts-login-radial {
+  background: radial-gradient(
+    circle at 50% 44%,
+    rgba(34, 211, 238, 0.10) 0%,
+    rgba(30, 64, 175, 0.08) 40%,
+    transparent 72%
+  );
+}
+
+/* ==========================================================================
    MTS Lab — Print Stylesheets (A4 Workorder Report & 80mm Thermal Receipt)
    Hides app shell/sidebar/header during direct printing & enforces crisp ink.
    ========================================================================== */
