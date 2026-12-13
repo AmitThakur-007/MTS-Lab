@@ -1339,6 +1339,14 @@
   );
 }
 
+.mts-auth-canvas {
+  background-color: #F8FAFC;
+}
+
+.dark .mts-auth-canvas {
+  background-color: #090D16;
+}
+
 /* ==========================================================================
    MTS Lab — Print Stylesheets (A4 Workorder Report & 80mm Thermal Receipt)
    Hides app shell/sidebar/header during direct printing & enforces crisp ink.

@@ -107,6 +107,22 @@ export function isInternalDashboardRoute(pathname: string): boolean {
   );
 }
 
+/**
+ * Determines whether a given route is an authentication screen where floating chat widgets must stay hidden.
+ */
+export function isAuthScreenRoute(pathname: string): boolean {
+  if (!pathname) return false;
+  const normalized = pathname.toLowerCase();
+  return (
+    normalized === '/login' ||
+    normalized.startsWith('/login/') ||
+    normalized === '/forgot-password' ||
+    normalized.startsWith('/forgot-password/') ||
+    normalized === '/reset-password' ||
+    normalized.startsWith('/reset-password/')
+  );
+}
+
 export const MAX_MESSAGE_LENGTH = 500;
 
 export function countMessageChars(text: string): number {
@@ -616,19 +632,20 @@ export default function WhatsAppChatWidget() {
     return () => document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
   }, [isOpen, handleCloseWidget]);
 
-  // Automatically reset and close widget state if navigating to any internal workspace
+  // Automatically reset and close widget state if navigating to any internal workspace or auth route
   useEffect(() => {
-    if (isInternalDashboardRoute(location.pathname)) {
+    if (isInternalDashboardRoute(location.pathname) || isAuthScreenRoute(location.pathname)) {
       setIsOpen(false);
       setIsPositionMenuOpen(false);
     }
   }, [location.pathname]);
 
-  // Exclude widget strictly from dashboard and dedicated technician workspace routes
+  // Exclude widget strictly from dashboard, technician workspace, and authentication routes
   if (
     location.pathname.startsWith('/dashboard') ||
     location.pathname.startsWith('/technician') ||
-    isInternalDashboardRoute(location.pathname)
+    isInternalDashboardRoute(location.pathname) ||
+    isAuthScreenRoute(location.pathname)
   ) {
     return null;
   }
