@@ -161,11 +161,14 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
     assert.doesNotMatch(heroCode, /<img[^>]*opacity-85/, 'Hero banner <img> must not be dimmed with opacity-85');
     assert.doesNotMatch(pdpCode, /opacity-80/, 'Product gallery thumbnails must not be dimmed with opacity-80');
 
-    // Footer scoped adaptive mode on Shop pages only; ThemeToggle still strictly absent from Footer
-    assert.match(shopCode, /<Footer themeMode="adaptive"/);
-    const adaptiveFooters = pdpCode.match(/<Footer themeMode="adaptive"/g) || [];
-    assert.equal(adaptiveFooters.length, 4, 'All 4 ShopProductDetailPage states must pass themeMode="adaptive" to Footer');
-    assert.ok(footerCode.includes("themeMode = 'dark'"), 'Footer must default to dark for non-Shop pages');
+    // Unified permanent dark Footer on Shop and Product Detail pages; ThemeToggle strictly absent
+    assert.match(shopCode, /<Footer\s*\/>/);
+    assert.doesNotMatch(shopCode, /themeMode=/);
+    const pdpFooters = pdpCode.match(/<Footer(?:\s+className="[^"]*")?\s*\/>/g) || [];
+    assert.equal(pdpFooters.length, 4, 'All 4 ShopProductDetailPage states must render the unified permanent dark Footer');
+    assert.doesNotMatch(pdpCode, /themeMode=/);
+    assert.ok(footerCode.includes('bg-[#090D16]'), 'Footer must enforce permanent #090D16 dark surface');
+    assert.ok(!footerCode.includes('themeMode'), 'Footer must never switch to adaptive/light mode');
     assert.ok(!footerCode.includes('ThemeToggle'), 'Footer must never render ThemeToggle');
 
     // Adaptive glass surfaces on Navbar and MobileBottomNav
@@ -271,28 +274,18 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
     assert.match(skeletonHtml, /dark:bg-\[#111827\]/);
     assert.match(skeletonHtml, /motion-reduce:animate-none/);
 
-    const adaptiveFooterHtml = renderToStaticMarkup(
-      React.createElement(
-        MemoryRouter,
-        null,
-        React.createElement(
-          TooltipProvider,
-          null,
-          React.createElement(Footer, { themeMode: 'adaptive' })
-        )
-      )
-    );
-    assert.match(adaptiveFooterHtml, /bg-white dark:bg-\[#090D16\]/);
-    assert.match(adaptiveFooterHtml, /bg-slate-50 dark:bg-\[#111827\]/);
-
-    const defaultFooterHtml = renderToStaticMarkup(
+    const footerHtml = renderToStaticMarkup(
       React.createElement(
         MemoryRouter,
         null,
         React.createElement(TooltipProvider, null, React.createElement(Footer))
       )
     );
-    assert.match(defaultFooterHtml, /bg-slate-950/);
+    assert.match(footerHtml, /mts-site-footer/);
+    assert.match(footerHtml, /bg-\[#090D16\]/);
+    assert.match(footerHtml, /bg-\[#111827\]/);
+    assert.doesNotMatch(footerHtml, /bg-white/);
+    assert.doesNotMatch(footerHtml, /bg-slate-50/);
   });
 
   await t.test('5. Home page remains untouched by Shop theme changes', () => {

@@ -6,7 +6,6 @@ import path from 'node:path';
 // Public UI pages and layout components that must have dark mode classes
 const PUBLIC_UI_FILES = [
   'src/components/Navbar.tsx',
-  'src/components/Footer.tsx',
   'src/components/common/ThemeToggle.tsx',
   'src/pages/Home.tsx',
   'src/pages/Services.tsx',
@@ -142,6 +141,14 @@ test('Public Pages Dark Mode Coverage Audit', () => {
       );
     }
   }
+
+  // Public Footer must remain permanently dark regardless of website theme
+  const footerContent = fs.readFileSync(path.resolve(process.cwd(), 'src/components/Footer.tsx'), 'utf8');
+  assert.ok(footerContent.includes('bg-[#090D16]'), 'Footer must use permanent #090D16 background');
+  assert.ok(footerContent.includes('bg-[#111827]'), 'Footer must use permanent #111827 secondary surface');
+  assert.ok(footerContent.includes('border-[#1E293B]'), 'Footer must use permanent #1E293B borders');
+  assert.ok(!footerContent.includes('bg-white'), 'Footer must never switch to white light mode');
+  assert.ok(!footerContent.includes('themeMode'), 'Footer must not support adaptive/light themeMode');
 });
 
 test('MTS Lab Official Brand & Contact Information Integrity', () => {

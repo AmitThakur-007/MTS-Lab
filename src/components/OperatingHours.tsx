@@ -25,54 +25,26 @@ export default function OperatingHours({
   showIcon = true,
   theme = 'auto',
 }: OperatingHoursProps) {
-  // Footer Variant
+  // Footer Variant (Always permanently dark to match the global dark footer)
   if (variant === 'footer') {
-    const isAdaptive = theme === 'auto';
     return (
       <div className={cn('flex items-start gap-2.5', className)}>
-        {showIcon && (
-          <Clock
-            className={cn(
-              'w-4 h-4 shrink-0 mt-0.5',
-              isAdaptive ? 'text-amber-600 dark:text-amber-400' : 'text-amber-400'
-            )}
-          />
-        )}
+        {showIcon && <Clock className="w-4 h-4 shrink-0 mt-0.5 text-[#22D3EE]" aria-hidden="true" />}
         <div className="space-y-0.5">
-          <span
-            className={cn(
-              'text-[11px] uppercase tracking-wider block font-bold',
-              isAdaptive ? 'text-slate-500 dark:text-slate-400' : 'text-slate-500'
-            )}
-          >
+          <span className="text-[11px] uppercase tracking-wider block font-semibold text-[#94A3B8]">
             {OPERATING_HOURS.title}
           </span>
-          <div
-            className={cn(
-              'font-medium text-xs sm:text-sm',
-              isAdaptive ? 'text-slate-700 dark:text-slate-300' : 'text-slate-300'
-            )}
-          >
+          <div className="font-medium text-xs sm:text-sm text-[#CBD5E1]">
             <span>{OPERATING_HOURS.regularSchedule}</span>
-            <span className={cn('mx-1.5', isAdaptive ? 'text-slate-400 dark:text-slate-500' : 'text-slate-500')}>
+            <span className="mx-1.5 text-[#64748B]" aria-hidden="true">
               •
             </span>
-            <span
-              className={cn(
-                'inline-flex items-center gap-1',
-                isAdaptive ? 'text-slate-700 dark:text-slate-300' : 'text-slate-300'
-              )}
-            >
+            <span className="inline-flex items-center gap-1 text-[#CBD5E1]">
               {OPERATING_HOURS.saturdayDayLabel}:{' '}
               <Tooltip content={`Call MTS Lab at ${OPERATING_HOURS.phone}`} side="top">
                 <a
                   href={OPERATING_HOURS.phoneTel}
-                  className={cn(
-                    'underline underline-offset-2 font-semibold transition-colors',
-                    isAdaptive
-                      ? 'text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300'
-                      : 'text-amber-400 hover:text-amber-300'
-                  )}
+                  className="text-[#CBD5E1] hover:text-[#FFFFFF] underline underline-offset-4 decoration-[#1E293B] hover:decoration-[#22D3EE] font-semibold transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
                 >
                   {OPERATING_HOURS.saturdayActionLabel}
                 </a>

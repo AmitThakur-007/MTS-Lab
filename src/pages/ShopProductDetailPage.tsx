@@ -190,7 +190,7 @@ export default function ShopProductDetailPage() {
         <main className="flex-1 pt-[84px] sm:pt-24 lg:pt-28">
           <ShopProductProfileSkeleton />
         </main>
-        <Footer themeMode="adaptive" />
+        <Footer />
       </div>
     );
   }
@@ -237,7 +237,7 @@ export default function ShopProductDetailPage() {
             </div>
           </div>
         </main>
-        <Footer themeMode="adaptive" />
+        <Footer />
       </div>
     );
   }
@@ -287,7 +287,7 @@ export default function ShopProductDetailPage() {
             </div>
           </div>
         </main>
-        <Footer themeMode="adaptive" />
+        <Footer />
       </div>
     );
   }
@@ -852,7 +852,7 @@ export default function ShopProductDetailPage() {
         />
       </div>
 
-      <Footer themeMode="adaptive" className="pb-[calc(6.75rem+var(--bottom-nav-reserved,0px))] md:pb-[calc(2.5rem+var(--bottom-nav-reserved,0px))]" />
+      <Footer className="pb-[calc(6.75rem+var(--bottom-nav-reserved,0px))] md:pb-[calc(2.5rem+var(--bottom-nav-reserved,0px))]" />
     </div>
   );
 }

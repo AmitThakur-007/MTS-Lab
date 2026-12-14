@@ -21798,6 +21798,150 @@ function isShopBannerCurrentlyEligible(banner, now = /* @__PURE__ */ new Date())
   }
   return true;
 }
+function isStaticSlotPlacement(placement) {
+  return placement === "SHOP_STATIC_1" || placement === "SHOP_STATIC_2" || placement === "SHOP_STATIC_3";
+}
+function sanitizeBannerCssColor(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed === "transparent") return "transparent";
+  if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+function clampBannerDimension(value, min, max) {
+  if (value === null || value === void 0 || value === "") return null;
+  const num = Number(value);
+  if (!Number.isFinite(num)) return null;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+var VALID_FOCAL_POINTS = /* @__PURE__ */ new Set([
+  "center",
+  "top",
+  "bottom",
+  "left",
+  "right",
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right"
+]);
+var VALID_ASPECT_RATIOS = /* @__PURE__ */ new Set([
+  "auto",
+  "21/9",
+  "16/9",
+  "16/10",
+  "3/2",
+  "4/3",
+  "1/1",
+  "4/5"
+]);
+var VALID_OVERLAY_INTENSITIES = /* @__PURE__ */ new Set([
+  "none",
+  "light",
+  "medium",
+  "dark"
+]);
+var VALID_BORDER_STYLES = /* @__PURE__ */ new Set(["subtle", "solid", "none"]);
+function normalizeBannerLayoutConfig(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const slotPosNum = Number(src.slotPosition);
+  const slotPosition = slotPosNum === 1 || slotPosNum === 2 || slotPosNum === 3 ? slotPosNum : null;
+  const colSpanNum = Number(src.gridColSpan);
+  const gridColSpan = colSpanNum === 1 || colSpanNum === 2 || colSpanNum === 3 ? colSpanNum : null;
+  const rowSpanNum = Number(src.gridRowSpan);
+  const gridRowSpan = rowSpanNum === 1 || rowSpanNum === 2 ? rowSpanNum : null;
+  const focalPoint = VALID_FOCAL_POINTS.has(src.focalPoint) ? src.focalPoint : void 0;
+  const aspectRatio = VALID_ASPECT_RATIOS.has(src.aspectRatio) ? src.aspectRatio : void 0;
+  const overlayIntensity = VALID_OVERLAY_INTENSITIES.has(src.overlayIntensity) ? src.overlayIntensity : void 0;
+  const borderStyle = VALID_BORDER_STYLES.has(src.borderStyle) ? src.borderStyle : void 0;
+  const horizontalAlign = src.horizontalAlign === "left" || src.horizontalAlign === "center" || src.horizontalAlign === "right" ? src.horizontalAlign : void 0;
+  const verticalPosition = src.verticalPosition === "top" || src.verticalPosition === "center" || src.verticalPosition === "bottom" ? src.verticalPosition : void 0;
+  const textPlacement = src.textPlacement === "top" || src.textPlacement === "center" || src.textPlacement === "bottom" || src.textPlacement === "left" || src.textPlacement === "right" ? src.textPlacement : void 0;
+  const textAlign = src.textAlign === "left" || src.textAlign === "center" || src.textAlign === "right" ? src.textAlign : void 0;
+  const objectFit = src.objectFit === "contain" || src.objectFit === "cover" ? src.objectFit : void 0;
+  const out = {};
+  if (typeof src.visible === "boolean") out.visible = src.visible;
+  if (slotPosition !== null) out.slotPosition = slotPosition;
+  if (src.order !== void 0 && src.order !== null && Number.isFinite(Number(src.order))) {
+    out.order = Math.max(1, Math.min(99, Math.round(Number(src.order))));
+  }
+  if (gridColSpan !== null) out.gridColSpan = gridColSpan;
+  if (gridRowSpan !== null) out.gridRowSpan = gridRowSpan;
+  if (horizontalAlign) out.horizontalAlign = horizontalAlign;
+  if (verticalPosition) out.verticalPosition = verticalPosition;
+  if (textPlacement) out.textPlacement = textPlacement;
+  if (textAlign) out.textAlign = textAlign;
+  if (objectFit) out.objectFit = objectFit;
+  if (focalPoint) out.focalPoint = focalPoint;
+  if (aspectRatio) out.aspectRatio = aspectRatio;
+  const minH = clampBannerDimension(src.minHeightPx, 72, 600);
+  const maxH = clampBannerDimension(src.maxHeightPx, 84, 800);
+  const maxW = clampBannerDimension(src.maxWidthPx, 140, 1600);
+  const radius = clampBannerDimension(src.borderRadiusPx, 0, 40);
+  const padding = clampBannerDimension(src.paddingPx, 0, 40);
+  if (minH !== null) out.minHeightPx = minH;
+  if (maxH !== null) out.maxHeightPx = maxH !== null && minH !== null ? Math.max(minH, maxH) : maxH;
+  if (maxW !== null) out.maxWidthPx = maxW;
+  if (radius !== null) out.borderRadiusPx = radius;
+  if (padding !== null) out.paddingPx = padding;
+  if (overlayIntensity) out.overlayIntensity = overlayIntensity;
+  const cleanBg = sanitizeBannerCssColor(src.backgroundColor);
+  if (cleanBg) out.backgroundColor = cleanBg;
+  if (borderStyle) out.borderStyle = borderStyle;
+  return out;
+}
+function extractBannerPublishedSnapshot(banner) {
+  return {
+    title: banner.title,
+    subtitle: banner.subtitle ?? null,
+    badgeText: banner.badgeText ?? null,
+    promotionalDescription: banner.promotionalDescription ?? null,
+    desktopImageUrl: banner.desktopImageUrl,
+    tabletImageUrl: banner.tabletImageUrl ?? null,
+    mobileImageUrl: banner.mobileImageUrl ?? null,
+    ctaText: banner.ctaText ?? null,
+    ctaUrl: banner.ctaUrl ?? null,
+    secondaryCtaText: banner.secondaryCtaText ?? null,
+    secondaryCtaUrl: banner.secondaryCtaUrl ?? null,
+    placement: banner.placement,
+    categoryId: banner.categoryId ?? null,
+    categoryName: banner.categoryName ?? null,
+    displayOrder: banner.displayOrder,
+    status: banner.status,
+    startsAt: banner.startsAt ?? null,
+    endsAt: banner.endsAt ?? null,
+    targetDevice: banner.targetDevice ?? "all",
+    staticSlotConfig: banner.staticSlotConfig ?? null,
+    deviceConfigs: banner.deviceConfigs ?? null
+  };
+}
+function resolvePublishedBannerForPublic(banner) {
+  if (!banner) return null;
+  if (banner.publishedSnapshot) {
+    return {
+      ...banner,
+      ...banner.publishedSnapshot,
+      id: banner.id,
+      publishState: "PUBLISHED",
+      hasUnpublishedChanges: false,
+      publishedSnapshot: null
+    };
+  }
+  if (banner.publishState === "DRAFT") {
+    return null;
+  }
+  return {
+    ...banner,
+    publishState: "PUBLISHED",
+    hasUnpublishedChanges: false
+  };
+}
 var DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE = "Namaste MTS Lab, I am interested in {productName}{skuPart}. Please provide more details, availability, and pricing.{customNotePart} Product link: {productUrl}";
 
 // src/lib/seo.ts
@@ -22950,6 +23094,9 @@ var VALID_CATEGORY_STATUSES = /* @__PURE__ */ new Set(["ACTIVE", "INACTIVE", "AR
 var VALID_BANNER_PLACEMENTS = /* @__PURE__ */ new Set([
   "MAIN_HOME_HERO",
   "SHOP_HERO",
+  "SHOP_STATIC_1",
+  "SHOP_STATIC_2",
+  "SHOP_STATIC_3",
   "SHOP_PROMO",
   "CATEGORY_PROMO"
 ]);
@@ -23190,15 +23337,32 @@ async function hydrateSnapshotFromSupabase2(force = false) {
   const run = (async () => {
     const next = loadLocalSnapshot2();
     try {
-      const { data: logs, error } = await supabaseAdmin.from("AuditLog").select("action,resource,resourceId,metadata,createdAt").in("action", ["SHOP_ENTITY_UPSERT", "SHOP_ENTITY_DELETE"]).in("resource", [
-        "SHOP_PRODUCT",
-        "SHOP_CATEGORY",
-        "SHOP_MEDIA",
-        "SHOP_BANNER",
-        "SHOP_ENQUIRY",
-        "SHOP_SETTINGS",
-        "SHOP_REDIRECT"
-      ]).order("createdAt", { ascending: true }).limit(3500);
+      const logs = [];
+      let error = null;
+      const pageSize = 1e3;
+      for (let offset = 0; offset < 2e4; offset += pageSize) {
+        const baseQuery = supabaseAdmin.from("AuditLog").select("action,resource,resourceId,metadata,createdAt").in("action", ["SHOP_ENTITY_UPSERT", "SHOP_ENTITY_DELETE"]).in("resource", [
+          "SHOP_PRODUCT",
+          "SHOP_CATEGORY",
+          "SHOP_MEDIA",
+          "SHOP_BANNER",
+          "SHOP_ENQUIRY",
+          "SHOP_SETTINGS",
+          "SHOP_REDIRECT"
+        ]).order("createdAt", { ascending: true });
+        const supportsRange = typeof baseQuery?.range === "function";
+        const { data: batch, error: batchError } = supportsRange ? await baseQuery.range(offset, offset + pageSize - 1) : await baseQuery.limit(pageSize);
+        if (batchError) {
+          error = batchError;
+          break;
+        }
+        if (Array.isArray(batch) && batch.length > 0) {
+          logs.push(...batch);
+        }
+        if (!supportsRange || !Array.isArray(batch) || batch.length < pageSize) {
+          break;
+        }
+      }
       if (!error && Array.isArray(logs)) {
         const deletedProdSet = new Set(next.deletedProductIds);
         const deletedCatSet = new Set(next.deletedCategoryIds);
@@ -24558,23 +24722,41 @@ function parseOptionalIsoDate2(value, fieldName) {
   }
   return parsed.toISOString();
 }
-function normalizeBannerRecord2(raw) {
+var VALID_TARGET_DEVICES = /* @__PURE__ */ new Set(["all", "desktop", "tablet", "mobile"]);
+function normalizeBannerDeviceConfigs(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const result = {};
+  for (const key of ["desktop", "tablet", "mobile"]) {
+    if (raw[key] && typeof raw[key] === "object") {
+      const cleaned = normalizeBannerLayoutConfig(raw[key]);
+      if (Object.keys(cleaned).length > 0) {
+        result[key] = cleaned;
+      }
+    }
+  }
+  return Object.keys(result).length > 0 ? result : null;
+}
+function normalizeBannerSnapshot(raw) {
+  if (!raw || typeof raw !== "object") return null;
   const placementRaw = String(raw?.placement || "SHOP_HERO").trim().toUpperCase();
   const placement = VALID_BANNER_PLACEMENTS.has(placementRaw) ? placementRaw : "SHOP_HERO";
   const statusRaw = String(raw?.status || "ACTIVE").trim().toUpperCase();
   const status = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : "ACTIVE";
-  const sanitizedCtaUrl = sanitizeShopCtaUrl(raw?.ctaUrl);
-  const desktopImageUrl = isValidShopImageUrl(raw?.desktopImageUrl) ? String(raw.desktopImageUrl).trim() : "/assets/images/shop-hero-showcase.jpg";
-  const mobileImageUrl = isValidShopImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null;
+  const targetRaw = String(raw?.targetDevice || "all").trim().toLowerCase();
+  const targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
+  const cleanStaticCfg = raw?.staticSlotConfig ? normalizeBannerLayoutConfig(raw.staticSlotConfig) : null;
   return {
-    id: String(raw?.id || uuidv418()),
     title: sanitizeSafeText(raw?.title, 180) || "Untitled Banner",
     subtitle: sanitizeOptionalText(raw?.subtitle, 240),
+    badgeText: sanitizeOptionalText(raw?.badgeText, 60),
     promotionalDescription: sanitizeOptionalText(raw?.promotionalDescription, 1200),
-    desktopImageUrl,
-    mobileImageUrl,
+    desktopImageUrl: isValidShopImageUrl(raw?.desktopImageUrl) ? String(raw.desktopImageUrl).trim() : "",
+    tabletImageUrl: isValidShopImageUrl(raw?.tabletImageUrl) ? String(raw.tabletImageUrl).trim() : null,
+    mobileImageUrl: isValidShopImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null,
     ctaText: sanitizeOptionalText(raw?.ctaText, 80),
-    ctaUrl: sanitizedCtaUrl,
+    ctaUrl: sanitizeShopCtaUrl(raw?.ctaUrl),
+    secondaryCtaText: sanitizeOptionalText(raw?.secondaryCtaText, 80),
+    secondaryCtaUrl: sanitizeShopCtaUrl(raw?.secondaryCtaUrl),
     placement,
     categoryId: sanitizeOptionalText(raw?.categoryId, 80),
     categoryName: sanitizeOptionalText(raw?.categoryName, 120),
@@ -24582,10 +24764,80 @@ function normalizeBannerRecord2(raw) {
     status,
     startsAt: raw?.startsAt ? new Date(raw.startsAt).toISOString() : null,
     endsAt: raw?.endsAt ? new Date(raw.endsAt).toISOString() : null,
+    targetDevice,
+    staticSlotConfig: cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null,
+    deviceConfigs: normalizeBannerDeviceConfigs(raw?.deviceConfigs)
+  };
+}
+function normalizeBannerRecord2(raw) {
+  const placementRaw = String(raw?.placement || "SHOP_HERO").trim().toUpperCase();
+  const placement = VALID_BANNER_PLACEMENTS.has(placementRaw) ? placementRaw : "SHOP_HERO";
+  const statusRaw = String(raw?.status || "ACTIVE").trim().toUpperCase();
+  const status = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : "ACTIVE";
+  const targetRaw = String(raw?.targetDevice || "all").trim().toLowerCase();
+  const targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
+  const publishStateRaw = String(raw?.publishState || "PUBLISHED").trim().toUpperCase();
+  const publishState = publishStateRaw === "DRAFT" ? "DRAFT" : "PUBLISHED";
+  const sanitizedCtaUrl = sanitizeShopCtaUrl(raw?.ctaUrl);
+  const sanitizedSecondaryCtaUrl = sanitizeShopCtaUrl(raw?.secondaryCtaUrl);
+  const desktopImageUrl = isValidShopImageUrl(raw?.desktopImageUrl) ? String(raw.desktopImageUrl).trim() : "";
+  const tabletImageUrl = isValidShopImageUrl(raw?.tabletImageUrl) ? String(raw.tabletImageUrl).trim() : null;
+  const mobileImageUrl = isValidShopImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null;
+  const cleanStaticCfg = raw?.staticSlotConfig ? normalizeBannerLayoutConfig(raw.staticSlotConfig) : null;
+  return {
+    id: String(raw?.id || uuidv418()),
+    title: sanitizeSafeText(raw?.title, 180) || "Untitled Banner",
+    subtitle: sanitizeOptionalText(raw?.subtitle, 240),
+    badgeText: sanitizeOptionalText(raw?.badgeText, 60),
+    promotionalDescription: sanitizeOptionalText(raw?.promotionalDescription, 1200),
+    desktopImageUrl,
+    tabletImageUrl,
+    mobileImageUrl,
+    ctaText: sanitizeOptionalText(raw?.ctaText, 80),
+    ctaUrl: sanitizedCtaUrl,
+    secondaryCtaText: sanitizeOptionalText(raw?.secondaryCtaText, 80),
+    secondaryCtaUrl: sanitizedSecondaryCtaUrl,
+    placement,
+    categoryId: sanitizeOptionalText(raw?.categoryId, 80),
+    categoryName: sanitizeOptionalText(raw?.categoryName, 120),
+    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Number(raw.displayOrder) : 1,
+    status,
+    publishState,
+    hasUnpublishedChanges: Boolean(raw?.hasUnpublishedChanges),
+    publishedAt: raw?.publishedAt ? new Date(raw.publishedAt).toISOString() : null,
+    publishedSnapshot: normalizeBannerSnapshot(raw?.publishedSnapshot),
+    targetDevice,
+    staticSlotConfig: cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null,
+    deviceConfigs: normalizeBannerDeviceConfigs(raw?.deviceConfigs),
+    startsAt: raw?.startsAt ? new Date(raw.startsAt).toISOString() : null,
+    endsAt: raw?.endsAt ? new Date(raw.endsAt).toISOString() : null,
     createdById: raw?.createdById || null,
     updatedById: raw?.updatedById || null,
     createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
     updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function toBaseSupabaseBannerRow(record) {
+  return {
+    id: record.id,
+    title: record.title,
+    subtitle: record.subtitle ?? null,
+    promotionalDescription: record.promotionalDescription ?? null,
+    desktopImageUrl: record.desktopImageUrl,
+    mobileImageUrl: record.mobileImageUrl ?? null,
+    ctaText: record.ctaText ?? null,
+    ctaUrl: record.ctaUrl ?? null,
+    placement: record.placement,
+    categoryId: record.categoryId ?? null,
+    categoryName: record.categoryName ?? null,
+    displayOrder: record.displayOrder,
+    status: record.status,
+    startsAt: record.startsAt ?? null,
+    endsAt: record.endsAt ?? null,
+    createdById: record.createdById ?? null,
+    updatedById: record.updatedById ?? null,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt
   };
 }
 async function listShopBanners(filters) {
@@ -24611,6 +24863,10 @@ async function listShopBanners(filters) {
     }
   }
   let banners = Array.from(bannerMap.values()).map(normalizeBannerRecord2);
+  if (filters?.activeEligibleOnly) {
+    const now = /* @__PURE__ */ new Date();
+    banners = banners.map((b) => resolvePublishedBannerForPublic(b)).filter((b) => Boolean(b && isShopBannerCurrentlyEligible(b, now)));
+  }
   if (filters?.placement && filters.placement !== "ALL") {
     const targetPlacement = String(filters.placement).trim().toUpperCase();
     banners = banners.filter((b) => b.placement === targetPlacement);
@@ -24618,10 +24874,7 @@ async function listShopBanners(filters) {
   if (filters?.categoryId && filters.categoryId !== "ALL") {
     banners = banners.filter((b) => !b.categoryId || b.categoryId === filters.categoryId);
   }
-  if (filters?.activeEligibleOnly) {
-    const now = /* @__PURE__ */ new Date();
-    banners = banners.filter((b) => isShopBannerCurrentlyEligible(b, now));
-  } else if (filters?.status && filters.status !== "ALL") {
+  if (!filters?.activeEligibleOnly && filters?.status && filters.status !== "ALL") {
     const targetStatus = String(filters.status).trim().toUpperCase();
     banners = banners.filter((b) => b.status === targetStatus);
   }
@@ -24633,6 +24886,28 @@ async function getShopBannerById(id) {
   const banners = await listShopBanners();
   return banners.find((b) => b.id === id) || null;
 }
+function validateAndSanitizeBannerImages(input, placement, isDraft, hasBackgroundColor) {
+  const rawDesktop = input?.desktopImageUrl !== void 0 && input?.desktopImageUrl !== null ? String(input.desktopImageUrl).trim() : "";
+  if (rawDesktop && !isValidShopImageUrl(rawDesktop)) {
+    throw Object.assign(new Error("Desktop banner image URL is invalid."), { status: 400 });
+  }
+  if (!rawDesktop && !isStaticSlotPlacement(placement) && !isDraft && !hasBackgroundColor) {
+    throw Object.assign(new Error("A valid desktop banner image URL or background color is required."), { status: 400 });
+  }
+  const rawTablet = input?.tabletImageUrl !== void 0 && input?.tabletImageUrl !== null ? String(input.tabletImageUrl).trim() : "";
+  if (rawTablet && !isValidShopImageUrl(rawTablet)) {
+    throw Object.assign(new Error("Tablet banner image URL is invalid."), { status: 400 });
+  }
+  const rawMobile = input?.mobileImageUrl !== void 0 && input?.mobileImageUrl !== null ? String(input.mobileImageUrl).trim() : "";
+  if (rawMobile && !isValidShopImageUrl(rawMobile)) {
+    throw Object.assign(new Error("Mobile banner image URL is invalid."), { status: 400 });
+  }
+  return {
+    desktopImageUrl: rawDesktop,
+    tabletImageUrl: rawTablet || null,
+    mobileImageUrl: rawMobile || null
+  };
+}
 async function createShopBanner(input, actor) {
   await detectSchemaCapabilities2();
   await hydrateSnapshotFromSupabase2();
@@ -24640,20 +24915,31 @@ async function createShopBanner(input, actor) {
   if (!title) {
     throw Object.assign(new Error("Banner title is required."), { status: 400 });
   }
-  if (!isValidShopImageUrl(input?.desktopImageUrl)) {
-    throw Object.assign(new Error("A valid desktop banner image URL is required."), { status: 400 });
+  const placementRaw = String(input?.placement || "SHOP_HERO").trim().toUpperCase();
+  if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
+    throw Object.assign(new Error("Invalid banner placement."), { status: 400 });
   }
-  if (input?.mobileImageUrl && !isValidShopImageUrl(input.mobileImageUrl)) {
-    throw Object.assign(new Error("Mobile banner image URL is invalid."), { status: 400 });
-  }
+  const saveAsDraft = input?.saveMode === "draft" || String(input?.publishState || "").trim().toUpperCase() === "DRAFT";
+  const cleanStaticCfg = input?.staticSlotConfig ? normalizeBannerLayoutConfig(input.staticSlotConfig) : null;
+  const staticSlotConfig = cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null;
+  const deviceConfigs = normalizeBannerDeviceConfigs(input?.deviceConfigs);
+  const targetRaw = String(input?.targetDevice || "all").trim().toLowerCase();
+  const targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
+  const images = validateAndSanitizeBannerImages(
+    input,
+    placementRaw,
+    saveAsDraft,
+    Boolean(staticSlotConfig?.backgroundColor)
+  );
   const rawCtaUrl = input?.ctaUrl !== void 0 && input?.ctaUrl !== null ? String(input.ctaUrl).trim() : "";
   const ctaUrl = rawCtaUrl ? sanitizeShopCtaUrl(rawCtaUrl) : null;
   if (rawCtaUrl && !ctaUrl) {
     throw Object.assign(new Error("CTA destination URL must be a safe relative path or http/https URL."), { status: 400 });
   }
-  const placementRaw = String(input?.placement || "SHOP_HERO").trim().toUpperCase();
-  if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
-    throw Object.assign(new Error("Invalid banner placement."), { status: 400 });
+  const rawSecondaryCtaUrl = input?.secondaryCtaUrl !== void 0 && input?.secondaryCtaUrl !== null ? String(input.secondaryCtaUrl).trim() : "";
+  const secondaryCtaUrl = rawSecondaryCtaUrl ? sanitizeShopCtaUrl(rawSecondaryCtaUrl) : null;
+  if (rawSecondaryCtaUrl && !secondaryCtaUrl) {
+    throw Object.assign(new Error("Secondary CTA destination URL must be a safe relative path or http/https URL."), { status: 400 });
   }
   const startsAt = parseOptionalIsoDate2(input?.startsAt, "start");
   const endsAt = parseOptionalIsoDate2(input?.endsAt, "end");
@@ -24678,16 +24964,27 @@ async function createShopBanner(input, actor) {
     id: uuidv418(),
     title,
     subtitle: sanitizeOptionalText(input?.subtitle, 240),
+    badgeText: sanitizeOptionalText(input?.badgeText, 60),
     promotionalDescription: sanitizeOptionalText(input?.promotionalDescription, 1200),
-    desktopImageUrl: String(input.desktopImageUrl).trim(),
-    mobileImageUrl: input?.mobileImageUrl ? String(input.mobileImageUrl).trim() : null,
+    desktopImageUrl: images.desktopImageUrl,
+    tabletImageUrl: images.tabletImageUrl,
+    mobileImageUrl: images.mobileImageUrl,
     ctaText: sanitizeOptionalText(input?.ctaText, 80),
     ctaUrl,
+    secondaryCtaText: sanitizeOptionalText(input?.secondaryCtaText, 80),
+    secondaryCtaUrl,
     placement: placementRaw,
     categoryId,
     categoryName,
     displayOrder: Number.isFinite(Number(input?.displayOrder)) ? Number(input.displayOrder) : existing.length + 1,
     status,
+    publishState: saveAsDraft ? "DRAFT" : "PUBLISHED",
+    hasUnpublishedChanges: saveAsDraft,
+    publishedAt: saveAsDraft ? null : now,
+    publishedSnapshot: null,
+    targetDevice,
+    staticSlotConfig,
+    deviceConfigs,
     startsAt,
     endsAt,
     createdById: actor?.id || null,
@@ -24695,14 +24992,20 @@ async function createShopBanner(input, actor) {
     createdAt: now,
     updatedAt: now
   };
+  if (!saveAsDraft) {
+    record.publishedSnapshot = extractBannerPublishedSnapshot(record);
+  }
   if (shopBannerTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopBanner").insert([record]);
+    const { error } = await supabaseAdmin.from("ShopBanner").insert([toBaseSupabaseBannerRow(record)]);
     if (error) console.warn("[SHOP BANNER INSERT WARN]", error.message);
   }
   memorySnapshot2.banners[record.id] = record;
   memorySnapshot2.deletedBannerIds = memorySnapshot2.deletedBannerIds.filter((d) => d !== record.id);
   saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_BANNER", "UPSERT", record.id, record, actor);
+  if (!saveAsDraft) {
+    notifyShopSeoChanged();
+  }
   await broadcastServerChange("ShopBanner", "CREATE", record.id, record);
   return record;
 }
@@ -24717,20 +25020,35 @@ async function updateShopBanner(id, input, actor) {
   if (!title) {
     throw Object.assign(new Error("Banner title cannot be empty."), { status: 400 });
   }
-  const desktopImageUrl = input?.desktopImageUrl !== void 0 ? isValidShopImageUrl(input.desktopImageUrl) ? String(input.desktopImageUrl).trim() : null : existing.desktopImageUrl;
-  if (!desktopImageUrl) {
-    throw Object.assign(new Error("A valid desktop banner image URL is required."), { status: 400 });
-  }
-  let mobileImageUrl = existing.mobileImageUrl;
-  if (input?.mobileImageUrl !== void 0) {
-    if (!input.mobileImageUrl) {
-      mobileImageUrl = null;
-    } else if (isValidShopImageUrl(input.mobileImageUrl)) {
-      mobileImageUrl = String(input.mobileImageUrl).trim();
-    } else {
-      throw Object.assign(new Error("Mobile banner image URL is invalid."), { status: 400 });
+  let placement = existing.placement;
+  if (input?.placement !== void 0) {
+    const placementRaw = String(input.placement).trim().toUpperCase();
+    if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
+      throw Object.assign(new Error("Invalid banner placement."), { status: 400 });
     }
+    placement = placementRaw;
   }
+  const saveMode = input?.saveMode === "draft" ? "draft" : "publish";
+  const isDraftSave = saveMode === "draft";
+  const cleanStaticCfg = input?.staticSlotConfig !== void 0 ? input.staticSlotConfig ? normalizeBannerLayoutConfig(input.staticSlotConfig) : null : existing.staticSlotConfig ?? null;
+  const staticSlotConfig = cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null;
+  const deviceConfigs = input?.deviceConfigs !== void 0 ? normalizeBannerDeviceConfigs(input.deviceConfigs) : existing.deviceConfigs ?? null;
+  let targetDevice = existing.targetDevice ?? "all";
+  if (input?.targetDevice !== void 0) {
+    const targetRaw = String(input.targetDevice || "all").trim().toLowerCase();
+    targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
+  }
+  const mergedImageInput = {
+    desktopImageUrl: input?.desktopImageUrl !== void 0 ? input.desktopImageUrl : existing.desktopImageUrl,
+    tabletImageUrl: input?.tabletImageUrl !== void 0 ? input.tabletImageUrl : existing.tabletImageUrl,
+    mobileImageUrl: input?.mobileImageUrl !== void 0 ? input.mobileImageUrl : existing.mobileImageUrl
+  };
+  const images = validateAndSanitizeBannerImages(
+    mergedImageInput,
+    placement,
+    isDraftSave || existing.publishState === "DRAFT",
+    Boolean(staticSlotConfig?.backgroundColor)
+  );
   let ctaUrl = existing.ctaUrl;
   if (input?.ctaUrl !== void 0) {
     const rawCtaUrl = input.ctaUrl !== null ? String(input.ctaUrl).trim() : "";
@@ -24746,13 +25064,20 @@ async function updateShopBanner(id, input, actor) {
       ctaUrl = cleaned;
     }
   }
-  let placement = existing.placement;
-  if (input?.placement !== void 0) {
-    const placementRaw = String(input.placement).trim().toUpperCase();
-    if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
-      throw Object.assign(new Error("Invalid banner placement."), { status: 400 });
+  let secondaryCtaUrl = existing.secondaryCtaUrl ?? null;
+  if (input?.secondaryCtaUrl !== void 0) {
+    const rawSecondaryUrl = input.secondaryCtaUrl !== null ? String(input.secondaryCtaUrl).trim() : "";
+    if (!rawSecondaryUrl) {
+      secondaryCtaUrl = null;
+    } else {
+      const cleaned = sanitizeShopCtaUrl(rawSecondaryUrl);
+      if (!cleaned) {
+        throw Object.assign(new Error("Secondary CTA destination URL must be a safe relative path or http/https URL."), {
+          status: 400
+        });
+      }
+      secondaryCtaUrl = cleaned;
     }
-    placement = placementRaw;
   }
   let status = existing.status;
   if (input?.status !== void 0) {
@@ -24781,34 +25106,89 @@ async function updateShopBanner(id, input, actor) {
       categoryName = null;
     }
   }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const preservedPublishedSnapshot = isDraftSave ? existing.publishedSnapshot || (existing.publishState !== "DRAFT" ? extractBannerPublishedSnapshot(existing) : null) : null;
   const updated = {
     ...existing,
     title,
     subtitle: input?.subtitle !== void 0 ? sanitizeOptionalText(input.subtitle, 240) : existing.subtitle,
+    badgeText: input?.badgeText !== void 0 ? sanitizeOptionalText(input.badgeText, 60) : existing.badgeText ?? null,
     promotionalDescription: input?.promotionalDescription !== void 0 ? sanitizeOptionalText(input.promotionalDescription, 1200) : existing.promotionalDescription,
-    desktopImageUrl,
-    mobileImageUrl,
+    desktopImageUrl: images.desktopImageUrl,
+    tabletImageUrl: images.tabletImageUrl,
+    mobileImageUrl: images.mobileImageUrl,
     ctaText: input?.ctaText !== void 0 ? sanitizeOptionalText(input.ctaText, 80) : existing.ctaText,
     ctaUrl,
+    secondaryCtaText: input?.secondaryCtaText !== void 0 ? sanitizeOptionalText(input.secondaryCtaText, 80) : existing.secondaryCtaText ?? null,
+    secondaryCtaUrl,
     placement,
     categoryId,
     categoryName,
     displayOrder: input?.displayOrder !== void 0 && Number.isFinite(Number(input.displayOrder)) ? Number(input.displayOrder) : existing.displayOrder,
     status,
+    publishState: isDraftSave ? existing.publishedSnapshot || existing.publishState !== "DRAFT" ? "PUBLISHED" : "DRAFT" : "PUBLISHED",
+    hasUnpublishedChanges: isDraftSave ? true : false,
+    publishedAt: isDraftSave ? existing.publishedAt ?? null : now,
+    publishedSnapshot: null,
+    targetDevice,
+    staticSlotConfig,
+    deviceConfigs,
     startsAt: startsAt || null,
     endsAt: endsAt || null,
     updatedById: actor?.id || existing.updatedById,
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    updatedAt: now
   };
+  updated.publishedSnapshot = isDraftSave ? preservedPublishedSnapshot : extractBannerPublishedSnapshot(updated);
   if (shopBannerTableSupported) {
-    const { id: _id, ...dbBanner } = updated;
+    const { id: _id, ...dbBanner } = toBaseSupabaseBannerRow(updated);
     await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
   }
   memorySnapshot2.banners[id] = updated;
   saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_BANNER", "UPSERT", id, updated, actor);
+  if (!isDraftSave) {
+    notifyShopSeoChanged();
+  }
   await broadcastServerChange("ShopBanner", "UPDATE", id, updated);
   return updated;
+}
+async function publishShopBanner(id, actor) {
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
+  const existing = await getShopBannerById(id);
+  if (!existing) {
+    throw Object.assign(new Error("Banner not found."), { status: 404 });
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const published = {
+    ...existing,
+    publishState: "PUBLISHED",
+    hasUnpublishedChanges: false,
+    publishedAt: now,
+    publishedSnapshot: null,
+    updatedById: actor?.id || existing.updatedById,
+    updatedAt: now
+  };
+  published.publishedSnapshot = extractBannerPublishedSnapshot(published);
+  if (shopBannerTableSupported) {
+    const { id: _id, ...dbBanner } = toBaseSupabaseBannerRow(published);
+    await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
+  }
+  memorySnapshot2.banners[id] = published;
+  saveLocalSnapshot2(memorySnapshot2);
+  await persistAuditEntityEvent("SHOP_BANNER", "UPSERT", id, published, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopBanner", "UPDATE", id, published);
+  return published;
+}
+async function publishAllPendingShopBanners(actor) {
+  const all = await listShopBanners();
+  const pending = all.filter((b) => b.hasUnpublishedChanges || b.publishState === "DRAFT");
+  for (const item of pending) {
+    await publishShopBanner(item.id, actor);
+  }
+  const latest = await listShopBanners();
+  return { publishedCount: pending.length, banners: latest };
 }
 async function reorderShopBanners(orderedIds, actor) {
   if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
@@ -24827,13 +25207,29 @@ async function reorderShopBanners(orderedIds, actor) {
   for (const b of banners) {
     if (!seen.has(b.id)) finalOrder.push(b.id);
   }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
   for (let idx = 0; idx < finalOrder.length; idx++) {
     const id = finalOrder[idx];
     const current = byId.get(id);
-    if (current && current.displayOrder !== idx + 1) {
-      await updateShopBanner(id, { displayOrder: idx + 1 }, actor);
+    const nextOrder = idx + 1;
+    if (current && current.displayOrder !== nextOrder) {
+      const updated = {
+        ...current,
+        displayOrder: nextOrder,
+        publishedSnapshot: current.publishedSnapshot ? { ...current.publishedSnapshot, displayOrder: nextOrder } : current.publishedSnapshot ?? null,
+        updatedById: actor?.id || current.updatedById,
+        updatedAt: now
+      };
+      if (shopBannerTableSupported) {
+        await supabaseAdmin.from("ShopBanner").update({ displayOrder: nextOrder, updatedAt: now }).eq("id", id);
+      }
+      memorySnapshot2.banners[id] = updated;
+      await persistAuditEntityEvent("SHOP_BANNER", "UPSERT", id, updated, actor);
     }
   }
+  saveLocalSnapshot2(memorySnapshot2);
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopBanner", "UPDATE", "reorder", { orderedIds: finalOrder });
   return listShopBanners();
 }
 async function deleteShopBanner(id, actor) {
@@ -24852,17 +25248,21 @@ async function deleteShopBanner(id, actor) {
   }
   saveLocalSnapshot2(memorySnapshot2);
   await persistAuditEntityEvent("SHOP_BANNER", "DELETE", id, { id, title: existing.title }, actor);
+  notifyShopSeoChanged();
   await broadcastServerChange("ShopBanner", "DELETE", id);
 }
 async function queryPublicShopCatalog(params) {
   await detectSchemaCapabilities2();
   await hydrateSnapshotFromSupabase2();
-  const [allPublished, rawCategories, activeBanners, shopConfig] = await Promise.all([
+  const [allPublished, rawCategories, allBanners, shopConfig] = await Promise.all([
     listShopProducts({ publicOnly: true }),
     listShopCategories({ activeOnly: true, skipProductCounts: true }),
-    listShopBanners({ activeEligibleOnly: true }),
+    listShopBanners(),
     getShopSettings()
   ]);
+  const now = /* @__PURE__ */ new Date();
+  const publishedBanners = allBanners.map((b) => resolvePublishedBannerForPublic(b)).filter((b) => Boolean(b));
+  const activeBanners = publishedBanners.filter((b) => isShopBannerCurrentlyEligible(b, now));
   const visiblePublished = shopConfig.store.showOutOfStockInCatalog ? allPublished : allPublished.filter((p) => p.availabilityStatus !== "OUT_OF_STOCK");
   const getComparablePublicPrice = (p) => {
     if (!p.showPublicPrice) return null;
@@ -24989,6 +25389,14 @@ async function queryPublicShopCatalog(params) {
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const safePage = Math.min(page, totalPages);
   const offset = (safePage - 1) * limit;
+  const orderedStaticBanners = activeBanners.filter((b) => isStaticSlotPlacement(b.placement)).sort((a, b) => {
+    const orderDiff = (Number(a.displayOrder) || 99) - (Number(b.displayOrder) || 99);
+    if (orderDiff !== 0) return orderDiff;
+    const slotA = a.staticSlotConfig?.slotPosition ?? (a.placement === "SHOP_STATIC_1" ? 1 : a.placement === "SHOP_STATIC_2" ? 2 : 3);
+    const slotB = b.staticSlotConfig?.slotPosition ?? (b.placement === "SHOP_STATIC_1" ? 1 : b.placement === "SHOP_STATIC_2" ? 2 : 3);
+    if (slotA !== slotB) return slotA - slotB;
+    return a.placement.localeCompare(b.placement);
+  });
   return {
     products: filtered.slice(offset, offset + limit),
     featuredProducts,
@@ -24997,7 +25405,19 @@ async function queryPublicShopCatalog(params) {
     banners: {
       hero: activeBanners.filter((b) => b.placement === "SHOP_HERO"),
       promo: activeBanners.filter((b) => b.placement === "SHOP_PROMO"),
-      categoryPromo: activeBanners.filter((b) => b.placement === "CATEGORY_PROMO")
+      categoryPromo: activeBanners.filter((b) => b.placement === "CATEGORY_PROMO"),
+      staticBanners: {
+        slot1: orderedStaticBanners.find((b) => b.placement === "SHOP_STATIC_1") || null,
+        slot2: orderedStaticBanners.find((b) => b.placement === "SHOP_STATIC_2") || null,
+        slot3: orderedStaticBanners.find((b) => b.placement === "SHOP_STATIC_3") || null,
+        items: orderedStaticBanners,
+        configuredSlots: {
+          slot1: allBanners.some((b) => b.placement === "SHOP_STATIC_1"),
+          slot2: allBanners.some((b) => b.placement === "SHOP_STATIC_2"),
+          slot3: allBanners.some((b) => b.placement === "SHOP_STATIC_3")
+        },
+        version: now.toISOString()
+      }
     },
     availableBrands: Array.from(brandSet).sort((a, b) => a.localeCompare(b)),
     availableModels: Array.from(modelSet).sort((a, b) => a.localeCompare(b)),
@@ -25066,7 +25486,7 @@ async function getShopStorefrontPreviewData(includeDrafts) {
     productCount: (countByCatId.get(cat.id) || 0) + (countByCatName.get(cat.name.trim().toLowerCase()) || 0)
   }));
   const now = /* @__PURE__ */ new Date();
-  const activeEligibleBanners = allBanners.filter((b) => isShopBannerCurrentlyEligible(b, now));
+  const activeEligibleBanners = allBanners.map((b) => resolvePublishedBannerForPublic(b)).filter((b) => Boolean(b && isShopBannerCurrentlyEligible(b, now)));
   const banners = includeDrafts ? allBanners : activeEligibleBanners;
   return {
     includeDrafts,
@@ -25326,7 +25746,9 @@ function getDefaultShopSettings() {
       defaultShowPublicPrice: true,
       showOutOfStockInCatalog: true,
       labAddressLine: "Pakosadak, New Road (Opposite People's Plaza back gate), Kathmandu",
-      labHoursSummary: "Sun\u2013Fri: 10:20 AM \u2013 6:30 PM | Sat: 10:20 AM \u2013 6:00 PM"
+      labHoursSummary: "Sun\u2013Fri: 10:20 AM \u2013 6:30 PM | Sat: 10:20 AM \u2013 6:00 PM",
+      heroAutoplayEnabled: true,
+      heroSlideDurationMs: 5500
     },
     robots: {
       customDirectives: "",
@@ -25392,7 +25814,15 @@ function mergeShopSettings(raw) {
       defaultShowPublicPrice: storeSrc.defaultShowPublicPrice !== void 0 ? Boolean(storeSrc.defaultShowPublicPrice) : defaults.store.defaultShowPublicPrice,
       showOutOfStockInCatalog: storeSrc.showOutOfStockInCatalog !== void 0 ? Boolean(storeSrc.showOutOfStockInCatalog) : defaults.store.showOutOfStockInCatalog,
       labAddressLine: sanitizeSafeText(storeSrc.labAddressLine, 240) || defaults.store.labAddressLine,
-      labHoursSummary: sanitizeSafeText(storeSrc.labHoursSummary, 200) || defaults.store.labHoursSummary
+      labHoursSummary: sanitizeSafeText(storeSrc.labHoursSummary, 200) || defaults.store.labHoursSummary,
+      heroAutoplayEnabled: storeSrc.heroAutoplayEnabled !== void 0 ? Boolean(storeSrc.heroAutoplayEnabled) : defaults.store.heroAutoplayEnabled,
+      heroSlideDurationMs: Math.min(
+        15e3,
+        Math.max(
+          2500,
+          Math.floor(Number(storeSrc.heroSlideDurationMs) || defaults.store.heroSlideDurationMs || 5500)
+        )
+      )
     },
     robots: {
       customDirectives: sanitizeSafeText(robotsSrc.customDirectives, 4e3),
@@ -27046,7 +27476,7 @@ function checkEnquiryTrackRateLimit(req) {
   entry.count += 1;
   return true;
 }
-var PUBLIC_SHOP_CACHE_CONTROL = "public, max-age=15, s-maxage=60, stale-while-revalidate=300";
+var PUBLIC_SHOP_CACHE_CONTROL = "public, max-age=0, must-revalidate";
 async function handleGetPublicProducts(req, res) {
   try {
     const cacheKey = `shop-public:products:${String(req.query.category || "")}:${String(req.query.categoryId || "")}:${String(req.query.brand || "")}:${String(req.query.availability || "")}:${String(req.query.search || "").slice(0, 80)}`;
@@ -27808,6 +28238,45 @@ router16.put(
     } catch (err) {
       const status = typeof err?.status === "number" ? err.status : 500;
       return res.status(status).json({ error: err?.message || "Failed to update banner." });
+    }
+  }
+);
+router16.post(
+  "/banners/publish-all",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const result = await publishAllPendingShopBanners(req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_BANNERS_PUBLISHED_ALL",
+        resource: "ShopBanner",
+        details: `Published ${result.publishedCount} pending Shop banner(s)`
+      });
+      return res.json(result);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to publish pending banners." });
+    }
+  }
+);
+router16.post(
+  "/banners/:id/publish",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const published = await publishShopBanner(req.params.id, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_BANNER_PUBLISHED",
+        resource: "ShopBanner",
+        resourceId: published.id,
+        details: `Published Shop banner "${published.title}"`
+      });
+      return res.json({ ...published, banner: published });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to publish banner." });
     }
   }
 );

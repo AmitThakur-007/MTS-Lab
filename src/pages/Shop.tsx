@@ -1233,7 +1233,7 @@ export default function Shop() {
       </main>
 
       {/* Footer */}
-      <Footer themeMode="adaptive" />
+      <Footer />
     </div>
   );
 }

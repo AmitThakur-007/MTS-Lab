@@ -201,7 +201,8 @@ export default function BrandLogo({
   const content = (
     <div
       className={cn(
-        'inline-flex items-center gap-2.5 sm:gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-xl transition-all',
+        'inline-flex items-center gap-2.5 sm:gap-3 group focus-visible:outline-none focus-visible:ring-2 rounded-xl transition-all',
+        theme === 'dark' ? 'focus-visible:ring-cyan-400' : 'focus-visible:ring-indigo-500',
         className
       )}
     >
@@ -218,7 +219,19 @@ export default function BrandLogo({
               titleColor
             )}
           >
-            MTS<span className="text-indigo-600 dark:text-indigo-400 font-bold">LAB</span>
+            MTS
+            <span
+              className={cn(
+                'font-bold',
+                theme === 'dark'
+                  ? 'text-cyan-400'
+                  : theme === 'light'
+                  ? 'text-indigo-600'
+                  : 'text-indigo-600 dark:text-indigo-400'
+              )}
+            >
+              LAB
+            </span>
           </span>
 
           {variant === 'full' && (

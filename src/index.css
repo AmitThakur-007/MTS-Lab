@@ -1469,3 +1469,29 @@
     box-shadow: none !important;
   }
 }
+
+/* ==========================================================================
+   MTS Lab — Permanent Dark Global Site Footer Isolation
+   Prevents Light Mode, theme-* tokens, or @layer base defaults from leaking.
+   ========================================================================== */
+.mts-site-footer {
+  color-scheme: dark;
+  --background: #090D16;
+  --foreground: #F8FAFC;
+  --card: #111827;
+  --card-foreground: #F8FAFC;
+  --surface-primary: #111827;
+  --surface-secondary: #111827;
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --muted-foreground: #94A3B8;
+  --border: #1E293B;
+  --border-default: #1E293B;
+  --border-subtle: #1E293B;
+  --ring: #22D3EE;
+  --accent: #22D3EE;
+  background-color: #090D16;
+  color: #CBD5E1;
+  border-color: #1E293B;
+}
