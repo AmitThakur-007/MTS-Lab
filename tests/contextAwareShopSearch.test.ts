@@ -88,10 +88,11 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
     assert.match(navbarCode, /matchPath\(\{\s*path:\s*'\/shop',\s*end:\s*true\s*\},\s*location\.pathname\)/);
     assert.match(navbarCode, /matchPath\(\{\s*path:\s*'\/shop\/:slug',\s*end:\s*true\s*\},\s*location\.pathname\)/);
 
-    // Shop-only pill-shaped search input gated behind isShopIndexRoute in Row 2 below nav links
-    assert.match(navbarCode, /\{isShopIndexRoute && \(/);
+    // Shop-only pill-shaped search input supports mobile inline ('Search...') & desktop row 2 ('Search smartphones, iPhones, accessories...')
     assert.match(navbarCode, /id="navbar-shop-pill-search-input"/);
-    assert.match(navbarCode, /placeholder="Search smartphones, iPhones, accessories\.\.\."/);
+    assert.match(navbarCode, /'Search\.\.\.'/);
+    assert.match(navbarCode, /'Search smartphones, iPhones, accessories\.\.\.'/);
+    assert.match(navbarCode, /flex-1 min-w-0 mx-2 relative/);
     assert.match(navbarCode, /rounded-full/);
 
     // Non-shop pages render compact Search icon button redirecting to /services and mobile/desktop ThemeToggle
@@ -107,9 +108,15 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
     assert.match(appCode, /path="\/signin"/);
   });
 
-  await t.test('2. Redundant Shop catalog search box removed while device filter pills & URL sync remain', () => {
+  await t.test('2. Redundant Shop catalog search box removed while mobile strips & desktop device filter pills remain', () => {
     assert.doesNotMatch(shopCode, /id="shop-catalog-search-input"/);
     assert.match(shopCode, /id="shop-device-filters"/);
+    assert.match(shopCode, /id="mobile-shop-device-filters"/);
+    assert.match(shopCode, /id="mobile-shop-popular-devices"/);
+    assert.match(shopCode, /Popular Devices/);
+    assert.match(shopCode, /iPhone 16 Pro Max/);
+    assert.match(shopCode, /Samsung S25 Ultra/);
+    assert.match(shopCode, /Accessories/);
     assert.match(shopCode, /mts-shop-focus-header-search/);
     assert.match(shopCode, /All Devices/);
     assert.match(shopCode, /Smartphones/);
@@ -173,11 +180,15 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
     assert.ok(buildShopProductSearchHaystack(iphoneDisplay).includes('true tone programmer'));
   });
 
-  await t.test('5. Two-row /shop header search bar below primary nav links, live suggestions dropdown, and dark-mode/mobile safeguards', () => {
-    // Top Row 1 renders centered desktopNavCapsule across all pages; Row 2 on /shop renders centered max-w-2xl pill search
-    const navRow1Pos = navbarCode.indexOf('{desktopNavCapsule}');
-    const navRow2SearchPos = navbarCode.indexOf('id="navbar-shop-pill-search-input"');
-    assert.ok(navRow1Pos > 0 && navRow2SearchPos > navRow1Pos, 'On /shop, pill search must render below primary nav capsule');
+  await t.test('5. Responsive /shop header (mobile single-row vs desktop two-row), mobile strips, live suggestions & dark-mode safeguards', () => {
+    // Mobile (<768px) renders inline search pill in Row 1 between Brand Mark and right controls; >=768px renders Row 2 below nav links
+    const brandPos = navbarCode.indexOf('<MtsLabBrandMark heroOverlay={isHeroOverlay} />');
+    const mobileSearchPos = navbarCode.indexOf("renderShopSearchControl('mobile-inline')");
+    const navRow1CapsulePos = navbarCode.indexOf('{desktopNavCapsule}');
+    const desktopRow2SearchPos = navbarCode.indexOf("renderShopSearchControl('desktop-row')");
+    assert.ok(brandPos > 0 && mobileSearchPos > brandPos && navRow1CapsulePos > mobileSearchPos);
+    assert.ok(desktopRow2SearchPos > navRow1CapsulePos, 'Desktop/tablet pill search must render below primary nav capsule');
+    assert.match(navbarCode, /\(max-width: 767px\)/);
     assert.match(navbarCode, /w-full max-w-2xl mx-auto mt-3 mb-2 relative/);
     assert.match(navbarCode, /id="navbar-shop-pill-search-clear"/);
     assert.match(navbarCode, /id="navbar-shop-search-suggestions"/);
@@ -194,9 +205,16 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
     assert.match(navbarCode, /mts-shop-catalog-loaded/);
     assert.match(navbarCode, /\/public\/shop\/catalog\?limit=100/);
 
-    // Shop page dispatches catalog products and clears two-row Shop header
+    // Shop page uses compact mobile top padding (single-row header) and tablet/desktop clearance (two-row header)
     assert.match(shopCode, /mts-shop-catalog-loaded/);
-    assert.match(shopCode, /pt-\[124px\] sm:pt-\[144px\] lg:pt-\[152px\]/);
+    assert.match(shopCode, /pt-\[70px\] md:pt-\[148px\] lg:pt-\[152px\]/);
+    const mobileCatsPos = shopCode.indexOf('id="mobile-shop-device-filters"');
+    const mobilePopularPos = shopCode.indexOf('id="mobile-shop-popular-devices"');
+    const heroPos = shopCode.indexOf('<ShopHeroFourBanner');
+    assert.ok(
+      mobileCatsPos > 0 && mobilePopularPos > mobileCatsPos && heroPos > mobilePopularPos,
+      'Mobile category pills and popular devices strips must appear directly below mobile header and above ShopHeroFourBanner'
+    );
   });
 
   await t.test('6. Live Shop search suggestion helpers filter, rank, highlight, and resolve real thumbnails & NPR pricing', () => {

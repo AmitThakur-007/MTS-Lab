@@ -71,6 +71,30 @@ const BROWSE_DEVICE_GROUPS: Array<{
   { key: 'android-tablets', label: 'Supported Android tablets', deviceFilter: 'tablets', keywords: ['tab', 'tablet', 'pad'], kind: 'tablet' },
 ];
 
+const MOBILE_DEVICE_CATEGORY_PILLS: Array<{
+  key: string;
+  label: string;
+  deviceFilter?: ShopDeviceNavKey;
+  categoryFilter?: string;
+}> = [
+  { key: 'all', label: 'All Devices', deviceFilter: 'all' },
+  { key: 'iphones', label: 'iPhones', deviceFilter: 'iphones' },
+  { key: 'smartphones', label: 'Smartphones', deviceFilter: 'smartphones' },
+  { key: 'android', label: 'Android Phones', deviceFilter: 'android' },
+  { key: 'ipads', label: 'iPads', deviceFilter: 'ipads' },
+  { key: 'tablets', label: 'Tablets', deviceFilter: 'tablets' },
+  { key: 'accessories', label: 'Accessories', categoryFilter: 'Accessories' },
+];
+
+const DEFAULT_POPULAR_DEVICES: Array<{ label: string; query: string }> = [
+  { label: 'iPhone 16 Pro Max', query: 'iPhone 16 Pro Max' },
+  { label: 'iPhone 15', query: 'iPhone 15' },
+  { label: 'Samsung S25 Ultra', query: 'Samsung S25 Ultra' },
+  { label: 'iPhone 14 Pro', query: 'iPhone 14 Pro' },
+  { label: 'Galaxy S24 Ultra', query: 'Galaxy S24 Ultra' },
+  { label: 'iPad Pro', query: 'iPad Pro' },
+];
+
 const WHY_CHOOSE_ITEMS = [
   {
     icon: Cpu,
@@ -309,6 +333,33 @@ export default function Shop() {
     return list;
   }, [catalog, shopProducts]);
 
+  // Quick-pick popular device chips for mobile (<768px) suggestions strip
+  const popularDevicePicks = useMemo(() => {
+    const seen = new Set<string>();
+    const picks: Array<{ label: string; query: string }> = [];
+
+    for (const preset of DEFAULT_POPULAR_DEVICES) {
+      const norm = preset.query.toLowerCase();
+      if (!seen.has(norm)) {
+        seen.add(norm);
+        picks.push(preset);
+      }
+    }
+
+    for (const product of shopProducts) {
+      const model = (product.model || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+      if (!model || model.length > 26) continue;
+      const norm = model.toLowerCase();
+      if (!seen.has(norm)) {
+        seen.add(norm);
+        picks.push({ label: model, query: model });
+      }
+      if (picks.length >= 8) break;
+    }
+
+    return picks;
+  }, [shopProducts]);
+
   // Real DB product counts per Browse Device group
   const deviceGroupCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -340,7 +391,11 @@ export default function Shop() {
       if (selectedCategory !== 'ALL') {
         const catTarget = selectedCategory.toLowerCase();
         const prodCat = (p.category || '').toLowerCase();
-        if (prodCat !== catTarget && !prodCat.includes(catTarget)) {
+        if (catTarget === 'accessories') {
+          if (!prodCat.includes('accessor')) {
+            return false;
+          }
+        } else if (prodCat !== catTarget && !prodCat.includes(catTarget)) {
           return false;
         }
       }
@@ -448,7 +503,7 @@ export default function Shop() {
         })}
       />
 
-      <main className="flex-1 pt-[124px] sm:pt-[144px] lg:pt-[152px] pb-20 md:pb-8">
+      <main className="flex-1 pt-[70px] md:pt-[148px] lg:pt-[152px] pb-20 md:pb-8">
         {loading && !catalog ? (
           <ShopPublicStorefrontSkeleton />
         ) : loadError && !catalog ? (
@@ -472,7 +527,103 @@ export default function Shop() {
             </div>
           </div>
         ) : (
-          <div className="space-y-10 sm:space-y-12">
+          <div className="space-y-6 md:space-y-12">
+            {/* Mobile-Only (<768px) Device Categories & Popular Devices Strip Directly Below Header */}
+            <div className="md:hidden px-3.5 pt-1 space-y-2.5">
+              {/* Row 1: Horizontal Device Category Pills */}
+              <section
+                id="mobile-shop-device-filters"
+                aria-label="Mobile device category filters"
+              >
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                  {MOBILE_DEVICE_CATEGORY_PILLS.map((pill) => {
+                    const isActive = pill.categoryFilter
+                      ? selectedCategory.toLowerCase().includes('accessor')
+                      : pill.deviceFilter === 'all'
+                      ? activeDeviceFilter === 'all' && selectedCategory === 'ALL'
+                      : activeDeviceFilter === pill.deviceFilter && selectedCategory === 'ALL';
+
+                    return (
+                      <button
+                        key={pill.key}
+                        type="button"
+                        onClick={() => {
+                          if (pill.categoryFilter) {
+                            setActiveDeviceFilter('all');
+                            setSelectedDeviceBrandKey('ALL');
+                            setSelectedCategory((prev) =>
+                              prev.toLowerCase().includes('accessor') ? 'ALL' : pill.categoryFilter!
+                            );
+                          } else {
+                            setSelectedCategory('ALL');
+                            setSelectedDeviceBrandKey('ALL');
+                            setActiveDeviceFilter(pill.deviceFilter || 'all');
+                          }
+                          scrollToProducts();
+                        }}
+                        className={cn(
+                          'px-3.5 py-1.5 min-h-[38px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border shrink-0',
+                          isActive
+                            ? 'bg-slate-950 dark:bg-zinc-100 text-white dark:text-zinc-950 border-slate-950 dark:border-zinc-100 shadow-xs'
+                            : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                        )}
+                      >
+                        {pill.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Row 2: Popular Devices Quick-Picks Strip */}
+              <section
+                id="mobile-shop-popular-devices"
+                aria-label="Popular device quick picks"
+                className="space-y-1.5"
+              >
+                <div className="flex items-center gap-1.5 px-0.5">
+                  <Smartphone
+                    className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                    Popular Devices
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                  {popularDevicePicks.map((pick) => {
+                    const isPicked =
+                      searchQuery.trim().toLowerCase() === pick.query.toLowerCase();
+                    return (
+                      <button
+                        key={pick.label}
+                        type="button"
+                        onClick={() => {
+                          if (isPicked) {
+                            setSearchQuery('');
+                          } else {
+                            setSelectedCategory('ALL');
+                            setActiveDeviceFilter('all');
+                            setSelectedDeviceBrandKey('ALL');
+                            setSearchQuery(pick.query);
+                            scrollToProducts();
+                          }
+                        }}
+                        className={cn(
+                          'px-3 py-1.5 min-h-[36px] rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer border shrink-0',
+                          isPicked
+                            ? 'bg-blue-600 dark:bg-cyan-400 text-white dark:text-slate-950 border-blue-600 dark:border-cyan-400 font-bold shadow-xs'
+                            : 'bg-slate-100/90 dark:bg-zinc-900/95 text-slate-800 dark:text-zinc-200 border-slate-200/90 dark:border-zinc-800 hover:bg-slate-200/70 dark:hover:bg-zinc-800'
+                        )}
+                      >
+                        {pick.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            </div>
+
             {/* Section 1: Four-Banner Promotional Layout */}
             <ShopHeroFourBanner
               heroSlides={catalog?.banners?.hero || []}
@@ -482,11 +633,11 @@ export default function Shop() {
               heroSectionRef={heroSectionRef}
             />
 
-            {/* Clean Device Category Filter Pills directly above SHOP CATALOG */}
+            {/* Clean Device Category Filter Pills directly above SHOP CATALOG (Tablet & Desktop >=768px) */}
             <section
               id="shop-device-filters"
               aria-label="Filter shop products by device"
-              className="max-w-7xl mx-auto px-3.5 sm:px-6"
+              className="hidden md:block max-w-7xl mx-auto px-3.5 sm:px-6"
             >
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
                 {(
@@ -499,12 +650,13 @@ export default function Shop() {
                     { key: 'tablets', label: 'Tablets' },
                   ] as Array<{ key: ShopDeviceNavKey; label: string }>
                 ).map((tab) => {
-                  const active = activeDeviceFilter === tab.key;
+                  const active = activeDeviceFilter === tab.key && selectedCategory === 'ALL';
                   return (
                     <button
                       key={tab.key}
                       type="button"
                       onClick={() => {
+                        setSelectedCategory('ALL');
                         setActiveDeviceFilter(tab.key);
                         setSelectedDeviceBrandKey('ALL');
                         scrollToProducts();
