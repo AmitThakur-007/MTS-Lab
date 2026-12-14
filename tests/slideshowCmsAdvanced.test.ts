@@ -4,6 +4,11 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import jwt from 'jsonwebtoken';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import HeroSlider from '../src/components/HeroSlider';
+import { TooltipProvider } from '../src/components/ui/tooltip';
 import { createApp } from '../api/_server/app';
 import { hasValidBannerImageMagicBytes } from '../api/_server/routes/slidesCms';
 import {
@@ -851,6 +856,60 @@ describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration
     // Verify mobile WhatsApp right-side clearance and safe-area inset bottom padding
     assert.equal(controlsBlock.includes('pr-16 sm:pr-0'), true);
     assert.equal(heroSource.includes('env(safe-area-inset-bottom)'), true);
+  });
+
+  test('14. HeroSlider Desktop Full-Bleed 100svh Layout, Carousel Timer Reset & Short-Viewport Rules', () => {
+    const heroSource = fs.readFileSync(path.join(process.cwd(), 'src/components/HeroSlider.tsx'), 'utf-8');
+    const cssSource = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf-8');
+
+    // Mobile/tablet classes preserved untouched; desktop full-bleed 100svh applied to loading, empty, and active shells
+    assert.equal((heroSource.match(/h-\[100dvh\] min-h-\[580px\] sm:min-h-\[640px\] max-h-\[1050px\]/g) || []).length, 3);
+    assert.equal((heroSource.match(/lg:h-\[100svh\] lg:min-h-\[600px\] lg:max-h-none/g) || []).length, 3);
+    assert.doesNotMatch(heroSource, /lg:max-h-\[760px\]/);
+
+    // Fixed 84px overlay Navbar clearance and bottom-left controls positioning
+    assert.equal((heroSource.match(/lg:pt-28/g) || []).length, 3);
+    assert.equal((heroSource.match(/lg:pb-24/g) || []).length, 3);
+    assert.match(heroSource, /lg:absolute lg:bottom-8/);
+    assert.match(heroSource, /lg:px-12 2xl:px-16/);
+
+    // Autoplay & Pause/Play synchronization and rapid-click responsiveness
+    assert.match(heroSource, /window\.setTimeout\(/);
+    assert.match(heroSource, /window\.clearTimeout\(timer\)/);
+    assert.doesNotMatch(heroSource, /window\.setInterval\(/);
+    assert.match(heroSource, /\[next,\s*isEffectivelyPaused,\s*total,\s*activeIndex,\s*progressKey,\s*autoplayDurationMs\]/);
+    assert.match(heroSource, /handleToggleManualPause/);
+    assert.match(heroSource, /setIsHovered\(false\)/);
+    assert.match(heroSource, /setIsFocusWithin\(false\)/);
+    assert.match(heroSource, /data-hero-controls="true"/);
+    assert.match(heroSource, /aria-pressed=\{isManuallyPaused\}/);
+    assert.match(heroSource, /<AnimatePresence initial=\{false\}>/);
+
+    // CSS fallback (100vh -> 100svh) and short-viewport safeguards strictly scoped to min-width: 1024px
+    assert.match(cssSource, /@media \(min-width: 1024px\)\s*\{\s*\.mts-home-hero-shell\s*\{\s*height:\s*100vh;\s*height:\s*100svh;/);
+    assert.match(cssSource, /@media \(min-width: 1024px\) and \(max-height: 780px\)/);
+    assert.match(cssSource, /@media \(min-width: 1024px\) and \(max-height: 620px\)/);
+  });
+
+  test('15. HeroSlider SSR Markup Contains Desktop Full-Bleed Shell Classes', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(
+          TooltipProvider,
+          null,
+          React.createElement(HeroSlider)
+        )
+      )
+    );
+
+    assert.equal(html.includes('mts-home-hero-shell'), true);
+    assert.equal(html.includes('lg:h-[100svh]'), true);
+    assert.equal(html.includes('lg:min-h-[600px]'), true);
+    assert.equal(html.includes('lg:max-h-none'), true);
+    assert.equal(html.includes('lg:pt-28'), true);
+    assert.equal(html.includes('lg:pb-24'), true);
   });
 });
 

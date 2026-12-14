@@ -338,8 +338,23 @@ export default function HeroSlider() {
   }, [total, settings.loop]);
 
   const goToSlide = (index: number) => {
-    setCurrent(index);
+    if (total <= 0) return;
+    const clamped = Math.max(0, Math.min(total - 1, index));
+    setCurrent(clamped);
     setProgressKey((prev) => prev + 1);
+  };
+
+  const handleToggleManualPause = () => {
+    setIsManuallyPaused((wasPaused) => {
+      const nextPaused = !wasPaused;
+      if (!nextPaused) {
+        // Explicit Play command resumes full countdown cleanly even while cursor/focus is on the hero control
+        setIsHovered(false);
+        setIsFocusWithin(false);
+        setProgressKey((prev) => prev + 1);
+      }
+      return nextPaused;
+    });
   };
 
   const autoplayDurationMs = Math.max(1000, (Number(settings.slideDurationSeconds) || 5) * 1000);
@@ -354,14 +369,14 @@ export default function HeroSlider() {
     isManuallyPaused ||
     prefersReducedMotion;
 
-  // Single authoritative timer driven by Slideshow CMS timing settings
+  // Single authoritative timer reset cleanly on manual navigation, resume, or settings change
   useEffect(() => {
     if (isEffectivelyPaused || total <= 1) return;
-    const timer = setInterval(() => {
+    const timer = window.setTimeout(() => {
       next();
     }, autoplayDurationMs);
-    return () => clearInterval(timer);
-  }, [next, isEffectivelyPaused, total, current, autoplayDurationMs]);
+    return () => window.clearTimeout(timer);
+  }, [next, isEffectivelyPaused, total, activeIndex, progressKey, autoplayDurationMs]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -411,11 +426,11 @@ export default function HeroSlider() {
   if (loading && !currentSlide) {
     return (
       <div
-        className="relative w-full h-[100dvh] min-h-[580px] sm:min-h-[640px] lg:min-h-[720px] max-h-[1050px] overflow-hidden bg-slate-950 isolate"
+        className="mts-home-hero-shell relative w-full h-[100dvh] min-h-[580px] sm:min-h-[640px] max-h-[1050px] lg:h-[100svh] lg:min-h-[600px] lg:max-h-none overflow-hidden bg-slate-950 isolate"
         aria-label="Loading featured slideshow"
       >
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.12),_transparent_55%),radial-gradient(ellipse_at_bottom_left,_rgba(99,102,241,0.12),_transparent_55%)]" />
-        <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-center pt-24 sm:pt-32 lg:pt-36 pb-10 relative z-10">
+        <div className="mts-home-hero-content max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-center pt-24 sm:pt-32 lg:pt-28 pb-10 lg:pb-24 relative z-10">
           <div className="max-w-2xl space-y-4 animate-pulse">
             <div className="h-7 w-56 rounded-full bg-slate-800/80" />
             <div className="h-12 sm:h-16 w-full max-w-xl rounded-2xl bg-slate-800/70" />
@@ -431,13 +446,13 @@ export default function HeroSlider() {
   if (!currentSlide) {
     return (
       <div
-        className="relative w-full h-[100dvh] min-h-[580px] sm:min-h-[640px] lg:min-h-[720px] max-h-[1050px] overflow-hidden bg-slate-950 isolate select-none"
+        className="mts-home-hero-shell relative w-full h-[100dvh] min-h-[580px] sm:min-h-[640px] max-h-[1050px] lg:h-[100svh] lg:min-h-[600px] lg:max-h-none overflow-hidden bg-slate-950 isolate select-none"
         role="region"
         aria-label="MTS Lab Hero Section"
       >
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.16),_transparent_55%),radial-gradient(ellipse_at_bottom_left,_rgba(99,102,241,0.14),_transparent_55%)] pointer-events-none" />
-        <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-center pt-24 sm:pt-32 lg:pt-36 pb-10 relative z-10">
-          <div className="max-w-2xl lg:max-w-3xl space-y-4 sm:space-y-5">
+        <div className="mts-home-hero-content max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-center pt-24 sm:pt-32 lg:pt-28 pb-10 lg:pb-24 relative z-10">
+          <div className="mts-home-hero-stack max-w-2xl lg:max-w-3xl space-y-4 sm:space-y-5">
             <div
               className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/75 backdrop-blur-md border text-slate-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow-sm"
               style={{ borderColor: DEFAULT_HERO_THEME.pillBorder }}
@@ -446,7 +461,7 @@ export default function HeroSlider() {
               <span>MTS LAB — SMARTPHONE REPAIR LAB</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.06] text-balance drop-shadow-md">
+            <h1 className="mts-home-hero-title text-3xl sm:text-5xl md:text-6xl lg:text-6xl xl:text-7xl font-black text-white tracking-tight leading-[1.06] text-balance drop-shadow-md">
               Precision Smartphone Repair &amp; Refurbishment
             </h1>
 
@@ -454,7 +469,7 @@ export default function HeroSlider() {
               Certified display replacement, front glass lamination, laser back glass restoration, and battery calibration in New Road, Kathmandu.
             </p>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-3">
+            <div className="mts-home-hero-cta-row flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-3">
               <Button
                 onClick={() => navigate('/services?focus=search')}
                 className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-extrabold whitespace-nowrap"
@@ -525,14 +540,22 @@ export default function HeroSlider() {
 
   return (
     <div
-      className="relative w-full h-[100dvh] min-h-[580px] sm:min-h-[640px] lg:min-h-[720px] max-h-[1050px] overflow-hidden bg-slate-950 isolate select-none touch-pan-y"
+      className="mts-home-hero-shell relative w-full h-[100dvh] min-h-[580px] sm:min-h-[640px] max-h-[1050px] lg:h-[100svh] lg:min-h-[600px] lg:max-h-none overflow-hidden bg-slate-950 isolate select-none touch-pan-y"
       style={{ touchAction: 'pan-y' }}
-      onMouseEnter={() => setIsHovered(true)}
+      onMouseEnter={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('[data-hero-controls="true"]')) return;
+        setIsHovered(true);
+      }}
       onMouseLeave={() => setIsHovered(false)}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
-      onFocus={() => setIsFocusWithin(true)}
+      onFocus={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('[data-hero-controls="true"]')) return;
+        setIsFocusWithin(true);
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) {
           setIsFocusWithin(false);
@@ -550,7 +573,7 @@ export default function HeroSlider() {
         }
       `}</style>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence initial={false}>
         <motion.div
           key={currentSlide.id || activeIndex}
           initial={
@@ -657,11 +680,11 @@ export default function HeroSlider() {
       </AnimatePresence>
 
       {/* Hero Content Container */}
-      <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-between pt-24 sm:pt-32 lg:pt-36 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-10 relative z-10">
+      <div className="mts-home-hero-content max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-16 w-full h-full flex flex-col justify-between pt-24 sm:pt-32 lg:pt-28 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-10 lg:pb-24 relative z-10">
         {/* Main Slide Content */}
         <div
           className={cn(
-            'flex-1 flex flex-col justify-center max-w-2xl lg:max-w-3xl my-auto',
+            'flex-1 min-h-0 flex flex-col justify-center max-w-2xl lg:max-w-3xl my-auto',
             contentPositionClass,
             alignmentClass
           )}
@@ -669,11 +692,11 @@ export default function HeroSlider() {
           <AnimatePresence mode="wait">
             <motion.div
               key={currentSlide.id || activeIndex}
-              initial={prefersReducedMotion ? false : { y: 20, opacity: 0 }}
+              initial={prefersReducedMotion ? false : { y: 14, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={prefersReducedMotion ? undefined : { y: -12, opacity: 0 }}
-              transition={{ delay: 0.08, duration: 0.4, ease: 'easeOut' }}
-              className={cn('space-y-3.5 sm:space-y-4 flex flex-col', alignmentClass)}
+              exit={prefersReducedMotion ? undefined : { y: -10, opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: 'easeOut' }}
+              className={cn('mts-home-hero-stack space-y-3.5 sm:space-y-4 flex flex-col', alignmentClass)}
             >
               {/* Eyebrow / Category Badge */}
               {badgeText && (
@@ -690,7 +713,7 @@ export default function HeroSlider() {
               )}
 
               {/* Title */}
-              <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.06] text-balance drop-shadow-md">
+              <h1 className="mts-home-hero-title text-3xl sm:text-5xl md:text-6xl lg:text-6xl xl:text-7xl font-black text-white tracking-tight leading-[1.06] text-balance drop-shadow-md">
                 {currentSlide.title}
               </h1>
 
@@ -731,7 +754,7 @@ export default function HeroSlider() {
 
               {/* CTA Action (rendered when CTA text and safe destination URL are configured) */}
               {hasCta && safeCtaUrl && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-3">
+                <div className="mts-home-hero-cta-row flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-3">
                   {safeCtaUrl.startsWith('/') ? (
                     <Button
                       onClick={() => navigate(safeCtaUrl)}
@@ -769,9 +792,10 @@ export default function HeroSlider() {
 
         {/* Bottom-Left Unified Slideshow Controls: Counter -> Progress Bar -> Pause/Play -> Previous -> Next */}
         {total > 1 && (
-          <div className="flex items-center justify-start w-full pt-4 pr-16 sm:pr-0">
+          <div className="mts-home-hero-controls flex items-center justify-start w-full pt-4 pr-16 sm:pr-0 lg:pt-0 lg:pr-0 lg:absolute lg:bottom-8 lg:left-0 lg:right-0 lg:px-12 2xl:px-16 lg:z-20 lg:pointer-events-none">
             <div
-              className="inline-flex items-center gap-2 min-[375px]:gap-2.5 sm:gap-3.5 max-w-full"
+              data-hero-controls="true"
+              className="inline-flex items-center gap-2 min-[375px]:gap-2.5 sm:gap-3.5 max-w-full lg:pointer-events-auto"
               role="group"
               aria-label="Slideshow playback and navigation controls"
             >
@@ -780,7 +804,7 @@ export default function HeroSlider() {
                 <span className="font-black text-white text-sm min-[375px]:text-base sm:text-lg tracking-tight">
                   {String(activeIndex + 1).padStart(2, '0')}
                 </span>
-                <span className="text-slate-400 font-bold text-xs sm:text-sm">
+                <span className="text-slate-300 font-bold text-xs sm:text-sm">
                   / {String(total).padStart(2, '0')}
                 </span>
               </div>
@@ -804,8 +828,8 @@ export default function HeroSlider() {
                               ? 'w-5 min-[375px]:w-7 sm:w-11 bg-white/30'
                               : 'w-7 min-[375px]:w-8 sm:w-11 bg-white/30'
                             : total > 3
-                              ? 'w-2 min-[375px]:w-3 sm:w-6 bg-white/20 hover:bg-white/40'
-                              : 'w-3 min-[375px]:w-4 sm:w-6 bg-white/20 hover:bg-white/40'
+                              ? 'w-2 min-[375px]:w-3 sm:w-6 bg-white/25 hover:bg-white/45'
+                              : 'w-3 min-[375px]:w-4 sm:w-6 bg-white/25 hover:bg-white/45'
                         )}
                       >
                         {isActive && (
@@ -839,7 +863,8 @@ export default function HeroSlider() {
                     <Tooltip content={isManuallyPaused ? 'Resume slideshow' : 'Pause slideshow'} side="top">
                       <button
                         type="button"
-                        onClick={() => setIsManuallyPaused((p) => !p)}
+                        onClick={handleToggleManualPause}
+                        aria-pressed={isManuallyPaused}
                         aria-label={isManuallyPaused ? 'Resume automatic slideshow' : 'Pause automatic slideshow'}
                         className="w-8 h-8 min-[375px]:w-9 min-[375px]:h-9 sm:w-10 sm:h-10 rounded-full bg-slate-900/80 hover:bg-slate-800/95 border border-white/15 hover:border-white/30 text-slate-200 hover:text-white flex items-center justify-center transition-all shadow-md active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white shrink-0"
                       >
