@@ -158,7 +158,7 @@ export function ShopDesktopDiscoveryBar({
           role="search"
           aria-label="Search shop catalog"
           data-testid="shop-desktop-pill-search-form"
-          className="h-11 w-full rounded-full border border-[#E2E8F0] dark:border-zinc-700/80 bg-white dark:bg-[#111318] shadow-sm flex items-center pl-4 pr-1.5 gap-2.5 transition-all focus-within:border-cyan-600/60 dark:focus-within:border-cyan-400/70 focus-within:ring-4 focus-within:ring-cyan-500/12 dark:focus-within:ring-cyan-400/15"
+          className="h-11 w-full rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] shadow-xs flex items-center pl-4 pr-1.5 gap-2.5 transition-all focus-within:border-[#111318] dark:focus-within:border-[#94A3B8] focus-within:ring-2 focus-within:ring-[#1E293B]/15 dark:focus-within:ring-[#94A3B8]/20"
         >
           <Search
             className="w-4.5 h-4.5 text-[#64748B] dark:text-[#94A3B8] shrink-0"
@@ -191,7 +191,7 @@ export function ShopDesktopDiscoveryBar({
             aria-label="Search shop products"
             enterKeyHint="search"
             autoComplete="off"
-            className="w-full min-w-0 bg-transparent dark:bg-transparent border-0 border-none outline-none focus:outline-none focus:ring-0 py-1.5 text-sm font-medium text-[#0F172A] dark:text-white placeholder:text-[#64748B] dark:placeholder-zinc-400 dark:placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:hidden dark:[&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_#111318] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#f4f4f5]"
+            className="w-full min-w-0 bg-transparent dark:bg-transparent border-0 border-none outline-none focus:outline-none focus:ring-0 py-1.5 text-sm font-medium text-[#1E293B] dark:text-[#F8FAFC] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] [&::-webkit-search-cancel-button]:hidden dark:[&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_#111827] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#F8FAFC]"
           />
           {searchQuery && (
             <button
@@ -199,7 +199,7 @@ export function ShopDesktopDiscoveryBar({
               type="button"
               onClick={handleClear}
               aria-label="Clear shop search"
-              className="w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-[#64748B] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60"
+              className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[#64748B] hover:text-[#1E293B] dark:text-[#94A3B8] dark:hover:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -207,7 +207,7 @@ export function ShopDesktopDiscoveryBar({
           <button
             id="shop-desktop-discovery-search-submit"
             type="submit"
-            className="h-9 px-5 rounded-full bg-[#0F172A] hover:bg-slate-800 dark:bg-cyan-400 dark:hover:bg-cyan-300 text-white dark:text-slate-950 text-xs font-bold tracking-tight transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60"
+            className="h-9 px-5 rounded-full bg-[#111318] hover:bg-[#1E293B] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:border dark:border-[#334155] text-white dark:text-[#F8FAFC] text-xs font-semibold tracking-tight transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
           >
             Search
           </button>
@@ -247,10 +247,10 @@ export function ShopDesktopDiscoveryBar({
               aria-pressed={isActive}
               onClick={() => onSelectCategoryPill(pill)}
               className={cn(
-                'px-3.5 py-1.5 min-h-[34px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60',
+                'px-3.5 py-1.5 min-h-[36px] rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
                 isActive
-                  ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-cyan-400 dark:text-slate-950 dark:border-cyan-400 shadow-xs'
-                  : 'bg-white dark:bg-[#111827] text-[#475569] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#334155] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
+                  ? 'bg-[#111318] text-white border-[#111318] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:text-[#F8FAFC] dark:border-[#334155] shadow-2xs'
+                  : 'bg-white dark:bg-[#111827] text-[#475569] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#1E293B] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#1E293B] dark:hover:text-[#F8FAFC]'
               )}
             >
               {pill.label}
@@ -264,7 +264,7 @@ export function ShopDesktopDiscoveryBar({
         id="shop-desktop-popular-suggestions"
         className="mt-2 flex flex-wrap items-center justify-center gap-2"
       >
-        <span className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] mr-0.5">
+        <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8] mr-0.5">
           Popular:
         </span>
         {DESKTOP_POPULAR_SUGGESTION_TAGS.map((tag) => {
@@ -280,10 +280,10 @@ export function ShopDesktopDiscoveryBar({
                 onSelectPopularTag(isPicked ? '' : tag.query);
               }}
               className={cn(
-                'px-3 py-1 min-h-[30px] rounded-full text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60',
+                'px-3 py-1 min-h-[32px] rounded-full text-[11px] font-medium whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
                 isPicked
-                  ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-cyan-400 dark:text-slate-950 dark:border-cyan-400 font-bold shadow-2xs'
-                  : 'bg-white dark:bg-[#111827] text-[#475569] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#334155] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
+                  ? 'bg-[#111318] text-white border-[#111318] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:text-[#F8FAFC] dark:border-[#334155] font-semibold'
+                  : 'bg-white dark:bg-[#111827] text-[#475569] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#1E293B] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#1E293B] dark:hover:text-[#F8FAFC]'
               )}
             >
               {tag.label}

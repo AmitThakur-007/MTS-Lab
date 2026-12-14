@@ -18,7 +18,7 @@ export function HighlightedQueryText({ text, query }: { text: string; query: str
         segment.matched ? (
           <mark
             key={`${idx}-${segment.text}`}
-            className="bg-amber-200/85 dark:bg-cyan-400/25 text-slate-950 dark:text-cyan-200 rounded px-0.5 font-extrabold"
+            className="bg-[#B45309]/15 dark:bg-[#B45309]/30 text-[#111318] dark:text-[#FDE68A] rounded px-0.5 font-semibold"
           >
             {segment.text}
           </mark>
@@ -104,7 +104,7 @@ export function ShopSearchAutocompleteDropdown({
                 className={cn(
                   'w-full min-h-[56px] px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer focus-visible:outline-none',
                   isHighlighted
-                    ? 'bg-cyan-50/80 dark:bg-[#1E293B] ring-inset ring-1 ring-cyan-600/25 dark:ring-cyan-400/30'
+                    ? 'bg-[#F1F5F9] dark:bg-[#1E293B] ring-inset ring-1 ring-[#1E293B]/20 dark:ring-[#475569]'
                     : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/75'
                 )}
               >
@@ -140,11 +140,11 @@ export function ShopSearchAutocompleteDropdown({
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
-                    <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                    <p className="text-[13px] sm:text-sm font-semibold text-[#1E293B] dark:text-[#F8FAFC] truncate">
                       <HighlightedQueryText text={product.name} query={query} />
                     </p>
                     {product.category && (
-                      <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[10px] font-bold text-[#475569] dark:text-[#CBD5E1] shrink-0">
+                      <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[10px] font-medium text-[#475569] dark:text-[#CBD5E1] shrink-0">
                         <HighlightedQueryText text={product.category} query={query} />
                       </span>
                     )}
@@ -162,17 +162,17 @@ export function ShopSearchAutocompleteDropdown({
                 <div className="shrink-0 text-right pl-2">
                   {priceInfo.effectivePrice !== null ? (
                     <div className="flex flex-col items-end">
-                      <span className="text-xs sm:text-sm font-black text-[#0F172A] dark:text-[#F8FAFC] whitespace-nowrap tabular-nums">
+                      <span className="text-[13px] sm:text-sm font-bold text-[#111318] dark:text-white whitespace-nowrap tabular-nums">
                         {formatNPR(priceInfo.effectivePrice, { decimals: 0 })}
                       </span>
                       {priceInfo.hasDiscount && priceInfo.basePrice !== null && (
-                        <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8] line-through whitespace-nowrap tabular-nums">
+                        <span className="text-[10px] font-medium text-[#64748B] dark:text-[#94A3B8] line-through whitespace-nowrap tabular-nums">
                           {formatNPR(priceInfo.basePrice, { decimals: 0 })}
                         </span>
                       )}
                     </div>
                   ) : (
-                    <span className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
+                    <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
                       {priceInfo.priceLabel || 'Enquire'}
                     </span>
                   )}
@@ -195,11 +195,11 @@ export function ShopSearchAutocompleteDropdown({
         <button
           type="button"
           onClick={onSubmitSearch}
-          className="w-full min-h-[44px] px-3.5 py-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-xs font-bold text-cyan-700 dark:text-cyan-400 flex items-center justify-between transition-colors cursor-pointer"
+          className="w-full min-h-[44px] px-3.5 py-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#090D16] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-xs font-semibold text-[#111318] dark:text-[#F8FAFC] flex items-center justify-between transition-colors cursor-pointer"
         >
           <span className="truncate">
-            Filter all {totalMatches} result{totalMatches === 1 ? '' : 's'} for &ldquo;
-            {trimmedQuery}&rdquo;
+            Filter all <span className="tabular-nums">{totalMatches}</span> result
+            {totalMatches === 1 ? '' : 's'} for &ldquo;{trimmedQuery}&rdquo;
           </span>
           <ChevronRight className="w-4 h-4 shrink-0 ml-2" aria-hidden="true" />
         </button>

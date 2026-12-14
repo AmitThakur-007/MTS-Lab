@@ -997,7 +997,7 @@ export default function WhatsAppChatWidget() {
                         variant="icon"
                         size="sm"
                         theme="dark"
-                        imgClassName="w-7 h-7 md:w-8 md:h-8 rounded-xl ring-1 ring-cyan-500/30"
+                        imgClassName="w-7 h-7 md:w-8 md:h-8 rounded-xl ring-1 ring-slate-700"
                       />
                       {/* Official WhatsApp Mini Indicator */}
                       <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 md:w-4 md:h-4 rounded-full bg-[#25D366] ring-2 ring-slate-950 flex items-center justify-center">
@@ -1028,9 +1028,9 @@ export default function WhatsAppChatWidget() {
                         aria-label="Customize widget screen position"
                         aria-expanded={isPositionMenuOpen}
                         aria-controls={positionMenuId}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 shrink-0 cursor-pointer ${
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CBD5E1] shrink-0 cursor-pointer ${
                           isPositionMenuOpen
-                            ? 'bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-400/40'
+                            ? 'bg-slate-800 text-white ring-1 ring-slate-600'
                             : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
                         }`}
                       >
@@ -1043,7 +1043,7 @@ export default function WhatsAppChatWidget() {
                         type="button"
                         onClick={() => handleCloseWidget(true)}
                         aria-label="Close WhatsApp chat"
-                        className="w-8 h-8 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/80 active:scale-95 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 shrink-0 cursor-pointer"
+                        className="w-8 h-8 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/80 active:scale-95 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CBD5E1] shrink-0 cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -1070,7 +1070,7 @@ export default function WhatsAppChatWidget() {
                     <span className="text-slate-400 truncate hidden md:inline">{OPERATING_HOURS.regularDays}</span>
                   </div>
 
-                  <span className="text-cyan-400/90 font-mono text-[9.5px] shrink-0 font-medium ml-1">
+                  <span className="text-slate-300 font-mono text-[9.5px] shrink-0 font-medium ml-1">
                     New Road, KTM
                   </span>
                 </div>
@@ -1094,7 +1094,7 @@ export default function WhatsAppChatWidget() {
                       type="button"
                       onClick={handleResetPosition}
                       disabled={position === DEFAULT_FLOATING_POSITION}
-                      className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                      className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
                     >
                       <RotateCcw className="w-2.5 h-2.5" />
                       <span>Reset to Default</span>
@@ -1111,7 +1111,7 @@ export default function WhatsAppChatWidget() {
                           role="radio"
                           aria-checked={isActivePos}
                           onClick={() => handlePositionChange(opt.id)}
-                          className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                          className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] ${
                             isActivePos
                               ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                               : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-500/60'

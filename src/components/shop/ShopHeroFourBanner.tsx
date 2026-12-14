@@ -186,25 +186,25 @@ function getOverlayBackground(intensity: 'none' | 'light' | 'medium' | 'dark', p
   const isRight = placement === 'right';
 
   if (intensity === 'light') {
-    if (isTop) return 'bg-gradient-to-b from-zinc-950/60 via-zinc-950/20 to-transparent';
-    if (isLeft) return 'bg-gradient-to-r from-zinc-950/65 via-zinc-950/25 to-transparent';
-    if (isRight) return 'bg-gradient-to-l from-zinc-950/65 via-zinc-950/25 to-transparent';
-    if (isCenter) return 'bg-zinc-950/35';
-    return 'bg-gradient-to-t from-zinc-950/65 via-zinc-950/20 to-transparent';
+    if (isTop) return 'bg-gradient-to-b from-slate-950/60 via-slate-950/20 to-transparent';
+    if (isLeft) return 'bg-gradient-to-r from-slate-950/65 via-slate-950/25 to-transparent';
+    if (isRight) return 'bg-gradient-to-l from-slate-950/65 via-slate-950/25 to-transparent';
+    if (isCenter) return 'bg-slate-950/35';
+    return 'bg-gradient-to-t from-slate-950/65 via-slate-950/20 to-transparent';
   }
   if (intensity === 'dark') {
-    if (isTop) return 'bg-gradient-to-b from-zinc-950/95 via-zinc-950/70 to-zinc-950/25';
-    if (isLeft) return 'bg-gradient-to-r from-zinc-950/95 via-zinc-950/70 to-zinc-950/25';
-    if (isRight) return 'bg-gradient-to-l from-zinc-950/95 via-zinc-950/70 to-zinc-950/25';
-    if (isCenter) return 'bg-zinc-950/70';
-    return 'bg-gradient-to-t from-zinc-950/95 via-zinc-950/70 to-zinc-950/25';
+    if (isTop) return 'bg-gradient-to-b from-slate-950/95 via-slate-950/70 to-slate-950/25';
+    if (isLeft) return 'bg-gradient-to-r from-slate-950/95 via-slate-950/70 to-slate-950/25';
+    if (isRight) return 'bg-gradient-to-l from-slate-950/95 via-slate-950/70 to-slate-950/25';
+    if (isCenter) return 'bg-slate-950/70';
+    return 'bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-slate-950/25';
   }
   // medium
-  if (isTop) return 'bg-gradient-to-b from-zinc-950/85 via-zinc-950/40 to-transparent';
-  if (isLeft) return 'bg-gradient-to-r from-zinc-950/85 via-zinc-950/45 to-transparent';
-  if (isRight) return 'bg-gradient-to-l from-zinc-950/85 via-zinc-950/45 to-transparent';
-  if (isCenter) return 'bg-zinc-950/50';
-  return 'bg-gradient-to-t from-zinc-950/85 via-zinc-950/35 to-transparent';
+  if (isTop) return 'bg-gradient-to-b from-slate-950/85 via-slate-950/40 to-transparent';
+  if (isLeft) return 'bg-gradient-to-r from-slate-950/85 via-slate-950/45 to-transparent';
+  if (isRight) return 'bg-gradient-to-l from-slate-950/85 via-slate-950/45 to-transparent';
+  if (isCenter) return 'bg-slate-950/50';
+  return 'bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent';
 }
 
 function getSafeCssUrl(rawUrl?: string | null): string | null {
@@ -223,15 +223,20 @@ function renderCtaLink(
 ) {
   const safeUrl = getSafeCssUrl(rawUrl);
   const className = cn(
-    'inline-flex items-center gap-1 rounded-lg font-extrabold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
-    compact ? 'px-2.5 py-1 text-[10px] sm:text-[11px]' : 'px-4 py-2 rounded-xl text-xs gap-1.5',
+    'inline-flex items-center gap-1 font-semibold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2',
+    tone === 'dark-backdrop'
+      ? 'focus-visible:ring-[#FFFFFF] focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950'
+      : 'focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
+    compact
+      ? 'px-2.5 py-1.5 rounded-lg text-[11px]'
+      : 'px-4 py-2 min-h-[44px] sm:min-h-[38px] rounded-full text-xs gap-1.5',
     variant === 'primary'
       ? tone === 'adaptive'
-        ? 'bg-[#0F172A] hover:bg-slate-800 text-white dark:bg-cyan-400 dark:hover:bg-cyan-300 dark:text-slate-950 shadow-xs'
-        : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-xs'
+        ? 'bg-[#111318] hover:bg-[#1E293B] text-white dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:border dark:border-[#334155] dark:text-[#F8FAFC] shadow-xs disabled:opacity-50 disabled:pointer-events-none'
+        : 'mts-shop-hero-primary-cta keep-white bg-[#FFFFFF] dark:bg-[#FFFFFF] text-[#0F172A] dark:text-[#0F172A] hover:bg-[#F1F5F9] dark:hover:bg-[#F1F5F9] active:bg-[#E2E8F0] dark:active:bg-[#E2E8F0] active:scale-[0.99] border border-transparent shadow-md disabled:opacity-50 disabled:pointer-events-none'
       : tone === 'adaptive'
-        ? 'bg-white hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] dark:bg-[#1E293B] dark:hover:bg-slate-700 dark:text-[#F8FAFC] dark:border-[#334155]'
-        : 'bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-xs'
+        ? 'bg-white hover:bg-[#F1F5F9] text-[#1E293B] border border-[#E2E8F0] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:text-[#F8FAFC] dark:border-[#334155] disabled:opacity-50 disabled:pointer-events-none'
+        : 'bg-white/15 dark:bg-white/15 hover:bg-white/25 dark:hover:bg-white/25 active:bg-white/30 text-[#FFFFFF] dark:text-[#FFFFFF] border border-white/25 dark:border-white/25 backdrop-blur-xs shadow-sm disabled:opacity-50 disabled:pointer-events-none'
   );
 
   if (!safeUrl) {
@@ -370,7 +375,7 @@ function StaticBannerCard({
         'group relative w-full h-full overflow-hidden border shadow-xs transition-shadow hover:shadow-md',
         borderClass,
         usesNeutralSurface
-          ? 'bg-gradient-to-br from-[#F8FAFC] via-white to-[#F1F5F9] dark:from-[#111827] dark:via-[#111827] dark:to-[#1E293B]'
+          ? 'bg-[#FFFFFF] dark:bg-[#111827]'
           : !cfg.backgroundColor && 'bg-white dark:bg-[#111827]',
         ASPECT_RATIO_CLASS[cfg.aspectRatio] || '',
         className
@@ -419,16 +424,17 @@ function StaticBannerCard({
         className={cn(
           contentPlacementClass,
           'overflow-hidden',
+          useDarkContentPalette && 'mts-shop-hero-isolated',
           showImage ? getOverlayBackground(cfg.overlayIntensity, cfg.textPlacement) : ''
         )}
       >
         {banner.badgeText && (
           <span
             className={cn(
-              'inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider mb-1',
+              'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold tracking-wide mb-1',
               useDarkContentPalette
-                ? 'bg-cyan-400/20 text-cyan-200 border border-cyan-300/30 backdrop-blur-xs'
-                : 'bg-cyan-600/10 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-300 border border-cyan-600/25 dark:border-cyan-400/25'
+                ? 'bg-[#1E293B]/90 text-[#F8FAFC] border border-[#334155] backdrop-blur-xs'
+                : 'bg-[#F1F5F9] text-[#1E293B] dark:bg-[#1E293B] dark:text-[#CBD5E1] border border-[#E2E8F0] dark:border-[#334155]'
             )}
           >
             {banner.badgeText}
@@ -438,10 +444,10 @@ function StaticBannerCard({
         {banner.subtitle && (
           <span
             className={cn(
-              'text-[10px] font-bold uppercase tracking-wider leading-tight line-clamp-1',
+              'text-[11px] font-semibold leading-tight line-clamp-1',
               useDarkContentPalette
-                ? 'text-cyan-300'
-                : 'text-cyan-700 dark:text-cyan-400'
+                ? 'uppercase tracking-wider text-[#FBBF24] dark:text-[#FBBF24]'
+                : 'tracking-wide text-[#92400E] dark:text-[#F59E0B]'
             )}
           >
             {banner.subtitle}
@@ -451,10 +457,10 @@ function StaticBannerCard({
         {banner.title && (
           <p
             className={cn(
-              'text-sm sm:text-[15px] lg:text-[13px] xl:text-sm font-extrabold leading-tight line-clamp-2 mt-0.5',
+              'text-[15px] font-semibold leading-snug line-clamp-2 mt-0.5',
               useDarkContentPalette
-                ? 'text-white'
-                : 'text-[#0F172A] dark:text-[#F8FAFC]'
+                ? 'text-[#FFFFFF] dark:text-[#FFFFFF] drop-shadow-[0_1px_2px_rgba(2,6,23,0.75)]'
+                : 'text-[#1E293B] dark:text-[#F8FAFC]'
             )}
           >
             {banner.title}
@@ -464,9 +470,9 @@ function StaticBannerCard({
         {banner.promotionalDescription && (
           <p
             className={cn(
-              'text-[11px] leading-tight line-clamp-2 lg:line-clamp-1 xl:line-clamp-2 mt-0.5',
+              'text-xs leading-snug line-clamp-2 lg:line-clamp-1 xl:line-clamp-2 mt-0.5',
               useDarkContentPalette
-                ? 'text-slate-200'
+                ? 'text-[#CBD5E1] dark:text-[#CBD5E1]'
                 : 'text-[#475569] dark:text-[#CBD5E1]'
             )}
           >
@@ -491,10 +497,10 @@ function StaticBannerCard({
               ) : (
                 <span
                   className={cn(
-                    'inline-flex items-center gap-1 text-[11px] font-bold',
+                    'inline-flex items-center gap-1 text-[11px] font-semibold',
                     useDarkContentPalette
-                      ? 'text-cyan-300'
-                      : 'text-cyan-700 dark:text-cyan-400'
+                      ? 'text-white'
+                      : 'text-[#111318] dark:text-[#F8FAFC]'
                   )}
                 >
                   {banner.ctaText}
@@ -507,7 +513,7 @@ function StaticBannerCard({
               ) : (
                 <span
                   className={cn(
-                    'inline-flex items-center text-[11px] font-semibold',
+                    'inline-flex items-center text-[11px] font-medium',
                     useDarkContentPalette
                       ? 'text-slate-200'
                       : 'text-[#475569] dark:text-[#CBD5E1]'
@@ -532,7 +538,7 @@ function StaticBannerCard({
         href={safePrimaryUrl}
         className={cn(
           alignmentWrapperClass,
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl'
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] rounded-2xl'
         )}
       >
         {innerContent}
@@ -545,7 +551,7 @@ function StaticBannerCard({
         to={safePrimaryUrl}
         className={cn(
           alignmentWrapperClass,
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl'
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] rounded-2xl'
         )}
       >
         {innerContent}
@@ -559,7 +565,7 @@ function StaticBannerCard({
       rel="noopener noreferrer"
       className={cn(
         alignmentWrapperClass,
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl'
+        'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] rounded-2xl'
       )}
     >
       {innerContent}
@@ -718,7 +724,7 @@ export function ShopHeroFourBanner({
         <div
           className={cn(
             'relative rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] shadow-sm min-w-0',
-            'min-h-[220px] sm:min-h-[260px] md:min-h-[280px] lg:min-h-0 lg:h-full'
+            'min-h-[248px] sm:min-h-[272px] md:min-h-[296px] lg:min-h-0 lg:h-full'
           )}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
@@ -738,6 +744,7 @@ export function ShopHeroFourBanner({
                 aria-hidden={!isCurrent}
                 className={cn(
                   'absolute inset-0 transition-opacity duration-500 ease-out',
+                  showHeroImage && 'mts-shop-hero-isolated',
                   isCurrent ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
                 )}
               >
@@ -770,26 +777,36 @@ export function ShopHeroFourBanner({
                 ) : (
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-br from-[#F8FAFC] via-white to-[#F1F5F9] dark:from-[#090D16] dark:via-[#111827] dark:to-[#0F172A]"
+                    className="absolute inset-0 bg-[#FFFFFF] dark:bg-[#111827]"
                   />
+                )}
+
+                {showHeroImage && (
+                  <>
+                    <div
+                      aria-hidden="true"
+                      className="sm:hidden absolute inset-x-0 bottom-0 h-[78%] bg-gradient-to-t from-slate-950/90 via-slate-950/60 to-transparent pointer-events-none"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="hidden sm:block absolute inset-y-0 left-0 w-[82%] md:w-[72%] lg:w-[64%] bg-gradient-to-r from-slate-950/90 via-slate-950/60 to-transparent pointer-events-none"
+                    />
+                  </>
                 )}
 
                 <div
                   className={cn(
-                    'absolute inset-0 p-4 pb-10 sm:px-14 sm:py-6 sm:pb-10 md:px-14 md:py-6 md:pb-11 lg:px-14 lg:py-6 lg:pb-11 flex flex-col justify-end md:justify-center overflow-hidden',
-                    showHeroImage
-                      ? 'bg-gradient-to-t sm:bg-gradient-to-r from-slate-950/88 via-slate-950/48 to-transparent'
-                      : 'bg-transparent'
+                    'absolute inset-0 z-10 p-4 pb-11 sm:px-14 sm:py-6 sm:pb-11 md:px-14 md:py-6 md:pb-12 lg:px-14 lg:py-6 lg:pb-12 flex flex-col justify-end md:justify-center overflow-hidden bg-transparent'
                   )}
                 >
-                  <div className="max-w-lg space-y-1.5 sm:space-y-2">
+                  <div className="max-w-xl space-y-1.5 sm:space-y-2">
                     {slide.subtitle && (
                       <p
                         className={cn(
-                          'text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em]',
+                          'text-[11px] sm:text-xs font-semibold',
                           showHeroImage
-                            ? 'text-cyan-400'
-                            : 'text-cyan-700 dark:text-cyan-400'
+                            ? 'uppercase tracking-wider text-[#FBBF24] dark:text-[#FBBF24]'
+                            : 'tracking-wide text-[#92400E] dark:text-[#F59E0B]'
                         )}
                       >
                         {slide.subtitle}
@@ -797,10 +814,10 @@ export function ShopHeroFourBanner({
                     )}
                     <h1
                       className={cn(
-                        'text-lg sm:text-2xl lg:text-[28px] font-bold leading-snug lg:leading-tight line-clamp-2',
+                        'text-2xl sm:text-[28px] lg:text-[34px] font-semibold tracking-tight leading-[1.15] line-clamp-2',
                         showHeroImage
-                          ? 'text-white'
-                          : 'text-[#0F172A] dark:text-[#F8FAFC]'
+                          ? 'text-[#FFFFFF] dark:text-[#FFFFFF] drop-shadow-[0_1px_2px_rgba(2,6,23,0.75)]'
+                          : 'text-[#1E293B] dark:text-[#F8FAFC]'
                       )}
                     >
                       {slide.title}
@@ -808,9 +825,9 @@ export function ShopHeroFourBanner({
                     {slide.promotionalDescription && (
                       <p
                         className={cn(
-                          'text-xs sm:text-sm max-w-md line-clamp-2 leading-relaxed',
+                          'text-sm max-w-md line-clamp-2 leading-relaxed',
                           showHeroImage
-                            ? 'text-slate-100'
+                            ? 'text-[#CBD5E1] dark:text-[#CBD5E1]'
                             : 'text-[#475569] dark:text-[#CBD5E1]'
                         )}
                       >
@@ -818,7 +835,7 @@ export function ShopHeroFourBanner({
                       </p>
                     )}
                     {(slide.ctaText || slide.secondaryCtaText) && (
-                      <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                      <div className="pt-1.5 flex flex-wrap items-center gap-2.5">
                         {slide.ctaText &&
                           renderCtaLink(
                             slide.ctaText,
@@ -855,10 +872,10 @@ export function ShopHeroFourBanner({
                   aria-label="Previous hero banner"
                   onClick={goPrev}
                   className={cn(
-                    'hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full items-center justify-center backdrop-blur-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                    'hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full items-center justify-center backdrop-blur-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2',
                     currentHasImage
-                      ? 'bg-slate-950/65 hover:bg-slate-950/90 border border-white/20 text-white'
-                      : 'bg-white/90 hover:bg-white dark:bg-[#1E293B]/90 dark:hover:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F8FAFC]'
+                      ? 'mts-shop-hero-isolated bg-[#1E293B]/90 dark:bg-[#1E293B]/90 hover:bg-[#334155] dark:hover:bg-[#334155] active:scale-95 border border-[#334155] dark:border-[#334155] text-[#F8FAFC] dark:text-[#F8FAFC] shadow-md focus-visible:ring-[#F8FAFC]'
+                      : 'bg-white/95 hover:bg-white dark:bg-[#1E293B]/90 dark:hover:bg-[#334155] border border-[#E2E8F0] dark:border-[#334155] text-[#1E293B] dark:text-[#F8FAFC] focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]'
                   )}
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -868,10 +885,10 @@ export function ShopHeroFourBanner({
                   aria-label="Next hero banner"
                   onClick={goNext}
                   className={cn(
-                    'hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full items-center justify-center backdrop-blur-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                    'hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full items-center justify-center backdrop-blur-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2',
                     currentHasImage
-                      ? 'bg-slate-950/65 hover:bg-slate-950/90 border border-white/20 text-white'
-                      : 'bg-white/90 hover:bg-white dark:bg-[#1E293B]/90 dark:hover:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F8FAFC]'
+                      ? 'mts-shop-hero-isolated bg-[#1E293B]/90 dark:bg-[#1E293B]/90 hover:bg-[#334155] dark:hover:bg-[#334155] active:scale-95 border border-[#334155] dark:border-[#334155] text-[#F8FAFC] dark:text-[#F8FAFC] shadow-md focus-visible:ring-[#F8FAFC]'
+                      : 'bg-white/95 hover:bg-white dark:bg-[#1E293B]/90 dark:hover:bg-[#334155] border border-[#E2E8F0] dark:border-[#334155] text-[#1E293B] dark:text-[#F8FAFC] focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]'
                   )}
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -879,10 +896,10 @@ export function ShopHeroFourBanner({
 
                 <div
                   className={cn(
-                    'absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-xs border',
+                    'absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full backdrop-blur-xs border',
                     currentHasImage
-                      ? 'bg-slate-950/60 border-white/15'
-                      : 'bg-white/90 dark:bg-[#1E293B]/90 border-[#E2E8F0] dark:border-[#334155]'
+                      ? 'mts-shop-hero-isolated bg-[#1E293B]/90 dark:bg-[#1E293B]/90 border-[#334155] dark:border-[#334155] shadow-sm'
+                      : 'bg-white/95 dark:bg-[#1E293B]/90 border-[#E2E8F0] dark:border-[#334155]'
                   )}
                 >
                   {slides.map((s, idx) => (
@@ -890,16 +907,17 @@ export function ShopHeroFourBanner({
                       key={s.id}
                       type="button"
                       aria-label={`Show banner slide ${idx + 1}`}
+                      aria-current={idx === activeIndex ? 'true' : undefined}
                       onClick={() => setActiveIndex(idx)}
                       className={cn(
-                        'h-1.5 rounded-full transition-all cursor-pointer',
+                        'h-1.5 rounded-full transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FFFFFF]',
                         idx === activeIndex
                           ? currentHasImage
-                            ? 'w-6 bg-cyan-400'
-                            : 'w-6 bg-cyan-600 dark:bg-cyan-400'
+                            ? 'w-6 bg-[#FFFFFF] dark:bg-[#FFFFFF]'
+                            : 'w-6 bg-[#111318] dark:bg-[#F8FAFC]'
                           : currentHasImage
-                            ? 'w-1.5 bg-white/45 hover:bg-white/75'
-                            : 'w-1.5 bg-slate-300 hover:bg-slate-400 dark:bg-slate-600 dark:hover:bg-slate-400'
+                            ? 'w-2 bg-[#94A3B8]/70 hover:bg-[#CBD5E1] dark:bg-[#94A3B8]/70 dark:hover:bg-[#CBD5E1]'
+                            : 'w-2 bg-[#CBD5E1] hover:bg-[#94A3B8] dark:bg-[#475569] dark:hover:bg-[#94A3B8]'
                       )}
                     />
                   ))}

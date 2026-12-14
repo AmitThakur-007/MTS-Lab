@@ -105,13 +105,14 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
   await t.test('1. Semantic --shop-* tokens exist for both Light and Dark themes in src/index.css', () => {
     const css = readRepoFile('src/index.css');
 
-    // Light baseline tokens
+    // Light baseline tokens (Hardware-laboratory Obsidian & Rich Slate palette)
     assert.match(css, /--shop-bg:\s*#F8FAFC;/);
     assert.match(css, /--shop-surface:\s*#FFFFFF;/);
     assert.match(css, /--shop-surface-secondary:\s*#F1F5F9;/);
     assert.match(css, /--shop-border:\s*#E2E8F0;/);
-    assert.match(css, /--shop-text-primary:\s*#0F172A;/);
-    assert.match(css, /--shop-accent:\s*#0891B2;/);
+    assert.match(css, /--shop-text-primary:\s*#1E293B;/);
+    assert.match(css, /--shop-accent:\s*#111318;/);
+    assert.match(css, /--shop-accent-amber:\s*#B45309;/);
 
     // Dark theme tokens
     assert.match(css, /--shop-bg:\s*#090D16;/);
@@ -119,7 +120,7 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
     assert.match(css, /--shop-surface-secondary:\s*#1E293B;/);
     assert.match(css, /--shop-border:\s*#1E293B;/);
     assert.match(css, /--shop-text-primary:\s*#F8FAFC;/);
-    assert.match(css, /--shop-accent:\s*#22D3EE;/);
+    assert.match(css, /--shop-accent:\s*#F8FAFC;/);
 
     // Explicitly themed across .theme-light, .theme-neutral-default, .theme-night, .theme-festival-tihar
     for (const selector of ['.theme-light', '.theme-neutral-default', '.theme-night', '.theme-festival-tihar']) {
@@ -128,33 +129,43 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
       const block = css.slice(idx, css.indexOf('}', idx) + 1);
       assert.ok(block.includes('--shop-bg:'), `${selector} must define --shop-bg`);
       assert.ok(block.includes('--shop-surface:'), `${selector} must define --shop-surface`);
+      assert.ok(!block.includes('#0891B2') && !block.includes('#22D3EE'), `${selector} must not use legacy cyan tokens`);
     }
   });
 
-  await t.test('2. ThemeToggle toggles deterministically between Light and Dark without intermediate traps', () => {
+  await t.test('2. ThemeToggle toggles deterministically between Light and Dark using restrained Obsidian/Slate tokens', () => {
     const toggleCode = readRepoFile('src/components/common/ThemeToggle.tsx');
     assert.match(toggleCode, /if\s*\(isDarkMode\)\s*\{\s*setUserPreference\('light'\);\s*\}\s*else\s*\{\s*setUserPreference\('dark'\);\s*\}/);
     assert.match(toggleCode, /dark:bg-\[#111827\]/);
-    assert.match(toggleCode, /dark:text-cyan-400/);
+    assert.doesNotMatch(toggleCode, /\b(?:bg|text|border|ring)-cyan-\d+/);
   });
 
-  await t.test('3. Shop & Product Detail pages remove dark:bg-black/zinc-*, preserve crisp photos, and use adaptive Footer', () => {
+  await t.test('3. Shop & Product Detail pages remove sky-blue/cyan, dark:bg-black/zinc-*, preserve crisp photos, and use adaptive surfaces', () => {
     const shopCode = readRepoFile('src/pages/Shop.tsx');
     const pdpCode = readRepoFile('src/pages/ShopProductDetailPage.tsx');
     const heroCode = readRepoFile('src/components/shop/ShopHeroFourBanner.tsx');
+    const discoveryCode = readRepoFile('src/components/shop/ShopDesktopDiscoveryBar.tsx');
+    const autocompleteCode = readRepoFile('src/components/shop/ShopSearchAutocompleteDropdown.tsx');
+    const servicesCode = readRepoFile('src/components/services/RecommendedServicesSection.tsx');
     const skeletonsCode = readRepoFile('src/components/shop/ShopSkeletons.tsx');
     const footerCode = readRepoFile('src/components/Footer.tsx');
     const navbarCode = readRepoFile('src/components/Navbar.tsx');
     const mobileNavCode = readRepoFile('src/components/common/MobileBottomNav.tsx');
 
-    // No harsh pure black or legacy zinc-* classes in public Shop views
+    // No harsh pure black, legacy zinc-*, or sky-blue/cyan classes in public Shop views
     for (const [label, src] of [
       ['Shop.tsx', shopCode],
       ['ShopProductDetailPage.tsx', pdpCode],
       ['ShopSkeletons.tsx', skeletonsCode],
+      ['ShopHeroFourBanner.tsx', heroCode],
+      ['ShopDesktopDiscoveryBar.tsx', discoveryCode],
+      ['ShopSearchAutocompleteDropdown.tsx', autocompleteCode],
+      ['RecommendedServicesSection.tsx', servicesCode],
+      ['MobileBottomNav.tsx', mobileNavCode],
     ] as const) {
       assert.doesNotMatch(src, /dark:bg-black/, `${label} must use #090D16 instead of dark:bg-black`);
       assert.doesNotMatch(src, /\b(?:bg|text|border)-zinc-\d+/, `${label} must not contain unmapped zinc-* tokens`);
+      assert.doesNotMatch(src, /\b(?:bg|text|border|ring)-(?:cyan|sky)-\d+/, `${label} must not contain sky-blue or cyan accent tokens`);
     }
 
     // Hero and PDP images must not be dimmed with opacity classes
@@ -171,9 +182,11 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
     assert.ok(!footerCode.includes('themeMode'), 'Footer must never switch to adaptive/light mode');
     assert.ok(!footerCode.includes('ThemeToggle'), 'Footer must never render ThemeToggle');
 
-    // Adaptive glass surfaces on Navbar and MobileBottomNav
+    // Adaptive surfaces on Navbar and solid #FFFFFF / #111827 surfaces with Obsidian active indicator on MobileBottomNav
     assert.match(navbarCode, /dark:bg-\[#090D16\]\/95/);
-    assert.match(mobileNavCode, /dark:bg-\[#090D16\]\/95/);
+    assert.match(mobileNavCode, /bg-\[#FFFFFF\]/);
+    assert.match(mobileNavCode, /dark:bg-\[#111827\]/);
+    assert.match(mobileNavCode, /bg-\[#111318\]/);
   });
 
   await t.test('4. SSR rendering of Shop Discovery, Autocomplete, Hero/Static Banners, Services, Skeletons, and Adaptive Footer', () => {
@@ -203,7 +216,7 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
       )
     );
     assert.match(discoveryHtml, /dark:bg-\[#111827\]/);
-    assert.match(discoveryHtml, /dark:bg-cyan-400/);
+    assert.match(discoveryHtml, /bg-\[#111318\]/);
     assert.match(discoveryHtml, /shop-desktop-discovery-search-input/);
 
     const dropdownHtml = renderToStaticMarkup(
@@ -252,8 +265,8 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
         })
       )
     );
-    assert.match(heroHtml, /from-\[#F8FAFC\]/);
-    assert.match(heroHtml, /dark:from-\[#090D16\]/);
+    assert.match(heroHtml, /bg-\[#FFFFFF\]/);
+    assert.match(heroHtml, /dark:bg-\[#111827\]/);
     assert.match(heroHtml, /https:\/\/cdn\.example\.com\/hero\.webp/);
     assert.doesNotMatch(heroHtml, /opacity-85/);
 
@@ -268,7 +281,7 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
     );
     assert.match(servicesHtml, /Front Glass OCA Replacement/);
     assert.match(servicesHtml, /dark:bg-\[#111827\]/);
-    assert.match(servicesHtml, /dark:hover:border-cyan-400\/60/);
+    assert.match(servicesHtml, /dark:hover:border-\[#475569\]/);
 
     const skeletonHtml = renderToStaticMarkup(React.createElement(ShopPublicStorefrontSkeleton));
     assert.match(skeletonHtml, /dark:bg-\[#111827\]/);
@@ -292,5 +305,89 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
     const homeCode = readRepoFile('src/pages/Home.tsx');
     assert.doesNotMatch(homeCode, /themeMode="adaptive"/);
     assert.doesNotMatch(homeCode, /ShopHeroFourBanner/);
+  });
+
+  await t.test('6. Hero banner CTA, text colors, directional scrim, and controls lock high contrast across Light & Dark themes', () => {
+    const css = readRepoFile('src/index.css');
+    assert.match(css, /:not\(\.mts-shop-hero-isolated\):not\(\.mts-shop-hero-isolated \*\)/);
+    assert.match(css, /\.mts-shop-hero-primary-cta\s*\{[\s\S]*background-color:\s*#FFFFFF;[\s\S]*color:\s*#0F172A;/);
+
+    const slide1 = makeHeroSlide({
+      id: 'hero-contrast-1',
+      title: 'Samsung Galaxy S25 Ultra Back Panel Replacement',
+      subtitle: 'Precision Back Glass Restoration',
+      promotionalDescription: 'Damaged or cracked back glass?',
+      desktopImageUrl: 'https://cdn.example.com/s25-hero.webp',
+      ctaText: 'Explore Showcase',
+      ctaUrl: '/services',
+    });
+    const slide2 = makeHeroSlide({
+      id: 'hero-contrast-2',
+      title: 'OEM OLED Display Calibration',
+      subtitle: 'Display Lab',
+      promotionalDescription: 'Factory OCA glass lamination.',
+      desktopImageUrl: 'https://cdn.example.com/s25-hero-2.webp',
+      ctaText: 'Book Repair',
+      ctaUrl: '/services',
+    });
+
+    const heroHtml = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(ShopHeroFourBanner, {
+          heroSlides: [slide1, slide2],
+          staticBanners: { slot1: null, slot2: null, slot3: null },
+        })
+      )
+    );
+
+    // Primary CTA Option A: Crisp White Pill Button isolated from .dark .bg-white override
+    assert.match(heroHtml, /mts-shop-hero-isolated/);
+    assert.match(heroHtml, /mts-shop-hero-primary-cta/);
+    assert.match(heroHtml, /keep-white/);
+    assert.match(heroHtml, /bg-\[#FFFFFF\]/);
+    assert.match(heroHtml, /dark:bg-\[#FFFFFF\]/);
+    assert.match(heroHtml, /text-\[#0F172A\]/);
+    assert.match(heroHtml, /dark:text-\[#0F172A\]/);
+    assert.match(heroHtml, /hover:bg-\[#F1F5F9\]/);
+    assert.match(heroHtml, /shadow-md/);
+    assert.match(heroHtml, /rounded-full/);
+
+    // Locked hero text colors
+    assert.match(heroHtml, /uppercase tracking-wider text-\[#FBBF24\] dark:text-\[#FBBF24\]/);
+    assert.match(heroHtml, /text-\[#FFFFFF\] dark:text-\[#FFFFFF\]/);
+    assert.match(heroHtml, /text-\[#CBD5E1\] dark:text-\[#CBD5E1\]/);
+
+    // Scoped directional contrast scrim behind left/bottom text & CTA
+    assert.match(heroHtml, /bg-gradient-to-r from-slate-950\/90 via-slate-950\/60 to-transparent/);
+    assert.match(heroHtml, /bg-gradient-to-t from-slate-950\/90 via-slate-950\/60 to-transparent/);
+
+    // Carousel arrows & pagination dots (#1E293B / #334155 / #F8FAFC)
+    assert.match(heroHtml, /bg-\[#1E293B\]\/90/);
+    assert.match(heroHtml, /border-\[#334155\]/);
+    assert.match(heroHtml, /text-\[#F8FAFC\]/);
+    assert.doesNotMatch(heroHtml, /\b(?:bg|text|border|ring)-(?:cyan|sky)-\d+/);
+
+    // Discovery bar Search button & active pill use #1E293B / #334155 / #F8FAFC in Dark Mode
+    const discoveryHtml = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(ShopDesktopDiscoveryBar, {
+          products: [makeProduct()],
+          isLoadingCatalog: false,
+          searchQuery: '',
+          onSearchQueryChange: () => {},
+          selectedCategory: 'ALL',
+          activeDeviceFilter: 'all',
+          onSelectCategoryPill: () => {},
+          onSelectPopularTag: () => {},
+          onSubmitSearch: () => {},
+        })
+      )
+    );
+    assert.match(discoveryHtml, /dark:bg-\[#1E293B\][^"]*dark:text-\[#F8FAFC\][^"]*dark:border-\[#334155\]/);
+    assert.match(discoveryHtml, /dark:border-\[#334155\][^"]*dark:text-\[#F8FAFC\]/);
   });
 });

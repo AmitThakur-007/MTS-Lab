@@ -127,7 +127,7 @@ function MtsLabBrandMark({
     <Link
       to="/"
       onClick={onClick}
-      className="site-logo flex items-center gap-1.5 sm:gap-2.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:focus-visible:ring-cyan-400 focus-visible:ring-offset-2 rounded-xl py-1 transition-opacity hover:opacity-95 cursor-pointer group"
+      className="site-logo flex items-center gap-1.5 sm:gap-2.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] focus-visible:ring-offset-2 rounded-xl py-1 transition-opacity hover:opacity-95 cursor-pointer group"
       aria-label="MTS LAB — Mobile Technology Station"
     >
       <picture className="shrink-0">
@@ -140,14 +140,14 @@ function MtsLabBrandMark({
           decoding="async"
           fetchPriority="high"
           loading="eager"
-          className="site-logo-image w-7 h-7 sm:w-9 sm:h-9 max-h-12 object-contain shrink-0 drop-shadow-md select-none transition-transform group-hover:scale-105"
+          className="site-logo-image w-7 h-7 sm:w-9 sm:h-9 max-h-12 object-contain shrink-0 drop-shadow-sm select-none transition-transform group-hover:scale-105"
         />
       </picture>
       <div className="flex items-baseline tracking-tight select-none uppercase whitespace-nowrap">
         <span
           className={cn(
-            'font-black text-[15px] sm:text-xl tracking-tight leading-none transition-colors duration-300',
-            heroOverlay ? 'text-white drop-shadow-sm' : 'text-slate-900 dark:text-white'
+            'font-bold text-[15px] sm:text-xl tracking-tight leading-none transition-colors duration-300',
+            heroOverlay ? 'text-white drop-shadow-sm' : 'text-[#1E293B] dark:text-[#F8FAFC]'
           )}
         >
           MTS
@@ -155,7 +155,7 @@ function MtsLabBrandMark({
         <span
           className={cn(
             'font-normal text-[15px] sm:text-xl tracking-tight leading-none ml-1 sm:ml-1.5 transition-colors duration-300',
-            heroOverlay ? 'text-slate-300 drop-shadow-sm' : 'text-slate-500 dark:text-slate-300'
+            heroOverlay ? 'text-slate-300 drop-shadow-sm' : 'text-[#64748B] dark:text-[#94A3B8]'
           )}
         >
           LAB
@@ -634,36 +634,28 @@ export default function Navbar() {
   const desktopNavCapsule = (
     <div
       className={cn(
-        'hidden lg:flex items-center gap-0.5 xl:gap-1 p-1 rounded-full border backdrop-blur-xl transition-all duration-700 shadow-lg shrink-0',
+        'hidden lg:flex items-center gap-0.5 xl:gap-1 p-1 rounded-full border backdrop-blur-xl transition-all duration-500 shadow-sm shrink-0',
         isHeroOverlay
-          ? 'bg-[#0b101b]/80 border-blue-500/25 shadow-[0_4px_24px_-4px_rgba(59,130,246,0.25),0_0_16px_-4px_rgba(147,51,234,0.18)]'
-          : 'bg-slate-100/90 dark:bg-[#0b101b]/85 border-slate-200/80 dark:border-blue-500/20 dark:shadow-[0_4px_20px_-4px_rgba(59,130,246,0.2)]'
+          ? 'bg-[#111318]/85 border-white/15 shadow-md'
+          : 'bg-[#F1F5F9]/95 dark:bg-[#111827]/95 border-[#E2E8F0] dark:border-[#1E293B]'
       )}
-      style={
-        isHeroOverlay && activeHeroTheme
-          ? {
-              borderColor: activeHeroTheme.pillBorder,
-              boxShadow: `0 4px 24px -4px ${activeHeroTheme.accentGlow}, 0 0 16px -4px rgba(147, 51, 234, 0.18)`,
-            }
-          : undefined
-      }
     >
       {navLinks.map((link) => {
         const isActive = isNavLinkActive(link.path);
 
         const pillClasses = cn(
-          'text-xs xl:text-sm font-semibold px-2.5 xl:px-4 py-1.5 rounded-full whitespace-nowrap transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 inline-flex items-center gap-1',
+          'text-xs xl:text-sm font-semibold px-2.5 xl:px-4 py-1.5 rounded-full whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] focus-visible:ring-offset-2 inline-flex items-center gap-1',
           isActive
             ? isDark
-              ? 'bg-slate-800 text-white font-bold border border-slate-700/80 shadow-sm'
+              ? 'bg-[#1E293B] text-white font-semibold border border-[#334155] shadow-2xs'
               : isHeroOverlay
-                ? 'bg-white text-slate-950 dark:bg-slate-800 dark:text-white dark:border dark:border-slate-700/80 font-bold shadow-md'
-                : 'bg-slate-950 text-white dark:bg-slate-800 dark:text-white dark:border dark:border-slate-700/80 font-bold shadow-md'
+                ? 'bg-white text-[#111318] dark:bg-[#1E293B] dark:text-white dark:border dark:border-[#334155] font-semibold shadow-sm'
+                : 'bg-[#111318] text-white dark:bg-[#1E293B] dark:text-white dark:border dark:border-[#334155] font-semibold shadow-sm'
             : isDark
-              ? 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+              ? 'text-[#CBD5E1] hover:text-white hover:bg-[#1E293B]/80'
               : isHeroOverlay
-                ? 'text-slate-200 hover:text-white hover:bg-white/10 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/80'
-                : 'text-slate-700 hover:text-slate-950 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/80'
+                ? 'text-slate-200 hover:text-white hover:bg-white/10 dark:text-[#CBD5E1] dark:hover:text-white dark:hover:bg-[#1E293B]/80'
+                : 'text-[#475569] hover:text-[#111318] hover:bg-white/80 dark:text-[#CBD5E1] dark:hover:text-white dark:hover:bg-[#1E293B]/80'
         );
 
         if (link.path === '/shop') {
@@ -697,17 +689,17 @@ export default function Navbar() {
                   aria-label="Shop device categories"
                   onMouseEnter={openDesktopShopMenu}
                   onMouseLeave={scheduleCloseDesktopShopMenu}
-                  className="absolute left-0 top-[calc(100%+10px)] w-56 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-xl p-1.5 z-50"
+                  className="absolute left-0 top-[calc(100%+10px)] w-56 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] shadow-xl p-1.5 z-50"
                 >
                   <Link
                     to="/shop"
                     role="menuitem"
                     onClick={() => setIsDesktopShopOpen(false)}
                     className={cn(
-                      'flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-colors',
+                      'flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors',
                       isShopIndexRoute && !hasSpecificShopDeviceActive
-                        ? 'bg-slate-900 dark:bg-cyan-400 text-white dark:text-slate-950'
-                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'bg-[#111318] dark:bg-[#1E293B] text-white'
+                        : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#111318] dark:hover:text-white'
                     )}
                   >
                     <span className="flex items-center gap-2.5">
@@ -716,7 +708,7 @@ export default function Navbar() {
                     </span>
                     <ChevronRight className="w-3.5 h-3.5 opacity-60" aria-hidden="true" />
                   </Link>
-                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                  <div className="my-1 border-t border-[#E2E8F0] dark:border-[#1E293B]" />
                   {SHOP_DEVICE_SUB_ITEMS.map((sub) => {
                     const SubIcon = sub.icon;
                     const isSubActive =
@@ -728,10 +720,10 @@ export default function Navbar() {
                         role="menuitem"
                         onClick={() => setIsDesktopShopOpen(false)}
                         className={cn(
-                          'flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors',
+                          'flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors',
                           isSubActive
-                            ? 'bg-slate-900 dark:bg-cyan-400 text-white dark:text-slate-950 font-bold'
-                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            ? 'bg-[#111318] dark:bg-[#1E293B] text-white font-semibold'
+                            : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#111318] dark:hover:text-white'
                         )}
                       >
                         <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -779,14 +771,14 @@ export default function Navbar() {
           aria-label="Search shop catalog"
           data-testid="navbar-shop-pill-search-form"
           className={cn(
-            'w-full rounded-full border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-[#111318] flex items-center shadow-xs transition-all focus-within:border-cyan-600 dark:focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 dark:focus-within:ring-cyan-400/25',
-            isInlineMobile ? 'h-9 pl-2.5 pr-1.5 gap-1.5' : 'h-10 sm:h-11 pl-4 pr-2 gap-2'
+            'w-full rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] flex items-center shadow-2xs transition-all focus-within:border-[#111318] dark:focus-within:border-[#94A3B8] focus-within:ring-2 focus-within:ring-[#1E293B]/15 dark:focus-within:ring-[#94A3B8]/20',
+            isInlineMobile ? 'h-10 pl-2.5 pr-1.5 gap-1.5' : 'h-10 sm:h-11 pl-4 pr-2 gap-2'
           )}
         >
           <button
             type="submit"
             aria-label="Submit shop search"
-            className="shrink-0 text-slate-400 dark:text-slate-400 hover:text-cyan-700 dark:hover:text-cyan-300 transition-colors cursor-pointer"
+            className="shrink-0 text-[#64748B] dark:text-[#94A3B8] hover:text-[#111318] dark:hover:text-[#F8FAFC] transition-colors cursor-pointer"
           >
             <Search
               className={isInlineMobile ? 'w-3.5 h-3.5' : 'w-4 h-4'}
@@ -819,7 +811,7 @@ export default function Navbar() {
             aria-label="Search shop products"
             enterKeyHint="search"
             autoComplete="off"
-            className="w-full min-w-0 bg-transparent dark:bg-transparent border-0 border-none outline-none focus:outline-none focus:ring-0 py-1 text-[16px] md:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder-zinc-400 dark:placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:hidden dark:[&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_#111318] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#f4f4f5]"
+            className="w-full min-w-0 bg-transparent dark:bg-transparent border-0 border-none outline-none focus:outline-none focus:ring-0 py-1 text-[16px] md:text-sm font-medium text-[#1E293B] dark:text-[#F8FAFC] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] [&::-webkit-search-cancel-button]:hidden dark:[&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_#111827] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#F8FAFC]"
           />
           {shopSearchText && (
             <button
@@ -828,8 +820,8 @@ export default function Navbar() {
               onClick={handleShopPillClear}
               aria-label="Clear shop search"
               className={cn(
-                'shrink-0 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer',
-                isInlineMobile ? 'w-6 h-6' : 'w-7 h-7'
+                'shrink-0 rounded-full flex items-center justify-center text-[#64748B] hover:text-[#111318] dark:text-[#94A3B8] dark:hover:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors cursor-pointer',
+                isInlineMobile ? 'w-7 h-7' : 'w-7 h-7'
               )}
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -888,10 +880,10 @@ export default function Navbar() {
                   onClick={handleNavbarSearchClick}
                   aria-label="Search repair services"
                   className={cn(
-                    'flex w-9 h-9 sm:w-10 sm:h-10 rounded-full transition-colors duration-200 cursor-pointer shrink-0 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950',
+                    'flex w-9 h-9 sm:w-10 sm:h-10 rounded-full transition-colors duration-200 cursor-pointer shrink-0 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#090D16]',
                     isHeroOverlay
-                      ? 'bg-[#0b101b]/80 hover:bg-slate-800 text-white border border-slate-700/80 backdrop-blur-xl'
-                      : 'text-slate-700 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs'
+                      ? 'bg-[#111318]/85 hover:bg-[#1E293B] text-white border border-white/20 backdrop-blur-xl'
+                      : 'text-[#1E293B] dark:text-[#F8FAFC] hover:text-[#111318] dark:hover:text-white bg-[#F8FAFC] dark:bg-[#1E293B] hover:bg-[#F1F5F9] dark:hover:bg-[#334155] border border-[#E2E8F0] dark:border-[#334155] shadow-2xs'
                   )}
                 >
                   <Search className="h-4 w-4" aria-hidden="true" />
@@ -908,10 +900,10 @@ export default function Navbar() {
                   onClick={() => navigate('/dashboard')}
                   variant="outline"
                   className={cn(
-                    'rounded-full font-bold text-xs xl:text-sm h-10 px-4 xl:px-5 shadow-sm cursor-pointer transition-all duration-300 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                    'rounded-full font-semibold text-xs xl:text-sm h-10 px-4 xl:px-5 shadow-2xs cursor-pointer transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
                     isHeroOverlay
-                      ? 'border-blue-500/30 text-white bg-[#0b101b]/80 hover:bg-slate-800 backdrop-blur-xl'
-                      : 'border-slate-300 dark:border-slate-600 text-slate-800 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'border-white/20 text-white bg-[#111318]/85 hover:bg-[#1E293B] backdrop-blur-xl'
+                      : 'border-[#E2E8F0] dark:border-[#334155] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
                   )}
                 >
                   Dashboard
@@ -930,19 +922,11 @@ export default function Navbar() {
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 className={cn(
-                  'lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-full cursor-pointer relative shrink-0 transition-all duration-300 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 shadow-xs',
+                  'lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-full cursor-pointer relative shrink-0 transition-all duration-200 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] shadow-2xs',
                   isHeroOverlay
-                    ? 'bg-[#0b101b]/90 text-white border border-blue-500/30 backdrop-blur-xl hover:bg-slate-800'
-                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700'
+                    ? 'bg-[#111318]/90 text-white border border-white/20 backdrop-blur-xl hover:bg-[#1E293B]'
+                    : 'bg-[#F8FAFC] dark:bg-[#1E293B] hover:bg-[#F1F5F9] dark:hover:bg-[#334155] text-[#1E293B] dark:text-[#F8FAFC] border border-[#E2E8F0] dark:border-[#334155]'
                 )}
-                style={
-                  isHeroOverlay && activeHeroTheme
-                    ? {
-                        borderColor: activeHeroTheme.pillBorder,
-                        boxShadow: `0 2px 10px -2px ${activeHeroTheme.accentGlow}`,
-                      }
-                    : undefined
-                }
                 aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={isMobileMenuOpen}
                 aria-controls="mobile-nav-drawer"
@@ -999,7 +983,7 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer border border-slate-200 dark:border-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full flex items-center justify-center text-[#475569] dark:text-[#CBD5E1] hover:text-[#111318] dark:hover:text-white bg-[#F8FAFC] dark:bg-[#1E293B] hover:bg-[#F1F5F9] dark:hover:bg-[#334155] transition-colors cursor-pointer border border-[#E2E8F0] dark:border-[#334155] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
                   aria-label="Close navigation menu"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
@@ -1022,12 +1006,12 @@ export default function Navbar() {
                             onClick={() => setIsMobileMenuOpen(false)}
                             aria-current={isShopRootActive ? 'page' : undefined}
                             className={cn(
-                              'flex-1 flex items-center justify-between p-3 rounded-2xl transition-all group min-h-[48px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                              'flex-1 flex items-center justify-between p-3 rounded-2xl transition-all group min-h-[48px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
                               isShopRootActive
-                                ? 'bg-slate-950 dark:bg-blue-600 text-white font-bold border-slate-950 dark:border-blue-600 shadow-md'
+                                ? 'bg-[#111318] dark:bg-[#1E293B] text-white font-semibold border-[#111318] dark:border-[#334155] shadow-sm'
                                 : isShopSectionActive
-                                  ? 'bg-slate-100 dark:bg-slate-800/90 text-slate-950 dark:text-white font-bold border-slate-200 dark:border-slate-700'
-                                  : 'border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/90 text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white'
+                                  ? 'bg-[#F1F5F9] dark:bg-[#1E293B]/90 text-[#111318] dark:text-white font-semibold border-[#E2E8F0] dark:border-[#334155]'
+                                  : 'border-transparent hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/90 text-[#1E293B] dark:text-[#F8FAFC] hover:text-[#111318] dark:hover:text-white'
                             )}
                           >
                             <div className="flex items-center gap-3.5 min-w-0">
@@ -1035,15 +1019,15 @@ export default function Navbar() {
                                 className={cn(
                                   'p-2.5 rounded-xl transition-colors shrink-0',
                                   isShopRootActive
-                                    ? 'bg-white/20 text-white'
+                                    ? 'bg-white/15 text-white'
                                     : isShopSectionActive
-                                      ? 'bg-slate-950 dark:bg-blue-600 text-white'
-                                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 group-hover:bg-slate-950 dark:group-hover:bg-slate-700 group-hover:text-white'
+                                      ? 'bg-[#111318] dark:bg-[#334155] text-white'
+                                      : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] group-hover:bg-[#111318] dark:group-hover:bg-[#334155] group-hover:text-white'
                                 )}
                               >
                                 <link.icon className="h-4.5 w-4.5" aria-hidden="true" />
                               </div>
-                              <span className="font-bold text-[15px] tracking-tight truncate">
+                              <span className="font-semibold text-[15px] tracking-tight truncate">
                                 {link.name}
                               </span>
                             </div>
@@ -1052,7 +1036,7 @@ export default function Navbar() {
                                 'h-4 w-4 transition-transform group-hover:translate-x-0.5 shrink-0',
                                 isShopRootActive
                                   ? 'text-white/80'
-                                  : 'text-slate-400 dark:text-slate-500'
+                                  : 'text-[#64748B] dark:text-[#94A3B8]'
                               )}
                               aria-hidden="true"
                             />
@@ -1067,7 +1051,7 @@ export default function Navbar() {
                                 ? 'Collapse Shop categories'
                                 : 'Expand Shop categories'
                             }
-                            className="min-w-[44px] min-h-[48px] w-11 h-12 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                            className="min-w-[44px] min-h-[48px] w-11 h-12 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#111827] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
                           >
                             <ChevronDown
                               className={cn(
@@ -1083,7 +1067,7 @@ export default function Navbar() {
                           <div
                             role="region"
                             aria-label="Shop device categories"
-                            className="ml-5 pl-3 border-l-2 border-slate-200 dark:border-slate-800 space-y-1 py-1"
+                            className="ml-5 pl-3 border-l-2 border-[#E2E8F0] dark:border-[#1E293B] space-y-1 py-1"
                           >
                             {SHOP_DEVICE_SUB_ITEMS.map((sub) => {
                               const SubIcon = sub.icon;
@@ -1096,10 +1080,10 @@ export default function Navbar() {
                                   onClick={() => setIsMobileMenuOpen(false)}
                                   aria-current={isSubActive ? 'page' : undefined}
                                   className={cn(
-                                    'flex items-center justify-between px-3 py-2.5 rounded-xl min-h-[44px] transition-all border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                                    'flex items-center justify-between px-3 py-2.5 rounded-xl min-h-[44px] transition-all border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
                                     isSubActive
-                                      ? 'bg-slate-950 dark:bg-blue-600 text-white font-bold border-slate-950 dark:border-blue-600 shadow-xs'
-                                      : 'border-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-950 dark:hover:text-white font-semibold'
+                                      ? 'bg-[#111318] dark:bg-[#1E293B] text-white font-semibold border-[#111318] dark:border-[#334155] shadow-2xs'
+                                      : 'border-transparent text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/80 hover:text-[#111318] dark:hover:text-white font-medium'
                                   )}
                                 >
                                   <span className="flex items-center gap-2.5 min-w-0">
@@ -1108,7 +1092,7 @@ export default function Navbar() {
                                         'h-4 w-4 shrink-0',
                                         isSubActive
                                           ? 'text-white'
-                                          : 'text-slate-500 dark:text-slate-400'
+                                          : 'text-[#64748B] dark:text-[#94A3B8]'
                                       )}
                                       aria-hidden="true"
                                     />
@@ -1119,7 +1103,7 @@ export default function Navbar() {
                                       'h-3.5 w-3.5 shrink-0',
                                       isSubActive
                                         ? 'text-white/80'
-                                        : 'text-slate-400 dark:text-slate-500'
+                                        : 'text-[#64748B] dark:text-[#94A3B8]'
                                     )}
                                     aria-hidden="true"
                                   />
@@ -1141,10 +1125,10 @@ export default function Navbar() {
                       onClick={() => setIsMobileMenuOpen(false)}
                       aria-current={isActive ? 'page' : undefined}
                       className={cn(
-                        'flex items-center justify-between p-3 rounded-2xl transition-all group min-h-[48px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                        'flex items-center justify-between p-3 rounded-2xl transition-all group min-h-[48px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
                         isActive
-                          ? 'bg-slate-950 dark:bg-blue-600 text-white font-bold border-slate-950 dark:border-blue-600 shadow-md'
-                          : 'border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/90 text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white'
+                          ? 'bg-[#111318] dark:bg-[#1E293B] text-white font-semibold border-[#111318] dark:border-[#334155] shadow-sm'
+                          : 'border-transparent hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/90 text-[#1E293B] dark:text-[#F8FAFC] hover:text-[#111318] dark:hover:text-white'
                       )}
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
@@ -1152,20 +1136,20 @@ export default function Navbar() {
                           className={cn(
                             'p-2.5 rounded-xl transition-colors shrink-0',
                             isActive
-                              ? 'bg-white/20 text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 group-hover:bg-slate-950 dark:group-hover:bg-slate-700 group-hover:text-white'
+                              ? 'bg-white/15 text-white'
+                              : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] group-hover:bg-[#111318] dark:group-hover:bg-[#334155] group-hover:text-white'
                           )}
                         >
                           <link.icon className="h-4.5 w-4.5" aria-hidden="true" />
                         </div>
-                        <span className="font-bold text-[15px] tracking-tight truncate">
+                        <span className="font-semibold text-[15px] tracking-tight truncate">
                           {link.name}
                         </span>
                       </div>
                       <ChevronRight
                         className={cn(
                           'h-4 w-4 transition-transform group-hover:translate-x-0.5 shrink-0',
-                          isActive ? 'text-white/80' : 'text-slate-400 dark:text-slate-500'
+                          isActive ? 'text-white/80' : 'text-[#64748B] dark:text-[#94A3B8]'
                         )}
                         aria-hidden="true"
                       />
@@ -1175,9 +1159,9 @@ export default function Navbar() {
               </nav>
 
               {/* Bottom Actions, Theme Switcher & Socials */}
-              <div className="px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-slate-800 space-y-4 shrink-0 bg-slate-50/70 dark:bg-slate-900/40">
+              <div className="px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] border-t border-[#E2E8F0] dark:border-[#1E293B] space-y-4 shrink-0 bg-[#F8FAFC] dark:bg-[#111827]/70">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
                     Appearance
                   </span>
                   <ThemeToggle variant="segmented" />
@@ -1189,7 +1173,7 @@ export default function Navbar() {
                       setIsMobileMenuOpen(false);
                       navigate('/dashboard');
                     }}
-                    className="w-full min-h-[48px] h-12 rounded-xl bg-slate-950 dark:bg-slate-100 hover:bg-slate-850 dark:hover:bg-white text-white dark:text-slate-950 font-black text-base shadow-md cursor-pointer transition-all active:scale-[0.99]"
+                    className="w-full min-h-[48px] h-12 rounded-xl bg-[#111318] hover:bg-[#1E293B] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:border dark:border-[#334155] text-white font-semibold text-base shadow-sm cursor-pointer transition-all active:scale-[0.99]"
                   >
                     <LayoutDashboard className="w-4 h-4 mr-2" aria-hidden="true" />
                     Go to Dashboard

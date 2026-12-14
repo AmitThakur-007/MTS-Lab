@@ -166,17 +166,25 @@
     --sidebar-border: rgba(15, 23, 42, 0.08);
     --sidebar-ring: #8B5CF6;
 
-    /* Public Shop Storefront Semantic Tokens (Light Baseline) */
+    /* Public Shop Storefront Semantic Tokens (Light Baseline — Hardware Laboratory) */
     --shop-bg: #F8FAFC;
     --shop-surface: #FFFFFF;
     --shop-surface-secondary: #F1F5F9;
     --shop-border: #E2E8F0;
     --shop-border-strong: #CBD5E1;
-    --shop-text-primary: #0F172A;
+    --shop-text-primary: #1E293B;
     --shop-text-secondary: #475569;
     --shop-text-muted: #64748B;
-    --shop-accent: #0891B2;
-    --shop-accent-strong: #0E7490;
+    --shop-brand-obsidian: #111318;
+    --shop-brand-slate: #1E293B;
+    --shop-brand-indigo: #312E81;
+    --shop-accent: #111318;
+    --shop-accent-strong: #1E293B;
+    --shop-accent-amber: #B45309;
+    --shop-accent-copper: #92400E;
+    --shop-cta-bg: #111318;
+    --shop-cta-hover: #1E293B;
+    --shop-cta-text: #FFFFFF;
 }
 
 /* ==========================================================================
@@ -278,7 +286,7 @@
     --sidebar-border: rgba(255, 255, 255, 0.08);
     --sidebar-ring: #8B5CF6;
 
-    /* Public Shop Storefront Semantic Tokens (Dark Mode) */
+    /* Public Shop Storefront Semantic Tokens (Dark Mode — Hardware Laboratory) */
     --shop-bg: #090D16;
     --shop-surface: #111827;
     --shop-surface-secondary: #1E293B;
@@ -287,8 +295,16 @@
     --shop-text-primary: #F8FAFC;
     --shop-text-secondary: #CBD5E1;
     --shop-text-muted: #94A3B8;
-    --shop-accent: #22D3EE;
-    --shop-accent-strong: #06B6D4;
+    --shop-brand-obsidian: #111318;
+    --shop-brand-slate: #1E293B;
+    --shop-brand-indigo: #312E81;
+    --shop-accent: #F8FAFC;
+    --shop-accent-strong: #CBD5E1;
+    --shop-accent-amber: #B45309;
+    --shop-accent-copper: #92400E;
+    --shop-cta-bg: #1E293B;
+    --shop-cta-hover: #334155;
+    --shop-cta-text: #FFFFFF;
 }
 
 /* ==========================================================================
@@ -345,11 +361,19 @@
     --shop-surface-secondary: #F1F5F9;
     --shop-border: #E2E8F0;
     --shop-border-strong: #CBD5E1;
-    --shop-text-primary: #0F172A;
+    --shop-text-primary: #1E293B;
     --shop-text-secondary: #475569;
     --shop-text-muted: #64748B;
-    --shop-accent: #0891B2;
-    --shop-accent-strong: #0E7490;
+    --shop-brand-obsidian: #111318;
+    --shop-brand-slate: #1E293B;
+    --shop-brand-indigo: #312E81;
+    --shop-accent: #111318;
+    --shop-accent-strong: #1E293B;
+    --shop-accent-amber: #B45309;
+    --shop-accent-copper: #92400E;
+    --shop-cta-bg: #111318;
+    --shop-cta-hover: #1E293B;
+    --shop-cta-text: #FFFFFF;
 }
 
 .theme-neutral-default {
@@ -403,11 +427,19 @@
     --shop-surface-secondary: #F1F5F9;
     --shop-border: #E2E8F0;
     --shop-border-strong: #CBD5E1;
-    --shop-text-primary: #0F172A;
+    --shop-text-primary: #1E293B;
     --shop-text-secondary: #475569;
     --shop-text-muted: #64748B;
-    --shop-accent: #0891B2;
-    --shop-accent-strong: #0E7490;
+    --shop-brand-obsidian: #111318;
+    --shop-brand-slate: #1E293B;
+    --shop-brand-indigo: #312E81;
+    --shop-accent: #111318;
+    --shop-accent-strong: #1E293B;
+    --shop-accent-amber: #B45309;
+    --shop-accent-copper: #92400E;
+    --shop-cta-bg: #111318;
+    --shop-cta-hover: #1E293B;
+    --shop-cta-text: #FFFFFF;
 }
 
 .theme-night {
@@ -474,8 +506,16 @@
     --shop-text-primary: #F8FAFC;
     --shop-text-secondary: #CBD5E1;
     --shop-text-muted: #94A3B8;
-    --shop-accent: #22D3EE;
-    --shop-accent-strong: #06B6D4;
+    --shop-brand-obsidian: #111318;
+    --shop-brand-slate: #1E293B;
+    --shop-brand-indigo: #312E81;
+    --shop-accent: #F8FAFC;
+    --shop-accent-strong: #CBD5E1;
+    --shop-accent-amber: #B45309;
+    --shop-accent-copper: #92400E;
+    --shop-cta-bg: #1E293B;
+    --shop-cta-hover: #334155;
+    --shop-cta-text: #FFFFFF;
 }
 
 .theme-festival-dashain {
@@ -594,8 +634,16 @@
     --shop-text-primary: #F8FAFC;
     --shop-text-secondary: #CBD5E1;
     --shop-text-muted: #94A3B8;
-    --shop-accent: #22D3EE;
-    --shop-accent-strong: #06B6D4;
+    --shop-brand-obsidian: #111318;
+    --shop-brand-slate: #1E293B;
+    --shop-brand-indigo: #312E81;
+    --shop-accent: #F8FAFC;
+    --shop-accent-strong: #CBD5E1;
+    --shop-accent-amber: #B45309;
+    --shop-accent-copper: #92400E;
+    --shop-cta-bg: #1E293B;
+    --shop-cta-hover: #334155;
+    --shop-cta-text: #FFFFFF;
 }
 
 .theme-festival-holi {
@@ -826,62 +874,62 @@
   }
 
   /* Unthemed white backgrounds transform to tokenized primary surface */
-  .bg-white:not([class*="dark:bg-"]):not([class*="dark:from-"]):not(.keep-white):not(.service-slip-root):not(.service-slip-root *) {
+  .bg-white:not([class*="dark:bg-"]):not([class*="dark:from-"]):not(.keep-white):not(.service-slip-root):not(.service-slip-root *):not(.mts-shop-hero-isolated):not(.mts-shop-hero-isolated *) {
     background-color: var(--surface-primary);
   }
 
   /* Unthemed slate-50 / gray-50 / zinc-50 light backgrounds transform to secondary surface */
-  .bg-slate-50:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
-  [class*="bg-slate-50/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
-  .bg-gray-50:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
-  [class*="bg-gray-50/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
-  .bg-zinc-50:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
-  [class*="bg-zinc-50/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *) {
+  .bg-slate-50:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  [class*="bg-slate-50/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .bg-gray-50:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  [class*="bg-gray-50/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .bg-zinc-50:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  [class*="bg-zinc-50/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
     background-color: var(--surface-secondary);
   }
 
-  .bg-slate-100:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
-  [class*="bg-slate-100/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *),
-  .bg-gray-100:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *) {
+  .bg-slate-100:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  [class*="bg-slate-100/"]:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .bg-gray-100:not([class*="dark:bg-"]):not(.keep-white):not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
     background-color: var(--surface-secondary);
   }
 
   /* Light borders become subtle dark hairline borders */
-  .border-slate-200:not([class*="dark:border-"]):not(.service-slip-root *),
-  [class*="border-slate-200/"]:not([class*="dark:border-"]):not(.service-slip-root *),
-  .border-slate-100:not([class*="dark:border-"]):not(.service-slip-root *),
-  [class*="border-slate-100/"]:not([class*="dark:border-"]):not(.service-slip-root *),
-  .border-gray-200:not([class*="dark:border-"]):not(.service-slip-root *),
-  .border-gray-100:not([class*="dark:border-"]):not(.service-slip-root *) {
+  .border-slate-200:not([class*="dark:border-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  [class*="border-slate-200/"]:not([class*="dark:border-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .border-slate-100:not([class*="dark:border-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  [class*="border-slate-100/"]:not([class*="dark:border-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .border-gray-200:not([class*="dark:border-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .border-gray-100:not([class*="dark:border-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
     border-color: var(--border-default);
   }
 
   /* Dividers in tables and lists */
-  .divide-slate-100:not([class*="dark:divide-"]):not(.service-slip-root *) > :not([hidden]) ~ :not([hidden]),
-  .divide-slate-200:not([class*="dark:divide-"]):not(.service-slip-root *) > :not([hidden]) ~ :not([hidden]),
-  .divide-gray-100:not([class*="dark:divide-"]):not(.service-slip-root *) > :not([hidden]) ~ :not([hidden]),
-  .divide-gray-200:not([class*="dark:divide-"]):not(.service-slip-root *) > :not([hidden]) ~ :not([hidden]) {
+  .divide-slate-100:not([class*="dark:divide-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *) > :not([hidden]) ~ :not([hidden]),
+  .divide-slate-200:not([class*="dark:divide-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *) > :not([hidden]) ~ :not([hidden]),
+  .divide-gray-100:not([class*="dark:divide-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *) > :not([hidden]) ~ :not([hidden]),
+  .divide-gray-200:not([class*="dark:divide-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *) > :not([hidden]) ~ :not([hidden]) {
     border-color: var(--border-subtle);
   }
 
   /* High-contrast text adaptations */
-  .text-slate-900:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
-  .text-slate-800:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
-  .text-gray-900:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
-  .text-gray-800:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
-  .text-black:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *) {
+  .text-slate-900:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .text-slate-800:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .text-gray-900:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .text-gray-800:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .text-black:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
     color: var(--text-primary);
   }
 
-  .text-slate-700:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
-  .text-slate-600:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
-  .text-gray-700:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
-  .text-gray-600:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *) {
+  .text-slate-700:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .text-slate-600:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .text-gray-700:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .text-gray-600:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
     color: var(--text-secondary);
   }
 
-  .text-slate-500:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *),
-  .text-gray-500:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *) {
+  .text-slate-500:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .text-gray-500:not([class*="dark:text-"]):not(.keep-text):not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
     color: var(--text-muted);
   }
 
@@ -895,20 +943,20 @@
     background-color: var(--surface-hover);
   }
 
-  .hover\:bg-slate-50:not([class*="dark:hover:bg-"]):hover:not(.service-slip-root *) {
+  .hover\:bg-slate-50:not([class*="dark:hover:bg-"]):hover:not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
     background-color: var(--surface-hover);
   }
 
-  .hover\:bg-slate-100:not([class*="dark:hover:bg-"]):hover:not(.service-slip-root *) {
+  .hover\:bg-slate-100:not([class*="dark:hover:bg-"]):hover:not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
     background-color: var(--surface-hover);
   }
 
-  .hover\:bg-white:not([class*="dark:hover:bg-"]):hover:not(.service-slip-root *) {
+  .hover\:bg-white:not([class*="dark:hover:bg-"]):hover:not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
     background-color: var(--surface-secondary);
   }
 
   /* Active states & focus background adaptations */
-  .focus\:bg-white:not([class*="dark:focus:bg-"]):focus {
+  .focus\:bg-white:not([class*="dark:focus:bg-"]):not(.mts-shop-hero-isolated *):focus {
     background-color: var(--surface-secondary);
     color: var(--text-primary);
   }
@@ -920,8 +968,8 @@
   }
 
   /* Dark mode borders for 300 / 400 */
-  .border-slate-300:not([class*="dark:border-"]):not(.service-slip-root *),
-  .border-slate-400:not([class*="dark:border-"]):not(.service-slip-root *) {
+  .border-slate-300:not([class*="dark:border-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
+  .border-slate-400:not([class*="dark:border-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
     border-color: rgba(255, 255, 255, 0.14);
   }
 
@@ -930,6 +978,30 @@
     background-color: var(--surface-primary);
     color: var(--text-primary);
   }
+}
+
+/* ==========================================================================
+   MTS Lab — Dark-Backdrop Shop Hero Banner Theme Isolation
+   Locks internal contrast on dark photographic banners across all themes.
+   ========================================================================== */
+.mts-shop-hero-isolated {
+  color-scheme: dark;
+}
+
+.mts-shop-hero-primary-cta {
+  background-color: #FFFFFF;
+  color: #0F172A;
+  border-color: transparent;
+}
+
+.mts-shop-hero-primary-cta:hover:not(:disabled) {
+  background-color: #F1F5F9;
+  color: #0F172A;
+}
+
+.mts-shop-hero-primary-cta:active:not(:disabled) {
+  background-color: #E2E8F0;
+  color: #0F172A;
 }
 
 /* Official MTS LAB Brand Logo */

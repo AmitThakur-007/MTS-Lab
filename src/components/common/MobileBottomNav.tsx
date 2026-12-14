@@ -219,7 +219,7 @@ export default function MobileBottomNav() {
       aria-hidden={!isVisible}
       data-testid="mobile-bottom-nav"
       className={cn(
-        'lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-[#090D16]/95 backdrop-blur-xl shadow-[0_-8px_28px_-6px_rgba(15,23,42,0.10)] dark:shadow-[0_-8px_28px_-6px_rgba(2,6,23,0.55)] transition-all duration-300 ease-out pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] px-1 sm:px-4',
+        'lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#111827] shadow-[0_-4px_20px_-6px_rgba(17,19,24,0.08)] dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.5)] transition-all duration-300 ease-out pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] px-1.5 sm:px-4',
         isVisible
           ? 'translate-y-0 opacity-100 pointer-events-auto'
           : 'translate-y-full opacity-0 pointer-events-none'
@@ -227,7 +227,7 @@ export default function MobileBottomNav() {
     >
       <div
         ref={innerRef}
-        className="grid grid-cols-5 gap-0.5 sm:gap-2 max-w-2xl mx-auto"
+        className="grid grid-cols-5 gap-1 sm:gap-2 max-w-2xl mx-auto"
       >
         {MOBILE_BOTTOM_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -245,30 +245,26 @@ export default function MobileBottomNav() {
               tabIndex={isVisible ? 0 : -1}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'group relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1 px-0.5 sm:px-2 rounded-xl transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:focus-visible:ring-cyan-400',
+                'group relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 sm:px-2 rounded-xl transition-colors duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
                 isActive
-                  ? 'text-cyan-700 dark:text-cyan-300'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-100'
+                  ? 'bg-[#111318] dark:bg-[#1E293B] text-white dark:border dark:border-[#334155]'
+                  : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#1E293B] dark:hover:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/60'
               )}
             >
-              <span
-                className={cn(
-                  'flex items-center justify-center rounded-full px-3 py-0.5 transition-colors duration-200',
-                  isActive
-                    ? 'bg-cyan-600/12 dark:bg-cyan-400/15 text-cyan-700 dark:text-cyan-300'
-                    : 'group-hover:bg-slate-100 dark:group-hover:bg-slate-800/70'
-                )}
-              >
+              <span className="flex items-center justify-center">
                 <Icon
-                  className="w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0"
-                  strokeWidth={isActive ? 2.25 : 1.75}
+                  className={cn(
+                    'w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0',
+                    isActive ? 'text-white' : ''
+                  )}
+                  strokeWidth={isActive ? 2.15 : 1.75}
                   aria-hidden="true"
                 />
               </span>
               <span
                 className={cn(
-                  'max-w-full whitespace-nowrap tracking-tight leading-tight text-[10.5px] min-[375px]:text-[11px] sm:text-xs',
-                  isActive ? 'font-bold' : 'font-semibold'
+                  'max-w-full whitespace-nowrap tracking-tight leading-tight text-[10px] min-[360px]:text-[11px] sm:text-xs',
+                  isActive ? 'font-semibold text-white' : 'font-medium'
                 )}
               >
                 {item.label}

@@ -113,17 +113,17 @@ export function RecommendedServicesSection({
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400">
+          <p className="text-xs font-semibold text-[#92400E] dark:text-[#F59E0B] tracking-wide">
             {eyebrow}
           </p>
           <h2
             id={`${sectionId}-heading`}
-            className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 mt-0.5"
+            className="text-lg sm:text-[22px] font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC] mt-0.5"
           >
             {title}
           </h2>
           {subtitle && (
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
+            <p className="text-sm text-[#475569] dark:text-[#CBD5E1] mt-1 leading-relaxed">
               {subtitle}
             </p>
           )}
@@ -131,9 +131,9 @@ export function RecommendedServicesSection({
 
         <Link
           to="/services"
-          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100 hover:bg-slate-900 hover:text-white hover:border-slate-900 dark:hover:bg-cyan-400 dark:hover:text-slate-950 dark:hover:border-cyan-400 text-xs font-bold transition-colors shrink-0 self-start sm:self-auto group"
+          className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#1E293B] dark:hover:border-[#475569] text-xs font-semibold transition-colors shrink-0 self-start sm:self-auto group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
         >
-          <Wrench className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400 group-hover:text-white dark:group-hover:text-slate-950 transition-colors" aria-hidden="true" />
+          <Wrench className="w-3.5 h-3.5 text-[#475569] dark:text-[#CBD5E1] group-hover:text-white transition-colors" aria-hidden="true" />
           <span>View All Services</span>
           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
         </Link>
@@ -144,21 +144,21 @@ export function RecommendedServicesSection({
           {Array.from({ length: maxItems }).map((_, idx) => (
             <div
               key={idx}
-              className="rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-3.5 min-h-[170px] sm:min-h-[190px] flex flex-col justify-between"
+              className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-3.5 min-h-[170px] sm:min-h-[190px] flex flex-col justify-between"
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between">
-                  <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800" />
-                  <div className="w-12 h-5 rounded-md bg-slate-100 dark:bg-slate-800" />
+                  <div className="w-9 h-9 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B]" />
+                  <div className="w-12 h-4 rounded bg-[#F1F5F9] dark:bg-[#1E293B]" />
                 </div>
                 <div className="space-y-2">
-                  <div className="w-24 h-3 rounded bg-slate-100 dark:bg-slate-800" />
-                  <div className="w-full h-4 rounded bg-slate-100 dark:bg-slate-800" />
+                  <div className="w-24 h-3 rounded bg-[#F1F5F9] dark:bg-[#1E293B]" />
+                  <div className="w-full h-4 rounded bg-[#F1F5F9] dark:bg-[#1E293B]" />
                 </div>
               </div>
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <div className="w-20 h-5 rounded bg-slate-100 dark:bg-slate-800" />
-                <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800" />
+              <div className="pt-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
+                <div className="w-20 h-5 rounded bg-[#F1F5F9] dark:bg-[#1E293B]" />
+                <div className="w-7 h-7 rounded-lg bg-[#F1F5F9] dark:bg-[#1E293B]" />
               </div>
             </div>
           ))}
@@ -193,51 +193,51 @@ export function RecommendedServicesSection({
                     navigate(serviceUrl);
                   }
                 }}
-                className={`group bg-white dark:bg-[#111827] rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 hover:border-cyan-600/60 dark:hover:border-cyan-400/60 p-2.5 sm:p-3.5 h-full flex flex-col justify-between hover:shadow-lg dark:hover:shadow-none hover:-translate-y-1 ${catInfo.cardHover} transition-all duration-200 cursor-pointer relative overflow-hidden select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 min-h-[170px] sm:min-h-[190px]`}
+                className="group bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#1E293B]/45 dark:hover:border-[#475569] p-3 sm:p-4 h-full flex flex-col justify-between hover:shadow-sm dark:hover:shadow-none transition-all duration-200 cursor-pointer relative overflow-hidden select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] min-h-[170px] sm:min-h-[190px]"
               >
-                {/* Top: Category Icon Badge & Brand Pill (Exact Services Page Card Style - No Images) */}
-                <div className="space-y-1.5 sm:space-y-2">
-                  <div className="flex items-start justify-between gap-1.5">
+                {/* Top: Category Icon Badge & Unboxed Brand Label */}
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
                     <div
-                      className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl ${catInfo.bgClass} flex items-center justify-center border border-slate-100 dark:border-slate-800 group-hover:scale-105 transition-transform shrink-0 shadow-2xs`}
+                      className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${catInfo.bgClass} flex items-center justify-center border border-[#E2E8F0] dark:border-[#1E293B] shrink-0`}
                     >
                       <CategoryIcon className={`w-4 h-4 sm:w-5 sm:h-5 ${catInfo.iconClass}`} />
                     </div>
 
-                    <span className="text-[9px] sm:text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded-md tracking-wider truncate max-w-[70px] sm:max-w-[90px] shrink-0">
+                    <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate max-w-[80px] sm:max-w-[100px] shrink-0">
                       {item.brand}
                     </span>
                   </div>
 
                   {/* Device Model & Service Name */}
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate">
                       {isTablet ? (
-                        <Tablet className="w-3 h-3 text-cyan-600 dark:text-cyan-400 shrink-0" />
+                        <Tablet className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] shrink-0" />
                       ) : isLaptop ? (
-                        <Laptop className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+                        <Laptop className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] shrink-0" />
                       ) : isTv ? (
-                        <Tv className="w-3 h-3 text-amber-500 shrink-0" />
+                        <Tv className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] shrink-0" />
                       ) : (
-                        <Smartphone className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
+                        <Smartphone className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] shrink-0" />
                       )}
                       <span className="truncate">{fullDeviceName}</span>
                     </div>
 
-                    <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-slate-50 tracking-tight leading-snug group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors line-clamp-2 min-h-[2rem] sm:min-h-[2.25rem] flex items-center">
+                    <h3 className="text-[15px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] tracking-tight leading-snug group-hover:text-[#111318] dark:group-hover:text-white transition-colors line-clamp-2 min-h-[2.5rem] flex items-center">
                       {displayServiceTitle}
                     </h3>
                   </div>
                 </div>
 
                 {/* Bottom: NPR Service Price & Chevron Action Indicator */}
-                <div className="pt-2 sm:pt-2.5 mt-2 sm:mt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5">
-                  <div className="min-w-0 flex-1">
+                <div className="pt-2.5 mt-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-1.5">
+                  <div className="min-w-0 flex-1 tabular-nums">
                     {renderServicePriceBadge(item)}
                   </div>
 
                   <div
-                    className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-slate-900 dark:group-hover:bg-cyan-400 text-slate-500 group-hover:text-white dark:text-slate-400 dark:group-hover:text-slate-950 flex items-center justify-center shrink-0 transition-all duration-200 shadow-2xs"
+                    className="w-7 h-7 rounded-lg bg-[#F1F5F9] dark:bg-[#1E293B] group-hover:bg-[#111318] dark:group-hover:bg-[#334155] text-[#475569] group-hover:text-white dark:text-[#CBD5E1] flex items-center justify-center shrink-0 transition-all duration-200"
                     aria-hidden="true"
                   >
                     <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />

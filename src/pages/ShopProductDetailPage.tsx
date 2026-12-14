@@ -201,20 +201,20 @@ export default function ShopProductDetailPage() {
 
   if (loadError && !product) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-slate-50 flex flex-col">
-        <main className="flex-1 flex items-center justify-center px-4 pt-[84px] sm:pt-24 lg:pt-28 pb-20">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-[#1E293B] dark:text-[#F8FAFC] flex flex-col">
+        <main className="flex-1 flex items-center justify-center px-4 pt-[calc(84px+env(safe-area-inset-top,0px))] sm:pt-24 lg:pt-28 pb-24">
           <div className="max-w-lg w-full rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#111827] p-8 sm:p-10 text-center space-y-5 shadow-sm">
             <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400">
               <AlertTriangle className="w-8 h-8" aria-hidden="true" />
             </div>
             <div className="space-y-2">
-              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-rose-700 dark:text-rose-400">
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-400 tracking-wide">
                 Connection Issue
               </p>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+              <h1 className="text-2xl font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC]">
                 Unable to Load Product Details
               </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
                 {loadError}
               </p>
             </div>
@@ -222,14 +222,14 @@ export default function ShopProductDetailPage() {
               <button
                 type="button"
                 onClick={() => loadProduct()}
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-cyan-400 dark:hover:bg-cyan-300 text-white dark:text-slate-950 font-extrabold text-sm cursor-pointer transition-colors"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#111318] hover:bg-[#1E293B] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:border dark:border-[#334155] text-white font-semibold text-sm cursor-pointer transition-colors"
               >
                 <RefreshCw className="w-4 h-4" aria-hidden="true" />
                 Retry
               </button>
               <Link
                 to="/shop"
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-900 dark:text-slate-100 hover:bg-slate-900 hover:text-white hover:border-slate-900 dark:hover:bg-cyan-400 dark:hover:text-slate-950 dark:hover:border-cyan-400 font-bold text-sm transition-colors"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#334155] font-semibold text-sm transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back to Shop
@@ -244,7 +244,7 @@ export default function ShopProductDetailPage() {
 
   if (notFound || !product) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-slate-50 flex flex-col">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-[#1E293B] dark:text-[#F8FAFC] flex flex-col">
         <PageSeo
           title="Product Unavailable | MTS Lab Store"
           description="This product is currently unavailable or unpublished."
@@ -252,26 +252,26 @@ export default function ShopProductDetailPage() {
           noindex={true}
           nofollow={true}
         />
-        <main className="flex-1 flex items-center justify-center px-4 pt-[84px] sm:pt-24 lg:pt-28 pb-20">
-          <div className="max-w-lg w-full rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-8 sm:p-10 text-center space-y-5 shadow-sm">
-            <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center mx-auto text-slate-400 dark:text-slate-500">
+        <main className="flex-1 flex items-center justify-center px-4 pt-[calc(84px+env(safe-area-inset-top,0px))] sm:pt-24 lg:pt-28 pb-24">
+          <div className="max-w-lg w-full rounded-3xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-8 sm:p-10 text-center space-y-5 shadow-sm">
+            <div className="w-16 h-16 rounded-2xl bg-[#F1F5F9] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] flex items-center justify-center mx-auto text-[#64748B] dark:text-[#94A3B8]">
               <Package className="w-8 h-8" aria-hidden="true" />
             </div>
             <div className="space-y-2">
-              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400">
+              <p className="text-xs font-semibold text-[#92400E] dark:text-[#F59E0B] tracking-wide">
                 Product Unavailable
               </p>
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC]">
                 This Product Is Not Available Publicly
               </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
                 It may have been archived, unpublished, or removed from our active storefront catalog. Browse our current parts and accessories or ask our team on WhatsApp.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
                 to="/shop"
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-cyan-400 dark:hover:bg-cyan-300 text-white dark:text-slate-950 font-extrabold text-sm transition-colors"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#111318] hover:bg-[#1E293B] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:border dark:border-[#334155] text-white font-semibold text-sm transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back to Shop
@@ -280,7 +280,7 @@ export default function ShopProductDetailPage() {
                 href={`https://wa.me/${fallbackWhatsapp}?text=Namaste%20MTS%20Lab%2C%20I%20am%20enquiring%20about%20a%20product%20from%20your%20store.`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#16a34a] hover:bg-[#15803d] dark:bg-[#25d366] dark:hover:bg-[#1fb958] text-white dark:text-[#081018] font-bold text-sm"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#16a34a] hover:bg-[#15803d] dark:bg-[#25d366] dark:hover:bg-[#1fb958] text-white dark:text-[#081018] font-semibold text-sm"
               >
                 Enquire on WhatsApp
               </a>
@@ -306,15 +306,15 @@ export default function ShopProductDetailPage() {
 
   const availabilityToneClass = {
     emerald:
-      'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/80',
+      'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/80',
     amber:
-      'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/80',
+      'bg-[#B45309]/10 text-[#92400E] border-[#B45309]/25 dark:bg-[#B45309]/20 dark:text-[#FCD34D] dark:border-[#B45309]/40',
     sky:
-      'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/80',
+      'bg-[#312E81]/10 text-[#312E81] border-[#312E81]/20 dark:bg-[#312E81]/35 dark:text-[#C7D2FE] dark:border-[#4338CA]/40',
     cyan:
-      'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800/80',
+      'bg-[#F1F5F9] text-[#475569] border-[#E2E8F0] dark:bg-[#1E293B] dark:text-[#CBD5E1] dark:border-[#334155]',
     rose:
-      'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/80',
+      'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/80',
   }[availability.tone];
 
   const AvailabilityIcon =
@@ -327,7 +327,7 @@ export default function ShopProductDetailPage() {
       : HelpCircle;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-slate-50 flex flex-col transition-colors">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-[#1E293B] dark:text-[#F8FAFC] flex flex-col transition-colors">
       <PageSeo
         title={seoTitle}
         description={seoDesc}
@@ -342,37 +342,37 @@ export default function ShopProductDetailPage() {
         nofollow={Boolean(product.noIndex)}
       />
 
-      <main className="flex-1 pt-[84px] sm:pt-24 lg:pt-28 pb-24 md:pb-20">
+      <main className="flex-1 pt-[calc(84px+env(safe-area-inset-top,0px))] sm:pt-24 lg:pt-28 pb-28 md:pb-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
           {/* 1. Top Bar: Back Button + Breadcrumb */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <nav
               aria-label="Breadcrumb"
-              className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 flex-wrap"
+              className="flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#94A3B8] flex-wrap"
             >
-              <Link to="/" className="hover:text-slate-900 dark:hover:text-white transition-colors">
+              <Link to="/" className="hover:text-[#111318] dark:hover:text-white transition-colors">
                 Home
               </Link>
               <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <Link to="/shop" className="hover:text-slate-900 dark:hover:text-white transition-colors">
+              <Link to="/shop" className="hover:text-[#111318] dark:hover:text-white transition-colors">
                 Shop
               </Link>
               <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <Link
                 to={`/shop?category=${encodeURIComponent(product.category)}`}
-                className="hover:text-slate-900 dark:hover:text-white transition-colors"
+                className="hover:text-[#111318] dark:hover:text-white transition-colors"
               >
                 {product.category}
               </Link>
               <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="text-slate-900 dark:text-slate-100 font-bold truncate max-w-[260px]">
+              <span className="text-[#1E293B] dark:text-[#F8FAFC] font-semibold truncate max-w-[260px]">
                 {product.name}
               </span>
             </nav>
 
             <Link
               to="/shop"
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100 hover:bg-slate-900 hover:text-white hover:border-slate-900 dark:hover:bg-cyan-400 dark:hover:text-slate-950 dark:hover:border-cyan-400 text-xs font-bold transition-colors shrink-0"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#1E293B] dark:hover:border-[#475569] text-xs font-semibold transition-colors shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back to Shop</span>
@@ -425,7 +425,7 @@ export default function ShopProductDetailPage() {
               {!imageLoaded && activeImage?.url && !imageError && <ShopProductGallerySkeleton />}
               <div
                 className={cn(
-                  'relative aspect-square rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 sm:p-8 flex items-center justify-center shadow-2xs',
+                  'relative aspect-square rounded-2xl sm:rounded-3xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-5 sm:p-8 flex items-center justify-center shadow-2xs',
                   !imageLoaded && activeImage?.url && !imageError && 'sr-only'
                 )}
               >
@@ -452,9 +452,9 @@ export default function ShopProductDetailPage() {
                     />
                   </picture>
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 bg-slate-100/80 dark:bg-slate-800/70 rounded-2xl p-6 text-center">
+                  <div className="w-full h-full flex flex-col items-center justify-center text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-slate-800/70 rounded-2xl p-6 text-center">
                     <Package className="w-16 h-16 opacity-45" aria-hidden="true" />
-                    <span className="text-xs font-semibold mt-3 text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-medium mt-3 text-[#475569] dark:text-[#CBD5E1]">
                       Image unavailable for {product.name}
                     </span>
                   </div>
@@ -472,7 +472,7 @@ export default function ShopProductDetailPage() {
                         setImageError(false);
                         setImageLoaded(false);
                       }}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-slate-100 flex items-center justify-center shadow-xs hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-white/95 dark:bg-[#111827]/95 text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center shadow-xs hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -486,7 +486,7 @@ export default function ShopProductDetailPage() {
                         setImageError(false);
                         setImageLoaded(false);
                       }}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-slate-100 flex items-center justify-center shadow-xs hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-white/95 dark:bg-[#111827]/95 text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center shadow-xs hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -510,10 +510,10 @@ export default function ShopProductDetailPage() {
                         aria-label={`View image ${idx + 1} of ${product.name}`}
                         aria-pressed={isSelected}
                         className={cn(
-                          'aspect-square rounded-xl overflow-hidden border-2 p-1.5 transition-all cursor-pointer bg-white dark:bg-[#111827] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50',
+                          'aspect-square rounded-xl overflow-hidden border-2 p-1.5 transition-all cursor-pointer bg-white dark:bg-[#111827] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
                           isSelected
-                            ? 'border-cyan-600 dark:border-cyan-400 ring-2 ring-cyan-600/20 dark:ring-cyan-400/25'
-                            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                            ? 'border-[#111318] dark:border-[#F8FAFC] ring-2 ring-[#1E293B]/20 dark:ring-[#F8FAFC]/25'
+                            : 'border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
                         )}
                       >
                         <img
@@ -536,33 +536,33 @@ export default function ShopProductDetailPage() {
             {/* 3. Details, Compatibility, Pricing & WhatsApp Enquiry Card */}
             <div className="lg:col-span-6 space-y-6">
               <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                  <span className="text-cyan-700 dark:text-cyan-400 uppercase tracking-wider">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                  <span className="text-[#92400E] dark:text-[#F59E0B] tracking-wide">
                     {[product.brand, product.model, product.category].filter(Boolean).join(' · ') || 'MTS Lab Store'}
                   </span>
                   {product.sku && (
-                    <span className="text-slate-500 dark:text-slate-400 font-mono">
+                    <span className="text-[#64748B] dark:text-[#94A3B8] font-mono tabular-nums">
                       · SKU: {product.sku}
                     </span>
                   )}
                 </div>
 
-                <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-slate-50 leading-[1.12] text-balance">
+                <h1 className="text-2xl sm:text-[34px] font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC] leading-[1.15] text-balance">
                   {product.name}
                 </h1>
 
                 {product.shortDescription && (
-                  <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
                     {product.shortDescription}
                   </p>
                 )}
               </div>
 
               {/* Pricing & Enquiry Action Card */}
-              <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 sm:p-6 space-y-5 shadow-2xs">
-                <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="rounded-2xl sm:rounded-3xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-5 sm:p-6 space-y-5 shadow-2xs">
+                <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-[#E2E8F0] dark:border-[#1E293B]">
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <p className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
                       MTS Lab Price (NPR)
                     </p>
                     {(() => {
@@ -576,12 +576,12 @@ export default function ShopProductDetailPage() {
                       const eff = hasDisc ? disc! : base;
                       if (Number.isFinite(eff) && eff > 0) {
                         return (
-                          <div className="flex items-baseline gap-2.5 flex-wrap mt-1">
-                            <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                          <div className="flex items-baseline gap-2.5 flex-wrap mt-1 tabular-nums">
+                            <span className="text-2xl sm:text-3xl font-bold text-[#111318] dark:text-white tracking-tight">
                               {formatNPR(eff, { decimals: 0 })}
                             </span>
                             {hasDisc && (
-                              <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 line-through">
+                              <span className="text-sm font-medium text-[#64748B] dark:text-[#94A3B8] line-through">
                                 {formatNPR(base, { decimals: 0 })}
                               </span>
                             )}
@@ -589,14 +589,14 @@ export default function ShopProductDetailPage() {
                         );
                       }
                       return (
-                        <p className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1">
+                        <p className="text-lg sm:text-xl font-bold text-[#111318] dark:text-white mt-1">
                           {product.priceLabel || 'Price on Request'}
                         </p>
                       );
                     })()}
                   </div>
 
-                  <div className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-extrabold', availabilityToneClass)}>
+                  <div className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold', availabilityToneClass)}>
                     <AvailabilityIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{availability.label}</span>
                   </div>
@@ -613,15 +613,15 @@ export default function ShopProductDetailPage() {
                   />
                   <a
                     href="tel:9869276668"
-                    className="inline-flex items-center justify-center gap-2 h-12 px-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-900 dark:text-slate-100 hover:bg-slate-900 hover:text-white hover:border-slate-900 dark:hover:bg-cyan-400 dark:hover:text-slate-950 dark:hover:border-cyan-400 text-sm font-bold transition-colors"
+                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-2xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#334155] dark:hover:border-[#475569] text-sm font-semibold transition-colors"
                   >
                     <Phone className="w-4 h-4" aria-hidden="true" />
                     Call Lab
                   </a>
                 </div>
 
-                <div className="flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400 pt-1">
-                  <ShieldCheck className="w-4 h-4 text-cyan-700 dark:text-cyan-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="flex items-start gap-2.5 text-xs text-[#64748B] dark:text-[#94A3B8] pt-1 leading-relaxed">
+                  <ShieldCheck className="w-4 h-4 text-[#475569] dark:text-[#CBD5E1] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     {shopConfig?.whatsapp?.enquiryIntroText ||
                       'Direct enquiry connects with our New Road Kathmandu lab (+977 9869276668) to confirm stock, compatibility, and branch pickup or installation.'}
@@ -631,12 +631,12 @@ export default function ShopProductDetailPage() {
 
               {/* AEO Quick Answer Summary */}
               {product.aeoDirectAnswer && (
-                <div className="rounded-3xl border border-cyan-600/25 dark:border-cyan-400/30 bg-cyan-50/70 dark:bg-[#111827] p-5 space-y-2">
-                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400 flex items-center gap-1.5">
+                <div className="rounded-2xl sm:rounded-3xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] p-5 space-y-2">
+                  <p className="text-xs font-semibold text-[#92400E] dark:text-[#F59E0B] flex items-center gap-1.5">
                     <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                     Quick Answer &amp; Lab Summary
                   </p>
-                  <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                  <p className="text-sm text-[#1E293B] dark:text-[#CBD5E1] leading-relaxed">
                     {product.aeoDirectAnswer}
                   </p>
                 </div>
@@ -644,18 +644,18 @@ export default function ShopProductDetailPage() {
 
               {/* Full Description & Technical Notes */}
               {(product.fullDescription || product.description || specs.technicalDetails) && (
-                <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 sm:p-6 space-y-3">
-                  <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-slate-50 flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-cyan-700 dark:text-cyan-400" aria-hidden="true" />
+                <div className="rounded-2xl sm:rounded-3xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-5 sm:p-6 space-y-3">
+                  <h2 className="text-[15px] sm:text-base font-semibold text-[#1E293B] dark:text-[#F8FAFC] flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[#475569] dark:text-[#CBD5E1]" aria-hidden="true" />
                     Product Overview &amp; Technical Details
                   </h2>
                   {(product.fullDescription || product.description) && (
-                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                    <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed whitespace-pre-line">
                       {product.fullDescription || product.description}
                     </p>
                   )}
                   {specs.technicalDetails && (
-                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed pt-2 border-t border-slate-100 dark:border-slate-800 whitespace-pre-line">
+                    <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B] whitespace-pre-line">
                       {specs.technicalDetails}
                     </p>
                   )}
@@ -664,21 +664,21 @@ export default function ShopProductDetailPage() {
 
               {/* Specifications & Compatibility Table */}
               {specRows.length > 0 && (
-                <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 flex items-center gap-2">
-                    <Cpu className="w-4 h-4 text-cyan-700 dark:text-cyan-400" aria-hidden="true" />
-                    <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-slate-50">
+                <div className="rounded-2xl sm:rounded-3xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#1E293B]/60 flex items-center gap-2">
+                    <Cpu className="w-4 h-4 text-[#475569] dark:text-[#CBD5E1]" aria-hidden="true" />
+                    <h2 className="text-[15px] sm:text-base font-semibold text-[#1E293B] dark:text-[#F8FAFC]">
                       Specifications &amp; Compatibility
                     </h2>
                   </div>
-                  <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
+                  <dl className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B] text-sm">
                     {specRows.map((row, idx) => (
                       <div key={`${row.label}-${idx}`} className="px-5 py-3 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4">
-                        <dt className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <dt className="font-medium text-[#64748B] dark:text-[#94A3B8] flex items-center gap-1.5">
                           <Tag className="w-3 h-3 opacity-60 shrink-0 hidden sm:inline" aria-hidden="true" />
                           {row.label}
                         </dt>
-                        <dd className="sm:col-span-2 font-semibold text-slate-900 dark:text-slate-100">
+                        <dd className="sm:col-span-2 font-semibold text-[#1E293B] dark:text-[#F8FAFC] tabular-nums">
                           {row.value}
                         </dd>
                       </div>
@@ -689,35 +689,35 @@ export default function ShopProductDetailPage() {
 
               {/* Authored AEO Product FAQs (matching FAQPage JSON-LD) */}
               {validFaqs.length > 0 && (
-                <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 flex items-center gap-2">
-                    <HelpCircle className="w-4 h-4 text-cyan-700 dark:text-cyan-400" aria-hidden="true" />
-                    <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-slate-50">
+                <div className="rounded-2xl sm:rounded-3xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#1E293B]/60 flex items-center gap-2">
+                    <HelpCircle className="w-4 h-4 text-[#475569] dark:text-[#CBD5E1]" aria-hidden="true" />
+                    <h2 className="text-[15px] sm:text-base font-semibold text-[#1E293B] dark:text-[#F8FAFC]">
                       Frequently Asked Questions
                     </h2>
                   </div>
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                     {validFaqs.map((faq) => {
                       const isOpen = openFaqId === faq.id;
                       return (
-                        <div key={faq.id} className="px-5 py-3.5">
+                        <div key={faq.id} className="px-5 py-2.5">
                           <button
                             type="button"
                             onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
                             aria-expanded={isOpen}
-                            className="w-full flex items-center justify-between gap-3 text-left text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 cursor-pointer"
+                            className="w-full min-h-[44px] py-1.5 flex items-center justify-between gap-3 text-left text-sm font-semibold text-[#1E293B] dark:text-[#F8FAFC] cursor-pointer"
                           >
                             <span>{faq.question}</span>
                             <ChevronDown
                               className={cn(
-                                'w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0 transition-transform',
-                                isOpen && 'rotate-180 text-cyan-700 dark:text-cyan-400'
+                                'w-4 h-4 text-[#64748B] dark:text-[#94A3B8] shrink-0 transition-transform',
+                                isOpen && 'rotate-180 text-[#111318] dark:text-[#F8FAFC]'
                               )}
                               aria-hidden="true"
                             />
                           </button>
                           {isOpen && (
-                            <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            <p className="pb-2 text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
                               {faq.answer}
                             </p>
                           )}
@@ -732,34 +732,34 @@ export default function ShopProductDetailPage() {
 
           {/* Related Published Products */}
           {relatedProducts.length > 0 && (
-            <section className="pt-8 border-t border-slate-200 dark:border-slate-800 space-y-6">
+            <section className="pt-8 border-t border-[#E2E8F0] dark:border-[#1E293B] space-y-6">
               <div className="flex items-end justify-between gap-4">
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400">
+                  <p className="text-xs font-semibold text-[#92400E] dark:text-[#F59E0B] tracking-wide">
                     Explore Similar Stock
                   </p>
-                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-50">
+                  <h2 className="text-lg sm:text-[22px] font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC] mt-0.5">
                     Related Products
                   </h2>
                 </div>
                 <Link
                   to="/shop"
-                  className="text-xs font-bold text-cyan-700 dark:text-cyan-400 hover:underline"
+                  className="text-xs font-semibold text-[#111318] dark:text-[#F8FAFC] hover:underline"
                 >
                   View Full Storefront
                 </Link>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
                 {relatedProducts.map((rel) => {
                   return (
                     <div
                       key={rel.id}
-                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden flex flex-col justify-between"
+                      className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden flex flex-col justify-between"
                     >
                       <Link
                         to={`/shop/${rel.slug}`}
-                        className="aspect-[4/3] bg-slate-100/80 dark:bg-slate-800/70 border-b border-slate-100 dark:border-slate-800 p-3 flex items-center justify-center overflow-hidden"
+                        className="aspect-[4/3] bg-[#F8FAFC] dark:bg-slate-800/70 border-b border-[#E2E8F0] dark:border-[#1E293B] p-3 flex items-center justify-center overflow-hidden"
                       >
                         {rel.imageUrl ? (
                           <img
@@ -771,27 +771,27 @@ export default function ShopProductDetailPage() {
                             className="w-full h-full object-contain hover:scale-[1.03] transition-transform duration-300"
                           />
                         ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 text-center">
+                          <div className="w-full h-full flex flex-col items-center justify-center text-[#64748B] dark:text-[#94A3B8] text-center">
                             <Package className="w-8 h-8 opacity-45" aria-hidden="true" />
-                            <span className="text-[10px] font-semibold mt-1.5">Image unavailable</span>
+                            <span className="text-[11px] font-medium mt-1.5">Image unavailable</span>
                           </div>
                         )}
                       </Link>
-                      <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3">
+                      <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-3">
                         <div className="space-y-1">
-                          <p className="text-[11px] font-bold text-cyan-700 dark:text-cyan-400 truncate">
+                          <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate">
                             {[rel.brand, rel.category].filter(Boolean).join(' · ') || 'MTS Lab Store'}
                           </p>
                           <Link to={`/shop/${rel.slug}`} className="block">
-                            <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 line-clamp-2 hover:text-cyan-700 dark:hover:text-cyan-400 transition-colors">
+                            <h3 className="text-[14px] sm:text-[15px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] line-clamp-2 hover:text-[#111318] dark:hover:text-white transition-colors">
                               {rel.name}
                             </h3>
                           </Link>
                         </div>
-                        <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                          <div className="flex items-baseline gap-1.5 flex-wrap">
+                        <div className="space-y-2 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+                          <div className="flex items-baseline gap-1.5 flex-wrap tabular-nums">
                             {Number(rel.discountPrice || rel.price || 0) > 0 ? (
-                              <span className="text-sm font-black text-slate-900 dark:text-white">
+                              <span className="text-sm sm:text-base font-bold text-[#111318] dark:text-white">
                                 {formatNPR(
                                   rel.discountPrice &&
                                     rel.discountPrice > 0 &&
@@ -802,14 +802,14 @@ export default function ShopProductDetailPage() {
                                 )}
                               </span>
                             ) : (
-                              <span className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                              <span className="text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
                                 {rel.priceLabel || 'Price on Request'}
                               </span>
                             )}
                           </div>
                           <Link
                             to={`/shop/${rel.slug}`}
-                            className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-900 dark:text-slate-100 hover:bg-slate-900 hover:text-white hover:border-slate-900 dark:hover:bg-cyan-400 dark:hover:text-slate-950 dark:hover:border-cyan-400 text-xs font-bold inline-flex items-center justify-center transition-colors"
+                            className="w-full min-h-[44px] sm:min-h-[40px] rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#334155] dark:hover:border-[#475569] text-xs font-semibold inline-flex items-center justify-center transition-colors"
                           >
                             View Details
                           </Link>
@@ -825,9 +825,9 @@ export default function ShopProductDetailPage() {
       </main>
 
       {/* Mobile Sticky Bottom Enquiry Bar (Stacked above MobileBottomNav) */}
-      <div className="md:hidden fixed bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px))] inset-x-0 z-30 bg-white/95 dark:bg-[#090D16]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between gap-3 shadow-lg">
+      <div className="md:hidden fixed bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px))] inset-x-0 z-30 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] px-4 py-2 flex items-center justify-between gap-3 shadow-lg">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+          <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] truncate tabular-nums">
             {Number(product.discountPrice || product.price || 0) > 0
               ? formatNPR(
                   product.discountPrice &&
@@ -839,7 +839,7 @@ export default function ShopProductDetailPage() {
                 )
               : product.category || 'MTS Lab'}
           </p>
-          <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+          <p className="text-xs sm:text-sm font-semibold text-[#1E293B] dark:text-white truncate">
             {product.name}
           </p>
         </div>
