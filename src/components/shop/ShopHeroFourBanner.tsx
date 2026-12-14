@@ -118,7 +118,7 @@ function renderCtaLink(
 ) {
   const safeUrl = sanitizeShopCtaUrl(rawUrl) || (rawUrl?.startsWith('#') ? rawUrl : null);
   const className = cn(
-    'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all',
+    'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-all',
     variant === 'primary'
       ? 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-sm'
       : 'bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-xs'
@@ -162,7 +162,7 @@ function StaticBannerCard({
   const content = (
     <div
       className={cn(
-        'group relative w-full h-full rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-900 shadow-xs',
+        'group relative w-full h-full rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-zinc-950 shadow-xs',
         className
       )}
     >
@@ -187,14 +187,14 @@ function StaticBannerCard({
           className="w-full h-full object-cover object-center opacity-85 group-hover:scale-105 transition-transform duration-500"
         />
       </picture>
-      <div className="relative z-10 w-full h-full bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent p-3 lg:p-3.5 flex flex-col justify-end">
+      <div className="relative z-10 w-full h-full bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3.5 md:p-2.5 lg:p-3.5 flex flex-col justify-end">
         {banner.subtitle && (
           <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-cyan-300 leading-none truncate">
             {banner.subtitle}
           </span>
         )}
         {banner.title && (
-          <p className="text-xs sm:text-sm font-semibold text-white leading-tight line-clamp-2 lg:line-clamp-1 mt-0.5">
+          <p className="text-sm md:text-xs lg:text-sm font-bold text-white leading-tight line-clamp-2 lg:line-clamp-1 mt-0.5">
             {banner.title}
           </p>
         )}
@@ -326,14 +326,14 @@ export function ShopHeroFourBanner({
       data-testid="shop-four-banner-hero"
       className="relative z-10 w-full max-w-7xl lg:max-w-6xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 lg:pt-0 lg:pb-0"
     >
-      {/* 4-Banner Layout: Left ~67% Main Slider + Right ~33% (Static Promo Stack) on Desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-stretch lg:h-[320px]">
+      {/* 4-Banner Layout: Single-column stack on Mobile (<640px), Proportional 12-col Grid on Tablet (md) & Desktop (lg) */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-stretch md:h-[260px] lg:h-[310px]">
         {/* Position 1: Main Sliding Banner */}
         <div
           className={cn(
-            'relative rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-950 shadow-sm',
-            resolvedStaticBanners.length > 0 ? 'lg:col-span-8' : 'lg:col-span-12',
-            'aspect-[4/5] sm:aspect-[16/8] lg:aspect-auto lg:min-h-[300px] lg:h-full'
+            'relative rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-zinc-950 shadow-sm',
+            resolvedStaticBanners.length > 0 ? 'md:col-span-8' : 'md:col-span-12',
+            'min-h-[210px] sm:min-h-[240px] md:min-h-0 md:h-full'
           )}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
@@ -374,23 +374,23 @@ export function ShopHeroFourBanner({
                   />
                 </picture>
 
-                <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-slate-950/92 via-slate-950/55 to-transparent p-5 sm:p-8 lg:px-14 lg:py-7 lg:pb-11 flex flex-col justify-end sm:justify-center">
-                  <div className="max-w-lg space-y-2">
+                <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-zinc-950/92 via-zinc-950/55 to-transparent p-4 pb-10 sm:px-12 sm:py-6 sm:pb-10 md:px-12 md:py-5 md:pb-10 lg:px-14 lg:py-7 lg:pb-11 flex flex-col justify-end md:justify-center">
+                  <div className="max-w-lg space-y-1.5 sm:space-y-2">
                     {slide.subtitle && (
                       <p className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-cyan-400">
                         {slide.subtitle}
                       </p>
                     )}
-                    <h1 className="text-xl sm:text-3xl lg:text-[26px] font-bold text-white leading-tight line-clamp-2">
+                    <h1 className="text-lg sm:text-2xl lg:text-[26px] font-bold text-white leading-snug lg:leading-tight line-clamp-2">
                       {slide.title}
                     </h1>
                     {slide.promotionalDescription && (
-                      <p className="text-xs sm:text-sm max-w-md text-slate-200 line-clamp-3 lg:line-clamp-2 leading-relaxed">
+                      <p className="text-xs sm:text-sm max-w-md text-zinc-200 line-clamp-2 leading-relaxed">
                         {slide.promotionalDescription}
                       </p>
                     )}
                     {(slide.ctaText || slide.secondaryCtaText) && (
-                      <div className="pt-1.5 flex flex-wrap items-center gap-2.5">
+                      <div className="pt-1 flex flex-wrap items-center gap-2.5">
                         {slide.ctaText &&
                           renderCtaLink(slide.ctaText, slideCtaSafe || slide.ctaUrl, 'primary')}
                         {slide.secondaryCtaText &&
@@ -410,7 +410,7 @@ export function ShopHeroFourBanner({
                 type="button"
                 aria-label="Previous hero banner"
                 onClick={goPrev}
-                className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 lg:h-8 lg:w-8 rounded-full bg-slate-950/65 hover:bg-slate-950/90 border border-white/15 text-white items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
+                className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full bg-zinc-950/65 hover:bg-zinc-950/90 border border-white/15 text-white items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -418,12 +418,12 @@ export function ShopHeroFourBanner({
                 type="button"
                 aria-label="Next hero banner"
                 onClick={goNext}
-                className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 lg:h-8 lg:w-8 rounded-full bg-slate-950/65 hover:bg-slate-950/90 border border-white/15 text-white items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
+                className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full bg-zinc-950/65 hover:bg-zinc-950/90 border border-white/15 text-white items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
 
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/55 backdrop-blur-xs border border-white/10">
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-950/60 backdrop-blur-xs border border-white/10">
                 {slides.map((s, idx) => (
                   <button
                     key={s.id}
@@ -444,40 +444,45 @@ export function ShopHeroFourBanner({
         </div>
 
         {/* Positions 2, 3, 4: Independent Static Banners (NEVER auto-slide) */}
-        {resolvedStaticBanners.length > 0 && (
-          <div
-            data-testid="shop-static-banners-group"
-            className={cn(
-              'lg:col-span-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-1 lg:h-full min-h-0',
-              resolvedStaticBanners.length === 1
-                ? 'gap-2.5 lg:gap-4 lg:grid-rows-1'
-                : resolvedStaticBanners.length === 2
-                ? 'gap-2.5 lg:gap-4 lg:grid-rows-2'
-                : 'gap-2.5 lg:gap-3 lg:grid-rows-3'
-            )}
-          >
-            {resolvedStaticBanners.map((banner, idx) => {
-              const isThirdOddOnMobile =
-                resolvedStaticBanners.length === 3 && idx === 2;
-              const isSingle = resolvedStaticBanners.length === 1;
-              return (
-                <div
-                  key={banner.id}
-                  className={cn(
-                    'min-h-0 overflow-hidden rounded-2xl',
-                    isSingle
-                      ? 'col-span-2 md:col-span-3 lg:col-span-1 aspect-[16/7] md:aspect-auto md:h-40 lg:h-full'
-                      : isThirdOddOnMobile
-                      ? 'col-span-2 md:col-span-1 lg:col-span-1 aspect-[16/7] md:aspect-auto md:h-40 lg:h-full'
-                      : 'col-span-1 lg:col-span-1 aspect-[4/3] md:aspect-auto md:h-40 lg:h-full'
-                  )}
-                >
-                  <StaticBannerCard banner={banner} />
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {resolvedStaticBanners.length > 0 && (() => {
+          const hasPairedSquareRow =
+            resolvedStaticBanners.some((b) => b.placement === 'SHOP_STATIC_1') &&
+            resolvedStaticBanners.some((b) => b.placement === 'SHOP_STATIC_2');
+
+          return (
+            <div
+              data-testid="shop-static-banners-group"
+              className={cn(
+                'md:col-span-4 grid grid-cols-2 md:grid-cols-1 md:h-full min-h-0',
+                resolvedStaticBanners.length === 1
+                  ? 'gap-3 md:gap-4 md:grid-rows-1'
+                  : resolvedStaticBanners.length === 2
+                  ? 'gap-3 md:gap-3.5 md:grid-rows-2'
+                  : 'gap-3 md:gap-2.5 lg:gap-3 md:grid-rows-3'
+              )}
+            >
+              {resolvedStaticBanners.map((banner) => {
+                const isPairedSquareCard =
+                  hasPairedSquareRow &&
+                  (banner.placement === 'SHOP_STATIC_1' || banner.placement === 'SHOP_STATIC_2');
+
+                return (
+                  <div
+                    key={banner.id}
+                    className={cn(
+                      'rounded-2xl overflow-hidden relative md:min-h-0 md:h-full',
+                      isPairedSquareCard
+                        ? 'aspect-square md:aspect-auto'
+                        : 'col-span-2 md:col-span-1 min-h-[112px] sm:min-h-[120px]'
+                    )}
+                  >
+                    <StaticBannerCard banner={banner} />
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
       </div>
     </section>
   );

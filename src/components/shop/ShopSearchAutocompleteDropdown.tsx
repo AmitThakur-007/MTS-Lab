@@ -104,8 +104,8 @@ export function ShopSearchAutocompleteDropdown({
                 className={cn(
                   'w-full min-h-[56px] px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer',
                   isHighlighted
-                    ? 'bg-zinc-100 dark:bg-zinc-800/90'
-                    : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
+                    ? 'bg-zinc-100 dark:bg-zinc-800'
+                    : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 )}
               >
                 <div className="w-11 h-11 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-1 flex items-center justify-center shrink-0 overflow-hidden">
@@ -195,7 +195,7 @@ export function ShopSearchAutocompleteDropdown({
         <button
           type="button"
           onClick={onSubmitSearch}
-          className="w-full min-h-[44px] px-3.5 py-2.5 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-950/70 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-xs font-bold text-blue-600 dark:text-cyan-400 flex items-center justify-between transition-colors cursor-pointer"
+          className="w-full min-h-[44px] px-3.5 py-2.5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-bold text-blue-600 dark:text-cyan-400 flex items-center justify-between transition-colors cursor-pointer"
         >
           <span className="truncate">
             Filter all {totalMatches} result{totalMatches === 1 ? '' : 's'} for &ldquo;

@@ -186,7 +186,7 @@ export default function ShopProductDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+      <div className="min-h-screen bg-zinc-50 dark:bg-black text-zinc-900 dark:text-zinc-100 flex flex-col">
         <main className="flex-1 pt-[84px] sm:pt-24 lg:pt-28">
           <ShopProductProfileSkeleton />
         </main>
@@ -201,9 +201,9 @@ export default function ShopProductDetailPage() {
 
   if (loadError && !product) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+      <div className="min-h-screen bg-zinc-50 dark:bg-black text-zinc-900 dark:text-zinc-100 flex flex-col">
         <main className="flex-1 flex items-center justify-center px-4 pt-[84px] sm:pt-24 lg:pt-28 pb-20">
-          <div className="max-w-lg w-full rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center space-y-5 shadow-sm">
+          <div className="max-w-lg w-full rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-zinc-900/90 p-8 sm:p-10 text-center space-y-5 shadow-sm">
             <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400">
               <AlertTriangle className="w-8 h-8" aria-hidden="true" />
             </div>
@@ -211,10 +211,10 @@ export default function ShopProductDetailPage() {
               <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-rose-700 dark:text-rose-400">
                 Connection Issue
               </p>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+              <h1 className="text-2xl font-black text-zinc-900 dark:text-white">
                 Unable to Load Product Details
               </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
                 {loadError}
               </p>
             </div>
@@ -222,14 +222,14 @@ export default function ShopProductDetailPage() {
               <button
                 type="button"
                 onClick={() => loadProduct()}
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-slate-900 dark:bg-[#56ccf2] text-white dark:text-[#081018] font-extrabold text-sm cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 font-extrabold text-sm cursor-pointer transition-colors"
               >
                 <RefreshCw className="w-4 h-4" aria-hidden="true" />
                 Retry
               </button>
               <Link
                 to="/shop"
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold text-sm"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-900 hover:text-white dark:hover:bg-white dark:hover:text-zinc-950 font-bold text-sm transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back to Shop
@@ -244,7 +244,7 @@ export default function ShopProductDetailPage() {
 
   if (notFound || !product) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+      <div className="min-h-screen bg-zinc-50 dark:bg-black text-zinc-900 dark:text-zinc-100 flex flex-col">
         <PageSeo
           title="Product Unavailable | MTS Lab Store"
           description="This product is currently unavailable or unpublished."
@@ -253,25 +253,25 @@ export default function ShopProductDetailPage() {
           nofollow={true}
         />
         <main className="flex-1 flex items-center justify-center px-4 pt-[84px] sm:pt-24 lg:pt-28 pb-20">
-          <div className="max-w-lg w-full rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center space-y-5 shadow-sm">
-            <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center mx-auto text-slate-400">
+          <div className="max-w-lg w-full rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-8 sm:p-10 text-center space-y-5 shadow-sm">
+            <div className="w-16 h-16 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mx-auto text-zinc-400 dark:text-zinc-500">
               <Package className="w-8 h-8" aria-hidden="true" />
             </div>
             <div className="space-y-2">
-              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-[#56ccf2]">
+              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-cyan-400">
                 Product Unavailable
               </p>
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+              <h1 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white">
                 This Product Is Not Available Publicly
               </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
                 It may have been archived, unpublished, or removed from our active storefront catalog. Browse our current parts and accessories or ask our team on WhatsApp.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
                 to="/shop"
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-slate-900 dark:bg-[#56ccf2] text-white dark:text-[#081018] font-extrabold text-sm"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 font-extrabold text-sm transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back to Shop
@@ -305,11 +305,16 @@ export default function ShopProductDetailPage() {
   const ogImg = resolveAbsoluteSeoImageUrl(product.ogImageUrl || activeImage?.url || product.imageUrl);
 
   const availabilityToneClass = {
-    emerald: 'text-emerald-700 dark:text-emerald-400',
-    amber: 'text-amber-700 dark:text-amber-400',
-    sky: 'text-sky-700 dark:text-sky-400',
-    cyan: 'text-cyan-700 dark:text-[#56ccf2]',
-    rose: 'text-rose-700 dark:text-rose-400',
+    emerald:
+      'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/80',
+    amber:
+      'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/80',
+    sky:
+      'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/80',
+    cyan:
+      'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800/80',
+    rose:
+      'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/80',
   }[availability.tone];
 
   const AvailabilityIcon =
@@ -322,7 +327,7 @@ export default function ShopProductDetailPage() {
       : HelpCircle;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-zinc-50 dark:bg-black text-zinc-900 dark:text-zinc-100 flex flex-col">
       <PageSeo
         title={seoTitle}
         description={seoDesc}
@@ -338,31 +343,41 @@ export default function ShopProductDetailPage() {
       />
 
       <main className="flex-1 pt-[84px] sm:pt-24 lg:pt-28 pb-24 md:pb-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          {/* 1. Breadcrumb */}
-          <nav
-            aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 flex-wrap"
-          >
-            <Link to="/" className="hover:text-slate-900 dark:hover:text-white transition-colors">
-              Home
-            </Link>
-            <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <Link to="/shop" className="hover:text-slate-900 dark:hover:text-white transition-colors">
-              Shop
-            </Link>
-            <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <Link
-              to={`/shop?category=${encodeURIComponent(product.category)}`}
-              className="hover:text-slate-900 dark:hover:text-white transition-colors"
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
+          {/* 1. Top Bar: Back Button + Breadcrumb */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <nav
+              aria-label="Breadcrumb"
+              className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400 flex-wrap"
             >
-              {product.category}
+              <Link to="/" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                Home
+              </Link>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <Link to="/shop" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+                Shop
+              </Link>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <Link
+                to={`/shop?category=${encodeURIComponent(product.category)}`}
+                className="hover:text-zinc-900 dark:hover:text-white transition-colors"
+              >
+                {product.category}
+              </Link>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="text-zinc-900 dark:text-zinc-100 font-bold truncate max-w-[260px]">
+                {product.name}
+              </span>
+            </nav>
+
+            <Link
+              to="/shop"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-950 dark:hover:border-white text-xs font-bold transition-colors shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Back to Shop</span>
             </Link>
-            <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="text-slate-900 dark:text-slate-100 font-bold truncate max-w-[260px]">
-              {product.name}
-            </span>
-          </nav>
+          </div>
 
           {/* Main 2-Column Hardware Showcase */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
@@ -410,7 +425,7 @@ export default function ShopProductDetailPage() {
               {!imageLoaded && activeImage?.url && !imageError && <ShopProductGallerySkeleton />}
               <div
                 className={cn(
-                  'relative aspect-square rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-8 flex items-center justify-center shadow-2xs',
+                  'relative aspect-square rounded-3xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 sm:p-8 flex items-center justify-center shadow-2xs',
                   !imageLoaded && activeImage?.url && !imageError && 'sr-only'
                 )}
               >
@@ -437,9 +452,9 @@ export default function ShopProductDetailPage() {
                     />
                   </picture>
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 bg-slate-50 dark:bg-slate-950 rounded-2xl p-6 text-center">
+                  <div className="w-full h-full flex flex-col items-center justify-center text-zinc-400 dark:text-zinc-500 bg-zinc-50 dark:bg-zinc-950 rounded-2xl p-6 text-center">
                     <Package className="w-16 h-16 opacity-45" aria-hidden="true" />
-                    <span className="text-xs font-semibold mt-3 text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-semibold mt-3 text-zinc-500 dark:text-zinc-400">
                       Image unavailable for {product.name}
                     </span>
                   </div>
@@ -457,7 +472,7 @@ export default function ShopProductDetailPage() {
                         setImageError(false);
                         setImageLoaded(false);
                       }}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-xs hover:bg-white dark:hover:bg-slate-800 cursor-pointer"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 text-zinc-800 dark:text-zinc-100 flex items-center justify-center shadow-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -471,7 +486,7 @@ export default function ShopProductDetailPage() {
                         setImageError(false);
                         setImageLoaded(false);
                       }}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-xs hover:bg-white dark:hover:bg-slate-800 cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 text-zinc-800 dark:text-zinc-100 flex items-center justify-center shadow-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -495,10 +510,10 @@ export default function ShopProductDetailPage() {
                         aria-label={`View image ${idx + 1} of ${product.name}`}
                         aria-pressed={isSelected}
                         className={cn(
-                          'aspect-square rounded-xl overflow-hidden border-2 p-1.5 transition-all cursor-pointer bg-white dark:bg-slate-900 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]',
+                          'aspect-square rounded-xl overflow-hidden border-2 p-1.5 transition-all cursor-pointer bg-white dark:bg-zinc-900 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]',
                           isSelected
-                            ? 'border-cyan-600 dark:border-[#38bdf8] ring-2 ring-cyan-500/20 dark:ring-[#38bdf8]/30'
-                            : 'border-slate-200 dark:border-slate-800 opacity-80 hover:opacity-100'
+                            ? 'border-zinc-950 dark:border-white ring-2 ring-zinc-950/15 dark:ring-white/25'
+                            : 'border-zinc-200 dark:border-zinc-800 opacity-80 hover:opacity-100'
                         )}
                       >
                         <img
@@ -522,32 +537,32 @@ export default function ShopProductDetailPage() {
             <div className="lg:col-span-6 space-y-6">
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                  <span className="text-cyan-700 dark:text-[#56ccf2] uppercase tracking-wider">
+                  <span className="text-blue-600 dark:text-cyan-400 uppercase tracking-wider">
                     {[product.brand, product.model, product.category].filter(Boolean).join(' · ') || 'MTS Lab Store'}
                   </span>
                   {product.sku && (
-                    <span className="text-slate-500 dark:text-slate-400 font-mono">
+                    <span className="text-zinc-500 dark:text-zinc-400 font-mono">
                       · SKU: {product.sku}
                     </span>
                   )}
                 </div>
 
-                <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.12] text-balance">
+                <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-zinc-900 dark:text-white leading-[1.12] text-balance">
                   {product.name}
                 </h1>
 
                 {product.shortDescription && (
-                  <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
                     {product.shortDescription}
                   </p>
                 )}
               </div>
 
               {/* Pricing & Enquiry Action Card */}
-              <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-5 shadow-2xs">
-                <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 space-y-5 shadow-2xs">
+                <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       MTS Lab Price (NPR)
                     </p>
                     {(() => {
@@ -562,11 +577,11 @@ export default function ShopProductDetailPage() {
                       if (Number.isFinite(eff) && eff > 0) {
                         return (
                           <div className="flex items-baseline gap-2.5 flex-wrap mt-1">
-                            <span className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+                            <span className="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight">
                               {formatNPR(eff, { decimals: 0 })}
                             </span>
                             {hasDisc && (
-                              <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 line-through">
+                              <span className="text-sm font-semibold text-zinc-400 dark:text-zinc-500 line-through">
                                 {formatNPR(base, { decimals: 0 })}
                               </span>
                             )}
@@ -574,14 +589,14 @@ export default function ShopProductDetailPage() {
                         );
                       }
                       return (
-                        <p className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1">
+                        <p className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white mt-1">
                           {product.priceLabel || 'Price on Request'}
                         </p>
                       );
                     })()}
                   </div>
 
-                  <div className={cn('inline-flex items-center gap-1.5 text-xs font-extrabold', availabilityToneClass)}>
+                  <div className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-extrabold', availabilityToneClass)}>
                     <AvailabilityIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{availability.label}</span>
                   </div>
@@ -598,15 +613,15 @@ export default function ShopProductDetailPage() {
                   />
                   <a
                     href="tel:9869276668"
-                    className="inline-flex items-center justify-center gap-2 h-12 px-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm font-bold text-slate-900 dark:text-white transition-colors"
+                    className="inline-flex items-center justify-center gap-2 h-12 px-5 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-950 dark:hover:border-white text-sm font-bold transition-colors"
                   >
                     <Phone className="w-4 h-4" aria-hidden="true" />
                     Call Lab
                   </a>
                 </div>
 
-                <div className="flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400 pt-1">
-                  <ShieldCheck className="w-4 h-4 text-cyan-700 dark:text-[#56ccf2] shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="flex items-start gap-2.5 text-xs text-zinc-500 dark:text-zinc-400 pt-1">
+                  <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-cyan-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     {shopConfig?.whatsapp?.enquiryIntroText ||
                       'Direct enquiry connects with our New Road Kathmandu lab (+977 9869276668) to confirm stock, compatibility, and branch pickup or installation.'}
@@ -616,12 +631,12 @@ export default function ShopProductDetailPage() {
 
               {/* AEO Quick Answer Summary */}
               {product.aeoDirectAnswer && (
-                <div className="rounded-3xl border border-cyan-500/30 dark:border-[#38bdf8]/30 bg-cyan-50/70 dark:bg-slate-900 p-5 space-y-2">
-                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-[#56ccf2] flex items-center gap-1.5">
+                <div className="rounded-3xl border border-cyan-500/30 dark:border-cyan-400/30 bg-cyan-50/70 dark:bg-zinc-900/90 p-5 space-y-2">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400 flex items-center gap-1.5">
                     <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                     Quick Answer &amp; Lab Summary
                   </p>
-                  <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                  <p className="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed">
                     {product.aeoDirectAnswer}
                   </p>
                 </div>
@@ -629,18 +644,18 @@ export default function ShopProductDetailPage() {
 
               {/* Full Description & Technical Notes */}
               {(product.fullDescription || product.description || specs.technicalDetails) && (
-                <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-3">
-                  <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-cyan-700 dark:text-[#56ccf2]" aria-hidden="true" />
+                <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 space-y-3">
+                  <h2 className="text-sm font-black uppercase tracking-wider text-zinc-900 dark:text-white flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
                     Product Overview &amp; Technical Details
                   </h2>
                   {(product.fullDescription || product.description) && (
-                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                    <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed whitespace-pre-line">
                       {product.fullDescription || product.description}
                     </p>
                   )}
                   {specs.technicalDetails && (
-                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed pt-2 border-t border-slate-100 dark:border-slate-800 whitespace-pre-line">
+                    <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed pt-2 border-t border-zinc-100 dark:border-zinc-800 whitespace-pre-line">
                       {specs.technicalDetails}
                     </p>
                   )}
@@ -649,21 +664,21 @@ export default function ShopProductDetailPage() {
 
               {/* Specifications & Compatibility Table */}
               {specRows.length > 0 && (
-                <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center gap-2">
-                    <Cpu className="w-4 h-4 text-cyan-700 dark:text-[#56ccf2]" aria-hidden="true" />
-                    <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex items-center gap-2">
+                    <Cpu className="w-4 h-4 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
+                    <h2 className="text-sm font-black uppercase tracking-wider text-zinc-900 dark:text-white">
                       Specifications &amp; Compatibility
                     </h2>
                   </div>
-                  <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
+                  <dl className="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs sm:text-sm">
                     {specRows.map((row, idx) => (
                       <div key={`${row.label}-${idx}`} className="px-5 py-3 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4">
-                        <dt className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <dt className="font-bold text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
                           <Tag className="w-3 h-3 opacity-60 shrink-0 hidden sm:inline" aria-hidden="true" />
                           {row.label}
                         </dt>
-                        <dd className="sm:col-span-2 font-semibold text-slate-900 dark:text-slate-100">
+                        <dd className="sm:col-span-2 font-semibold text-zinc-900 dark:text-zinc-100">
                           {row.value}
                         </dd>
                       </div>
@@ -674,14 +689,14 @@ export default function ShopProductDetailPage() {
 
               {/* Authored AEO Product FAQs (matching FAQPage JSON-LD) */}
               {validFaqs.length > 0 && (
-                <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center gap-2">
-                    <HelpCircle className="w-4 h-4 text-cyan-700 dark:text-[#56ccf2]" aria-hidden="true" />
-                    <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex items-center gap-2">
+                    <HelpCircle className="w-4 h-4 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
+                    <h2 className="text-sm font-black uppercase tracking-wider text-zinc-900 dark:text-white">
                       Frequently Asked Questions
                     </h2>
                   </div>
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
                     {validFaqs.map((faq) => {
                       const isOpen = openFaqId === faq.id;
                       return (
@@ -690,19 +705,19 @@ export default function ShopProductDetailPage() {
                             type="button"
                             onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
                             aria-expanded={isOpen}
-                            className="w-full flex items-center justify-between gap-3 text-left text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white cursor-pointer"
+                            className="w-full flex items-center justify-between gap-3 text-left text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-white cursor-pointer"
                           >
                             <span>{faq.question}</span>
                             <ChevronDown
                               className={cn(
-                                'w-4 h-4 text-slate-400 shrink-0 transition-transform',
-                                isOpen && 'rotate-180 text-cyan-700 dark:text-[#56ccf2]'
+                                'w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0 transition-transform',
+                                isOpen && 'rotate-180 text-blue-600 dark:text-cyan-400'
                               )}
                               aria-hidden="true"
                             />
                           </button>
                           {isOpen && (
-                            <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            <p className="mt-2 text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
                               {faq.answer}
                             </p>
                           )}
@@ -717,19 +732,19 @@ export default function ShopProductDetailPage() {
 
           {/* Related Published Products */}
           {relatedProducts.length > 0 && (
-            <section className="pt-8 border-t border-slate-200 dark:border-slate-800 space-y-6">
+            <section className="pt-8 border-t border-zinc-200 dark:border-zinc-800 space-y-6">
               <div className="flex items-end justify-between gap-4">
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-[#56ccf2]">
+                  <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-cyan-400">
                     Explore Similar Stock
                   </p>
-                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
+                  <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white">
                     Related Products
                   </h2>
                 </div>
                 <Link
                   to="/shop"
-                  className="text-xs font-bold text-cyan-700 dark:text-[#56ccf2] hover:underline"
+                  className="text-xs font-bold text-blue-600 dark:text-cyan-400 hover:underline"
                 >
                   View Full Storefront
                 </Link>
@@ -740,11 +755,11 @@ export default function ShopProductDetailPage() {
                   return (
                     <div
                       key={rel.id}
-                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between"
+                      className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 overflow-hidden flex flex-col justify-between"
                     >
                       <Link
                         to={`/shop/${rel.slug}`}
-                        className="aspect-[4/3] bg-slate-50 dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800/80 p-3 flex items-center justify-center overflow-hidden"
+                        className="aspect-[4/3] bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-100 dark:border-zinc-800 p-3 flex items-center justify-center overflow-hidden"
                       >
                         {rel.imageUrl ? (
                           <img
@@ -756,7 +771,7 @@ export default function ShopProductDetailPage() {
                             className="w-full h-full object-contain hover:scale-[1.03] transition-transform duration-300"
                           />
                         ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-center">
+                          <div className="w-full h-full flex flex-col items-center justify-center text-zinc-400 dark:text-zinc-500 text-center">
                             <Package className="w-8 h-8 opacity-45" aria-hidden="true" />
                             <span className="text-[10px] font-semibold mt-1.5">Image unavailable</span>
                           </div>
@@ -764,19 +779,19 @@ export default function ShopProductDetailPage() {
                       </Link>
                       <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3">
                         <div className="space-y-1">
-                          <p className="text-[11px] font-bold text-cyan-700 dark:text-[#56ccf2] truncate">
+                          <p className="text-[11px] font-bold text-blue-600 dark:text-cyan-400 truncate">
                             {[rel.brand, rel.category].filter(Boolean).join(' · ') || 'MTS Lab Store'}
                           </p>
                           <Link to={`/shop/${rel.slug}`} className="block">
-                            <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white line-clamp-2 hover:text-cyan-700 dark:hover:text-[#56ccf2]">
+                            <h3 className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-white line-clamp-2 hover:text-blue-600 dark:hover:text-cyan-400 transition-colors">
                               {rel.name}
                             </h3>
                           </Link>
                         </div>
-                        <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <div className="space-y-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
                           <div className="flex items-baseline gap-1.5 flex-wrap">
                             {Number(rel.discountPrice || rel.price || 0) > 0 ? (
-                              <span className="text-sm font-black text-slate-950 dark:text-white">
+                              <span className="text-sm font-black text-zinc-950 dark:text-white">
                                 {formatNPR(
                                   rel.discountPrice &&
                                     rel.discountPrice > 0 &&
@@ -787,14 +802,14 @@ export default function ShopProductDetailPage() {
                                 )}
                               </span>
                             ) : (
-                              <span className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                              <span className="text-xs font-bold text-zinc-600 dark:text-zinc-400">
                                 {rel.priceLabel || 'Price on Request'}
                               </span>
                             )}
                           </div>
                           <Link
                             to={`/shop/${rel.slug}`}
-                            className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-xs font-bold inline-flex items-center justify-center transition-colors"
+                            className="w-full h-9 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-950 dark:hover:border-white text-xs font-bold inline-flex items-center justify-center transition-colors"
                           >
                             View Details
                           </Link>
@@ -810,9 +825,9 @@ export default function ShopProductDetailPage() {
       </main>
 
       {/* Mobile Sticky Bottom Enquiry Bar (Stacked above MobileBottomNav) */}
-      <div className="md:hidden fixed bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px))] inset-x-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between gap-3 shadow-lg">
+      <div className="md:hidden fixed bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px))] inset-x-0 z-30 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 px-4 py-2 flex items-center justify-between gap-3 shadow-lg">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
             {Number(product.discountPrice || product.price || 0) > 0
               ? formatNPR(
                   product.discountPrice &&
@@ -824,7 +839,7 @@ export default function ShopProductDetailPage() {
                 )
               : product.category || 'MTS Lab'}
           </p>
-          <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+          <p className="text-xs sm:text-sm font-black text-zinc-900 dark:text-white truncate">
             {product.name}
           </p>
         </div>

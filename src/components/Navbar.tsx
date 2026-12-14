@@ -779,14 +779,14 @@ export default function Navbar() {
           aria-label="Search shop catalog"
           data-testid="navbar-shop-pill-search-form"
           className={cn(
-            'w-full rounded-full border border-slate-200/90 dark:border-zinc-800 bg-slate-100/95 dark:bg-zinc-900 flex items-center shadow-xs transition-all focus-within:border-blue-500 dark:focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-blue-500/20 dark:focus-within:ring-cyan-400/25',
+            'w-full rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center shadow-xs transition-all focus-within:border-zinc-400 dark:focus-within:border-zinc-600 focus-within:ring-2 focus-within:ring-zinc-900/10 dark:focus-within:ring-white/15',
             isInlineMobile ? 'h-9 pl-2.5 pr-1.5 gap-1.5' : 'h-10 sm:h-11 pl-4 pr-2 gap-2'
           )}
         >
           <button
             type="submit"
             aria-label="Submit shop search"
-            className="shrink-0 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="shrink-0 text-zinc-400 dark:text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
           >
             <Search
               className={isInlineMobile ? 'w-3.5 h-3.5' : 'w-4 h-4'}
@@ -819,7 +819,7 @@ export default function Navbar() {
             aria-label="Search shop products"
             enterKeyHint="search"
             autoComplete="off"
-            className="w-full min-w-0 bg-transparent border-0 py-1 text-[16px] md:text-sm font-medium text-slate-900 dark:text-zinc-100 placeholder:text-slate-500 dark:placeholder:text-zinc-400 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="w-full min-w-0 bg-transparent border-0 py-1 text-[16px] md:text-sm font-medium text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           {shopSearchText && (
             <button
@@ -828,7 +828,7 @@ export default function Navbar() {
               onClick={handleShopPillClear}
               aria-label="Clear shop search"
               className={cn(
-                'shrink-0 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-zinc-800 transition-colors cursor-pointer',
+                'shrink-0 rounded-full flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer',
                 isInlineMobile ? 'w-6 h-6' : 'w-7 h-7'
               )}
             >

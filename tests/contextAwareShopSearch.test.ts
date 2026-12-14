@@ -235,20 +235,31 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
     assert.doesNotMatch(desktopDiscoveryCode, /\b(Sparkles|Wand2|Wand|BrainCircuit|BrainCog|Bot|Stars)\b/);
     assert.doesNotMatch(desktopDiscoveryCode, /border-l-4|animate-pulse/);
 
-    // Shop page preserves mobile padding (70px), tablet padding (148px), desktop clearance (88px), sequential flex flow & non-clipping 320px bento banner
+    // Shop page preserves mobile padding (70px), tablet padding (148px), desktop clearance (88px), sequential flex flow & cross-device responsive bento banner
     const heroBannerCode = fs.readFileSync(
       path.join(root, 'src/components/shop/ShopHeroFourBanner.tsx'),
       'utf-8'
     );
+    const pdpCode = fs.readFileSync(
+      path.join(root, 'src/pages/ShopProductDetailPage.tsx'),
+      'utf-8'
+    );
     assert.match(navbarCode, /bg-white\/95 dark:bg-zinc-950\/95/);
     assert.match(heroBannerCode, /lg:max-w-6xl/);
-    assert.match(heroBannerCode, /lg:h-\[320px\]/);
-    assert.match(heroBannerCode, /lg:min-h-\[300px\]/);
+    assert.match(heroBannerCode, /md:grid-cols-12/);
+    assert.match(heroBannerCode, /md:h-\[260px\] lg:h-\[310px\]/);
+    assert.match(heroBannerCode, /min-h-\[210px\] sm:min-h-\[240px\]/);
     assert.match(heroBannerCode, /lg:px-14/);
-    assert.match(heroBannerCode, /lg:h-8 lg:w-8/);
-    assert.match(heroBannerCode, /lg:grid-rows-3/);
+    assert.match(heroBannerCode, /h-8 w-8/);
+    assert.match(heroBannerCode, /md:grid-rows-3/);
+    assert.match(heroBannerCode, /grid-cols-2 md:grid-cols-1/);
+    assert.match(heroBannerCode, /aspect-square md:aspect-auto/);
+    assert.match(heroBannerCode, /col-span-2 md:col-span-1/);
+    assert.match(heroBannerCode, /bg-gradient-to-t from-black\/80 via-black\/30 to-transparent/);
     assert.match(heroBannerCode, /object-cover object-center/);
     assert.doesNotMatch(heroBannerCode, /(?:^|[\s"'`])-mt-/);
+    assert.match(shopCode, /bg-zinc-50 dark:bg-black/);
+    assert.match(pdpCode, /bg-zinc-50 dark:bg-black/);
     assert.match(shopCode, /mts-shop-catalog-loaded/);
     assert.match(shopCode, /pt-\[70px\] md:pt-\[148px\] lg:pt-\[88px\]/);
     assert.match(shopCode, /flex flex-col gap-6 lg:gap-7/);

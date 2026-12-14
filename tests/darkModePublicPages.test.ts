@@ -11,6 +11,7 @@ const PUBLIC_UI_FILES = [
   'src/pages/Home.tsx',
   'src/pages/Services.tsx',
   'src/pages/Shop.tsx',
+  'src/pages/ShopProductDetailPage.tsx',
   'src/pages/Tracking.tsx',
   'src/pages/Contact.tsx',
   'src/pages/About.tsx',
@@ -113,22 +114,28 @@ test('Public Pages Dark Mode Coverage Audit', () => {
       `Expected ${relPath} to have comprehensive dark: classes (found ${darkOccurrences})`
     );
 
-    // Verify key slate surface variants are used in pages
+    // Verify key slate/zinc/black surface variants are used in pages
     if (relPath.includes('src/pages/')) {
       const hasDarkSurface =
         content.includes('dark:bg-slate-900') ||
         content.includes('dark:bg-slate-950') ||
-        content.includes('dark:bg-slate-800');
+        content.includes('dark:bg-slate-800') ||
+        content.includes('dark:bg-black') ||
+        content.includes('dark:bg-zinc-900') ||
+        content.includes('dark:bg-zinc-950');
       assert.ok(
         hasDarkSurface,
-        `${relPath} should contain dark background surfaces (dark:bg-slate-900 / dark:bg-slate-950)`
+        `${relPath} should contain dark background surfaces (dark:bg-slate-900 / dark:bg-zinc-900 / dark:bg-black)`
       );
 
       const hasDarkText =
         content.includes('dark:text-white') ||
         content.includes('dark:text-slate-100') ||
         content.includes('dark:text-slate-200') ||
-        content.includes('dark:text-slate-300');
+        content.includes('dark:text-slate-300') ||
+        content.includes('dark:text-zinc-100') ||
+        content.includes('dark:text-zinc-200') ||
+        content.includes('dark:text-zinc-300');
       assert.ok(
         hasDarkText,
         `${relPath} should contain high-contrast dark text classes`
