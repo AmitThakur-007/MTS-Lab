@@ -61,6 +61,14 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
   const root = process.cwd();
   const navbarCode = fs.readFileSync(path.join(root, 'src/components/Navbar.tsx'), 'utf-8');
   const shopCode = fs.readFileSync(path.join(root, 'src/pages/Shop.tsx'), 'utf-8');
+  const desktopDiscoveryCode = fs.readFileSync(
+    path.join(root, 'src/components/shop/ShopDesktopDiscoveryBar.tsx'),
+    'utf-8'
+  );
+  const dropdownCode = fs.readFileSync(
+    path.join(root, 'src/components/shop/ShopSearchAutocompleteDropdown.tsx'),
+    'utf-8'
+  );
   const servicesCode = fs.readFileSync(path.join(root, 'src/pages/Services.tsx'), 'utf-8');
   const routesCode = fs.readFileSync(path.join(root, 'api/_server/routes/shop.ts'), 'utf-8');
   const storageCode = fs.readFileSync(path.join(root, 'api/_server/services/shopStorage.ts'), 'utf-8');
@@ -180,23 +188,20 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
     assert.ok(buildShopProductSearchHaystack(iphoneDisplay).includes('true tone programmer'));
   });
 
-  await t.test('5. Responsive /shop header (mobile single-row vs desktop two-row), mobile strips, live suggestions & dark-mode safeguards', () => {
-    // Mobile (<768px) renders inline search pill in Row 1 between Brand Mark and right controls; >=768px renders Row 2 below nav links
+  await t.test('5. Mobile/tablet Navbar search preserved while desktop (>= 1024px) separates search, categories & suggestions below header', () => {
+    // Mobile (<768px) renders inline search pill in Row 1; Tablet (768-1023px) renders Row 2; Desktop (>=1024px) removes search from Navbar
     const brandPos = navbarCode.indexOf('<MtsLabBrandMark heroOverlay={isHeroOverlay} />');
     const mobileSearchPos = navbarCode.indexOf("renderShopSearchControl('mobile-inline')");
     const navRow1CapsulePos = navbarCode.indexOf('{desktopNavCapsule}');
-    const desktopRow2SearchPos = navbarCode.indexOf("renderShopSearchControl('desktop-row')");
+    const tabletRow2SearchPos = navbarCode.indexOf("renderShopSearchControl('desktop-row')");
     assert.ok(brandPos > 0 && mobileSearchPos > brandPos && navRow1CapsulePos > mobileSearchPos);
-    assert.ok(desktopRow2SearchPos > navRow1CapsulePos, 'Desktop/tablet pill search must render below primary nav capsule');
+    assert.ok(tabletRow2SearchPos > navRow1CapsulePos, 'Tablet pill search must render below primary nav capsule');
     assert.match(navbarCode, /\(max-width: 767px\)/);
-    assert.match(navbarCode, /w-full max-w-2xl mx-auto mt-3 mb-2 relative/);
+    assert.match(navbarCode, /\(min-width: 1024px\)/);
+    assert.match(navbarCode, /hidden md:block lg:hidden/);
     assert.match(navbarCode, /id="navbar-shop-pill-search-clear"/);
     assert.match(navbarCode, /id="navbar-shop-search-suggestions"/);
-    assert.match(navbarCode, /HighlightedQueryText/);
-    assert.match(navbarCode, /formatNPR\(priceInfo\.effectivePrice/);
-    assert.match(navbarCode, /min-h-\[56px\]/);
-    assert.match(navbarCode, /max-h-80 overflow-y-auto overscroll-contain/);
-    assert.match(navbarCode, /dark:bg-zinc-900/);
+    assert.match(navbarCode, /ShopSearchAutocompleteDropdown/);
     assert.match(navbarCode, /window\.visualViewport/);
     assert.match(navbarCode, /pointerdown/);
     assert.match(navbarCode, /ArrowDown/);
@@ -205,15 +210,56 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
     assert.match(navbarCode, /mts-shop-catalog-loaded/);
     assert.match(navbarCode, /\/public\/shop\/catalog\?limit=100/);
 
-    // Shop page uses compact mobile top padding (single-row header) and tablet/desktop clearance (two-row header)
+    // Shared live autocomplete dropdown displays real thumbnails, highlighted titles, category tags & NPR prices
+    assert.match(dropdownCode, /HighlightedQueryText/);
+    assert.match(dropdownCode, /formatNPR\(priceInfo\.effectivePrice/);
+    assert.match(dropdownCode, /min-h-\[56px\]/);
+    assert.match(dropdownCode, /max-h-80 overflow-y-auto overscroll-contain/);
+    assert.match(dropdownCode, /dark:bg-zinc-900/);
+    assert.match(dropdownCode, /product\.category/);
+
+    // Separated desktop discovery bar (>= 1024px) above hero banner
+    assert.match(desktopDiscoveryCode, /hidden lg:block relative z-30 w-full max-w-6xl mx-auto px-6 pt-4 pb-2/);
+    assert.match(desktopDiscoveryCode, /max-w-2xl mx-auto relative/);
+    assert.match(desktopDiscoveryCode, /h-12 w-full rounded-full/);
+    assert.match(desktopDiscoveryCode, /id="shop-desktop-discovery-search-input"/);
+    assert.match(desktopDiscoveryCode, /id="shop-desktop-discovery-search-clear"/);
+    assert.match(desktopDiscoveryCode, /id="shop-desktop-discovery-search-submit"/);
+    assert.match(desktopDiscoveryCode, /id="shop-desktop-search-suggestions"/);
+    assert.match(desktopDiscoveryCode, /bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950/);
+    assert.match(desktopDiscoveryCode, /Popular:/);
+    assert.match(desktopDiscoveryCode, /iPhone 16 Pro Max/);
+    assert.match(desktopDiscoveryCode, /Galaxy S25 Ultra/);
+    assert.match(desktopDiscoveryCode, /Original Chargers/);
+    assert.match(desktopDiscoveryCode, /AirPods/);
+    assert.doesNotMatch(desktopDiscoveryCode, /\b(Sparkles|Wand2|Wand|BrainCircuit|BrainCog|Bot|Stars)\b/);
+    assert.doesNotMatch(desktopDiscoveryCode, /border-l-4|animate-pulse/);
+
+    // Shop page preserves mobile padding (70px), tablet padding (148px), desktop clearance (88px), sequential flex flow & non-clipping 320px bento banner
+    const heroBannerCode = fs.readFileSync(
+      path.join(root, 'src/components/shop/ShopHeroFourBanner.tsx'),
+      'utf-8'
+    );
+    assert.match(navbarCode, /bg-white\/95 dark:bg-zinc-950\/95/);
+    assert.match(heroBannerCode, /lg:max-w-6xl/);
+    assert.match(heroBannerCode, /lg:h-\[320px\]/);
+    assert.match(heroBannerCode, /lg:min-h-\[300px\]/);
+    assert.match(heroBannerCode, /lg:px-14/);
+    assert.match(heroBannerCode, /lg:h-8 lg:w-8/);
+    assert.match(heroBannerCode, /lg:grid-rows-3/);
+    assert.match(heroBannerCode, /object-cover object-center/);
+    assert.doesNotMatch(heroBannerCode, /(?:^|[\s"'`])-mt-/);
     assert.match(shopCode, /mts-shop-catalog-loaded/);
-    assert.match(shopCode, /pt-\[70px\] md:pt-\[148px\] lg:pt-\[152px\]/);
+    assert.match(shopCode, /pt-\[70px\] md:pt-\[148px\] lg:pt-\[88px\]/);
+    assert.match(shopCode, /flex flex-col gap-6 lg:gap-7/);
+    assert.doesNotMatch(shopCode, /(?:^|[\s"'`])-mt-/);
     const mobileCatsPos = shopCode.indexOf('id="mobile-shop-device-filters"');
     const mobilePopularPos = shopCode.indexOf('id="mobile-shop-popular-devices"');
+    const desktopBarPos = shopCode.indexOf('<ShopDesktopDiscoveryBar');
     const heroPos = shopCode.indexOf('<ShopHeroFourBanner');
     assert.ok(
-      mobileCatsPos > 0 && mobilePopularPos > mobileCatsPos && heroPos > mobilePopularPos,
-      'Mobile category pills and popular devices strips must appear directly below mobile header and above ShopHeroFourBanner'
+      mobileCatsPos > 0 && mobilePopularPos > mobileCatsPos && desktopBarPos > mobilePopularPos && heroPos > desktopBarPos,
+      'Mobile strips and Desktop Discovery Bar must appear directly below header and above ShopHeroFourBanner'
     );
   });
 

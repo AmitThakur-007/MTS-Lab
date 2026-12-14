@@ -162,11 +162,11 @@ function StaticBannerCard({
   const content = (
     <div
       className={cn(
-        'group relative w-full h-full rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 shadow-xs',
+        'group relative w-full h-full rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-900 shadow-xs',
         className
       )}
     >
-      <picture>
+      <picture className="absolute inset-0 block w-full h-full">
         {banner.mobileImageUrl && (
           <source media="(max-width: 767px)" srcSet={banner.mobileImageUrl} />
         )}
@@ -184,17 +184,17 @@ function StaticBannerCard({
               img.src = '/assets/images/shop-accessories-banner.jpg';
             }
           }}
-          className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-500"
+          className="w-full h-full object-cover object-center opacity-85 group-hover:scale-105 transition-transform duration-500"
         />
       </picture>
-      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent p-3 flex flex-col justify-end">
+      <div className="relative z-10 w-full h-full bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent p-3 lg:p-3.5 flex flex-col justify-end">
         {banner.subtitle && (
-          <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-cyan-300 truncate">
+          <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-cyan-300 leading-none truncate">
             {banner.subtitle}
           </span>
         )}
         {banner.title && (
-          <p className="text-xs sm:text-sm font-extrabold text-white leading-snug line-clamp-2 mt-0.5">
+          <p className="text-xs sm:text-sm font-semibold text-white leading-tight line-clamp-2 lg:line-clamp-1 mt-0.5">
             {banner.title}
           </p>
         )}
@@ -324,16 +324,16 @@ export function ShopHeroFourBanner({
       ref={heroSectionRef as React.RefObject<HTMLElement>}
       aria-label="Featured repair laboratory showcase banners"
       data-testid="shop-four-banner-hero"
-      className="max-w-7xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5"
+      className="relative z-10 w-full max-w-7xl lg:max-w-6xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 lg:pt-0 lg:pb-0"
     >
-      {/* 4-Banner Layout: Left ~67% Main Slider + Right ~33% (3 static banners) on Desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-3.5">
+      {/* 4-Banner Layout: Left ~67% Main Slider + Right ~33% (Static Promo Stack) on Desktop */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-stretch lg:h-[320px]">
         {/* Position 1: Main Sliding Banner */}
         <div
           className={cn(
-            'relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 shadow-sm',
+            'relative rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-950 shadow-sm',
             resolvedStaticBanners.length > 0 ? 'lg:col-span-8' : 'lg:col-span-12',
-            'aspect-[4/5] sm:aspect-[16/8] lg:aspect-auto lg:h-[380px] xl:h-[420px]'
+            'aspect-[4/5] sm:aspect-[16/8] lg:aspect-auto lg:min-h-[300px] lg:h-full'
           )}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
@@ -352,7 +352,7 @@ export function ShopHeroFourBanner({
                   isCurrent ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
                 )}
               >
-                <picture>
+                <picture className="absolute inset-0 block w-full h-full">
                   {slide.mobileImageUrl && (
                     <source media="(max-width: 639px)" srcSet={slide.mobileImageUrl} />
                   )}
@@ -370,22 +370,22 @@ export function ShopHeroFourBanner({
                         img.src = '/assets/images/shop-hero-showcase.jpg';
                       }
                     }}
-                    className="w-full h-full object-cover opacity-85"
+                    className="w-full h-full object-cover object-center opacity-85"
                   />
                 </picture>
 
-                <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-slate-950/92 via-slate-950/55 to-transparent p-5 sm:p-8 flex flex-col justify-end sm:justify-center">
-                  <div className="max-w-lg space-y-2 sm:space-y-3">
+                <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-slate-950/92 via-slate-950/55 to-transparent p-5 sm:p-8 lg:px-14 lg:py-7 lg:pb-11 flex flex-col justify-end sm:justify-center">
+                  <div className="max-w-lg space-y-2">
                     {slide.subtitle && (
                       <p className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-cyan-400">
                         {slide.subtitle}
                       </p>
                     )}
-                    <h1 className="text-xl sm:text-3xl lg:text-[2rem] font-black text-white leading-tight">
+                    <h1 className="text-xl sm:text-3xl lg:text-[26px] font-bold text-white leading-tight line-clamp-2">
                       {slide.title}
                     </h1>
                     {slide.promotionalDescription && (
-                      <p className="text-xs sm:text-sm text-slate-200 line-clamp-3 leading-relaxed">
+                      <p className="text-xs sm:text-sm max-w-md text-slate-200 line-clamp-3 lg:line-clamp-2 leading-relaxed">
                         {slide.promotionalDescription}
                       </p>
                     )}
@@ -410,7 +410,7 @@ export function ShopHeroFourBanner({
                 type="button"
                 aria-label="Previous hero banner"
                 onClick={goPrev}
-                className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full bg-slate-950/60 hover:bg-slate-950/85 border border-white/15 text-white items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
+                className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 lg:h-8 lg:w-8 rounded-full bg-slate-950/65 hover:bg-slate-950/90 border border-white/15 text-white items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -418,7 +418,7 @@ export function ShopHeroFourBanner({
                 type="button"
                 aria-label="Next hero banner"
                 onClick={goNext}
-                className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full bg-slate-950/60 hover:bg-slate-950/85 border border-white/15 text-white items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
+                className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 lg:h-8 lg:w-8 rounded-full bg-slate-950/65 hover:bg-slate-950/90 border border-white/15 text-white items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -443,19 +443,17 @@ export function ShopHeroFourBanner({
           )}
         </div>
 
-        {/* Positions 2, 3, 4: Three Independent Static Banners (NEVER auto-slide) */}
+        {/* Positions 2, 3, 4: Independent Static Banners (NEVER auto-slide) */}
         {resolvedStaticBanners.length > 0 && (
           <div
             data-testid="shop-static-banners-group"
             className={cn(
-              'lg:col-span-4 gap-2.5 lg:gap-3',
-              // Mobile: compact 2-col grid; Tablet: 3-col horizontal row; Desktop: 3 stacked cards alongside 67% main slider
-              'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-1 lg:h-[380px] xl:h-[420px]',
+              'lg:col-span-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-1 lg:h-full min-h-0',
               resolvedStaticBanners.length === 1
-                ? 'lg:grid-rows-1'
+                ? 'gap-2.5 lg:gap-4 lg:grid-rows-1'
                 : resolvedStaticBanners.length === 2
-                ? 'lg:grid-rows-2'
-                : 'lg:grid-rows-3'
+                ? 'gap-2.5 lg:gap-4 lg:grid-rows-2'
+                : 'gap-2.5 lg:gap-3 lg:grid-rows-3'
             )}
           >
             {resolvedStaticBanners.map((banner, idx) => {
@@ -466,6 +464,7 @@ export function ShopHeroFourBanner({
                 <div
                   key={banner.id}
                   className={cn(
+                    'min-h-0 overflow-hidden rounded-2xl',
                     isSingle
                       ? 'col-span-2 md:col-span-3 lg:col-span-1 aspect-[16/7] md:aspect-auto md:h-40 lg:h-full'
                       : isThirdOddOnMobile

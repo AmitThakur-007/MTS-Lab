@@ -19,7 +19,6 @@ import {
   TabletSmartphone,
   Cpu,
   LayoutDashboard,
-  Package,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/store/authStore';
@@ -36,14 +35,8 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { Tooltip } from '@/components/ui/tooltip';
 import { api } from '@/services/api';
 import { useRealtimeSync } from '@/services/realtime';
-import { formatNPR } from '@/lib/format';
-import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
-import {
-  getShopSuggestionThumbnailUrl,
-  getEffectiveShopSuggestionPrice,
-  filterAndRankShopSuggestions,
-  splitHighlightSegments,
-} from '@/lib/shopSearchSuggestions';
+import { filterAndRankShopSuggestions } from '@/lib/shopSearchSuggestions';
+import { ShopSearchAutocompleteDropdown } from '@/components/shop/ShopSearchAutocompleteDropdown';
 
 interface ShopSubNavItem {
   label: string;
@@ -172,26 +165,6 @@ function MtsLabBrandMark({
   );
 }
 
-function HighlightedQueryText({ text, query }: { text: string; query: string }) {
-  const segments = splitHighlightSegments(text, query);
-  return (
-    <>
-      {segments.map((segment, idx) =>
-        segment.matched ? (
-          <mark
-            key={`${idx}-${segment.text}`}
-            className="bg-amber-200/85 dark:bg-cyan-400/25 text-slate-950 dark:text-cyan-200 rounded px-0.5 font-extrabold"
-          >
-            {segment.text}
-          </mark>
-        ) : (
-          <span key={`${idx}-${segment.text}`}>{segment.text}</span>
-        )
-      )}
-    </>
-  );
-}
-
 export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -202,9 +175,6 @@ export default function Navbar() {
   const [shopCatalogLoading, setShopCatalogLoading] = useState(false);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [highlightedSuggestionIdx, setHighlightedSuggestionIdx] = useState(-1);
-  const [failedSuggestionImageIds, setFailedSuggestionImageIds] = useState<Set<string>>(
-    () => new Set()
-  );
   const [mobileDropdownLayout, setMobileDropdownLayout] = useState<{
     top: number;
     maxHeightPx: number;
@@ -214,18 +184,35 @@ export default function Navbar() {
       ? window.matchMedia('(max-width: 767px)').matches
       : false
   );
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : false
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    const syncViewport = () => setIsMobileViewport(mq.matches);
+    const mobileMq = window.matchMedia('(max-width: 767px)');
+    const desktopMq = window.matchMedia('(min-width: 1024px)');
+    const syncViewport = () => {
+      setIsMobileViewport(mobileMq.matches);
+      setIsDesktopViewport(desktopMq.matches);
+    };
     syncViewport();
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', syncViewport);
-      return () => mq.removeEventListener('change', syncViewport);
+    if (typeof mobileMq.addEventListener === 'function') {
+      mobileMq.addEventListener('change', syncViewport);
+      desktopMq.addEventListener('change', syncViewport);
+      return () => {
+        mobileMq.removeEventListener('change', syncViewport);
+        desktopMq.removeEventListener('change', syncViewport);
+      };
     }
-    mq.addListener(syncViewport);
-    return () => mq.removeListener(syncViewport);
+    mobileMq.addListener(syncViewport);
+    desktopMq.addListener(syncViewport);
+    return () => {
+      mobileMq.removeListener(syncViewport);
+      desktopMq.removeListener(syncViewport);
+    };
   }, []);
 
   const navBarRef = useRef<HTMLElement | null>(null);
@@ -282,19 +269,19 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
-    if (isShopIndexRoute && shopCatalogProducts.length === 0) {
+    if (isShopIndexRoute && !isDesktopViewport && shopCatalogProducts.length === 0) {
       fetchShopSearchCatalog();
     }
-  }, [isShopIndexRoute, shopCatalogProducts.length, fetchShopSearchCatalog]);
+  }, [isShopIndexRoute, isDesktopViewport, shopCatalogProducts.length, fetchShopSearchCatalog]);
 
   useRealtimeSync(
     ['product', 'shopcategory'],
     () => {
-      if (isShopIndexRoute) {
+      if (isShopIndexRoute && !isDesktopViewport) {
         fetchShopSearchCatalog();
       }
     },
-    { enabled: isShopIndexRoute }
+    { enabled: isShopIndexRoute && !isDesktopViewport }
   );
 
   const suggestionResults = useMemo(
@@ -314,9 +301,9 @@ export default function Navbar() {
     setShopSearchText((prev) => (prev.trim() === urlQuery ? prev : urlQuery));
   }, [isShopIndexRoute, location.search]);
 
-  // Listen to focus request on /shop so ?focus=search or events focus the single unified header pill search
+  // Listen to focus request on /shop for mobile/tablet (< 1024px) header pill search
   useEffect(() => {
-    if (!isShopIndexRoute) return;
+    if (!isShopIndexRoute || isDesktopViewport) return;
     const handleFocusHeaderSearch = () => {
       shopPillSearchInputRef.current?.focus({ preventScroll: true });
     };
@@ -326,7 +313,7 @@ export default function Navbar() {
       window.removeEventListener('mts-shop-focus-header-search', handleFocusHeaderSearch);
       window.removeEventListener('mts-shop-focus-search', handleFocusHeaderSearch);
     };
-  }, [isShopIndexRoute]);
+  }, [isShopIndexRoute, isDesktopViewport]);
 
   // Keep live suggestions dropdown clear of the mobile virtual keyboard while anchored directly below the pill input
   useEffect(() => {
@@ -608,10 +595,20 @@ export default function Navbar() {
   };
 
   const glassStyle = isScrolled
-    ? 'bg-white/95 dark:bg-[#0a0f1d]/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800 shadow-xs pb-2.5 sm:pb-3 pt-[max(0.625rem,env(safe-area-inset-top))] sm:pt-[max(0.75rem,env(safe-area-inset-top))]'
+    ? cn(
+        'backdrop-blur-xl border-b shadow-xs pb-2.5 sm:pb-3 pt-[max(0.625rem,env(safe-area-inset-top))] sm:pt-[max(0.75rem,env(safe-area-inset-top))]',
+        isShopIndexRoute
+          ? 'bg-white/95 dark:bg-zinc-950/95 border-zinc-200/80 dark:border-zinc-800'
+          : 'bg-white/95 dark:bg-[#0a0f1d]/95 border-slate-200/80 dark:border-slate-800'
+      )
     : isHeroOverlay
       ? 'bg-transparent border-b-0 pb-3.5 sm:pb-5 pt-[max(0.875rem,env(safe-area-inset-top))] sm:pt-[max(1.25rem,env(safe-area-inset-top))] transition-all duration-500 ease-in-out'
-      : 'bg-white/95 dark:bg-[#0a0f1d]/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/70 shadow-2xs pb-3 sm:pb-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-[max(0.875rem,env(safe-area-inset-top))]';
+      : cn(
+          'backdrop-blur-md border-b shadow-2xs pb-3 sm:pb-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-[max(0.875rem,env(safe-area-inset-top))]',
+          isShopIndexRoute
+            ? 'bg-white/95 dark:bg-zinc-950/95 border-zinc-200/80 dark:border-zinc-800'
+            : 'bg-white/95 dark:bg-[#0a0f1d]/95 border-slate-200/70 dark:border-slate-800/70'
+        );
 
   const openDesktopShopMenu = () => {
     if (desktopShopCloseTimerRef.current !== null) {
@@ -841,150 +838,19 @@ export default function Navbar() {
         </form>
 
         {shouldShowShopSuggestions && (
-          <div
+          <ShopSearchAutocompleteDropdown
             id="navbar-shop-search-suggestions"
-            data-testid="navbar-shop-search-suggestions"
-            role="listbox"
-            aria-label="Live shop product suggestions"
-            className={cn(
-              'z-[65] rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden',
-              isInlineMobile
-                ? 'fixed inset-x-3'
-                : 'absolute left-0 right-0 top-[calc(100%+8px)]'
-            )}
-            style={isInlineMobile ? { top: `${mobileDropdownLayout.top}px` } : undefined}
-          >
-            <div
-              className="max-h-80 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-zinc-800/80"
-              style={
-                isInlineMobile || (typeof window !== 'undefined' && window.innerWidth < 1024)
-                  ? { maxHeight: `${mobileDropdownLayout.maxHeightPx}px` }
-                  : undefined
-              }
-            >
-              {suggestionResults.suggestions.length > 0 ? (
-                suggestionResults.suggestions.map((product, idx) => {
-                  const thumbUrl = getShopSuggestionThumbnailUrl(product);
-                  const hasThumb =
-                    Boolean(thumbUrl) && !failedSuggestionImageIds.has(product.id);
-                  const priceInfo = getEffectiveShopSuggestionPrice(product);
-                  const isHighlighted = idx === highlightedSuggestionIdx;
-                  const subMeta = [product.brand, product.model, product.category]
-                    .filter(Boolean)
-                    .join(' · ');
-
-                  return (
-                    <button
-                      key={product.id}
-                      type="button"
-                      role="option"
-                      aria-selected={isHighlighted}
-                      onMouseEnter={() => setHighlightedSuggestionIdx(idx)}
-                      onClick={() => handleSelectShopSuggestion(product)}
-                      className={cn(
-                        'w-full min-h-[56px] px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer',
-                        isHighlighted
-                          ? 'bg-slate-100 dark:bg-zinc-800/90'
-                          : 'hover:bg-slate-50 dark:hover:bg-zinc-800/60'
-                      )}
-                    >
-                      <div className="w-11 h-11 rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                        {hasThumb && thumbUrl ? (
-                          <picture className="w-full h-full flex items-center justify-center">
-                            {getLocalWebpSource(thumbUrl) && (
-                              <source
-                                srcSet={getLocalWebpSource(thumbUrl)}
-                                type="image/webp"
-                              />
-                            )}
-                            <img
-                              src={optimizeImageUrl(thumbUrl, { width: 120 })}
-                              alt={product.name}
-                              loading="lazy"
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                              onError={() => {
-                                setFailedSuggestionImageIds((prev) => {
-                                  const next = new Set(prev);
-                                  next.add(product.id);
-                                  return next;
-                                });
-                              }}
-                              className="w-full h-full object-contain"
-                            />
-                          </picture>
-                        ) : (
-                          <Package
-                            className="w-5 h-5 text-slate-400 dark:text-zinc-500"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </div>
-
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
-                          <HighlightedQueryText
-                            text={product.name}
-                            query={shopSearchText}
-                          />
-                        </p>
-                        {subMeta && (
-                          <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate mt-0.5">
-                            <HighlightedQueryText
-                              text={subMeta}
-                              query={shopSearchText}
-                            />
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="shrink-0 text-right pl-2">
-                        {priceInfo.effectivePrice !== null ? (
-                          <div className="flex flex-col items-end">
-                            <span className="text-xs sm:text-sm font-black text-slate-950 dark:text-white whitespace-nowrap tabular-nums">
-                              {formatNPR(priceInfo.effectivePrice, { decimals: 0 })}
-                            </span>
-                            {priceInfo.hasDiscount && priceInfo.basePrice !== null && (
-                              <span className="text-[10px] font-semibold text-slate-400 dark:text-zinc-500 line-through whitespace-nowrap tabular-nums">
-                                {formatNPR(priceInfo.basePrice, { decimals: 0 })}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-[11px] font-bold text-slate-500 dark:text-zinc-400 whitespace-nowrap">
-                            {priceInfo.priceLabel || 'Enquire'}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })
-              ) : (
-                <div className="px-4 py-5 text-center">
-                  <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-zinc-300">
-                    {shopCatalogLoading
-                      ? 'Searching shop catalog...'
-                      : `No matching products found for "${shopSearchText.trim()}"`}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {suggestionResults.totalMatches > 0 && (
-              <button
-                type="button"
-                onClick={() => handleShopPillSearchSubmit()}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/90 dark:bg-zinc-950/70 hover:bg-slate-100 dark:hover:bg-zinc-800/80 text-xs font-bold text-blue-600 dark:text-cyan-400 flex items-center justify-between transition-colors cursor-pointer"
-              >
-                <span className="truncate">
-                  Filter all {suggestionResults.totalMatches} result
-                  {suggestionResults.totalMatches === 1 ? '' : 's'} for &ldquo;
-                  {shopSearchText.trim()}&rdquo;
-                </span>
-                <ChevronRight className="w-4 h-4 shrink-0 ml-2" aria-hidden="true" />
-              </button>
-            )}
-          </div>
+            query={shopSearchText}
+            suggestions={suggestionResults.suggestions}
+            totalMatches={suggestionResults.totalMatches}
+            isLoading={shopCatalogLoading}
+            highlightedIndex={highlightedSuggestionIdx}
+            onHighlightIndex={setHighlightedSuggestionIdx}
+            onSelectProduct={handleSelectShopSuggestion}
+            onSubmitSearch={() => handleShopPillSearchSubmit()}
+            isInlineMobile={isInlineMobile}
+            mobileLayout={mobileDropdownLayout}
+          />
         )}
       </div>
     );
@@ -1091,9 +957,9 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Row 2 on Tablet & Desktop (>=768px) /shop ONLY: Centered Wide Pill-Shaped Search Input directly below navigation links */}
-        {isShopIndexRoute && !isMobileViewport && (
-          <div className="hidden md:block max-w-7xl 2xl:max-w-[1600px] mx-auto">
+        {/* Row 2 on Tablet ONLY (768px-1023px) /shop: Desktop (>= 1024px) uses dedicated ShopDesktopDiscoveryBar below the header */}
+        {isShopIndexRoute && !isMobileViewport && !isDesktopViewport && (
+          <div className="hidden md:block lg:hidden max-w-7xl 2xl:max-w-[1600px] mx-auto">
             {renderShopSearchControl('desktop-row')}
           </div>
         )}

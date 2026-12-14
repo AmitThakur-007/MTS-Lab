@@ -43,6 +43,7 @@ import {
   type ShopPublicConfigResponse,
 } from '@/types/shop';
 import { ShopHeroFourBanner } from '@/components/shop/ShopHeroFourBanner';
+import { ShopDesktopDiscoveryBar } from '@/components/shop/ShopDesktopDiscoveryBar';
 import {
   ShopPublicStorefrontSkeleton,
   ShopProductGridSkeleton,
@@ -503,11 +504,11 @@ export default function Shop() {
         })}
       />
 
-      <main className="flex-1 pt-[70px] md:pt-[148px] lg:pt-[152px] pb-20 md:pb-8">
+      <main className="flex-1 pt-[70px] md:pt-[148px] lg:pt-[88px] pb-20 md:pb-8">
         {loading && !catalog ? (
           <ShopPublicStorefrontSkeleton />
         ) : loadError && !catalog ? (
-          <div className="max-w-2xl mx-auto px-4 py-16">
+          <div className="w-full max-w-2xl mx-auto px-4 py-16">
             <div className="rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 p-8 text-center space-y-4 shadow-sm">
               <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
                 <AlertTriangle className="w-7 h-7" />
@@ -527,9 +528,9 @@ export default function Shop() {
             </div>
           </div>
         ) : (
-          <div className="space-y-6 md:space-y-12">
+          <div className="flex flex-col gap-6 lg:gap-7">
             {/* Mobile-Only (<768px) Device Categories & Popular Devices Strip Directly Below Header */}
-            <div className="md:hidden px-3.5 pt-1 space-y-2.5">
+            <div className="md:hidden w-full px-3.5 pt-1 space-y-2.5">
               {/* Row 1: Horizontal Device Category Pills */}
               <section
                 id="mobile-shop-device-filters"
@@ -624,6 +625,40 @@ export default function Shop() {
               </section>
             </div>
 
+            {/* Desktop-Only (>= 1024px) Separated Search, Category Pills & Popular Quick-Suggestion Discovery Bar */}
+            <ShopDesktopDiscoveryBar
+              products={shopProducts}
+              isLoadingCatalog={loading || fetchingGrid}
+              searchQuery={searchQuery}
+              onSearchQueryChange={setSearchQuery}
+              selectedCategory={selectedCategory}
+              activeDeviceFilter={activeDeviceFilter}
+              onSelectCategoryPill={(pill) => {
+                if (pill.categoryFilter) {
+                  setActiveDeviceFilter('all');
+                  setSelectedDeviceBrandKey('ALL');
+                  setSelectedCategory((prev) =>
+                    prev.toLowerCase().includes('accessor') ? 'ALL' : pill.categoryFilter!
+                  );
+                } else {
+                  setSelectedCategory('ALL');
+                  setSelectedDeviceBrandKey('ALL');
+                  setActiveDeviceFilter(pill.deviceFilter || 'all');
+                }
+                scrollToProducts();
+              }}
+              onSelectPopularTag={(query) => {
+                setSelectedCategory('ALL');
+                setActiveDeviceFilter('all');
+                setSelectedDeviceBrandKey('ALL');
+                setSearchQuery(query);
+                if (query) {
+                  scrollToProducts();
+                }
+              }}
+              onSubmitSearch={scrollToProducts}
+            />
+
             {/* Section 1: Four-Banner Promotional Layout */}
             <ShopHeroFourBanner
               heroSlides={catalog?.banners?.hero || []}
@@ -633,11 +668,11 @@ export default function Shop() {
               heroSectionRef={heroSectionRef}
             />
 
-            {/* Clean Device Category Filter Pills directly above SHOP CATALOG (Tablet & Desktop >=768px) */}
+            {/* Clean Device Category Filter Pills directly above SHOP CATALOG (Tablet 768px-1023px only; Desktop uses top discovery bar) */}
             <section
               id="shop-device-filters"
               aria-label="Filter shop products by device"
-              className="hidden md:block max-w-7xl mx-auto px-3.5 sm:px-6"
+              className="hidden md:block lg:hidden w-full max-w-7xl mx-auto px-3.5 sm:px-6"
             >
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
                 {(
@@ -680,7 +715,7 @@ export default function Shop() {
               <section
                 id="browse-categories"
                 aria-labelledby="heading-browse-categories"
-                className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-4"
+                className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 space-y-4"
               >
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -756,7 +791,7 @@ export default function Shop() {
               ref={productsSectionRef}
               id="shop-products-grid"
               aria-labelledby="heading-shop-products"
-              className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5 scroll-mt-36 lg:scroll-mt-44"
+              className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5 scroll-mt-36 lg:scroll-mt-24"
             >
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                 <div>
@@ -936,7 +971,7 @@ export default function Shop() {
             </section>
 
             {/* Section 4: Recommended Services (Separate Section, Exact Services Page Card Style, NO Images) */}
-            <div className="max-w-7xl mx-auto px-3.5 sm:px-6">
+            <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6">
               <RecommendedServicesSection maxItems={4} />
             </div>
 
@@ -944,7 +979,7 @@ export default function Shop() {
             <section
               id="browse-devices"
               aria-labelledby="heading-browse-devices"
-              className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5 scroll-mt-36 lg:scroll-mt-44"
+              className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5 scroll-mt-36 lg:scroll-mt-24"
             >
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
@@ -1024,7 +1059,7 @@ export default function Shop() {
             {/* Section 6: Why Choose MTS LAB? */}
             <section
               aria-labelledby="heading-why-mts"
-              className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5"
+              className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5"
             >
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-cyan-400">
@@ -1064,7 +1099,7 @@ export default function Shop() {
             {/* Section 7: Compact Repair Tracking */}
             <section
               aria-labelledby="heading-compact-tracking"
-              className="max-w-7xl mx-auto px-3.5 sm:px-6"
+              className="w-full max-w-7xl mx-auto px-3.5 sm:px-6"
             >
               <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-xs">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">

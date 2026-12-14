@@ -826,16 +826,16 @@ export function ShopHeroCarouselSkeleton() {
       role="status"
       aria-label="Loading featured hardware showcase"
       data-testid="shop-hero-carousel-skeleton"
-      className="pt-4 pb-4"
+      className="pt-3.5 sm:pt-5 lg:pt-4 pb-2"
     >
       <span className="sr-only">Loading Hero Showcase Carousel...</span>
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <Skeleton className="lg:col-span-8 w-full aspect-[4/5] sm:aspect-[16/8] lg:aspect-auto lg:h-[380px] rounded-2xl" />
-          <div className="lg:col-span-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-1 lg:grid-rows-3 gap-2.5 lg:h-[380px]">
-            <Skeleton className="col-span-1 lg:col-span-1 aspect-[4/3] md:aspect-auto md:h-40 lg:h-full rounded-2xl" />
-            <Skeleton className="col-span-1 lg:col-span-1 aspect-[4/3] md:aspect-auto md:h-40 lg:h-full rounded-2xl" />
-            <Skeleton className="col-span-2 md:col-span-1 lg:col-span-1 aspect-[16/7] md:aspect-auto md:h-40 lg:h-full rounded-2xl" />
+      <div className="w-full max-w-7xl lg:max-w-6xl mx-auto px-3.5 sm:px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-stretch lg:h-[320px]">
+          <Skeleton className="lg:col-span-8 w-full aspect-[4/5] sm:aspect-[16/8] lg:aspect-auto lg:min-h-[300px] lg:h-full rounded-2xl" />
+          <div className="lg:col-span-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-1 lg:grid-rows-3 gap-2.5 lg:gap-3 lg:h-full min-h-0">
+            <Skeleton className="col-span-1 w-full aspect-[4/3] md:aspect-auto md:h-40 lg:h-full rounded-2xl" />
+            <Skeleton className="col-span-1 w-full aspect-[4/3] md:aspect-auto md:h-40 lg:h-full rounded-2xl" />
+            <Skeleton className="col-span-2 md:col-span-1 w-full aspect-[16/7] md:aspect-auto md:h-40 lg:h-full rounded-2xl" />
           </div>
         </div>
       </div>

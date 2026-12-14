@@ -18,6 +18,8 @@ test('Phase 1 — MTS Lab Public Shop Frontend Redesign Verification', async (t)
   const shopCode = fs.readFileSync(path.join(root, 'src/pages/Shop.tsx'), 'utf-8');
   const navbarCode = fs.readFileSync(path.join(root, 'src/components/Navbar.tsx'), 'utf-8');
   const heroBannerCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopHeroFourBanner.tsx'), 'utf-8');
+  const desktopDiscoveryCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopDesktopDiscoveryBar.tsx'), 'utf-8');
+  const dropdownCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopSearchAutocompleteDropdown.tsx'), 'utf-8');
   const pdpCode = fs.readFileSync(path.join(root, 'src/pages/ShopProductDetailPage.tsx'), 'utf-8');
   const whatsappBtnCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopWhatsAppButton.tsx'), 'utf-8');
   const skeletonsCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopSkeletons.tsx'), 'utf-8');
@@ -25,7 +27,7 @@ test('Phase 1 — MTS Lab Public Shop Frontend Redesign Verification', async (t)
   const storageCode = fs.readFileSync(path.join(root, 'api/_server/services/shopStorage.ts'), 'utf-8');
 
   await t.test('1. Strict No-AI Visual Policy: zero AI-style icons or fabricated claims in public Shop & Nav UI', () => {
-    const publicShopFiles = [shopCode, navbarCode, heroBannerCode, pdpCode, whatsappBtnCode];
+    const publicShopFiles = [shopCode, navbarCode, heroBannerCode, desktopDiscoveryCode, dropdownCode, pdpCode, whatsappBtnCode];
     for (const content of publicShopFiles) {
       assert.doesNotMatch(
         content,
@@ -46,7 +48,7 @@ test('Phase 1 — MTS Lab Public Shop Frontend Redesign Verification', async (t)
   });
 
   await t.test('2. Non-Transactional Showcase with Visible NPR Pricing & Zero Card WhatsApp Buttons', () => {
-    const combined = `${shopCode}\n${navbarCode}\n${pdpCode}\n${whatsappBtnCode}`;
+    const combined = `${shopCode}\n${navbarCode}\n${desktopDiscoveryCode}\n${dropdownCode}\n${pdpCode}\n${whatsappBtnCode}`;
     assert.doesNotMatch(
       combined,
       /add to cart|shopping cart|checkout|place order|pay now|buy now|credit card|esewa|khalti/i
