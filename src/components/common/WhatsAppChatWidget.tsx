@@ -15,6 +15,11 @@ import BrandLogo from '@/components/BrandLogo';
 import { useAppTheme } from '@/context/ThemeContext';
 import { getMtsLabOpenStatus, OPERATING_HOURS } from '@/lib/businessHours';
 import { Tooltip } from '@/components/ui/tooltip';
+import {
+  BOTTOM_NAV_HEIGHT_EVENT,
+  DEFAULT_BOTTOM_NAV_HEIGHT_PX,
+  type BottomNavVisibilityDetail,
+} from '@/components/common/MobileBottomNav';
 
 export const MTS_WHATSAPP_PHONE = '9779869276668';
 export const MTS_WHATSAPP_DISPLAY = '+977 9869276668';
@@ -207,7 +212,7 @@ export function snapPositionFromPoint(
 
 export function getTriggerAnchorStyle(
   position: FloatingPosition,
-  options?: { extraBottomPx?: number }
+  options?: { extraBottomPx?: number; bottomNavVisible?: boolean }
 ): React.CSSProperties {
   const isLeft = position.endsWith('-left');
   const horizontalStyle: React.CSSProperties = isLeft
@@ -227,7 +232,20 @@ export function getTriggerAnchorStyle(
       transform: 'translateY(-50%)',
     };
   }
-  const baseBottom = 16 + Math.max(0, Number(options?.extraBottomPx || 0));
+  const extraBottom = Math.max(0, Number(options?.extraBottomPx || 0));
+  if (options?.bottomNavVisible && extraBottom > 0) {
+    return {
+      ...horizontalStyle,
+      bottom: `calc(var(--bottom-nav-height, 68px) + ${extraBottom + 8}px + env(safe-area-inset-bottom, 0px))`,
+    };
+  }
+  if (options?.bottomNavVisible && extraBottom === 0) {
+    return {
+      ...horizontalStyle,
+      bottom: 'calc(var(--bottom-nav-height, 68px) + 16px + env(safe-area-inset-bottom, 0px))',
+    };
+  }
+  const baseBottom = 16 + extraBottom;
   return {
     ...horizontalStyle,
     bottom: `calc(${baseBottom}px + env(safe-area-inset-bottom, 0px))`,
@@ -237,7 +255,7 @@ export function getTriggerAnchorStyle(
 export function getPanelWrapperAnchorStyle(
   position: FloatingPosition,
   viewportState: MobileViewportState,
-  options?: { extraBottomPx?: number }
+  options?: { extraBottomPx?: number; bottomNavVisible?: boolean }
 ): React.CSSProperties {
   const isLeft = position.endsWith('-left');
   const horizontalStyle: React.CSSProperties = isLeft
@@ -265,7 +283,20 @@ export function getPanelWrapperAnchorStyle(
       transform: 'translateY(-50%)',
     };
   }
-  const baseBottom = 14 + Math.max(0, Number(options?.extraBottomPx || 0));
+  const extraBottom = Math.max(0, Number(options?.extraBottomPx || 0));
+  if (options?.bottomNavVisible && extraBottom > 0) {
+    return {
+      ...horizontalStyle,
+      bottom: `calc(var(--bottom-nav-height, 68px) + ${extraBottom + 6}px + env(safe-area-inset-bottom, 0px))`,
+    };
+  }
+  if (options?.bottomNavVisible && extraBottom === 0) {
+    return {
+      ...horizontalStyle,
+      bottom: 'calc(var(--bottom-nav-height, 68px) + 14px + env(safe-area-inset-bottom, 0px))',
+    };
+  }
+  const baseBottom = 14 + extraBottom;
   return {
     ...horizontalStyle,
     bottom: `calc(${baseBottom}px + env(safe-area-inset-bottom, 0px))`,
@@ -374,6 +405,19 @@ export default function WhatsAppChatWidget() {
   const [hasUnreadNotice, setHasUnreadNotice] = useState(true);
   const [viewportState, setViewportState] = useState<MobileViewportState>(DEFAULT_VIEWPORT_STATE);
   const [dragOffset, setDragOffset] = useState<{ dx: number; dy: number } | null>(null);
+  const [bottomNavState, setBottomNavState] = useState<BottomNavVisibilityDetail>(() => {
+    if (typeof document === 'undefined') {
+      return { visible: false, heightPx: 0 };
+    }
+    const isVis = document.documentElement.dataset.mobileBottomNavVisible === 'true';
+    return { visible: isVis, heightPx: isVis ? DEFAULT_BOTTOM_NAV_HEIGHT_PX : 0 };
+  });
+  const [isBelowMdViewport, setIsBelowMdViewport] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(max-width: 767px)').matches;
+  });
 
   // Genuine operating status from businessHours schedule
   const [openStatus, setOpenStatus] = useState(getMtsLabOpenStatus());
@@ -640,6 +684,40 @@ export default function WhatsAppChatWidget() {
     }
   }, [location.pathname]);
 
+  // Listen to MobileBottomNav visibility changes and track < 768px PDP sticky bar clearance
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleBottomNavEvent = (e: Event) => {
+      const custom = e as CustomEvent<BottomNavVisibilityDetail>;
+      if (custom.detail) {
+        setBottomNavState({
+          visible: Boolean(custom.detail.visible),
+          heightPx: Number(custom.detail.heightPx || 0),
+        });
+      }
+    };
+    window.addEventListener(BOTTOM_NAV_HEIGHT_EVENT, handleBottomNavEvent);
+
+    let cleanupMq: (() => void) | undefined;
+    if (typeof window.matchMedia === 'function') {
+      const mq = window.matchMedia('(max-width: 767px)');
+      const updateMd = () => setIsBelowMdViewport(mq.matches);
+      updateMd();
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', updateMd);
+        cleanupMq = () => mq.removeEventListener('change', updateMd);
+      } else {
+        mq.addListener(updateMd);
+        cleanupMq = () => mq.removeListener(updateMd);
+      }
+    }
+
+    return () => {
+      window.removeEventListener(BOTTOM_NAV_HEIGHT_EVENT, handleBottomNavEvent);
+      cleanupMq?.();
+    };
+  }, []);
+
   // Exclude widget strictly from dashboard, technician workspace, and authentication routes
   if (
     location.pathname.startsWith('/dashboard') ||
@@ -749,13 +827,19 @@ export default function WhatsAppChatWidget() {
     }
   };
 
-  // On mobile (< 768px) inside /shop/:slug product detail pages, lift bottom-anchored widget above the sticky mobile enquiry bar
+  // On mobile (< 768px) inside /shop/:slug product detail pages, lift above the stacked sticky mobile enquiry bar.
+  // On MobileBottomNav routes (< 1024px) when the bottom nav is visible, shift above --bottom-nav-height + 16px.
   const isShopPdpWithStickyBar =
-    viewportState.isMobile && /^\/shop\/[^/]+$/i.test(location.pathname || '');
+    (isBelowMdViewport || viewportState.isMobile) &&
+    /^\/shop\/[^/]+$/i.test(location.pathname || '');
   const bottomClearancePx = isShopPdpWithStickyBar ? 76 : 0;
+  const isBottomNavVisible = bottomNavState.visible;
 
   const triggerWrapperStyle: React.CSSProperties = {
-    ...getTriggerAnchorStyle(position, { extraBottomPx: bottomClearancePx }),
+    ...getTriggerAnchorStyle(position, {
+      extraBottomPx: bottomClearancePx,
+      bottomNavVisible: isBottomNavVisible,
+    }),
     ...(dragOffset
       ? {
           transform: `${
@@ -767,12 +851,19 @@ export default function WhatsAppChatWidget() {
 
   const panelWrapperStyle = getPanelWrapperAnchorStyle(position, viewportState, {
     extraBottomPx: bottomClearancePx,
+    bottomNavVisible: isBottomNavVisible,
   });
 
   const panelInlineStyle: React.CSSProperties =
     viewportState.isMobile && viewportState.maxHeightPx !== null
       ? { maxHeight: `${viewportState.maxHeightPx}px` }
-      : {};
+      : isBottomNavVisible && !viewportState.isKeyboardOpen
+        ? {
+            maxHeight: isShopPdpWithStickyBar
+              ? 'calc(100dvh - var(--bottom-nav-height, 68px) - 156px - env(safe-area-inset-bottom, 0px))'
+              : 'calc(100dvh - var(--bottom-nav-height, 68px) - 88px - env(safe-area-inset-bottom, 0px))',
+          }
+        : {};
 
   const motionDuration = prefersReducedMotion ? 0.01 : 0.22;
 
@@ -785,9 +876,14 @@ export default function WhatsAppChatWidget() {
       <AnimatePresence>
         {!isOpen && (
           <div
-            className="fixed z-50 pointer-events-auto"
+            className={`fixed z-50 pointer-events-auto ${
+              !dragOffset && !prefersReducedMotion
+                ? 'transition-[bottom] duration-300 ease-out'
+                : ''
+            }`}
             style={triggerWrapperStyle}
             data-position={position}
+            data-bottom-nav-clearance={isBottomNavVisible ? 'active' : 'default'}
           >
             <motion.div
               initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8, y: 12 }}

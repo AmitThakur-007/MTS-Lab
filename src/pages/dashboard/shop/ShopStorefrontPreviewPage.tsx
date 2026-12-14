@@ -7,8 +7,8 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ShopStorefrontPreviewSkeleton } from '@/components/shop/ShopSkeletons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { formatNPR } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { formatNPR } from '@/lib/format';
 import {
   isShopBannerCurrentlyEligible,
   SHOP_AVAILABILITY_LABELS,
@@ -74,6 +74,14 @@ export default function ShopStorefrontPreviewPage() {
 
   const heroBanners = useMemo(
     () => (data?.banners || []).filter((b) => b.placement === 'SHOP_HERO' || b.placement === 'SHOP_PROMO'),
+    [data]
+  );
+
+  const staticSlotBanners = useMemo(
+    () =>
+      (['SHOP_STATIC_1', 'SHOP_STATIC_2', 'SHOP_STATIC_3'] as const)
+        .map((slot) => (data?.banners || []).find((b) => b.placement === slot) || null)
+        .filter((b): b is NonNullable<typeof b> => Boolean(b)),
     [data]
   );
 
@@ -274,51 +282,88 @@ export default function ShopStorefrontPreviewPage() {
 
           {previewMode === 'homepage' ? (
             <div className="p-4 sm:p-6 space-y-6">
-              {/* Banners Preview */}
-              {heroBanners.length > 0 ? (
-                <div className="space-y-3">
-                  {heroBanners.slice(0, 2).map((b) => {
-                    const isEligible = isShopBannerCurrentlyEligible(b);
-                    return (
-                      <div key={b.id} className="relative rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
-                        <img
-                          src={viewport === 'mobile' && b.mobileImageUrl ? b.mobileImageUrl : b.desktopImageUrl}
-                          alt={b.title}
-                          referrerPolicy="no-referrer"
-                          className={cn(
-                            'w-full object-cover opacity-75',
-                            viewport === 'mobile' ? 'h-48' : 'h-60'
-                          )}
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/70 to-transparent p-5 flex flex-col justify-end">
-                          <div className="flex items-center gap-2 mb-1.5">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
-                              {SHOP_BANNER_PLACEMENT_LABELS[b.placement]}
-                            </span>
-                            {!isEligible && (
-                              <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]">
-                                Hidden Publicly ({b.status})
-                              </Badge>
+              {/* 4-Banner Layout Preview */}
+              {(heroBanners.length > 0 || staticSlotBanners.length > 0) ? (
+                <div className={cn('grid gap-3', viewport === 'desktop' ? 'grid-cols-12' : 'grid-cols-1')}>
+                  <div className={cn(viewport === 'desktop' ? 'col-span-8' : 'col-span-1')}>
+                    {(heroBanners[0] ? [heroBanners[0]] : []).map((b) => {
+                      const isEligible = isShopBannerCurrentlyEligible(b);
+                      return (
+                        <div key={b.id} className="relative rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+                          <img
+                            src={
+                              viewport === 'mobile'
+                                ? b.mobileImageUrl || b.tabletImageUrl || b.desktopImageUrl
+                                : viewport === 'tablet'
+                                ? b.tabletImageUrl || b.desktopImageUrl
+                                : b.desktopImageUrl
+                            }
+                            alt={b.title}
+                            referrerPolicy="no-referrer"
+                            className={cn(
+                              'w-full object-cover opacity-75',
+                              viewport === 'mobile' ? 'h-56' : 'h-64'
+                            )}
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/70 to-transparent p-5 flex flex-col justify-end">
+                            <div className="flex items-center gap-2 mb-1.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
+                                {SHOP_BANNER_PLACEMENT_LABELS[b.placement]}
+                              </span>
+                              {!isEligible && (
+                                <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]">
+                                  Hidden Publicly ({b.status})
+                                </Badge>
+                              )}
+                            </div>
+                            <h3 className="text-lg sm:text-2xl font-black text-white leading-tight">{b.title}</h3>
+                            {b.promotionalDescription && (
+                              <p className="text-xs text-slate-300 mt-1 line-clamp-2 max-w-xl">
+                                {b.promotionalDescription}
+                              </p>
                             )}
                           </div>
-                          <h3 className="text-lg sm:text-2xl font-black text-white leading-tight">{b.title}</h3>
-                          {b.promotionalDescription && (
-                            <p className="text-xs text-slate-300 mt-1 line-clamp-2 max-w-xl">
-                              {b.promotionalDescription}
-                            </p>
-                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div
+                    className={cn(
+                      viewport === 'desktop'
+                        ? 'col-span-4 grid grid-cols-3 gap-2 h-64'
+                        : viewport === 'tablet'
+                        ? 'grid grid-cols-3 gap-2.5'
+                        : 'grid grid-cols-2 gap-2'
+                    )}
+                  >
+                    {staticSlotBanners.map((b, idx) => (
+                      <div
+                        key={b.id}
+                        className={cn(
+                          'relative rounded-xl overflow-hidden border border-slate-800 bg-slate-900',
+                          viewport === 'mobile' && idx === 2 ? 'col-span-2 h-24' : viewport === 'mobile' ? 'h-28' : 'h-full'
+                        )}
+                      >
+                        <img
+                          src={viewport === 'mobile' ? b.mobileImageUrl || b.desktopImageUrl : b.desktopImageUrl}
+                          alt={b.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover opacity-80"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/35 to-transparent p-2.5 flex flex-col justify-end">
+                          <p className="text-[11px] font-extrabold text-white line-clamp-2 leading-tight">{b.title}</p>
                         </div>
                       </div>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 flex items-center gap-4">
                   <Store className="w-6 h-6 text-cyan-400 shrink-0" />
                   <div>
-                    <p className="text-sm font-bold text-white">Default MTS Lab Showcase Hero Active</p>
+                    <p className="text-sm font-bold text-white">Default 4-Banner MTS Lab Layout Active</p>
                     <p className="text-xs text-slate-400">
-                      No custom Shop Hero banners match the current mode; public Shop displays the default MTS Lab showcase banner.
+                      No custom Shop Hero banners match the current mode; public Shop displays the default MTS Lab 4-banner hero.
                     </p>
                   </div>
                 </div>
@@ -349,8 +394,8 @@ export default function ShopStorefrontPreviewPage() {
                   description="Switch to Staff Preview (Includes Drafts) or publish products in Product Management."
                 />
               ) : (
-                <div className={cn('grid gap-4', viewport === 'mobile' ? 'grid-cols-1' : viewport === 'tablet' ? 'grid-cols-2' : 'grid-cols-3')}>
-                  {(data?.products || []).slice(0, 9).map((product) => (
+                <div className={cn('grid gap-3', viewport === 'mobile' ? 'grid-cols-2' : viewport === 'tablet' ? 'grid-cols-3' : 'grid-cols-4')}>
+                  {(data?.products || []).slice(0, 8).map((product) => (
                     <div
                       key={product.id}
                       className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden flex flex-col"
@@ -361,7 +406,7 @@ export default function ShopStorefrontPreviewPage() {
                             src={product.imageUrl}
                             alt={product.name}
                             referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-contain p-2"
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-slate-500">
@@ -374,26 +419,34 @@ export default function ShopStorefrontPreviewPage() {
                           </span>
                         )}
                       </div>
-                      <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                      <div className="p-3 flex-1 flex flex-col justify-between space-y-2.5">
                         <div className="space-y-1">
                           <p className="text-[11px] text-cyan-400 font-semibold truncate">
                             {[product.brand, product.category].filter(Boolean).join(' · ')}
                           </p>
-                          <h4 className="text-sm font-bold text-white line-clamp-1">{product.name}</h4>
-                          <p className="text-xs text-slate-400 line-clamp-2">
+                          <h4 className="text-xs sm:text-sm font-bold text-white line-clamp-1">{product.name}</h4>
+                          <p className="text-[11px] text-slate-400 line-clamp-2">
                             {product.shortDescription || 'Verified hardware component at MTS Lab.'}
                           </p>
                         </div>
-                        <div className="space-y-2 pt-2 border-t border-slate-800">
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="font-extrabold text-white tabular-nums">
-                              {product.showPublicPrice
-                                ? formatNPR(product.discountPrice || product.price)
-                                : product.priceLabel || 'Enquire for Price'}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              {SHOP_AVAILABILITY_LABELS[product.availabilityStatus]}
-                            </span>
+                        <div className="pt-2 border-t border-slate-800 space-y-2">
+                          <div className="flex items-baseline gap-1.5 flex-wrap">
+                            {Number(product.discountPrice || product.price || 0) > 0 ? (
+                              <span className="text-sm font-black text-white">
+                                {formatNPR(
+                                  product.discountPrice &&
+                                    product.discountPrice > 0 &&
+                                    product.discountPrice < product.price
+                                    ? product.discountPrice
+                                    : product.price,
+                                  { decimals: 0 }
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-xs font-bold text-slate-300">
+                                {product.priceLabel || 'Price on Request'}
+                              </span>
+                            )}
                           </div>
                           <Button
                             type="button"
@@ -404,7 +457,7 @@ export default function ShopStorefrontPreviewPage() {
                             }}
                             className="w-full h-8 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-xs cursor-pointer"
                           >
-                            Preview Product Profile
+                            View Details
                           </Button>
                         </div>
                       </div>
@@ -457,10 +510,17 @@ export default function ShopStorefrontPreviewPage() {
                   </p>
                   <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-lg font-black text-white tabular-nums">
-                        {selectedProduct.showPublicPrice
-                          ? formatNPR(selectedProduct.discountPrice || selectedProduct.price)
-                          : selectedProduct.priceLabel || 'Enquire for Price'}
+                      <span className="text-lg font-black text-white">
+                        {Number(selectedProduct.discountPrice || selectedProduct.price || 0) > 0
+                          ? formatNPR(
+                              selectedProduct.discountPrice &&
+                                selectedProduct.discountPrice > 0 &&
+                                selectedProduct.discountPrice < selectedProduct.price
+                                ? selectedProduct.discountPrice
+                                : selectedProduct.price,
+                              { decimals: 0 }
+                            )
+                          : selectedProduct.priceLabel || 'Price on Request'}
                       </span>
                       <span className="text-xs font-semibold text-emerald-400">
                         {SHOP_AVAILABILITY_LABELS[selectedProduct.availabilityStatus]}

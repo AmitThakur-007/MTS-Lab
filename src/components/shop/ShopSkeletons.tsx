@@ -826,30 +826,16 @@ export function ShopHeroCarouselSkeleton() {
       role="status"
       aria-label="Loading featured hardware showcase"
       data-testid="shop-hero-carousel-skeleton"
-      className="pt-[72px] sm:pt-[80px] lg:pt-[88px] pb-4 sm:pb-6"
+      className="pt-4 pb-4"
     >
       <span className="sr-only">Loading Hero Showcase Carousel...</span>
-      <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-[#0d1118] overflow-hidden shadow-xs">
-          <div className="lg:hidden">
-            <Skeleton className="w-full aspect-[4/3] sm:aspect-[16/10] md:aspect-[21/9] rounded-none" />
-            <div className="p-4 sm:p-6 md:p-8 space-y-3">
-              <Skeleton className="h-3 w-40" />
-              <Skeleton className="h-7 w-full max-w-xs" />
-              <Skeleton className="h-4 w-full max-w-sm" />
-              <Skeleton className="h-11 w-40 rounded-xl" />
-            </div>
-          </div>
-          <div className="hidden lg:flex lg:min-h-[390px] xl:min-h-[440px] 2xl:min-h-[480px] items-center p-10 xl:p-12">
-            <div className="lg:max-w-[335px] xl:max-w-[435px] 2xl:max-w-[485px] w-full space-y-4">
-              <Skeleton className="h-3.5 w-48" />
-              <Skeleton className="h-9 xl:h-10 w-full" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-4/5" />
-              <div className="pt-2">
-                <Skeleton className="h-11 w-44 rounded-xl" />
-              </div>
-            </div>
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <Skeleton className="lg:col-span-8 w-full aspect-[4/5] sm:aspect-[16/8] lg:aspect-auto lg:h-[380px] rounded-2xl" />
+          <div className="lg:col-span-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-1 lg:grid-rows-3 gap-2.5 lg:h-[380px]">
+            <Skeleton className="col-span-1 lg:col-span-1 aspect-[4/3] md:aspect-auto md:h-40 lg:h-full rounded-2xl" />
+            <Skeleton className="col-span-1 lg:col-span-1 aspect-[4/3] md:aspect-auto md:h-40 lg:h-full rounded-2xl" />
+            <Skeleton className="col-span-2 md:col-span-1 lg:col-span-1 aspect-[16/7] md:aspect-auto md:h-40 lg:h-full rounded-2xl" />
           </div>
         </div>
       </div>
@@ -870,18 +856,17 @@ export function ShopFilterSortBarSkeleton() {
     >
       <span className="sr-only">Loading filter and sort toolbar...</span>
       <div className="flex flex-wrap items-center gap-2.5 flex-1">
-        <Skeleton className="h-11 w-28 rounded-xl lg:hidden" />
-        <Skeleton className="h-11 w-40 rounded-xl hidden lg:block" />
-        <Skeleton className="h-11 w-44 rounded-xl hidden lg:block" />
-        <Skeleton className="h-11 w-44 rounded-xl hidden lg:block" />
+        <Skeleton className="h-10 w-28 rounded-xl" />
+        <Skeleton className="h-10 w-40 rounded-xl hidden sm:block" />
+        <Skeleton className="h-10 w-40 rounded-xl hidden md:block" />
       </div>
-      <Skeleton className="h-11 w-44 rounded-xl shrink-0" />
+      <Skeleton className="h-10 w-32 rounded-xl shrink-0" />
     </div>
   );
 }
 
 /**
- * Public Shop Storefront Full-Page Skeleton (Hero Banner First -> Search -> Categories -> Filters -> Grid)
+ * Public Shop Storefront Full-Page Skeleton (4-Banner Hero -> Repair Categories -> 2-Col Mobile Grid)
  */
 export function ShopPublicStorefrontSkeleton() {
   return (
@@ -893,15 +878,11 @@ export function ShopPublicStorefrontSkeleton() {
     >
       <span className="sr-only">Loading MTS Lab Shop catalog...</span>
       <ShopHeroCarouselSkeleton />
-      <ShopSearchBarSkeleton />
-      <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-8 sm:pt-10 space-y-10">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 pt-6 space-y-10">
         <div className="space-y-4">
-          <div className="flex items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-            <div className="space-y-2">
-              <Skeleton className="h-3.5 w-32" />
-              <Skeleton className="h-7 w-60 max-w-full" />
-            </div>
-            <Skeleton className="h-9 w-28 rounded-xl" />
+          <div className="space-y-2">
+            <Skeleton className="h-3.5 w-32" />
+            <Skeleton className="h-7 w-60 max-w-full" />
           </div>
           <ShopCategoryListingSkeleton count={6} />
         </div>
@@ -910,7 +891,6 @@ export function ShopPublicStorefrontSkeleton() {
             <Skeleton className="h-7 w-64 max-w-full" />
             <Skeleton className="h-4 w-56 max-w-full" />
           </div>
-          <ShopFilterSortBarSkeleton />
           <ShopProductGridSkeleton count={8} />
         </div>
       </div>
@@ -1316,30 +1296,22 @@ export function ShopProductGridSkeleton({ count = 8 }: { count?: number }) {
       role="status"
       aria-label="Loading products grid"
       data-testid="shop-product-grid-skeleton"
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6 min-w-0"
+      className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 min-w-0"
     >
-      <span className="sr-only">Loading products...</span>
+      <span className="sr-only">Loading services and devices...</span>
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
           className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden"
         >
-          <div className="aspect-[4/3] bg-slate-100/80 dark:bg-slate-950 p-4 flex items-center justify-center">
+          <div className="aspect-[4/3] bg-slate-100/80 dark:bg-slate-950 p-3 flex items-center justify-center">
             <Skeleton className="w-full h-full rounded-xl" />
           </div>
-          <div className="p-5 space-y-3">
-            <Skeleton className="h-3 w-28" />
-            <Skeleton className="h-5 w-4/5" />
-            <Skeleton className="h-3.5 w-full" />
-            <Skeleton className="h-3.5 w-2/3" />
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-              <Skeleton className="h-5 w-24" />
-              <Skeleton className="h-4 w-24" />
-            </div>
-            <div className="pt-1 flex gap-2">
-              <Skeleton className="h-10 flex-1 rounded-xl" />
-              <Skeleton className="h-10 w-24 rounded-xl" />
-            </div>
+          <div className="p-3 sm:p-4 space-y-2.5">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-8 w-full rounded-xl" />
           </div>
         </div>
       ))}

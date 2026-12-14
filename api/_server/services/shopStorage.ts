@@ -81,6 +81,9 @@ const VALID_CATEGORY_STATUSES = new Set<ShopCategoryStatus>(['ACTIVE', 'INACTIVE
 const VALID_BANNER_PLACEMENTS = new Set<ShopBannerPlacement>([
   'MAIN_HOME_HERO',
   'SHOP_HERO',
+  'SHOP_STATIC_1',
+  'SHOP_STATIC_2',
+  'SHOP_STATIC_3',
   'SHOP_PROMO',
   'CATEGORY_PROMO',
 ]);
@@ -2153,9 +2156,13 @@ function normalizeBannerRecord(raw: any): ShopBannerRecord {
   const status: ShopBannerStatus = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : 'ACTIVE';
 
   const sanitizedCtaUrl = sanitizeShopCtaUrl(raw?.ctaUrl);
+  const sanitizedSecondaryCtaUrl = sanitizeShopCtaUrl(raw?.secondaryCtaUrl);
   const desktopImageUrl = isValidShopImageUrl(raw?.desktopImageUrl)
     ? String(raw.desktopImageUrl).trim()
     : '/assets/images/shop-hero-showcase.jpg';
+  const tabletImageUrl = isValidShopImageUrl(raw?.tabletImageUrl)
+    ? String(raw.tabletImageUrl).trim()
+    : null;
   const mobileImageUrl = isValidShopImageUrl(raw?.mobileImageUrl)
     ? String(raw.mobileImageUrl).trim()
     : null;
@@ -2166,9 +2173,12 @@ function normalizeBannerRecord(raw: any): ShopBannerRecord {
     subtitle: sanitizeOptionalText(raw?.subtitle, 240),
     promotionalDescription: sanitizeOptionalText(raw?.promotionalDescription, 1200),
     desktopImageUrl,
+    tabletImageUrl,
     mobileImageUrl,
     ctaText: sanitizeOptionalText(raw?.ctaText, 80),
     ctaUrl: sanitizedCtaUrl,
+    secondaryCtaText: sanitizeOptionalText(raw?.secondaryCtaText, 80),
+    secondaryCtaUrl: sanitizedSecondaryCtaUrl,
     placement,
     categoryId: sanitizeOptionalText(raw?.categoryId, 80),
     categoryName: sanitizeOptionalText(raw?.categoryName, 120),
@@ -2180,6 +2190,30 @@ function normalizeBannerRecord(raw: any): ShopBannerRecord {
     updatedById: raw?.updatedById || null,
     createdAt: raw?.createdAt || new Date().toISOString(),
     updatedAt: raw?.updatedAt || new Date().toISOString(),
+  };
+}
+
+function toBaseSupabaseBannerRow(record: ShopBannerRecord) {
+  return {
+    id: record.id,
+    title: record.title,
+    subtitle: record.subtitle ?? null,
+    promotionalDescription: record.promotionalDescription ?? null,
+    desktopImageUrl: record.desktopImageUrl,
+    mobileImageUrl: record.mobileImageUrl ?? null,
+    ctaText: record.ctaText ?? null,
+    ctaUrl: record.ctaUrl ?? null,
+    placement: record.placement,
+    categoryId: record.categoryId ?? null,
+    categoryName: record.categoryName ?? null,
+    displayOrder: record.displayOrder,
+    status: record.status,
+    startsAt: record.startsAt ?? null,
+    endsAt: record.endsAt ?? null,
+    createdById: record.createdById ?? null,
+    updatedById: record.updatedById ?? null,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
   };
 }
 
@@ -2260,6 +2294,10 @@ export async function createShopBanner(
     throw Object.assign(new Error('A valid desktop banner image URL is required.'), { status: 400 });
   }
 
+  if (input?.tabletImageUrl && !isValidShopImageUrl(input.tabletImageUrl)) {
+    throw Object.assign(new Error('Tablet banner image URL is invalid.'), { status: 400 });
+  }
+
   if (input?.mobileImageUrl && !isValidShopImageUrl(input.mobileImageUrl)) {
     throw Object.assign(new Error('Mobile banner image URL is invalid.'), { status: 400 });
   }
@@ -2268,6 +2306,15 @@ export async function createShopBanner(
   const ctaUrl = rawCtaUrl ? sanitizeShopCtaUrl(rawCtaUrl) : null;
   if (rawCtaUrl && !ctaUrl) {
     throw Object.assign(new Error('CTA destination URL must be a safe relative path or http/https URL.'), { status: 400 });
+  }
+
+  const rawSecondaryCtaUrl =
+    input?.secondaryCtaUrl !== undefined && input?.secondaryCtaUrl !== null
+      ? String(input.secondaryCtaUrl).trim()
+      : '';
+  const secondaryCtaUrl = rawSecondaryCtaUrl ? sanitizeShopCtaUrl(rawSecondaryCtaUrl) : null;
+  if (rawSecondaryCtaUrl && !secondaryCtaUrl) {
+    throw Object.assign(new Error('Secondary CTA destination URL must be a safe relative path or http/https URL.'), { status: 400 });
   }
 
   const placementRaw = String(input?.placement || 'SHOP_HERO').trim().toUpperCase() as ShopBannerPlacement;
@@ -2303,9 +2350,12 @@ export async function createShopBanner(
     subtitle: sanitizeOptionalText(input?.subtitle, 240),
     promotionalDescription: sanitizeOptionalText(input?.promotionalDescription, 1200),
     desktopImageUrl: String(input.desktopImageUrl).trim(),
+    tabletImageUrl: input?.tabletImageUrl ? String(input.tabletImageUrl).trim() : null,
     mobileImageUrl: input?.mobileImageUrl ? String(input.mobileImageUrl).trim() : null,
     ctaText: sanitizeOptionalText(input?.ctaText, 80),
     ctaUrl,
+    secondaryCtaText: sanitizeOptionalText(input?.secondaryCtaText, 80),
+    secondaryCtaUrl,
     placement: placementRaw,
     categoryId,
     categoryName,
@@ -2320,7 +2370,7 @@ export async function createShopBanner(
   };
 
   if (shopBannerTableSupported) {
-    const { error } = await supabaseAdmin.from('ShopBanner').insert([record]);
+    const { error } = await supabaseAdmin.from('ShopBanner').insert([toBaseSupabaseBannerRow(record)]);
     if (error) console.warn('[SHOP BANNER INSERT WARN]', error.message);
   }
 
@@ -2361,6 +2411,17 @@ export async function updateShopBanner(
     throw Object.assign(new Error('A valid desktop banner image URL is required.'), { status: 400 });
   }
 
+  let tabletImageUrl = existing.tabletImageUrl ?? null;
+  if (input?.tabletImageUrl !== undefined) {
+    if (!input.tabletImageUrl) {
+      tabletImageUrl = null;
+    } else if (isValidShopImageUrl(input.tabletImageUrl)) {
+      tabletImageUrl = String(input.tabletImageUrl).trim();
+    } else {
+      throw Object.assign(new Error('Tablet banner image URL is invalid.'), { status: 400 });
+    }
+  }
+
   let mobileImageUrl = existing.mobileImageUrl;
   if (input?.mobileImageUrl !== undefined) {
     if (!input.mobileImageUrl) {
@@ -2385,6 +2446,22 @@ export async function updateShopBanner(
         });
       }
       ctaUrl = cleaned;
+    }
+  }
+
+  let secondaryCtaUrl = existing.secondaryCtaUrl ?? null;
+  if (input?.secondaryCtaUrl !== undefined) {
+    const rawSecondaryUrl = input.secondaryCtaUrl !== null ? String(input.secondaryCtaUrl).trim() : '';
+    if (!rawSecondaryUrl) {
+      secondaryCtaUrl = null;
+    } else {
+      const cleaned = sanitizeShopCtaUrl(rawSecondaryUrl);
+      if (!cleaned) {
+        throw Object.assign(new Error('Secondary CTA destination URL must be a safe relative path or http/https URL.'), {
+          status: 400,
+        });
+      }
+      secondaryCtaUrl = cleaned;
     }
   }
 
@@ -2437,9 +2514,15 @@ export async function updateShopBanner(
         ? sanitizeOptionalText(input.promotionalDescription, 1200)
         : existing.promotionalDescription,
     desktopImageUrl,
+    tabletImageUrl,
     mobileImageUrl,
     ctaText: input?.ctaText !== undefined ? sanitizeOptionalText(input.ctaText, 80) : existing.ctaText,
     ctaUrl,
+    secondaryCtaText:
+      input?.secondaryCtaText !== undefined
+        ? sanitizeOptionalText(input.secondaryCtaText, 80)
+        : existing.secondaryCtaText ?? null,
+    secondaryCtaUrl,
     placement,
     categoryId,
     categoryName,
@@ -2455,7 +2538,7 @@ export async function updateShopBanner(
   };
 
   if (shopBannerTableSupported) {
-    const { id: _id, ...dbBanner } = updated;
+    const { id: _id, ...dbBanner } = toBaseSupabaseBannerRow(updated);
     await supabaseAdmin.from('ShopBanner').update(dbBanner).eq('id', id);
   }
 
@@ -2547,12 +2630,15 @@ export async function queryPublicShopCatalog(params?: {
   await detectSchemaCapabilities();
   await hydrateSnapshotFromSupabase();
 
-  const [allPublished, rawCategories, activeBanners, shopConfig] = await Promise.all([
+  const [allPublished, rawCategories, allBanners, shopConfig] = await Promise.all([
     listShopProducts({ publicOnly: true }),
     listShopCategories({ activeOnly: true, skipProductCounts: true }),
-    listShopBanners({ activeEligibleOnly: true }),
+    listShopBanners(),
     getShopSettings(),
   ]);
+
+  const now = new Date();
+  const activeBanners = allBanners.filter((b) => isShopBannerCurrentlyEligible(b, now));
 
   const visiblePublished = shopConfig.store.showOutOfStockInCatalog
     ? allPublished
@@ -2731,6 +2817,16 @@ export async function queryPublicShopCatalog(params?: {
       hero: activeBanners.filter((b) => b.placement === 'SHOP_HERO'),
       promo: activeBanners.filter((b) => b.placement === 'SHOP_PROMO'),
       categoryPromo: activeBanners.filter((b) => b.placement === 'CATEGORY_PROMO'),
+      staticBanners: {
+        slot1: activeBanners.find((b) => b.placement === 'SHOP_STATIC_1') || null,
+        slot2: activeBanners.find((b) => b.placement === 'SHOP_STATIC_2') || null,
+        slot3: activeBanners.find((b) => b.placement === 'SHOP_STATIC_3') || null,
+        configuredSlots: {
+          slot1: allBanners.some((b) => b.placement === 'SHOP_STATIC_1'),
+          slot2: allBanners.some((b) => b.placement === 'SHOP_STATIC_2'),
+          slot3: allBanners.some((b) => b.placement === 'SHOP_STATIC_3'),
+        },
+      },
     },
     availableBrands: Array.from(brandSet).sort((a, b) => a.localeCompare(b)),
     availableModels: Array.from(modelSet).sort((a, b) => a.localeCompare(b)),
@@ -3169,6 +3265,8 @@ export function getDefaultShopSettings(): ShopSettingsPayload {
       showOutOfStockInCatalog: true,
       labAddressLine: "Pakosadak, New Road (Opposite People's Plaza back gate), Kathmandu",
       labHoursSummary: 'Sun–Fri: 10:20 AM – 6:30 PM | Sat: 10:20 AM – 6:00 PM',
+      heroAutoplayEnabled: true,
+      heroSlideDurationMs: 5500,
     },
     robots: {
       customDirectives: '',
@@ -3281,6 +3379,17 @@ function mergeShopSettings(raw: any): ShopSettingsPayload {
       labAddressLine: sanitizeSafeText(storeSrc.labAddressLine, 240) || defaults.store.labAddressLine,
       labHoursSummary:
         sanitizeSafeText(storeSrc.labHoursSummary, 200) || defaults.store.labHoursSummary,
+      heroAutoplayEnabled:
+        storeSrc.heroAutoplayEnabled !== undefined
+          ? Boolean(storeSrc.heroAutoplayEnabled)
+          : defaults.store.heroAutoplayEnabled,
+      heroSlideDurationMs: Math.min(
+        15000,
+        Math.max(
+          2500,
+          Math.floor(Number(storeSrc.heroSlideDurationMs) || defaults.store.heroSlideDurationMs || 5500)
+        )
+      ),
     },
     robots: {
       customDirectives: sanitizeSafeText(robotsSrc.customDirectives, 4000),

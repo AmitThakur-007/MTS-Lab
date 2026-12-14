@@ -134,6 +134,9 @@ export interface ShopMediaRecord {
 export type ShopBannerPlacement =
   | 'MAIN_HOME_HERO'
   | 'SHOP_HERO'
+  | 'SHOP_STATIC_1'
+  | 'SHOP_STATIC_2'
+  | 'SHOP_STATIC_3'
   | 'SHOP_PROMO'
   | 'CATEGORY_PROMO';
 
@@ -145,9 +148,12 @@ export interface ShopBannerRecord {
   subtitle?: string | null;
   promotionalDescription?: string | null;
   desktopImageUrl: string;
+  tabletImageUrl?: string | null;
   mobileImageUrl?: string | null;
   ctaText?: string | null;
   ctaUrl?: string | null;
+  secondaryCtaText?: string | null;
+  secondaryCtaUrl?: string | null;
   placement: ShopBannerPlacement;
   categoryId?: string | null;
   categoryName?: string | null;
@@ -197,6 +203,16 @@ export interface ShopPublicCatalogResponse {
     hero: ShopBannerRecord[];
     promo: ShopBannerRecord[];
     categoryPromo: ShopBannerRecord[];
+    staticBanners?: {
+      slot1: ShopBannerRecord | null;
+      slot2: ShopBannerRecord | null;
+      slot3: ShopBannerRecord | null;
+      configuredSlots?: {
+        slot1: boolean;
+        slot2: boolean;
+        slot3: boolean;
+      };
+    };
   };
   availableBrands: string[];
   availableModels?: string[];
@@ -292,6 +308,8 @@ export interface ShopStoreSettingsConfig {
   showOutOfStockInCatalog: boolean;
   labAddressLine: string;
   labHoursSummary: string;
+  heroAutoplayEnabled?: boolean;
+  heroSlideDurationMs?: number;
 }
 
 export interface ShopRobotsConfig {
@@ -579,8 +597,11 @@ export const SHOP_CATEGORY_STATUS_LABELS: Record<ShopCategoryStatus, string> = {
 };
 
 export const SHOP_BANNER_PLACEMENT_LABELS: Record<ShopBannerPlacement, string> = {
-  MAIN_HOME_HERO: 'Main Homepage Hero',
-  SHOP_HERO: 'Shop Hero Showcase',
+  MAIN_HOME_HERO: 'Main Homepage Hero (Home Page Only)',
+  SHOP_HERO: 'Shop Main Hero Slider',
+  SHOP_STATIC_1: 'Shop Static Banner 1 (iPhone Repair)',
+  SHOP_STATIC_2: 'Shop Static Banner 2 (Android Repair)',
+  SHOP_STATIC_3: 'Shop Static Banner 3 (Advanced Repair Lab)',
   SHOP_PROMO: 'Shop Promotional Banner',
   CATEGORY_PROMO: 'Category Promotional Banner',
 };

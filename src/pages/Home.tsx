@@ -4,6 +4,7 @@ import Footer from '@/components/Footer';
 import OperatingHours from '@/components/OperatingHours';
 import HeroSlider from '@/components/HeroSlider';
 import { useAppTheme } from '@/context/ThemeContext';
+import { RecommendedServicesSection } from '@/components/services/RecommendedServicesSection';
 
 const FestivalDecorations = lazy(() => import('@/components/theme/FestivalDecorations'));
 import {
@@ -235,7 +236,7 @@ export default function Home() {
       {/* ========================================================= */}
       {/* 1. HERO SECTION & DYNAMIC SMARTPHONE REPAIR SLIDESHOW     */}
       {/* ========================================================= */}
-      <section className="relative w-full p-0 m-0 border-none overflow-hidden">
+      <section id="home-hero-banner" className="relative w-full p-0 m-0 border-none overflow-hidden">
         <HeroSlider />
       </section>
 
@@ -379,6 +380,15 @@ export default function Home() {
               })}
             </div>
           </section>
+
+          {/* ========================================================= */}
+          {/* 2B. RECOMMENDED SERVICES (CURATED NO-IMAGE SERVICE CARDS) */}
+          {/* ========================================================= */}
+          <RecommendedServicesSection
+            sectionId="recommended-services"
+            maxItems={4}
+            subtitle="Featured device repairs with instant NPR estimates and service specifications."
+          />
 
           {/* ========================================================= */}
           {/* 3. WHY CHOOSE MTS LAB (TRUST & QUALITY PILLARS)           */}

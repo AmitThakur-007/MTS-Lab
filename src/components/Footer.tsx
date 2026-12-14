@@ -17,11 +17,11 @@ import {
 } from 'lucide-react';
 import { Tooltip } from '@/components/ui/tooltip';
 
-export default function Footer() {
+export default function Footer({ className }: { className?: string } = {}) {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="bg-slate-950 dark:bg-slate-950 text-slate-300 dark:text-slate-300 border-t border-slate-800/80 dark:border-slate-800 pt-16 pb-10 px-6 sm:px-10 lg:px-12 mt-auto selection:bg-indigo-500 selection:text-white relative overflow-hidden">
+    <footer className={`bg-slate-950 dark:bg-slate-950 text-slate-300 dark:text-slate-300 border-t border-slate-800/80 dark:border-slate-800 pt-16 pb-[calc(2.5rem+var(--bottom-nav-reserved,0px))] lg:pb-10 px-6 sm:px-10 lg:px-12 mt-auto selection:bg-indigo-500 selection:text-white relative overflow-hidden ${className || ''}`}>
       {/* Subtle Ambient Glow */}
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-indigo-600/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-sky-600/5 rounded-full blur-3xl pointer-events-none" />

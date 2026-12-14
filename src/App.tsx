@@ -13,6 +13,7 @@ import Home from './pages/Home';
 import { RouteSeo } from '@/components/Seo';
 import { ThemeProvider } from '@/context/ThemeContext';
 import BrandLogo from '@/components/BrandLogo';
+import MobileBottomNav from '@/components/common/MobileBottomNav';
 
 // Lazy-loaded secondary public & auth routes
 const About = lazy(() => import('./pages/About'));
@@ -151,6 +152,7 @@ function PublicSiteLayout() {
   return (
     <>
       <Outlet />
+      <MobileBottomNav />
       {mountChat && (
         <Suspense fallback={null}>
           <WhatsAppChatWidget />

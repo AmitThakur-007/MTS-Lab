@@ -65,7 +65,7 @@ export default function ThemeToggle({
   };
 
   const buttonSizeClasses = {
-    sm: 'h-8 px-2 text-xs gap-1.5',
+    sm: 'h-9 w-9 p-0 xl:w-auto xl:px-2.5 text-xs gap-1.5',
     md: 'h-10 px-2.5 sm:px-3 text-xs gap-1.5',
     lg: 'h-12 px-4 text-sm gap-2',
   }[size];

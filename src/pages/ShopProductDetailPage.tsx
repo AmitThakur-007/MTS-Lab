@@ -18,11 +18,12 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { api } from '@/services/api';
-import { formatNPR } from '@/lib/format';
 import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
 import { cn } from '@/lib/utils';
-import Navbar from '@/components/Navbar';
+import { formatNPR } from '@/lib/format';
 import Footer from '@/components/Footer';
+import { ShopHeader } from '@/components/shop/ShopHeader';
+import { ShopMobileDrawer } from '@/components/shop/ShopMobileDrawer';
 import { PageSeo } from '@/components/Seo';
 import {
   SITE_URL,
@@ -38,7 +39,6 @@ import {
 import { ShopWhatsAppButton } from '@/components/shop/ShopWhatsAppButton';
 import {
   MTS_SHOP_WHATSAPP_NUMBER,
-  getPublicShopProductEffectivePrice,
   resolveShopProductAvailability,
   type ShopProductRecord,
   type ShopPublicConfigResponse,
@@ -65,6 +65,8 @@ export default function ShopProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [headerSearch, setHeaderSearch] = useState('');
   const galleryTouchStartXRef = useRef<number | null>(null);
 
   const loadProduct = useCallback(
@@ -189,7 +191,12 @@ export default function ShopProductDetailPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
-        <Navbar />
+        <ShopHeader
+          searchQuery={headerSearch}
+          onSearchChange={setHeaderSearch}
+          onOpenMobileDrawer={() => setDrawerOpen(true)}
+        />
+        <ShopMobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
         <main className="flex-1">
           <ShopProductProfileSkeleton />
         </main>
@@ -205,8 +212,13 @@ export default function ShopProductDetailPage() {
   if (loadError && !product) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
-        <Navbar />
-        <main className="flex-1 flex items-center justify-center px-4 pt-28 pb-20">
+        <ShopHeader
+          searchQuery={headerSearch}
+          onSearchChange={setHeaderSearch}
+          onOpenMobileDrawer={() => setDrawerOpen(true)}
+        />
+        <ShopMobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+        <main className="flex-1 flex items-center justify-center px-4 pt-16 pb-20">
           <div className="max-w-lg w-full rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center space-y-5 shadow-sm">
             <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400">
               <AlertTriangle className="w-8 h-8" aria-hidden="true" />
@@ -256,8 +268,13 @@ export default function ShopProductDetailPage() {
           noindex={true}
           nofollow={true}
         />
-        <Navbar />
-        <main className="flex-1 flex items-center justify-center px-4 pt-28 pb-20">
+        <ShopHeader
+          searchQuery={headerSearch}
+          onSearchChange={setHeaderSearch}
+          onOpenMobileDrawer={() => setDrawerOpen(true)}
+        />
+        <ShopMobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+        <main className="flex-1 flex items-center justify-center px-4 pt-16 pb-20">
           <div className="max-w-lg w-full rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center space-y-5 shadow-sm">
             <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center mx-auto text-slate-400">
               <Package className="w-8 h-8" aria-hidden="true" />
@@ -298,7 +315,6 @@ export default function ShopProductDetailPage() {
   }
 
   const availability = resolveShopProductAvailability(product, { includeExactQuantity: true });
-  const effectivePrice = getPublicShopProductEffectivePrice(product);
   const specs = product.specifications || { items: [] };
   const validFaqs = (product.aeoFaqs || []).filter((f) => f.question?.trim() && f.answer?.trim());
   const seoTitle = product.seoTitle?.trim() || `${product.name} | MTS Lab Store Kathmandu`;
@@ -343,9 +359,14 @@ export default function ShopProductDetailPage() {
         nofollow={Boolean(product.noIndex)}
       />
 
-      <Navbar />
+      <ShopHeader
+        searchQuery={headerSearch}
+        onSearchChange={setHeaderSearch}
+        onOpenMobileDrawer={() => setDrawerOpen(true)}
+      />
+      <ShopMobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
-      <main className="flex-1 pt-24 pb-32 md:pb-20">
+      <main className="flex-1 pt-8 sm:pt-10 pb-24 md:pb-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           {/* 1. Breadcrumb */}
           <nav
@@ -556,29 +577,37 @@ export default function ShopProductDetailPage() {
                 <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Store Showcase Pricing · Enquiry-Only
+                      MTS Lab Price (NPR)
                     </p>
-                    {product.showPublicPrice && effectivePrice !== null ? (
-                      <div className="flex items-baseline gap-3 mt-1 flex-wrap">
-                        <span className="text-3xl font-black text-slate-900 dark:text-white tabular-nums">
-                          {formatNPR(effectivePrice)}
-                        </span>
-                        {product.discountPrice && product.discountPrice < product.price && (
-                          <span className="text-base text-slate-400 dark:text-slate-500 line-through font-bold tabular-nums">
-                            {formatNPR(product.price)}
-                          </span>
-                        )}
-                        {product.priceLabel && (
-                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                            {product.priceLabel}
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="text-xl font-black text-cyan-700 dark:text-[#56ccf2] mt-1">
-                        {product.priceLabel || 'Enquire on WhatsApp for Price'}
-                      </p>
-                    )}
+                    {(() => {
+                      const base = Number(product.price ?? 0);
+                      const disc =
+                        product.discountPrice !== null && product.discountPrice !== undefined
+                          ? Number(product.discountPrice)
+                          : null;
+                      const hasDisc =
+                        disc !== null && Number.isFinite(disc) && disc > 0 && disc < base;
+                      const eff = hasDisc ? disc! : base;
+                      if (Number.isFinite(eff) && eff > 0) {
+                        return (
+                          <div className="flex items-baseline gap-2.5 flex-wrap mt-1">
+                            <span className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+                              {formatNPR(eff, { decimals: 0 })}
+                            </span>
+                            {hasDisc && (
+                              <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 line-through">
+                                {formatNPR(base, { decimals: 0 })}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      }
+                      return (
+                        <p className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1">
+                          {product.priceLabel || 'Price on Request'}
+                        </p>
+                      );
+                    })()}
                   </div>
 
                   <div className={cn('inline-flex items-center gap-1.5 text-xs font-extrabold', availabilityToneClass)}>
@@ -735,13 +764,12 @@ export default function ShopProductDetailPage() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
                 {relatedProducts.map((rel) => {
-                  const relPrice = getPublicShopProductEffectivePrice(rel);
                   return (
                     <div
                       key={rel.id}
-                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden flex flex-col"
+                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between"
                     >
                       <Link
                         to={`/shop/${rel.slug}`}
@@ -763,27 +791,43 @@ export default function ShopProductDetailPage() {
                           </div>
                         )}
                       </Link>
-                      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                      <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3">
                         <div className="space-y-1">
                           <p className="text-[11px] font-bold text-cyan-700 dark:text-[#56ccf2] truncate">
                             {[rel.brand, rel.category].filter(Boolean).join(' · ') || 'MTS Lab Store'}
                           </p>
                           <Link to={`/shop/${rel.slug}`} className="block">
-                            <h3 className="text-sm font-extrabold text-slate-900 dark:text-white line-clamp-2 hover:text-cyan-700 dark:hover:text-[#56ccf2]">
+                            <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white line-clamp-2 hover:text-cyan-700 dark:hover:text-[#56ccf2]">
                               {rel.name}
                             </h3>
                           </Link>
-                          <p className="text-xs font-bold text-slate-700 dark:text-slate-300 tabular-nums pt-0.5">
-                            {relPrice !== null ? formatNPR(relPrice) : rel.priceLabel || 'Enquire for Price'}
-                          </p>
                         </div>
-                        <ShopWhatsAppButton
-                          product={rel}
-                          source="PRODUCT_CARD"
-                          whatsappConfig={shopConfig?.whatsapp}
-                          size="sm"
-                          className="w-full min-h-[44px] sm:min-h-[38px]"
-                        />
+                        <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                          <div className="flex items-baseline gap-1.5 flex-wrap">
+                            {Number(rel.discountPrice || rel.price || 0) > 0 ? (
+                              <span className="text-sm font-black text-slate-950 dark:text-white">
+                                {formatNPR(
+                                  rel.discountPrice &&
+                                    rel.discountPrice > 0 &&
+                                    rel.discountPrice < rel.price
+                                    ? rel.discountPrice
+                                    : rel.price,
+                                  { decimals: 0 }
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                                {rel.priceLabel || 'Price on Request'}
+                              </span>
+                            )}
+                          </div>
+                          <Link
+                            to={`/shop/${rel.slug}`}
+                            className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-xs font-bold inline-flex items-center justify-center transition-colors"
+                          >
+                            View Details
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   );
@@ -794,16 +838,23 @@ export default function ShopProductDetailPage() {
         </div>
       </main>
 
-      {/* Mobile Sticky Bottom Enquiry Bar */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3 shadow-lg">
+      {/* Mobile Sticky Bottom Enquiry Bar (Stacked above MobileBottomNav) */}
+      <div className="md:hidden fixed bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px))] inset-x-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between gap-3 shadow-lg">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
-            {product.name}
+            {Number(product.discountPrice || product.price || 0) > 0
+              ? formatNPR(
+                  product.discountPrice &&
+                    product.discountPrice > 0 &&
+                    product.discountPrice < product.price
+                    ? product.discountPrice
+                    : product.price,
+                  { decimals: 0 }
+                )
+              : product.category || 'MTS Lab'}
           </p>
-          <p className="text-sm font-black text-slate-900 dark:text-white tabular-nums truncate">
-            {effectivePrice !== null
-              ? formatNPR(effectivePrice)
-              : product.priceLabel || 'Enquire for Price'}
+          <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+            {product.name}
           </p>
         </div>
         <ShopWhatsAppButton
@@ -815,7 +866,7 @@ export default function ShopProductDetailPage() {
         />
       </div>
 
-      <Footer />
+      <Footer className="pb-[calc(6.75rem+var(--bottom-nav-reserved,0px))] md:pb-[calc(2.5rem+var(--bottom-nav-reserved,0px))]" />
     </div>
   );
 }

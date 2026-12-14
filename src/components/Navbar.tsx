@@ -243,7 +243,7 @@ export default function Navbar() {
           glassStyle
         )}
       >
-        <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto flex items-center justify-between gap-3">
+        <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
           
           {/* Brand Logo & Wordmark - Official MTS LAB Emblem and Typography */}
           <Link 
@@ -266,13 +266,13 @@ export default function Navbar() {
             </picture>
             <div className="flex items-baseline tracking-tight select-none">
               <span className={cn(
-                "font-black text-xl sm:text-2xl tracking-tight transition-colors duration-500",
+                "font-black text-lg sm:text-2xl tracking-tight transition-colors duration-500",
                 isHeroOverlay ? "text-white drop-shadow-sm" : "text-slate-900 dark:text-white"
               )}>
                 MTS
               </span>
               <span className={cn(
-                "font-normal text-xl sm:text-2xl tracking-tight ml-1.5 transition-colors duration-500",
+                "font-normal text-lg sm:text-2xl tracking-tight ml-1.5 transition-colors duration-500",
                 isHeroOverlay ? "text-slate-300 drop-shadow-sm" : "text-slate-500 dark:text-slate-300"
               )}>
                 LAB
@@ -323,12 +323,13 @@ export default function Navbar() {
             })}
           </div>
 
-          {/* Right Action Utility Group: Theme Toggle, Search & Sign In & Mobile Menu Toggle */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* Right Action Utility Group: Theme Toggle, Compact Search Icon Button, Dashboard & Mobile Menu Toggle */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Theme Toggle Button (Light / Dark / Auto) */}
-            <ThemeToggle isHeroOverlay={isHeroOverlay} />
+            <ThemeToggle size="sm" isHeroOverlay={isHeroOverlay} className="lg:hidden" />
+            <ThemeToggle isHeroOverlay={isHeroOverlay} className="hidden lg:inline-block" />
 
-            {/* Search Button — Context-Aware (Shop storefront search on Shop routes; Services on Home & other pages) */}
+            {/* Compact Circular Search Button — Redirects non-shop users directly to /services search */}
             <Tooltip
               content={isShopContext ? 'Search shop products' : 'Search repair services'}
               side="bottom"
@@ -340,19 +341,19 @@ export default function Navbar() {
                 onClick={handleNavbarSearchClick}
                 aria-label={isShopContext ? 'Search shop products' : 'Search repair services'}
                 className={cn(
-                  "min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] w-11 h-11 sm:w-10 sm:h-10 rounded-full transition-colors duration-200 cursor-pointer shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950",
+                  "flex w-9 h-9 sm:w-10 sm:h-10 lg:min-w-[44px] lg:min-h-[44px] lg:w-10 lg:h-10 rounded-full transition-colors duration-200 cursor-pointer shrink-0 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950",
                   isHeroOverlay
                     ? "bg-[#0b101b]/80 hover:bg-slate-800 text-white border border-slate-700/80 backdrop-blur-xl"
                     : "text-slate-700 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs"
                 )}
               >
-                <Search className="h-4.5 w-4.5" aria-hidden="true" />
+                <Search className="h-4 w-4 sm:h-4.5 sm:w-4.5" aria-hidden="true" />
               </button>
             </Tooltip>
             
-            {/* Authenticated Dashboard Shortcut */}
+            {/* Authenticated Dashboard Shortcut (Desktop; mobile uses drawer button) */}
             {isAuthenticated && (
-              <div className="flex gap-2 shrink-0">
+              <div className="hidden lg:flex gap-2 shrink-0">
                 <Button 
                   onClick={() => navigate('/dashboard')}
                   variant="outline"
@@ -368,13 +369,13 @@ export default function Navbar() {
               </div>
             )}
 
-            {/* Mobile Menu Hamburger Button (Min 44x44px touch target) */}
+            {/* Mobile Menu Hamburger Button */}
             <Tooltip content={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"} side="bottom" sideOffset={8}>
               <button 
                 id="mobile-nav-toggle-button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 className={cn(
-                  "lg:hidden min-w-[44px] min-h-[44px] w-11 h-11 rounded-full cursor-pointer relative z-[70] shrink-0 transition-all duration-300 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 shadow-xs",
+                  "lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-full cursor-pointer relative z-[70] shrink-0 transition-all duration-300 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 shadow-xs",
                   isHeroOverlay
                     ? "bg-[#0b101b]/90 text-white border border-blue-500/30 backdrop-blur-xl hover:bg-slate-800"
                     : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700"
@@ -387,7 +388,7 @@ export default function Navbar() {
                 aria-expanded={isMobileMenuOpen}
                 aria-controls="mobile-nav-drawer"
               >
-                {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                {isMobileMenuOpen ? <X className="h-4.5 w-4.5 sm:h-5 sm:w-5" /> : <Menu className="h-4.5 w-4.5 sm:h-5 sm:w-5" />}
               </button>
             </Tooltip>
           </div>

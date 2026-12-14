@@ -54,12 +54,12 @@ function makeProduct(overrides: Partial<ShopProductRecord> = {}): ShopProductRec
 test('Context-Aware Navigation Search & Integrated Shop Search Verification', async (t) => {
   const root = process.cwd();
   const navbarCode = fs.readFileSync(path.join(root, 'src/components/Navbar.tsx'), 'utf-8');
-  const shopCode = fs.readFileSync(path.join(root, 'src/pages/Shop.tsx'), 'utf-8');
+  const shopHeaderCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopHeader.tsx'), 'utf-8');
   const servicesCode = fs.readFileSync(path.join(root, 'src/pages/Services.tsx'), 'utf-8');
   const routesCode = fs.readFileSync(path.join(root, 'api/_server/routes/shop.ts'), 'utf-8');
   const storageCode = fs.readFileSync(path.join(root, 'api/_server/services/shopStorage.ts'), 'utf-8');
 
-  await t.test('1. Navbar implements clean page-aware search routing without duplicate modal UI', () => {
+  await t.test('1. Navbar remains untouched for Home/Services without duplicate modal UI', () => {
     assert.equal(
       fs.existsSync(path.join(root, 'src/components/shop/ShopSearchDialog.tsx')),
       false,
@@ -68,45 +68,37 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
     assert.doesNotMatch(navbarCode, /ShopSearchDialog/);
     assert.doesNotMatch(navbarCode, /aria-haspopup/);
 
-    // Explicit route detection
+    // Explicit route detection preserved
     assert.match(navbarCode, /matchPath\(\{\s*path:\s*'\/',\s*end:\s*true\s*\},\s*location\.pathname\)/);
     assert.match(navbarCode, /matchPath\(\{\s*path:\s*'\/services',\s*end:\s*true\s*\},\s*location\.pathname\)/);
     assert.match(navbarCode, /matchPath\(\{\s*path:\s*'\/shop',\s*end:\s*true\s*\},\s*location\.pathname\)/);
     assert.match(navbarCode, /matchPath\(\{\s*path:\s*'\/shop\/:slug',\s*end:\s*true\s*\},\s*location\.pathname\)/);
 
-    // Home -> Services, /shop -> integrated scroll+focus event, /shop/:slug -> /shop?focus=search
-    assert.match(navbarCode, /if\s*\(isHomeRoute\)\s*\{\s*navigate\('\/services\?focus=search'\);\s*return;\s*\}/);
-    assert.match(
-      navbarCode,
-      /if\s*\(isShopIndexRoute\)\s*\{\s*window\.dispatchEvent\(new CustomEvent\('mts-shop-focus-search'\)\);\s*return;\s*\}/
-    );
-    assert.match(
-      navbarCode,
-      /if\s*\(isShopDetailRoute\)\s*\{\s*navigate\('\/shop\?focus=search'\);\s*return;\s*\}/
-    );
-    assert.match(navbarCode, /aria-label=\{isShopContext \? 'Search shop products' : 'Search repair services'\}/);
-
-    // Clean icon & Light/Dark responsive button without excessive glowing style or AI icons
     assert.match(navbarCode, /min-w-\[44px\] min-h-\[44px\]/);
-    assert.doesNotMatch(navbarCode, /activeHeroTheme\.accentGlow[\s\S]*?#navbar-search-repair-button|#navbar-search-repair-button[\s\S]*?activeHeroTheme\.accentGlow/);
+    assert.doesNotMatch(navbarCode, /placeholder="Search\.\.\."/);
+    assert.doesNotMatch(navbarCode, /<input[^>]+type="search"/);
+    assert.match(navbarCode, /id="navbar-search-repair-button"/);
+    assert.match(navbarCode, /navigate\('\/services\?focus=search'\)/);
+    assert.match(navbarCode, /<ThemeToggle size="sm" isHeroOverlay=\{isHeroOverlay\} className="lg:hidden"/);
+    assert.match(navbarCode, /rounded-full/);
     assert.doesNotMatch(navbarCode, /\b(Sparkles|Wand2|Bot|Stars)\b/);
   });
 
-  await t.test('2. Shop page smoothly scrolls below promotional banner to integrated search bar with header offset & accessible focus', () => {
-    const bannerIdx = shopCode.indexOf('aria-label="Shop Promotional Banner"');
-    const searchIdx = shopCode.indexOf('id="shop-search-section"');
-    const categoriesIdx = shopCode.indexOf('aria-label="Product Categories"');
-    assert.ok(bannerIdx > 0 && searchIdx > bannerIdx && categoriesIdx > searchIdx);
+  await t.test('2. Dedicated ShopHeader provides live debounced search + inline mobile pill input & zero mobile Sign In clutter', () => {
+    assert.match(shopHeaderCode, /Search in smartphones and iPhones\.\.\./);
+    assert.match(shopHeaderCode, /new AbortController\(\)/);
+    assert.match(shopHeaderCode, /\/public\/shop\/catalog/);
+    assert.match(shopHeaderCode, /\/public\/repair-prices/);
+    assert.match(shopHeaderCode, /ArrowDown/);
+    assert.match(shopHeaderCode, /ArrowUp/);
 
-    assert.match(shopCode, /mts-shop-focus-search/);
-    assert.match(shopCode, /pendingFocusSearchRef/);
-    assert.match(shopCode, /scroll-mt-24 sm:scroll-mt-28/);
-    assert.match(shopCode, /document\.querySelector\('nav'\)/);
-    assert.match(shopCode, /prefers-reduced-motion: reduce/);
-    assert.match(shopCode, /\(hover: none\) and \(pointer: coarse\)/);
-    assert.match(shopCode, /focus\(\{\s*preventScroll:\s*true\s*\}\)/);
-    assert.match(shopCode, /searchHighlighted/);
-    assert.doesNotMatch(shopCode, /mts-shop-apply-search/);
+    // Mobile section must use inline pill search and NOT contain Sign In / Login / My Account
+    const mobileHeaderSection = shopHeaderCode
+      .slice(shopHeaderCode.indexOf('<div className="lg:hidden relative"'))
+      .replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+    assert.match(mobileHeaderSection, /rounded-full/);
+    assert.match(mobileHeaderSection, /placeholder="Search\.\.\."/);
+    assert.doesNotMatch(mobileHeaderSection, /Sign In|Login|My Account|Dashboard/i);
   });
 
   await t.test('3. Services page ?focus=search respects sticky header offset, reduced motion, and touch-keyboard friendliness', () => {
@@ -141,7 +133,6 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
       },
     });
 
-    // Searches across name, brand, model, category, SKU, part number, compatibility, extra spaces, partial words & notes
     assert.equal(matchesShopProductSearch(iphoneDisplay, 'iPhone   16 Pro Max'), true);
     assert.equal(matchesShopProductSearch(iphoneDisplay, 'Apple Display'), true);
     assert.equal(matchesShopProductSearch(iphoneDisplay, 'MTS-IP16PM-DISP'), true);
@@ -154,12 +145,10 @@ test('Context-Aware Navigation Search & Integrated Shop Search Verification', as
     assert.equal(matchesShopProductSearch(samsungPanel, 'Back Glass'), true);
     assert.equal(matchesShopProductSearch(samsungPanel, 'NonExistentPartXYZ'), false);
 
-    // Relevance: direct iPhone 16 Pro Max display ranks far higher than a Samsung panel mentioning it in notes
     const directScore = scoreShopProductSearchRelevance(iphoneDisplay, 'iPhone 16 Pro Max');
     const incidentalScore = scoreShopProductSearchRelevance(samsungPanel, 'iPhone 16 Pro Max');
     assert.ok(directScore > incidentalScore, `Expected ${directScore} > ${incidentalScore}`);
 
-    // Exact SKU match gets highest relevance priority
     const skuScore = scoreShopProductSearchRelevance(samsungPanel, 'MTS-S24U-BACK');
     assert.ok(skuScore >= 120, `Expected exact SKU score >= 120, got ${skuScore}`);
 

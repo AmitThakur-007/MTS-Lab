@@ -54,65 +54,30 @@ function makeSampleProduct(overrides: Partial<ShopProductRecord> = {}): ShopProd
 test('Phase 2 — MTS Lab Public Shop Light/Dark, UX & Backend Search/Filter Upgrades', async (t) => {
   const root = process.cwd();
   const shopCode = fs.readFileSync(path.join(root, 'src/pages/Shop.tsx'), 'utf-8');
+  const shopHeaderCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopHeader.tsx'), 'utf-8');
+  const heroBannerCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopHeroFourBanner.tsx'), 'utf-8');
+  const drawerCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopMobileDrawer.tsx'), 'utf-8');
   const pdpCode = fs.readFileSync(path.join(root, 'src/pages/ShopProductDetailPage.tsx'), 'utf-8');
   const skeletonsCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopSkeletons.tsx'), 'utf-8');
   const storageCode = fs.readFileSync(path.join(root, 'api/_server/services/shopStorage.ts'), 'utf-8');
   const routesCode = fs.readFileSync(path.join(root, 'api/_server/routes/shop.ts'), 'utf-8');
 
-  await t.test('1. Hero, Promo & Skeleton follow exact Banner-First order with Light/Dark unified surfaces', () => {
-    const bannerIdx = shopCode.indexOf('aria-label="Shop Promotional Banner"');
-    const searchIdx = shopCode.indexOf('aria-label="Product Search"');
-    const categoriesIdx = shopCode.indexOf('aria-label="Product Categories"');
-    const catalogIdx = shopCode.indexOf('id="shop-catalog-section"');
-    assert.ok(bannerIdx > 0 && searchIdx > bannerIdx, 'Promotional Banner must appear BEFORE Product Search');
-    assert.ok(categoriesIdx > searchIdx, 'Product Categories must appear directly AFTER Product Search');
-    assert.ok(catalogIdx > categoriesIdx, 'Filters and Product Showcase must appear AFTER Product Categories');
-
-    const heroSection = shopCode.slice(bannerIdx, searchIdx);
-    assert.doesNotMatch(
-      heroSection,
-      /bg-\[#081018\]|bg-\[#0b121c\]/,
-      'Hero banner must use Light/Dark theme-adaptive ground, not hardcoded dark slab #081018/#0b121c'
-    );
-    assert.doesNotMatch(
-      heroSection,
-      /via-slate-100\/92|to-slate-100\/10|from-slate-100/,
-      'Hero banner must never wash out product photography with white translucent gradients in Light Mode'
-    );
-    assert.match(heroSection, /dark:hidden/, 'Light Mode scrim must stay isolated from Dark Mode');
-    assert.match(heroSection, /hidden dark:block/, 'Dark Mode scrim must stay preserved and isolated from Light Mode');
-    assert.doesNotMatch(
-      heroSection,
-      /via-\[#0b0f17\]\/88|via-42%|to-\[#0b0f17\]\/10/,
-      'Dark Mode hero scrim must fade to transparent before the center-right product area instead of dimming the device'
-    );
-    assert.match(heroSection, /bg-slate-100/, 'Hero banner frame adapts to Light Mode surface cleanly');
-
-    const promoSection = shopCode.match(/aria-label="Category Promotional Campaign"[\s\S]*?sectionEnabled\.guarantee/);
-    assert.ok(promoSection, 'Promo banner section must exist');
-    assert.doesNotMatch(
-      promoSection[0],
-      /bg-\[#081018\]|bg-\[#0b121c\]/,
-      'Promo banner must use Light/Dark theme-adaptive ground'
-    );
-    assert.doesNotMatch(
-      promoSection[0],
-      /via-slate-100\/92|to-slate-100\/10|from-slate-100/,
-      'Promo banner must never wash out product photography in Light Mode'
-    );
-    assert.doesNotMatch(
-      promoSection[0],
-      /via-\[#0b0f17\]\/88|via-42%|to-\[#0b0f17\]\/10/,
-      'Dark Mode promo scrim must fade to transparent before the center-right product area'
-    );
+  await t.test('1. Shop Sections follow Four-Banner Hero -> Products -> Recommended Services -> Devices order with Light/Dark surfaces', () => {
+    const heroIdx = shopCode.indexOf('<ShopHeroFourBanner');
+    const productsIdx = shopCode.indexOf('id="shop-products-grid"');
+    const recommendedIdx = shopCode.indexOf('<RecommendedServicesSection');
+    const devicesIdx = shopCode.indexOf('id="browse-devices"');
+    assert.ok(heroIdx > 0 && productsIdx > heroIdx, 'Shop Products Grid must appear after Four-Banner Hero');
+    assert.ok(recommendedIdx > productsIdx, 'Recommended Services must appear in its own section after Shop Products');
+    assert.ok(devicesIdx > recommendedIdx, 'Browse Devices must appear after Recommended Services');
 
     const storefrontSkeleton = skeletonsCode.match(/export function ShopPublicStorefrontSkeleton[\s\S]*?export function ShopProductProfileSkeleton/);
     assert.ok(storefrontSkeleton, 'ShopPublicStorefrontSkeleton must exist');
     const heroSkelPos = storefrontSkeleton[0].indexOf('<ShopHeroCarouselSkeleton />');
-    const searchSkelPos = storefrontSkeleton[0].indexOf('<ShopSearchBarSkeleton />');
+    const catSkelPos = storefrontSkeleton[0].indexOf('<ShopCategoryListingSkeleton');
     assert.ok(
-      heroSkelPos > 0 && searchSkelPos > heroSkelPos,
-      'Storefront skeleton must render ShopHeroCarouselSkeleton BEFORE ShopSearchBarSkeleton'
+      heroSkelPos > 0 && catSkelPos > heroSkelPos,
+      'Storefront skeleton must render ShopHeroCarouselSkeleton BEFORE ShopCategoryListingSkeleton'
     );
     assert.doesNotMatch(
       skeletonsCode.match(/export function ShopHeroCarouselSkeleton[\s\S]*?export function ShopFilterSortBarSkeleton/)?.[0] || '',
@@ -121,32 +86,20 @@ test('Phase 2 — MTS Lab Public Shop Light/Dark, UX & Backend Search/Filter Upg
     );
   });
 
-  await t.test('2. Single authoritative search bar (immediate commit + debounce) + AbortController + Retry UI', () => {
-    const searchInputs = shopCode.match(/type="search"/g) || [];
-    assert.equal(searchInputs.length, 1, 'Should render a single authoritative search input');
-    assert.match(shopCode, /committedSearch/, 'Search submission must commit immediately on Enter/Search click');
-    assert.match(shopCode, /handleClearSearch/, 'Clear search must reset input and committed query immediately');
-    assert.doesNotMatch(
-      shopCode,
-      /Filter by keyword, device model, brand, or SKU\.\.\./,
-      'Duplicate catalog toolbar search input must be removed'
-    );
-
+  await t.test('2. Live ShopHeader search bar + AbortController + Retry UI', () => {
+    assert.match(shopHeaderCode, /Search in smartphones and iPhones\.\.\./);
+    assert.match(shopHeaderCode, /new AbortController\(\)/);
     assert.match(shopCode, /new AbortController\(\)/, 'Shop catalog fetching must cancel stale requests with AbortController');
-    assert.match(shopCode, /catalogRequestSeqRef/, 'Shop catalog fetching must guard against out-of-order responses');
-    assert.match(shopCode, /catalogError/, 'Shop storefront must surface an error banner with Retry action');
-    assert.match(shopCode, /Retry/, 'Shop error UI must render a Retry action');
+    assert.match(shopCode, /loadError/, 'Shop storefront must surface an error banner with Retry action');
+    assert.match(shopCode, /Retry Loading/, 'Shop error UI must render a Retry action');
     assert.match(pdpCode, /loadError/, 'Product detail page must distinguish transient load errors from 404');
   });
 
-  await t.test('3. Responsive mobile filter drawer, hero touch swipe, keyboard navigation, 4-col desktop grid & numbered pagination', () => {
-    assert.match(shopCode, /mobileFilterDrawerOpen/);
-    assert.match(shopCode, /onTouchStart=\{handleHeroTouchStart\}/);
-    assert.match(shopCode, /onTouchEnd=\{handleHeroTouchEnd\}/);
-    assert.match(shopCode, /onKeyDown=\{handleHeroKeyDown\}/);
-    assert.match(shopCode, /xl:grid-cols-4/);
-    assert.match(shopCode, /paginationPages/);
-    assert.match(shopCode, /activeFilterChips/);
+  await t.test('3. Right-side mobile drawer, hero touch swipe, 2-col mobile grid & 4/5-col desktop grid', () => {
+    assert.match(drawerCode, /shop-mobile-drawer/);
+    assert.match(heroBannerCode, /onTouchStart=\{handleTouchStart\}/);
+    assert.match(heroBannerCode, /onTouchEnd=\{handleTouchEnd\}/);
+    assert.match(shopCode, /grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5/);
   });
 
   await t.test('4. Backend multi-token & spec search plus model/price range filtering and dedup hydration', () => {
