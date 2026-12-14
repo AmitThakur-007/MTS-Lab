@@ -929,8 +929,8 @@ export function ShopProductProfileSkeleton() {
           <Skeleton className="h-4 w-44" />
           <Skeleton className="h-9 w-full max-w-md" />
           <Skeleton className="h-4 w-3/4" />
-          <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between gap-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
               <Skeleton className="h-8 w-36" />
               <Skeleton className="h-5 w-28" />
             </div>
@@ -940,7 +940,7 @@ export function ShopProductProfileSkeleton() {
             </div>
             <Skeleton className="h-4 w-full" />
           </div>
-          <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 space-y-2.5">
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-2.5">
             {Array.from({ length: 5 }).map((_, idx) => (
               <Skeleton key={idx} className="h-9 w-full rounded-xl" />
             ))}
@@ -1252,7 +1252,7 @@ export function ShopCategoryListingSkeleton({ count = 6 }: { count?: number }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-3.5 space-y-2.5"
+          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-3.5 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
             <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
@@ -1302,9 +1302,9 @@ export function ShopProductGridSkeleton({ count = 8 }: { count?: number }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 overflow-hidden"
+          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden"
         >
-          <div className="aspect-[4/3] bg-zinc-100/80 dark:bg-zinc-950 p-3 flex items-center justify-center">
+          <div className="aspect-[4/3] bg-slate-100/80 dark:bg-slate-800/70 p-3 flex items-center justify-center">
             <Skeleton className="w-full h-full rounded-xl" />
           </div>
           <div className="p-3 sm:p-4 space-y-2.5">
@@ -1331,7 +1331,7 @@ export function ShopProductGallerySkeleton() {
       className="space-y-3 min-w-0"
     >
       <span className="sr-only">Loading product images...</span>
-      <div className="w-full aspect-square rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 flex items-center justify-center">
+      <div className="w-full aspect-square rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 flex items-center justify-center">
         <Skeleton className="w-full h-full rounded-2xl" />
       </div>
       <div className="grid grid-cols-4 gap-3">

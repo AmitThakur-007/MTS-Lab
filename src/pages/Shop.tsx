@@ -505,7 +505,7 @@ export default function Shop() {
   const ogImage = resolveAbsoluteSeoImageUrl(shopConfig?.seo?.ogImageUrl);
 
   return (
-    <div className="min-h-screen flex flex-col bg-zinc-50 dark:bg-black text-zinc-900 dark:text-zinc-100 transition-colors">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-slate-50 transition-colors">
       <PageSeo
         title={seoTitle}
         description={seoDescription}
@@ -528,18 +528,18 @@ export default function Shop() {
           <ShopPublicStorefrontSkeleton />
         ) : loadError && !catalog ? (
           <div className="w-full max-w-2xl mx-auto px-4 py-16">
-            <div className="rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-zinc-900/90 p-8 text-center space-y-4 shadow-sm">
+            <div className="rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#111827] p-8 text-center space-y-4 shadow-sm">
               <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
                 <AlertTriangle className="w-7 h-7" />
               </div>
-              <h1 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
                 Unable to Load Shop Catalog
               </h1>
-              <p className="text-sm text-zinc-600 dark:text-zinc-300">{loadError}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300">{loadError}</p>
               <button
                 type="button"
                 onClick={() => fetchShopData()}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-extrabold cursor-pointer transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-cyan-400 dark:hover:bg-cyan-300 text-white dark:text-slate-950 text-xs font-extrabold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
               >
                 <RefreshCw className="w-4 h-4" />
                 Retry Loading
@@ -582,10 +582,10 @@ export default function Shop() {
                           scrollToProducts();
                         }}
                         className={cn(
-                          'px-3.5 py-1.5 min-h-[38px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border shrink-0',
+                          'px-3.5 py-1.5 min-h-[38px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40',
                           isActive
-                            ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white shadow-xs'
-                            : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                            ? 'bg-slate-900 text-white border-slate-900 dark:bg-cyan-400 dark:text-slate-950 dark:border-cyan-400 shadow-xs'
+                            : 'bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                         )}
                       >
                         {pill.label}
@@ -603,10 +603,10 @@ export default function Shop() {
               >
                 <div className="flex items-center gap-1.5 px-0.5">
                   <Smartphone
-                    className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0"
+                    className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Popular Devices
                   </span>
                 </div>
@@ -630,10 +630,10 @@ export default function Shop() {
                           }
                         }}
                         className={cn(
-                          'px-3 py-1.5 min-h-[36px] rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer border shrink-0',
+                          'px-3 py-1.5 min-h-[36px] rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40',
                           isPicked
-                            ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white font-bold shadow-xs'
-                            : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                            ? 'bg-slate-900 text-white border-slate-900 dark:bg-cyan-400 dark:text-slate-950 dark:border-cyan-400 font-bold shadow-xs'
+                            : 'bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                         )}
                       >
                         {pick.label}
@@ -716,10 +716,10 @@ export default function Shop() {
                         scrollToProducts();
                       }}
                       className={cn(
-                        'px-4 py-2 min-h-[40px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border shrink-0',
+                        'px-4 py-2 min-h-[40px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40',
                         active
-                          ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white shadow-xs'
-                          : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-cyan-400 dark:text-slate-950 dark:border-cyan-400 shadow-xs'
+                          : 'bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                       )}
                     >
                       {tab.label}
@@ -738,12 +738,12 @@ export default function Shop() {
               >
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-cyan-400">
+                    <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400">
                       Shop Catalog
                     </p>
                     <h2
                       id="heading-browse-categories"
-                      className="text-xl sm:text-2xl font-black tracking-tight text-zinc-900 dark:text-white mt-0.5"
+                      className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 mt-0.5"
                     >
                       Browse Categories
                     </h2>
@@ -752,7 +752,7 @@ export default function Shop() {
                     <button
                       type="button"
                       onClick={() => setSelectedCategory('ALL')}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-700 dark:text-cyan-400 hover:underline cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                       Show All Categories
@@ -772,10 +772,10 @@ export default function Shop() {
                           scrollToProducts();
                         }}
                         className={cn(
-                          'group rounded-2xl border p-3.5 text-left transition-all cursor-pointer flex items-center justify-between gap-2.5',
+                          'group rounded-2xl border p-3.5 text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40',
                           isActive
-                            ? 'border-zinc-950 dark:border-white bg-zinc-100 dark:bg-zinc-800 shadow-xs'
-                            : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700'
+                            ? 'border-cyan-600/70 dark:border-cyan-400/70 bg-cyan-50/70 dark:bg-slate-800 shadow-xs'
+                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
                         )}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -783,18 +783,18 @@ export default function Shop() {
                             className={cn(
                               'w-8 h-8 rounded-xl flex items-center justify-center transition-colors shrink-0',
                               isActive
-                                ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950'
-                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200'
+                                ? 'bg-slate-900 dark:bg-cyan-400 text-white dark:text-slate-950'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                             )}
                           >
                             <Tag className="w-4 h-4" />
                           </div>
-                          <span className="text-xs font-extrabold text-zinc-900 dark:text-white truncate">
+                          <span className="text-xs font-extrabold text-slate-900 dark:text-slate-50 truncate">
                             {cat.label}
                           </span>
                         </div>
                         {cat.count > 0 && (
-                          <span className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0">
+                          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                             {cat.count}
                           </span>
                         )}
@@ -812,18 +812,18 @@ export default function Shop() {
               aria-labelledby="heading-shop-products"
               className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5 scroll-mt-36 lg:scroll-mt-24"
             >
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                 <div>
-                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-cyan-400">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400">
                     Devices, Parts &amp; Accessories
                   </p>
                   <h2
                     id="heading-shop-products"
-                    className="text-xl sm:text-2xl font-black tracking-tight text-zinc-900 dark:text-white mt-0.5"
+                    className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 mt-0.5"
                   >
                     Shop Products
                   </h2>
-                  <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1">
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
                     {hasActiveFilter
                       ? `Showing ${filteredProducts.length} matching shop product${filteredProducts.length === 1 ? '' : 's'}`
                       : `Explore ${shopProducts.length} verified shop product${shopProducts.length === 1 ? '' : 's'} with transparent NPR pricing`}
@@ -834,7 +834,7 @@ export default function Shop() {
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-bold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-900 hover:text-white dark:hover:bg-white dark:hover:text-zinc-950 transition-colors cursor-pointer self-start sm:self-auto"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] text-xs font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-900 hover:text-white hover:border-slate-900 dark:hover:bg-cyan-400 dark:hover:text-slate-950 dark:hover:border-cyan-400 transition-colors cursor-pointer self-start sm:self-auto"
                   >
                     <X className="w-3.5 h-3.5" />
                     Clear Filters
@@ -845,17 +845,17 @@ export default function Shop() {
               {fetchingGrid ? (
                 <ShopProductGridSkeleton count={8} />
               ) : filteredProducts.length === 0 ? (
-                <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-8 sm:p-12 text-center space-y-4">
-                  <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center mx-auto">
+                <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-8 sm:p-12 text-center space-y-4">
+                  <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center mx-auto">
                     <Package className="w-7 h-7" />
                   </div>
                   <div className="space-y-1.5 max-w-md mx-auto">
-                    <h3 className="text-lg font-black text-zinc-900 dark:text-white">
+                    <h3 className="text-lg font-black text-slate-900 dark:text-slate-50">
                       {shopProducts.length === 0
                         ? 'No shop products published yet'
                         : 'No matching shop products found'}
                     </h3>
-                    <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                       {shopProducts.length === 0
                         ? 'New devices, components, and accessories will appear here once published from Shop Management.'
                         : 'Try clearing a category or device filter, or search for another product.'}
@@ -865,7 +865,7 @@ export default function Shop() {
                     <button
                       type="button"
                       onClick={clearAllFilters}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-extrabold cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-cyan-400 dark:hover:bg-cyan-300 text-white dark:text-slate-950 text-xs font-extrabold cursor-pointer transition-colors"
                     >
                       Reset Shop Filters
                     </button>
@@ -912,12 +912,12 @@ export default function Shop() {
                     return (
                       <article
                         key={product.id}
-                        className="group rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 overflow-hidden flex flex-col justify-between shadow-2xs hover:shadow-md hover:border-zinc-300 dark:hover:border-zinc-700 transition-all"
+                        className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden flex flex-col justify-between shadow-2xs hover:shadow-md dark:hover:shadow-none hover:border-slate-300 dark:hover:border-slate-700 transition-all"
                       >
                         <div>
                           <Link
                             to={`/shop/${product.slug || product.id}`}
-                            className="aspect-[4/3] bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-100 dark:border-zinc-800 p-2.5 flex items-center justify-center overflow-hidden"
+                            className="aspect-[4/3] bg-slate-100/80 dark:bg-slate-800/70 border-b border-slate-100 dark:border-slate-800 p-2.5 flex items-center justify-center overflow-hidden"
                           >
                             {hasValidImage && realImageUrl ? (
                               <picture className="w-full h-full flex items-center justify-center">
@@ -941,7 +941,7 @@ export default function Shop() {
                                 />
                               </picture>
                             ) : (
-                              <div className="w-full h-full flex flex-col items-center justify-center text-zinc-400 dark:text-zinc-500 text-center px-2">
+                              <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 text-center px-2">
                                 <Package className="w-8 h-8 opacity-45" aria-hidden="true" />
                                 <span className="text-[10px] font-semibold mt-1.5">
                                   No image available
@@ -951,11 +951,11 @@ export default function Shop() {
                           </Link>
 
                           <div className="p-3 sm:p-3.5 space-y-1.5">
-                            <p className="text-[10px] sm:text-[11px] font-bold text-blue-600 dark:text-cyan-400 truncate">
+                            <p className="text-[10px] sm:text-[11px] font-bold text-cyan-700 dark:text-cyan-400 truncate">
                               {compatibilityText}
                             </p>
                             <Link to={`/shop/${product.slug || product.id}`} className="block">
-                              <h3 className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-white leading-snug line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-cyan-400 transition-colors">
+                              <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 leading-snug line-clamp-2 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
                                 {product.name}
                               </h3>
                             </Link>
@@ -970,22 +970,22 @@ export default function Shop() {
                           </div>
                         </div>
 
-                        <div className="px-3 pb-3 sm:px-3.5 sm:pb-3.5 pt-2.5 border-t border-zinc-100 dark:border-zinc-800 space-y-2.5">
+                        <div className="px-3 pb-3 sm:px-3.5 sm:pb-3.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
                           {/* Visible NPR Price above Action Button */}
                           <div className="flex items-baseline gap-1.5 flex-wrap">
                             {Number.isFinite(effectivePrice) && effectivePrice > 0 ? (
                               <>
-                                <span className="text-sm sm:text-base font-black text-zinc-950 dark:text-white tracking-tight">
+                                <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
                                   {formatNPR(effectivePrice, { decimals: 0 })}
                                 </span>
                                 {hasDiscount && (
-                                  <span className="text-[11px] font-semibold text-zinc-400 dark:text-zinc-500 line-through">
+                                  <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 line-through">
                                     {formatNPR(basePrice, { decimals: 0 })}
                                   </span>
                                 )}
                               </>
                             ) : (
-                              <span className="text-xs font-extrabold text-zinc-700 dark:text-zinc-300">
+                              <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
                                 {product.priceLabel || 'Price on Request'}
                               </span>
                             )}
@@ -993,7 +993,7 @@ export default function Shop() {
 
                           <Link
                             to={`/shop/${product.slug || product.id}`}
-                            className="w-full h-9 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-950 dark:hover:border-white text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors"
+                            className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-900 dark:text-slate-100 hover:bg-slate-900 hover:text-white hover:border-slate-900 dark:hover:bg-cyan-400 dark:hover:text-slate-950 dark:hover:border-cyan-400 text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
                           >
                             <span>View Details</span>
                             <ArrowRight className="w-3 h-3 shrink-0" />
@@ -1019,12 +1019,12 @@ export default function Shop() {
             >
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-cyan-400">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400">
                     Multi-Brand Store Coverage
                   </p>
                   <h2
                     id="heading-browse-devices"
-                    className="text-xl sm:text-2xl font-black tracking-tight text-zinc-900 dark:text-white mt-0.5"
+                    className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 mt-0.5"
                   >
                     Browse Devices
                   </h2>
@@ -1036,7 +1036,7 @@ export default function Shop() {
                       setSelectedDeviceBrandKey('ALL');
                       setActiveDeviceFilter('all');
                     }}
-                    className="text-xs font-bold text-blue-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                    className="text-xs font-bold text-cyan-700 dark:text-cyan-400 hover:underline cursor-pointer"
                   >
                     All Supported Devices
                   </button>
@@ -1062,27 +1062,27 @@ export default function Shop() {
                         scrollToProducts();
                       }}
                       className={cn(
-                        'rounded-2xl border p-3.5 text-left transition-all cursor-pointer flex items-center gap-3',
+                        'rounded-2xl border p-3.5 text-left transition-all cursor-pointer flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40',
                         isSelected
-                          ? 'border-zinc-950 dark:border-white bg-zinc-100 dark:bg-zinc-800 shadow-xs'
-                          : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700'
+                          ? 'border-cyan-600/70 dark:border-cyan-400/70 bg-cyan-50/70 dark:bg-slate-800 shadow-xs'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
                       )}
                     >
                       <div
                         className={cn(
                           'w-9 h-9 rounded-xl flex items-center justify-center shrink-0',
                           isSelected
-                            ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950'
-                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200'
+                            ? 'bg-slate-900 dark:bg-cyan-400 text-white dark:text-slate-950'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                         )}
                       >
                         <DeviceIcon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-zinc-900 dark:text-white truncate">
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-slate-50 truncate">
                           {grp.label}
                         </p>
-                        <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
+                        <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                           {count > 0 ? `${count} item${count === 1 ? '' : 's'}` : 'Filter'}
                         </p>
                       </div>
@@ -1098,12 +1098,12 @@ export default function Shop() {
               className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5"
             >
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-cyan-400">
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400">
                   Engineered Standards
                 </p>
                 <h2
                   id="heading-why-mts"
-                  className="text-xl sm:text-2xl font-black tracking-tight text-zinc-900 dark:text-white mt-0.5"
+                  className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 mt-0.5"
                 >
                   Why Choose MTS LAB?
                 </h2>
@@ -1115,15 +1115,15 @@ export default function Shop() {
                   return (
                     <div
                       key={item.title}
-                      className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-4 sm:p-5 space-y-2.5"
+                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 sm:p-5 space-y-2.5"
                     >
-                      <div className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-blue-600 dark:text-cyan-400 flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-cyan-700 dark:text-cyan-400 flex items-center justify-center">
                         <Icon className="w-4 h-4" />
                       </div>
-                      <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white">
+                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                         {item.title}
                       </h3>
-                      <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                         {item.desc}
                       </p>
                     </div>
@@ -1137,25 +1137,25 @@ export default function Shop() {
               aria-labelledby="heading-compact-tracking"
               className="w-full max-w-7xl mx-auto px-3.5 sm:px-6"
             >
-              <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 sm:p-7 shadow-xs">
+              <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 sm:p-7 shadow-xs">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                   <div className="lg:col-span-5 space-y-2">
-                    <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-cyan-400">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400">
                       <ClipboardCheck className="w-3.5 h-3.5" />
                       <span>Live Status Lookup</span>
                     </div>
                     <h2
                       id="heading-compact-tracking"
-                      className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white"
+                      className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-50"
                     >
                       Track Your Repair Progress
                     </h2>
-                    <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                       Enter your MTS LAB repair ticket number and registered phone number to view real-time bench status.
                     </p>
                     <Link
                       to="/track"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-cyan-400 hover:underline pt-1"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-700 dark:text-cyan-400 hover:underline pt-1"
                     >
                       Open Full Repair Tracker
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -1173,7 +1173,7 @@ export default function Shop() {
                         onChange={(e) => setTrackRepairNo(e.target.value)}
                         placeholder="Repair No. (e.g. MTS-1024)"
                         aria-label="Repair Number"
-                        className="sm:col-span-5 h-10 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-xs sm:text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-white/25"
+                        className="sm:col-span-5 h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm text-slate-900 dark:text-slate-50 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/25"
                       />
                       <input
                         type="tel"
@@ -1181,12 +1181,12 @@ export default function Shop() {
                         onChange={(e) => setTrackPhone(e.target.value)}
                         placeholder="Phone Number (10 digits)"
                         aria-label="Phone Number"
-                        className="sm:col-span-4 h-10 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-xs sm:text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-white/25"
+                        className="sm:col-span-4 h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm text-slate-900 dark:text-slate-50 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-cyan-600 dark:focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/25"
                       />
                       <button
                         type="submit"
                         disabled={trackLoading}
-                        className="sm:col-span-3 h-10 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                        className="sm:col-span-3 h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-cyan-400 dark:hover:bg-cyan-300 text-white dark:text-slate-950 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
                       >
                         <Search className="w-3.5 h-3.5" />
                         <span>{trackLoading ? 'Checking...' : 'Track'}</span>
@@ -1200,18 +1200,18 @@ export default function Shop() {
                     )}
 
                     {trackResult && (
-                      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/35 p-3.5 flex flex-wrap items-center justify-between gap-3">
                         <div className="space-y-0.5 min-w-0">
                           <div className="flex items-center gap-2">
                             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                            <span className="text-xs font-black text-zinc-900 dark:text-white">
+                            <span className="text-xs font-black text-slate-900 dark:text-slate-50">
                               {trackResult.repairNumber || trackRepairNo}
                             </span>
-                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#111827] border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
                               {String(trackResult.status || 'IN_PROGRESS').replace(/_/g, ' ')}
                             </span>
                           </div>
-                          <p className="text-xs text-zinc-600 dark:text-zinc-300 truncate">
+                          <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
                             {formatDeviceName(trackResult) || trackResult.deviceModel || 'Registered Device'}
                           </p>
                         </div>
@@ -1233,7 +1233,7 @@ export default function Shop() {
       </main>
 
       {/* Footer */}
-      <Footer />
+      <Footer themeMode="adaptive" />
     </div>
   );
 }

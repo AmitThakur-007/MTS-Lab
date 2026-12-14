@@ -165,6 +165,18 @@
     --sidebar-accent-foreground: #0F172A;
     --sidebar-border: rgba(15, 23, 42, 0.08);
     --sidebar-ring: #8B5CF6;
+
+    /* Public Shop Storefront Semantic Tokens (Light Baseline) */
+    --shop-bg: #F8FAFC;
+    --shop-surface: #FFFFFF;
+    --shop-surface-secondary: #F1F5F9;
+    --shop-border: #E2E8F0;
+    --shop-border-strong: #CBD5E1;
+    --shop-text-primary: #0F172A;
+    --shop-text-secondary: #475569;
+    --shop-text-muted: #64748B;
+    --shop-accent: #0891B2;
+    --shop-accent-strong: #0E7490;
 }
 
 /* ==========================================================================
@@ -265,6 +277,18 @@
     --sidebar-accent-foreground: #F3F5F8;
     --sidebar-border: rgba(255, 255, 255, 0.08);
     --sidebar-ring: #8B5CF6;
+
+    /* Public Shop Storefront Semantic Tokens (Dark Mode) */
+    --shop-bg: #090D16;
+    --shop-surface: #111827;
+    --shop-surface-secondary: #1E293B;
+    --shop-border: #1E293B;
+    --shop-border-strong: #334155;
+    --shop-text-primary: #F8FAFC;
+    --shop-text-secondary: #CBD5E1;
+    --shop-text-muted: #94A3B8;
+    --shop-accent: #22D3EE;
+    --shop-accent-strong: #06B6D4;
 }
 
 /* ==========================================================================
@@ -316,6 +340,16 @@
     --sidebar-accent-foreground: #0F172A;
     --sidebar-border: rgba(15, 23, 42, 0.08);
     --sidebar-ring: #8B5CF6;
+    --shop-bg: #F8FAFC;
+    --shop-surface: #FFFFFF;
+    --shop-surface-secondary: #F1F5F9;
+    --shop-border: #E2E8F0;
+    --shop-border-strong: #CBD5E1;
+    --shop-text-primary: #0F172A;
+    --shop-text-secondary: #475569;
+    --shop-text-muted: #64748B;
+    --shop-accent: #0891B2;
+    --shop-accent-strong: #0E7490;
 }
 
 .theme-neutral-default {
@@ -364,6 +398,16 @@
     --sidebar-accent-foreground: #0F172A;
     --sidebar-border: rgba(15, 23, 42, 0.08);
     --sidebar-ring: #8B5CF6;
+    --shop-bg: #F8FAFC;
+    --shop-surface: #FFFFFF;
+    --shop-surface-secondary: #F1F5F9;
+    --shop-border: #E2E8F0;
+    --shop-border-strong: #CBD5E1;
+    --shop-text-primary: #0F172A;
+    --shop-text-secondary: #475569;
+    --shop-text-muted: #64748B;
+    --shop-accent: #0891B2;
+    --shop-accent-strong: #0E7490;
 }
 
 .theme-night {
@@ -422,6 +466,16 @@
     --sidebar-accent-foreground: #F3F5F8;
     --sidebar-border: rgba(255, 255, 255, 0.08);
     --sidebar-ring: #8B5CF6;
+    --shop-bg: #090D16;
+    --shop-surface: #111827;
+    --shop-surface-secondary: #1E293B;
+    --shop-border: #1E293B;
+    --shop-border-strong: #334155;
+    --shop-text-primary: #F8FAFC;
+    --shop-text-secondary: #CBD5E1;
+    --shop-text-muted: #94A3B8;
+    --shop-accent: #22D3EE;
+    --shop-accent-strong: #06B6D4;
 }
 
 .theme-festival-dashain {
@@ -532,6 +586,16 @@
     --sidebar-accent-foreground: #FBBF24;
     --sidebar-border: #334155;
     --sidebar-ring: #F59E0B;
+    --shop-bg: #090D16;
+    --shop-surface: #111827;
+    --shop-surface-secondary: #1E293B;
+    --shop-border: #1E293B;
+    --shop-border-strong: #334155;
+    --shop-text-primary: #F8FAFC;
+    --shop-text-secondary: #CBD5E1;
+    --shop-text-muted: #94A3B8;
+    --shop-accent: #22D3EE;
+    --shop-accent-strong: #06B6D4;
 }
 
 .theme-festival-holi {

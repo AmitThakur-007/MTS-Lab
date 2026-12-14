@@ -158,10 +158,10 @@ export function ShopDesktopDiscoveryBar({
           role="search"
           aria-label="Search shop catalog"
           data-testid="shop-desktop-pill-search-form"
-          className="h-12 w-full rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm flex items-center pl-4 pr-1.5 gap-2.5 transition-all focus-within:border-zinc-400 dark:focus-within:border-zinc-600 focus-within:ring-4 focus-within:ring-zinc-900/5 dark:focus-within:ring-white/10"
+          className="h-12 w-full rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] shadow-sm flex items-center pl-4 pr-1.5 gap-2.5 transition-all focus-within:border-cyan-600/60 dark:focus-within:border-cyan-400/70 focus-within:ring-4 focus-within:ring-cyan-500/12 dark:focus-within:ring-cyan-400/15"
         >
           <Search
-            className="w-4.5 h-4.5 text-zinc-400 dark:text-zinc-500 shrink-0"
+            className="w-4.5 h-4.5 text-[#64748B] dark:text-[#94A3B8] shrink-0"
             aria-hidden="true"
           />
           <input
@@ -191,7 +191,7 @@ export function ShopDesktopDiscoveryBar({
             aria-label="Search shop products"
             enterKeyHint="search"
             autoComplete="off"
-            className="w-full min-w-0 bg-transparent border-0 py-1.5 text-sm font-medium text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="w-full min-w-0 bg-transparent border-0 py-1.5 text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           {searchQuery && (
             <button
@@ -199,7 +199,7 @@ export function ShopDesktopDiscoveryBar({
               type="button"
               onClick={handleClear}
               aria-label="Clear shop search"
-              className="w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              className="w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-[#64748B] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -207,7 +207,7 @@ export function ShopDesktopDiscoveryBar({
           <button
             id="shop-desktop-discovery-search-submit"
             type="submit"
-            className="h-9 px-5 rounded-full bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-bold tracking-tight transition-colors shrink-0 cursor-pointer"
+            className="h-9 px-5 rounded-full bg-[#0F172A] hover:bg-slate-800 dark:bg-cyan-400 dark:hover:bg-cyan-300 text-white dark:text-slate-950 text-xs font-bold tracking-tight transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60"
           >
             Search
           </button>
@@ -247,10 +247,10 @@ export function ShopDesktopDiscoveryBar({
               aria-pressed={isActive}
               onClick={() => onSelectCategoryPill(pill)}
               className={cn(
-                'px-4 py-2 min-h-[38px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border',
+                'px-4 py-2 min-h-[38px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60',
                 isActive
-                  ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white shadow-xs'
-                  : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white'
+                  ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-cyan-400 dark:text-slate-950 dark:border-cyan-400 shadow-xs'
+                  : 'bg-white dark:bg-[#111827] text-[#475569] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#334155] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
               )}
             >
               {pill.label}
@@ -264,7 +264,7 @@ export function ShopDesktopDiscoveryBar({
         id="shop-desktop-popular-suggestions"
         className="mt-2.5 flex flex-wrap items-center justify-center gap-2"
       >
-        <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 mr-0.5">
+        <span className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] mr-0.5">
           Popular:
         </span>
         {DESKTOP_POPULAR_SUGGESTION_TAGS.map((tag) => {
@@ -280,10 +280,10 @@ export function ShopDesktopDiscoveryBar({
                 onSelectPopularTag(isPicked ? '' : tag.query);
               }}
               className={cn(
-                'px-3 py-1 min-h-[30px] rounded-full text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer border',
+                'px-3 py-1 min-h-[30px] rounded-full text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60',
                 isPicked
-                  ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white font-bold shadow-2xs'
-                  : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white'
+                  ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-cyan-400 dark:text-slate-950 dark:border-cyan-400 font-bold shadow-2xs'
+                  : 'bg-white dark:bg-[#111827] text-[#475569] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#334155] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
               )}
             >
               {tag.label}

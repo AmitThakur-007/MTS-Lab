@@ -597,16 +597,16 @@ export default function Navbar() {
   const glassStyle = isScrolled
     ? cn(
         'backdrop-blur-xl border-b shadow-xs pb-2.5 sm:pb-3 pt-[max(0.625rem,env(safe-area-inset-top))] sm:pt-[max(0.75rem,env(safe-area-inset-top))]',
-        isShopIndexRoute
-          ? 'bg-white/95 dark:bg-zinc-950/95 border-zinc-200/80 dark:border-zinc-800'
+        isShopContext
+          ? 'bg-white/95 dark:bg-[#090D16]/95 border-slate-200/90 dark:border-slate-800'
           : 'bg-white/95 dark:bg-[#0a0f1d]/95 border-slate-200/80 dark:border-slate-800'
       )
     : isHeroOverlay
       ? 'bg-transparent border-b-0 pb-3.5 sm:pb-5 pt-[max(0.875rem,env(safe-area-inset-top))] sm:pt-[max(1.25rem,env(safe-area-inset-top))] transition-all duration-500 ease-in-out'
       : cn(
           'backdrop-blur-md border-b shadow-2xs pb-3 sm:pb-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-[max(0.875rem,env(safe-area-inset-top))]',
-          isShopIndexRoute
-            ? 'bg-white/95 dark:bg-zinc-950/95 border-zinc-200/80 dark:border-zinc-800'
+          isShopContext
+            ? 'bg-white/95 dark:bg-[#090D16]/95 border-slate-200/90 dark:border-slate-800'
             : 'bg-white/95 dark:bg-[#0a0f1d]/95 border-slate-200/70 dark:border-slate-800/70'
         );
 
@@ -697,7 +697,7 @@ export default function Navbar() {
                   aria-label="Shop device categories"
                   onMouseEnter={openDesktopShopMenu}
                   onMouseLeave={scheduleCloseDesktopShopMenu}
-                  className="absolute left-0 top-[calc(100%+10px)] w-56 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b101b] shadow-xl p-1.5 z-50"
+                  className="absolute left-0 top-[calc(100%+10px)] w-56 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-xl p-1.5 z-50"
                 >
                   <Link
                     to="/shop"
@@ -706,7 +706,7 @@ export default function Navbar() {
                     className={cn(
                       'flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-colors',
                       isShopIndexRoute && !hasSpecificShopDeviceActive
-                        ? 'bg-slate-950 dark:bg-blue-600 text-white'
+                        ? 'bg-slate-900 dark:bg-cyan-400 text-white dark:text-slate-950'
                         : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                     )}
                   >
@@ -730,7 +730,7 @@ export default function Navbar() {
                         className={cn(
                           'flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors',
                           isSubActive
-                            ? 'bg-slate-950 dark:bg-blue-600 text-white font-bold'
+                            ? 'bg-slate-900 dark:bg-cyan-400 text-white dark:text-slate-950 font-bold'
                             : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                         )}
                       >
@@ -779,14 +779,14 @@ export default function Navbar() {
           aria-label="Search shop catalog"
           data-testid="navbar-shop-pill-search-form"
           className={cn(
-            'w-full rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center shadow-xs transition-all focus-within:border-zinc-400 dark:focus-within:border-zinc-600 focus-within:ring-2 focus-within:ring-zinc-900/10 dark:focus-within:ring-white/15',
+            'w-full rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] flex items-center shadow-xs transition-all focus-within:border-cyan-600 dark:focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 dark:focus-within:ring-cyan-400/25',
             isInlineMobile ? 'h-9 pl-2.5 pr-1.5 gap-1.5' : 'h-10 sm:h-11 pl-4 pr-2 gap-2'
           )}
         >
           <button
             type="submit"
             aria-label="Submit shop search"
-            className="shrink-0 text-zinc-400 dark:text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="shrink-0 text-slate-400 dark:text-slate-400 hover:text-cyan-700 dark:hover:text-cyan-300 transition-colors cursor-pointer"
           >
             <Search
               className={isInlineMobile ? 'w-3.5 h-3.5' : 'w-4 h-4'}
@@ -819,7 +819,7 @@ export default function Navbar() {
             aria-label="Search shop products"
             enterKeyHint="search"
             autoComplete="off"
-            className="w-full min-w-0 bg-transparent border-0 py-1 text-[16px] md:text-sm font-medium text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="w-full min-w-0 bg-transparent border-0 py-1 text-[16px] md:text-sm font-medium text-slate-900 dark:text-slate-50 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           {shopSearchText && (
             <button
@@ -828,7 +828,7 @@ export default function Navbar() {
               onClick={handleShopPillClear}
               aria-label="Clear shop search"
               className={cn(
-                'shrink-0 rounded-full flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer',
+                'shrink-0 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer',
                 isInlineMobile ? 'w-6 h-6' : 'w-7 h-7'
               )}
             >

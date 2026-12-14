@@ -218,15 +218,20 @@ function renderCtaLink(
   label: string,
   rawUrl: string | null | undefined,
   variant: 'primary' | 'secondary',
-  compact = false
+  compact = false,
+  tone: 'dark-backdrop' | 'adaptive' = 'dark-backdrop'
 ) {
   const safeUrl = getSafeCssUrl(rawUrl);
   const className = cn(
-    'inline-flex items-center gap-1 rounded-lg font-extrabold transition-colors whitespace-nowrap',
+    'inline-flex items-center gap-1 rounded-lg font-extrabold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
     compact ? 'px-2.5 py-1 text-[10px] sm:text-[11px]' : 'px-4 py-2 rounded-xl text-xs gap-1.5',
     variant === 'primary'
-      ? 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-xs'
-      : 'bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-xs'
+      ? tone === 'adaptive'
+        ? 'bg-[#0F172A] hover:bg-slate-800 text-white dark:bg-cyan-400 dark:hover:bg-cyan-300 dark:text-slate-950 shadow-xs'
+        : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-xs'
+      : tone === 'adaptive'
+        ? 'bg-white hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] dark:bg-[#1E293B] dark:hover:bg-slate-700 dark:text-[#F8FAFC] dark:border-[#334155]'
+        : 'bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-xs'
   );
 
   if (!safeUrl) {
@@ -316,12 +321,15 @@ function StaticBannerCard({
     (banner.ctaText && safePrimaryUrl) || (banner.secondaryCtaText && safeSecondaryUrl)
   );
 
+  const useDarkContentPalette = showImage || (!usesNeutralSurface && !hasCustomLightBg);
+  const ctaTone: 'dark-backdrop' | 'adaptive' = useDarkContentPalette ? 'dark-backdrop' : 'adaptive';
+
   const borderClass =
     cfg.borderStyle === 'none'
       ? 'border-transparent'
       : cfg.borderStyle === 'solid'
-      ? 'border-zinc-300 dark:border-zinc-700'
-      : 'border-zinc-200/80 dark:border-zinc-800';
+      ? 'border-[#CBD5E1] dark:border-[#334155]'
+      : 'border-[#E2E8F0] dark:border-[#1E293B]';
 
   const containerStyle: React.CSSProperties = {
     borderRadius: `${cfg.borderRadiusPx}px`,
@@ -362,8 +370,8 @@ function StaticBannerCard({
         'group relative w-full h-full overflow-hidden border shadow-xs transition-shadow hover:shadow-md',
         borderClass,
         usesNeutralSurface
-          ? 'bg-gradient-to-br from-zinc-100 via-zinc-50 to-slate-100 dark:from-zinc-900 dark:via-zinc-900 dark:to-slate-950'
-          : !cfg.backgroundColor && 'bg-zinc-900',
+          ? 'bg-gradient-to-br from-[#F8FAFC] via-white to-[#F1F5F9] dark:from-[#111827] dark:via-[#111827] dark:to-[#1E293B]'
+          : !cfg.backgroundColor && 'bg-white dark:bg-[#111827]',
         ASPECT_RATIO_CLASS[cfg.aspectRatio] || '',
         className
       )}
@@ -417,9 +425,9 @@ function StaticBannerCard({
           <span
             className={cn(
               'inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider mb-1',
-              showImage || (!usesNeutralSurface && !hasCustomLightBg)
+              useDarkContentPalette
                 ? 'bg-cyan-400/20 text-cyan-200 border border-cyan-300/30 backdrop-blur-xs'
-                : 'bg-cyan-600/10 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-300 border border-cyan-500/25'
+                : 'bg-cyan-600/10 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-300 border border-cyan-600/25 dark:border-cyan-400/25'
             )}
           >
             {banner.badgeText}
@@ -430,7 +438,7 @@ function StaticBannerCard({
           <span
             className={cn(
               'text-[10px] font-bold uppercase tracking-wider leading-tight line-clamp-1',
-              showImage || (!usesNeutralSurface && !hasCustomLightBg)
+              useDarkContentPalette
                 ? 'text-cyan-300'
                 : 'text-cyan-700 dark:text-cyan-400'
             )}
@@ -443,9 +451,9 @@ function StaticBannerCard({
           <p
             className={cn(
               'text-sm sm:text-[15px] lg:text-sm font-extrabold leading-snug line-clamp-2 mt-0.5',
-              showImage || (!usesNeutralSurface && !hasCustomLightBg)
+              useDarkContentPalette
                 ? 'text-white'
-                : 'text-zinc-900 dark:text-zinc-50'
+                : 'text-[#0F172A] dark:text-[#F8FAFC]'
             )}
           >
             {banner.title}
@@ -456,9 +464,9 @@ function StaticBannerCard({
           <p
             className={cn(
               'text-[11px] leading-snug line-clamp-2 mt-0.5',
-              showImage || (!usesNeutralSurface && !hasCustomLightBg)
-                ? 'text-zinc-200'
-                : 'text-zinc-600 dark:text-zinc-300'
+              useDarkContentPalette
+                ? 'text-slate-200'
+                : 'text-[#475569] dark:text-[#CBD5E1]'
             )}
           >
             {banner.promotionalDescription}
@@ -478,18 +486,32 @@ function StaticBannerCard({
           >
             {banner.ctaText &&
               (hasInteractiveCtas ? (
-                renderCtaLink(banner.ctaText, banner.ctaUrl, 'primary', true)
+                renderCtaLink(banner.ctaText, banner.ctaUrl, 'primary', true, ctaTone)
               ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-500 dark:text-cyan-300">
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 text-[11px] font-bold',
+                    useDarkContentPalette
+                      ? 'text-cyan-300'
+                      : 'text-cyan-700 dark:text-cyan-400'
+                  )}
+                >
                   {banner.ctaText}
                   <ArrowRight className="w-3 h-3" />
                 </span>
               ))}
             {banner.secondaryCtaText &&
               (hasInteractiveCtas ? (
-                renderCtaLink(banner.secondaryCtaText, banner.secondaryCtaUrl, 'secondary', true)
+                renderCtaLink(banner.secondaryCtaText, banner.secondaryCtaUrl, 'secondary', true, ctaTone)
               ) : (
-                <span className="inline-flex items-center text-[11px] font-semibold text-zinc-300">
+                <span
+                  className={cn(
+                    'inline-flex items-center text-[11px] font-semibold',
+                    useDarkContentPalette
+                      ? 'text-slate-200'
+                      : 'text-[#475569] dark:text-[#CBD5E1]'
+                  )}
+                >
                   {banner.secondaryCtaText}
                 </span>
               ))}
@@ -684,7 +706,7 @@ export function ShopHeroFourBanner({
         {/* Position 1: Main Sliding Banner */}
         <div
           className={cn(
-            'relative rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-zinc-950 shadow-sm',
+            'relative rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] shadow-sm',
             resolvedStaticBanners.length > 0 ? 'lg:col-span-8' : 'lg:col-span-12',
             'min-h-[220px] sm:min-h-[260px] md:min-h-[280px] lg:min-h-0 lg:h-full'
           )}
@@ -727,37 +749,77 @@ export function ShopHeroFourBanner({
                       alt={slide.title}
                       referrerPolicy="no-referrer"
                       onError={() => markHeroImgFailed(slide.id)}
-                      className="w-full h-full object-cover object-center opacity-85"
+                      className="w-full h-full object-cover object-center"
                     />
                   </picture>
                 ) : (
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-br from-slate-900 via-zinc-900 to-slate-950"
+                    className="absolute inset-0 bg-gradient-to-br from-[#F8FAFC] via-white to-[#F1F5F9] dark:from-[#090D16] dark:via-[#111827] dark:to-[#0F172A]"
                   />
                 )}
 
-                <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-zinc-950/92 via-zinc-950/55 to-transparent p-4 pb-10 sm:px-10 sm:py-6 sm:pb-10 md:px-12 md:py-6 md:pb-10 lg:px-14 lg:py-7 lg:pb-11 flex flex-col justify-end md:justify-center">
+                <div
+                  className={cn(
+                    'absolute inset-0 p-4 pb-10 sm:px-10 sm:py-6 sm:pb-10 md:px-12 md:py-6 md:pb-10 lg:px-14 lg:py-7 lg:pb-11 flex flex-col justify-end md:justify-center',
+                    showHeroImage
+                      ? 'bg-gradient-to-t sm:bg-gradient-to-r from-slate-950/88 via-slate-950/48 to-transparent'
+                      : 'bg-transparent'
+                  )}
+                >
                   <div className="max-w-lg space-y-1.5 sm:space-y-2">
                     {slide.subtitle && (
-                      <p className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-cyan-400">
+                      <p
+                        className={cn(
+                          'text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em]',
+                          showHeroImage
+                            ? 'text-cyan-400'
+                            : 'text-cyan-700 dark:text-cyan-400'
+                        )}
+                      >
                         {slide.subtitle}
                       </p>
                     )}
-                    <h1 className="text-lg sm:text-2xl lg:text-[28px] font-bold text-white leading-snug lg:leading-tight line-clamp-2">
+                    <h1
+                      className={cn(
+                        'text-lg sm:text-2xl lg:text-[28px] font-bold leading-snug lg:leading-tight line-clamp-2',
+                        showHeroImage
+                          ? 'text-white'
+                          : 'text-[#0F172A] dark:text-[#F8FAFC]'
+                      )}
+                    >
                       {slide.title}
                     </h1>
                     {slide.promotionalDescription && (
-                      <p className="text-xs sm:text-sm max-w-md text-zinc-200 line-clamp-2 leading-relaxed">
+                      <p
+                        className={cn(
+                          'text-xs sm:text-sm max-w-md line-clamp-2 leading-relaxed',
+                          showHeroImage
+                            ? 'text-slate-100'
+                            : 'text-[#475569] dark:text-[#CBD5E1]'
+                        )}
+                      >
                         {slide.promotionalDescription}
                       </p>
                     )}
                     {(slide.ctaText || slide.secondaryCtaText) && (
                       <div className="pt-1 flex flex-wrap items-center gap-2.5">
                         {slide.ctaText &&
-                          renderCtaLink(slide.ctaText, slideCtaSafe || slide.ctaUrl, 'primary')}
+                          renderCtaLink(
+                            slide.ctaText,
+                            slideCtaSafe || slide.ctaUrl,
+                            'primary',
+                            false,
+                            showHeroImage ? 'dark-backdrop' : 'adaptive'
+                          )}
                         {slide.secondaryCtaText &&
-                          renderCtaLink(slide.secondaryCtaText, slide.secondaryCtaUrl, 'secondary')}
+                          renderCtaLink(
+                            slide.secondaryCtaText,
+                            slide.secondaryCtaUrl,
+                            'secondary',
+                            false,
+                            showHeroImage ? 'dark-backdrop' : 'adaptive'
+                          )}
                       </div>
                     )}
                   </div>
@@ -766,43 +828,70 @@ export function ShopHeroFourBanner({
             );
           })}
 
-          {slides.length > 1 && (
-            <>
-              <button
-                type="button"
-                aria-label="Previous hero banner"
-                onClick={goPrev}
-                className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full bg-zinc-950/65 hover:bg-zinc-950/90 border border-white/15 text-white items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="Next hero banner"
-                onClick={goNext}
-                className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full bg-zinc-950/65 hover:bg-zinc-950/90 border border-white/15 text-white items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+          {slides.length > 1 && (() => {
+            const currentSlide = slides[activeIndex] || slides[0];
+            const currentUrl = currentSlide ? resolveBannerImageForDevice(currentSlide, viewport) : null;
+            const currentHasImage = Boolean(currentUrl) && Boolean(currentSlide) && !failedHeroIds.has(currentSlide.id);
 
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-950/60 backdrop-blur-xs border border-white/10">
-                {slides.map((s, idx) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-label={`Show banner slide ${idx + 1}`}
-                    onClick={() => setActiveIndex(idx)}
-                    className={cn(
-                      'h-1.5 rounded-full transition-all cursor-pointer',
-                      idx === activeIndex
-                        ? 'w-6 bg-cyan-400'
-                        : 'w-1.5 bg-white/45 hover:bg-white/75'
-                    )}
-                  />
-                ))}
-              </div>
-            </>
-          )}
+            return (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous hero banner"
+                  onClick={goPrev}
+                  className={cn(
+                    'hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full items-center justify-center backdrop-blur-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                    currentHasImage
+                      ? 'bg-slate-950/65 hover:bg-slate-950/90 border border-white/20 text-white'
+                      : 'bg-white/90 hover:bg-white dark:bg-[#1E293B]/90 dark:hover:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F8FAFC]'
+                  )}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next hero banner"
+                  onClick={goNext}
+                  className={cn(
+                    'hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full items-center justify-center backdrop-blur-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                    currentHasImage
+                      ? 'bg-slate-950/65 hover:bg-slate-950/90 border border-white/20 text-white'
+                      : 'bg-white/90 hover:bg-white dark:bg-[#1E293B]/90 dark:hover:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F8FAFC]'
+                  )}
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+
+                <div
+                  className={cn(
+                    'absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-xs border',
+                    currentHasImage
+                      ? 'bg-slate-950/60 border-white/15'
+                      : 'bg-white/90 dark:bg-[#1E293B]/90 border-[#E2E8F0] dark:border-[#334155]'
+                  )}
+                >
+                  {slides.map((s, idx) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-label={`Show banner slide ${idx + 1}`}
+                      onClick={() => setActiveIndex(idx)}
+                      className={cn(
+                        'h-1.5 rounded-full transition-all cursor-pointer',
+                        idx === activeIndex
+                          ? currentHasImage
+                            ? 'w-6 bg-cyan-400'
+                            : 'w-6 bg-cyan-600 dark:bg-cyan-400'
+                          : currentHasImage
+                            ? 'w-1.5 bg-white/45 hover:bg-white/75'
+                            : 'w-1.5 bg-slate-300 hover:bg-slate-400 dark:bg-slate-600 dark:hover:bg-slate-400'
+                      )}
+                    />
+                  ))}
+                </div>
+              </>
+            );
+          })()}
         </div>
 
         {/* Positions 2, 3, 4: Independent Static Slot Banners (NEVER auto-slide) */}

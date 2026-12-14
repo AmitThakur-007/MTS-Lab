@@ -219,7 +219,7 @@ export default function MobileBottomNav() {
       aria-hidden={!isVisible}
       data-testid="mobile-bottom-nav"
       className={cn(
-        'lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-[#0a0f1d]/95 backdrop-blur-xl shadow-[0_-8px_28px_-6px_rgba(15,23,42,0.10)] dark:shadow-[0_-8px_28px_-6px_rgba(2,6,23,0.55)] transition-all duration-300 ease-out pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] px-1 sm:px-4',
+        'lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-[#090D16]/95 backdrop-blur-xl shadow-[0_-8px_28px_-6px_rgba(15,23,42,0.10)] dark:shadow-[0_-8px_28px_-6px_rgba(2,6,23,0.55)] transition-all duration-300 ease-out pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] px-1 sm:px-4',
         isVisible
           ? 'translate-y-0 opacity-100 pointer-events-auto'
           : 'translate-y-full opacity-0 pointer-events-none'
@@ -245,9 +245,9 @@ export default function MobileBottomNav() {
               tabIndex={isVisible ? 0 : -1}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'group relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1 px-0.5 sm:px-2 rounded-xl transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:focus-visible:ring-cyan-400',
+                'group relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1 px-0.5 sm:px-2 rounded-xl transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:focus-visible:ring-cyan-400',
                 isActive
-                  ? 'text-blue-700 dark:text-cyan-300'
+                  ? 'text-cyan-700 dark:text-cyan-300'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-100'
               )}
             >
@@ -255,7 +255,7 @@ export default function MobileBottomNav() {
                 className={cn(
                   'flex items-center justify-center rounded-full px-3 py-0.5 transition-colors duration-200',
                   isActive
-                    ? 'bg-blue-600/12 dark:bg-cyan-400/15 text-blue-700 dark:text-cyan-300'
+                    ? 'bg-cyan-600/12 dark:bg-cyan-400/15 text-cyan-700 dark:text-cyan-300'
                     : 'group-hover:bg-slate-100 dark:group-hover:bg-slate-800/70'
                 )}
               >

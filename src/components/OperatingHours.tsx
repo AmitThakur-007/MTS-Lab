@@ -27,22 +27,52 @@ export default function OperatingHours({
 }: OperatingHoursProps) {
   // Footer Variant
   if (variant === 'footer') {
+    const isAdaptive = theme === 'auto';
     return (
       <div className={cn('flex items-start gap-2.5', className)}>
-        {showIcon && <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />}
+        {showIcon && (
+          <Clock
+            className={cn(
+              'w-4 h-4 shrink-0 mt-0.5',
+              isAdaptive ? 'text-amber-600 dark:text-amber-400' : 'text-amber-400'
+            )}
+          />
+        )}
         <div className="space-y-0.5">
-          <span className="text-[11px] text-slate-500 uppercase tracking-wider block font-bold">
+          <span
+            className={cn(
+              'text-[11px] uppercase tracking-wider block font-bold',
+              isAdaptive ? 'text-slate-500 dark:text-slate-400' : 'text-slate-500'
+            )}
+          >
             {OPERATING_HOURS.title}
           </span>
-          <div className="text-slate-300 font-medium text-xs sm:text-sm">
+          <div
+            className={cn(
+              'font-medium text-xs sm:text-sm',
+              isAdaptive ? 'text-slate-700 dark:text-slate-300' : 'text-slate-300'
+            )}
+          >
             <span>{OPERATING_HOURS.regularSchedule}</span>
-            <span className="text-slate-500 mx-1.5">•</span>
-            <span className="inline-flex items-center gap-1 text-slate-300">
+            <span className={cn('mx-1.5', isAdaptive ? 'text-slate-400 dark:text-slate-500' : 'text-slate-500')}>
+              •
+            </span>
+            <span
+              className={cn(
+                'inline-flex items-center gap-1',
+                isAdaptive ? 'text-slate-700 dark:text-slate-300' : 'text-slate-300'
+              )}
+            >
               {OPERATING_HOURS.saturdayDayLabel}:{' '}
               <Tooltip content={`Call MTS Lab at ${OPERATING_HOURS.phone}`} side="top">
                 <a
                   href={OPERATING_HOURS.phoneTel}
-                  className="text-amber-400 hover:text-amber-300 underline underline-offset-2 font-semibold transition-colors"
+                  className={cn(
+                    'underline underline-offset-2 font-semibold transition-colors',
+                    isAdaptive
+                      ? 'text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300'
+                      : 'text-amber-400 hover:text-amber-300'
+                  )}
                 >
                   {OPERATING_HOURS.saturdayActionLabel}
                 </a>

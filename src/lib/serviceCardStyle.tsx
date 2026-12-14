@@ -443,7 +443,7 @@ export function getCategoryInfo(
     badgeClass: 'bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700/80',
     iconClass: 'text-slate-600 dark:text-slate-300',
     gradientClass: 'from-slate-500/10 to-slate-500/5',
-    cardHover: 'hover:border-slate-300 hover:shadow-slate-100/40',
+    cardHover: 'hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-slate-100/40',
   };
 }
 

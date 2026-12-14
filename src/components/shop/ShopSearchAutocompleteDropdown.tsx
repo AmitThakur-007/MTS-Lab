@@ -70,7 +70,7 @@ export function ShopSearchAutocompleteDropdown({
       role="listbox"
       aria-label="Live shop product suggestions"
       className={cn(
-        'z-[65] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden',
+        'z-[65] rounded-2xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] shadow-2xl overflow-hidden',
         isInlineMobile
           ? 'fixed inset-x-3'
           : 'absolute left-0 right-0 top-[calc(100%+8px)]'
@@ -78,7 +78,7 @@ export function ShopSearchAutocompleteDropdown({
       style={isInlineMobile && mobileLayout ? { top: `${mobileLayout.top}px` } : undefined}
     >
       <div
-        className="max-h-80 overflow-y-auto overscroll-contain divide-y divide-zinc-100 dark:divide-zinc-800/80"
+        className="max-h-80 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-[#1E293B]"
         style={
           shouldCapMobileHeight && mobileLayout
             ? { maxHeight: `${mobileLayout.maxHeightPx}px` }
@@ -102,13 +102,13 @@ export function ShopSearchAutocompleteDropdown({
                 onMouseEnter={() => onHighlightIndex(idx)}
                 onClick={() => onSelectProduct(product)}
                 className={cn(
-                  'w-full min-h-[56px] px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer',
+                  'w-full min-h-[56px] px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer focus-visible:outline-none',
                   isHighlighted
-                    ? 'bg-zinc-100 dark:bg-zinc-800'
-                    : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    ? 'bg-cyan-50/80 dark:bg-[#1E293B] ring-inset ring-1 ring-cyan-600/25 dark:ring-cyan-400/30'
+                    : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/75'
                 )}
               >
-                <div className="w-11 h-11 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                <div className="w-11 h-11 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#090D16] p-1 flex items-center justify-center shrink-0 overflow-hidden">
                   {hasThumb && thumbUrl ? (
                     <picture className="w-full h-full flex items-center justify-center">
                       {getLocalWebpSource(thumbUrl) && (
@@ -132,7 +132,7 @@ export function ShopSearchAutocompleteDropdown({
                     </picture>
                   ) : (
                     <Package
-                      className="w-5 h-5 text-zinc-400 dark:text-zinc-500"
+                      className="w-5 h-5 text-[#64748B] dark:text-[#94A3B8]"
                       aria-hidden="true"
                     />
                   )}
@@ -140,17 +140,17 @@ export function ShopSearchAutocompleteDropdown({
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
-                    <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                    <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
                       <HighlightedQueryText text={product.name} query={query} />
                     </p>
                     {product.category && (
-                      <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700/80 text-[10px] font-bold text-zinc-700 dark:text-zinc-300 shrink-0">
+                      <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[10px] font-bold text-[#475569] dark:text-[#CBD5E1] shrink-0">
                         <HighlightedQueryText text={product.category} query={query} />
                       </span>
                     )}
                   </div>
                   {(subMeta || product.category) && (
-                    <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                    <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate mt-0.5">
                       <HighlightedQueryText
                         text={subMeta || product.category || ''}
                         query={query}
@@ -162,17 +162,17 @@ export function ShopSearchAutocompleteDropdown({
                 <div className="shrink-0 text-right pl-2">
                   {priceInfo.effectivePrice !== null ? (
                     <div className="flex flex-col items-end">
-                      <span className="text-xs sm:text-sm font-black text-zinc-950 dark:text-white whitespace-nowrap tabular-nums">
+                      <span className="text-xs sm:text-sm font-black text-[#0F172A] dark:text-[#F8FAFC] whitespace-nowrap tabular-nums">
                         {formatNPR(priceInfo.effectivePrice, { decimals: 0 })}
                       </span>
                       {priceInfo.hasDiscount && priceInfo.basePrice !== null && (
-                        <span className="text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 line-through whitespace-nowrap tabular-nums">
+                        <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8] line-through whitespace-nowrap tabular-nums">
                           {formatNPR(priceInfo.basePrice, { decimals: 0 })}
                         </span>
                       )}
                     </div>
                   ) : (
-                    <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                    <span className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
                       {priceInfo.priceLabel || 'Enquire'}
                     </span>
                   )}
@@ -182,7 +182,7 @@ export function ShopSearchAutocompleteDropdown({
           })
         ) : (
           <div className="px-4 py-5 text-center">
-            <p className="text-xs sm:text-sm font-semibold text-zinc-600 dark:text-zinc-300">
+            <p className="text-xs sm:text-sm font-semibold text-[#475569] dark:text-[#CBD5E1]">
               {isLoading
                 ? 'Searching shop catalog...'
                 : `No matching products found for "${trimmedQuery}"`}
@@ -195,7 +195,7 @@ export function ShopSearchAutocompleteDropdown({
         <button
           type="button"
           onClick={onSubmitSearch}
-          className="w-full min-h-[44px] px-3.5 py-2.5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-bold text-blue-600 dark:text-cyan-400 flex items-center justify-between transition-colors cursor-pointer"
+          className="w-full min-h-[44px] px-3.5 py-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-xs font-bold text-cyan-700 dark:text-cyan-400 flex items-center justify-between transition-colors cursor-pointer"
         >
           <span className="truncate">
             Filter all {totalMatches} result{totalMatches === 1 ? '' : 's'} for &ldquo;
