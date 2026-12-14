@@ -149,7 +149,7 @@ export function ShopDesktopDiscoveryBar({
       id="shop-desktop-discovery-bar"
       data-testid="shop-desktop-discovery-bar"
       aria-label="Shop product search and device categories"
-      className="hidden lg:block relative z-30 w-full max-w-6xl mx-auto px-6 pt-4 pb-2"
+      className="hidden lg:block relative z-30 w-full max-w-6xl mx-auto px-6 pt-2 pb-0"
     >
       {/* Centered Wide Pill-Shaped Search Input + Live Autocomplete Dropdown */}
       <div ref={containerRef} className="max-w-2xl mx-auto relative">
@@ -158,7 +158,7 @@ export function ShopDesktopDiscoveryBar({
           role="search"
           aria-label="Search shop catalog"
           data-testid="shop-desktop-pill-search-form"
-          className="h-12 w-full rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] shadow-sm flex items-center pl-4 pr-1.5 gap-2.5 transition-all focus-within:border-cyan-600/60 dark:focus-within:border-cyan-400/70 focus-within:ring-4 focus-within:ring-cyan-500/12 dark:focus-within:ring-cyan-400/15"
+          className="h-11 w-full rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] shadow-sm flex items-center pl-4 pr-1.5 gap-2.5 transition-all focus-within:border-cyan-600/60 dark:focus-within:border-cyan-400/70 focus-within:ring-4 focus-within:ring-cyan-500/12 dark:focus-within:ring-cyan-400/15"
         >
           <Search
             className="w-4.5 h-4.5 text-[#64748B] dark:text-[#94A3B8] shrink-0"
@@ -231,7 +231,7 @@ export function ShopDesktopDiscoveryBar({
       {/* Centered Category Filter Pills Row */}
       <div
         id="shop-desktop-device-filters"
-        className="mt-3 flex flex-wrap items-center justify-center gap-2"
+        className="mt-2.5 flex flex-wrap items-center justify-center gap-2"
       >
         {DESKTOP_CATEGORY_FILTER_PILLS.map((pill) => {
           const isActive = pill.categoryFilter
@@ -247,7 +247,7 @@ export function ShopDesktopDiscoveryBar({
               aria-pressed={isActive}
               onClick={() => onSelectCategoryPill(pill)}
               className={cn(
-                'px-4 py-2 min-h-[38px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60',
+                'px-3.5 py-1.5 min-h-[34px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60',
                 isActive
                   ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-cyan-400 dark:text-slate-950 dark:border-cyan-400 shadow-xs'
                   : 'bg-white dark:bg-[#111827] text-[#475569] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#334155] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
@@ -262,7 +262,7 @@ export function ShopDesktopDiscoveryBar({
       {/* Popular Quick Device Suggestion Tags */}
       <div
         id="shop-desktop-popular-suggestions"
-        className="mt-2.5 flex flex-wrap items-center justify-center gap-2"
+        className="mt-2 flex flex-wrap items-center justify-center gap-2"
       >
         <span className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] mr-0.5">
           Popular:

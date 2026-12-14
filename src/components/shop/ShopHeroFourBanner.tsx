@@ -418,6 +418,7 @@ function StaticBannerCard({
         style={{ padding: `${cfg.paddingPx}px` }}
         className={cn(
           contentPlacementClass,
+          'overflow-hidden',
           showImage ? getOverlayBackground(cfg.overlayIntensity, cfg.textPlacement) : ''
         )}
       >
@@ -450,7 +451,7 @@ function StaticBannerCard({
         {banner.title && (
           <p
             className={cn(
-              'text-sm sm:text-[15px] lg:text-sm font-extrabold leading-snug line-clamp-2 mt-0.5',
+              'text-sm sm:text-[15px] lg:text-[13px] xl:text-sm font-extrabold leading-tight line-clamp-2 mt-0.5',
               useDarkContentPalette
                 ? 'text-white'
                 : 'text-[#0F172A] dark:text-[#F8FAFC]'
@@ -463,7 +464,7 @@ function StaticBannerCard({
         {banner.promotionalDescription && (
           <p
             className={cn(
-              'text-[11px] leading-snug line-clamp-2 mt-0.5',
+              'text-[11px] leading-tight line-clamp-2 lg:line-clamp-1 xl:line-clamp-2 mt-0.5',
               useDarkContentPalette
                 ? 'text-slate-200'
                 : 'text-[#475569] dark:text-[#CBD5E1]'
@@ -696,18 +697,27 @@ export function ShopHeroFourBanner({
       ref={heroSectionRef as React.RefObject<HTMLElement>}
       aria-label="Featured repair laboratory showcase banners"
       data-testid="shop-four-banner-hero"
-      className="relative z-10 w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 lg:pt-2 lg:pb-0"
+      className="relative z-10 w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 lg:pt-0 lg:pb-0"
     >
       {/* Responsive 4-Banner Grid:
           - Mobile (<768px): Main slider on top + clean 2-col/1-col static slots underneath
-          - Tablet (768px-1279px portrait/small): Main slider full-width + 3 static cards side-by-side in 3 cols
-          - Desktop (xl >=1280px & lg >=1024px): 12-col split (8 cols hero + 4 cols 3 stacked static cards with generous height) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 md:gap-4 items-stretch lg:min-h-[380px] xl:min-h-[420px]">
+          - Tablet (768px-1023px): Main slider full-width + 3 static cards side-by-side in 3 cols
+          - Desktop (>=1024px): Balanced 2-track split (wide 21:9-proportioned hero + 16:9-proportioned 3-row static column) */}
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-3 lg:gap-3.5 min-[1440px]:gap-4 items-stretch',
+          resolvedStaticBanners.length === 1
+            ? 'lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px]'
+            : resolvedStaticBanners.length > 1
+            ? 'lg:grid-cols-[minmax(0,1fr)_240px] xl:grid-cols-[minmax(0,1fr)_256px] min-[1440px]:grid-cols-[minmax(0,1fr)_264px]'
+            : 'lg:grid-cols-1',
+          'lg:min-h-[340px] xl:min-h-[372px] min-[1440px]:min-h-[396px]'
+        )}
+      >
         {/* Position 1: Main Sliding Banner */}
         <div
           className={cn(
-            'relative rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] shadow-sm',
-            resolvedStaticBanners.length > 0 ? 'lg:col-span-8' : 'lg:col-span-12',
+            'relative rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] shadow-sm min-w-0',
             'min-h-[220px] sm:min-h-[260px] md:min-h-[280px] lg:min-h-0 lg:h-full'
           )}
           onMouseEnter={() => setIsHovered(true)}
@@ -720,6 +730,7 @@ export function ShopHeroFourBanner({
             const slideCtaSafe = sanitizeShopCtaUrl(slide.ctaUrl);
             const fallbackHeroUrl = resolveBannerImageForDevice(slide, viewport);
             const showHeroImage = Boolean(fallbackHeroUrl) && !failedHeroIds.has(slide.id);
+            const slideCfg = resolveBannerDeviceConfig(slide, viewport);
 
             return (
               <div
@@ -731,7 +742,7 @@ export function ShopHeroFourBanner({
                 )}
               >
                 {showHeroImage ? (
-                  <picture className="absolute inset-0 block w-full h-full">
+                  <picture className="absolute inset-0 block w-full h-full bg-[#090D16]">
                     {slide.mobileImageUrl && (
                       <source
                         media="(max-width: 767px)"
@@ -749,7 +760,11 @@ export function ShopHeroFourBanner({
                       alt={slide.title}
                       referrerPolicy="no-referrer"
                       onError={() => markHeroImgFailed(slide.id)}
-                      className="w-full h-full object-cover object-center"
+                      style={{ objectPosition: FOCAL_TO_CSS[slideCfg.focalPoint] || 'center center' }}
+                      className={cn(
+                        'w-full h-full',
+                        slideCfg.objectFit === 'contain' ? 'object-contain' : 'object-cover'
+                      )}
                     />
                   </picture>
                 ) : (
@@ -761,7 +776,7 @@ export function ShopHeroFourBanner({
 
                 <div
                   className={cn(
-                    'absolute inset-0 p-4 pb-10 sm:px-10 sm:py-6 sm:pb-10 md:px-12 md:py-6 md:pb-10 lg:px-14 lg:py-7 lg:pb-11 flex flex-col justify-end md:justify-center',
+                    'absolute inset-0 p-4 pb-10 sm:px-14 sm:py-6 sm:pb-10 md:px-14 md:py-6 md:pb-11 lg:px-14 lg:py-6 lg:pb-11 flex flex-col justify-end md:justify-center overflow-hidden',
                     showHeroImage
                       ? 'bg-gradient-to-t sm:bg-gradient-to-r from-slate-950/88 via-slate-950/48 to-transparent'
                       : 'bg-transparent'
@@ -901,14 +916,14 @@ export function ShopHeroFourBanner({
             <div
               data-testid="shop-static-banners-group"
               className={cn(
-                'lg:col-span-4 grid min-h-0 lg:h-full',
+                'grid min-h-0 min-w-0 lg:h-full',
                 'grid-cols-1 min-[360px]:grid-cols-2',
                 count === 1
                   ? 'md:grid-cols-1 lg:grid-cols-1 lg:grid-rows-1'
                   : count === 2
                   ? 'md:grid-cols-2 lg:grid-cols-1 lg:grid-rows-2'
                   : 'md:grid-cols-3 lg:grid-cols-1 lg:grid-rows-3',
-                'gap-2.5 sm:gap-3 lg:gap-3'
+                'gap-2.5 sm:gap-3 lg:gap-2.5 min-[1440px]:gap-3'
               )}
             >
               {resolvedStaticBanners.map((banner, idx) => {
@@ -932,14 +947,14 @@ export function ShopHeroFourBanner({
                   cfg.minHeightPx || cfg.aspectRatio !== 'auto'
                     ? ''
                     : spanFullOnPairedOddMobile
-                    ? 'min-h-[116px] sm:min-h-[128px] md:min-h-[146px] lg:min-h-[118px]'
-                    : 'min-h-[126px] min-[390px]:min-h-[136px] md:min-h-[146px] lg:min-h-[118px]';
+                    ? 'min-h-[116px] sm:min-h-[128px] md:min-h-[146px] lg:min-h-0'
+                    : 'min-h-[126px] min-[390px]:min-h-[136px] md:min-h-[146px] lg:min-h-0';
 
                 return (
                   <div
                     key={banner.id}
                     className={cn(
-                      'relative min-h-0 lg:h-full',
+                      'relative min-h-0 min-w-0 lg:h-full',
                       customColSpanClass,
                       customRowSpanClass,
                       defaultMinHeightClass

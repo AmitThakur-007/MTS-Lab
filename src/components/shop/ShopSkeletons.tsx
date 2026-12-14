@@ -826,16 +826,16 @@ export function ShopHeroCarouselSkeleton() {
       role="status"
       aria-label="Loading featured hardware showcase"
       data-testid="shop-hero-carousel-skeleton"
-      className="pt-3.5 sm:pt-5 lg:pt-4 pb-2"
+      className="pt-3.5 sm:pt-5 lg:pt-2 pb-2"
     >
       <span className="sr-only">Loading Hero Showcase Carousel...</span>
-      <div className="w-full max-w-7xl lg:max-w-6xl mx-auto px-3.5 sm:px-6">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-stretch md:h-[260px] lg:h-[310px]">
-          <Skeleton className="md:col-span-8 w-full min-h-[210px] sm:min-h-[240px] md:min-h-0 md:h-full rounded-2xl" />
-          <div className="md:col-span-4 grid grid-cols-2 md:grid-cols-1 md:grid-rows-3 gap-3 md:gap-2.5 lg:gap-3 md:h-full min-h-0">
-            <Skeleton className="w-full aspect-square md:aspect-auto md:min-h-0 md:h-full rounded-2xl" />
-            <Skeleton className="w-full aspect-square md:aspect-auto md:min-h-0 md:h-full rounded-2xl" />
-            <Skeleton className="col-span-2 md:col-span-1 w-full min-h-[112px] sm:min-h-[120px] md:min-h-0 md:h-full rounded-2xl" />
+      <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_240px] xl:grid-cols-[minmax(0,1fr)_256px] min-[1440px]:grid-cols-[minmax(0,1fr)_264px] gap-3 lg:gap-3.5 min-[1440px]:gap-4 items-stretch lg:h-[340px] xl:h-[372px] min-[1440px]:h-[396px]">
+          <Skeleton className="w-full min-h-[220px] sm:min-h-[260px] md:min-h-[280px] lg:min-h-0 lg:h-full rounded-2xl" />
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-1 lg:grid-rows-3 gap-2.5 sm:gap-3 lg:gap-2.5 min-[1440px]:gap-3 lg:h-full min-h-0">
+            <Skeleton className="w-full min-h-[126px] md:min-h-[146px] lg:min-h-0 lg:h-full rounded-2xl" />
+            <Skeleton className="w-full min-h-[126px] md:min-h-[146px] lg:min-h-0 lg:h-full rounded-2xl" />
+            <Skeleton className="min-[360px]:col-span-2 md:col-span-1 w-full min-h-[116px] md:min-h-[146px] lg:min-h-0 lg:h-full rounded-2xl" />
           </div>
         </div>
       </div>

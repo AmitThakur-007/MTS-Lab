@@ -523,7 +523,7 @@ export default function Shop() {
         })}
       />
 
-      <main className="flex-1 pt-[70px] md:pt-[148px] lg:pt-[88px] pb-20 md:pb-8">
+      <main className="flex-1 pt-[70px] md:pt-[148px] lg:pt-[82px] pb-20 md:pb-8">
         {loading && !catalog ? (
           <ShopPublicStorefrontSkeleton />
         ) : loadError && !catalog ? (
@@ -547,7 +547,7 @@ export default function Shop() {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-6 lg:gap-7">
+          <div className="flex flex-col gap-6 lg:gap-6">
             {/* Mobile-Only (<768px) Device Categories & Popular Devices Strip Directly Below Header */}
             <div className="md:hidden w-full px-3.5 pt-1 space-y-2.5">
               {/* Row 1: Horizontal Device Category Pills */}
