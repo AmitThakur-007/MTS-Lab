@@ -11,10 +11,16 @@ import { cn } from '@/lib/utils';
 import { formatNPR } from '@/lib/format';
 import {
   isShopBannerCurrentlyEligible,
+  isStaticSlotPlacement,
+  resolveBannerDeviceConfig,
+  resolveBannerImageForDevice,
   SHOP_AVAILABILITY_LABELS,
   SHOP_BANNER_PLACEMENT_LABELS,
   SHOP_PRODUCT_STATUS_LABELS,
   buildShopWhatsAppEnquiryPayload,
+  type ShopBannerDeviceViewport,
+  type ShopBannerFocalPoint,
+  type ShopBannerRecord,
   type ShopStorefrontPreviewResponse,
 } from '@/types/shop';
 import {
@@ -27,7 +33,37 @@ import {
   ExternalLink,
   AlertTriangle,
   Store,
+  Sun,
+  Moon,
+  Layers,
 } from 'lucide-react';
+
+type PreviewDevicePreset = 'desktop' | 'tablet' | 'android' | 'iphone';
+
+const PREVIEW_DEVICE_OPTIONS: Array<{
+  key: PreviewDevicePreset;
+  label: string;
+  widthNote: string;
+  viewport: ShopBannerDeviceViewport;
+  icon: typeof Monitor;
+}> = [
+  { key: 'desktop', label: 'Windows', widthNote: '1366px', viewport: 'desktop', icon: Monitor },
+  { key: 'tablet', label: 'Tablet', widthNote: '768px', viewport: 'tablet', icon: Tablet },
+  { key: 'android', label: 'Android', widthNote: '360px', viewport: 'mobile', icon: Smartphone },
+  { key: 'iphone', label: 'iPhone', widthNote: '390px', viewport: 'mobile', icon: Smartphone },
+];
+
+const FOCAL_TO_CSS: Record<ShopBannerFocalPoint, string> = {
+  center: 'center center',
+  top: 'center top',
+  bottom: 'center bottom',
+  left: 'left center',
+  right: 'right center',
+  'top-left': 'left top',
+  'top-right': 'right top',
+  'bottom-left': 'left bottom',
+  'bottom-right': 'right bottom',
+};
 
 export default function ShopStorefrontPreviewPage() {
   const [data, setData] = useState<ShopStorefrontPreviewResponse | null>(null);
@@ -36,9 +72,13 @@ export default function ShopStorefrontPreviewPage() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const [includeDrafts, setIncludeDrafts] = useState(true);
-  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [devicePreset, setDevicePreset] = useState<PreviewDevicePreset>('desktop');
+  const [previewTheme, setPreviewTheme] = useState<'dark' | 'light'>('dark');
   const [previewMode, setPreviewMode] = useState<'homepage' | 'product'>('homepage');
   const [selectedProductId, setSelectedProductId] = useState<string>('');
+
+  const viewport: ShopBannerDeviceViewport =
+    devicePreset === 'android' || devicePreset === 'iphone' ? 'mobile' : devicePreset;
 
   const fetchPreview = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -77,13 +117,21 @@ export default function ShopStorefrontPreviewPage() {
     [data]
   );
 
-  const staticSlotBanners = useMemo(
-    () =>
-      (['SHOP_STATIC_1', 'SHOP_STATIC_2', 'SHOP_STATIC_3'] as const)
-        .map((slot) => (data?.banners || []).find((b) => b.placement === slot) || null)
-        .filter((b): b is NonNullable<typeof b> => Boolean(b)),
-    [data]
-  );
+  const staticSlotBanners = useMemo(() => {
+    const raw = (data?.banners || []).filter((b) => isStaticSlotPlacement(b.placement));
+    return raw
+      .filter((banner) => {
+        if (includeDrafts) return true;
+        return resolveBannerDeviceConfig(banner, viewport).visible;
+      })
+      .sort((a, b) => {
+        const cfgA = resolveBannerDeviceConfig(a, viewport);
+        const cfgB = resolveBannerDeviceConfig(b, viewport);
+        const orderDiff = (Number(cfgA.order) || 99) - (Number(cfgB.order) || 99);
+        if (orderDiff !== 0) return orderDiff;
+        return (cfgA.slotPosition ?? 9) - (cfgB.slotPosition ?? 9);
+      });
+  }, [data, includeDrafts, viewport]);
 
   if (loading && !data) {
     return <ShopStorefrontPreviewSkeleton />;
@@ -108,11 +156,15 @@ export default function ShopStorefrontPreviewPage() {
   };
 
   const frameClass =
-    viewport === 'mobile'
+    devicePreset === 'android'
+      ? 'max-w-[360px] mx-auto'
+      : devicePreset === 'iphone'
       ? 'max-w-[390px] mx-auto'
-      : viewport === 'tablet'
+      : devicePreset === 'tablet'
       ? 'max-w-[768px] mx-auto'
       : 'w-full';
+
+  const isLightPreview = previewTheme === 'light';
 
   return (
     <div className="space-y-5 min-w-0">
@@ -123,7 +175,7 @@ export default function ShopStorefrontPreviewPage() {
             Storefront Preview
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-            Inspect how products and banners appear across desktop, tablet, and mobile screens before publishing.
+            Inspect how products and banners appear across Windows desktop, Tablet, Android, and iPhone viewports before publishing.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -200,37 +252,50 @@ export default function ShopStorefrontPreviewPage() {
           <div className="inline-flex items-center p-1 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
             <button
               type="button"
-              aria-label="Desktop preview"
-              onClick={() => setViewport('desktop')}
+              onClick={() => setPreviewTheme('light')}
+              aria-label="Light preview mode"
               className={cn(
-                'p-1.5 rounded-lg cursor-pointer',
-                viewport === 'desktop' ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-muted)]'
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer',
+                isLightPreview ? 'bg-[var(--surface-primary)] text-[var(--text-primary)] shadow-2xs' : 'text-[var(--text-muted)]'
               )}
             >
-              <Monitor className="w-4 h-4" />
+              <Sun className="w-3.5 h-3.5" />
+              Light
             </button>
             <button
               type="button"
-              aria-label="Tablet preview"
-              onClick={() => setViewport('tablet')}
+              onClick={() => setPreviewTheme('dark')}
+              aria-label="Dark preview mode"
               className={cn(
-                'p-1.5 rounded-lg cursor-pointer',
-                viewport === 'tablet' ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-muted)]'
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer',
+                !isLightPreview ? 'bg-[var(--surface-primary)] text-[var(--text-primary)] shadow-2xs' : 'text-[var(--text-muted)]'
               )}
             >
-              <Tablet className="w-4 h-4" />
+              <Moon className="w-3.5 h-3.5" />
+              Dark
             </button>
-            <button
-              type="button"
-              aria-label="Mobile preview"
-              onClick={() => setViewport('mobile')}
-              className={cn(
-                'p-1.5 rounded-lg cursor-pointer',
-                viewport === 'mobile' ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-muted)]'
-              )}
-            >
-              <Smartphone className="w-4 h-4" />
-            </button>
+          </div>
+
+          <div className="inline-flex items-center p-1 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
+            {PREVIEW_DEVICE_OPTIONS.map((opt) => {
+              const Icon = opt.icon;
+              const active = devicePreset === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-label={`${opt.label} preview`}
+                  onClick={() => setDevicePreset(opt.key)}
+                  className={cn(
+                    'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer',
+                    active ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-muted)]'
+                  )}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -262,57 +327,90 @@ export default function ShopStorefrontPreviewPage() {
       </div>
 
       {/* Viewport Frame */}
-      <div className="rounded-3xl border border-[var(--border-default)] bg-slate-950 p-3 sm:p-5 overflow-hidden">
+      <div
+        className={cn(
+          'rounded-3xl border border-[var(--border-default)] p-3 sm:p-5 overflow-hidden transition-colors',
+          isLightPreview ? 'bg-slate-200' : 'bg-slate-950'
+        )}
+      >
         <div
           className={cn(
-            'rounded-2xl border border-slate-800 bg-slate-950 text-slate-100 overflow-hidden transition-all duration-300',
+            'rounded-2xl border overflow-hidden transition-all duration-300',
+            isLightPreview
+              ? 'border-zinc-300 bg-white text-zinc-900'
+              : 'border-slate-800 bg-slate-950 text-slate-100',
             frameClass
           )}
         >
           {/* Browser Chrome Simulation */}
-          <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-3 text-[11px] text-slate-400">
+          <div
+            className={cn(
+              'px-4 py-2.5 border-b flex items-center justify-between gap-3 text-[11px]',
+              isLightPreview
+                ? 'bg-zinc-100 border-zinc-200 text-zinc-600'
+                : 'bg-slate-900 border-slate-800 text-slate-400'
+            )}
+          >
             <span className="font-mono truncate">
               https://www.mobiletechnologystation.com.np
               {previewMode === 'product' && selectedProduct ? `/shop/${selectedProduct.slug}` : '/shop'}
             </span>
-            <span className="uppercase tracking-wider font-bold text-cyan-400 shrink-0">
-              {viewport}
+            <span className="uppercase tracking-wider font-bold text-cyan-500 shrink-0">
+              {PREVIEW_DEVICE_OPTIONS.find((o) => o.key === devicePreset)?.label} ·{' '}
+              {PREVIEW_DEVICE_OPTIONS.find((o) => o.key === devicePreset)?.widthNote} ·{' '}
+              {previewTheme}
             </span>
           </div>
 
           {previewMode === 'homepage' ? (
             <div className="p-4 sm:p-6 space-y-6">
-              {/* 4-Banner Layout Preview */}
+              {/* 4-Banner Layout Preview matching ShopHeroFourBanner */}
               {(heroBanners.length > 0 || staticSlotBanners.length > 0) ? (
-                <div className={cn('grid gap-3', viewport === 'desktop' ? 'grid-cols-12' : 'grid-cols-1')}>
-                  <div className={cn(viewport === 'desktop' ? 'col-span-8' : 'col-span-1')}>
+                <div
+                  className={cn(
+                    'grid gap-3',
+                    viewport === 'desktop' ? 'grid-cols-12 min-h-[380px] items-stretch' : 'grid-cols-1'
+                  )}
+                >
+                  <div className={cn(viewport === 'desktop' ? 'col-span-8 h-full' : 'col-span-1')}>
                     {(heroBanners[0] ? [heroBanners[0]] : []).map((b) => {
                       const isEligible = isShopBannerCurrentlyEligible(b);
+                      const imgUrl = resolveBannerImageForDevice(b, viewport);
                       return (
-                        <div key={b.id} className="relative rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
-                          <img
-                            src={
-                              viewport === 'mobile'
-                                ? b.mobileImageUrl || b.tabletImageUrl || b.desktopImageUrl
-                                : viewport === 'tablet'
-                                ? b.tabletImageUrl || b.desktopImageUrl
-                                : b.desktopImageUrl
-                            }
-                            alt={b.title}
-                            referrerPolicy="no-referrer"
-                            className={cn(
-                              'w-full object-cover opacity-75',
-                              viewport === 'mobile' ? 'h-56' : 'h-64'
-                            )}
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/70 to-transparent p-5 flex flex-col justify-end">
-                            <div className="flex items-center gap-2 mb-1.5">
+                        <div
+                          key={b.id}
+                          className={cn(
+                            'relative rounded-2xl overflow-hidden border h-full',
+                            isLightPreview ? 'border-zinc-200 bg-zinc-900' : 'border-slate-800 bg-slate-900',
+                            viewport === 'desktop' ? 'min-h-[380px]' : viewport === 'tablet' ? 'min-h-[260px]' : 'min-h-[220px]'
+                          )}
+                        >
+                          {imgUrl ? (
+                            <img
+                              src={imgUrl}
+                              alt={b.title}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover opacity-80 absolute inset-0"
+                            />
+                          ) : (
+                            <div
+                              aria-hidden="true"
+                              className="absolute inset-0 bg-gradient-to-br from-slate-900 via-zinc-900 to-slate-950"
+                            />
+                          )}
+                          <div className="relative z-10 h-full bg-gradient-to-r from-slate-950/95 via-slate-950/70 to-transparent p-5 flex flex-col justify-end">
+                            <div className="flex flex-wrap items-center gap-2 mb-1.5">
                               <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
                                 {SHOP_BANNER_PLACEMENT_LABELS[b.placement]}
                               </span>
                               {!isEligible && (
                                 <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]">
                                   Hidden Publicly ({b.status})
+                                </Badge>
+                              )}
+                              {b.hasUnpublishedChanges && (
+                                <Badge className="bg-sky-500/20 text-sky-200 border border-sky-400/40 text-[10px]">
+                                  Draft Pending
                                 </Badge>
                               )}
                             </div>
@@ -327,35 +425,125 @@ export default function ShopStorefrontPreviewPage() {
                       );
                     })}
                   </div>
-                  <div
-                    className={cn(
-                      viewport === 'desktop'
-                        ? 'col-span-4 grid grid-cols-3 gap-2 h-64'
-                        : viewport === 'tablet'
-                        ? 'grid grid-cols-3 gap-2.5'
-                        : 'grid grid-cols-2 gap-2'
-                    )}
-                  >
-                    {staticSlotBanners.map((b, idx) => (
-                      <div
-                        key={b.id}
-                        className={cn(
-                          'relative rounded-xl overflow-hidden border border-slate-800 bg-slate-900',
-                          viewport === 'mobile' && idx === 2 ? 'col-span-2 h-24' : viewport === 'mobile' ? 'h-28' : 'h-full'
-                        )}
-                      >
-                        <img
-                          src={viewport === 'mobile' ? b.mobileImageUrl || b.desktopImageUrl : b.desktopImageUrl}
-                          alt={b.title}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover opacity-80"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/35 to-transparent p-2.5 flex flex-col justify-end">
-                          <p className="text-[11px] font-extrabold text-white line-clamp-2 leading-tight">{b.title}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  {staticSlotBanners.length > 0 && (
+                    <div
+                      className={cn(
+                        'grid gap-2.5',
+                        viewport === 'desktop'
+                          ? 'col-span-4 grid-cols-1 grid-rows-3 h-full'
+                          : viewport === 'tablet'
+                          ? staticSlotBanners.length === 1
+                            ? 'grid-cols-1'
+                            : staticSlotBanners.length === 2
+                            ? 'grid-cols-2'
+                            : 'grid-cols-3'
+                          : devicePreset === 'android'
+                          ? 'grid-cols-2'
+                          : 'grid-cols-2'
+                      )}
+                    >
+                      {staticSlotBanners.map((b: ShopBannerRecord, idx: number) => {
+                        const cfg = resolveBannerDeviceConfig(b, viewport);
+                        const imgUrl = resolveBannerImageForDevice(b, viewport);
+                        const isHiddenOnDevice = !cfg.visible;
+                        const spanOddMobile = viewport === 'mobile' && staticSlotBanners.length === 3 && idx === 2;
+                        const usesLightSurface = !imgUrl && isLightPreview && !cfg.backgroundColor;
+
+                        return (
+                          <div
+                            key={b.id}
+                            style={{
+                              borderRadius: `${cfg.borderRadiusPx}px`,
+                              ...(cfg.backgroundColor ? { backgroundColor: cfg.backgroundColor } : {}),
+                            }}
+                            className={cn(
+                              'relative overflow-hidden border flex flex-col justify-end',
+                              isLightPreview ? 'border-zinc-200' : 'border-slate-800',
+                              usesLightSurface
+                                ? 'bg-gradient-to-br from-zinc-100 via-zinc-50 to-slate-100 text-zinc-900'
+                                : !cfg.backgroundColor && 'bg-slate-900 text-white',
+                              isHiddenOnDevice && 'opacity-45 border-dashed border-amber-400',
+                              viewport === 'desktop'
+                                ? 'min-h-[118px] h-full'
+                                : viewport === 'tablet'
+                                ? 'min-h-[144px]'
+                                : spanOddMobile
+                                ? 'col-span-2 min-h-[116px]'
+                                : 'min-h-[126px]'
+                            )}
+                          >
+                            {imgUrl ? (
+                              <img
+                                src={imgUrl}
+                                alt={b.title}
+                                referrerPolicy="no-referrer"
+                                style={{ objectPosition: FOCAL_TO_CSS[cfg.focalPoint] || 'center center' }}
+                                className={cn(
+                                  'absolute inset-0 w-full h-full opacity-85',
+                                  cfg.objectFit === 'contain' ? 'object-contain p-2' : 'object-cover'
+                                )}
+                              />
+                            ) : (
+                              <div className="absolute top-2.5 right-2.5 opacity-25 pointer-events-none">
+                                <Layers className="w-6 h-6" />
+                              </div>
+                            )}
+
+                            <div
+                              style={{ padding: `${Math.min(cfg.paddingPx, 14)}px` }}
+                              className={cn(
+                                'relative z-10 w-full h-full flex flex-col',
+                                cfg.textPlacement === 'top'
+                                  ? 'justify-start'
+                                  : cfg.textPlacement === 'center'
+                                  ? 'justify-center'
+                                  : 'justify-end',
+                                cfg.textAlign === 'center'
+                                  ? 'items-center text-center'
+                                  : cfg.textAlign === 'right'
+                                  ? 'items-end text-right'
+                                  : 'items-start text-left',
+                                imgUrl && 'bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent'
+                              )}
+                            >
+                              {(b.hasUnpublishedChanges || isHiddenOnDevice) && (
+                                <div className="flex flex-wrap gap-1 mb-1">
+                                  {b.hasUnpublishedChanges && (
+                                    <span className="px-1.5 py-0.5 rounded bg-sky-500/80 text-white text-[9px] font-bold">
+                                      Draft
+                                    </span>
+                                  )}
+                                  {isHiddenOnDevice && (
+                                    <span className="px-1.5 py-0.5 rounded bg-amber-500/80 text-slate-950 text-[9px] font-bold">
+                                      Hidden on {viewport}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              {b.subtitle && (
+                                <span
+                                  className={cn(
+                                    'text-[9px] font-bold uppercase tracking-wider line-clamp-1',
+                                    imgUrl || !usesLightSurface ? 'text-cyan-300' : 'text-cyan-700'
+                                  )}
+                                >
+                                  {b.subtitle}
+                                </span>
+                              )}
+                              <p
+                                className={cn(
+                                  'text-xs font-extrabold line-clamp-2 leading-tight',
+                                  imgUrl || !usesLightSurface ? 'text-white' : 'text-zinc-900'
+                                )}
+                              >
+                                {b.title}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 flex items-center gap-4">

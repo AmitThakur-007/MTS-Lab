@@ -9,7 +9,10 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { DestructiveConfirmDialog } from '@/components/common/DestructiveConfirmDialog';
 import { ShopBannersListSkeleton } from '@/components/shop/ShopSkeletons';
-import { ShopBannerFormDialog } from '@/components/shop/ShopBannerFormDialog';
+import {
+  ShopBannerFormDialog,
+  ShopBannerLivePreviewCard,
+} from '@/components/shop/ShopBannerFormDialog';
 import {
   Dialog,
   DialogContent,
@@ -26,6 +29,7 @@ import { format } from 'date-fns';
 import {
   getShopCapabilitiesForRole,
   isShopBannerCurrentlyEligible,
+  isStaticSlotPlacement,
   SHOP_BANNER_PLACEMENT_LABELS,
   type ShopBannerPlacement,
   type ShopBannerRecord,
@@ -40,19 +44,25 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   Eye,
   Monitor,
   Tablet,
   Smartphone,
   Power,
   Calendar,
-  ExternalLink,
   SlidersHorizontal,
   Play,
   Pause,
   Save,
   Loader2,
   LayoutGrid,
+  Send,
+  GripVertical,
+  Layers,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 type BannerScheduleBadge = {
@@ -101,27 +111,56 @@ const STATIC_SLOT_META: Array<{
   placement: 'SHOP_STATIC_1' | 'SHOP_STATIC_2' | 'SHOP_STATIC_3';
   slotLabel: string;
   roleTitle: string;
-  fallbackImg: string;
 }> = [
   {
     placement: 'SHOP_STATIC_1',
     slotLabel: 'Static Slot 1',
     roleTitle: 'iPhone Repair',
-    fallbackImg: '/assets/images/display-replacement.jpg',
   },
   {
     placement: 'SHOP_STATIC_2',
     slotLabel: 'Static Slot 2',
     roleTitle: 'Android Repair',
-    fallbackImg: '/assets/images/front-glass-change.jpg',
   },
   {
     placement: 'SHOP_STATIC_3',
     slotLabel: 'Static Slot 3',
     roleTitle: 'Advanced Repair Laboratory',
-    fallbackImg: '/assets/images/motherboard-repair.jpg',
   },
 ];
+
+function BannerThumbnail({
+  src,
+  alt,
+  className,
+}: {
+  src?: string | null;
+  alt: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <div
+        className={cn(
+          'flex items-center justify-center bg-gradient-to-br from-zinc-100 to-slate-200 dark:from-zinc-900 dark:to-slate-950 text-slate-400',
+          className
+        )}
+      >
+        <Layers className="w-4 h-4" />
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+}
 
 export default function ShopBannersPage() {
   const { user } = useAuthStore();
@@ -145,10 +184,17 @@ export default function ShopBannersPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<ShopBannerRecord | null>(null);
   const [defaultFormPlacement, setDefaultFormPlacement] = useState<ShopBannerPlacement>('SHOP_HERO');
+
   const [previewBanner, setPreviewBanner] = useState<ShopBannerRecord | null>(null);
-  const [previewDevice, setPreviewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [previewDevice, setPreviewDevice] = useState<'desktop' | 'tablet' | 'android' | 'iphone'>('desktop');
+  const [previewTheme, setPreviewTheme] = useState<'light' | 'dark'>('light');
+
   const [deleteTarget, setDeleteTarget] = useState<ShopBannerRecord | null>(null);
   const [reordering, setReordering] = useState(false);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [publishingAll, setPublishingAll] = useState(false);
+  const [draggedBannerId, setDraggedBannerId] = useState<string | null>(null);
+
   const optimisticStatusAction = useOptimisticAction<
     ShopBannerRecord[],
     { banner: ShopBannerRecord; nextStatus: 'ACTIVE' | 'INACTIVE' }
@@ -159,9 +205,9 @@ export default function ShopBannersPage() {
     setError(null);
     try {
       const [bannersRes, catsRes, configRes] = await Promise.all([
-        api.get<{ banners: ShopBannerRecord[] }>('/shop/banners'),
+        api.get<{ banners: ShopBannerRecord[] }>('/shop/banners', { forceFresh: true }),
         api.get<{ categories: ShopCategoryRecord[] }>('/shop/categories').catch(() => ({ categories: [] })),
-        api.get<ShopPublicConfigResponse>('/public/shop/config').catch(() => null),
+        api.get<ShopPublicConfigResponse>('/public/shop/config', { forceFresh: true }).catch(() => null),
       ]);
       setBanners(bannersRes.banners || []);
       setCategories(catsRes.categories || []);
@@ -217,7 +263,7 @@ export default function ShopBannersPage() {
       const sched = getBannerScheduleBadge(banner);
       if (statusFilter !== 'ALL' && sched.key !== statusFilter) return false;
       if (q) {
-        const hay = `${banner.title} ${banner.subtitle || ''} ${banner.promotionalDescription || ''} ${banner.categoryName || ''}`.toLowerCase();
+        const hay = `${banner.title} ${banner.subtitle || ''} ${banner.badgeText || ''} ${banner.promotionalDescription || ''} ${banner.categoryName || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -225,7 +271,12 @@ export default function ShopBannersPage() {
   }, [banners, searchTerm, placementFilter, statusFilter]);
 
   const liveCount = useMemo(
-    () => banners.filter((b) => isShopBannerCurrentlyEligible(b)).length,
+    () => banners.filter((b) => b.publishState !== 'DRAFT' && isShopBannerCurrentlyEligible(b)).length,
+    [banners]
+  );
+
+  const pendingDraftsCount = useMemo(
+    () => banners.filter((b) => b.hasUnpublishedChanges || b.publishState === 'DRAFT').length,
     [banners]
   );
 
@@ -233,6 +284,15 @@ export default function ShopBannersPage() {
     () => banners.filter((b) => b.placement === 'SHOP_HERO'),
     [banners]
   );
+
+  const orderedStaticSlots = useMemo(() => {
+    const existingStatic = banners.filter((b) => isStaticSlotPlacement(b.placement));
+    const sorted = [...existingStatic].sort((a, b) => a.displayOrder - b.displayOrder);
+    const missingSlots = STATIC_SLOT_META.filter(
+      (meta) => !sorted.some((b) => b.placement === meta.placement)
+    );
+    return { existing: sorted, missing: missingSlots };
+  }, [banners]);
 
   const handleToggleStatus = async (banner: ShopBannerRecord) => {
     const nextStatus = banner.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
@@ -256,22 +316,41 @@ export default function ShopBannersPage() {
     );
   };
 
-  const handleMoveOrder = async (index: number, direction: -1 | 1) => {
-    const targetIdx = index + direction;
-    if (targetIdx < 0 || targetIdx >= banners.length || reordering) return;
+  const handlePublishSingle = async (banner: ShopBannerRecord) => {
+    setPublishingId(banner.id);
+    try {
+      await api.post(`/shop/banners/${banner.id}/publish`, {});
+      toast.success(`Published "${banner.title}" live to /shop`);
+      await fetchBanners(true);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to publish banner');
+    } finally {
+      setPublishingId(null);
+    }
+  };
 
+  const handlePublishAllPending = async () => {
+    setPublishingAll(true);
+    try {
+      const res = await api.post<{ publishedCount: number }>('/shop/banners/publish-all', {});
+      toast.success(`Published ${res.publishedCount || pendingDraftsCount} pending banner update(s)`);
+      await fetchBanners(true);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to publish pending updates');
+    } finally {
+      setPublishingAll(false);
+    }
+  };
+
+  const persistBannerOrder = async (reorderedList: ShopBannerRecord[]) => {
     const previousBanners = banners;
-    const reordered = [...banners];
-    const [moved] = reordered.splice(index, 1);
-    reordered.splice(targetIdx, 0, moved);
-
     setReordering(true);
-    setBanners(reordered);
+    setBanners(reorderedList);
     try {
       await api.patch('/shop/banners/reorder', {
-        orderedIds: reordered.map((b) => b.id),
+        orderedIds: reorderedList.map((b) => b.id),
       });
-      toast.success('Banner display order updated');
+      toast.success('Banner display order updated live');
       await fetchBanners(true);
     } catch (err: any) {
       setBanners(previousBanners);
@@ -279,6 +358,45 @@ export default function ShopBannersPage() {
     } finally {
       setReordering(false);
     }
+  };
+
+  const handleMoveOrder = async (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= banners.length || reordering) return;
+    const reordered = [...banners];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIdx, 0, moved);
+    await persistBannerOrder(reordered);
+  };
+
+  const handleMoveStaticSlot = async (bannerId: string, direction: -1 | 1) => {
+    const staticList = orderedStaticSlots.existing;
+    const idx = staticList.findIndex((b) => b.id === bannerId);
+    const targetIdx = idx + direction;
+    if (idx === -1 || targetIdx < 0 || targetIdx >= staticList.length || reordering) return;
+
+    const swappedStatic = [...staticList];
+    const [moved] = swappedStatic.splice(idx, 1);
+    swappedStatic.splice(targetIdx, 0, moved);
+
+    const nonStatic = banners.filter((b) => !isStaticSlotPlacement(b.placement));
+    await persistBannerOrder([...nonStatic, ...swappedStatic]);
+  };
+
+  const handleDropReorder = async (targetBannerId: string) => {
+    if (!draggedBannerId || draggedBannerId === targetBannerId || reordering) {
+      setDraggedBannerId(null);
+      return;
+    }
+    const sourceIdx = banners.findIndex((b) => b.id === draggedBannerId);
+    const targetIdx = banners.findIndex((b) => b.id === targetBannerId);
+    setDraggedBannerId(null);
+    if (sourceIdx === -1 || targetIdx === -1) return;
+
+    const reordered = [...banners];
+    const [moved] = reordered.splice(sourceIdx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    await persistBannerOrder(reordered);
   };
 
   const handleConfirmDelete = async () => {
@@ -309,6 +427,19 @@ export default function ShopBannersPage() {
             lastUpdated={lastUpdated}
             size="sm"
           />
+          {capabilities.canManageBanners && pendingDraftsCount > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={publishingAll}
+              onClick={handlePublishAllPending}
+              className="rounded-xl h-9 text-xs font-bold gap-1.5 border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 cursor-pointer"
+            >
+              {publishingAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              <span>Publish Pending ({pendingDraftsCount})</span>
+            </Button>
+          )}
           {capabilities.canManageBanners && (
             <Button
               type="button"
@@ -328,7 +459,7 @@ export default function ShopBannersPage() {
         </div>
       </div>
 
-      {/* Four-Banner Shop Hero Architecture & Main Slider Playback Controls */}
+      {/* Four-Banner Shop Hero Slot Manager */}
       <div className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
           <div className="flex items-start gap-2.5">
@@ -340,7 +471,7 @@ export default function ShopBannersPage() {
                 Four-Banner Shop Hero Slot Manager
               </h3>
               <p className="text-xs text-[var(--text-muted)]">
-                Slot 0 rotates active Shop Main Hero Slides automatically. Slots 1–3 remain fixed static image cards beside the slider.
+                Slot 0 rotates active Shop Main Hero Slides automatically. Static Slots 1–3 display in exact order below—drag cards or use arrows to reorder.
               </p>
             </div>
           </div>
@@ -393,17 +524,17 @@ export default function ShopBannersPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
           {/* Main Sliding Banner Slot Overview */}
-          <div className="lg:col-span-6 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-3.5 flex flex-col justify-between gap-3">
+          <div className="lg:col-span-5 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-3.5 flex flex-col justify-between gap-3">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <Badge variant="outline" className="text-[10px] font-bold mb-1">
-                  Position 1 · Main Slider (~68% Desktop Width)
+                  Position 1 · Main Slider (~67% Desktop Width)
                 </Badge>
                 <p className="text-sm font-extrabold text-[var(--text-primary)]">
                   Shop Main Hero Slides ({mainHeroSlides.filter((b) => isShopBannerCurrentlyEligible(b)).length} active / {mainHeroSlides.length} slides)
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Auto-rotating showcase with desktop, tablet &amp; portrait mobile crops.
+                  Auto-rotating showcase with desktop, tablet &amp; mobile image configurations.
                 </p>
               </div>
               {capabilities.canManageBanners && (
@@ -433,104 +564,195 @@ export default function ShopBannersPage() {
                       setEditingBanner(slide);
                       setIsFormOpen(true);
                     }}
-                    className="group relative w-32 shrink-0 rounded-lg overflow-hidden border border-[var(--border-default)] bg-slate-900 text-left cursor-pointer"
+                    className="group relative w-32 shrink-0 rounded-lg overflow-hidden border border-[var(--border-default)] bg-zinc-900 text-left cursor-pointer"
                   >
-                    <img
+                    <BannerThumbnail
                       src={slide.desktopImageUrl}
                       alt={slide.title}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-16 object-cover opacity-80 group-hover:scale-105 transition-transform"
+                      className="w-full h-16 object-cover opacity-85 group-hover:scale-105 transition-transform"
                     />
                     <div className="p-1.5 bg-[var(--surface-primary)]">
                       <p className="text-[10px] font-bold text-[var(--text-primary)] truncate">{slide.title}</p>
-                      <p className="text-[9px] text-[var(--text-muted)]">#{slide.displayOrder} · {slide.status}</p>
+                      <p className="text-[9px] text-[var(--text-muted)]">
+                        #{slide.displayOrder} · {slide.status}
+                        {slide.hasUnpublishedChanges ? ' · Draft' : ''}
+                      </p>
                     </div>
                   </button>
                 ))}
               </div>
             ) : (
               <p className="text-[11px] text-[var(--text-muted)] italic">
-                No custom Shop Main Hero slides created yet; default MTS Lab showcase slides are shown until added.
+                No custom Shop Main Hero slides created yet; neutral showcase cards display until configured.
               </p>
             )}
           </div>
 
-          {/* 3 Static Slot Cards */}
-          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {STATIC_SLOT_META.map((meta) => {
-              const slotBanner = banners.find((b) => b.placement === meta.placement) || null;
-              const sched = slotBanner ? getBannerScheduleBadge(slotBanner) : null;
+          {/* Static Slot Cards (Ordered by displayOrder, with Drag-and-Drop + Arrows) */}
+          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {orderedStaticSlots.existing.map((slotBanner, idx) => {
+              const sched = getBannerScheduleBadge(slotBanner);
+              const meta = STATIC_SLOT_META.find((m) => m.placement === slotBanner.placement);
+              const isDraftPending = Boolean(slotBanner.hasUnpublishedChanges || slotBanner.publishState === 'DRAFT');
+
               return (
                 <div
-                  key={meta.placement}
-                  className="rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-2.5 flex flex-col justify-between gap-2"
+                  key={slotBanner.id}
+                  draggable={capabilities.canManageBanners && !reordering}
+                  onDragStart={() => setDraggedBannerId(slotBanner.id)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => handleDropReorder(slotBanner.id)}
+                  className={cn(
+                    'rounded-xl border bg-[var(--surface-secondary)] p-2.5 flex flex-col justify-between gap-2 transition-all',
+                    draggedBannerId === slotBanner.id
+                      ? 'border-cyan-500 opacity-60 ring-2 ring-cyan-500/30'
+                      : 'border-[var(--border-default)]'
+                  )}
                 >
                   <div className="space-y-1.5">
-                    <div className="relative h-20 rounded-lg overflow-hidden bg-slate-900 border border-[var(--border-subtle)]">
-                      <img
-                        src={slotBanner?.desktopImageUrl || meta.fallbackImg}
-                        alt={slotBanner?.title || meta.roleTitle}
-                        referrerPolicy="no-referrer"
+                    <div className="relative h-20 rounded-lg overflow-hidden bg-zinc-900 border border-[var(--border-subtle)]">
+                      <BannerThumbnail
+                        src={slotBanner.desktopImageUrl}
+                        alt={slotBanner.title}
                         className="w-full h-full object-cover opacity-85"
                       />
-                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-950/80 text-[9px] font-bold text-white">
-                        {meta.slotLabel}
+                      <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/80 text-[9px] font-bold text-white">
+                        {capabilities.canManageBanners && <GripVertical className="w-2.5 h-2.5 text-slate-300" />}
+                        #{idx + 1} · {meta?.slotLabel || slotBanner.placement}
                       </span>
-                      {sched && (
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'absolute bottom-1.5 right-1.5 text-[9px] font-bold px-1.5 py-0 bg-white/95 dark:bg-slate-950/90',
-                            sched.tone
-                          )}
-                        >
-                          {sched.label}
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'absolute bottom-1.5 right-1.5 text-[9px] font-bold px-1.5 py-0 bg-white/95 dark:bg-slate-950/90',
+                          sched.tone
+                        )}
+                      >
+                        {sched.label}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-xs font-extrabold text-[var(--text-primary)] line-clamp-1">
+                        {slotBanner.title}
+                      </p>
+                      {isDraftPending && (
+                        <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 text-[9px] px-1.5 py-0 shrink-0">
+                          Draft
                         </Badge>
                       )}
                     </div>
-                    <p className="text-xs font-extrabold text-[var(--text-primary)] line-clamp-1">
-                      {slotBanner ? slotBanner.title : meta.roleTitle}
-                    </p>
                     <p className="text-[10px] text-[var(--text-muted)] line-clamp-1">
-                      {slotBanner ? 'Static Banner (Fixed)' : 'Default static slot visual'}
+                      Target: {slotBanner.targetDevice || 'all'} · Order #{slotBanner.displayOrder}
                     </p>
                   </div>
 
                   {capabilities.canManageBanners && (
-                    <div className="flex items-center gap-1 pt-1 border-t border-[var(--border-subtle)]">
+                    <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-[var(--border-subtle)]">
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title="Move left / earlier"
+                        disabled={idx === 0 || reordering}
+                        onClick={() => handleMoveStaticSlot(slotBanner.id, -1)}
+                        className="h-7 w-6 rounded-lg cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3 h-3" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title="Move right / later"
+                        disabled={idx >= orderedStaticSlots.existing.length - 1 || reordering}
+                        onClick={() => handleMoveStaticSlot(slotBanner.id, 1)}
+                        className="h-7 w-6 rounded-lg cursor-pointer"
+                      >
+                        <ArrowRight className="w-3 h-3" />
+                      </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
                         onClick={() => {
                           setEditingBanner(slotBanner);
-                          setDefaultFormPlacement(meta.placement);
                           setIsFormOpen(true);
                         }}
                         className="flex-1 h-7 rounded-lg text-[11px] font-bold cursor-pointer"
                       >
-                        {slotBanner ? 'Edit' : 'Configure'}
+                        Edit
                       </Button>
-                      {slotBanner && (
+                      {isDraftPending && (
                         <Button
                           type="button"
                           size="icon"
                           variant="ghost"
-                          title={slotBanner.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                          onClick={() => handleToggleStatus(slotBanner)}
-                          className={cn(
-                            'h-7 w-7 rounded-lg cursor-pointer',
-                            slotBanner.status === 'ACTIVE' ? 'text-emerald-600' : 'text-[var(--text-muted)]'
-                          )}
+                          title="Publish draft live"
+                          disabled={publishingId === slotBanner.id}
+                          onClick={() => handlePublishSingle(slotBanner)}
+                          className="h-7 w-7 rounded-lg text-indigo-600 cursor-pointer"
                         >
-                          <Power className="w-3.5 h-3.5" />
+                          {publishingId === slotBanner.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5" />
+                          )}
                         </Button>
                       )}
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title={slotBanner.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                        onClick={() => handleToggleStatus(slotBanner)}
+                        className={cn(
+                          'h-7 w-7 rounded-lg cursor-pointer',
+                          slotBanner.status === 'ACTIVE' ? 'text-emerald-600' : 'text-[var(--text-muted)]'
+                        )}
+                      >
+                        <Power className="w-3.5 h-3.5" />
+                      </Button>
                     </div>
                   )}
                 </div>
               );
             })}
+
+            {orderedStaticSlots.missing.map((meta) => (
+              <div
+                key={meta.placement}
+                className="rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--surface-secondary)]/60 p-2.5 flex flex-col justify-between gap-2"
+              >
+                <div className="space-y-1.5">
+                  <div className="relative h-20 rounded-lg overflow-hidden bg-gradient-to-br from-zinc-100 to-slate-200 dark:from-zinc-900 dark:to-slate-950 border border-[var(--border-subtle)] flex items-center justify-center">
+                    <Layers className="w-5 h-5 text-slate-400" />
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-950/80 text-[9px] font-bold text-white">
+                      {meta.slotLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs font-extrabold text-[var(--text-primary)] line-clamp-1">
+                    {meta.roleTitle}
+                  </p>
+                  <p className="text-[10px] text-[var(--text-muted)] line-clamp-1">
+                    Unconfigured slot (neutral fallback)
+                  </p>
+                </div>
+                {capabilities.canManageBanners && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setEditingBanner(null);
+                      setDefaultFormPlacement(meta.placement);
+                      setIsFormOpen(true);
+                    }}
+                    className="w-full h-7 rounded-lg text-[11px] font-bold cursor-pointer"
+                  >
+                    Configure Slot
+                  </Button>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -614,21 +836,28 @@ export default function ShopBannersPage() {
             {filteredBanners.map((banner) => {
               const sched = getBannerScheduleBadge(banner);
               const fullIndex = banners.findIndex((b) => b.id === banner.id);
+              const isDraftPending = Boolean(banner.hasUnpublishedChanges || banner.publishState === 'DRAFT');
               return (
                 <div
                   key={banner.id}
                   className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-3.5 space-y-3 shadow-xs"
                 >
-                  <div className="relative aspect-[16/7] rounded-xl overflow-hidden bg-slate-900 border border-[var(--border-subtle)]">
-                    <img
+                  <div className="relative aspect-[16/7] rounded-xl overflow-hidden bg-zinc-900 border border-[var(--border-subtle)]">
+                    <BannerThumbnail
                       src={banner.mobileImageUrl || banner.desktopImageUrl}
                       alt={banner.title}
-                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
-                    <Badge variant="outline" className={cn('absolute top-2 right-2 text-[10px] font-bold rounded-md px-2 py-0.5 bg-white/95 dark:bg-slate-950/90', sched.tone)}>
-                      {sched.label}
-                    </Badge>
+                    <div className="absolute top-2 right-2 flex items-center gap-1">
+                      {isDraftPending && (
+                        <Badge className="bg-indigo-600 text-white text-[10px] font-bold">
+                          Draft Pending
+                        </Badge>
+                      )}
+                      <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5 bg-white/95 dark:bg-slate-950/90', sched.tone)}>
+                        {sched.label}
+                      </Badge>
+                    </div>
                   </div>
 
                   <div className="space-y-1 min-w-0">
@@ -663,7 +892,7 @@ export default function ShopBannersPage() {
                         aria-label={`Preview ${banner.title}`}
                         onClick={() => {
                           setPreviewBanner(banner);
-                          setPreviewDevice('mobile');
+                          setPreviewDevice('android');
                         }}
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -692,6 +921,18 @@ export default function ShopBannersPage() {
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </Button>
+                          {isDraftPending && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={publishingId === banner.id}
+                              onClick={() => handlePublishSingle(banner)}
+                              className="h-8 px-2.5 rounded-xl text-xs font-bold text-indigo-600 cursor-pointer"
+                            >
+                              Publish
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             variant="outline"
@@ -727,10 +968,10 @@ export default function ShopBannersPage() {
           <div className={cn(tabletTableClass, 'rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden shadow-xs')} data-testid="shop-banners-tablet-table">
             <table className="w-full table-fixed text-left border-collapse">
               <colgroup>
-                <col className="w-[46%]" />
+                <col className="w-[44%]" />
                 <col className="w-[22%]" />
                 <col className="w-[14%]" />
-                <col className="w-[18%]" />
+                <col className="w-[20%]" />
               </colgroup>
               <thead>
                 <tr className="border-b border-[var(--border-default)] bg-[var(--surface-secondary)] text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
@@ -743,15 +984,15 @@ export default function ShopBannersPage() {
               <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
                 {filteredBanners.map((banner) => {
                   const sched = getBannerScheduleBadge(banner);
+                  const isDraftPending = Boolean(banner.hasUnpublishedChanges || banner.publishState === 'DRAFT');
                   return (
                     <tr key={banner.id} className="hover:bg-[var(--surface-hover)] transition-colors">
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <img
+                          <BannerThumbnail
                             src={banner.desktopImageUrl}
                             alt={banner.title}
-                            referrerPolicy="no-referrer"
-                            className="w-20 h-11 rounded-lg object-cover border border-[var(--border-default)] shrink-0 bg-slate-900"
+                            className="w-20 h-11 rounded-lg object-cover border border-[var(--border-default)] shrink-0 bg-zinc-900"
                           />
                           <div className="min-w-0">
                             <p className="font-bold text-[var(--text-primary)] truncate">{banner.title}</p>
@@ -772,9 +1013,16 @@ export default function ShopBannersPage() {
                         )}
                       </td>
                       <td className="py-3 px-2">
-                        <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5', sched.tone)}>
-                          {sched.label}
-                        </Badge>
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5', sched.tone)}>
+                            {sched.label}
+                          </Badge>
+                          {isDraftPending && (
+                            <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 text-[9px] px-1.5 py-0">
+                              Draft Pending
+                            </Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-3 text-right">
                         <div className="inline-flex items-center gap-1">
@@ -792,6 +1040,18 @@ export default function ShopBannersPage() {
                           </Button>
                           {capabilities.canManageBanners && (
                             <>
+                              {isDraftPending && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  title="Publish live"
+                                  className="h-8 w-8 rounded-lg text-indigo-600 cursor-pointer"
+                                  onClick={() => handlePublishSingle(banner)}
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                </Button>
+                              )}
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -829,11 +1089,11 @@ export default function ShopBannersPage() {
             <table className="w-full table-fixed text-left border-collapse">
               <colgroup>
                 <col className="w-[18%]" />
-                <col className="w-[22%]" />
-                <col className="w-[18%]" />
-                <col className="w-[14%]" />
-                <col className="w-[8%]" />
-                <col className="w-[8%]" />
+                <col className="w-[21%]" />
+                <col className="w-[17%]" />
+                <col className="w-[13%]" />
+                <col className="w-[9%]" />
+                <col className="w-[10%]" />
                 <col className="w-[12%]" />
               </colgroup>
               <thead>
@@ -851,19 +1111,29 @@ export default function ShopBannersPage() {
                 {filteredBanners.map((banner) => {
                   const sched = getBannerScheduleBadge(banner);
                   const fullIndex = banners.findIndex((b) => b.id === banner.id);
+                  const isDraftPending = Boolean(banner.hasUnpublishedChanges || banner.publishState === 'DRAFT');
                   return (
-                    <tr key={banner.id} className="hover:bg-[var(--surface-hover)] transition-colors">
+                    <tr
+                      key={banner.id}
+                      draggable={capabilities.canManageBanners && !reordering}
+                      onDragStart={() => setDraggedBannerId(banner.id)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => handleDropReorder(banner.id)}
+                      className={cn(
+                        'hover:bg-[var(--surface-hover)] transition-colors',
+                        draggedBannerId === banner.id && 'opacity-50'
+                      )}
+                    >
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-1.5">
-                          <img
+                          <BannerThumbnail
                             src={banner.desktopImageUrl}
                             alt={banner.title}
-                            referrerPolicy="no-referrer"
-                            className="w-24 h-12 rounded-lg object-cover border border-[var(--border-default)] bg-slate-900"
+                            className="w-24 h-12 rounded-lg object-cover border border-[var(--border-default)] bg-zinc-900 shrink-0"
                           />
                           {banner.tabletImageUrl && (
                             <span
-                              title="Dedicated tablet crop configured"
+                              title="Dedicated tablet image configured"
                               className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 shrink-0"
                             >
                               <Tablet className="w-3 h-3" />
@@ -871,7 +1141,7 @@ export default function ShopBannersPage() {
                           )}
                           {banner.mobileImageUrl && (
                             <span
-                              title="Dedicated mobile crop configured"
+                              title="Dedicated mobile image configured"
                               className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-cyan-50 dark:bg-cyan-950/50 text-cyan-600 dark:text-cyan-400 border border-cyan-200 dark:border-cyan-800 shrink-0"
                             >
                               <Smartphone className="w-3 h-3" />
@@ -890,11 +1160,10 @@ export default function ShopBannersPage() {
                         <span className="font-semibold text-[var(--text-secondary)] block truncate">
                           {SHOP_BANNER_PLACEMENT_LABELS[banner.placement]}
                         </span>
-                        {banner.categoryName && (
-                          <span className="text-[11px] text-[var(--text-muted)] block truncate mt-0.5">
-                            Category: {banner.categoryName}
-                          </span>
-                        )}
+                        <span className="text-[11px] text-[var(--text-muted)] block truncate mt-0.5">
+                          Target: {banner.targetDevice || 'all'}
+                          {banner.categoryName ? ` · ${banner.categoryName}` : ''}
+                        </span>
                       </td>
                       <td className="py-3 px-3 text-[11px] text-[var(--text-muted)]">
                         {banner.startsAt || banner.endsAt ? (
@@ -936,12 +1205,19 @@ export default function ShopBannersPage() {
                         </div>
                       </td>
                       <td className="py-3 px-2">
-                        <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5', sched.tone)}>
-                          {sched.label}
-                        </Badge>
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5', sched.tone)}>
+                            {sched.label}
+                          </Badge>
+                          {isDraftPending && (
+                            <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 text-[9px] px-1.5 py-0">
+                              Draft Pending
+                            </Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-3 text-right">
-                        <div className="inline-flex items-center gap-1">
+                        <div className="inline-flex items-center gap-0.5">
                           <Button
                             type="button"
                             variant="ghost"
@@ -957,6 +1233,23 @@ export default function ShopBannersPage() {
                           </Button>
                           {capabilities.canManageBanners && (
                             <>
+                              {isDraftPending && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  title="Publish changes live"
+                                  disabled={publishingId === banner.id}
+                                  className="h-8 w-8 rounded-lg text-indigo-600 cursor-pointer"
+                                  onClick={() => handlePublishSingle(banner)}
+                                >
+                                  {publishingId === banner.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Send className="w-3.5 h-3.5" />
+                                  )}
+                                </Button>
+                              )}
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -1016,9 +1309,9 @@ export default function ShopBannersPage() {
         onSaved={() => fetchBanners(true)}
       />
 
-      {/* Full Visual Preview Dialog */}
+      {/* Full Visual Multi-Device + Light/Dark Preview Dialog */}
       <Dialog open={Boolean(previewBanner)} onOpenChange={(o) => !o && setPreviewBanner(null)}>
-        <DialogContent className="w-[calc(100vw-24px)] max-w-3xl rounded-3xl border border-[var(--border-default)] bg-[var(--modal-surface)] p-0 overflow-hidden">
+        <DialogContent className="w-[calc(100vw-24px)] max-w-4xl rounded-3xl border border-[var(--border-default)] bg-[var(--modal-surface)] p-0 overflow-hidden">
           {previewBanner && (
             <>
               <DialogHeader className="px-5 py-4 border-b border-[var(--border-default)] bg-[var(--surface-secondary)]">
@@ -1031,99 +1324,64 @@ export default function ShopBannersPage() {
                       Placement: {SHOP_BANNER_PLACEMENT_LABELS[previewBanner.placement]}
                     </DialogDescription>
                   </div>
-                  <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--surface-primary)] border border-[var(--border-default)]">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setPreviewDevice('desktop')}
-                      className={cn(
-                        'px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer',
-                        previewDevice === 'desktop' ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-secondary)]'
-                      )}
+                      onClick={() => setPreviewTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--surface-primary)] border border-[var(--border-default)] text-xs font-bold cursor-pointer"
                     >
-                      <Monitor className="w-3.5 h-3.5" />
-                      Desktop
+                      {previewTheme === 'dark' ? (
+                        <>
+                          <Moon className="w-3.5 h-3.5 text-cyan-400" />
+                          <span>Dark</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sun className="w-3.5 h-3.5 text-amber-500" />
+                          <span>Light</span>
+                        </>
+                      )}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewDevice('tablet')}
-                      className={cn(
-                        'px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer',
-                        previewDevice === 'tablet' ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-secondary)]'
-                      )}
-                    >
-                      <Tablet className="w-3.5 h-3.5" />
-                      Tablet
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewDevice('mobile')}
-                      className={cn(
-                        'px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer',
-                        previewDevice === 'mobile' ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-secondary)]'
-                      )}
-                    >
-                      <Smartphone className="w-3.5 h-3.5" />
-                      Mobile
-                    </button>
-                  </div>
-                </div>
-              </DialogHeader>
-              <div className="p-5 bg-slate-950 text-white">
-                <div
-                  className={cn(
-                    'relative mx-auto rounded-2xl overflow-hidden border border-slate-800 bg-slate-900',
-                    previewDevice === 'mobile'
-                      ? 'max-w-[300px] aspect-[4/5]'
-                      : previewDevice === 'tablet'
-                      ? 'max-w-[560px] aspect-[16/9]'
-                      : 'w-full aspect-[21/9]'
-                  )}
-                >
-                  <img
-                    src={
-                      previewDevice === 'mobile'
-                        ? previewBanner.mobileImageUrl || previewBanner.tabletImageUrl || previewBanner.desktopImageUrl
-                        : previewDevice === 'tablet'
-                        ? previewBanner.tabletImageUrl || previewBanner.desktopImageUrl
-                        : previewBanner.desktopImageUrl
-                    }
-                    alt={previewBanner.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover opacity-85"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/60 to-transparent p-6 flex flex-col justify-center">
-                    <div className="max-w-md space-y-2">
-                      {previewBanner.subtitle && (
-                        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-cyan-400">
-                          {previewBanner.subtitle}
-                        </p>
-                      )}
-                      <h3 className="text-xl sm:text-2xl font-black text-white leading-tight">
-                        {previewBanner.title}
-                      </h3>
-                      {previewBanner.promotionalDescription && (
-                        <p className="text-xs text-slate-300 leading-relaxed">
-                          {previewBanner.promotionalDescription}
-                        </p>
-                      )}
-                      {(previewBanner.ctaText || previewBanner.secondaryCtaText) && (
-                        <div className="pt-2 flex flex-wrap gap-2">
-                          {previewBanner.ctaText && (
-                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-400 text-slate-950 text-xs font-extrabold">
-                              {previewBanner.ctaText}
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </span>
-                          )}
-                          {previewBanner.secondaryCtaText && (
-                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 border border-white/25 text-white text-xs font-bold">
-                              {previewBanner.secondaryCtaText}
-                            </span>
-                          )}
-                        </div>
-                      )}
+                    <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--surface-primary)] border border-[var(--border-default)]">
+                      {[
+                        { id: 'desktop' as const, label: 'Windows', icon: Monitor },
+                        { id: 'tablet' as const, label: 'Tablet', icon: Tablet },
+                        { id: 'android' as const, label: 'Android', icon: Smartphone },
+                        { id: 'iphone' as const, label: 'iPhone', icon: Smartphone },
+                      ].map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setPreviewDevice(item.id)}
+                            className={cn(
+                              'px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer',
+                              previewDevice === item.id
+                                ? 'bg-[var(--accent-primary)] text-white'
+                                : 'text-[var(--text-secondary)]'
+                            )}
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                            {item.label}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
+              </DialogHeader>
+              <div
+                className={cn(
+                  'p-5 transition-colors',
+                  previewTheme === 'dark' ? 'bg-slate-950 text-white' : 'bg-zinc-100 text-zinc-900'
+                )}
+              >
+                <ShopBannerLivePreviewCard
+                  banner={previewBanner}
+                  preset={previewDevice}
+                  theme={previewTheme}
+                />
               </div>
             </>
           )}

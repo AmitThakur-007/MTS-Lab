@@ -38,6 +38,8 @@ import {
   listShopProducts,
   listShopRedirects,
   notifyShopSeoChanged,
+  publishAllPendingShopBanners,
+  publishShopBanner,
   queryPublicShopCatalog,
   reorderShopBanners,
   updateShopBanner,
@@ -167,7 +169,7 @@ function checkEnquiryTrackRateLimit(req: Request): boolean {
   return true;
 }
 
-const PUBLIC_SHOP_CACHE_CONTROL = 'public, max-age=15, s-maxage=60, stale-while-revalidate=300';
+const PUBLIC_SHOP_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 
 async function handleGetPublicProducts(req: Request, res: Response) {
   try {
@@ -1034,6 +1036,47 @@ router.put(
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
       return res.status(status).json({ error: err?.message || 'Failed to update banner.' });
+    }
+  }
+);
+
+router.post(
+  '/banners/publish-all',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const result = await publishAllPendingShopBanners(req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_BANNERS_PUBLISHED_ALL',
+        resource: 'ShopBanner',
+        details: `Published ${result.publishedCount} pending Shop banner(s)`,
+      });
+      return res.json(result);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to publish pending banners.' });
+    }
+  }
+);
+
+router.post(
+  '/banners/:id/publish',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const published = await publishShopBanner(req.params.id, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_BANNER_PUBLISHED',
+        resource: 'ShopBanner',
+        resourceId: published.id,
+        details: `Published Shop banner "${published.title}"`,
+      });
+      return res.json({ ...published, banner: published });
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to publish banner.' });
     }
   }
 );

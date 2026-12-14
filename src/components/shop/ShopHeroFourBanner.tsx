@@ -1,8 +1,16 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { sanitizeShopCtaUrl, type ShopBannerRecord } from '@/types/shop';
-import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import { optimizeImageUrl } from '@/lib/imageOptimization';
+import {
+  resolveBannerDeviceConfig,
+  resolveBannerImageForDevice,
+  sanitizeShopCtaUrl,
+  type ShopBannerDeviceViewport,
+  type ShopBannerFocalPoint,
+  type ShopBannerRecord,
+} from '@/types/shop';
+import { ChevronLeft, ChevronRight, ArrowRight, Layers } from 'lucide-react';
 
 interface ShopHeroFourBannerProps {
   heroSlides: ShopBannerRecord[];
@@ -10,6 +18,7 @@ interface ShopHeroFourBannerProps {
     slot1: ShopBannerRecord | null;
     slot2: ShopBannerRecord | null;
     slot3: ShopBannerRecord | null;
+    items?: ShopBannerRecord[];
     configuredSlots?: {
       slot1: boolean;
       slot2: boolean;
@@ -28,9 +37,9 @@ const DEFAULT_HERO_SLIDES: ShopBannerRecord[] = [
     subtitle: 'MTS LAB · KATHMANDU',
     promotionalDescription:
       'OEM-grade OLED displays, factory OCA glass lamination, certified battery restoration, and chip-level micro-soldering.',
-    desktopImageUrl: '/assets/images/shop-hero-showcase.jpg',
-    tabletImageUrl: '/assets/images/shop-hero-showcase.jpg',
-    mobileImageUrl: '/assets/images/shop-hero-showcase.jpg',
+    desktopImageUrl: '',
+    tabletImageUrl: null,
+    mobileImageUrl: null,
     ctaText: 'Browse Services',
     ctaUrl: '/services',
     secondaryCtaText: 'Track Repair',
@@ -47,9 +56,9 @@ const DEFAULT_HERO_SLIDES: ShopBannerRecord[] = [
     subtitle: 'VERIFIED COMPONENTS',
     promotionalDescription:
       'Discover compatible displays, batteries, cameras, charging ports, and motherboard repair solutions across iPhone, Samsung, and Android.',
-    desktopImageUrl: '/assets/images/phone_repair_lab_1786719222650.jpg',
-    tabletImageUrl: '/assets/images/phone_repair_lab_1786719222650.jpg',
-    mobileImageUrl: '/assets/images/phone_repair_lab_1786719222650.jpg',
+    desktopImageUrl: '',
+    tabletImageUrl: null,
+    mobileImageUrl: null,
     ctaText: 'Explore Devices',
     ctaUrl: '#browse-devices',
     secondaryCtaText: null,
@@ -71,8 +80,9 @@ const DEFAULT_STATIC_SLOTS: {
     id: 'default-static-1',
     title: 'iPhone Repair',
     subtitle: 'Apple Specialist',
-    desktopImageUrl: '/assets/images/display-replacement.jpg',
-    mobileImageUrl: '/assets/images/display-replacement.jpg',
+    badgeText: 'iPhone Lab',
+    desktopImageUrl: '',
+    mobileImageUrl: null,
     ctaText: 'iPhone Lab',
     ctaUrl: '/shop?device=iphones',
     placement: 'SHOP_STATIC_1',
@@ -85,8 +95,9 @@ const DEFAULT_STATIC_SLOTS: {
     id: 'default-static-2',
     title: 'Android Repair',
     subtitle: 'Flagship & Series',
-    desktopImageUrl: '/assets/images/front-glass-change.jpg',
-    mobileImageUrl: '/assets/images/front-glass-change.jpg',
+    badgeText: 'Android Lab',
+    desktopImageUrl: '',
+    mobileImageUrl: null,
     ctaText: 'Android Lab',
     ctaUrl: '/shop?device=android',
     placement: 'SHOP_STATIC_2',
@@ -99,8 +110,9 @@ const DEFAULT_STATIC_SLOTS: {
     id: 'default-static-3',
     title: 'Advanced Repair Lab',
     subtitle: 'IC & Micro-Solder',
-    desktopImageUrl: '/assets/images/motherboard-repair.jpg',
-    mobileImageUrl: '/assets/images/motherboard-repair.jpg',
+    badgeText: 'Board Level',
+    desktopImageUrl: '',
+    mobileImageUrl: null,
     ctaText: 'Lab Standards',
     ctaUrl: '/services',
     placement: 'SHOP_STATIC_3',
@@ -111,16 +123,109 @@ const DEFAULT_STATIC_SLOTS: {
   },
 };
 
+function useViewportDevice(): ShopBannerDeviceViewport {
+  const [viewport, setViewport] = useState<ShopBannerDeviceViewport>(() => {
+    if (typeof window === 'undefined') return 'desktop';
+    const w = window.innerWidth;
+    if (w < 768) return 'mobile';
+    if (w < 1280) return 'tablet';
+    return 'desktop';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mqMobile = window.matchMedia('(max-width: 767px)');
+    const mqTablet = window.matchMedia('(min-width: 768px) and (max-width: 1279px)');
+
+    const update = () => {
+      if (mqMobile.matches) setViewport('mobile');
+      else if (mqTablet.matches) setViewport('tablet');
+      else setViewport('desktop');
+    };
+
+    update();
+    mqMobile.addEventListener?.('change', update);
+    mqTablet.addEventListener?.('change', update);
+    return () => {
+      mqMobile.removeEventListener?.('change', update);
+      mqTablet.removeEventListener?.('change', update);
+    };
+  }, []);
+
+  return viewport;
+}
+
+const FOCAL_TO_CSS: Record<ShopBannerFocalPoint, string> = {
+  center: 'center center',
+  top: 'center top',
+  bottom: 'center bottom',
+  left: 'left center',
+  right: 'right center',
+  'top-left': 'left top',
+  'top-right': 'right top',
+  'bottom-left': 'left bottom',
+  'bottom-right': 'right bottom',
+};
+
+const ASPECT_RATIO_CLASS: Record<string, string> = {
+  auto: '',
+  '21/9': 'aspect-[21/9]',
+  '16/9': 'aspect-video',
+  '16/10': 'aspect-[16/10]',
+  '3/2': 'aspect-[3/2]',
+  '4/3': 'aspect-[4/3]',
+  '1/1': 'aspect-square',
+  '4/5': 'aspect-[4/5]',
+};
+
+function getOverlayBackground(intensity: 'none' | 'light' | 'medium' | 'dark', placement: string): string {
+  if (intensity === 'none') return 'bg-transparent';
+  const isTop = placement === 'top';
+  const isCenter = placement === 'center';
+  const isLeft = placement === 'left';
+  const isRight = placement === 'right';
+
+  if (intensity === 'light') {
+    if (isTop) return 'bg-gradient-to-b from-zinc-950/60 via-zinc-950/20 to-transparent';
+    if (isLeft) return 'bg-gradient-to-r from-zinc-950/65 via-zinc-950/25 to-transparent';
+    if (isRight) return 'bg-gradient-to-l from-zinc-950/65 via-zinc-950/25 to-transparent';
+    if (isCenter) return 'bg-zinc-950/35';
+    return 'bg-gradient-to-t from-zinc-950/65 via-zinc-950/20 to-transparent';
+  }
+  if (intensity === 'dark') {
+    if (isTop) return 'bg-gradient-to-b from-zinc-950/95 via-zinc-950/70 to-zinc-950/25';
+    if (isLeft) return 'bg-gradient-to-r from-zinc-950/95 via-zinc-950/70 to-zinc-950/25';
+    if (isRight) return 'bg-gradient-to-l from-zinc-950/95 via-zinc-950/70 to-zinc-950/25';
+    if (isCenter) return 'bg-zinc-950/70';
+    return 'bg-gradient-to-t from-zinc-950/95 via-zinc-950/70 to-zinc-950/25';
+  }
+  // medium
+  if (isTop) return 'bg-gradient-to-b from-zinc-950/85 via-zinc-950/40 to-transparent';
+  if (isLeft) return 'bg-gradient-to-r from-zinc-950/85 via-zinc-950/45 to-transparent';
+  if (isRight) return 'bg-gradient-to-l from-zinc-950/85 via-zinc-950/45 to-transparent';
+  if (isCenter) return 'bg-zinc-950/50';
+  return 'bg-gradient-to-t from-zinc-950/85 via-zinc-950/35 to-transparent';
+}
+
+function getSafeCssUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  return sanitizeShopCtaUrl(trimmed) || (trimmed.startsWith('#') ? trimmed : null);
+}
+
 function renderCtaLink(
   label: string,
   rawUrl: string | null | undefined,
-  variant: 'primary' | 'secondary'
+  variant: 'primary' | 'secondary',
+  compact = false
 ) {
-  const safeUrl = sanitizeShopCtaUrl(rawUrl) || (rawUrl?.startsWith('#') ? rawUrl : null);
+  const safeUrl = getSafeCssUrl(rawUrl);
   const className = cn(
-    'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-all',
+    'inline-flex items-center gap-1 rounded-lg font-extrabold transition-colors whitespace-nowrap',
+    compact ? 'px-2.5 py-1 text-[10px] sm:text-[11px]' : 'px-4 py-2 rounded-xl text-xs gap-1.5',
     variant === 'primary'
-      ? 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-sm'
+      ? 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-xs'
       : 'bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-xs'
   );
 
@@ -131,7 +236,7 @@ function renderCtaLink(
     return (
       <a href={safeUrl} className={className}>
         <span>{label}</span>
-        {variant === 'primary' && <ArrowRight className="w-3.5 h-3.5" />}
+        {variant === 'primary' && <ArrowRight className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} />}
       </a>
     );
   }
@@ -139,87 +244,302 @@ function renderCtaLink(
     return (
       <Link to={safeUrl} className={className}>
         <span>{label}</span>
-        {variant === 'primary' && <ArrowRight className="w-3.5 h-3.5" />}
+        {variant === 'primary' && <ArrowRight className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} />}
       </Link>
     );
   }
   return (
     <a href={safeUrl} target="_blank" rel="noopener noreferrer" className={className}>
       <span>{label}</span>
-      {variant === 'primary' && <ArrowRight className="w-3.5 h-3.5" />}
+      {variant === 'primary' && <ArrowRight className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} />}
     </a>
   );
 }
 
+function isLightHexColor(color?: string | null): boolean {
+  if (!color || !color.startsWith('#')) return false;
+  const hex = color.slice(1);
+  if (hex.length !== 3 && hex.length !== 6) return false;
+  const full =
+    hex.length === 3
+      ? hex
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : hex;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.62;
+}
+
 function StaticBannerCard({
   banner,
+  viewport,
   className,
 }: {
   banner: ShopBannerRecord;
+  viewport: ShopBannerDeviceViewport;
   className?: string;
 }) {
-  const safeUrl = sanitizeShopCtaUrl(banner.ctaUrl);
-  const content = (
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolvedImageUrl = useMemo(
+    () => resolveBannerImageForDevice(banner, viewport),
+    [banner, viewport]
+  );
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedImageUrl]);
+
+  const cfg = useMemo(() => resolveBannerDeviceConfig(banner, viewport), [banner, viewport]);
+
+  const mobileSrc = banner.mobileImageUrl
+    ? optimizeImageUrl(banner.mobileImageUrl, { width: 800, quality: 'auto:good' })
+    : null;
+  const tabletSrc = banner.tabletImageUrl
+    ? optimizeImageUrl(banner.tabletImageUrl, { width: 1000, quality: 'auto:good' })
+    : null;
+  const fallbackSrc = resolvedImageUrl
+    ? optimizeImageUrl(resolvedImageUrl, { width: 1200, quality: 'auto:good' })
+    : '';
+
+  const showImage = Boolean(fallbackSrc) && !imgFailed;
+  const hasCustomLightBg = !showImage && isLightHexColor(cfg.backgroundColor);
+  const usesNeutralSurface = !showImage && !cfg.backgroundColor;
+
+  const safePrimaryUrl = getSafeCssUrl(banner.ctaUrl);
+  const safeSecondaryUrl = getSafeCssUrl(banner.secondaryCtaUrl);
+  const hasInteractiveCtas = Boolean(
+    (banner.ctaText && safePrimaryUrl) || (banner.secondaryCtaText && safeSecondaryUrl)
+  );
+
+  const borderClass =
+    cfg.borderStyle === 'none'
+      ? 'border-transparent'
+      : cfg.borderStyle === 'solid'
+      ? 'border-zinc-300 dark:border-zinc-700'
+      : 'border-zinc-200/80 dark:border-zinc-800';
+
+  const containerStyle: React.CSSProperties = {
+    borderRadius: `${cfg.borderRadiusPx}px`,
+    ...(cfg.backgroundColor ? { backgroundColor: cfg.backgroundColor } : {}),
+    ...(cfg.minHeightPx ? { minHeight: `${cfg.minHeightPx}px` } : {}),
+    ...(cfg.maxHeightPx ? { maxHeight: `${cfg.maxHeightPx}px` } : {}),
+    ...(cfg.maxWidthPx ? { maxWidth: `${cfg.maxWidthPx}px` } : {}),
+  };
+
+  const alignmentWrapperClass = cn(
+    'w-full h-full flex',
+    cfg.horizontalAlign === 'center'
+      ? 'justify-center'
+      : cfg.horizontalAlign === 'right'
+      ? 'justify-end'
+      : 'justify-start'
+  );
+
+  const contentPlacementClass = cn(
+    'relative z-10 w-full h-full flex flex-col',
+    cfg.textPlacement === 'top'
+      ? 'justify-start'
+      : cfg.textPlacement === 'center'
+      ? 'justify-center'
+      : 'justify-end',
+    cfg.textPlacement === 'right' || cfg.textAlign === 'right'
+      ? 'items-end text-right'
+      : cfg.textAlign === 'center'
+      ? 'items-center text-center'
+      : 'items-start text-left'
+  );
+
+  const innerContent = (
     <div
+      data-testid={`static-banner-card-${banner.placement}`}
+      style={containerStyle}
       className={cn(
-        'group relative w-full h-full rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-zinc-950 shadow-xs',
+        'group relative w-full h-full overflow-hidden border shadow-xs transition-shadow hover:shadow-md',
+        borderClass,
+        usesNeutralSurface
+          ? 'bg-gradient-to-br from-zinc-100 via-zinc-50 to-slate-100 dark:from-zinc-900 dark:via-zinc-900 dark:to-slate-950'
+          : !cfg.backgroundColor && 'bg-zinc-900',
+        ASPECT_RATIO_CLASS[cfg.aspectRatio] || '',
         className
       )}
     >
-      <picture className="absolute inset-0 block w-full h-full">
-        {banner.mobileImageUrl && (
-          <source media="(max-width: 767px)" srcSet={banner.mobileImageUrl} />
+      {showImage ? (
+        <picture className="absolute inset-0 block w-full h-full">
+          {mobileSrc && <source media="(max-width: 767px)" srcSet={mobileSrc} />}
+          {tabletSrc && (
+            <source media="(min-width: 768px) and (max-width: 1279px)" srcSet={tabletSrc} />
+          )}
+          <img
+            src={fallbackSrc}
+            alt={banner.title}
+            loading="eager"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            style={{ objectPosition: FOCAL_TO_CSS[cfg.focalPoint] || 'center center' }}
+            className={cn(
+              'w-full h-full transition-transform duration-500',
+              cfg.objectFit === 'contain'
+                ? 'object-contain p-2'
+                : 'object-cover group-hover:scale-[1.03]'
+            )}
+          />
+        </picture>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none flex items-start justify-end p-3 opacity-25"
+        >
+          <Layers
+            className={cn(
+              'w-8 h-8',
+              hasCustomLightBg || usesNeutralSurface
+                ? 'text-slate-500 dark:text-slate-400'
+                : 'text-white/50'
+            )}
+          />
+        </div>
+      )}
+
+      <div
+        style={{ padding: `${cfg.paddingPx}px` }}
+        className={cn(
+          contentPlacementClass,
+          showImage ? getOverlayBackground(cfg.overlayIntensity, cfg.textPlacement) : ''
         )}
-        {banner.tabletImageUrl && (
-          <source media="(max-width: 1023px)" srcSet={banner.tabletImageUrl} />
+      >
+        {banner.badgeText && (
+          <span
+            className={cn(
+              'inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider mb-1',
+              showImage || (!usesNeutralSurface && !hasCustomLightBg)
+                ? 'bg-cyan-400/20 text-cyan-200 border border-cyan-300/30 backdrop-blur-xs'
+                : 'bg-cyan-600/10 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-300 border border-cyan-500/25'
+            )}
+          >
+            {banner.badgeText}
+          </span>
         )}
-        <img
-          src={banner.desktopImageUrl}
-          alt={banner.title}
-          referrerPolicy="no-referrer"
-          onError={(e) => {
-            const img = e.currentTarget;
-            if (!img.dataset.fallbackApplied) {
-              img.dataset.fallbackApplied = '1';
-              img.src = '/assets/images/shop-accessories-banner.jpg';
-            }
-          }}
-          className="w-full h-full object-cover object-center opacity-85 group-hover:scale-105 transition-transform duration-500"
-        />
-      </picture>
-      <div className="relative z-10 w-full h-full bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3.5 md:p-2.5 lg:p-3.5 flex flex-col justify-end">
+
         {banner.subtitle && (
-          <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-cyan-300 leading-none truncate">
+          <span
+            className={cn(
+              'text-[10px] font-bold uppercase tracking-wider leading-tight line-clamp-1',
+              showImage || (!usesNeutralSurface && !hasCustomLightBg)
+                ? 'text-cyan-300'
+                : 'text-cyan-700 dark:text-cyan-400'
+            )}
+          >
             {banner.subtitle}
           </span>
         )}
+
         {banner.title && (
-          <p className="text-sm md:text-xs lg:text-sm font-bold text-white leading-tight line-clamp-2 lg:line-clamp-1 mt-0.5">
+          <p
+            className={cn(
+              'text-sm sm:text-[15px] lg:text-sm font-extrabold leading-snug line-clamp-2 mt-0.5',
+              showImage || (!usesNeutralSurface && !hasCustomLightBg)
+                ? 'text-white'
+                : 'text-zinc-900 dark:text-zinc-50'
+            )}
+          >
             {banner.title}
           </p>
+        )}
+
+        {banner.promotionalDescription && (
+          <p
+            className={cn(
+              'text-[11px] leading-snug line-clamp-2 mt-0.5',
+              showImage || (!usesNeutralSurface && !hasCustomLightBg)
+                ? 'text-zinc-200'
+                : 'text-zinc-600 dark:text-zinc-300'
+            )}
+          >
+            {banner.promotionalDescription}
+          </p>
+        )}
+
+        {(banner.ctaText || banner.secondaryCtaText) && (
+          <div
+            className={cn(
+              'pt-1.5 flex flex-wrap items-center gap-1.5',
+              cfg.textAlign === 'center'
+                ? 'justify-center'
+                : cfg.textAlign === 'right'
+                ? 'justify-end'
+                : 'justify-start'
+            )}
+          >
+            {banner.ctaText &&
+              (hasInteractiveCtas ? (
+                renderCtaLink(banner.ctaText, banner.ctaUrl, 'primary', true)
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-500 dark:text-cyan-300">
+                  {banner.ctaText}
+                  <ArrowRight className="w-3 h-3" />
+                </span>
+              ))}
+            {banner.secondaryCtaText &&
+              (hasInteractiveCtas ? (
+                renderCtaLink(banner.secondaryCtaText, banner.secondaryCtaUrl, 'secondary', true)
+              ) : (
+                <span className="inline-flex items-center text-[11px] font-semibold text-zinc-300">
+                  {banner.secondaryCtaText}
+                </span>
+              ))}
+          </div>
         )}
       </div>
     </div>
   );
 
-  if (!safeUrl) {
-    return <div className="block w-full h-full">{content}</div>;
+  // Avoid nesting interactive <a>/<Link> inside outer <Link>
+  if (!safePrimaryUrl || hasInteractiveCtas) {
+    return <div className={alignmentWrapperClass}>{innerContent}</div>;
   }
-  if (safeUrl.startsWith('/')) {
+  if (safePrimaryUrl.startsWith('#')) {
     return (
-      <Link to={safeUrl} className="block w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl">
-        {content}
+      <a
+        href={safePrimaryUrl}
+        className={cn(
+          alignmentWrapperClass,
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl'
+        )}
+      >
+        {innerContent}
+      </a>
+    );
+  }
+  if (safePrimaryUrl.startsWith('/')) {
+    return (
+      <Link
+        to={safePrimaryUrl}
+        className={cn(
+          alignmentWrapperClass,
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl'
+        )}
+      >
+        {innerContent}
       </Link>
     );
   }
   return (
     <a
-      href={safeUrl}
+      href={safePrimaryUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="block w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl"
+      className={cn(
+        alignmentWrapperClass,
+        'focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl'
+      )}
     >
-      {content}
+      {innerContent}
     </a>
   );
 }
@@ -231,36 +551,58 @@ export function ShopHeroFourBanner({
   slideDurationMs = 5500,
   heroSectionRef,
 }: ShopHeroFourBannerProps) {
+  const viewport = useViewportDevice();
+  const [failedHeroIds, setFailedHeroIds] = useState<Set<string>>(() => new Set());
+
   const slides = useMemo(
     () => (heroSlides.length > 0 ? heroSlides : DEFAULT_HERO_SLIDES),
     [heroSlides]
   );
 
-  // Respect explicit admin deactivation (when slot is configured in DB and inactive, keep null)
+  // Respect explicit admin deactivation, displayOrder sorting, and per-device visibility
   const resolvedStaticBanners = useMemo(() => {
-    const list: ShopBannerRecord[] = [];
     const configured = staticBanners?.configuredSlots;
+    const rawItems =
+      Array.isArray(staticBanners?.items) && staticBanners.items.length > 0
+        ? [...staticBanners.items]
+        : null;
 
-    if (staticBanners?.slot1) {
-      list.push(staticBanners.slot1);
-    } else if (!configured?.slot1) {
-      list.push(DEFAULT_STATIC_SLOTS.slot1);
+    let candidates: ShopBannerRecord[] = [];
+    if (rawItems) {
+      candidates = rawItems;
+    } else {
+      if (staticBanners?.slot1) {
+        candidates.push(staticBanners.slot1);
+      } else if (!configured?.slot1) {
+        candidates.push(DEFAULT_STATIC_SLOTS.slot1);
+      }
+
+      if (staticBanners?.slot2) {
+        candidates.push(staticBanners.slot2);
+      } else if (!configured?.slot2) {
+        candidates.push(DEFAULT_STATIC_SLOTS.slot2);
+      }
+
+      if (staticBanners?.slot3) {
+        candidates.push(staticBanners.slot3);
+      } else if (!configured?.slot3) {
+        candidates.push(DEFAULT_STATIC_SLOTS.slot3);
+      }
     }
 
-    if (staticBanners?.slot2) {
-      list.push(staticBanners.slot2);
-    } else if (!configured?.slot2) {
-      list.push(DEFAULT_STATIC_SLOTS.slot2);
-    }
-
-    if (staticBanners?.slot3) {
-      list.push(staticBanners.slot3);
-    } else if (!configured?.slot3) {
-      list.push(DEFAULT_STATIC_SLOTS.slot3);
-    }
-
-    return list;
-  }, [staticBanners]);
+    return candidates
+      .filter((banner) => resolveBannerDeviceConfig(banner, viewport).visible)
+      .sort((a, b) => {
+        const cfgA = resolveBannerDeviceConfig(a, viewport);
+        const cfgB = resolveBannerDeviceConfig(b, viewport);
+        const orderDiff = (Number(cfgA.order) || 99) - (Number(cfgB.order) || 99);
+        if (orderDiff !== 0) return orderDiff;
+        const slotA = cfgA.slotPosition ?? 9;
+        const slotB = cfgB.slotPosition ?? 9;
+        if (slotA !== slotB) return slotA - slotB;
+        return a.placement.localeCompare(b.placement);
+      });
+  }, [staticBanners, viewport]);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
@@ -275,7 +617,6 @@ export function ShopHeroFourBanner({
     }
   }, [slides.length, activeIndex]);
 
-  // Pause autoplay when tab is inactive
   useEffect(() => {
     const handleVisibility = () => {
       setIsTabVisible(document.visibilityState === 'visible');
@@ -284,7 +625,7 @@ export function ShopHeroFourBanner({
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
-  // Autoplay main slider (NEVER rotates static banners)
+  // Autoplay main slider ONLY (NEVER rotates static banners)
   useEffect(() => {
     if (!autoplayEnabled || slides.length <= 1 || isHovered || !isTabVisible) {
       return;
@@ -319,21 +660,33 @@ export function ShopHeroFourBanner({
     touchStartX.current = null;
   };
 
+  const markHeroImgFailed = (id: string) => {
+    setFailedHeroIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  };
+
   return (
     <section
       ref={heroSectionRef as React.RefObject<HTMLElement>}
       aria-label="Featured repair laboratory showcase banners"
       data-testid="shop-four-banner-hero"
-      className="relative z-10 w-full max-w-7xl lg:max-w-6xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 lg:pt-0 lg:pb-0"
+      className="relative z-10 w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 lg:pt-2 lg:pb-0"
     >
-      {/* 4-Banner Layout: Single-column stack on Mobile (<640px), Proportional 12-col Grid on Tablet (md) & Desktop (lg) */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-stretch md:h-[260px] lg:h-[310px]">
+      {/* Responsive 4-Banner Grid:
+          - Mobile (<768px): Main slider on top + clean 2-col/1-col static slots underneath
+          - Tablet (768px-1279px portrait/small): Main slider full-width + 3 static cards side-by-side in 3 cols
+          - Desktop (xl >=1280px & lg >=1024px): 12-col split (8 cols hero + 4 cols 3 stacked static cards with generous height) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 md:gap-4 items-stretch lg:min-h-[380px] xl:min-h-[420px]">
         {/* Position 1: Main Sliding Banner */}
         <div
           className={cn(
             'relative rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-zinc-950 shadow-sm',
-            resolvedStaticBanners.length > 0 ? 'md:col-span-8' : 'md:col-span-12',
-            'min-h-[210px] sm:min-h-[240px] md:min-h-0 md:h-full'
+            resolvedStaticBanners.length > 0 ? 'lg:col-span-8' : 'lg:col-span-12',
+            'min-h-[220px] sm:min-h-[260px] md:min-h-[280px] lg:min-h-0 lg:h-full'
           )}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
@@ -343,6 +696,9 @@ export function ShopHeroFourBanner({
           {slides.map((slide, idx) => {
             const isCurrent = idx === activeIndex;
             const slideCtaSafe = sanitizeShopCtaUrl(slide.ctaUrl);
+            const fallbackHeroUrl = resolveBannerImageForDevice(slide, viewport);
+            const showHeroImage = Boolean(fallbackHeroUrl) && !failedHeroIds.has(slide.id);
+
             return (
               <div
                 key={slide.id}
@@ -352,36 +708,43 @@ export function ShopHeroFourBanner({
                   isCurrent ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
                 )}
               >
-                <picture className="absolute inset-0 block w-full h-full">
-                  {slide.mobileImageUrl && (
-                    <source media="(max-width: 639px)" srcSet={slide.mobileImageUrl} />
-                  )}
-                  {slide.tabletImageUrl && (
-                    <source media="(max-width: 1023px)" srcSet={slide.tabletImageUrl} />
-                  )}
-                  <img
-                    src={slide.desktopImageUrl}
-                    alt={slide.title}
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      const img = e.currentTarget;
-                      if (!img.dataset.fallbackApplied) {
-                        img.dataset.fallbackApplied = '1';
-                        img.src = '/assets/images/shop-hero-showcase.jpg';
-                      }
-                    }}
-                    className="w-full h-full object-cover object-center opacity-85"
+                {showHeroImage ? (
+                  <picture className="absolute inset-0 block w-full h-full">
+                    {slide.mobileImageUrl && (
+                      <source
+                        media="(max-width: 767px)"
+                        srcSet={optimizeImageUrl(slide.mobileImageUrl, { width: 900, quality: 'auto:good' })}
+                      />
+                    )}
+                    {slide.tabletImageUrl && (
+                      <source
+                        media="(min-width: 768px) and (max-width: 1279px)"
+                        srcSet={optimizeImageUrl(slide.tabletImageUrl, { width: 1200, quality: 'auto:good' })}
+                      />
+                    )}
+                    <img
+                      src={optimizeImageUrl(fallbackHeroUrl!, { width: 1600, quality: 'auto:good' })}
+                      alt={slide.title}
+                      referrerPolicy="no-referrer"
+                      onError={() => markHeroImgFailed(slide.id)}
+                      className="w-full h-full object-cover object-center opacity-85"
+                    />
+                  </picture>
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-br from-slate-900 via-zinc-900 to-slate-950"
                   />
-                </picture>
+                )}
 
-                <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-zinc-950/92 via-zinc-950/55 to-transparent p-4 pb-10 sm:px-12 sm:py-6 sm:pb-10 md:px-12 md:py-5 md:pb-10 lg:px-14 lg:py-7 lg:pb-11 flex flex-col justify-end md:justify-center">
+                <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-zinc-950/92 via-zinc-950/55 to-transparent p-4 pb-10 sm:px-10 sm:py-6 sm:pb-10 md:px-12 md:py-6 md:pb-10 lg:px-14 lg:py-7 lg:pb-11 flex flex-col justify-end md:justify-center">
                   <div className="max-w-lg space-y-1.5 sm:space-y-2">
                     {slide.subtitle && (
                       <p className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-cyan-400">
                         {slide.subtitle}
                       </p>
                     )}
-                    <h1 className="text-lg sm:text-2xl lg:text-[26px] font-bold text-white leading-snug lg:leading-tight line-clamp-2">
+                    <h1 className="text-lg sm:text-2xl lg:text-[28px] font-bold text-white leading-snug lg:leading-tight line-clamp-2">
                       {slide.title}
                     </h1>
                     {slide.promotionalDescription && (
@@ -403,7 +766,6 @@ export function ShopHeroFourBanner({
             );
           })}
 
-          {/* Slider Arrows & Pagination Indicators */}
           {slides.length > 1 && (
             <>
               <button
@@ -443,40 +805,58 @@ export function ShopHeroFourBanner({
           )}
         </div>
 
-        {/* Positions 2, 3, 4: Independent Static Banners (NEVER auto-slide) */}
+        {/* Positions 2, 3, 4: Independent Static Slot Banners (NEVER auto-slide) */}
         {resolvedStaticBanners.length > 0 && (() => {
-          const hasPairedSquareRow =
-            resolvedStaticBanners.some((b) => b.placement === 'SHOP_STATIC_1') &&
-            resolvedStaticBanners.some((b) => b.placement === 'SHOP_STATIC_2');
-
+          const count = resolvedStaticBanners.length;
           return (
             <div
               data-testid="shop-static-banners-group"
               className={cn(
-                'md:col-span-4 grid grid-cols-2 md:grid-cols-1 md:h-full min-h-0',
-                resolvedStaticBanners.length === 1
-                  ? 'gap-3 md:gap-4 md:grid-rows-1'
-                  : resolvedStaticBanners.length === 2
-                  ? 'gap-3 md:gap-3.5 md:grid-rows-2'
-                  : 'gap-3 md:gap-2.5 lg:gap-3 md:grid-rows-3'
+                'lg:col-span-4 grid min-h-0 lg:h-full',
+                'grid-cols-1 min-[360px]:grid-cols-2',
+                count === 1
+                  ? 'md:grid-cols-1 lg:grid-cols-1 lg:grid-rows-1'
+                  : count === 2
+                  ? 'md:grid-cols-2 lg:grid-cols-1 lg:grid-rows-2'
+                  : 'md:grid-cols-3 lg:grid-cols-1 lg:grid-rows-3',
+                'gap-2.5 sm:gap-3 lg:gap-3'
               )}
             >
-              {resolvedStaticBanners.map((banner) => {
-                const isPairedSquareCard =
-                  hasPairedSquareRow &&
-                  (banner.placement === 'SHOP_STATIC_1' || banner.placement === 'SHOP_STATIC_2');
+              {resolvedStaticBanners.map((banner, idx) => {
+                const cfg = resolveBannerDeviceConfig(banner, viewport);
+                const spanFullOnPairedOddMobile =
+                  count === 3 && idx === 2 && !cfg.gridColSpan;
+
+                const customColSpanClass =
+                  cfg.gridColSpan === 2
+                    ? 'min-[360px]:col-span-2 md:col-span-2 lg:col-span-1'
+                    : cfg.gridColSpan === 3
+                    ? 'min-[360px]:col-span-2 md:col-span-3 lg:col-span-1'
+                    : spanFullOnPairedOddMobile
+                    ? 'min-[360px]:col-span-2 md:col-span-1'
+                    : '';
+
+                const customRowSpanClass =
+                  cfg.gridRowSpan === 2 ? 'lg:row-span-2' : '';
+
+                const defaultMinHeightClass =
+                  cfg.minHeightPx || cfg.aspectRatio !== 'auto'
+                    ? ''
+                    : spanFullOnPairedOddMobile
+                    ? 'min-h-[116px] sm:min-h-[128px] md:min-h-[146px] lg:min-h-[118px]'
+                    : 'min-h-[126px] min-[390px]:min-h-[136px] md:min-h-[146px] lg:min-h-[118px]';
 
                 return (
                   <div
                     key={banner.id}
                     className={cn(
-                      'rounded-2xl overflow-hidden relative md:min-h-0 md:h-full',
-                      isPairedSquareCard
-                        ? 'aspect-square md:aspect-auto'
-                        : 'col-span-2 md:col-span-1 min-h-[112px] sm:min-h-[120px]'
+                      'relative min-h-0 lg:h-full',
+                      customColSpanClass,
+                      customRowSpanClass,
+                      defaultMinHeightClass
                     )}
                   >
-                    <StaticBannerCard banner={banner} />
+                    <StaticBannerCard banner={banner} viewport={viewport} />
                   </div>
                 );
               })}

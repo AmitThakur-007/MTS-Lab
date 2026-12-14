@@ -150,10 +150,74 @@ export type ShopBannerPlacement =
 
 export type ShopBannerStatus = 'ACTIVE' | 'INACTIVE';
 
-export interface ShopBannerRecord {
-  id: string;
+export type ShopBannerPublishState = 'DRAFT' | 'PUBLISHED';
+
+export type ShopBannerTargetDevice = 'all' | 'desktop' | 'tablet' | 'mobile';
+
+export type ShopBannerDeviceViewport = 'desktop' | 'tablet' | 'mobile';
+
+export type ShopBannerHorizontalAlign = 'left' | 'center' | 'right';
+
+export type ShopBannerVerticalAlign = 'top' | 'center' | 'bottom';
+
+export type ShopBannerTextPlacement = 'top' | 'center' | 'bottom' | 'left' | 'right';
+
+export type ShopBannerFocalPoint =
+  | 'center'
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right';
+
+export type ShopBannerAspectRatio =
+  | 'auto'
+  | '21/9'
+  | '16/9'
+  | '16/10'
+  | '3/2'
+  | '4/3'
+  | '1/1'
+  | '4/5';
+
+export type ShopBannerOverlayIntensity = 'none' | 'light' | 'medium' | 'dark';
+
+export type ShopBannerBorderStyle = 'subtle' | 'solid' | 'none';
+
+export interface ShopBannerLayoutConfig {
+  visible?: boolean;
+  slotPosition?: 1 | 2 | 3 | null;
+  order?: number | null;
+  gridColSpan?: 1 | 2 | 3 | null;
+  gridRowSpan?: 1 | 2 | null;
+  horizontalAlign?: ShopBannerHorizontalAlign;
+  verticalPosition?: ShopBannerVerticalAlign;
+  textPlacement?: ShopBannerTextPlacement;
+  textAlign?: ShopBannerHorizontalAlign;
+  objectFit?: 'cover' | 'contain';
+  focalPoint?: ShopBannerFocalPoint;
+  aspectRatio?: ShopBannerAspectRatio;
+  minHeightPx?: number | null;
+  maxHeightPx?: number | null;
+  maxWidthPx?: number | null;
+  borderRadiusPx?: number | null;
+  paddingPx?: number | null;
+  overlayIntensity?: ShopBannerOverlayIntensity;
+  backgroundColor?: string | null;
+  borderStyle?: ShopBannerBorderStyle;
+}
+
+export type ShopBannerDeviceConfigs = Partial<
+  Record<ShopBannerDeviceViewport, ShopBannerLayoutConfig>
+>;
+
+export interface ShopBannerPublishedSnapshot {
   title: string;
   subtitle?: string | null;
+  badgeText?: string | null;
   promotionalDescription?: string | null;
   desktopImageUrl: string;
   tabletImageUrl?: string | null;
@@ -167,6 +231,38 @@ export interface ShopBannerRecord {
   categoryName?: string | null;
   displayOrder: number;
   status: ShopBannerStatus;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  targetDevice?: ShopBannerTargetDevice;
+  staticSlotConfig?: ShopBannerLayoutConfig | null;
+  deviceConfigs?: ShopBannerDeviceConfigs | null;
+}
+
+export interface ShopBannerRecord {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  badgeText?: string | null;
+  promotionalDescription?: string | null;
+  desktopImageUrl: string;
+  tabletImageUrl?: string | null;
+  mobileImageUrl?: string | null;
+  ctaText?: string | null;
+  ctaUrl?: string | null;
+  secondaryCtaText?: string | null;
+  secondaryCtaUrl?: string | null;
+  placement: ShopBannerPlacement;
+  categoryId?: string | null;
+  categoryName?: string | null;
+  displayOrder: number;
+  status: ShopBannerStatus;
+  publishState?: ShopBannerPublishState;
+  hasUnpublishedChanges?: boolean;
+  publishedAt?: string | null;
+  publishedSnapshot?: ShopBannerPublishedSnapshot | null;
+  targetDevice?: ShopBannerTargetDevice;
+  staticSlotConfig?: ShopBannerLayoutConfig | null;
+  deviceConfigs?: ShopBannerDeviceConfigs | null;
   startsAt?: string | null;
   endsAt?: string | null;
   createdById?: string | null;
@@ -215,11 +311,13 @@ export interface ShopPublicCatalogResponse {
       slot1: ShopBannerRecord | null;
       slot2: ShopBannerRecord | null;
       slot3: ShopBannerRecord | null;
+      items?: ShopBannerRecord[];
       configuredSlots?: {
         slot1: boolean;
         slot2: boolean;
         slot3: boolean;
       };
+      version?: string;
     };
   };
   availableBrands: string[];
@@ -518,6 +616,297 @@ export function isShopBannerCurrentlyEligible(
   }
 
   return true;
+}
+
+export const STATIC_SLOT_PLACEMENTS: ReadonlyArray<'SHOP_STATIC_1' | 'SHOP_STATIC_2' | 'SHOP_STATIC_3'> = [
+  'SHOP_STATIC_1',
+  'SHOP_STATIC_2',
+  'SHOP_STATIC_3',
+];
+
+export function isStaticSlotPlacement(placement?: string | null): boolean {
+  return (
+    placement === 'SHOP_STATIC_1' ||
+    placement === 'SHOP_STATIC_2' ||
+    placement === 'SHOP_STATIC_3'
+  );
+}
+
+export function sanitizeBannerCssColor(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed === 'transparent') return 'transparent';
+  if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+export function clampBannerDimension(
+  value: unknown,
+  min: number,
+  max: number
+): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  if (!Number.isFinite(num)) return null;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+const VALID_FOCAL_POINTS = new Set<ShopBannerFocalPoint>([
+  'center',
+  'top',
+  'bottom',
+  'left',
+  'right',
+  'top-left',
+  'top-right',
+  'bottom-left',
+  'bottom-right',
+]);
+
+const VALID_ASPECT_RATIOS = new Set<ShopBannerAspectRatio>([
+  'auto',
+  '21/9',
+  '16/9',
+  '16/10',
+  '3/2',
+  '4/3',
+  '1/1',
+  '4/5',
+]);
+
+const VALID_OVERLAY_INTENSITIES = new Set<ShopBannerOverlayIntensity>([
+  'none',
+  'light',
+  'medium',
+  'dark',
+]);
+
+const VALID_BORDER_STYLES = new Set<ShopBannerBorderStyle>(['subtle', 'solid', 'none']);
+
+export function normalizeBannerLayoutConfig(raw: any): ShopBannerLayoutConfig {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const slotPosNum = Number(src.slotPosition);
+  const slotPosition: 1 | 2 | 3 | null =
+    slotPosNum === 1 || slotPosNum === 2 || slotPosNum === 3 ? slotPosNum : null;
+
+  const colSpanNum = Number(src.gridColSpan);
+  const gridColSpan: 1 | 2 | 3 | null =
+    colSpanNum === 1 || colSpanNum === 2 || colSpanNum === 3 ? colSpanNum : null;
+
+  const rowSpanNum = Number(src.gridRowSpan);
+  const gridRowSpan: 1 | 2 | null = rowSpanNum === 1 || rowSpanNum === 2 ? rowSpanNum : null;
+
+  const focalPoint = VALID_FOCAL_POINTS.has(src.focalPoint) ? src.focalPoint : undefined;
+  const aspectRatio = VALID_ASPECT_RATIOS.has(src.aspectRatio) ? src.aspectRatio : undefined;
+  const overlayIntensity = VALID_OVERLAY_INTENSITIES.has(src.overlayIntensity)
+    ? src.overlayIntensity
+    : undefined;
+  const borderStyle = VALID_BORDER_STYLES.has(src.borderStyle) ? src.borderStyle : undefined;
+
+  const horizontalAlign =
+    src.horizontalAlign === 'left' || src.horizontalAlign === 'center' || src.horizontalAlign === 'right'
+      ? src.horizontalAlign
+      : undefined;
+  const verticalPosition =
+    src.verticalPosition === 'top' || src.verticalPosition === 'center' || src.verticalPosition === 'bottom'
+      ? src.verticalPosition
+      : undefined;
+  const textPlacement =
+    src.textPlacement === 'top' ||
+    src.textPlacement === 'center' ||
+    src.textPlacement === 'bottom' ||
+    src.textPlacement === 'left' ||
+    src.textPlacement === 'right'
+      ? src.textPlacement
+      : undefined;
+  const textAlign =
+    src.textAlign === 'left' || src.textAlign === 'center' || src.textAlign === 'right'
+      ? src.textAlign
+      : undefined;
+  const objectFit = src.objectFit === 'contain' || src.objectFit === 'cover' ? src.objectFit : undefined;
+
+  const out: ShopBannerLayoutConfig = {};
+  if (typeof src.visible === 'boolean') out.visible = src.visible;
+  if (slotPosition !== null) out.slotPosition = slotPosition;
+  if (src.order !== undefined && src.order !== null && Number.isFinite(Number(src.order))) {
+    out.order = Math.max(1, Math.min(99, Math.round(Number(src.order))));
+  }
+  if (gridColSpan !== null) out.gridColSpan = gridColSpan;
+  if (gridRowSpan !== null) out.gridRowSpan = gridRowSpan;
+  if (horizontalAlign) out.horizontalAlign = horizontalAlign;
+  if (verticalPosition) out.verticalPosition = verticalPosition;
+  if (textPlacement) out.textPlacement = textPlacement;
+  if (textAlign) out.textAlign = textAlign;
+  if (objectFit) out.objectFit = objectFit;
+  if (focalPoint) out.focalPoint = focalPoint;
+  if (aspectRatio) out.aspectRatio = aspectRatio;
+
+  const minH = clampBannerDimension(src.minHeightPx, 72, 600);
+  const maxH = clampBannerDimension(src.maxHeightPx, 84, 800);
+  const maxW = clampBannerDimension(src.maxWidthPx, 140, 1600);
+  const radius = clampBannerDimension(src.borderRadiusPx, 0, 40);
+  const padding = clampBannerDimension(src.paddingPx, 0, 40);
+
+  if (minH !== null) out.minHeightPx = minH;
+  if (maxH !== null) out.maxHeightPx = maxH !== null && minH !== null ? Math.max(minH, maxH) : maxH;
+  if (maxW !== null) out.maxWidthPx = maxW;
+  if (radius !== null) out.borderRadiusPx = radius;
+  if (padding !== null) out.paddingPx = padding;
+  if (overlayIntensity) out.overlayIntensity = overlayIntensity;
+  const cleanBg = sanitizeBannerCssColor(src.backgroundColor);
+  if (cleanBg) out.backgroundColor = cleanBg;
+  if (borderStyle) out.borderStyle = borderStyle;
+
+  return out;
+}
+
+export function resolveBannerImageForDevice(
+  banner: Pick<ShopBannerRecord, 'desktopImageUrl' | 'tabletImageUrl' | 'mobileImageUrl'>,
+  viewport: ShopBannerDeviceViewport
+): string | null {
+  const clean = (u?: string | null): string | null => {
+    const trimmed = typeof u === 'string' ? u.trim() : '';
+    return trimmed ? trimmed : null;
+  };
+  if (viewport === 'mobile') {
+    return clean(banner.mobileImageUrl) || clean(banner.tabletImageUrl) || clean(banner.desktopImageUrl);
+  }
+  if (viewport === 'tablet') {
+    return clean(banner.tabletImageUrl) || clean(banner.desktopImageUrl) || clean(banner.mobileImageUrl);
+  }
+  return clean(banner.desktopImageUrl) || clean(banner.tabletImageUrl) || clean(banner.mobileImageUrl);
+}
+
+export interface ResolvedBannerLayoutConfig extends Required<Omit<ShopBannerLayoutConfig, 'minHeightPx' | 'maxHeightPx' | 'maxWidthPx' | 'borderRadiusPx' | 'paddingPx' | 'backgroundColor' | 'slotPosition' | 'order' | 'gridColSpan' | 'gridRowSpan'>> {
+  slotPosition: 1 | 2 | 3 | null;
+  order: number;
+  gridColSpan: 1 | 2 | 3 | null;
+  gridRowSpan: 1 | 2 | null;
+  minHeightPx: number | null;
+  maxHeightPx: number | null;
+  maxWidthPx: number | null;
+  borderRadiusPx: number;
+  paddingPx: number;
+  backgroundColor: string | null;
+}
+
+export function resolveBannerDeviceConfig(
+  banner: Pick<ShopBannerRecord, 'placement' | 'displayOrder' | 'targetDevice' | 'staticSlotConfig' | 'deviceConfigs'>,
+  viewport: ShopBannerDeviceViewport
+): ResolvedBannerLayoutConfig {
+  const base = normalizeBannerLayoutConfig(banner.staticSlotConfig);
+  const deviceOverride = normalizeBannerLayoutConfig(banner.deviceConfigs?.[viewport]);
+  const fallbackTabletOrDesktop =
+    viewport === 'mobile'
+      ? normalizeBannerLayoutConfig(banner.deviceConfigs?.tablet)
+      : undefined;
+
+  const targetRestrictedOut =
+    Boolean(banner.targetDevice && banner.targetDevice !== 'all' && banner.targetDevice !== viewport);
+
+  const visible =
+    targetRestrictedOut
+      ? false
+      : deviceOverride.visible !== undefined
+      ? deviceOverride.visible
+      : base.visible !== undefined
+      ? base.visible
+      : true;
+
+  const placementSlotDefault: 1 | 2 | 3 | null =
+    banner.placement === 'SHOP_STATIC_1'
+      ? 1
+      : banner.placement === 'SHOP_STATIC_2'
+      ? 2
+      : banner.placement === 'SHOP_STATIC_3'
+      ? 3
+      : null;
+
+  return {
+    visible,
+    slotPosition:
+      deviceOverride.slotPosition ?? base.slotPosition ?? placementSlotDefault,
+    order: deviceOverride.order ?? base.order ?? (Number(banner.displayOrder) || 1),
+    gridColSpan: deviceOverride.gridColSpan ?? base.gridColSpan ?? null,
+    gridRowSpan: deviceOverride.gridRowSpan ?? base.gridRowSpan ?? null,
+    horizontalAlign: deviceOverride.horizontalAlign ?? base.horizontalAlign ?? 'left',
+    verticalPosition: deviceOverride.verticalPosition ?? base.verticalPosition ?? 'center',
+    textPlacement: deviceOverride.textPlacement ?? base.textPlacement ?? 'bottom',
+    textAlign: deviceOverride.textAlign ?? base.textAlign ?? 'left',
+    objectFit: deviceOverride.objectFit ?? base.objectFit ?? 'cover',
+    focalPoint: deviceOverride.focalPoint ?? base.focalPoint ?? 'center',
+    aspectRatio:
+      deviceOverride.aspectRatio ??
+      base.aspectRatio ??
+      fallbackTabletOrDesktop?.aspectRatio ??
+      'auto',
+    minHeightPx: deviceOverride.minHeightPx ?? base.minHeightPx ?? null,
+    maxHeightPx: deviceOverride.maxHeightPx ?? base.maxHeightPx ?? null,
+    maxWidthPx: deviceOverride.maxWidthPx ?? base.maxWidthPx ?? null,
+    borderRadiusPx: deviceOverride.borderRadiusPx ?? base.borderRadiusPx ?? 16,
+    paddingPx: deviceOverride.paddingPx ?? base.paddingPx ?? (viewport === 'desktop' ? 14 : 12),
+    overlayIntensity: deviceOverride.overlayIntensity ?? base.overlayIntensity ?? 'medium',
+    backgroundColor: deviceOverride.backgroundColor ?? base.backgroundColor ?? null,
+    borderStyle: deviceOverride.borderStyle ?? base.borderStyle ?? 'subtle',
+  };
+}
+
+export function extractBannerPublishedSnapshot(
+  banner: ShopBannerRecord
+): ShopBannerPublishedSnapshot {
+  return {
+    title: banner.title,
+    subtitle: banner.subtitle ?? null,
+    badgeText: banner.badgeText ?? null,
+    promotionalDescription: banner.promotionalDescription ?? null,
+    desktopImageUrl: banner.desktopImageUrl,
+    tabletImageUrl: banner.tabletImageUrl ?? null,
+    mobileImageUrl: banner.mobileImageUrl ?? null,
+    ctaText: banner.ctaText ?? null,
+    ctaUrl: banner.ctaUrl ?? null,
+    secondaryCtaText: banner.secondaryCtaText ?? null,
+    secondaryCtaUrl: banner.secondaryCtaUrl ?? null,
+    placement: banner.placement,
+    categoryId: banner.categoryId ?? null,
+    categoryName: banner.categoryName ?? null,
+    displayOrder: banner.displayOrder,
+    status: banner.status,
+    startsAt: banner.startsAt ?? null,
+    endsAt: banner.endsAt ?? null,
+    targetDevice: banner.targetDevice ?? 'all',
+    staticSlotConfig: banner.staticSlotConfig ?? null,
+    deviceConfigs: banner.deviceConfigs ?? null,
+  };
+}
+
+export function resolvePublishedBannerForPublic(
+  banner: ShopBannerRecord
+): ShopBannerRecord | null {
+  if (!banner) return null;
+  if (banner.publishedSnapshot) {
+    return {
+      ...banner,
+      ...banner.publishedSnapshot,
+      id: banner.id,
+      publishState: 'PUBLISHED',
+      hasUnpublishedChanges: false,
+      publishedSnapshot: null,
+    };
+  }
+  if (banner.publishState === 'DRAFT') {
+    return null;
+  }
+  return {
+    ...banner,
+    publishState: 'PUBLISHED',
+    hasUnpublishedChanges: false,
+  };
 }
 
 export function buildShopProductCanonicalUrl(slugOrId: string, origin?: string): string {

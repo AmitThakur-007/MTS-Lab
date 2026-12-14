@@ -188,7 +188,7 @@ export default function Shop() {
   const [trackError, setTrackError] = useState<string | null>(null);
   const [trackResult, setTrackResult] = useState<any>(null);
 
-  const fetchShopData = useCallback(async (opts?: { silent?: boolean }) => {
+  const fetchShopData = useCallback(async (opts?: { silent?: boolean; forceFresh?: boolean }) => {
     catalogAbortRef.current?.abort();
     const controller = new AbortController();
     catalogAbortRef.current = controller;
@@ -204,10 +204,12 @@ export default function Shop() {
       const [catalogRes, configRes] = await Promise.all([
         api.get<ShopPublicCatalogResponse>('/public/shop/catalog?limit=48', {
           signal: controller.signal,
+          forceFresh: opts?.forceFresh,
         }),
         api
           .get<ShopPublicConfigResponse>('/public/shop/config', {
             signal: controller.signal,
+            forceFresh: opts?.forceFresh,
           })
           .catch(() => null),
       ]);
@@ -237,15 +239,32 @@ export default function Shop() {
   }, [catalog]);
 
   useEffect(() => {
-    fetchShopData();
+    fetchShopData({ forceFresh: true });
     return () => {
       catalogAbortRef.current?.abort();
     };
   }, []);
 
   useRealtimeSync(['product', 'shopcategory', 'shopbanner', 'shopsettings'], () => {
-    fetchShopData({ silent: true });
+    api.invalidate('/public/shop');
+    fetchShopData({ silent: true, forceFresh: true });
   });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        api.invalidate('/public/shop');
+        fetchShopData({ silent: true, forceFresh: true });
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
+  }, [fetchShopData]);
 
   // Sync incoming URL query parameters (e.g., clicking Smartphones, iPhones, Android Phones, iPads, Tablets in Navbar)
   useEffect(() => {
