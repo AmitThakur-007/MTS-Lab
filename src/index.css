@@ -793,9 +793,9 @@
 .dark {
   color-scheme: dark;
 
-  /* Form controls without explicit dark variants */
-  input:not([class*="dark:bg-"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="hidden"]):not(.keep-white),
-  textarea:not([class*="dark:bg-"]):not(.keep-white),
+  /* Form controls without explicit dark or transparent variants */
+  input:not([class*="dark:bg-"]):not([class*="bg-transparent"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="hidden"]):not(.keep-white),
+  textarea:not([class*="dark:bg-"]):not([class*="bg-transparent"]):not(.keep-white),
   select:not([class*="dark:bg-"]):not(.keep-white) {
     background-color: var(--surface-secondary);
     border-color: rgba(255, 255, 255, 0.14);

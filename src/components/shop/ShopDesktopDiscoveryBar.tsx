@@ -158,7 +158,7 @@ export function ShopDesktopDiscoveryBar({
           role="search"
           aria-label="Search shop catalog"
           data-testid="shop-desktop-pill-search-form"
-          className="h-11 w-full rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] shadow-sm flex items-center pl-4 pr-1.5 gap-2.5 transition-all focus-within:border-cyan-600/60 dark:focus-within:border-cyan-400/70 focus-within:ring-4 focus-within:ring-cyan-500/12 dark:focus-within:ring-cyan-400/15"
+          className="h-11 w-full rounded-full border border-[#E2E8F0] dark:border-zinc-700/80 bg-white dark:bg-[#111318] shadow-sm flex items-center pl-4 pr-1.5 gap-2.5 transition-all focus-within:border-cyan-600/60 dark:focus-within:border-cyan-400/70 focus-within:ring-4 focus-within:ring-cyan-500/12 dark:focus-within:ring-cyan-400/15"
         >
           <Search
             className="w-4.5 h-4.5 text-[#64748B] dark:text-[#94A3B8] shrink-0"
@@ -191,7 +191,7 @@ export function ShopDesktopDiscoveryBar({
             aria-label="Search shop products"
             enterKeyHint="search"
             autoComplete="off"
-            className="w-full min-w-0 bg-transparent border-0 py-1.5 text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="w-full min-w-0 bg-transparent dark:bg-transparent border-0 border-none outline-none focus:outline-none focus:ring-0 py-1.5 text-sm font-medium text-[#0F172A] dark:text-white placeholder:text-[#64748B] dark:placeholder-zinc-400 dark:placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:hidden dark:[&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_#111318] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#f4f4f5]"
           />
           {searchQuery && (
             <button

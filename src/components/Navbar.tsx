@@ -779,7 +779,7 @@ export default function Navbar() {
           aria-label="Search shop catalog"
           data-testid="navbar-shop-pill-search-form"
           className={cn(
-            'w-full rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] flex items-center shadow-xs transition-all focus-within:border-cyan-600 dark:focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 dark:focus-within:ring-cyan-400/25',
+            'w-full rounded-full border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-[#111318] flex items-center shadow-xs transition-all focus-within:border-cyan-600 dark:focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 dark:focus-within:ring-cyan-400/25',
             isInlineMobile ? 'h-9 pl-2.5 pr-1.5 gap-1.5' : 'h-10 sm:h-11 pl-4 pr-2 gap-2'
           )}
         >
@@ -819,7 +819,7 @@ export default function Navbar() {
             aria-label="Search shop products"
             enterKeyHint="search"
             autoComplete="off"
-            className="w-full min-w-0 bg-transparent border-0 py-1 text-[16px] md:text-sm font-medium text-slate-900 dark:text-slate-50 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="w-full min-w-0 bg-transparent dark:bg-transparent border-0 border-none outline-none focus:outline-none focus:ring-0 py-1 text-[16px] md:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder-zinc-400 dark:placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:hidden dark:[&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_#111318] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#f4f4f5]"
           />
           {shopSearchText && (
             <button
