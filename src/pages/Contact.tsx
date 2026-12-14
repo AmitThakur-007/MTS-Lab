@@ -22,7 +22,6 @@ import {
   MessageCircle,
   History
 } from 'lucide-react';
-import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { OPERATING_HOURS, getMtsLabOpenStatus } from '@/lib/businessHours';
 import { Button } from '@/components/ui/button';
@@ -196,8 +195,6 @@ export default function Contact() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col font-sans text-slate-800 dark:text-slate-100 antialiased overflow-x-hidden selection:bg-slate-900 selection:text-white">
-      <Navbar />
-
       {/* Header & Introduction */}
       <header className="pt-24 sm:pt-28 md:pt-32 pb-12 sm:pb-16 bg-slate-900 text-white border-b border-slate-800 relative">
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

@@ -13,6 +13,7 @@ import Home from './pages/Home';
 import { RouteSeo } from '@/components/Seo';
 import { ThemeProvider } from '@/context/ThemeContext';
 import BrandLogo from '@/components/BrandLogo';
+import Navbar from '@/components/Navbar';
 import MobileBottomNav from '@/components/common/MobileBottomNav';
 
 // Lazy-loaded secondary public & auth routes
@@ -37,16 +38,9 @@ const WhatsAppChatWidget = lazy(() => import('@/components/common/WhatsAppChatWi
 function RouteSkeletonFallback() {
   return (
     <div
-      className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col"
+      className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col pt-20 sm:pt-24"
       aria-label="Loading page"
     >
-      <div className="h-16 sm:h-20 border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 px-4 sm:px-8 flex items-center justify-between">
-        <div className="h-8 w-32 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
-        <div className="hidden lg:flex items-center gap-2">
-          <div className="h-8 w-64 rounded-full bg-slate-200/80 dark:bg-slate-800/80 animate-pulse" />
-        </div>
-        <div className="h-9 w-24 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse" />
-      </div>
       <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6 flex-1 animate-pulse">
         <div className="h-8 w-64 max-w-full rounded-xl bg-slate-200 dark:bg-slate-800" />
         <div className="h-4 w-96 max-w-full rounded-lg bg-slate-200/80 dark:bg-slate-800/70" />
@@ -151,7 +145,10 @@ function PublicSiteLayout() {
 
   return (
     <>
-      <Outlet />
+      <Navbar />
+      <Suspense fallback={<RouteSkeletonFallback />}>
+        <Outlet />
+      </Suspense>
       <MobileBottomNav />
       {mountChat && (
         <Suspense fallback={null}>
@@ -180,6 +177,7 @@ export default function App() {
                     <Route path="/services/:slug" element={<ServiceDetail />} />
                     <Route path="/about" element={<About />} />
                     <Route path="/track" element={<Tracking />} />
+                    <Route path="/track-repair" element={<Tracking />} />
                     <Route path="/shop" element={<Shop />} />
                     <Route path="/shop/:slug" element={<ShopProductDetailPage />} />
                     <Route path="/contact" element={<Contact />} />
@@ -190,6 +188,7 @@ export default function App() {
 
                   {/* Authentication Routes — clean auth workspace without floating chat widget */}
                   <Route path="/login" element={<Login />} />
+                  <Route path="/signin" element={<Login />} />
                   <Route path="/forgot-password" element={<ForgotPassword />} />
                   <Route path="/reset-password" element={<ResetPassword />} />
 

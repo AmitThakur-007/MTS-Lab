@@ -20,7 +20,6 @@ import {
   Loader2,
   Upload
 } from 'lucide-react';
-import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import OperatingHours from '@/components/OperatingHours';
 import { Badge } from '@/components/ui/badge';
@@ -180,8 +179,6 @@ export default function About() {
 
   return (
     <div className="min-h-screen bg-slate-50/60 dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 leading-relaxed selection:bg-indigo-600 selection:text-white flex flex-col antialiased">
-      <Navbar />
-
       {/* 1. Hero Section with Official MTS Logo & Core Positioning */}
       <section className="relative pt-28 pb-20 md:pt-36 md:pb-28 bg-slate-900 border-b border-slate-800 overflow-hidden">
         {/* Background ambient mesh */}

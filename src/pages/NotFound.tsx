@@ -10,7 +10,7 @@ export default function NotFound() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 font-sans antialiased transition-colors">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col items-center justify-center pt-24 p-4 sm:p-6 font-sans antialiased transition-colors">
       <div className="w-full max-w-lg text-center space-y-6">
         {/* Brand Header */}
         <div className="flex justify-center mb-2">

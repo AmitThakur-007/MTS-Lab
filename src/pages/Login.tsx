@@ -12,8 +12,6 @@ import {
   CheckCircle2,
   Clock,
   ShieldCheck,
-  Sun,
-  Moon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,16 +23,11 @@ import { toast } from 'sonner';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { getDeviceDetails } from '@/lib/device';
 import BrandLogo from '@/components/BrandLogo';
-import { Tooltip } from '@/components/ui/tooltip';
+import Navbar from '@/components/Navbar';
 
 export default function Login() {
-  const { effectiveTheme, setUserPreference } = useAppTheme();
-  const isDarkMode = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
+  const { effectiveTheme } = useAppTheme();
   const prefersReducedMotion = useReducedMotion();
-
-  const toggleTheme = () => {
-    setUserPreference(isDarkMode ? 'light' : 'dark');
-  };
 
   const [stage, setStage] = useState<'CREDENTIALS' | '2FA'>('CREDENTIALS');
   const [identity, setIdentity] = useState('');
@@ -372,68 +365,21 @@ export default function Login() {
   const transitionDuration = prefersReducedMotion ? 0 : 0.18;
 
   return (
-    <div className="relative min-h-dvh flex flex-col justify-between bg-background bg-slate-50 dark:bg-[#0B0F19] text-foreground transition-colors duration-200 selection:bg-cyan-600 selection:text-white dark:selection:bg-cyan-400 dark:selection:text-[#0B0F19] font-sans antialiased overflow-x-hidden">
+    <div
+      data-theme-mode={effectiveTheme}
+      className="relative min-h-dvh flex flex-col justify-between bg-background bg-slate-50 dark:bg-[#0B0F19] text-foreground transition-colors duration-200 selection:bg-cyan-600 selection:text-white dark:selection:bg-cyan-400 dark:selection:text-[#0B0F19] font-sans antialiased overflow-x-hidden"
+    >
       {/* Subtle Architectural Dot-Matrix Grid & Soft Radial Ambient Glow */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
         <div className="absolute inset-0 mts-login-grid" />
         <div className="absolute inset-0 mts-login-radial" />
       </div>
 
-      {/* Top Navigation Bar */}
-      <header className="relative z-10 w-full border-b border-border dark:border-[#1F2937] bg-white/90 dark:bg-[#0B0F19]/90 backdrop-blur-md transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          {/* Left: Official MTS Lab Logo + MTS LAB Brand Text */}
-          <Link
-            to="/"
-            aria-label="MTS Lab Home"
-            className="inline-flex items-center gap-2.5 sm:gap-3 shrink-0 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#0B0F19]"
-          >
-            <BrandLogo
-              variant="icon"
-              size="md"
-              linkTo={null}
-              alt="MTS Lab Logo"
-              className="rounded-lg"
-              imgClassName="w-9 h-9 sm:w-10 sm:h-10 object-contain"
-            />
-            <span className="text-sm sm:text-[15px] font-bold tracking-tight leading-none text-slate-900 dark:text-white whitespace-nowrap">
-              MTS <span className="text-cyan-600 dark:text-cyan-400">LAB</span>
-            </span>
-          </Link>
-
-          {/* Right: Theme Toggle + Home Link */}
-          <nav aria-label="Login utility navigation" className="flex items-center gap-2 shrink-0">
-            <Tooltip content={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'} side="bottom" sideOffset={8}>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                aria-pressed={isDarkMode}
-                className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100/80 hover:bg-slate-200/70 dark:bg-[#111827] dark:hover:bg-[#1F2937] border border-slate-200 dark:border-[#1F2937] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#0B0F19]"
-              >
-                {isDarkMode ? (
-                  <Sun className="h-4 w-4 text-amber-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <Moon className="h-4 w-4 text-slate-700 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                )}
-                <span className="hidden sm:inline">{isDarkMode ? 'Light' : 'Dark'}</span>
-              </button>
-            </Tooltip>
-
-            <Link
-              to="/"
-              className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white hover:bg-slate-50 dark:bg-[#111827] dark:hover:bg-[#1F2937] border border-slate-200 dark:border-[#1F2937] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#0B0F19]"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span className="hidden min-[420px]:inline">MTS Lab Home</span>
-              <span className="min-[420px]:hidden">Home</span>
-            </Link>
-          </nav>
-        </div>
-      </header>
+      {/* Shared Unified Top Navigation Bar */}
+      <Navbar />
 
       {/* Main Centered Single-Column Sign-In Area */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12 pb-20 sm:pb-12">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 pt-24 sm:pt-28 pb-20 sm:pb-12">
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -530,11 +476,15 @@ export default function Login() {
                   transition={{ duration: transitionDuration }}
                 >
                   <CardHeader className="px-6 sm:px-8 pt-8 pb-4 text-center space-y-2.5">
-                    <div
-                      className="mx-auto w-11 h-11 rounded-xl bg-slate-100/90 dark:bg-[#0B0F19] border border-slate-200 dark:border-[#1F2937] text-cyan-700 dark:text-cyan-400 flex items-center justify-center mb-1"
-                      aria-hidden="true"
-                    >
-                      <Lock className="h-5 w-5" strokeWidth={1.75} />
+                    <div className="mx-auto mb-1 flex items-center justify-center" aria-hidden="true">
+                      <BrandLogo
+                        variant="icon"
+                        size="md"
+                        linkTo={null}
+                        alt="MTS Lab Logo"
+                        className="rounded-xl"
+                        imgClassName="w-11 h-11 object-contain"
+                      />
                     </div>
                     <CardTitle className="text-2xl font-bold text-slate-950 dark:text-slate-50 tracking-tight">
                       Welcome Back

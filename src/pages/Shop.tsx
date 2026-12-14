@@ -36,22 +36,18 @@ import {
   resolveAbsoluteSeoImageUrl,
 } from '@/lib/seo';
 import {
-  ShopHeader,
+  resolveShopProductAvailability,
   type ShopDeviceNavKey,
-} from '@/components/shop/ShopHeader';
-import { ShopMobileDrawer } from '@/components/shop/ShopMobileDrawer';
+  type ShopProductRecord,
+  type ShopPublicCatalogResponse,
+  type ShopPublicConfigResponse,
+} from '@/types/shop';
 import { ShopHeroFourBanner } from '@/components/shop/ShopHeroFourBanner';
 import {
   ShopPublicStorefrontSkeleton,
   ShopProductGridSkeleton,
 } from '@/components/shop/ShopSkeletons';
 import { RecommendedServicesSection } from '@/components/services/RecommendedServicesSection';
-import {
-  resolveShopProductAvailability,
-  type ShopProductRecord,
-  type ShopPublicCatalogResponse,
-  type ShopPublicConfigResponse,
-} from '@/types/shop';
 
 const BROWSE_DEVICE_GROUPS: Array<{
   key: string;
@@ -142,8 +138,6 @@ export default function Shop() {
   const productsSectionRef = useRef<HTMLElement | null>(null);
   const catalogAbortRef = useRef<AbortController | null>(null);
 
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '');
   const [selectedCategory, setSelectedCategory] = useState<string>(
     () => searchParams.get('category') || 'ALL'
@@ -196,6 +190,13 @@ export default function Shop() {
       if (controller.signal.aborted) return;
 
       setCatalog(catalogRes);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('mts-shop-catalog-loaded', {
+            detail: { products: catalogRes?.products || [] },
+          })
+        );
+      }
       if (configRes) setShopConfig(configRes);
     } catch (err: any) {
       if (controller.signal.aborted || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') {
@@ -221,7 +222,20 @@ export default function Shop() {
     fetchShopData({ silent: true });
   });
 
-  // Sync URL query params
+  // Sync incoming URL query parameters (e.g., clicking Smartphones, iPhones, Android Phones, iPads, Tablets in Navbar)
+  useEffect(() => {
+    const paramQ = searchParams.get('q') || '';
+    const paramCat = searchParams.get('category') || 'ALL';
+    const paramDev = (searchParams.get('device') as ShopDeviceNavKey) || 'all';
+    const paramBrand = searchParams.get('brand') || 'ALL';
+
+    setSearchQuery((prev) => (prev === paramQ ? prev : paramQ));
+    setSelectedCategory((prev) => (prev === paramCat ? prev : paramCat));
+    setActiveDeviceFilter((prev) => (prev === paramDev ? prev : paramDev));
+    setSelectedDeviceBrandKey((prev) => (prev === paramBrand ? prev : paramBrand));
+  }, [searchParams]);
+
+  // Sync state changes back to URL query params
   useEffect(() => {
     const next = new URLSearchParams();
     if (searchQuery.trim()) next.set('q', searchQuery.trim());
@@ -229,14 +243,38 @@ export default function Shop() {
     if (activeDeviceFilter !== 'all') next.set('device', activeDeviceFilter);
     if (selectedDeviceBrandKey !== 'ALL') next.set('brand', selectedDeviceBrandKey);
     const nextStr = next.toString();
-    if (nextStr !== searchParams.toString()) {
+    const currentWithoutFocus = new URLSearchParams(searchParams);
+    currentWithoutFocus.delete('focus');
+    if (nextStr !== currentWithoutFocus.toString()) {
       setSearchParams(next, { replace: true });
     }
   }, [searchQuery, selectedCategory, activeDeviceFilter, selectedDeviceBrandKey]);
 
-  const scrollToProducts = () => {
+  const scrollToProducts = useCallback(() => {
     productsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  }, []);
+
+  const focusShopSearchBar = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('mts-shop-focus-header-search'));
+  }, []);
+
+  useEffect(() => {
+    const handleFocusEvent = () => focusShopSearchBar();
+    const handleScrollToProductsEvent = () => scrollToProducts();
+    window.addEventListener('mts-shop-focus-search', handleFocusEvent);
+    window.addEventListener('mts-shop-scroll-to-products', handleScrollToProductsEvent);
+    return () => {
+      window.removeEventListener('mts-shop-focus-search', handleFocusEvent);
+      window.removeEventListener('mts-shop-scroll-to-products', handleScrollToProductsEvent);
+    };
+  }, [focusShopSearchBar, scrollToProducts]);
+
+  useEffect(() => {
+    if (searchParams.get('focus') === 'search' && !loading) {
+      const timer = window.setTimeout(() => focusShopSearchBar(), 80);
+      return () => window.clearTimeout(timer);
+    }
+  }, [searchParams, loading, focusShopSearchBar]);
 
   // Strict Shop Products Only — never mix repair-price services into Shop product grid
   const shopProducts = useMemo(() => catalog?.products || [], [catalog]);
@@ -410,33 +448,7 @@ export default function Shop() {
         })}
       />
 
-      {/* Shop-Only Header */}
-      <ShopHeader
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onSearchSubmit={() => scrollToProducts()}
-        activeDeviceFilter={activeDeviceFilter}
-        onSelectDeviceFilter={(dev) => {
-          setActiveDeviceFilter(dev);
-          setSelectedDeviceBrandKey('ALL');
-          scrollToProducts();
-        }}
-        onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
-      />
-
-      {/* Right-Side Mobile Navigation Drawer */}
-      <ShopMobileDrawer
-        open={mobileDrawerOpen}
-        onClose={() => setMobileDrawerOpen(false)}
-        activeDeviceFilter={activeDeviceFilter}
-        onSelectDeviceFilter={(dev) => {
-          setActiveDeviceFilter(dev);
-          setSelectedDeviceBrandKey('ALL');
-          scrollToProducts();
-        }}
-      />
-
-      <main className="flex-1 pb-20 md:pb-8">
+      <main className="flex-1 pt-[124px] sm:pt-[144px] lg:pt-[152px] pb-20 md:pb-8">
         {loading && !catalog ? (
           <ShopPublicStorefrontSkeleton />
         ) : loadError && !catalog ? (
@@ -460,7 +472,7 @@ export default function Shop() {
             </div>
           </div>
         ) : (
-          <div className="space-y-12 sm:space-y-14">
+          <div className="space-y-10 sm:space-y-12">
             {/* Section 1: Four-Banner Promotional Layout */}
             <ShopHeroFourBanner
               heroSlides={catalog?.banners?.hero || []}
@@ -469,6 +481,47 @@ export default function Shop() {
               slideDurationMs={shopConfig?.store?.heroSlideDurationMs ?? 5500}
               heroSectionRef={heroSectionRef}
             />
+
+            {/* Clean Device Category Filter Pills directly above SHOP CATALOG */}
+            <section
+              id="shop-device-filters"
+              aria-label="Filter shop products by device"
+              className="max-w-7xl mx-auto px-3.5 sm:px-6"
+            >
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                {(
+                  [
+                    { key: 'all', label: 'All Devices' },
+                    { key: 'smartphones', label: 'Smartphones' },
+                    { key: 'iphones', label: 'iPhones' },
+                    { key: 'android', label: 'Android Phones' },
+                    { key: 'ipads', label: 'iPads' },
+                    { key: 'tablets', label: 'Tablets' },
+                  ] as Array<{ key: ShopDeviceNavKey; label: string }>
+                ).map((tab) => {
+                  const active = activeDeviceFilter === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => {
+                        setActiveDeviceFilter(tab.key);
+                        setSelectedDeviceBrandKey('ALL');
+                        scrollToProducts();
+                      }}
+                      className={cn(
+                        'px-4 py-2 min-h-[40px] rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border shrink-0',
+                        active
+                          ? 'bg-slate-950 dark:bg-zinc-100 text-white dark:text-zinc-950 border-slate-950 dark:border-zinc-100 shadow-xs'
+                          : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
             {/* Section 2: Shop Categories Strip (Real Store Categories) */}
             {shopCategories.length > 0 && (
@@ -551,7 +604,7 @@ export default function Shop() {
               ref={productsSectionRef}
               id="shop-products-grid"
               aria-labelledby="heading-shop-products"
-              className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5 scroll-mt-24"
+              className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5 scroll-mt-36 lg:scroll-mt-44"
             >
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                 <div>
@@ -739,7 +792,7 @@ export default function Shop() {
             <section
               id="browse-devices"
               aria-labelledby="heading-browse-devices"
-              className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5 scroll-mt-24"
+              className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5 scroll-mt-36 lg:scroll-mt-44"
             >
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>

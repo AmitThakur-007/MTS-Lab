@@ -1,5 +1,4 @@
 import { Suspense, lazy, useState } from 'react';
-import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import OperatingHours from '@/components/OperatingHours';
 import HeroSlider from '@/components/HeroSlider';
@@ -231,8 +230,6 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#fafafa] dark:bg-slate-950 text-slate-900 dark:text-slate-100 selection:bg-slate-900 selection:text-white overflow-x-hidden">
-      <Navbar />
-
       {/* ========================================================= */}
       {/* 1. HERO SECTION & DYNAMIC SMARTPHONE REPAIR SLIDESHOW     */}
       {/* ========================================================= */}

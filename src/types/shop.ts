@@ -1,3 +1,11 @@
+export type ShopDeviceNavKey =
+  | 'all'
+  | 'smartphones'
+  | 'iphones'
+  | 'android'
+  | 'ipads'
+  | 'tablets';
+
 export type ShopProductStatus = 'DRAFT' | 'PUBLISHED' | 'UNPUBLISHED' | 'ARCHIVED';
 
 export type ShopAvailabilityStatus =

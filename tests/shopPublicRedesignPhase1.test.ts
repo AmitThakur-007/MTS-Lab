@@ -16,7 +16,7 @@ import {
 test('Phase 1 — MTS Lab Public Shop Frontend Redesign Verification', async (t) => {
   const root = process.cwd();
   const shopCode = fs.readFileSync(path.join(root, 'src/pages/Shop.tsx'), 'utf-8');
-  const shopHeaderCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopHeader.tsx'), 'utf-8');
+  const navbarCode = fs.readFileSync(path.join(root, 'src/components/Navbar.tsx'), 'utf-8');
   const heroBannerCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopHeroFourBanner.tsx'), 'utf-8');
   const pdpCode = fs.readFileSync(path.join(root, 'src/pages/ShopProductDetailPage.tsx'), 'utf-8');
   const whatsappBtnCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopWhatsAppButton.tsx'), 'utf-8');
@@ -24,8 +24,8 @@ test('Phase 1 — MTS Lab Public Shop Frontend Redesign Verification', async (t)
   const sharedSkeletonsCode = fs.readFileSync(path.join(root, 'src/components/common/SkeletonLoaders.tsx'), 'utf-8');
   const storageCode = fs.readFileSync(path.join(root, 'api/_server/services/shopStorage.ts'), 'utf-8');
 
-  await t.test('1. Strict No-AI Visual Policy: zero AI-style icons or fabricated claims in public Shop UI', () => {
-    const publicShopFiles = [shopCode, shopHeaderCode, heroBannerCode, pdpCode, whatsappBtnCode];
+  await t.test('1. Strict No-AI Visual Policy: zero AI-style icons or fabricated claims in public Shop & Nav UI', () => {
+    const publicShopFiles = [shopCode, navbarCode, heroBannerCode, pdpCode, whatsappBtnCode];
     for (const content of publicShopFiles) {
       assert.doesNotMatch(
         content,
@@ -46,7 +46,7 @@ test('Phase 1 — MTS Lab Public Shop Frontend Redesign Verification', async (t)
   });
 
   await t.test('2. Non-Transactional Showcase with Visible NPR Pricing & Zero Card WhatsApp Buttons', () => {
-    const combined = `${shopCode}\n${shopHeaderCode}\n${pdpCode}\n${whatsappBtnCode}`;
+    const combined = `${shopCode}\n${navbarCode}\n${pdpCode}\n${whatsappBtnCode}`;
     assert.doesNotMatch(
       combined,
       /add to cart|shopping cart|checkout|place order|pay now|buy now|credit card|esewa|khalti/i
@@ -78,9 +78,10 @@ test('Phase 1 — MTS Lab Public Shop Frontend Redesign Verification', async (t)
     assert.match(pdpCode, /Image unavailable/);
   });
 
-  await t.test('4. Shop Header Search Bar, Four-Banner Hero Accessibility & Separated Storefront Sections', () => {
-    assert.match(shopHeaderCode, /Search in smartphones and iPhones\.\.\./);
-    assert.match(shopHeaderCode, /placeholder="Search\.\.\."/);
+  await t.test('4. Shop Search Bar, Four-Banner Hero Accessibility & Separated Storefront Sections', () => {
+    assert.match(navbarCode, /id="navbar-shop-pill-search-input"/);
+    assert.match(navbarCode, /aria-label="Search shop products"/);
+    assert.doesNotMatch(shopCode, /id="shop-catalog-search-input"/);
     assert.match(heroBannerCode, /onMouseEnter=\{\(\) => setIsHovered\(true\)\}/);
     assert.match(heroBannerCode, /prefers-reduced-motion: reduce/);
     assert.match(heroBannerCode, /visibilitychange/);

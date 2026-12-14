@@ -19,7 +19,6 @@ import {
   Layers,
   FileText,
 } from 'lucide-react';
-import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { OPERATING_HOURS } from '@/lib/businessHours';
 import { Button } from '@/components/ui/button';
@@ -185,7 +184,6 @@ export default function ServiceDetail() {
           canonical={canonicalUrl}
           noindex={false}
         />
-        <Navbar />
         <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-28 pb-16 space-y-8 animate-pulse" aria-busy="true" aria-label="Loading service specification">
           <div className="flex items-center gap-2">
             <div className="h-4 w-24 rounded-md bg-slate-200 dark:bg-slate-800" />
@@ -226,7 +224,6 @@ export default function ServiceDetail() {
           canonical={canonicalUrl}
           noindex={false}
         />
-        <Navbar />
         <main className="flex-1 max-w-2xl w-full mx-auto px-4 pt-28 pb-16 text-center space-y-6">
           <div className="w-16 h-16 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 rounded-2xl flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
             <HelpCircle className="w-8 h-8" />
@@ -274,7 +271,6 @@ export default function ServiceDetail() {
           canonical={`${SITE_URL}${pathPart}`}
           noindex={false}
         />
-        <Navbar />
         <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-28 pb-16 space-y-8 animate-pulse" aria-busy="true" aria-label="Redirecting to verified service specification">
           <div className="h-5 w-48 rounded-md bg-slate-200 dark:bg-slate-800" />
           <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-4">
@@ -298,7 +294,6 @@ export default function ServiceDetail() {
           canonical={`${SITE_URL}/services/${cleanSlug}`}
           noindex={true}
         />
-        <Navbar />
         <main className="flex-1 max-w-2xl w-full mx-auto px-4 pt-28 pb-16 text-center space-y-6">
           <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl flex items-center justify-center mx-auto text-slate-600 dark:text-slate-400">
             <HelpCircle className="w-8 h-8" />
@@ -344,7 +339,6 @@ export default function ServiceDetail() {
         canonical={`${SITE_URL}/services/${slug}`}
         jsonLd={pageJsonLd}
       />
-      <Navbar />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-24 sm:pt-28 lg:pt-32 pb-16 space-y-6 sm:space-y-8">
         {/* Dedicated Breadcrumb Container */}

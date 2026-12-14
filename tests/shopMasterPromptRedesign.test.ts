@@ -14,8 +14,7 @@ test('Master Prompt — Shop Page Redesign, 4-Banner System, Navigation & Scope 
 
   const shopCode = read('src/pages/Shop.tsx');
   const pdpCode = read('src/pages/ShopProductDetailPage.tsx');
-  const headerCode = read('src/components/shop/ShopHeader.tsx');
-  const drawerCode = read('src/components/shop/ShopMobileDrawer.tsx');
+  const navbarCode = read('src/components/Navbar.tsx');
   const bottomNavCode = read('src/components/common/MobileBottomNav.tsx');
   const heroFourCode = read('src/components/shop/ShopHeroFourBanner.tsx');
   const bannersPageCode = read('src/pages/dashboard/shop/ShopBannersPage.tsx');
@@ -52,38 +51,28 @@ test('Master Prompt — Shop Page Redesign, 4-Banner System, Navigation & Scope 
     assert.match(bannerDialogCode, /Live Banner Preview/);
   });
 
-  await t.test('2. Dedicated Shop Header Desktop 2-Row & Mobile Inline Pill Search (Zero Mobile Sign In)', () => {
-    assert.match(headerCode, /Search in smartphones and iPhones\.\.\./);
-    ['Home', 'Services', 'Smartphones', 'iPhones', 'Android', 'iPads', 'Tablets', 'Track Repair'].forEach((label) => {
-      assert.ok(headerCode.includes(`'${label}'`), `Desktop header nav includes ${label}`);
+  await t.test('2. Unified Header & Shared PublicSiteLayout across all public routes', () => {
+    assert.equal(fs.existsSync(path.join(root, 'src/components/shop/ShopHeader.tsx')), false);
+    assert.equal(fs.existsSync(path.join(root, 'src/components/shop/ShopMobileDrawer.tsx')), false);
+    assert.match(appCode, /<Navbar \/>/);
+    assert.doesNotMatch(shopCode, /ShopHeader|ShopMobileDrawer/);
+    assert.doesNotMatch(pdpCode, /ShopHeader|ShopMobileDrawer/);
+    ['Home', 'Services', 'Shop', 'Track Repair', 'About', 'Contact', 'Sign In'].forEach((label) => {
+      assert.ok(navbarCode.includes(`'${label}'`), `Unified Navbar includes ${label}`);
     });
-    const mobileStart = headerCode.indexOf('<div className="lg:hidden relative"');
-    assert.ok(mobileStart > 0);
-    const mobileHeaderBody = headerCode.slice(mobileStart).replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
-    assert.match(mobileHeaderBody, /rounded-full/);
-    assert.match(mobileHeaderBody, /placeholder="Search\.\.\."/);
-    assert.doesNotMatch(mobileHeaderBody, /Sign In|Login|My Account|Dashboard/i);
+    ['Smartphones', 'iPhones', 'Android Phones', 'iPads', 'Tablets'].forEach((label) => {
+      assert.ok(navbarCode.includes(`'${label}'`), `Unified Navbar Shop sub-items include ${label}`);
+    });
   });
 
-  await t.test('3. Right-Side Mobile Drawer has exact 10 links & Route-Scoped Mobile Bottom Nav avoids Shop and WhatsApp collision', async () => {
-    const expectedDrawerLinks = [
-      'Home',
-      'Services',
-      'Shop',
-      'Smartphones',
-      'iPhones',
-      'Android Phones',
-      'iPads',
-      'Tablets',
-      'Track Repair',
-      'Contact Us',
-    ];
-    expectedDrawerLinks.forEach((label) => {
-      assert.ok(drawerCode.includes(`'${label}'`), `Drawer includes link ${label}`);
-    });
-    assert.match(drawerCode, /right-0/);
-    assert.match(drawerCode, /document\.body\.style\.overflow = 'hidden'/);
-    assert.match(drawerCode, /Escape/);
+  await t.test('3. Unified Right-Side Mobile Drawer & Route-Scoped Mobile Bottom Nav', async () => {
+    assert.match(navbarCode, /id="mobile-nav-drawer"/);
+    assert.match(navbarCode, /right-0/);
+    assert.match(navbarCode, /env\(safe-area-inset-top\)/);
+    assert.match(navbarCode, /env\(safe-area-inset-bottom\)/);
+    assert.match(navbarCode, /Connect With MTS Lab/);
+    assert.match(navbarCode, /document\.body\.style\.overflow = 'hidden'/);
+    assert.match(navbarCode, /Escape/);
 
     const { isBottomNavAllowedRoute } = await import('../src/components/common/MobileBottomNav');
     assert.equal(isBottomNavAllowedRoute('/'), true);

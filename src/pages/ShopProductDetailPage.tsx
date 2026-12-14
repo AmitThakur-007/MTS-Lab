@@ -22,8 +22,6 @@ import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
 import { cn } from '@/lib/utils';
 import { formatNPR } from '@/lib/format';
 import Footer from '@/components/Footer';
-import { ShopHeader } from '@/components/shop/ShopHeader';
-import { ShopMobileDrawer } from '@/components/shop/ShopMobileDrawer';
 import { PageSeo } from '@/components/Seo';
 import {
   SITE_URL,
@@ -65,8 +63,6 @@ export default function ShopProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [headerSearch, setHeaderSearch] = useState('');
   const galleryTouchStartXRef = useRef<number | null>(null);
 
   const loadProduct = useCallback(
@@ -191,13 +187,7 @@ export default function ShopProductDetailPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
-        <ShopHeader
-          searchQuery={headerSearch}
-          onSearchChange={setHeaderSearch}
-          onOpenMobileDrawer={() => setDrawerOpen(true)}
-        />
-        <ShopMobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
-        <main className="flex-1">
+        <main className="flex-1 pt-[84px] sm:pt-24 lg:pt-28">
           <ShopProductProfileSkeleton />
         </main>
         <Footer />
@@ -212,13 +202,7 @@ export default function ShopProductDetailPage() {
   if (loadError && !product) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
-        <ShopHeader
-          searchQuery={headerSearch}
-          onSearchChange={setHeaderSearch}
-          onOpenMobileDrawer={() => setDrawerOpen(true)}
-        />
-        <ShopMobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
-        <main className="flex-1 flex items-center justify-center px-4 pt-16 pb-20">
+        <main className="flex-1 flex items-center justify-center px-4 pt-[84px] sm:pt-24 lg:pt-28 pb-20">
           <div className="max-w-lg w-full rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center space-y-5 shadow-sm">
             <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400">
               <AlertTriangle className="w-8 h-8" aria-hidden="true" />
@@ -268,13 +252,7 @@ export default function ShopProductDetailPage() {
           noindex={true}
           nofollow={true}
         />
-        <ShopHeader
-          searchQuery={headerSearch}
-          onSearchChange={setHeaderSearch}
-          onOpenMobileDrawer={() => setDrawerOpen(true)}
-        />
-        <ShopMobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
-        <main className="flex-1 flex items-center justify-center px-4 pt-16 pb-20">
+        <main className="flex-1 flex items-center justify-center px-4 pt-[84px] sm:pt-24 lg:pt-28 pb-20">
           <div className="max-w-lg w-full rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center space-y-5 shadow-sm">
             <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center mx-auto text-slate-400">
               <Package className="w-8 h-8" aria-hidden="true" />
@@ -359,14 +337,7 @@ export default function ShopProductDetailPage() {
         nofollow={Boolean(product.noIndex)}
       />
 
-      <ShopHeader
-        searchQuery={headerSearch}
-        onSearchChange={setHeaderSearch}
-        onOpenMobileDrawer={() => setDrawerOpen(true)}
-      />
-      <ShopMobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
-
-      <main className="flex-1 pt-8 sm:pt-10 pb-24 md:pb-20">
+      <main className="flex-1 pt-[84px] sm:pt-24 lg:pt-28 pb-24 md:pb-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           {/* 1. Breadcrumb */}
           <nav

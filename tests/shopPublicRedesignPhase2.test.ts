@@ -54,9 +54,8 @@ function makeSampleProduct(overrides: Partial<ShopProductRecord> = {}): ShopProd
 test('Phase 2 — MTS Lab Public Shop Light/Dark, UX & Backend Search/Filter Upgrades', async (t) => {
   const root = process.cwd();
   const shopCode = fs.readFileSync(path.join(root, 'src/pages/Shop.tsx'), 'utf-8');
-  const shopHeaderCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopHeader.tsx'), 'utf-8');
+  const navbarCode = fs.readFileSync(path.join(root, 'src/components/Navbar.tsx'), 'utf-8');
   const heroBannerCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopHeroFourBanner.tsx'), 'utf-8');
-  const drawerCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopMobileDrawer.tsx'), 'utf-8');
   const pdpCode = fs.readFileSync(path.join(root, 'src/pages/ShopProductDetailPage.tsx'), 'utf-8');
   const skeletonsCode = fs.readFileSync(path.join(root, 'src/components/shop/ShopSkeletons.tsx'), 'utf-8');
   const storageCode = fs.readFileSync(path.join(root, 'api/_server/services/shopStorage.ts'), 'utf-8');
@@ -86,17 +85,18 @@ test('Phase 2 — MTS Lab Public Shop Light/Dark, UX & Backend Search/Filter Upg
     );
   });
 
-  await t.test('2. Live ShopHeader search bar + AbortController + Retry UI', () => {
-    assert.match(shopHeaderCode, /Search in smartphones and iPhones\.\.\./);
-    assert.match(shopHeaderCode, /new AbortController\(\)/);
+  await t.test('2. Unified Shop search bar + Device Filter Pills + AbortController + Retry UI', () => {
+    assert.match(navbarCode, /id="navbar-shop-pill-search-input"/);
+    assert.match(shopCode, /id="shop-device-filters"/);
+    assert.doesNotMatch(shopCode, /id="shop-catalog-search-input"/);
     assert.match(shopCode, /new AbortController\(\)/, 'Shop catalog fetching must cancel stale requests with AbortController');
     assert.match(shopCode, /loadError/, 'Shop storefront must surface an error banner with Retry action');
     assert.match(shopCode, /Retry Loading/, 'Shop error UI must render a Retry action');
     assert.match(pdpCode, /loadError/, 'Product detail page must distinguish transient load errors from 404');
   });
 
-  await t.test('3. Right-side mobile drawer, hero touch swipe, 2-col mobile grid & 4/5-col desktop grid', () => {
-    assert.match(drawerCode, /shop-mobile-drawer/);
+  await t.test('3. Unified right-side mobile drawer, hero touch swipe, 2-col mobile grid & 4/5-col desktop grid', () => {
+    assert.match(navbarCode, /mobile-nav-drawer/);
     assert.match(heroBannerCode, /onTouchStart=\{handleTouchStart\}/);
     assert.match(heroBannerCode, /onTouchEnd=\{handleTouchEnd\}/);
     assert.match(shopCode, /grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5/);

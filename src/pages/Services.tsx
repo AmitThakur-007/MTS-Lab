@@ -56,7 +56,6 @@ import {
 } from '@/components/icons/RepairServiceIcons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useAuthStore } from '@/store/authStore';
 import { useServiceCache } from '@/store/serviceCache';
@@ -939,7 +938,6 @@ export default function Services() {
         noindex={false}
         jsonLd={getLocalBusinessJsonLd()}
       />
-      <Navbar />
 
       <main className="flex-1 pt-[84px] sm:pt-24 lg:pt-[104px] pb-16 px-3 sm:px-4 md:px-6 lg:px-8 max-w-7xl 2xl:max-w-[1600px] min-[1800px]:max-w-[1850px] mx-auto w-full space-y-3 sm:space-y-4">
         <h1 className="sr-only">Repair Services</h1>

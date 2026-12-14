@@ -25,6 +25,7 @@ export function isBottomNavAllowedRoute(pathname: string): boolean {
     normalized.startsWith('/shop/') ||
     normalized === '/services' ||
     normalized === '/track' ||
+    normalized === '/track-repair' ||
     normalized === '/contact'
   );
 }
@@ -233,7 +234,9 @@ export default function MobileBottomNav() {
           const isActive =
             item.href === '/shop'
               ? normalizedPath === '/shop' || normalizedPath.startsWith('/shop/')
-              : normalizedPath === item.href;
+              : item.href === '/track'
+                ? normalizedPath === '/track' || normalizedPath === '/track-repair'
+                : normalizedPath === item.href;
 
           return (
             <Link
