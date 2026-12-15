@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { authenticate, AuthRequest } from '../middleware/auth';
+import { authorize } from '../middleware/rbac';
 import { createExcelBuffer } from '../services/excelService';
 import {
   queryDamageRecords,
@@ -12,6 +13,15 @@ import {
 } from '../services/damageStorage';
 
 const router = Router();
+const DAMAGE_STAFF_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'MANAGER',
+  'RECEPTIONIST',
+  'LEAD_TECHNICIAN',
+  'TECHNICIAN',
+  'TECHNICAL_ASSISTANT',
+];
 
 // Helper to check if role has team-wide management/view privileges
 function isElevatedRole(role?: string): boolean {
@@ -26,7 +36,7 @@ function canModifyDamage(role?: string): boolean {
 // =========================================================================
 // 1. GET /api/repair-damage/server-time
 // =========================================================================
-router.get('/server-time', authenticate, (_req: AuthRequest, res: Response) => {
+router.get('/server-time', authenticate, authorize(DAMAGE_STAFF_ROLES), (_req: AuthRequest, res: Response) => {
   const npt = getNepalDateTime();
   return res.json({
     success: true,
@@ -40,7 +50,7 @@ router.get('/server-time', authenticate, (_req: AuthRequest, res: Response) => {
 // =========================================================================
 // 2. GET /api/repair-damage/overview
 // =========================================================================
-router.get('/overview', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/overview', authenticate, authorize(DAMAGE_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const userRole = req.user?.role;
     const userId = req.user?.id;
@@ -71,7 +81,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
 // =========================================================================
 // 3. GET /api/repair-damage/components
 // =========================================================================
-router.get('/components', authenticate, async (_req: AuthRequest, res: Response) => {
+router.get('/components', authenticate, authorize(DAMAGE_STAFF_ROLES), async (_req: AuthRequest, res: Response) => {
   try {
     const standardComponents = [
       'Display Panel',
@@ -105,7 +115,7 @@ router.get('/components', authenticate, async (_req: AuthRequest, res: Response)
 // =========================================================================
 // 4. GET /api/repair-damage
 // =========================================================================
-router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/', authenticate, authorize(DAMAGE_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const userRole = req.user?.role;
     const userId = req.user?.id;
@@ -200,9 +210,68 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // =========================================================================
+// 4.5 GET /api/repair-damage/export (Placed before /:id to avoid route shadowing)
+// =========================================================================
+router.get('/export', authenticate, authorize(DAMAGE_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const userRole = req.user?.role;
+    const userId = req.user?.id;
+
+    let targetStaffId = req.query.staffId ? String(req.query.staffId) : undefined;
+    if (!isElevatedRole(userRole)) {
+      targetStaffId = userId;
+    }
+
+    const { role, component, damageType, date, month, year, startDate, endDate, search } = req.query;
+
+    const result = await queryDamageRecords({
+      staffId: targetStaffId,
+      role: role && role !== 'ALL' ? String(role) : undefined,
+      component: component && component !== 'ALL' ? String(component) : undefined,
+      damageType: damageType && damageType !== 'ALL' ? String(damageType) : undefined,
+      date: date ? String(date) : undefined,
+      month: month ? String(month) : undefined,
+      year: year ? String(year) : undefined,
+      startDate: startDate ? String(startDate) : undefined,
+      endDate: endDate ? String(endDate) : undefined,
+      search: search ? String(search) : undefined,
+      limit: 1000,
+    });
+
+    const rows = result.records.map((r: any) => ({
+      'Record #': r.recordNumber,
+      'Staff Name': r.staffName,
+      'Role': r.staffRole?.replace(/_/g, ' '),
+      'Damaged Component': r.damagedComponent,
+      'Damage Type': r.damageType || 'Accidental',
+      'Device Model': `${r.deviceBrand || ''} ${r.deviceModel || ''}`.trim() || '—',
+      'Repair Job #': r.repairNumber ? `#${r.repairNumber}` : '—',
+      'Incident Date': r.damageDate,
+      'Incident Time': r.damageTime || '—',
+      'Quantity': r.quantity || 1,
+      'Estimated Cost (NPR)': r.estimatedCost !== null && r.estimatedCost !== undefined ? Number(r.estimatedCost) : '—',
+      'Damage Description': r.damageDescription,
+      'Recorded By': `${r.recordedByName || 'System'} (${r.recordedByRole || 'MANAGER'})`,
+      'Status': r.status || 'ACTIVE',
+    }));
+
+    const buffer = await createExcelBuffer('Repair Damage Log', rows);
+    const nptDate = getNepalDateTime().date;
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `attachment; filename="MTS_Repair_Damage_${nptDate}.xlsx"`);
+    return res.send(buffer);
+  } catch (err: any) {
+    console.error('[EXPORT DAMAGE ERROR]', err);
+    return res.status(500).json({ error: 'Failed to export damage records.' });
+  }
+});
+
+// =========================================================================
 // 5. GET /api/repair-damage/:id
 // =========================================================================
-router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/:id', authenticate, authorize(DAMAGE_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const userRole = req.user?.role;
@@ -416,62 +485,5 @@ router.delete('/:id', authenticate, async (req: AuthRequest, res: Response) => {
   }
 });
 
-// =========================================================================
-// 9. GET /api/repair-damage/export
-// =========================================================================
-router.get('/export', authenticate, async (req: AuthRequest, res: Response) => {
-  try {
-    const userRole = req.user?.role;
-    const userId = req.user?.id;
-
-    let targetStaffId = req.query.staffId ? String(req.query.staffId) : undefined;
-    if (!isElevatedRole(userRole)) {
-      targetStaffId = userId;
-    }
-
-    const { role, component, damageType, date, month, year, startDate, endDate, search } = req.query;
-
-    const result = await queryDamageRecords({
-      staffId: targetStaffId,
-      role: role && role !== 'ALL' ? String(role) : undefined,
-      component: component && component !== 'ALL' ? String(component) : undefined,
-      damageType: damageType && damageType !== 'ALL' ? String(damageType) : undefined,
-      date: date ? String(date) : undefined,
-      month: month ? String(month) : undefined,
-      year: year ? String(year) : undefined,
-      startDate: startDate ? String(startDate) : undefined,
-      endDate: endDate ? String(endDate) : undefined,
-      search: search ? String(search) : undefined,
-      limit: 1000,
-    });
-
-    const rows = result.records.map((r: any) => ({
-      'Record #': r.recordNumber,
-      'Staff Name': r.staffName,
-      'Role': r.staffRole?.replace(/_/g, ' '),
-      'Damaged Component': r.damagedComponent,
-      'Damage Type': r.damageType || 'Accidental',
-      'Device Model': `${r.deviceBrand || ''} ${r.deviceModel || ''}`.trim() || '—',
-      'Repair Job #': r.repairNumber ? `#${r.repairNumber}` : '—',
-      'Incident Date': r.damageDate,
-      'Incident Time': r.damageTime || '—',
-      'Quantity': r.quantity || 1,
-      'Estimated Cost (NPR)': r.estimatedCost !== null && r.estimatedCost !== undefined ? Number(r.estimatedCost) : '—',
-      'Damage Description': r.damageDescription,
-      'Recorded By': `${r.recordedByName || 'System'} (${r.recordedByRole || 'MANAGER'})`,
-      'Status': r.status || 'ACTIVE',
-    }));
-
-    const buffer = createExcelBuffer('Repair Damage Log', rows);
-    const nptDate = getNepalDateTime().date;
-
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="MTS_Repair_Damage_${nptDate}.xlsx"`);
-    return res.send(buffer);
-  } catch (err: any) {
-    console.error('[EXPORT DAMAGE ERROR]', err);
-    return res.status(500).json({ error: 'Failed to export damage records.' });
-  }
-});
-
 export default router;
+

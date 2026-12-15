@@ -1,5 +1,4 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { DEFAULT_DEVICE_BRAND, normalizeDeviceBrandOrDefault } from './deviceBrands';
 
 const PRODUCTION_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
 const PRODUCTION_SUPABASE_ANON_KEY =
@@ -80,41 +79,14 @@ export const supabase = getSupabaseClient();
 export default supabase;
 
 /**
- * Sanitize repair object for Supabase Realtime synchronization
+ * Sanitize repair object for Supabase Realtime synchronization (strict non-PII allowlist)
  */
 export function sanitizeRepairForSupabase(repair: any) {
   if (!repair) return null;
   return {
     id: String(repair.id || ''),
-    repairNumber: String(repair.repairNumber || ''),
-    customerId: repair.customerId ? String(repair.customerId) : (repair.customer?.id ? String(repair.customer.id) : null),
-    customerName: String(repair.customerName || repair.customer?.name || ''),
-    customerPhone: String(repair.customerPhone || repair.customer?.phone || ''),
-    customerEmail: repair.customerEmail || repair.customer?.email || null,
-    customerAddress: repair.customerAddress || repair.customer?.address || null,
-    deviceBrand: normalizeDeviceBrandOrDefault(repair.deviceBrand, DEFAULT_DEVICE_BRAND),
-    deviceModel: String(repair.deviceModel || ''),
-    imeiNumber: repair.imeiNumber || null,
-    deviceCondition: repair.deviceCondition || 'Fair',
-    problemDescription: repair.problemDescription || '',
-    accessoriesReceived: repair.accessoriesReceived || null,
-    estimatedCost: Number(repair.estimatedCost ?? repair.totalCost ?? 0),
-    advancePaid: Number(repair.advancePaid ?? 0),
-    totalPaid: Number(repair.totalPaid ?? repair.advancePaid ?? 0),
-    paymentStatus: repair.paymentStatus || 'UNPAID',
-    technicianId: repair.technicianId || repair.technician?.id || null,
-    technician: repair.technician ? {
-      id: String(repair.technician.id || ''),
-      name: String(repair.technician.name || ''),
-      role: String(repair.technician.role || 'TECHNICIAN')
-    } : null,
     status: String(repair.status || 'RECEIVED'),
     priority: String(repair.priority || 'NORMAL').toUpperCase().trim(),
-    priorityUpdatedAt: repair.priorityUpdatedAt ? new Date(repair.priorityUpdatedAt).toISOString() : null,
-    partsUsed: repair.partsUsed || null,
-    remarks: repair.remarks || null,
-    expectedCompletionDate: repair.expectedCompletionDate ? new Date(repair.expectedCompletionDate).toISOString() : null,
-    createdAt: repair.createdAt ? new Date(repair.createdAt).toISOString() : new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     lastSyncTimestamp: Date.now()
   };
@@ -184,7 +156,6 @@ export async function syncRepairToSupabase(repair: any) {
       action: 'UPDATE',
       id: String(repair.id),
       data: sanitized,
-      ...sanitized
     });
   } catch (err) {
     console.warn('[SUPABASE REALTIME] Sync repair notice:', err);
@@ -207,13 +178,12 @@ export async function deleteRepairFromSupabase(repairId: string) {
 }
 
 /**
- * Broadcast general entity sync to Supabase Realtime Channel
+ * Broadcast minimal non-PII entity sync signal to Supabase Realtime Channel
  */
 export async function syncEntityToSupabase(entityName: string, id: string, data: any) {
   if (!entityName || !id || !data) return;
   try {
     await broadcastClientChannelEvent(`${entityName.toLowerCase()}_sync`, {
-      ...data,
       entity: entityName.toLowerCase(),
       id: String(id),
       updatedAt: data.updatedAt ? new Date(data.updatedAt).toISOString() : new Date().toISOString(),

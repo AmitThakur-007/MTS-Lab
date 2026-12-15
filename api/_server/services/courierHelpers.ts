@@ -558,9 +558,10 @@ export function computeCourierStats(records: any[], refDate: Date = new Date()) 
 }
 
 function csvSafeCell(val: unknown): string {
-  let str = val === null || val === undefined ? '' : String(val);
-  // Neutralize CSV formula injection (Excel / Google Sheets)
-  if (/^[=+\-@\t\r]/.test(str)) {
+  let str = val === null || val === undefined ? '' : String(val).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+  // Neutralize CSV formula injection including leading-whitespace formula prefixes (Excel / Google Sheets)
+  const trimmedStart = str.replace(/^[\s\uFEFF\xA0]+/, '');
+  if (/^[=+\-@]/.test(trimmedStart) || /^[\t\r]/.test(str)) {
     str = `'${str}`;
   }
   const escaped = str.replace(/"/g, '""');

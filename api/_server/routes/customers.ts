@@ -10,6 +10,7 @@ import {
   getCustomerNotificationSummary,
   getSmsNotificationsForCustomer,
 } from '../services/smsStorage';
+import { sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
 
 const router = Router();
 
@@ -164,15 +165,17 @@ router.get('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'REC
 
       // Search query: supports Name, Phone (normalized or raw), Customer ID, Email
       if (search) {
-        const s = String(search).trim();
-        const cleanedPhone = cleanNepalPhone(s);
+        const s = sanitizePostgrestLikeTerm(search, 120);
+        const cleanedPhone = sanitizePostgrestLikeTerm(cleanNepalPhone(s), 40);
 
-        if (cleanedPhone && cleanedPhone.length >= 3 && cleanedPhone !== s) {
-          query = query.or(
-            `name.ilike.%${s}%,phone.ilike.%${s}%,phone.ilike.%${cleanedPhone}%,customerId.ilike.%${s}%,email.ilike.%${s}%`
-          );
-        } else {
-          query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,customerId.ilike.%${s}%,email.ilike.%${s}%`);
+        if (s) {
+          if (cleanedPhone && cleanedPhone.length >= 3 && cleanedPhone !== s) {
+            query = query.or(
+              `name.ilike.%${s}%,phone.ilike.%${s}%,phone.ilike.%${cleanedPhone}%,customerId.ilike.%${s}%,email.ilike.%${s}%`
+            );
+          } else {
+            query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,customerId.ilike.%${s}%,email.ilike.%${s}%`);
+          }
         }
       }
 
@@ -311,8 +314,11 @@ router.get('/lookup', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER'
       return res.json([]);
     }
 
-    const searchTerm = queryTerm.trim();
-    const cleaned = cleanNepalPhone(searchTerm);
+    const searchTerm = sanitizePostgrestLikeTerm(queryTerm, 120);
+    if (!searchTerm || searchTerm.length < 2) {
+      return res.json([]);
+    }
+    const cleaned = sanitizePostgrestLikeTerm(cleanNepalPhone(searchTerm), 40);
     let query = supabaseAdmin
       .from('Customer')
       .select('id, customerId, name, phone, email, address, district, municipality, landmark')
@@ -344,8 +350,11 @@ router.get('/search', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER'
       return res.json([]);
     }
 
-    const term = String(q).trim();
-    const cleaned = cleanNepalPhone(term);
+    const term = sanitizePostgrestLikeTerm(q, 120);
+    if (!term) {
+      return res.json([]);
+    }
+    const cleaned = sanitizePostgrestLikeTerm(cleanNepalPhone(term), 40);
     let query = supabaseAdmin
       .from('Customer')
       .select('id, customerId, name, phone, alternativePhone, email, district, municipality, address, landmark')

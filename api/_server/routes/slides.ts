@@ -2,8 +2,10 @@ import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import fs from 'fs';
 import path from 'path';
+import { v4 as uuidv4 } from 'uuid';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize } from '../middleware/rbac';
+import { validateSafeUploadedBuffer } from '../utils/securityHelpers';
 import {
   uploadToCloudinary,
   uploadBase64ToCloudinary,
@@ -21,9 +23,18 @@ import {
 } from '../services/slidesStorage';
 
 const router = Router();
+const SLIDE_ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 }, // 25MB
+  fileFilter: (_req, file, cb) => {
+    const mime = String(file.mimetype || '').toLowerCase();
+    if (mime === 'image/jpg' || mime === 'image/pjpeg' || SLIDE_ALLOWED_IMAGE_MIMES.has(mime)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Unsupported slide image format. Only JPEG, PNG, WebP, and GIF images are allowed.'));
+    }
+  },
 });
 
 // Helper to fetch slides with no-cache headers
@@ -87,8 +98,17 @@ router.post(
       const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
       const uploadedFile = files?.image?.[0] || files?.file?.[0] || (req as any).file;
 
-      // 1. Multipart Form File Upload
+      // 1. Multipart Form File Upload (strict magic-byte validation, no SVG, UUID filename)
       if (uploadedFile) {
+        const validation = validateSafeUploadedBuffer(
+          uploadedFile.buffer,
+          uploadedFile.mimetype,
+          SLIDE_ALLOWED_IMAGE_MIMES
+        );
+        if (validation.valid === false || 'error' in validation) {
+          return res.status(400).json({ error: 'error' in validation ? validation.error : 'Invalid uploaded image.' });
+        }
+
         if (isCloudinaryConfigured()) {
           const result = await uploadToCloudinary(uploadedFile.buffer, {
             folder: 'mts_lab/slides',
@@ -107,8 +127,7 @@ router.post(
         if (!fs.existsSync(uploadDir)) {
           fs.mkdirSync(uploadDir, { recursive: true });
         }
-        const safeOriginalName = uploadedFile.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
-        const fileName = `slide_${Date.now()}_${safeOriginalName}`;
+        const fileName = `slide_${Date.now()}_${uuidv4()}${validation.ext}`;
         const filePath = path.join(uploadDir, fileName);
         fs.writeFileSync(filePath, uploadedFile.buffer);
 
@@ -128,11 +147,26 @@ router.post(
         });
       }
 
-      // 2. Base64 Image Upload
+      // 2. Base64 Image Upload (strict magic-byte validation, no SVG)
       const base64Data = req.body?.base64Image || req.body?.image || req.body?.file;
       if (base64Data && typeof base64Data === 'string') {
+        const matches = String(base64Data).trim().match(/^data:([a-zA-Z0-9.+\/-]+);base64,([A-Za-z0-9+/=\r\n]+)$/);
+        const claimedMime = matches ? matches[1].toLowerCase() : undefined;
+        const rawPayload = matches ? matches[2] : String(base64Data).trim();
+        const buffer = Buffer.from(rawPayload.replace(/\s+/g, ''), 'base64');
+
+        if (!buffer || buffer.length === 0 || buffer.length > 25 * 1024 * 1024) {
+          return res.status(400).json({ error: 'Invalid or oversized base64 image payload.' });
+        }
+
+        const validation = validateSafeUploadedBuffer(buffer, claimedMime, SLIDE_ALLOWED_IMAGE_MIMES);
+        if (validation.valid === false || 'error' in validation) {
+          return res.status(400).json({ error: 'error' in validation ? validation.error : 'Invalid uploaded image.' });
+        }
+
         if (isCloudinaryConfigured()) {
-          const result = await uploadBase64ToCloudinary(base64Data, {
+          const dataUri = `data:${validation.mime};base64,${buffer.toString('base64')}`;
+          const result = await uploadBase64ToCloudinary(dataUri, {
             folder: 'mts_lab/slides',
             resourceType: 'image',
           });
@@ -150,22 +184,7 @@ router.post(
           fs.mkdirSync(uploadDir, { recursive: true });
         }
 
-        const matches = String(base64Data).match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-        let ext = 'jpg';
-        let buffer: Buffer;
-
-        if (matches && matches.length === 3) {
-          const mime = matches[1];
-          if (mime.includes('png')) ext = 'png';
-          else if (mime.includes('webp')) ext = 'webp';
-          else if (mime.includes('avif')) ext = 'avif';
-          else if (mime.includes('gif')) ext = 'gif';
-          buffer = Buffer.from(matches[2], 'base64');
-        } else {
-          buffer = Buffer.from(base64Data, 'base64');
-        }
-
-        const fileName = `slide_${Date.now()}.${ext}`;
+        const fileName = `slide_${Date.now()}_${uuidv4()}${validation.ext}`;
         const filePath = path.join(uploadDir, fileName);
         fs.writeFileSync(filePath, buffer);
 

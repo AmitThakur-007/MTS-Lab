@@ -5,9 +5,12 @@ import crypto from 'crypto';
 const prisma = new PrismaClient();
 const BASE_URL = 'http://localhost:3000';
 
-const OTP_SALT = process.env.OTP_SALT || 'mts-lab-otp-secure-salt-2026';
+const OTP_SALT = process.env.OTP_SALT || '';
+const TEST_ADMIN_EMAIL = process.env.TEST_ADMIN_EMAIL || '';
+const TEST_ADMIN_PASSWORD = process.env.TEST_ADMIN_PASSWORD || '';
 
 function crackOtp(hash: string): string {
+  if (!OTP_SALT) return '';
   for (let i = 100000; i <= 999999; i++) {
     const code = String(i);
     if (crypto.createHmac('sha256', OTP_SALT).update(code).digest('hex') === hash) {
@@ -18,19 +21,22 @@ function crackOtp(hash: string): string {
 }
 
 async function testSuperAdminDashboardFlow() {
+  if (!TEST_ADMIN_EMAIL || !TEST_ADMIN_PASSWORD) {
+    throw new Error('TEST_ADMIN_EMAIL and TEST_ADMIN_PASSWORD env vars are required.');
+  }
   console.log('================================================================');
   console.log('👑 MTS LAB — SUPER ADMIN DASHBOARD LOGIN & FLOW VERIFICATION');
   console.log('================================================================\n');
 
   try {
     // 1. Send Login Credentials to POST /api/auth/login
-    console.log('Step 1: Authenticating with credentials (mtsmobilelab@gmail.com)...');
+    console.log(`Step 1: Authenticating with credentials (${TEST_ADMIN_EMAIL})...`);
     const loginRes = await fetch(`${BASE_URL}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        identity: 'mtsmobilelab@gmail.com',
-        password: 'admin123'
+        identity: TEST_ADMIN_EMAIL,
+        password: TEST_ADMIN_PASSWORD
       })
     });
 

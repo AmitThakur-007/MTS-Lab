@@ -7,17 +7,23 @@ import { v4 as uuidv4 } from 'uuid';
 dotenv.config();
 
 const prisma = new PrismaClient();
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://pirynpugkiurjobrqiqg.supabase.co';
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+if (!SUPABASE_URL || !SUPABASE_KEY) {
+  throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_ANON_KEY) must be set in environment.');
+}
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const EMAIL = 'amitsharma6401790@gmail.com';
-const PASSWORD_RAW = 'Amit@200%date';
-const NAME = 'Amit Sharma';
-const USERNAME = 'amitsharma';
+const EMAIL = process.env.SUPERADMIN_EMAIL || '';
+const PASSWORD_RAW = process.env.SUPERADMIN_PASSWORD || '';
+const NAME = process.env.SUPERADMIN_NAME || 'Super Admin';
+const USERNAME = process.env.SUPERADMIN_USERNAME || 'superadmin';
 const ROLE = 'SUPER_ADMIN';
 
 async function createSuperAdminAccount() {
+  if (!EMAIL || !PASSWORD_RAW) {
+    throw new Error('SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD environment variables are required.');
+  }
   console.log(`================================================================`);
   console.log(`👑 CREATING SUPER ADMIN ACCOUNT`);
   console.log(`Email: ${EMAIL}`);

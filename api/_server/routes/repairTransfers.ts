@@ -10,12 +10,22 @@ import {
 } from '../services/repairTransferService';
 
 const router = Router();
+const TRANSFER_STAFF_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'MANAGER',
+  'RECEPTIONIST',
+  'LEAD_TECHNICIAN',
+  'TECHNICIAN',
+  'TECHNICAL_ASSISTANT',
+];
+const TRANSFER_OVERSIGHT_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'LEAD_TECHNICIAN']);
 
 /**
  * GET /api/repair-transfers/my-requests
  * Returns incoming, outgoing, and pending incoming count for the authenticated technician
  */
-router.get('/my-requests', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/my-requests', authenticate, authorize(TRANSFER_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const result = await getMyTransferRequests(req.user!.id);
     return res.json(result);
@@ -43,11 +53,18 @@ router.get('/all', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', '
  * GET /api/repair-transfers/:id
  * Retrieve a specific transfer request
  */
-router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/:id', authenticate, authorize(TRANSFER_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const transfer = await getTransferRequestById(req.params.id);
     if (!transfer) {
       return res.status(404).json({ error: 'Transfer request not found.' });
+    }
+    const callerRole = String(req.user?.role || '').toUpperCase().trim();
+    const isOversight = TRANSFER_OVERSIGHT_ROLES.has(callerRole);
+    const isParticipant =
+      transfer.senderTechnicianId === req.user!.id || transfer.targetTechnicianId === req.user!.id;
+    if (!isOversight && !isParticipant) {
+      return res.status(403).json({ error: 'Forbidden: You can only view transfer requests you participate in.' });
     }
     return res.json(transfer);
   } catch (err: any) {
@@ -59,7 +76,7 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
  * POST /api/repair-transfers/:id/respond
  * Accept or Reject an incoming transfer request
  */
-router.post('/:id/respond', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/:id/respond', authenticate, authorize(TRANSFER_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { action, responseNote } = req.body;
@@ -88,7 +105,7 @@ router.post('/:id/respond', authenticate, async (req: AuthRequest, res: Response
  * POST /api/repair-transfers/:id/accept
  * Direct alias for accepting a transfer request
  */
-router.post('/:id/accept', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/:id/accept', authenticate, authorize(TRANSFER_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { responseNote } = req.body || {};
@@ -116,7 +133,7 @@ router.post('/:id/accept', authenticate, async (req: AuthRequest, res: Response)
  * POST /api/repair-transfers/:id/reject
  * Direct alias for rejecting a transfer request
  */
-router.post('/:id/reject', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/:id/reject', authenticate, authorize(TRANSFER_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { responseNote } = req.body || {};
@@ -144,7 +161,7 @@ router.post('/:id/reject', authenticate, async (req: AuthRequest, res: Response)
  * POST /api/repair-transfers/:id/cancel
  * Cancel a pending transfer request (by sender or manager)
  */
-router.post('/:id/cancel', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/:id/cancel', authenticate, authorize(TRANSFER_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const result = await cancelTransferRequest({

@@ -7,13 +7,15 @@ const SUPABASE_URL = process.env.SUPABASE_URL || 'https://pirynpugkiurjobrqiqg.s
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-const EMAIL = 'amitsharma6401790@gmail.com';
-const PASSWORD = 'Amit@200%date';
+const EMAIL = process.env.TEST_SUPERADMIN_EMAIL || '';
+const PASSWORD = process.env.TEST_SUPERADMIN_PASSWORD || '';
 
 async function testAmitSuperAdminLogin() {
+  if (!EMAIL || !PASSWORD) {
+    throw new Error('TEST_SUPERADMIN_EMAIL and TEST_SUPERADMIN_PASSWORD environment variables are required.');
+  }
   console.log('================================================================');
-  console.log('👑 TESTING SUPABASE AUTH LOGIN FOR AMIT SHARMA (SUPER_ADMIN)');
-  console.log(`Email: ${EMAIL}`);
+  console.log('👑 TESTING SUPABASE AUTH LOGIN FOR SUPER_ADMIN');
   console.log('================================================================\n');
 
   // 1. Supabase Auth direct login

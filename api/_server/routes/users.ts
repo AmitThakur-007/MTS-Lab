@@ -1,20 +1,44 @@
-import { Router, Request, Response } from 'express';
+import { Router, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
 import { authenticate, AuthRequest, invalidateAuthCache } from '../middleware/auth';
 import { authorize, normalizeRole } from '../middleware/rbac';
 import { broadcastServerChange } from '../services/realtimeSync';
-import { logAudit, logAuditFromRequest } from '../services/auditService';
+import { logAuditFromRequest } from '../services/auditService';
 
 const router = Router();
 
-// 1. GET /api/users & GET /api/staff
-router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
+const STAFF_DIRECTORY_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'MANAGER',
+  'RECEPTIONIST',
+  'LEAD_TECHNICIAN',
+  'TECHNICIAN',
+  'TECHNICAL_ASSISTANT',
+  'INVENTORY_MANAGER',
+  'ACCOUNTANT',
+];
+
+const VALID_USER_ROLES = new Set([...STAFF_DIRECTORY_ROLES, 'CUSTOMER']);
+
+const ADMIN_SAFE_USER_COLUMNS =
+  'id, email, username, name, role, phoneNumber, department, address, profileImage, branchId, accountStatus, isActive, emailVerified, twoFactorEnabled, twoFactorType, lastLoginAt, createdAt, updatedAt';
+
+const STAFF_DIRECTORY_COLUMNS =
+  'id, username, name, role, department, profileImage, branchId, accountStatus, isActive';
+
+// 1. GET /api/users & GET /api/staff (Staff roles only — CUSTOMER blocked; non-admin receives assignment-safe projection)
+router.get('/', authenticate, authorize(STAFF_DIRECTORY_ROLES), async (req: AuthRequest, res: Response) => {
   try {
+    const callerRole = normalizeRole(req.user!.role);
+    const isAdminOrSuperAdmin = callerRole === 'SUPER_ADMIN' || callerRole === 'ADMIN';
+    const selectCols = isAdminOrSuperAdmin ? ADMIN_SAFE_USER_COLUMNS : STAFF_DIRECTORY_COLUMNS;
+
     const { data: users, error } = await supabaseAdmin
       .from('User')
-      .select('id, email, username, name, role, phoneNumber, department, address, profileImage, branchId, accountStatus, isActive, emailVerified, twoFactorEnabled, twoFactorType, lastLoginAt, createdAt, updatedAt')
+      .select(selectCols)
       .is('deletedAt', null)
       .order('name', { ascending: true });
 
@@ -26,6 +50,28 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
     return res.json(users || []);
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to fetch staff members.' });
+  }
+});
+
+// 1b. GET /api/users/staff (Minimal active staff list for technician/transfer selectors)
+router.get('/staff', authenticate, authorize(STAFF_DIRECTORY_ROLES), async (_req: AuthRequest, res: Response) => {
+  try {
+    const { data: users, error } = await supabaseAdmin
+      .from('User')
+      .select(STAFF_DIRECTORY_COLUMNS)
+      .is('deletedAt', null)
+      .eq('isActive', true)
+      .neq('role', 'CUSTOMER')
+      .order('name', { ascending: true });
+
+    if (error) {
+      console.error('[USERS STAFF GET ERROR]', error);
+      return res.status(500).json({ error: 'Failed to fetch staff list.' });
+    }
+
+    return res.json(users || []);
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Failed to fetch staff list.' });
   }
 });
 
@@ -48,8 +94,31 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
       return res.status(400).json({ error: 'Name and email are required to create a staff member.' });
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
-    const normalizedTargetRole = normalizeRole(role);
+    if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ error: 'A strong password of at least 8 characters is required.' });
+    }
+
+    const callerRole = normalizeRole(req.user!.role);
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const normalizedTargetRole = normalizeRole(String(role || 'RECEPTIONIST'));
+
+    if (!VALID_USER_ROLES.has(normalizedTargetRole)) {
+      return res.status(400).json({ error: 'Invalid role specified.' });
+    }
+
+    if (normalizedTargetRole === 'SUPER_ADMIN' && callerRole !== 'SUPER_ADMIN') {
+      logAuditFromRequest(req, {
+        action: 'UNAUTHORIZED_PRIVILEGE_ESCALATION',
+        resource: 'User',
+        status: 'DENIED',
+        details: {
+          reason: 'ADMIN attempted to create a SUPER_ADMIN account.',
+          targetEmail: normalizedEmail,
+          attemptedRole: normalizedTargetRole,
+        },
+      }).catch(() => {});
+      return res.status(403).json({ error: 'Only a Super Admin can create a Super Admin account.' });
+    }
 
     // Check if user already exists in public.User
     const { data: existingUsers } = await supabaseAdmin
@@ -65,8 +134,7 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
       }
     }
 
-    const defaultPassword = password || 'MtsLab@2026';
-    const passwordHash = await bcrypt.hash(defaultPassword, 10);
+    const passwordHash = await bcrypt.hash(password, 10);
     let userId = uuidv4();
     let supabaseUid: string | null = null;
 
@@ -74,9 +142,9 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
     try {
       const { data: authUser, error: authErr } = await supabaseAdmin.auth.admin.createUser({
         email: normalizedEmail,
-        password: defaultPassword,
+        password,
         email_confirm: true,
-        user_metadata: { name, role: normalizedTargetRole },
+        user_metadata: { name: String(name).trim(), role: normalizedTargetRole },
       });
 
       if (!authErr && authUser?.user) {
@@ -91,12 +159,12 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
       id: userId,
       supabaseUid: supabaseUid || userId,
       email: normalizedEmail,
-      name: name.trim(),
+      name: String(name).trim(),
       password: passwordHash,
       role: normalizedTargetRole,
-      phoneNumber: phoneNumber ? phoneNumber.trim() : null,
-      department: department ? department.trim() : null,
-      address: address ? address.trim() : null,
+      phoneNumber: phoneNumber ? String(phoneNumber).trim() : null,
+      department: department ? String(department).trim() : null,
+      address: address ? String(address).trim() : null,
       branchId: branchId || null,
       accountStatus: 'ACTIVE',
       isActive: true,
@@ -110,7 +178,7 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
     const { data: insertedUser, error: insertErr } = await supabaseAdmin
       .from('User')
       .insert([newStaff])
-      .select('*')
+      .select(ADMIN_SAFE_USER_COLUMNS)
       .single();
 
     if (insertErr) {
@@ -138,7 +206,10 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
       },
     });
 
-    await broadcastServerChange('User', 'CREATE', insertedUser.id, insertedUser);
+    await broadcastServerChange('User', 'CREATE', insertedUser.id, {
+      id: insertedUser.id,
+      updatedAt: insertedUser.updatedAt,
+    });
 
     return res.status(201).json(insertedUser);
   } catch (err: any) {
@@ -163,13 +234,16 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       accountStatus,
       isActive,
       password,
+      currentPassword,
       twoFactorEnabled,
       emailVerified,
     } = req.body;
 
     const callerRole = normalizeRole(req.user!.role);
     const isSelf = req.user!.id === id;
-    const isSuperAdminOrAdmin = callerRole === 'SUPER_ADMIN' || callerRole === 'ADMIN';
+    const callerIsSuperAdmin = callerRole === 'SUPER_ADMIN';
+    const callerIsAdmin = callerRole === 'ADMIN';
+    const isSuperAdminOrAdmin = callerIsSuperAdmin || callerIsAdmin;
 
     if (!isSelf && !isSuperAdminOrAdmin) {
       logAuditFromRequest(req, {
@@ -184,9 +258,26 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 
     const { data: existingUser } = await supabaseAdmin
       .from('User')
-      .select('*')
+      .select('id, email, name, role, department, phoneNumber, accountStatus, isActive, twoFactorEnabled, password')
       .eq('id', id)
+      .is('deletedAt', null)
       .maybeSingle();
+
+    if (!existingUser) {
+      return res.status(404).json({ error: 'Staff member not found.' });
+    }
+
+    const targetCurrentRole = normalizeRole(existingUser.role);
+    if (targetCurrentRole === 'SUPER_ADMIN' && !callerIsSuperAdmin) {
+      logAuditFromRequest(req, {
+        action: 'UNAUTHORIZED_PRIVILEGE_ESCALATION',
+        resource: 'User',
+        resourceId: id,
+        status: 'DENIED',
+        details: { reason: 'Non-SuperAdmin attempted to modify a SUPER_ADMIN account.', targetUserId: id },
+      }).catch(() => {});
+      return res.status(403).json({ error: 'Only a Super Admin can modify a Super Admin account.' });
+    }
 
     const updatePayload: any = {
       updatedAt: new Date().toISOString(),
@@ -216,18 +307,67 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       updatePayload.username = normalizedUsername;
     }
 
-    // Role, accountStatus, isActive, 2FA toggle can only be changed by Admin/SuperAdmin
+    // Role, accountStatus, isActive, 2FA toggle, emailVerified can only be changed by Admin/SuperAdmin
+    if (role !== undefined) {
+      if (!isSuperAdminOrAdmin) {
+        return res.status(403).json({ error: 'Only administrators can change account roles.' });
+      }
+      const nextRole = normalizeRole(String(role));
+      if (!VALID_USER_ROLES.has(nextRole)) {
+        return res.status(400).json({ error: 'Invalid role specified.' });
+      }
+      if (nextRole === 'SUPER_ADMIN' && !callerIsSuperAdmin) {
+        logAuditFromRequest(req, {
+          action: 'UNAUTHORIZED_PRIVILEGE_ESCALATION',
+          resource: 'User',
+          resourceId: id,
+          status: 'DENIED',
+          details: { reason: 'ADMIN attempted to promote user to SUPER_ADMIN.', targetUserId: id },
+        }).catch(() => {});
+        return res.status(403).json({ error: 'Only a Super Admin can assign the SUPER_ADMIN role.' });
+      }
+      if (isSelf && !callerIsSuperAdmin && nextRole !== targetCurrentRole) {
+        return res.status(403).json({ error: 'You cannot modify your own role.' });
+      }
+      updatePayload.role = nextRole;
+    }
+
     if (isSuperAdminOrAdmin) {
-      if (role !== undefined) updatePayload.role = normalizeRole(role);
       if (accountStatus !== undefined) updatePayload.accountStatus = accountStatus;
       if (isActive !== undefined) updatePayload.isActive = Boolean(isActive);
-      if (twoFactorEnabled !== undefined) updatePayload.twoFactorEnabled = Boolean(twoFactorEnabled);
+      if (twoFactorEnabled !== undefined) {
+        const next2fa = Boolean(twoFactorEnabled);
+        if (isSelf && next2fa === false) {
+          if (typeof currentPassword !== 'string' || !existingUser.password || !(await bcrypt.compare(currentPassword, existingUser.password))) {
+            return res.status(403).json({ error: 'Current password verification is required to disable your own 2FA.' });
+          }
+        }
+        updatePayload.twoFactorEnabled = next2fa;
+      }
       if (emailVerified !== undefined) updatePayload.emailVerified = Boolean(emailVerified);
     }
 
-    if (password) {
+    let passwordUpdated = false;
+    if (password !== undefined && password !== '') {
+      if (typeof password !== 'string' || password.length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters long.' });
+      }
+      // Self-service password changes must verify currentPassword (admin resetting another user's password is allowed)
+      if (isSelf) {
+        if (typeof currentPassword !== 'string' || !existingUser.password) {
+          return res.status(400).json({ error: 'Current password is required to change your own password.' });
+        }
+        const validCurrent = await bcrypt.compare(currentPassword, existingUser.password);
+        if (!validCurrent) {
+          return res.status(401).json({ error: 'Current password is incorrect.' });
+        }
+      } else if (!isSuperAdminOrAdmin) {
+        return res.status(403).json({ error: 'You are not authorized to change this user password.' });
+      }
+
       const passwordHash = await bcrypt.hash(password, 10);
       updatePayload.password = passwordHash;
+      passwordUpdated = true;
 
       // Update Supabase Auth if applicable
       try {
@@ -239,7 +379,7 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       .from('User')
       .update(updatePayload)
       .eq('id', id)
-      .select('*')
+      .select(ADMIN_SAFE_USER_COLUMNS)
       .single();
 
     if (updateErr) {
@@ -247,7 +387,12 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       return res.status(500).json({ error: 'Failed to update user profile.' });
     }
 
-    if (updatePayload.role && existingUser && updatePayload.role !== existingUser.role) {
+    // Revoke existing sessions if password changed or account deactivated
+    if (passwordUpdated || updatePayload.isActive === false || updatePayload.accountStatus === 'DISABLED' || updatePayload.accountStatus === 'REJECTED') {
+      await supabaseAdmin.from('Session').delete().eq('userId', id);
+    }
+
+    if (updatePayload.role && updatePayload.role !== existingUser.role) {
       await logAuditFromRequest(req, {
         action: 'STAFF_ROLE_CHANGED',
         resource: 'User',
@@ -259,8 +404,8 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       });
     }
 
-    if ((updatePayload.accountStatus && existingUser && updatePayload.accountStatus !== existingUser.accountStatus) ||
-        (updatePayload.isActive !== undefined && existingUser && updatePayload.isActive !== existingUser.isActive)) {
+    if ((updatePayload.accountStatus && updatePayload.accountStatus !== existingUser.accountStatus) ||
+        (updatePayload.isActive !== undefined && updatePayload.isActive !== existingUser.isActive)) {
       await logAuditFromRequest(req, {
         action: 'STAFF_STATUS_CHANGED',
         resource: 'User',
@@ -277,36 +422,60 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       resource: 'User',
       resourceId: id,
       status: 'SUCCESS',
-      details: { targetEmail: existingUser?.email, changedFields: Object.keys(updatePayload).filter(k => k !== 'updatedAt') },
-      previousValue: existingUser ? { name: existingUser.name, role: existingUser.role, department: existingUser.department, phoneNumber: existingUser.phoneNumber } : undefined,
+      details: { targetEmail: existingUser.email, changedFields: Object.keys(updatePayload).filter(k => k !== 'updatedAt' && k !== 'password') },
+      previousValue: { name: existingUser.name, role: existingUser.role, department: existingUser.department, phoneNumber: existingUser.phoneNumber },
       newValue: { name: updated.name, role: updated.role, department: updated.department, phoneNumber: updated.phoneNumber },
     });
 
-    const { password: _pw, ...safeUpdated } = updated;
     invalidateAuthCache(id);
-    await broadcastServerChange('User', 'UPDATE', id, safeUpdated);
+    await broadcastServerChange('User', 'UPDATE', id, { id: updated.id, updatedAt: updated.updatedAt });
 
-    return res.json(safeUpdated);
+    return res.json(updated);
   } catch (err: any) {
     console.error('[USER UPDATE ERROR]', err);
     return res.status(500).json({ error: 'Failed to update staff record.' });
   }
 });
 
-// 4. PATCH /api/users/:id/2fa & POST /api/users/:id/2fa
+// 4. PATCH /api/users/:id/2fa & POST /api/users/:id/2fa (Admin/SuperAdmin only; SuperAdmin targets restricted to SuperAdmin)
 const handle2FAToggle = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const callerRole = normalizeRole(req.user!.role);
     const isSelf = req.user!.id === id;
-    const isSuperAdminOrAdmin = callerRole === 'SUPER_ADMIN' || callerRole === 'ADMIN';
+    const callerIsSuperAdmin = callerRole === 'SUPER_ADMIN';
 
-    if (!isSelf && !isSuperAdminOrAdmin) {
-      return res.status(403).json({ error: 'You are not authorized to modify 2FA settings for this account.' });
+    const { data: targetUser } = await supabaseAdmin
+      .from('User')
+      .select('id, email, role, twoFactorEnabled, password')
+      .eq('id', id)
+      .is('deletedAt', null)
+      .maybeSingle();
+
+    if (!targetUser) {
+      return res.status(404).json({ error: 'User not found.' });
     }
 
-    const { enabled, twoFactorEnabled } = req.body;
+    if (normalizeRole(targetUser.role) === 'SUPER_ADMIN' && !callerIsSuperAdmin) {
+      logAuditFromRequest(req, {
+        action: 'UNAUTHORIZED_PRIVILEGE_ESCALATION',
+        resource: 'User',
+        resourceId: id,
+        status: 'DENIED',
+        details: { reason: 'Non-SuperAdmin attempted to modify SUPER_ADMIN 2FA settings.', targetUserId: id },
+      }).catch(() => {});
+      return res.status(403).json({ error: 'Only a Super Admin can modify 2FA settings for a Super Admin account.' });
+    }
+
+    const { enabled, twoFactorEnabled, currentPassword } = req.body || {};
     const isEnabled = enabled !== undefined ? Boolean(enabled) : Boolean(twoFactorEnabled);
+
+    // Require currentPassword verification when an administrator disables their own 2FA
+    if (isSelf && !isEnabled) {
+      if (typeof currentPassword !== 'string' || !targetUser.password || !(await bcrypt.compare(currentPassword, targetUser.password))) {
+        return res.status(403).json({ error: 'Current password verification is required to disable your own 2FA.' });
+      }
+    }
 
     const { data: updated, error } = await supabaseAdmin
       .from('User')
@@ -315,14 +484,15 @@ const handle2FAToggle = async (req: AuthRequest, res: Response) => {
         updatedAt: new Date().toISOString(),
       })
       .eq('id', id)
-      .select('*')
+      .select(ADMIN_SAFE_USER_COLUMNS)
       .single();
 
     if (error) {
       return res.status(500).json({ error: 'Failed to update 2FA configuration.' });
     }
 
-    await broadcastServerChange('User', 'UPDATE', id, updated);
+    invalidateAuthCache(id);
+    await broadcastServerChange('User', 'UPDATE', id, { id: updated.id, updatedAt: updated.updatedAt });
 
     await logAuditFromRequest(req, {
       action: 'STAFF_2FA_TOGGLED',
@@ -340,15 +510,30 @@ const handle2FAToggle = async (req: AuthRequest, res: Response) => {
   }
 };
 
-router.patch('/:id/2fa', authenticate, handle2FAToggle);
-router.post('/:id/2fa', authenticate, handle2FAToggle);
-router.patch('/:id/toggle-2fa', authenticate, handle2FAToggle);
-router.post('/:id/toggle-2fa', authenticate, handle2FAToggle);
+router.patch('/:id/2fa', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), handle2FAToggle);
+router.post('/:id/2fa', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), handle2FAToggle);
+router.patch('/:id/toggle-2fa', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), handle2FAToggle);
+router.post('/:id/toggle-2fa', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), handle2FAToggle);
 
 // 5. POST /api/users/:id/verify-email
 const handleDirectVerifyEmail = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+    const { data: targetUser } = await supabaseAdmin
+      .from('User')
+      .select('id, role')
+      .eq('id', id)
+      .is('deletedAt', null)
+      .maybeSingle();
+
+    if (!targetUser) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+
+    if (normalizeRole(targetUser.role) === 'SUPER_ADMIN' && normalizeRole(req.user!.role) !== 'SUPER_ADMIN') {
+      return res.status(403).json({ error: 'Only a Super Admin can modify a Super Admin account.' });
+    }
+
     const { data: updated, error } = await supabaseAdmin
       .from('User')
       .update({
@@ -357,14 +542,15 @@ const handleDirectVerifyEmail = async (req: AuthRequest, res: Response) => {
         updatedAt: new Date().toISOString(),
       })
       .eq('id', id)
-      .select('*')
+      .select(ADMIN_SAFE_USER_COLUMNS)
       .single();
 
     if (error) {
       return res.status(500).json({ error: 'Failed to verify staff email.' });
     }
 
-    await broadcastServerChange('User', 'UPDATE', id, updated);
+    invalidateAuthCache(id);
+    await broadcastServerChange('User', 'UPDATE', id, { id: updated.id, updatedAt: updated.updatedAt });
 
     await logAuditFromRequest(req, {
       action: 'STAFF_EMAIL_VERIFIED',
@@ -396,7 +582,10 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (
     }
 
     const { data: user } = await supabaseAdmin.from('User').select('role, email').eq('id', id).single();
-    if (user && normalizeRole(user.role) === 'SUPER_ADMIN' && normalizeRole(req.user!.role) !== 'SUPER_ADMIN') {
+    if (!user) {
+      return res.status(404).json({ error: 'Staff member not found.' });
+    }
+    if (normalizeRole(user.role) === 'SUPER_ADMIN' && normalizeRole(req.user!.role) !== 'SUPER_ADMIN') {
       logAuditFromRequest(req, {
         action: 'UNAUTHORIZED_USER_MUTATION',
         resource: 'User',
@@ -420,6 +609,9 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (
       return res.status(500).json({ error: 'Failed to remove staff member.' });
     }
 
+    // Revoke all active sessions for the deleted user
+    await supabaseAdmin.from('Session').delete().eq('userId', id);
+
     await logAuditFromRequest(req, {
       action: 'STAFF_DELETED',
       resource: 'User',
@@ -440,3 +632,4 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (
 });
 
 export default router;
+

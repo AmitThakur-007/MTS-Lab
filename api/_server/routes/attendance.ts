@@ -21,6 +21,16 @@ const router = Router();
 
 const ATTENDANCE_MANAGEMENT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER'];
 const ATTENDANCE_ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN'];
+const ATTENDANCE_STAFF_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'MANAGER',
+  'RECEPTIONIST',
+  'LEAD_TECHNICIAN',
+  'TECHNICIAN',
+  'TECHNICAL_ASSISTANT',
+  'ACCOUNTANT',
+];
 
 // ==========================================
 // 1. GET /api/attendance/server-time
@@ -182,8 +192,8 @@ const handleGetRoster = async (req: AuthRequest, res: Response) => {
   }
 };
 
-router.get('/roster', authenticate, handleGetRoster);
-router.get('/today', authenticate, handleGetRoster);
+router.get('/roster', authenticate, authorize(ATTENDANCE_STAFF_ROLES), handleGetRoster);
+router.get('/today', authenticate, authorize(ATTENDANCE_STAFF_ROLES), handleGetRoster);
 
 // ==========================================
 // 2.5 GET /api/attendance/pending-requests & /api/attendance/pending
@@ -233,8 +243,8 @@ const handleGetPendingRequests = async (req: AuthRequest, res: Response) => {
   }
 };
 
-router.get('/pending-requests', authenticate, handleGetPendingRequests);
-router.get('/pending', authenticate, handleGetPendingRequests);
+router.get('/pending-requests', authenticate, authorize(ATTENDANCE_STAFF_ROLES), handleGetPendingRequests);
+router.get('/pending', authenticate, authorize(ATTENDANCE_STAFF_ROLES), handleGetPendingRequests);
 
 // POST /api/attendance/pending-requests/:id/approve
 router.post('/pending-requests/:id/approve', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req: AuthRequest, res: Response) => {
@@ -526,7 +536,7 @@ router.get('/monthly-report', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLE
 // 4. GET /api/attendance/staff/:userId/monthly
 // Single staff member's detailed monthly view
 // ==========================================
-router.get('/staff/:userId/monthly', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/staff/:userId/monthly', authenticate, authorize(ATTENDANCE_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { userId } = req.params;
     const currentUser = req.user;
@@ -635,7 +645,7 @@ router.get('/staff/:userId/monthly', authenticate, async (req: AuthRequest, res:
 // 5. POST /api/attendance/mark
 // Core Attendance Marking Endpoint with Strict Time Window for Managers
 // ==========================================
-router.post('/mark', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/mark', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const currentUser = req.user;
     if (!currentUser) return res.status(401).json({ error: 'Unauthorized' });
@@ -775,7 +785,7 @@ router.post('/mark', authenticate, async (req: AuthRequest, res: Response) => {
 // 6. POST /api/attendance/bulk-mark
 // Mark multiple staff attendance at once
 // ==========================================
-router.post('/bulk-mark', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/bulk-mark', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const currentUser = req.user;
     if (!currentUser) return res.status(401).json({ error: 'Unauthorized' });
@@ -841,7 +851,7 @@ router.post('/bulk-mark', authenticate, async (req: AuthRequest, res: Response) 
 // 7. GET /api/attendance/my
 // Personal Attendance Record for logged-in user
 // ==========================================
-router.get('/my', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/my', authenticate, authorize(ATTENDANCE_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const currentUser = req.user;
     if (!currentUser) return res.status(401).json({ error: 'Unauthorized' });
@@ -895,7 +905,7 @@ router.get('/my', authenticate, async (req: AuthRequest, res: Response) => {
 // 8. GET /api/attendance/history
 // Filterable Attendance History
 // ==========================================
-router.get('/history', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/history', authenticate, authorize(ATTENDANCE_STAFF_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const currentUser = req.user;
     if (!currentUser) return res.status(401).json({ error: 'Unauthorized' });

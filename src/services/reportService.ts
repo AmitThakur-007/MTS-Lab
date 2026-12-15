@@ -422,18 +422,22 @@ export const generateRepairProfitabilityReport = async (repairs: any[], title: s
   doc.save(`MTS_LAB_PROFITABILITY_${toNepalDateString(new Date()).replace(/-/g, '_')}.pdf`);
 };
 
+export const sanitizeCsvCell = (cell: unknown): string => {
+  if (cell === null || cell === undefined) return '""';
+  let str = String(cell).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+  const trimmedStart = str.replace(/^[\s\uFEFF\xA0]+/, '');
+  if (/^[=+\-@]/.test(trimmedStart) || /^[\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+};
+
 /**
- * Universal CSV Export Helper with UTF-8 BOM
+ * Universal CSV Export Helper with UTF-8 BOM and formula neutralization
  */
 export const exportToCSV = (filename: string, headers: string[], rows: (string | number)[][]) => {
-  const escapeCell = (cell: any) => {
-    if (cell === null || cell === undefined) return '""';
-    const str = String(cell).replace(/"/g, '""');
-    return `"${str}"`;
-  };
-
-  const headerLine = headers.map(escapeCell).join(',');
-  const rowLines = rows.map((row) => row.map(escapeCell).join(',')).join('\n');
+  const headerLine = headers.map(sanitizeCsvCell).join(',');
+  const rowLines = rows.map((row) => row.map(sanitizeCsvCell).join(',')).join('\n');
   const csvContent = '\uFEFF' + headerLine + '\n' + rowLines;
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

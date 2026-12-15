@@ -671,7 +671,7 @@ export default function BatteryWarrantyManagement() {
       return;
     }
     const url = getWarrantyWhatsAppShareUrl(warranty);
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   // Open Claim Modal

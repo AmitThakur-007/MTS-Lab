@@ -29,6 +29,7 @@ import {
 import { getNptIsoBoundsForPreset, DateFilterPreset } from '../services/repairStatsService';
 import { getBrandSearchIlikeTerms, normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
 import { formatDeviceName } from '../../../src/lib/device';
+import { isValidUuid, sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
 
 const router = Router();
 
@@ -459,7 +460,7 @@ router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (
     const REPAIRED_STATUS_LIST = ['REPAIRED', 'READY_FOR_PICKUP', 'repaired', 'ready_for_pickup', 'Repaired'];
     const BATCH_SIZE = 1000;
     const rawList: any[] = [];
-    const trimmedSearch = search && search.trim() ? search.trim().replace(/[,()]/g, ' ') : '';
+    const trimmedSearch = search ? sanitizePostgrestLikeTerm(search, 120) : '';
 
     // 1. Query Repair records in deterministic batches whose current status is REPAIRED (devices waiting for customer collection)
     for (let batchOffset = 0; batchOffset < 10000; batchOffset += BATCH_SIZE) {
@@ -473,7 +474,7 @@ router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (
 
       if (trimmedSearch) {
         const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(trimmedSearch)))
-          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .map((t) => sanitizePostgrestLikeTerm(t, 80))
           .filter(Boolean)
           .map((t) => `deviceBrand.ilike.%${t}%`);
         repairQuery = repairQuery.or([
@@ -658,11 +659,11 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
     const limitNum = Math.min(35, parsePositiveInt(queryPageSize ?? limit, 35));
 
     const BATCH_SIZE = 1000;
-    const trimmedSearch = search && search.trim() ? search.trim().replace(/[,()]/g, ' ') : '';
+    const trimmedSearch = search ? sanitizePostgrestLikeTerm(search, 120) : '';
     const applySearchFilter = (q: any) => {
       if (!trimmedSearch) return q;
       const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(trimmedSearch)))
-        .map((t) => t.replace(/[,()]/g, ' ').trim())
+        .map((t) => sanitizePostgrestLikeTerm(t, 80))
         .filter(Boolean)
         .map((t) => `deviceBrand.ilike.%${t}%`);
       return q.or([
@@ -846,11 +847,13 @@ router.get('/repair/:id', authenticate, authorize(SMS_VIEW_ROLES), async (req: A
   try {
     await ensureSmsStorageSynced();
     const { id } = req.params;
-    const { data: repair, error } = await supabaseAdmin
+    const repairLookup = supabaseAdmin
       .from('Repair')
-      .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status, priority, expectedCompletionDate, createdAt, updatedAt')
-      .or(`id.eq.${id},repairNumber.eq.${id}`)
-      .single();
+      .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status, priority, expectedCompletionDate, createdAt, updatedAt');
+    const { data: repair, error } = await (isValidUuid(id)
+      ? repairLookup.eq('id', id)
+      : repairLookup.eq('repairNumber', String(id).trim())
+    ).single();
 
     if (error || !repair) {
       return res.status(404).json({ error: 'Repair ticket not found.' });
@@ -911,11 +914,13 @@ router.post('/prepare', authenticate, authorize(SMS_SEND_ROLES), async (req: Aut
       return res.status(400).json({ error: 'repairId is required.' });
     }
 
-    const { data: repair } = await supabaseAdmin
+    const repairLookup = supabaseAdmin
       .from('Repair')
-      .select('*')
-      .or(`id.eq.${repairId},repairNumber.eq.${repairId}`)
-      .single();
+      .select('*');
+    const { data: repair } = await (isValidUuid(repairId)
+      ? repairLookup.eq('id', repairId)
+      : repairLookup.eq('repairNumber', String(repairId).trim())
+    ).single();
 
     if (!repair) {
       return res.status(404).json({ error: 'Repair ticket not found.' });
@@ -972,11 +977,13 @@ router.post('/open', authenticate, authorize(SMS_SEND_ROLES), async (req: AuthRe
       return res.status(400).json({ error: 'repairId or smsRecordId is required.' });
     }
 
-    const { data: repair } = await supabaseAdmin
+    const repairLookup = supabaseAdmin
       .from('Repair')
-      .select('*')
-      .or(`id.eq.${repairId},repairNumber.eq.${repairId}`)
-      .single();
+      .select('*');
+    const { data: repair } = await (isValidUuid(repairId)
+      ? repairLookup.eq('id', repairId)
+      : repairLookup.eq('repairNumber', String(repairId).trim())
+    ).single();
 
     if (!repair) {
       return res.status(404).json({ error: 'Repair ticket not found.' });
@@ -1110,11 +1117,13 @@ router.post('/confirm', authenticate, authorize(SMS_SEND_ROLES), async (req: Aut
         recordId = active.id;
       } else {
         // Fallback: If no pending draft exists, prepare one on the fly for this repair
-        const { data: repairTicket } = await supabaseAdmin
+        const repairLookup = supabaseAdmin
           .from('Repair')
-          .select('*')
-          .or(`id.eq.${targetRepairId},repairNumber.eq.${targetRepairId}`)
-          .single();
+          .select('*');
+        const { data: repairTicket } = await (isValidUuid(targetRepairId)
+          ? repairLookup.eq('id', targetRepairId)
+          : repairLookup.eq('repairNumber', String(targetRepairId).trim())
+        ).single();
 
         if (repairTicket) {
           const deviceModelFull = formatDeviceName(repairTicket.deviceBrand, repairTicket.deviceModel).fullName;
@@ -1239,11 +1248,13 @@ router.post('/resend', authenticate, authorize(SMS_SEND_ROLES), async (req: Auth
       return res.status(400).json({ error: 'repairId is required.' });
     }
 
-    const { data: repair } = await supabaseAdmin
+    const repairLookup = supabaseAdmin
       .from('Repair')
-      .select('*')
-      .or(`id.eq.${repairId},repairNumber.eq.${repairId}`)
-      .single();
+      .select('*');
+    const { data: repair } = await (isValidUuid(repairId)
+      ? repairLookup.eq('id', repairId)
+      : repairLookup.eq('repairNumber', String(repairId).trim())
+    ).single();
 
     if (!repair) {
       return res.status(404).json({ error: 'Repair ticket not found.' });

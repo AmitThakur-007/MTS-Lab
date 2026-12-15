@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import jwt from 'jsonwebtoken';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { PrismaClient } from '@prisma/client';
+import { parseExcelBuffer } from '../api/_server/services/excelService';
 
 const prisma = new PrismaClient();
 const BASE_URL = 'http://localhost:3000';
@@ -205,12 +206,12 @@ async function runBatteryWarrantyExcelTests() {
 
   const arrayBuffer = await exportRes.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
-  const exportedWorkbook = XLSX.read(buffer, { type: 'buffer' });
+  const exportedWorkbook = new ExcelJS.Workbook();
+  await exportedWorkbook.xlsx.load(buffer as any);
 
-  assert(exportedWorkbook.SheetNames.includes('Battery Warranties'), "Exported workbook contains sheet 'Battery Warranties'");
+  assert(exportedWorkbook.worksheets.some((s) => s.name === 'Battery Warranties'), "Exported workbook contains sheet 'Battery Warranties'");
 
-  const exportedSheet = exportedWorkbook.Sheets['Battery Warranties'];
-  const exportedRows: any[] = XLSX.utils.sheet_to_json(exportedSheet, { defval: '', raw: false });
+  const exportedRows: any[] = await parseExcelBuffer(buffer);
 
   assert(exportedRows.length > 0, `Exported Excel sheet contains ${exportedRows.length} warranty rows`);
 
@@ -257,9 +258,7 @@ async function runBatteryWarrantyExcelTests() {
 
   assert(templateRes.status === 200, "GET /api/battery-warranties/import/template returns HTTP 200 OK");
   const templateBuffer = Buffer.from(await templateRes.arrayBuffer());
-  const templateWorkbook = XLSX.read(templateBuffer, { type: 'buffer' });
-  const templateSheet = templateWorkbook.Sheets[templateWorkbook.SheetNames[0]];
-  const templateRows: any[] = XLSX.utils.sheet_to_json(templateSheet, { defval: '', raw: false });
+  const templateRows: any[] = await parseExcelBuffer(templateBuffer);
 
   assert(templateRows.length === 2, "Template contains 2 clean example formatted sample rows without real customer data");
   assert('Repair Number' in templateRows[0], "Template includes Repair Number column");

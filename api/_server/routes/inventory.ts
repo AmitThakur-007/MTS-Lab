@@ -2,14 +2,27 @@ import { Router, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
 import { authenticate, AuthRequest } from '../middleware/auth';
-import { authorize } from '../middleware/rbac';
+import { authorize, normalizeRole } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
 import { broadcastServerChange } from '../services/realtimeSync';
+import { sanitizePostgrestTerm } from '../utils/securityHelpers';
 
 const router = Router();
 
-const INVENTORY_MANAGERS = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'INVENTORY_MANAGER', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'RECEPTIONIST'];
+const INVENTORY_READ_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'MANAGER',
+  'INVENTORY_MANAGER',
+  'RECEPTIONIST',
+  'LEAD_TECHNICIAN',
+  'TECHNICIAN',
+  'TECHNICAL_ASSISTANT',
+];
+const INVENTORY_MANAGERS = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'INVENTORY_MANAGER', 'RECEPTIONIST', 'LEAD_TECHNICIAN', 'TECHNICIAN'];
+const INVENTORY_DESTRUCTIVE_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'INVENTORY_MANAGER'];
 const INVENTORY_STOCK_OUT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'INVENTORY_MANAGER', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'RECEPTIONIST'];
+const ALLOWED_INVENTORY_STATUSES = new Set(['ACTIVE', 'ARCHIVED', 'INACTIVE', 'OUT_OF_STOCK']);
 
 // In-memory cache fallback for custom-created folders
 interface CustomFolderEntry {
@@ -145,7 +158,7 @@ export function getDeviceType(item: {
 // ==========================================
 
 // GET /api/inventory/folders - Retrieve all folder hierarchy branches (Brand, Model, Category)
-router.get('/folders', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/folders', authenticate, authorize(INVENTORY_READ_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { status = 'ALL' } = req.query;
     let query = supabaseAdmin
@@ -494,6 +507,11 @@ router.post('/delete-folder', authenticate, authorize(INVENTORY_MANAGERS), async
     if (!brand || !brand.trim()) {
       return res.status(400).json({ error: 'Brand is required to delete/archive a folder.' });
     }
+    if (Boolean(permanent) && !INVENTORY_DESTRUCTIVE_ROLES.includes(normalizeRole(req.user!.role))) {
+      return res.status(403).json({
+        error: 'Forbidden: Only Super Admin, Admin, Manager, or Inventory Manager can permanently delete folders.',
+      });
+    }
 
     const trimmedBrand = brand.trim();
     const trimmedModel = model && typeof model === 'string' && model.trim() ? model.trim() : undefined;
@@ -786,13 +804,14 @@ router.post('/bulk-archive', authenticate, authorize(INVENTORY_MANAGERS), async 
 router.post('/bulk-status', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
   try {
     const { ids, status } = req.body;
-    if (!ids || !Array.isArray(ids) || ids.length === 0 || !status) {
+    const normalizedStatus = String(status || '').toUpperCase().trim();
+    if (!ids || !Array.isArray(ids) || ids.length === 0 || !ALLOWED_INVENTORY_STATUSES.has(normalizedStatus)) {
       return res.status(400).json({ error: 'Item IDs and valid status are required.' });
     }
 
     const { error } = await supabaseAdmin
       .from('InventoryItem')
-      .update({ status, updatedAt: new Date().toISOString() })
+      .update({ status: normalizedStatus, updatedAt: new Date().toISOString() })
       .in('id', ids);
 
     if (error) return res.status(500).json({ error: 'Failed to update items status.' });
@@ -815,7 +834,7 @@ router.post('/bulk-status', authenticate, authorize(INVENTORY_MANAGERS), async (
 });
 
 // GET /api/inventory/suppliers
-router.get('/suppliers', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/suppliers', authenticate, authorize(INVENTORY_READ_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { data: items } = await supabaseAdmin
       .from('InventoryItem')
@@ -830,7 +849,7 @@ router.get('/suppliers', authenticate, async (req: AuthRequest, res: Response) =
 });
 
 // GET /api/inventory/locations
-router.get('/locations', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/locations', authenticate, authorize(INVENTORY_READ_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { data: items } = await supabaseAdmin
       .from('InventoryItem')
@@ -849,7 +868,7 @@ router.get('/locations', authenticate, async (req: AuthRequest, res: Response) =
 // ==========================================
 
 // GET /api/inventory
-router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/', authenticate, authorize(INVENTORY_READ_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { category, brand, status = 'ACTIVE', search, deviceType, limit = '1000' } = req.query;
     let query = supabaseAdmin
@@ -871,8 +890,10 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
     }
 
     if (search) {
-      const s = String(search).trim();
-      query = query.or(`name.ilike.%${s}%,sku.ilike.%${s}%,model.ilike.%${s}%,compatibility.ilike.%${s}%`);
+      const s = sanitizePostgrestTerm(search);
+      if (s) {
+        query = query.or(`name.ilike.%${s}%,sku.ilike.%${s}%,model.ilike.%${s}%,compatibility.ilike.%${s}%`);
+      }
     }
 
     const { data: items, error } = await query
@@ -898,7 +919,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // GET /api/inventory/stats - Real Inventory Valuation & Dynamic Metrics
-router.get('/stats', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/stats', authenticate, authorize(INVENTORY_READ_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     // 1. Fetch active inventory parts (excluding metadata/file records)
     const { data: activeItems, error: activeErr } = await supabaseAdmin
@@ -1018,7 +1039,7 @@ router.get('/stats', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // GET /api/inventory/categories
-router.get('/categories', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/categories', authenticate, authorize(INVENTORY_READ_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { data: categories } = await supabaseAdmin
       .from('InventoryCategory')
@@ -1061,7 +1082,7 @@ router.post('/categories', authenticate, authorize(INVENTORY_MANAGERS), async (r
 });
 
 // GET /api/inventory/transactions/history
-router.get('/transactions/history', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/transactions/history', authenticate, authorize(INVENTORY_READ_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { itemId, limit = '100' } = req.query;
     let query = supabaseAdmin.from('InventoryTransaction').select('*, item:InventoryItem(name, sku, category)');
@@ -1085,7 +1106,7 @@ router.get('/transactions/history', authenticate, async (req: AuthRequest, res: 
 });
 
 // POST /api/inventory/bulk-delete
-router.post('/bulk-delete', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
+router.post('/bulk-delete', authenticate, authorize(INVENTORY_DESTRUCTIVE_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { ids } = req.body;
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
@@ -1119,7 +1140,7 @@ router.post('/bulk-delete', authenticate, authorize(INVENTORY_MANAGERS), async (
 // ==========================================
 
 // GET /api/inventory/files - Get files for folder or item
-router.get('/files', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/files', authenticate, authorize(INVENTORY_READ_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { brand, model, category, itemId } = req.query;
     let query = supabaseAdmin
@@ -1289,7 +1310,7 @@ router.patch('/files/:id', authenticate, authorize(INVENTORY_MANAGERS), async (r
 });
 
 // DELETE /api/inventory/files/:id - Delete file
-router.delete('/files/:id', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
+router.delete('/files/:id', authenticate, authorize(INVENTORY_DESTRUCTIVE_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { error } = await supabaseAdmin
@@ -1364,7 +1385,7 @@ router.post('/files/:id/move', authenticate, authorize(INVENTORY_MANAGERS), asyn
 // ==========================================
 
 // GET /api/inventory/:id
-router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/:id', authenticate, authorize(INVENTORY_READ_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { data: item, error } = await supabaseAdmin
@@ -1493,25 +1514,69 @@ router.post('/', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRe
   }
 });
 
-// PATCH /api/inventory/:id - Update item
+// PATCH /api/inventory/:id - Update item (strict field allowlist)
 router.patch('/:id', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const updateData = { ...req.body, updatedAt: new Date().toISOString() };
-    delete updateData.id;
-    delete updateData.transactions;
+    const rawBody = req.body || {};
+    const updateData: Record<string, any> = { updatedAt: new Date().toISOString() };
 
-    if (updateData.currentStock !== undefined) {
-      updateData.currentStock = parseInt(updateData.currentStock, 10) || 0;
+    const stringFields = [
+      'name',
+      'brand',
+      'model',
+      'sku',
+      'category',
+      'subcategory',
+      'compatibility',
+      'unit',
+      'supplier',
+      'storageLocation',
+      'description',
+      'notes',
+      'imageUrl',
+    ] as const;
+
+    for (const field of stringFields) {
+      if (rawBody[field] !== undefined) {
+        updateData[field] =
+          typeof rawBody[field] === 'string'
+            ? rawBody[field].trim() || null
+            : rawBody[field];
+      }
     }
-    if (updateData.minStockLevel !== undefined) {
-      updateData.minStockLevel = parseInt(updateData.minStockLevel, 10) || 5;
+
+    if (rawBody.status !== undefined) {
+      const normalizedStatus = String(rawBody.status).toUpperCase().trim();
+      if (!ALLOWED_INVENTORY_STATUSES.has(normalizedStatus)) {
+        return res.status(400).json({ error: 'Invalid inventory status value.' });
+      }
+      updateData.status = normalizedStatus;
     }
-    if (updateData.purchasePrice !== undefined && updateData.purchasePrice !== '') {
-      updateData.purchasePrice = parseFloat(updateData.purchasePrice);
+
+    if (rawBody.currentStock !== undefined) {
+      updateData.currentStock = Math.max(0, parseInt(rawBody.currentStock, 10) || 0);
     }
-    if (updateData.sellingPrice !== undefined && updateData.sellingPrice !== '') {
-      updateData.sellingPrice = parseFloat(updateData.sellingPrice);
+    if (rawBody.minStockLevel !== undefined) {
+      updateData.minStockLevel = Math.max(0, parseInt(rawBody.minStockLevel, 10) || 5);
+    }
+    if (rawBody.maxStockLevel !== undefined) {
+      updateData.maxStockLevel =
+        rawBody.maxStockLevel !== null && rawBody.maxStockLevel !== ''
+          ? Math.max(0, parseInt(rawBody.maxStockLevel, 10) || 0)
+          : null;
+    }
+    if (rawBody.purchasePrice !== undefined && rawBody.purchasePrice !== '') {
+      const parsedPurchase = parseFloat(rawBody.purchasePrice);
+      if (Number.isFinite(parsedPurchase) && parsedPurchase >= 0) {
+        updateData.purchasePrice = parsedPurchase;
+      }
+    }
+    if (rawBody.sellingPrice !== undefined && rawBody.sellingPrice !== '') {
+      const parsedSelling = parseFloat(rawBody.sellingPrice);
+      if (Number.isFinite(parsedSelling) && parsedSelling >= 0) {
+        updateData.sellingPrice = parsedSelling;
+      }
     }
 
     const { data: updated, error } = await supabaseAdmin
@@ -1778,6 +1843,11 @@ router.delete('/:id', authenticate, authorize(INVENTORY_MANAGERS), async (req: A
     const { permanent = false } = req.query;
 
     if (String(permanent) === 'true') {
+      if (!INVENTORY_DESTRUCTIVE_ROLES.includes(normalizeRole(req.user!.role))) {
+        return res.status(403).json({
+          error: 'Forbidden: Only Super Admin, Admin, Manager, or Inventory Manager can permanently delete inventory items.',
+        });
+      }
       await supabaseAdmin.from('InventoryTransaction').delete().eq('itemId', id);
       const { error } = await supabaseAdmin.from('InventoryItem').delete().eq('id', id);
 

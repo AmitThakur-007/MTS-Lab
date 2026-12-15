@@ -130,7 +130,7 @@ export function telemetryMiddleware(req: Request, res: Response, next: NextFunct
   const originalWriteHead = res.writeHead.bind(res);
   let headerInjected = false;
   (res as any).writeHead = function (statusCode: number, ...rest: any[]) {
-    if (!headerInjected && !res.headersSent) {
+    if (!headerInjected && !res.headersSent && process.env.NODE_ENV !== 'production') {
       headerInjected = true;
       const elapsedMs = Number(process.hrtime.bigint() - ctx.startTimeNs) / 1_000_000;
       try {

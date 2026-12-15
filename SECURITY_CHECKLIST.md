@@ -1,26 +1,29 @@
 # MTS Lab — Security & Compliance Audit Checklist
 
-### Authentication & Authorization
-- [x] Bcrypt password hashing enforced on all local accounts
-- [x] JWT access tokens and rotatable refresh tokens
-- [x] Server-side RBAC guards on all REST endpoints (`SUPER_ADMIN`, `RECEPTIONIST`, `TECHNICIAN`, etc.)
-- [x] Multi-device support without false single-device blocks
-- [x] Google OAuth approval workflow with server-side request limit (3 attempts max)
-- [x] Instant session termination and all-session logout capability (`POST /api/auth/logout-all`)
+### Secrets & Environment Hardening
+- [x] Zero hardcoded credentials or fallback JWT secrets in server, tracking, or test files (`VULN-02`)
+- [x] Production startup fails closed when required Supabase or JWT secrets are missing
+- [ ] Rotate any production secrets previously committed in repository history (pre-deployment operator action)
 
-### Data Persistence & Multi-Device Sync
-- [x] Centralized database persistence for all modules (Staff, Customers, Repairs, Payments, Inventory, Settings)
-- [x] Real-time bi-directional synchronization middleware (`syncToFirestore` and `syncRouteMiddleware`)
-- [x] Zero browser-only storage for operational data (localStorage limited to client preferences & session tokens)
-- [x] Auto-sync on startup and endpoint request execution
+### Authentication, Sessions & 2FA
+- [x] Bcrypt password hashing enforced and password/OTP hashes stripped from all API responses & real-time events (`VULN-01`, `VULN-03`)
+- [x] Refresh tokens stored as SHA-256 digests in PostgreSQL `Session` records, rotated on refresh, and revoked on logout/logout-all/password-reset (`VULN-05`)
+- [x] HttpOnly cookie refresh workflow without storing refresh tokens in browser `localStorage` (`VULN-12`)
+- [x] CSPRNG 2FA OTP generation (`crypto.randomInt`) with verification attempt limits and resend cooldowns (`VULN-07`)
+- [x] Login rate limiting, account lockout protection, and non-enumerating auth responses (`VULN-08`)
+- [x] Database-backed single-use password reset tokens across stateless instances (`VULN-09`)
 
-### Input Validation & Threat Defense
-- [x] Sanitized search inputs and phone number normalization (+977 Nepal format support)
-- [x] Public repair tracking endpoint rate-limited (`trackingLimiter`)
-- [x] Response payload filtering to block sensitive internal details on public APIs
-- [x] Generic error handling for authentication failures
+### Authorization & Access Control
+- [x] Server-side RBAC enforced on `/api/users`, `/api/battery-warranties`, `/api/inventory`, `/api/repair-transfers`, `/api/repair-damage`, `/api/attendance`, `/api/jobs`, `/api/upload`, and `/api/events/recent` (`VULN-01`, `VULN-04`)
+- [x] `SUPER_ADMIN` accounts protected against lower-privileged creation, modification, self-promotion, or credential/2FA tampering (`VULN-03`)
+- [x] Explicit field allowlists enforced instead of raw `req.body` mass assignment (`VULN-04`)
+- [ ] Apply `supabase/migrations/20261215_security_rls_hardening.sql` to live Supabase PostgreSQL after backup & staging sign-off (`VULN-06`)
 
-### Audit Logging & Storage
-- [x] Audit logs captured for authentication, user modifications, and status changes
-- [x] Zero-dependency file uploads (inline Base64 data URIs with optional Cloudinary cloud storage integration)
-- [x] Zero required external database secrets (`file:./dev.db` SQLite + Firebase Firestore bi-directional sync)
+### Input, File Upload & Output Hardening
+- [x] Magic-byte verification, SVG rejection, and UUID filenames for uploaded images/documents (`VULN-10`)
+- [x] PostgREST `.or()` filter sanitization across all search & lookup endpoints (`VULN-11`)
+- [x] Safe DOM printing (`noopener,noreferrer` + sanitized DOM cloning instead of `document.write`) (`VULN-12`)
+- [x] CSV and Excel formula-injection neutralization across backend & frontend exports (`VULN-13`)
+- [x] Vulnerable `xlsx` (`0.18.5`) dependency removed in favor of `ExcelJS` (`VULN-17`)
+- [x] Express `trust proxy`, `15mb` body cap, `X-Powered-By` removal, modern security headers, and production telemetry/error redaction (`VULN-14`, `VULN-15`, `VULN-16`)
+- [x] Security documentation synchronized with actual architecture (`VULN-18`)

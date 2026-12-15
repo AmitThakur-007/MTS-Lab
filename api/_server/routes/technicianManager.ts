@@ -20,6 +20,7 @@ import {
 } from '../services/repairStatsService';
 import { getBrandSearchIlikeTerms, matchesDeviceSearchQuery } from '../../../src/lib/deviceBrands';
 import { formatDeviceName } from '../../../src/lib/device';
+import { sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
 
 const router = Router();
 
@@ -829,10 +830,10 @@ router.get('/repairs', async (req: AuthRequest, res: Response) => {
     }
 
     if (search && String(search).trim() !== '') {
-      const q = String(search).trim().replace(/[,()]/g, ' ');
+      const q = sanitizePostgrestLikeTerm(search, 120);
       if (q) {
         const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(q)))
-          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .map((t) => sanitizePostgrestLikeTerm(t, 80))
           .filter(Boolean)
           .map((t) => `deviceBrand.ilike.%${t}%`);
         query = query.or([

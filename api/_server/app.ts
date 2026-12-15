@@ -36,18 +36,24 @@ import { createCompressionMiddleware } from './middleware/compression';
 
 export function createApp() {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
   app.use(telemetryMiddleware);
   app.use(createCompressionMiddleware());
-  app.use(express.json({ limit: '50mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+  app.use(express.json({ limit: '15mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '15mb' }));
   app.use(cookieParser());
 
   // Production Security Headers
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('X-XSS-Protection', '1; mode=block');
+    res.setHeader('X-XSS-Protection', '0');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     next();
   });
 
@@ -57,6 +63,7 @@ export function createApp() {
   const staticMediaCacheOptions: Parameters<typeof express.static>[1] = {
     maxAge: '7d',
     setHeaders: (res) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000');
     },
   };
@@ -144,17 +151,22 @@ export function createApp() {
       dbStatus = 'unavailable';
     }
 
-    const mem = process.memoryUsage();
     const isHealthy = dbStatus === 'connected';
+    const isDetailedHealth = process.env.NODE_ENV !== 'production';
+    const mem = process.memoryUsage();
     return res.status(isHealthy ? 200 : 503).json({
       status: isHealthy ? 'healthy' : 'degraded',
       database: dbStatus,
-      uptimeSeconds: Math.floor(process.uptime()),
-      memory: {
-        rssMb: Math.round(mem.rss / 1024 / 1024),
-        heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024),
-      },
-      environment: process.env.NODE_ENV || 'development',
+      ...(isDetailedHealth
+        ? {
+            uptimeSeconds: Math.floor(process.uptime()),
+            memory: {
+              rssMb: Math.round(mem.rss / 1024 / 1024),
+              heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024),
+            },
+            environment: process.env.NODE_ENV || 'development',
+          }
+        : {}),
       timestamp: new Date().toISOString(),
     });
   });
@@ -175,10 +187,14 @@ export function createApp() {
       return next(err);
     }
     const statusCode = typeof err?.status === 'number' && err.status >= 400 && err.status <= 599 ? err.status : 500;
+    const isProd = process.env.NODE_ENV === 'production';
     return res.status(statusCode).json({
       success: false,
-      error: err?.name || 'InternalServerError',
-      message: err?.message || 'An unexpected internal server error occurred.',
+      error: isProd && statusCode >= 500 ? 'InternalServerError' : err?.name || 'InternalServerError',
+      message:
+        isProd && statusCode >= 500
+          ? 'An unexpected internal server error occurred.'
+          : err?.message || 'An unexpected internal server error occurred.',
       status: statusCode,
     });
   });

@@ -35,79 +35,53 @@ const TRACKING_ERROR_MESSAGES = {
   METHOD_NOT_ALLOWED: 'Method not allowed.',
 } as const;
 
-// Production Supabase Configuration
-const PRODUCTION_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
-const PRODUCTION_SUPABASE_ANON_KEY =
+const isProductionRuntime =
+  process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+
+const DEV_PUBLIC_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
+const DEV_PUBLIC_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
+
+function isPlaceholderValue(val: string): boolean {
+  if (!val) return true;
+  const lower = val.toLowerCase();
+  return (
+    lower.includes('your-project') ||
+    lower.includes('example.com') ||
+    lower.includes('placeholder') ||
+    val.includes('...')
+  );
+}
 
 const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
 const SUPABASE_URL =
-  !rawUrl || rawUrl.includes('your-project') || rawUrl.includes('example.com') || !rawUrl.startsWith('http')
-    ? PRODUCTION_SUPABASE_URL
-    : rawUrl;
+  rawUrl && !isPlaceholderValue(rawUrl) && rawUrl.startsWith('http')
+    ? rawUrl
+    : isProductionRuntime
+      ? ''
+      : DEV_PUBLIC_SUPABASE_URL;
 
-const rawKey = (
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+const rawServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const SUPABASE_SERVICE_ROLE_KEY =
+  rawServiceRoleKey && !isPlaceholderValue(rawServiceRoleKey) && rawServiceRoleKey.length > 50
+    ? rawServiceRoleKey
+    : undefined;
+
+const rawAnonKey = (
   process.env.SUPABASE_ANON_KEY ||
   process.env.VITE_SUPABASE_ANON_KEY ||
   ''
 ).trim();
 const SUPABASE_ANON_KEY =
-  !rawKey || rawKey.includes('...') || rawKey.length < 50 ? PRODUCTION_SUPABASE_ANON_KEY : rawKey;
+  rawAnonKey && !isPlaceholderValue(rawAnonKey) && rawAnonKey.length >= 50
+    ? rawAnonKey
+    : isProductionRuntime
+      ? ''
+      : DEV_PUBLIC_SUPABASE_ANON_KEY;
 
-const SUPABASE_SERVICE_ROLE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY &&
-  !process.env.SUPABASE_SERVICE_ROLE_KEY.includes('...') &&
-  process.env.SUPABASE_SERVICE_ROLE_KEY.length > 50
-    ? process.env.SUPABASE_SERVICE_ROLE_KEY
-    : undefined;
-
-let cachedAdminAuthToken: string | null = null;
-let adminAuthTokenExpiresAt = 0;
-let adminLoginPromise: Promise<string | null> | null = null;
-
-async function getSystemAuthToken(): Promise<string | null> {
-  if (SUPABASE_SERVICE_ROLE_KEY) return null;
-  if (cachedAdminAuthToken && Date.now() < adminAuthTokenExpiresAt) {
-    return cachedAdminAuthToken;
-  }
-  if (adminLoginPromise) {
-    return adminLoginPromise;
-  }
-
-  adminLoginPromise = (async () => {
-    try {
-      const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const authAttempts = [
-        { email: 'admin@mtslab.com', password: 'admin123' },
-        { email: 'mtsmobilelab@gmail.com', password: 'admin123' },
-        { email: 'manojacharya526@gmail.com', password: 'admin123' },
-      ];
-
-      for (const cred of authAttempts) {
-        try {
-          const { data, error } = await authClient.auth.signInWithPassword(cred);
-          if (!error && data?.session?.access_token) {
-            cachedAdminAuthToken = data.session.access_token;
-            const expiresIn = data.session.expires_in || 3600;
-            adminAuthTokenExpiresAt = Date.now() + Math.max(300, expiresIn - 60) * 1000;
-            return cachedAdminAuthToken;
-          }
-        } catch (_) {}
-      }
-      return null;
-    } catch (e) {
-      console.warn('[TRACK API SYSTEM AUTH WARN]', e);
-      return null;
-    } finally {
-      adminLoginPromise = null;
-    }
-  })();
-
-  return adminLoginPromise;
-}
+const isTrackConfigValid = Boolean(
+  SUPABASE_URL && (SUPABASE_SERVICE_ROLE_KEY || (!isProductionRuntime && SUPABASE_ANON_KEY))
+);
 
 const TRACK_FETCH_TIMEOUT_MS = 8_000;
 
@@ -119,7 +93,11 @@ async function resilientTrackFetch(url: any, options: any = {}): Promise<Respons
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error('Supabase track query timed out')), TRACK_FETCH_TIMEOUT_MS);
-    try {
+    if (!supabase) {
+      throw new Error(TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE);
+    }
+
+  try {
       const response = await fetch(url, { ...options, signal: controller.signal });
       if (attempt < maxAttempts - 1 && [408, 429, 502, 503, 504].includes(response.status)) {
         try {
@@ -140,27 +118,17 @@ async function resilientTrackFetch(url: any, options: any = {}): Promise<Respons
   throw lastError;
 }
 
-const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY, {
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false,
-  },
-  global: {
-    fetch: async (url: any, options: any = {}) => {
-      if (!SUPABASE_SERVICE_ROLE_KEY) {
-        try {
-          const token = await getSystemAuthToken();
-          if (token) {
-            const headers = new Headers(options.headers || {});
-            headers.set('Authorization', `Bearer ${token}`);
-            options = { ...options, headers };
-          }
-        } catch (_) {}
-      }
-      return resilientTrackFetch(url, options);
-    },
-  },
-});
+const supabase: SupabaseClient | null = isTrackConfigValid
+  ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+      global: {
+        fetch: async (url: any, options: any = {}) => resilientTrackFetch(url, options),
+      },
+    })
+  : null;
 
 // --- Self-Contained Brand Normalizer ---
 const STANDARD_BRANDS: Record<string, string> = {
@@ -831,6 +799,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       code: 'METHOD_NOT_ALLOWED',
       error: TRACKING_ERROR_MESSAGES.METHOD_NOT_ALLOWED,
       message: TRACKING_ERROR_MESSAGES.METHOD_NOT_ALLOWED,
+    });
+  }
+
+  if (!supabase) {
+    return res.status(503).json({
+      success: false,
+      code: 'SERVICE_UNAVAILABLE',
+      error: TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE,
+      message: TRACKING_ERROR_MESSAGES.SERVICE_UNAVAILABLE,
     });
   }
 

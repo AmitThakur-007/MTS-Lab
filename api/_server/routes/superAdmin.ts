@@ -23,6 +23,7 @@ import {
 } from '../services/logDeletionService';
 import { getProtectedAuditEvidence } from '../services/protectedAuditStorage';
 import { getPerformanceSummary } from '../services/telemetryService';
+import { escapeHtml, sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
 
 const router = Router();
 
@@ -122,13 +123,16 @@ router.get('/audit-logs', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), asy
         } else if (resVal === 'PAYMENT') {
           query = query.or('resource.ilike.%Payment%,resource.ilike.%PAYMENT%');
         } else {
-          query = query.ilike('resource', `%${resVal}%`);
+          const safeRes = sanitizePostgrestLikeTerm(resVal, 80);
+          if (safeRes) {
+            query = query.ilike('resource', `%${safeRes}%`);
+          }
         }
       }
 
       // Search query across multiple fields
       if (search && String(search).trim()) {
-        const s = String(search).trim().replace(/[%,]/g, '');
+        const s = sanitizePostgrestLikeTerm(search, 120);
         if (s) {
           query = query.or(`userName.ilike.%${s}%,userEmail.ilike.%${s}%,action.ilike.%${s}%,resource.ilike.%${s}%,ipAddress.ilike.%${s}%,details.ilike.%${s}%`);
         }
@@ -976,7 +980,7 @@ router.post('/change-email/request', authenticate, authorize(['SUPER_ADMIN']), a
       html: `
         <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #0f172a; margin-top: 0;">Verify Current Email Address</h2>
-          <p>Hello <strong>${user.name}</strong>,</p>
+          <p>Hello <strong>${escapeHtml(user.name)}</strong>,</p>
           <p>Use this verification code to authorize Step 1 of your primary Super Admin email change:</p>
           <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #0f172a;">
             ${code}
@@ -1104,7 +1108,7 @@ router.post('/change-email/verify-current', authenticate, authorize(['SUPER_ADMI
       html: `
         <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #0f172a; margin-top: 0;">Confirm New Email Address</h2>
-          <p>Use this confirmation code to finalize changing your primary Super Admin email to <strong>${normalizedNewEmail}</strong>:</p>
+          <p>Use this confirmation code to finalize changing your primary Super Admin email to <strong>${escapeHtml(normalizedNewEmail)}</strong>:</p>
           <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #059669;">
             ${newCode}
           </div>

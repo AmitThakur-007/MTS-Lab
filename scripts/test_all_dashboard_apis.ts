@@ -8,13 +8,14 @@ async function testAllDashboardApis() {
   console.log('================================================================\n');
 
   // 1. Get Supabase Super Admin Auth Token
-  const { data: authData, error: authErr } = await supabasePublic.auth.signInWithPassword({
-    email: 'amitsharma6401790@gmail.com',
-    password: 'Amit@200%date',
-  });
+  const adminEmail = process.env.TEST_ADMIN_EMAIL || '';
+  const adminPassword = process.env.TEST_ADMIN_PASSWORD || '';
+  const { data: authData, error: authErr } = adminEmail && adminPassword
+    ? await supabasePublic.auth.signInWithPassword({ email: adminEmail, password: adminPassword })
+    : { data: { session: null }, error: new Error('TEST_ADMIN_EMAIL/PASSWORD not set') };
 
   if (authErr || !authData.session) {
-    console.warn('⚠️ Super admin test credentials bypass - using token header');
+    console.warn('⚠️ Super admin test credentials not configured - skipping auth header');
   }
 
   const token = authData?.session?.access_token;

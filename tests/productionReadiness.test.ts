@@ -94,10 +94,13 @@ test('Production Readiness: Security Headers and Safe API Contract', async (t) =
     const fs = await import('node:fs');
     const appTs = fs.readFileSync('api/_server/app.ts', 'utf-8');
 
+    assert.ok(appTs.includes("app.disable('x-powered-by')"), 'Must disable x-powered-by');
+    assert.ok(appTs.includes("app.set('trust proxy', 1)"), 'Must trust 1 proxy hop');
     assert.ok(appTs.includes("res.setHeader('X-Content-Type-Options', 'nosniff')"), 'Must include nosniff');
     assert.ok(appTs.includes("res.setHeader('X-Frame-Options', 'SAMEORIGIN')"), 'Must include SAMEORIGIN');
-    assert.ok(appTs.includes("res.setHeader('X-XSS-Protection', '1; mode=block')"), 'Must include XSS protection');
+    assert.ok(appTs.includes("res.setHeader('X-XSS-Protection', '0')"), 'Must set X-XSS-Protection to 0');
     assert.ok(appTs.includes("res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')"), 'Must include Referrer-Policy');
+    assert.ok(appTs.includes("res.setHeader('Permissions-Policy'"), 'Must include Permissions-Policy');
   });
 
   await t.test('validates /api/health endpoint includes database ping and runtime metrics', async () => {

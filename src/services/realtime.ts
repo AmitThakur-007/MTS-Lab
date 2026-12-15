@@ -20,12 +20,14 @@ class RealtimeService {
   private supabaseConnected = false;
   private healthCheckInterval: any = null;
   private supabaseChannel: any = null;
+  private authorizedChannels: Map<string, any> = new Map();
   private isConnecting = false;
   private lastEventTimestamp = Date.now();
 
   constructor() {
     if (typeof window !== 'undefined') {
       this.initNetworkListeners();
+      this.initAuthListeners();
       this.initSupabaseRealtimeListeners();
       this.startHealthCheck();
     }
@@ -39,12 +41,27 @@ class RealtimeService {
     }
   }
 
+  private initAuthListeners() {
+    if (typeof window === 'undefined') return;
+    window.addEventListener('mts-auth-changed', () => {
+      this.syncAuthorizedChannels();
+      this.syncMissedEvents();
+    });
+  }
+
   /**
    * Replay any events missed while offline or disconnected
    */
   private async syncMissedEvents() {
     try {
-      const res = await fetch(`/api/events/recent?since=${this.lastEventTimestamp}`);
+      const token = this.getAuthToken();
+      const endpoint = token
+        ? `/api/events/recent?since=${this.lastEventTimestamp}`
+        : `/api/events/public-recent?since=${this.lastEventTimestamp}`;
+      const res = await fetch(endpoint, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        credentials: 'include',
+      });
       if (res.ok) {
         const json = await res.json();
         if (json && Array.isArray(json.events) && json.events.length > 0) {
@@ -52,6 +69,52 @@ class RealtimeService {
             this.handleIncomingEvent(ev);
           }
         }
+      }
+    } catch (_) {}
+  }
+
+  private async syncAuthorizedChannels() {
+    try {
+      if (!supabase) return;
+      const token = this.getAuthToken();
+      if (!token) {
+        for (const [, ch] of this.authorizedChannels.entries()) {
+          try { ch.unsubscribe(); } catch (_) {}
+        }
+        this.authorizedChannels.clear();
+        return;
+      }
+
+      const res = await fetch('/api/events/channels', {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      const desiredChannels = new Set<string>(
+        (Array.isArray(json?.channels) ? json.channels : []).filter(
+          (c: unknown) => typeof c === 'string' && c !== 'mts_app_db_changes'
+        )
+      );
+
+      for (const [name, ch] of this.authorizedChannels.entries()) {
+        if (!desiredChannels.has(name)) {
+          try { ch.unsubscribe(); } catch (_) {}
+          this.authorizedChannels.delete(name);
+        }
+      }
+
+      for (const name of desiredChannels) {
+        if (this.authorizedChannels.has(name)) continue;
+        const ch = supabase.channel(name, {
+          config: { broadcast: { self: true } },
+        });
+        ch.on('broadcast', { event: 'db_event' }, ({ payload }: { payload: any }) => {
+          if (payload && payload.entity) {
+            this.handleIncomingEvent(payload);
+          }
+        }).subscribe();
+        this.authorizedChannels.set(name, ch);
       }
     } catch (_) {}
   }
@@ -64,65 +127,14 @@ class RealtimeService {
       this.isConnecting = true;
       this.setStatus('connecting');
 
+      // Public catalog/theme channel only (private/staff/admin entities use authorized channels)
       this.supabaseChannel = supabase.channel('mts_app_db_changes', {
         config: {
           broadcast: { self: true },
         },
       });
 
-      // Listen to native postgres table changes if enabled on supabase backend
-      const tablesToTrack = [
-        'Repair', 'repair',
-        'RepairPrice', 'repairprice',
-        'Customer', 'customer',
-        'TechnicianNote', 'techniciannote',
-        'RepairLog', 'repairlog',
-        'Notification', 'notification',
-        'Attendance', 'attendance',
-        'AttendanceRecord', 'attendancerecord',
-        'User', 'user',
-        'InventoryItem', 'inventoryitem',
-        'RepairTransferRequest', 'repairtransferrequest',
-        'AccessRequest', 'accessrequest',
-        'RepairRelatedDamage', 'repairrelateddamage',
-        'BatteryWarranty', 'batterywarranty',
-        'Product', 'product',
-        'ShopCategory', 'shopcategory',
-        'ShopMedia', 'shopmedia'
-      ];
-
-      tablesToTrack.forEach((tableName) => {
-        this.supabaseChannel.on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: tableName },
-          (payload: any) => {
-            const eventType = payload.eventType;
-            const actionMap: Record<string, 'CREATE' | 'UPDATE' | 'DELETE'> = {
-              INSERT: 'CREATE',
-              UPDATE: 'UPDATE',
-              DELETE: 'DELETE'
-            };
-            const mappedAction = actionMap[eventType] || 'UPDATE';
-            const recordData = payload.new || payload.old || {};
-            const recordId = recordData.id || payload.old?.id;
-
-            this.handleIncomingEvent({
-              entity: tableName.toLowerCase(),
-              action: mappedAction,
-              id: recordId,
-              data: recordData,
-              timestamp: Date.now()
-            });
-          }
-        );
-      });
-
       this.supabaseChannel
-        .on('broadcast', { event: '*' }, ({ payload }: { payload: any }) => {
-          if (payload && payload.entity) {
-            this.handleIncomingEvent(payload);
-          }
-        })
         .on('broadcast', { event: 'db_event' }, ({ payload }: { payload: any }) => {
           if (payload && payload.entity) {
             this.handleIncomingEvent(payload);
@@ -133,6 +145,7 @@ class RealtimeService {
           if (status === 'SUBSCRIBED') {
             this.supabaseConnected = true;
             this.updateAggregateStatus();
+            this.syncAuthorizedChannels();
             this.syncMissedEvents();
           } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
             this.supabaseConnected = false;
@@ -269,6 +282,12 @@ class RealtimeService {
       } catch (_) {}
       this.supabaseChannel = null;
     }
+    for (const [, ch] of this.authorizedChannels.entries()) {
+      try {
+        ch.unsubscribe();
+      } catch (_) {}
+    }
+    this.authorizedChannels.clear();
     this.supabaseConnected = false;
     this.setStatus('disconnected');
   }

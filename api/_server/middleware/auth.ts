@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { supabaseAdmin, supabasePublic, config } from '../config/supabase';
 import { setTelemetryAuthMs } from '../services/telemetryService';
+import { isValidUuid } from '../utils/securityHelpers';
 
 export interface AuthenticatedUser {
   id: string;
@@ -111,7 +112,7 @@ function maybeUpdatePresence(userId: string, deviceIdentifier: string | undefine
           .from('ApprovedDevice')
           .update({
             lastUsedAt: nowIso,
-            ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+            ipAddress: req.ip || null,
             userAgent: req.headers['user-agent'] || null,
           })
           .eq('userId', userId)
@@ -141,10 +142,14 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
     }
 
     const tokenHash = hashToken(token);
-    const deviceIdentifier =
+    const rawDeviceIdentifier =
       (req.headers['x-device-identifier'] as string) ||
       (req.body?.deviceIdentifier as string) ||
       (req.query?.deviceIdentifier as string);
+    const deviceIdentifier =
+      typeof rawDeviceIdentifier === 'string' && rawDeviceIdentifier.trim().length > 0
+        ? rawDeviceIdentifier.trim().slice(0, 128)
+        : undefined;
 
     const now = Date.now();
     const cached = tokenAuthCache.get(tokenHash);
@@ -198,8 +203,9 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
     try {
       const decoded = jwt.verify(token, config.jwtSecret) as any;
       if (decoded) {
-        userEmail = decoded.email || null;
-        authUid = decoded.id || decoded.sub || null;
+        userEmail = typeof decoded.email === 'string' ? decoded.email : null;
+        const candidateUid = decoded.id || decoded.sub || null;
+        authUid = isValidUuid(candidateUid) ? candidateUid.trim() : null;
         if (typeof decoded.exp === 'number') {
           tokenExpiresAtMs = decoded.exp * 1000;
         }
@@ -215,7 +221,7 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
         const { data: supabaseUser, error } = await supabasePublic.auth.getUser(token);
         if (!error && supabaseUser?.user) {
           userEmail = supabaseUser.user.email || null;
-          authUid = supabaseUser.user.id;
+          authUid = isValidUuid(supabaseUser.user.id) ? supabaseUser.user.id : null;
         }
       } catch (_) {
         // Handled below
@@ -233,14 +239,19 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
     let query = supabaseAdmin.from('User').select(AUTH_USER_COLUMNS).is('deletedAt', null);
 
     if (userEmail) {
-      query = query.eq('email', userEmail.toLowerCase());
-    } else if (authUid) {
+      query = query.eq('email', userEmail.toLowerCase().trim());
+    } else if (authUid && isValidUuid(authUid)) {
       query = query.or(`id.eq.${authUid},supabaseUid.eq.${authUid}`);
+    } else {
+      return res.status(401).json({
+        error: 'Unauthorized',
+        message: 'Invalid or expired session token. Please log in again.',
+      });
     }
 
     let { data: users, error: dbError } = await query.limit(1);
 
-    if ((!users || users.length === 0) && authUid && userEmail) {
+    if ((!users || users.length === 0) && authUid && isValidUuid(authUid) && userEmail) {
       const { data: uidUsers } = await supabaseAdmin
         .from('User')
         .select(AUTH_USER_COLUMNS)

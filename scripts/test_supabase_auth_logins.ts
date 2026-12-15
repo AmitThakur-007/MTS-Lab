@@ -3,8 +3,11 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://pirynpugkiurjobrqiqg.supabase.co';
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
+const SUPABASE_URL = process.env.SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY env vars are required.');
+}
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -36,19 +39,16 @@ async function runAllAuthTests() {
   let passed = 0;
   let failed = 0;
 
-  // Real staff accounts with their active password 'admin123'
+  const testPassword = process.env.TEST_STAFF_PASSWORD || '';
+  if (!testPassword) {
+    throw new Error('TEST_STAFF_PASSWORD env var is required.');
+  }
   const accountsToTest = [
-    { email: 'admin@mtslab.com', role: 'SUPER_ADMIN' },
-    { email: 'mtsmobilelab@gmail.com', role: 'SUPER_ADMIN' },
-    { email: 'manishmts17900@gmail.com', role: 'MANAGER' },
-    { email: 'amitthakur63017900@gmail.com', role: 'TECHNICIAN' },
-    { email: 'omprakashthakur950rt@gmail.com', role: 'RECEPTIONIST' },
-    { email: 'manojacharya526@gmail.com', role: 'TECHNICIAN' },
-    { email: 'pramila123@gmail.com', role: 'RECEPTIONIST' }
+    { email: process.env.TEST_ADMIN_EMAIL || 'admin@mtslab.com', role: 'SUPER_ADMIN' },
   ];
 
   for (const acc of accountsToTest) {
-    const success = await testSupabaseLogin(acc.email, 'admin123', acc.role);
+    const success = await testSupabaseLogin(acc.email, testPassword, acc.role);
     if (success) passed++;
     else failed++;
   }

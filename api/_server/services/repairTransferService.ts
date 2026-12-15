@@ -4,6 +4,7 @@ import { broadcastServerChange } from './realtimeSync';
 import { createNotification } from './notificationStorage';
 import { logAudit } from './auditService';
 import { formatDeviceName } from '../../../src/lib/device';
+import { isValidUuid } from '../utils/securityHelpers';
 
 export interface RepairTransferRequestRecord {
   id: string;
@@ -71,6 +72,15 @@ fetchAuthoritativeTransfersFromDb().catch(() => {});
  * Get all transfer requests for a given user (incoming, outgoing, pendingIncomingCount)
  */
 export async function getMyTransferRequests(userId: string) {
+  if (!isValidUuid(userId)) {
+    return {
+      incoming: [],
+      outgoing: [],
+      pendingIncomingCount: 0,
+      all: [],
+    };
+  }
+
   let userTransfers: RepairTransferRequestRecord[] | null = null;
 
   try {

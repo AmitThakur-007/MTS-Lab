@@ -495,11 +495,19 @@ export default function Attendance() {
         `/attendance/export?month=${selectedMonth}`
       );
       if (data && data.rows && data.rows.length > 0) {
+        const escapeCsvCell = (value: unknown): string => {
+          let str = value === null || value === undefined ? '' : String(value).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+          const trimmedStart = str.replace(/^[\s\uFEFF\xA0]+/, '');
+          if (/^[=+\-@]/.test(trimmedStart) || /^[\t\r]/.test(str)) {
+            str = `'${str}`;
+          }
+          return `"${str.replace(/"/g, '""')}"`;
+        };
         const headers = Object.keys(data.rows[0]);
-        const csvContent = [
-          headers.join(','),
+        const csvContent = '\uFEFF' + [
+          headers.map(escapeCsvCell).join(','),
           ...data.rows.map((row) =>
-            headers.map((h) => `"${String(row[h] || '').replace(/"/g, '""')}"`).join(',')
+            headers.map((h) => escapeCsvCell(row[h])).join(',')
           ),
         ].join('\n');
 

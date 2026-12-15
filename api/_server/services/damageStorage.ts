@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
 import { broadcastServerChange } from './realtimeSync';
 import { getBrandSearchIlikeTerms, matchesDeviceSearchQuery, normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
+import { sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
 
 export interface RepairRelatedDamageRecord {
   id: string;
@@ -294,10 +295,10 @@ export async function queryDamageRecords(options: {
     }
 
     if (options.search) {
-      const s = options.search.trim().replace(/[,()]/g, ' ');
+      const s = sanitizePostgrestLikeTerm(options.search, 120);
       if (s) {
         const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(s)))
-          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .map((t) => sanitizePostgrestLikeTerm(t, 80))
           .filter(Boolean)
           .map((t) => `deviceBrand.ilike.%${t}%`);
         query = query.or([

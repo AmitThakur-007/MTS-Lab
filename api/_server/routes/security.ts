@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import { authenticate, AuthRequest, invalidateAuthCache } from '../middleware/auth';
-import { authorize } from '../middleware/rbac';
+import { authorize, normalizeRole } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
 import { broadcastServerChange } from '../services/realtimeSync';
 import { createNotification } from '../services/notificationStorage';
@@ -14,6 +14,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../services/logDeletionService';
+import { sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
 
 const router = Router();
 
@@ -228,6 +229,10 @@ router.post('/devices/:id/revoke', async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ error: 'Device not found.' });
     }
 
+    if (normalizeRole(device.user?.role || '') === 'SUPER_ADMIN' && normalizeRole(req.user!.role) !== 'SUPER_ADMIN') {
+      return res.status(403).json({ error: 'Only a Super Admin can revoke a Super Admin device.' });
+    }
+
     const nowIso = new Date().toISOString();
     const { error: updateErr } = await supabaseAdmin
       .from('ApprovedDevice')
@@ -352,9 +357,13 @@ router.delete('/devices/:id', async (req: AuthRequest, res: Response) => {
 
     const { data: device } = await supabaseAdmin
       .from('ApprovedDevice')
-      .select('*')
+      .select('*, user:User (id, role)')
       .eq('id', id)
       .maybeSingle();
+
+    if (device && normalizeRole((device as any).user?.role || '') === 'SUPER_ADMIN' && normalizeRole(req.user!.role) !== 'SUPER_ADMIN') {
+      return res.status(403).json({ error: 'Only a Super Admin can delete a Super Admin device.' });
+    }
 
     const { error } = await supabaseAdmin
       .from('ApprovedDevice')
@@ -422,7 +431,10 @@ router.get('/activity-timeline', async (req: AuthRequest, res: Response) => {
         } else if (resVal === 'AUTH') {
           query = query.or('resource.eq.AUTH,resource.eq.Auth,resource.ilike.%Auth%');
         } else {
-          query = query.ilike('resource', `%${resVal}%`);
+          const safeRes = sanitizePostgrestLikeTerm(resVal, 80);
+          if (safeRes) {
+            query = query.ilike('resource', `%${safeRes}%`);
+          }
         }
       }
 
@@ -459,7 +471,7 @@ router.get('/activity-timeline', async (req: AuthRequest, res: Response) => {
       }
 
       if (search && String(search).trim()) {
-        const s = String(search).trim().replace(/[%,]/g, '');
+        const s = sanitizePostgrestLikeTerm(search, 120);
         if (s) {
           query = query.or(`userName.ilike.%${s}%,userEmail.ilike.%${s}%,action.ilike.%${s}%,resource.ilike.%${s}%,ipAddress.ilike.%${s}%,details.ilike.%${s}%`);
         }
@@ -663,7 +675,34 @@ const handleApproveAccessRequest = async (req: AuthRequest, res: Response) => {
     }
 
     const nowIso = new Date().toISOString();
-    const finalRole = assignedRole || accessReq.requestedRole || 'RECEPTIONIST';
+    const VALID_APPROVED_ROLES = new Set([
+      'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'LEAD_TECHNICIAN',
+      'TECHNICIAN', 'TECHNICAL_ASSISTANT', 'INVENTORY_MANAGER', 'ACCOUNTANT', 'CUSTOMER',
+    ]);
+    const finalRole = normalizeRole(String(assignedRole || accessReq.requestedRole || 'RECEPTIONIST'));
+    if (!VALID_APPROVED_ROLES.has(finalRole)) {
+      return res.status(400).json({ error: 'Invalid role specified for access approval.' });
+    }
+
+    const callerRole = normalizeRole(req.user!.role);
+    if (finalRole === 'SUPER_ADMIN' && callerRole !== 'SUPER_ADMIN') {
+      return res.status(403).json({ error: 'Only a Super Admin can approve or assign the SUPER_ADMIN role.' });
+    }
+
+    // Check existing linked user role before modifying access request
+    let existingUser: any = null;
+    if (accessReq.userId || accessReq.email) {
+      const userCondition = accessReq.userId ? { id: accessReq.userId } : { email: accessReq.email.toLowerCase() };
+      const { data: foundUser } = await supabaseAdmin
+        .from('User')
+        .select('id, name, email, role')
+        .match(userCondition)
+        .maybeSingle();
+      existingUser = foundUser || null;
+      if (existingUser && normalizeRole(existingUser.role) === 'SUPER_ADMIN' && callerRole !== 'SUPER_ADMIN') {
+        return res.status(403).json({ error: 'Only a Super Admin can approve or modify access for a Super Admin account.' });
+      }
+    }
 
     // 1. Update Access Request
     await supabaseAdmin
@@ -678,16 +717,7 @@ const handleApproveAccessRequest = async (req: AuthRequest, res: Response) => {
       .eq('id', id);
 
     // 2. Activate or Update User if linked
-    if (accessReq.userId || accessReq.email) {
-      const userCondition = accessReq.userId ? { id: accessReq.userId } : { email: accessReq.email.toLowerCase() };
-      
-      const { data: existingUser } = await supabaseAdmin
-        .from('User')
-        .select('id, name, email')
-        .match(userCondition)
-        .maybeSingle();
-
-      if (existingUser) {
+    if (existingUser) {
         await supabaseAdmin
           .from('User')
           .update({
@@ -699,6 +729,7 @@ const handleApproveAccessRequest = async (req: AuthRequest, res: Response) => {
             updatedAt: nowIso
           })
           .eq('id', existingUser.id);
+        invalidateAuthCache(existingUser.id);
 
         // 3. Register or update device as APPROVED
         if (accessReq.deviceIdentifier) {
@@ -742,7 +773,6 @@ const handleApproveAccessRequest = async (req: AuthRequest, res: Response) => {
             ]);
           }
         }
-      }
     }
 
     // Log security audit event

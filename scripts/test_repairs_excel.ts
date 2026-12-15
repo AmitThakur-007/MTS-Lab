@@ -1,6 +1,7 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
+import { parseExcelBuffer } from '../api/_server/services/excelService';
 
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || "mts-lab-super-secret-key";
@@ -156,12 +157,12 @@ async function runRepairsExcelTests() {
 
   const arrayBuffer = await exportRes.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
-  const exportedWorkbook = XLSX.read(buffer, { type: 'buffer' });
+  const exportedWorkbook = new ExcelJS.Workbook();
+  await exportedWorkbook.xlsx.load(buffer as any);
 
-  assert(exportedWorkbook.SheetNames.includes('Repairs'), "Exported workbook contains sheet 'Repairs'");
+  assert(exportedWorkbook.worksheets.some((s) => s.name === 'Repairs'), "Exported workbook contains sheet 'Repairs'");
 
-  const exportedSheet = exportedWorkbook.Sheets['Repairs'];
-  const exportedRows: any[] = XLSX.utils.sheet_to_json(exportedSheet, { defval: '', raw: false });
+  const exportedRows: any[] = await parseExcelBuffer(buffer);
 
   assert(exportedRows.length > 0, `Exported Excel sheet contains ${exportedRows.length} repair rows`);
 
@@ -216,9 +217,7 @@ async function runRepairsExcelTests() {
 
   assert(templateRes.status === 200, "GET /api/repairs/import/template returns HTTP 200 OK");
   const templateBuffer = Buffer.from(await templateRes.arrayBuffer());
-  const templateWorkbook = XLSX.read(templateBuffer, { type: 'buffer' });
-  const templateSheet = templateWorkbook.Sheets[templateWorkbook.SheetNames[0]];
-  const templateRows: any[] = XLSX.utils.sheet_to_json(templateSheet, { defval: '', raw: false });
+  const templateRows: any[] = await parseExcelBuffer(templateBuffer);
 
   assert(templateRows.length === 2, "Template contains 2 clean example formatted sample rows without real customer data");
   assert('Repair Number' in templateRows[0], "Template includes Repair Number column");

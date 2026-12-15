@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { authenticate, AuthRequest } from '../middleware/auth';
+import { authorize } from '../middleware/rbac';
 import {
   BackgroundJobType,
   enqueueBackgroundJob,
@@ -11,6 +12,7 @@ import {
 } from '../services/backgroundJobs';
 
 const router = Router();
+const JOB_EXPORT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'];
 
 const SUPPORTED_JOB_TYPES = new Set<BackgroundJobType>([
   'REPAIR_PRICES_EXPORT',
@@ -28,7 +30,7 @@ function getActorFromReq(req: AuthRequest) {
 }
 
 // POST /api/jobs/enqueue — Queue a background export job and acknowledge immediately
-router.post('/enqueue', authenticate, (req: AuthRequest, res: Response) => {
+router.post('/enqueue', authenticate, authorize(JOB_EXPORT_ROLES), (req: AuthRequest, res: Response) => {
   const rawType = String(req.body?.type || '').toUpperCase().trim() as BackgroundJobType;
   if (!SUPPORTED_JOB_TYPES.has(rawType)) {
     return res.status(400).json({
@@ -59,7 +61,7 @@ router.post('/enqueue', authenticate, (req: AuthRequest, res: Response) => {
 });
 
 // GET /api/jobs — List caller's recent background jobs
-router.get('/', authenticate, (req: AuthRequest, res: Response) => {
+router.get('/', authenticate, authorize(JOB_EXPORT_ROLES), (req: AuthRequest, res: Response) => {
   const actor = getActorFromReq(req);
   const jobs = listBackgroundJobsForActor(actor);
   res.setHeader('Cache-Control', 'no-store');
@@ -67,7 +69,7 @@ router.get('/', authenticate, (req: AuthRequest, res: Response) => {
 });
 
 // GET /api/jobs/:id — Check job status
-router.get('/:id', authenticate, (req: AuthRequest, res: Response) => {
+router.get('/:id', authenticate, authorize(JOB_EXPORT_ROLES), (req: AuthRequest, res: Response) => {
   const actor = getActorFromReq(req);
   const outcome = getBackgroundJobForActor(req.params.id, actor);
   res.setHeader('Cache-Control', 'no-store');
@@ -85,7 +87,7 @@ router.get('/:id', authenticate, (req: AuthRequest, res: Response) => {
 });
 
 // POST /api/jobs/:id/retry — Safely retry a failed job
-router.post('/:id/retry', authenticate, (req: AuthRequest, res: Response) => {
+router.post('/:id/retry', authenticate, authorize(JOB_EXPORT_ROLES), (req: AuthRequest, res: Response) => {
   const actor = getActorFromReq(req);
   const outcome = retryBackgroundJobForActor(req.params.id, actor);
   res.setHeader('Cache-Control', 'no-store');
@@ -112,7 +114,7 @@ router.post('/:id/retry', authenticate, (req: AuthRequest, res: Response) => {
 });
 
 // GET /api/jobs/:id/download — Download completed artifact
-router.get('/:id/download', authenticate, (req: AuthRequest, res: Response) => {
+router.get('/:id/download', authenticate, authorize(JOB_EXPORT_ROLES), (req: AuthRequest, res: Response) => {
   const actor = getActorFromReq(req);
   const outcome = getBackgroundJobArtifactForActor(req.params.id, actor);
 

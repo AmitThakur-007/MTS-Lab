@@ -10,6 +10,7 @@ import { authorize } from '../middleware/rbac';
 import { logAuditFromRequest } from '../services/auditService';
 import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { sanitizeServiceDescription } from '../../../src/lib/warrantyPolicy';
+import { sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
 import {
   IMPORT_MAX_FILE_SIZE_BYTES,
   parseServiceItem as parseServiceItemBase,
@@ -464,7 +465,7 @@ router.post(
       }
 
       const validatedFile = validateUploadFile(req.file);
-      const parsed = parseSpreadsheetBuffer(req.file.buffer, validatedFile.ext, mode);
+      const parsed = await parseSpreadsheetBuffer(req.file.buffer, validatedFile.ext, mode);
       const snapshot = await loadAllRepairPricesSnapshot(getOverlayContext());
       const evaluated = evaluateImportRows(parsed.rows, snapshot, mode);
 
@@ -590,7 +591,7 @@ const ALLOWED_PRICE_TYPES = new Set(['FIXED', 'STARTING_FROM', 'ON_INSPECTION', 
 const ALLOWED_STATUSES = new Set(['ACTIVE', 'INACTIVE']);
 
 // GET /api/repair-prices/folders
-router.get('/folders', authenticate, async (_req: AuthRequest, res: Response) => {
+router.get('/folders', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']), async (_req: AuthRequest, res: Response) => {
   try {
     ensureFoldersHydrated();
 
@@ -1114,7 +1115,7 @@ const handleGetPrices = async (req: Request, res: Response) => {
       if (category && category !== 'ALL') query = query.eq('category', String(category));
 
       if (search) {
-        const safeSearch = String(search).replace(/[,%()]/g, ' ').trim();
+        const safeSearch = sanitizePostgrestLikeTerm(search, 120);
         if (safeSearch) {
           query = query.or(`brand.ilike.%${safeSearch}%,model.ilike.%${safeSearch}%,serviceName.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,problem.ilike.%${safeSearch}%`);
         }

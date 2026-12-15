@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
@@ -657,49 +656,72 @@ function parseCsvMatrix(csvText: string): string[][] {
   return rows;
 }
 
-export function parseSpreadsheetBuffer(
+function unwrapExcelJsCellValue(value: unknown): string | number | boolean {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number') return Number.isFinite(value) ? value : '';
+  if (typeof value === 'boolean') return value;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? '' : value.toISOString();
+  if (typeof value === 'object') {
+    const obj = value as Record<string, any>;
+    if (Array.isArray(obj.richText)) {
+      return obj.richText.map((part: any) => String(part?.text ?? '')).join('');
+    }
+    if (typeof obj.text === 'string') {
+      return obj.text;
+    }
+    if ('result' in obj) {
+      return unwrapExcelJsCellValue(obj.result);
+    }
+    if ('error' in obj) {
+      return '';
+    }
+  }
+  return String(value);
+}
+
+export async function parseSpreadsheetBuffer(
   buffer: Buffer,
   ext: 'xlsx' | 'csv',
   mode: ImportMode
-): {
+): Promise<{
   detectedColumns: string[];
   unexpectedColumns: string[];
   missingColumns: string[];
   rows: ParsedSpreadsheetRowInput[];
-} {
+}> {
   let matrix: any[][] = [];
 
   if (ext === 'csv') {
     const csvStr = buffer.toString('utf-8');
     matrix = parseCsvMatrix(csvStr);
   } else {
-    let wb: XLSX.WorkBook;
+    if (buffer.includes(Buffer.from('vbaProject.bin', 'utf-8'))) {
+      throw new Error('Macro-enabled workbooks are not permitted for security reasons. Please save as standard .xlsx or .csv.');
+    }
+
+    const wb = new ExcelJS.Workbook();
     try {
-      wb = XLSX.read(buffer, {
-        type: 'buffer',
-        cellFormula: false,
-        cellHTML: false,
-        cellStyles: false,
-        WTF: false,
-      });
+      await wb.xlsx.load(buffer as any);
     } catch {
       throw new Error('Unable to read Excel (.xlsx) workbook. The file may be corrupted or password-protected.');
     }
 
-    if ((wb as any).vbaraw) {
-      throw new Error('Macro-enabled workbooks are not permitted for security reasons. Please save as standard .xlsx or .csv.');
-    }
-    const firstSheetName = wb.SheetNames[0];
-    if (!firstSheetName) {
+    const ws = wb.worksheets[0];
+    if (!ws) {
       throw new Error('Excel workbook contains no worksheets.');
     }
-    const ws = wb.Sheets[firstSheetName];
-    matrix = XLSX.utils.sheet_to_json(ws, {
-      header: 1,
-      defval: '',
-      blankrows: true,
-      raw: true,
-    }) as any[][];
+
+    const headerColCount = Math.max(ws.getRow(1).cellCount || 0, ws.columnCount || 0);
+    const maxRowsToRead = Math.min(ws.rowCount || 0, IMPORT_MAX_ROWS + 250);
+    for (let r = 1; r <= maxRowsToRead; r++) {
+      const excelRow = ws.getRow(r);
+      const colLimit = Math.max(headerColCount, excelRow.cellCount || 0);
+      const rowCells: any[] = [];
+      for (let c = 1; c <= colLimit; c++) {
+        rowCells.push(unwrapExcelJsCellValue(excelRow.getCell(c).value));
+      }
+      matrix.push(rowCells);
+    }
   }
 
   if (!matrix || matrix.length === 0) {

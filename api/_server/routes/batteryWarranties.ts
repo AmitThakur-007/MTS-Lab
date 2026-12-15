@@ -9,6 +9,7 @@ import { authorize } from '../middleware/rbac';
 import { createExcelBuffer, parseExcelBuffer } from '../services/excelService';
 import { sendEmail } from '../services/emailService';
 import { logAudit } from '../services/auditService';
+import { escapeHtml } from '../utils/securityHelpers';
 import {
   DEFAULT_DEVICE_BRAND,
   matchesBrandFilter,
@@ -21,6 +22,18 @@ import { BATTERY_WARRANTIES_PER_PAGE } from '../../../src/lib/pagination';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const WARRANTY_VIEW_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'MANAGER',
+  'RECEPTIONIST',
+  'LEAD_TECHNICIAN',
+  'TECHNICIAN',
+  'TECHNICAL_ASSISTANT',
+  'ACCOUNTANT',
+];
+const WARRANTY_OPS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'];
+const ALLOWED_WARRANTY_STATUSES = new Set(['ACTIVE', 'EXPIRED', 'CLAIMED', 'REPLACED', 'VOID']);
 
 /**
  * Parses warranty period into months (6, 12, 24, etc.)
@@ -156,7 +169,7 @@ async function generateClaimNumber(): Promise<string> {
 }
 
 // 1. GET /api/battery-warranties — List with date filters, search, metrics summary
-router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/', authenticate, authorize(WARRANTY_VIEW_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const {
       status,
@@ -546,7 +559,7 @@ export async function exportBatteryWarrantiesExcelBuffer(params: BatteryWarranti
     'Claims Count': w.claimCount || 0,
   }));
 
-  const buffer = createExcelBuffer('Battery Warranties', rows);
+  const buffer = await createExcelBuffer('Battery Warranties', rows);
   const filename = `MTS_Battery_Warranties_${new Date().toISOString().split('T')[0]}.xlsx`;
   return {
     buffer,
@@ -557,7 +570,7 @@ export async function exportBatteryWarrantiesExcelBuffer(params: BatteryWarranti
 }
 
 // 2. GET /api/battery-warranties/export — Export filtered warranty records to Excel
-router.get('/export', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/export', authenticate, authorize(WARRANTY_OPS_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const result = await exportBatteryWarrantiesExcelBuffer({
       status: req.query.status as string | undefined,
@@ -569,6 +582,7 @@ router.get('/export', authenticate, async (req: AuthRequest, res: Response) => {
       endDate: req.query.endDate as string | undefined,
     });
     res.setHeader('Content-Type', result.contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
     return res.send(result.buffer);
   } catch (err: any) {
@@ -578,7 +592,7 @@ router.get('/export', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // 3. GET /api/battery-warranties/import/template — Download template with 6M, 1Y, 2Y samples
-router.get('/import/template', authenticate, (req: Request, res: Response) => {
+router.get('/import/template', authenticate, authorize(WARRANTY_OPS_ROLES), async (req: Request, res: Response) => {
   const sample = [
     {
       'Customer Name': 'Hari Sharma',
@@ -615,17 +629,18 @@ router.get('/import/template', authenticate, (req: Request, res: Response) => {
     },
   ];
 
-  const buffer = createExcelBuffer('Warranty Template', sample);
+  const buffer = await createExcelBuffer('Warranty Template', sample);
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Disposition', 'attachment; filename="MTS_Lab_Battery_Warranty_Template.xlsx"');
   return res.send(buffer);
 });
 
 // 4. POST /api/battery-warranties/import/preview — Validate excel file rows
-router.post('/import/preview', authenticate, upload.single('file') as any, (req: Request, res: Response) => {
+router.post('/import/preview', authenticate, authorize(WARRANTY_OPS_ROLES), upload.single('file') as any, async (req: Request, res: Response) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No Excel file provided.' });
-    const rows = parseExcelBuffer(req.file.buffer);
+    const rows = await parseExcelBuffer(req.file.buffer);
 
     const parsed = rows.map((r, idx) => {
       const rawMonths = r['Warranty Duration'] || r['Warranty Months'] || r['warrantyPeriod'] || r['warrantyMonths'] || '6 Months';
@@ -691,7 +706,7 @@ router.post('/import/preview', authenticate, upload.single('file') as any, (req:
 });
 
 // 5. POST /api/battery-warranties/import/confirm — Batch commit imported warranties
-router.post('/import/confirm', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/import/confirm', authenticate, authorize(WARRANTY_OPS_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { items } = req.body;
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -746,7 +761,7 @@ router.post('/import/confirm', authenticate, async (req: AuthRequest, res: Respo
 });
 
 // 6. GET /api/battery-warranties/:id — Fetch single warranty with claims & linked repair
-router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/:id', authenticate, authorize(WARRANTY_VIEW_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { data: warranty, error } = await supabaseAdmin
@@ -789,7 +804,7 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // 7. POST /api/battery-warranties — Create standalone / attach warranty
-router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/', authenticate, authorize(WARRANTY_OPS_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const {
       repairId,
@@ -873,26 +888,52 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
   }
 });
 
-// 8. PUT / PATCH /api/battery-warranties/:id (Edit Warranty)
+// 8. PUT / PATCH /api/battery-warranties/:id (Edit Warranty — strict field allowlist)
 const handleWarrantyUpdate = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { data: existing } = await supabaseAdmin.from('BatteryWarranty').select('*').eq('id', id).single();
     if (!existing) return res.status(404).json({ error: 'Battery warranty not found.' });
 
-    const updateData = { ...req.body };
-    delete updateData.id;
-    delete updateData.claims;
-    delete updateData.repair;
-    delete updateData.warrantyPeriodMonths;
-    delete updateData.warrantyPeriodLabel;
-    delete updateData.daysRemaining;
-    delete updateData.calculatedStatus;
-    delete updateData.nepalRegDate;
+    const rawBody = req.body || {};
+    const updateData: Record<string, any> = {};
+
+    const editableTextFields = [
+      'customerName',
+      'customerPhone',
+      'customerEmail',
+      'customerAddress',
+      'deviceModel',
+      'imeiNumber',
+      'batteryType',
+      'terms',
+      'notes',
+    ] as const;
+
+    for (const field of editableTextFields) {
+      if (rawBody[field] !== undefined) {
+        updateData[field] =
+          typeof rawBody[field] === 'string'
+            ? rawBody[field].trim() || null
+            : rawBody[field];
+      }
+    }
+
+    if (rawBody.deviceBrand !== undefined) {
+      updateData.deviceBrand = normalizeDeviceBrandOrDefault(rawBody.deviceBrand, DEFAULT_DEVICE_BRAND);
+    }
+
+    if (rawBody.status !== undefined) {
+      const normalizedStatus = String(rawBody.status).toUpperCase().trim();
+      if (!ALLOWED_WARRANTY_STATUSES.has(normalizedStatus)) {
+        return res.status(400).json({ error: 'Invalid warranty status value.' });
+      }
+      updateData.status = normalizedStatus;
+    }
 
     // Recalculate expiry date if period changed
-    if (updateData.warrantyPeriod || updateData.warrantyMonths) {
-      const months = parseWarrantyDurationMonths(updateData.warrantyPeriod || updateData.warrantyMonths);
+    if (rawBody.warrantyPeriod || rawBody.warrantyMonths) {
+      const months = parseWarrantyDurationMonths(rawBody.warrantyPeriod || rawBody.warrantyMonths);
       updateData.warrantyPeriod = formatWarrantyPeriodLabel(months);
       const regDate = new Date(existing.registrationDate || existing.createdAt || Date.now());
       updateData.expiryDate = calculateWarrantyExpiry(regDate, months).toISOString();
@@ -932,12 +973,12 @@ const handleWarrantyUpdate = async (req: AuthRequest, res: Response) => {
   }
 };
 
-router.put('/:id', authenticate, handleWarrantyUpdate);
-router.patch('/:id', authenticate, handleWarrantyUpdate);
-router.all('/:id/edit', authenticate, handleWarrantyUpdate);
+router.put('/:id', authenticate, authorize(WARRANTY_OPS_ROLES), handleWarrantyUpdate);
+router.patch('/:id', authenticate, authorize(WARRANTY_OPS_ROLES), handleWarrantyUpdate);
+router.all('/:id/edit', authenticate, authorize(WARRANTY_OPS_ROLES), handleWarrantyUpdate);
 
 // 9. POST /api/battery-warranties/:id/claim — File warranty service claim
-router.post('/:id/claim', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/:id/claim', authenticate, authorize(WARRANTY_OPS_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { issueDescription, actionTaken = 'FREE_REPLACEMENT', notes } = req.body;
@@ -994,16 +1035,27 @@ router.post('/:id/claim', authenticate, async (req: AuthRequest, res: Response) 
 });
 
 // 10. POST /api/battery-warranties/:id/send-email — Email warranty certificate
-router.post('/:id/send-email', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/:id/send-email', authenticate, authorize(WARRANTY_OPS_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { email } = req.body;
+    const { email } = req.body || {};
 
     const { data: warranty } = await supabaseAdmin.from('BatteryWarranty').select('*').eq('id', id).single();
     if (!warranty) return res.status(404).json({ error: 'Warranty not found.' });
 
-    const targetEmail = email || warranty.customerEmail;
+    const targetEmail = String(email || warranty.customerEmail || '').trim();
     if (!targetEmail) return res.status(400).json({ error: 'No email address available for customer.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail) || targetEmail.length > 254) {
+      return res.status(400).json({ error: 'Invalid recipient email address.' });
+    }
+
+    const safeCustomerName = escapeHtml(warranty.customerName);
+    const safeWarrantyNum = escapeHtml(warranty.warrantyNumber);
+    const safeRepairNum = warranty.repairNumber ? escapeHtml(warranty.repairNumber) : '';
+    const safeDeviceName = escapeHtml(formatDeviceName(warranty.deviceBrand, warranty.deviceModel).fullName);
+    const safeBatteryType = escapeHtml(warranty.batteryType || 'Original Replacement Battery');
+    const safeWarrantyPeriod = escapeHtml(warranty.warrantyPeriod);
+    const safeValidUntil = escapeHtml(new Date(warranty.expiryDate).toLocaleDateString('en-GB'));
 
     await sendEmail({
       to: targetEmail,
@@ -1011,15 +1063,15 @@ router.post('/:id/send-email', authenticate, async (req: AuthRequest, res: Respo
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #0f172a; margin-top: 0;">MTS LAB — Official Battery Warranty Certificate</h2>
-          <p>Dear <strong>${warranty.customerName}</strong>,</p>
+          <p>Dear <strong>${safeCustomerName}</strong>,</p>
           <p>Thank you for choosing MTS Lab. Your battery replacement warranty has been successfully registered.</p>
           <div style="background-color: #f8fafc; padding: 16px; border-radius: 8px; margin: 20px 0; border: 1px solid #cbd5e1;">
-            <p style="margin: 4px 0;"><strong>Warranty ID:</strong> ${warranty.warrantyNumber}</p>
-            ${warranty.repairNumber ? `<p style="margin: 4px 0;"><strong>Repair Job:</strong> #${warranty.repairNumber}</p>` : ''}
-            <p style="margin: 4px 0;"><strong>Device:</strong> ${formatDeviceName(warranty.deviceBrand, warranty.deviceModel).fullName}</p>
-            <p style="margin: 4px 0;"><strong>Battery Spec:</strong> ${warranty.batteryType || 'Original Replacement Battery'}</p>
-            <p style="margin: 4px 0;"><strong>Warranty Duration:</strong> ${warranty.warrantyPeriod}</p>
-            <p style="margin: 4px 0;"><strong>Valid Until:</strong> ${new Date(warranty.expiryDate).toLocaleDateString('en-GB')}</p>
+            <p style="margin: 4px 0;"><strong>Warranty ID:</strong> ${safeWarrantyNum}</p>
+            ${safeRepairNum ? `<p style="margin: 4px 0;"><strong>Repair Job:</strong> #${safeRepairNum}</p>` : ''}
+            <p style="margin: 4px 0;"><strong>Device:</strong> ${safeDeviceName}</p>
+            <p style="margin: 4px 0;"><strong>Battery Spec:</strong> ${safeBatteryType}</p>
+            <p style="margin: 4px 0;"><strong>Warranty Duration:</strong> ${safeWarrantyPeriod}</p>
+            <p style="margin: 4px 0;"><strong>Valid Until:</strong> ${safeValidUntil}</p>
           </div>
           <p style="color: #64748b; font-size: 13px;">Please present this warranty certificate or ID whenever requesting warranty diagnostics or replacement at MTS Lab.</p>
           <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
@@ -1027,6 +1079,18 @@ router.post('/:id/send-email', authenticate, async (req: AuthRequest, res: Respo
         </div>
       `,
     });
+
+    await logAudit({
+      userId: req.user!.id,
+      userEmail: req.user!.email,
+      userName: req.user!.name,
+      userRole: req.user!.role,
+      action: 'WARRANTY_EMAIL_SENT',
+      resource: 'BatteryWarranty',
+      resourceId: id,
+      status: 'SUCCESS',
+      details: { recipient: targetEmail, warrantyNumber: warranty.warrantyNumber },
+    }).catch(() => {});
 
     return res.json({ success: true, message: 'Warranty certificate email sent successfully.' });
   } catch (err: any) {
@@ -1107,7 +1171,7 @@ router.post('/delete-2fa/request', authenticate, authorize(['SUPER_ADMIN']), asy
       return res.status(500).json({ error: 'Failed to generate 2FA verification session.' });
     }
 
-    console.log(`[2FA OTP GENERATED] Purpose: WARRANTY_DELETION_2FA, User: ${userEmail}, OTP: ${generatedCode}`);
+    // OTP plaintext is never logged to console.
 
     // Mask email for display in UI (e.g. m***b@gmail.com)
     let masked = userEmail;

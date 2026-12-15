@@ -9,7 +9,44 @@ import { logAudit } from '../services/auditService';
 import { sendEmail } from '../services/emailService';
 import { broadcastServerChange } from '../services/realtimeSync';
 
+import {
+  checkRateLimit,
+  escapeHtml,
+  isSafeHttpOrUploadUrl,
+  isValidUuid,
+  sanitizePostgrestLikeTerm,
+} from '../utils/securityHelpers';
+
 const router = Router();
+
+function hashRefreshToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
+function getClientIp(req: Request): string {
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function getCookieBaseOptions() {
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+  };
+}
+
+function setAuthCookies(res: Response, token: string, refreshToken: string) {
+  const base = getCookieBaseOptions();
+  res.cookie('token', token, { ...base, maxAge: 8 * 60 * 60 * 1000 });
+  res.cookie('refreshToken', refreshToken, { ...base, maxAge: 7 * 24 * 60 * 60 * 1000 });
+}
+
+function clearAuthCookies(res: Response) {
+  const base = getCookieBaseOptions();
+  res.clearCookie('token', base);
+  res.clearCookie('refreshToken', base);
+}
 
 interface PendingPasswordChange {
   userId: string;
@@ -44,7 +81,7 @@ async function persistAuthSession(params: {
       {
         id: sessionId,
         userId: params.userId,
-        refreshToken: params.refreshToken,
+        refreshToken: hashRefreshToken(params.refreshToken),
         deviceIdentifier: params.deviceIdentifier || null,
         deviceName:
           params.deviceName ||
@@ -80,7 +117,7 @@ function generateTokens(user: any) {
   );
 
   const refreshToken = jwt.sign(
-    { id: user.id, tokenVersion: Date.now() },
+    { id: user.id, tokenVersion: Date.now(), jti: uuidv4() },
     config.refreshSecret,
     { expiresIn: '7d' }
   );
@@ -91,6 +128,15 @@ function generateTokens(user: any) {
 // 1. POST /api/auth/login
 router.post('/login', async (req: Request, res: Response) => {
   try {
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit('login-ip', clientIp, 30, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({
+        error: 'Too many login attempts. Please wait a few minutes and try again.',
+      });
+    }
+
     const { email: emailField, identity, password } = req.body;
     const emailOrUsername = emailField || identity;
 
@@ -99,21 +145,26 @@ router.post('/login', async (req: Request, res: Response) => {
     }
 
     const normalizedIdentifier = String(emailOrUsername).toLowerCase().trim();
+    const safeIdentifier = sanitizePostgrestLikeTerm(normalizedIdentifier, 160);
+    if (!safeIdentifier) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
 
-    // Extract device details safely from body, nested device object, or headers
+    // Extract device details safely without trusting client-spoofed IP headers
     const dev = (req.body && typeof req.body.device === 'object' && req.body.device) ? req.body.device : {};
-    const deviceIdentifier = req.body.deviceIdentifier || dev.deviceIdentifier || (req.headers['x-device-identifier'] as string) || null;
-    const deviceName = req.body.deviceName || dev.deviceName || null;
-    const deviceType = req.body.deviceType || dev.deviceType || 'DESKTOP';
-    const browser = req.body.browser || dev.browser || null;
-    const os = req.body.os || dev.os || null;
-    const ipAddress = req.body.ipAddress || dev.ipAddress || req.ip || (req.headers['x-forwarded-for'] as string) || null;
+    const rawDevId = req.body.deviceIdentifier || dev.deviceIdentifier || (req.headers['x-device-identifier'] as string) || null;
+    const deviceIdentifier = rawDevId ? String(rawDevId).trim().slice(0, 128) : null;
+    const deviceName = req.body.deviceName || dev.deviceName ? String(req.body.deviceName || dev.deviceName).slice(0, 120) : null;
+    const deviceType = req.body.deviceType || dev.deviceType ? String(req.body.deviceType || dev.deviceType).slice(0, 40) : 'DESKTOP';
+    const browser = req.body.browser || dev.browser ? String(req.body.browser || dev.browser).slice(0, 80) : null;
+    const os = req.body.os || dev.os ? String(req.body.os || dev.os).slice(0, 80) : null;
+    const ipAddress = clientIp;
 
-    // Query authoritative User record from public.User by email or username
+    // Query authoritative User record from public.User by sanitized email or username
     let query = supabaseAdmin
       .from('User')
       .select('*')
-      .or(`email.ilike.${normalizedIdentifier},username.ilike.${normalizedIdentifier}`)
+      .or(`email.ilike.${safeIdentifier},username.ilike.${safeIdentifier}`)
       .is('deletedAt', null)
       .limit(1);
 
@@ -138,7 +189,7 @@ router.post('/login', async (req: Request, res: Response) => {
         action: 'FAILED_LOGIN',
         resource: 'Auth',
         status: 'FAILED',
-        ipAddress: ipAddress || req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        ipAddress,
         userAgent: req.headers['user-agent'] || null,
         deviceInfo: { deviceIdentifier, deviceName, browser, os },
         details: { reason: 'User account not found', enteredIdentifier: normalizedIdentifier },
@@ -148,8 +199,37 @@ router.post('/login', async (req: Request, res: Response) => {
 
     const user = users[0];
 
+    // Enforce account-level brute-force lockout window
+    if (user.lockoutUntil && new Date(user.lockoutUntil).getTime() > Date.now()) {
+      const retrySeconds = Math.max(1, Math.ceil((new Date(user.lockoutUntil).getTime() - Date.now()) / 1000));
+      res.setHeader('Retry-After', String(retrySeconds));
+      await logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        userRole: user.role,
+        action: 'LOGIN_LOCKED_OUT',
+        resource: 'User',
+        resourceId: user.id,
+        status: 'DENIED',
+        ipAddress,
+        userAgent: req.headers['user-agent'] || null,
+        deviceInfo: { deviceIdentifier, deviceName, browser, os },
+        details: { lockoutUntil: user.lockoutUntil },
+      });
+      return res.status(429).json({
+        error: 'AccountLocked',
+        message: 'Too many failed login attempts. Your account is temporarily locked. Please try again later.',
+      });
+    }
+
     // Check account status
-    if (user.accountStatus === 'REJECTED' || user.accountStatus === 'DISABLED' || user.isActive === false) {
+    if (
+      user.accountStatus === 'REJECTED' ||
+      user.accountStatus === 'DISABLED' ||
+      user.accountStatus === 'SUSPENDED' ||
+      user.isActive === false
+    ) {
       await logAudit({
         userId: user.id,
         userEmail: user.email,
@@ -159,7 +239,7 @@ router.post('/login', async (req: Request, res: Response) => {
         resource: 'User',
         resourceId: user.id,
         status: 'DENIED',
-        ipAddress: ipAddress || req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        ipAddress,
         userAgent: req.headers['user-agent'] || null,
         deviceInfo: { deviceIdentifier, deviceName, browser, os },
         details: { accountStatus: user.accountStatus, isActive: user.isActive, reason: 'Account disabled or pending approval' },
@@ -189,7 +269,7 @@ router.post('/login', async (req: Request, res: Response) => {
           resource: 'ApprovedDevice',
           resourceId: existingDevice.id,
           status: 'FAILED',
-          ipAddress: ipAddress || req.ip || (req.headers['x-forwarded-for'] as string) || null,
+          ipAddress,
           userAgent: req.headers['user-agent'] || null,
           deviceInfo: { deviceIdentifier, deviceName, browser, os },
           details: { reason: 'Login attempt from revoked/blocked device' },
@@ -241,7 +321,15 @@ router.post('/login', async (req: Request, res: Response) => {
 
     if (!passwordMatches) {
       const attempts = (user.failedLoginAttempts || 0) + 1;
-      await supabaseAdmin.from('User').update({ failedLoginAttempts: attempts }).eq('id', user.id);
+      const shouldLock = attempts >= 10;
+      const lockoutUntil = shouldLock ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : undefined;
+      await supabaseAdmin
+        .from('User')
+        .update({
+          failedLoginAttempts: attempts,
+          ...(lockoutUntil ? { lockoutUntil } : {}),
+        })
+        .eq('id', user.id);
 
       await logAudit({
         userId: user.id,
@@ -252,21 +340,28 @@ router.post('/login', async (req: Request, res: Response) => {
         resource: 'User',
         resourceId: user.id,
         status: 'FAILED',
-        ipAddress: ipAddress || req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        ipAddress,
         userAgent: req.headers['user-agent'] || null,
         deviceInfo: { deviceIdentifier, deviceName, browser, os },
-        details: { attemptNumber: attempts },
+        details: { attemptNumber: attempts, locked: shouldLock },
       });
 
+      if (shouldLock) {
+        return res.status(429).json({
+          error: 'AccountLocked',
+          message: 'Too many failed login attempts. Your account has been temporarily locked for 15 minutes.',
+        });
+      }
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    // Reset failed login attempts & update lastLoginAt & lastActiveAt
+    // Reset failed login attempts & lockout & update lastLoginAt & lastActiveAt
     const nowIso = new Date().toISOString();
     await supabaseAdmin
       .from('User')
       .update({
         failedLoginAttempts: 0,
+        lockoutUntil: null,
         lastLoginAt: nowIso,
         lastActiveAt: nowIso,
       })
@@ -275,14 +370,14 @@ router.post('/login', async (req: Request, res: Response) => {
     // Register or update device in ApprovedDevice
     if (deviceIdentifier) {
       try {
-        const { data: dev } = await supabaseAdmin
+        const { data: devRecord } = await supabaseAdmin
           .from('ApprovedDevice')
           .select('id')
           .eq('userId', user.id)
           .eq('deviceIdentifier', deviceIdentifier)
           .maybeSingle();
 
-        if (dev) {
+        if (devRecord) {
           await supabaseAdmin
             .from('ApprovedDevice')
             .update({
@@ -290,12 +385,12 @@ router.post('/login', async (req: Request, res: Response) => {
               deviceType: deviceType || 'DESKTOP',
               browser: browser || undefined,
               os: os || undefined,
-              ipAddress: ipAddress || req.ip || null,
+              ipAddress,
               userAgent: req.headers['user-agent'] || null,
               lastUsedAt: nowIso,
               updatedAt: nowIso,
             })
-            .eq('id', dev.id);
+            .eq('id', devRecord.id);
         } else {
           await supabaseAdmin.from('ApprovedDevice').insert([
             {
@@ -306,7 +401,7 @@ router.post('/login', async (req: Request, res: Response) => {
               deviceType: deviceType || 'DESKTOP',
               browser: browser || null,
               os: os || null,
-              ipAddress: ipAddress || req.ip || null,
+              ipAddress,
               userAgent: req.headers['user-agent'] || null,
               status: 'APPROVED',
               approvedAt: nowIso,
@@ -327,7 +422,7 @@ router.post('/login', async (req: Request, res: Response) => {
         {
           id: uuidv4(),
           userId: user.id,
-          ipAddress: ipAddress || req.ip || null,
+          ipAddress,
           userAgent: req.headers['user-agent'] || null,
           deviceIdentifier: deviceIdentifier || null,
           deviceName: deviceName || null,
@@ -344,7 +439,7 @@ router.post('/login', async (req: Request, res: Response) => {
     const is2FA = user.twoFactorEnabled === true || user.twoFactorEnabled === 'true' || user.twoFactorEnabled === 1;
 
     if (is2FA) {
-      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const code = crypto.randomInt(100000, 1000000).toString();
       const codeHash = crypto.createHash('sha256').update(code).digest('hex');
       const mfaTicket = uuidv4();
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
@@ -358,6 +453,7 @@ router.post('/login', async (req: Request, res: Response) => {
           purpose: 'LOGIN_2FA',
           expiresAt,
           isUsed: false,
+          attempts: 0,
           createdAt: new Date().toISOString(),
         },
       ]);
@@ -369,7 +465,7 @@ router.post('/login', async (req: Request, res: Response) => {
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
             <h2 style="color: #2563eb;">MTS Lab Security Verification</h2>
-            <p>Hello <strong>${user.name}</strong>,</p>
+            <p>Hello <strong>${escapeHtml(user.name)}</strong>,</p>
             <p>Your two-factor authentication verification code is:</p>
             <div style="background-color: #f3f4f6; padding: 15px; text-align: center; border-radius: 6px; font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #1e293b;">
               ${code}
@@ -388,7 +484,7 @@ router.post('/login', async (req: Request, res: Response) => {
         resource: 'Auth',
         resourceId: mfaTicket,
         status: 'SUCCESS',
-        ipAddress: ipAddress || req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        ipAddress,
         userAgent: req.headers['user-agent'] || null,
         deviceInfo: { deviceIdentifier, deviceName, deviceType, browser, os },
         details: { email: user.email, purpose: 'LOGIN_2FA' },
@@ -416,7 +512,7 @@ router.post('/login', async (req: Request, res: Response) => {
       browser,
       os,
       userAgent: (req.headers['user-agent'] as string) || null,
-      ipAddress: ipAddress || req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      ipAddress,
     });
 
     await logAudit({
@@ -428,11 +524,13 @@ router.post('/login', async (req: Request, res: Response) => {
       resource: 'User',
       resourceId: user.id,
       status: 'SUCCESS',
-      ipAddress: ipAddress || req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      ipAddress,
       userAgent: req.headers['user-agent'] || null,
       deviceInfo: { deviceIdentifier, deviceName, deviceType, browser, os },
       details: { email: user.email, role: user.role, method: 'PASSWORD' },
     });
+
+    setAuthCookies(res, token, refreshToken);
 
     return res.json({
       success: true,
@@ -460,36 +558,47 @@ router.post('/login', async (req: Request, res: Response) => {
 // 2. POST /api/auth/2fa/verify
 router.post('/2fa/verify', async (req: Request, res: Response) => {
   try {
-    const { mfaTicket, code, email } = req.body;
-
-    if (!code) {
-      return res.status(400).json({ error: 'Verification code is required.' });
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit('2fa-verify', clientIp, 20, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many 2FA verification attempts. Please wait and try again.' });
     }
 
-    const inputHash = crypto.createHash('sha256').update(String(code).trim()).digest('hex');
+    const { mfaTicket, code } = req.body || {};
 
-    // Query by mfaTicket or fallback to latest unused OTP for that user/email
-    let query = supabaseAdmin
+    if (!isValidUuid(mfaTicket)) {
+      return res.status(400).json({ error: 'Valid MFA verification ticket is required.' });
+    }
+
+    if (!code || typeof code !== 'string' || !/^\d{6}$/.test(code.trim())) {
+      return res.status(400).json({ error: 'Valid 6-digit verification code is required.' });
+    }
+
+    const inputHash = crypto.createHash('sha256').update(code.trim()).digest('hex');
+
+    const { data: otps, error: otpErr } = await supabaseAdmin
       .from('OTPVerification')
       .select('*')
       .eq('purpose', 'LOGIN_2FA')
-      .eq('isUsed', false);
-
-    if (mfaTicket) {
-      query = query.eq('id', mfaTicket);
-    } else if (email) {
-      query = query.eq('email', email.toLowerCase().trim()).order('createdAt', { ascending: false });
-    }
-
-    const { data: otps, error: otpErr } = await query.limit(1);
+      .eq('id', mfaTicket.trim())
+      .eq('isUsed', false)
+      .limit(1);
 
     if (otpErr || !otps || otps.length === 0) {
       return res.status(400).json({ error: 'Invalid or expired 2FA verification session.' });
     }
 
     const otp = otps[0];
+    const currentAttempts = otp.attempts || 0;
 
-    if (new Date(otp.expiresAt) < new Date()) {
+    if (currentAttempts >= 5) {
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+      return res.status(429).json({ error: 'Maximum 2FA attempts exceeded. Please log in again.' });
+    }
+
+    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
       await logAudit({
         userId: otp.userId,
         userEmail: otp.email,
@@ -497,7 +606,7 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
         resource: 'Auth',
         resourceId: otp.id,
         status: 'FAILED',
-        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        ipAddress: clientIp,
         userAgent: req.headers['user-agent'] || null,
         details: { reason: 'Verification code expired', email: otp.email },
       });
@@ -505,8 +614,12 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
     }
 
     if (otp.codeHash !== inputHash) {
-      const attempts = (otp.attempts || 0) + 1;
-      await supabaseAdmin.from('OTPVerification').update({ attempts }).eq('id', otp.id);
+      const attempts = currentAttempts + 1;
+      const locked = attempts >= 5;
+      await supabaseAdmin
+        .from('OTPVerification')
+        .update({ attempts, ...(locked ? { isUsed: true } : {}) })
+        .eq('id', otp.id);
       await logAudit({
         userId: otp.userId,
         userEmail: otp.email,
@@ -514,21 +627,34 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
         resource: 'Auth',
         resourceId: otp.id,
         status: 'FAILED',
-        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        ipAddress: clientIp,
         userAgent: req.headers['user-agent'] || null,
-        details: { attemptNumber: attempts, reason: 'Incorrect verification code', email: otp.email },
+        details: { attemptNumber: attempts, locked, reason: 'Incorrect verification code', email: otp.email },
       });
+      if (locked) {
+        return res.status(429).json({ error: 'Maximum 2FA attempts exceeded. Please log in again.' });
+      }
       return res.status(400).json({ error: 'Incorrect verification code. Please try again.' });
     }
 
-    // Mark OTP as used
-    await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+    // Atomically mark OTP as used to prevent concurrent 2FA replay
+    const { data: consumedOtp, error: consumeErr } = await supabaseAdmin
+      .from('OTPVerification')
+      .update({ isUsed: true, attempts: currentAttempts + 1 })
+      .eq('id', otp.id)
+      .eq('isUsed', false)
+      .select('id');
 
-    // Fetch user
+    if (consumeErr || !consumedOtp || consumedOtp.length === 0) {
+      return res.status(400).json({ error: 'This 2FA verification session has already been used.' });
+    }
+
+    // Fetch authoritative user and verify active state
     const { data: users } = await supabaseAdmin
       .from('User')
       .select('*')
       .eq('id', otp.userId)
+      .is('deletedAt', null)
       .limit(1);
 
     if (!users || users.length === 0) {
@@ -536,19 +662,29 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
     }
 
     const user = users[0];
+    if (
+      user.isActive === false ||
+      user.accountStatus === 'DISABLED' ||
+      user.accountStatus === 'REJECTED' ||
+      user.accountStatus === 'SUSPENDED'
+    ) {
+      return res.status(403).json({ error: 'Account is disabled or suspended.' });
+    }
+
     const { token, refreshToken } = generateTokens(user);
 
     const dev = (req.body && typeof req.body.device === 'object' && req.body.device) ? req.body.device : {};
+    const rawDevId = req.body?.deviceIdentifier || dev.deviceIdentifier || (req.headers['x-device-identifier'] as string) || null;
     await persistAuthSession({
       userId: user.id,
       refreshToken,
-      deviceIdentifier: req.body?.deviceIdentifier || dev.deviceIdentifier || (req.headers['x-device-identifier'] as string) || null,
+      deviceIdentifier: rawDevId ? String(rawDevId).trim().slice(0, 128) : null,
       deviceName: req.body?.deviceName || dev.deviceName || null,
       deviceType: req.body?.deviceType || dev.deviceType || 'DESKTOP',
       browser: req.body?.browser || dev.browser || null,
       os: req.body?.os || dev.os || null,
       userAgent: (req.headers['user-agent'] as string) || null,
-      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      ipAddress: clientIp,
     });
 
     await logAudit({
@@ -560,10 +696,12 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
       resource: 'Auth',
       resourceId: user.id,
       status: 'SUCCESS',
-      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      ipAddress: clientIp,
       userAgent: req.headers['user-agent'] || null,
       details: { email: user.email, method: '2FA_OTP' },
     });
+
+    setAuthCookies(res, token, refreshToken);
 
     return res.json({
       success: true,
@@ -591,32 +729,60 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
 // 3. POST /api/auth/2fa/resend
 router.post('/2fa/resend', async (req: Request, res: Response) => {
   try {
-    const { mfaTicket, email } = req.body;
-
-    let query = supabaseAdmin.from('OTPVerification').select('*');
-    if (mfaTicket) {
-      query = query.eq('id', mfaTicket);
-    } else if (email) {
-      query = query.eq('email', email.toLowerCase().trim()).order('createdAt', { ascending: false });
-    } else {
-      return res.status(400).json({ error: 'MFA session identifier is required.' });
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit('2fa-resend', clientIp, 10, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many resend attempts. Please wait and try again.' });
     }
 
-    const { data: otps } = await query.limit(1);
+    const { mfaTicket } = req.body || {};
+
+    if (!isValidUuid(mfaTicket)) {
+      return res.status(400).json({ error: 'Valid MFA session ticket is required.' });
+    }
+
+    const { data: otps } = await supabaseAdmin
+      .from('OTPVerification')
+      .select('*')
+      .eq('id', mfaTicket.trim())
+      .eq('purpose', 'LOGIN_2FA')
+      .limit(1);
 
     if (!otps || otps.length === 0) {
       return res.status(400).json({ error: 'Session not found. Please log in again.' });
     }
 
     const otp = otps[0];
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+
+    if (otp.isUsed || (otp.attempts || 0) >= 5 || new Date(otp.expiresAt).getTime() < Date.now()) {
+      return res.status(400).json({ error: '2FA session has expired or is locked. Please log in again.' });
+    }
+
+    const lastIssuedAt = otp.createdAt ? new Date(otp.createdAt).getTime() : 0;
+    if (lastIssuedAt && Date.now() - lastIssuedAt < 60 * 1000) {
+      const waitSec = Math.max(1, Math.ceil((60 * 1000 - (Date.now() - lastIssuedAt)) / 1000));
+      res.setHeader('Retry-After', String(waitSec));
+      return res.status(429).json({
+        error: `Please wait ${waitSec} seconds before requesting a new verification code.`,
+      });
+    }
+
+    const code = crypto.randomInt(100000, 1000000).toString();
     const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+    const nowIso = new Date().toISOString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
-    await supabaseAdmin
+    const { data: updatedOtp, error: updateErr } = await supabaseAdmin
       .from('OTPVerification')
-      .update({ codeHash, expiresAt, isUsed: false, attempts: 0 })
-      .eq('id', otp.id);
+      .update({ codeHash, expiresAt, createdAt: nowIso, attempts: 0 })
+      .eq('id', otp.id)
+      .eq('isUsed', false)
+      .select('id');
+
+    if (updateErr || !updatedOtp || updatedOtp.length === 0) {
+      return res.status(400).json({ error: '2FA session is no longer active. Please log in again.' });
+    }
 
     await sendEmail({
       to: otp.email,
@@ -633,6 +799,18 @@ router.post('/2fa/resend', async (req: Request, res: Response) => {
       `,
     });
 
+    await logAudit({
+      userId: otp.userId,
+      userEmail: otp.email,
+      action: 'OTP_RESENT',
+      resource: 'Auth',
+      resourceId: otp.id,
+      status: 'SUCCESS',
+      ipAddress: clientIp,
+      userAgent: req.headers['user-agent'] || null,
+      details: { email: otp.email, purpose: 'LOGIN_2FA' },
+    });
+
     return res.json({ success: true, mfaTicket: otp.id, message: 'Verification code resent successfully.' });
   } catch (err: any) {
     console.error('[2FA RESEND ERROR]', err);
@@ -643,9 +821,10 @@ router.post('/2fa/resend', async (req: Request, res: Response) => {
 // 4. POST /api/auth/refresh
 router.post('/refresh', async (req: Request, res: Response) => {
   try {
-    const refreshToken = req.body?.refreshToken || req.headers['x-refresh-token'];
+    const refreshToken =
+      req.body?.refreshToken || req.headers['x-refresh-token'] || req.cookies?.refreshToken;
 
-    if (!refreshToken) {
+    if (!refreshToken || typeof refreshToken !== 'string') {
       return res.status(401).json({ error: 'Refresh token required.' });
     }
 
@@ -656,6 +835,29 @@ router.post('/refresh', async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Invalid or expired refresh token.' });
     }
 
+    if (!decoded?.id || !isValidUuid(decoded.id)) {
+      return res.status(401).json({ error: 'Invalid refresh token payload.' });
+    }
+
+    const incomingHash = hashRefreshToken(refreshToken);
+
+    // Require an active, non-expired database session bound to the hashed refresh token
+    const { data: existingSession, error: sessErr } = await supabaseAdmin
+      .from('Session')
+      .select('id, userId, expiresAt')
+      .eq('refreshToken', incomingHash)
+      .eq('userId', decoded.id)
+      .maybeSingle();
+
+    if (sessErr || !existingSession) {
+      return res.status(401).json({ error: 'Session revoked or expired. Please log in again.' });
+    }
+
+    if (existingSession.expiresAt && new Date(existingSession.expiresAt).getTime() <= Date.now()) {
+      await supabaseAdmin.from('Session').delete().eq('id', existingSession.id);
+      return res.status(401).json({ error: 'Session expired. Please log in again.' });
+    }
+
     const { data: users } = await supabaseAdmin
       .from('User')
       .select('*')
@@ -663,31 +865,39 @@ router.post('/refresh', async (req: Request, res: Response) => {
       .is('deletedAt', null)
       .limit(1);
 
-    if (!users || users.length === 0 || users[0].isActive === false) {
+    if (
+      !users ||
+      users.length === 0 ||
+      users[0].isActive === false ||
+      users[0].accountStatus === 'DISABLED' ||
+      users[0].accountStatus === 'REJECTED' ||
+      users[0].accountStatus === 'SUSPENDED'
+    ) {
+      await supabaseAdmin.from('Session').delete().eq('userId', decoded.id);
       return res.status(401).json({ error: 'User session expired or account disabled.' });
     }
 
     const user = users[0];
     const { token: newToken, refreshToken: newRefreshToken } = generateTokens(user);
+    const newRefreshHash = hashRefreshToken(newRefreshToken);
 
-    try {
-      const { data: existingSession } = await supabaseAdmin
-        .from('Session')
-        .select('id')
-        .eq('refreshToken', refreshToken)
-        .maybeSingle();
+    // Atomic optimistic-lock rotation prevents concurrent refresh token replay
+    const { data: rotatedRows, error: rotateErr } = await supabaseAdmin
+      .from('Session')
+      .update({
+        refreshToken: newRefreshHash,
+        lastActiveAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      })
+      .eq('id', existingSession.id)
+      .eq('refreshToken', incomingHash)
+      .select('id');
 
-      if (existingSession) {
-        await supabaseAdmin
-          .from('Session')
-          .update({
-            refreshToken: newRefreshToken,
-            lastActiveAt: new Date().toISOString(),
-            expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-          })
-          .eq('id', existingSession.id);
-      }
-    } catch (_) {}
+    if (rotateErr || !rotatedRows || rotatedRows.length === 0) {
+      return res.status(401).json({ error: 'Refresh session already rotated or revoked.' });
+    }
+
+    setAuthCookies(res, newToken, newRefreshToken);
 
     return res.json({
       success: true,
@@ -726,9 +936,11 @@ router.post('/logout', async (req: Request, res: Response) => {
     const refreshToken = req.body?.refreshToken || req.headers['x-refresh-token'] || req.cookies?.refreshToken;
     const deviceIdentifier = req.headers['x-device-identifier'] as string | undefined;
 
-    if (refreshToken) {
+    if (refreshToken && typeof refreshToken === 'string') {
+      const hashed = hashRefreshToken(refreshToken);
       try {
-        await supabaseAdmin.from('Session').delete().eq('refreshToken', String(refreshToken));
+        await supabaseAdmin.from('Session').delete().eq('refreshToken', hashed);
+        await supabaseAdmin.from('Session').delete().eq('refreshToken', refreshToken);
       } catch (_) {}
     }
 
@@ -743,7 +955,7 @@ router.post('/logout', async (req: Request, res: Response) => {
                 .from('Session')
                 .delete()
                 .eq('userId', decoded.id)
-                .eq('deviceIdentifier', deviceIdentifier);
+                .eq('deviceIdentifier', String(deviceIdentifier).trim().slice(0, 128));
             } catch (_) {}
           }
           await logAudit({
@@ -754,7 +966,7 @@ router.post('/logout', async (req: Request, res: Response) => {
             resource: 'User',
             resourceId: decoded.id,
             status: 'SUCCESS',
-            ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+            ipAddress: getClientIp(req),
             userAgent: (req.headers['user-agent'] as string) || null,
             details: { message: 'User logged out' },
           });
@@ -762,8 +974,7 @@ router.post('/logout', async (req: Request, res: Response) => {
       } catch (_) {}
     }
   } catch (_) {}
-  res.clearCookie('token');
-  res.clearCookie('refreshToken');
+  clearAuthCookies(res);
   return res.json({ success: true, message: 'Logged out successfully.' });
 });
 
@@ -808,7 +1019,12 @@ router.patch('/profile', authenticate, async (req: AuthRequest, res: Response) =
     if (phoneNumber !== undefined) updatePayload.phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
     if (department !== undefined) updatePayload.department = department ? String(department).trim() : null;
     if (address !== undefined) updatePayload.address = address ? String(address).trim() : null;
-    if (profileImage !== undefined) updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
+    if (profileImage !== undefined) {
+      if (profileImage && !isSafeHttpOrUploadUrl(profileImage)) {
+        return res.status(400).json({ error: 'Invalid profile image URL.' });
+      }
+      updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
+    }
 
     const { data: updated, error: updateErr } = await supabaseAdmin
       .from('User')
@@ -849,6 +1065,12 @@ router.patch('/profile', authenticate, async (req: AuthRequest, res: Response) =
 // 6c. POST /api/auth/password-change/request — Verify current password & send OTP
 router.post('/password-change/request', authenticate, async (req: AuthRequest, res: Response) => {
   try {
+    const rateCheck = checkRateLimit('pwd-change-req', req.user!.id, 5, 15 * 60 * 1000);
+    if (!rateCheck.allowed) {
+      res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many password change requests. Please try again later.' });
+    }
+
     prunePendingPasswordChanges();
     const { currentPassword, newPassword } = req.body || {};
 
@@ -894,13 +1116,25 @@ router.post('/password-change/request', authenticate, async (req: AuthRequest, r
       .eq('purpose', 'PASSWORD_CHANGE')
       .eq('isUsed', false);
 
-    const pwdTicket = uuidv4();
+    const otpId = uuidv4();
     const code = crypto.randomInt(100000, 1000000).toString();
     const codeHash = crypto.createHash('sha256').update(code).digest('hex');
     const expiresAtMs = Date.now() + 10 * 60 * 1000;
     const newPasswordHash = await bcrypt.hash(newPassword, 10);
 
-    pendingPasswordChanges.set(pwdTicket, {
+    // Seal password change metadata in a signed ticket so confirmation works across serverless instances
+    const pwdTicket = jwt.sign(
+      {
+        purpose: 'PASSWORD_CHANGE_TICKET',
+        otpId,
+        userId: user.id,
+        passwordHash: newPasswordHash,
+      },
+      config.jwtSecret,
+      { expiresIn: '10m' }
+    );
+
+    pendingPasswordChanges.set(otpId, {
       userId: user.id,
       passwordHash: newPasswordHash,
       expiresAt: expiresAtMs,
@@ -908,7 +1142,7 @@ router.post('/password-change/request', authenticate, async (req: AuthRequest, r
 
     await supabaseAdmin.from('OTPVerification').insert([
       {
-        id: pwdTicket,
+        id: otpId,
         userId: user.id,
         email: user.email,
         codeHash,
@@ -926,7 +1160,7 @@ router.post('/password-change/request', authenticate, async (req: AuthRequest, r
       html: `
         <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #0f172a; margin-top: 0;">Password Change Verification</h2>
-          <p>Hello <strong>${user.name}</strong>,</p>
+          <p>Hello <strong>${escapeHtml(user.name)}</strong>,</p>
           <p>Use this 6-digit verification code to confirm changing your account password:</p>
           <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #0f172a;">
             ${code}
@@ -937,8 +1171,8 @@ router.post('/password-change/request', authenticate, async (req: AuthRequest, r
     });
 
     if (!sent) {
-      pendingPasswordChanges.delete(pwdTicket);
-      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', pwdTicket);
+      pendingPasswordChanges.delete(otpId);
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otpId);
       return res.status(502).json({ error: 'Unable to send verification email at this moment.' });
     }
 
@@ -959,19 +1193,45 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
     prunePendingPasswordChanges();
     const { pwdTicket, code } = req.body || {};
 
-    if (!pwdTicket || !code) {
+    if (!pwdTicket || typeof pwdTicket !== 'string' || !code) {
       return res.status(400).json({ error: 'Verification ticket and 6-digit code are required.' });
     }
 
-    const pending = pendingPasswordChanges.get(pwdTicket);
-    if (!pending || pending.userId !== req.user!.id || pending.expiresAt < Date.now()) {
+    let otpId: string | null = null;
+    let resolvedPasswordHash: string | null = null;
+
+    if (isValidUuid(pwdTicket)) {
+      const pending = pendingPasswordChanges.get(pwdTicket);
+      if (pending && pending.userId === req.user!.id && pending.expiresAt >= Date.now()) {
+        otpId = pwdTicket;
+        resolvedPasswordHash = pending.passwordHash;
+      }
+    } else {
+      try {
+        const decoded = jwt.verify(pwdTicket, config.jwtSecret) as any;
+        if (
+          decoded &&
+          decoded.purpose === 'PASSWORD_CHANGE_TICKET' &&
+          decoded.userId === req.user!.id &&
+          isValidUuid(decoded.otpId) &&
+          typeof decoded.passwordHash === 'string'
+        ) {
+          otpId = decoded.otpId;
+          resolvedPasswordHash = decoded.passwordHash;
+        }
+      } catch {
+        // invalid or expired ticket handled below
+      }
+    }
+
+    if (!otpId || !resolvedPasswordHash) {
       return res.status(400).json({ error: 'Password change session expired. Please submit the form again.' });
     }
 
     const { data: otp } = await supabaseAdmin
       .from('OTPVerification')
       .select('*')
-      .eq('id', pwdTicket)
+      .eq('id', otpId)
       .eq('userId', req.user!.id)
       .eq('purpose', 'PASSWORD_CHANGE')
       .maybeSingle();
@@ -980,28 +1240,48 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
       return res.status(400).json({ error: 'Invalid or already used verification session.' });
     }
 
+    const currentAttempts = otp.attempts || 0;
+    if (currentAttempts >= 5) {
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+      pendingPasswordChanges.delete(otpId);
+      return res.status(429).json({ error: 'Maximum verification attempts exceeded.' });
+    }
+
     if (new Date(otp.expiresAt).getTime() < Date.now()) {
-      pendingPasswordChanges.delete(pwdTicket);
+      pendingPasswordChanges.delete(otpId);
       await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
       return res.status(400).json({ error: 'Verification code has expired.' });
     }
 
     const inputHash = crypto.createHash('sha256').update(String(code).trim()).digest('hex');
     if (otp.codeHash !== inputHash) {
-      const nextAttempts = (otp.attempts || 0) + 1;
+      const nextAttempts = currentAttempts + 1;
       await supabaseAdmin
         .from('OTPVerification')
         .update({ attempts: nextAttempts, ...(nextAttempts >= 5 ? { isUsed: true } : {}) })
         .eq('id', otp.id);
-      if (nextAttempts >= 5) pendingPasswordChanges.delete(pwdTicket);
+      if (nextAttempts >= 5) pendingPasswordChanges.delete(otpId);
       return res.status(400).json({ error: 'Incorrect verification code. Please check your email.' });
+    }
+
+    // Atomically mark OTP used before updating password
+    const { data: consumedOtp, error: consumeErr } = await supabaseAdmin
+      .from('OTPVerification')
+      .update({ isUsed: true, attempts: currentAttempts + 1 })
+      .eq('id', otp.id)
+      .eq('isUsed', false)
+      .select('id');
+
+    if (consumeErr || !consumedOtp || consumedOtp.length === 0) {
+      return res.status(400).json({ error: 'Verification code has already been used.' });
     }
 
     const { error: updateErr } = await supabaseAdmin
       .from('User')
       .update({
-        password: pending.passwordHash,
+        password: resolvedPasswordHash,
         failedLoginAttempts: 0,
+        lockoutUntil: null,
         updatedAt: new Date().toISOString(),
       })
       .eq('id', req.user!.id);
@@ -1010,13 +1290,13 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
       return res.status(500).json({ error: 'Failed to update password.' });
     }
 
-    pendingPasswordChanges.delete(pwdTicket);
-    await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+    pendingPasswordChanges.delete(otpId);
 
     try {
       await supabaseAdmin.from('Session').delete().eq('userId', req.user!.id);
     } catch (_) {}
     invalidateAuthCache(req.user!.id);
+    clearAuthCookies(res);
 
     await logAudit({
       userId: req.user!.id,
@@ -1027,7 +1307,7 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
       resource: 'User',
       resourceId: req.user!.id,
       status: 'SUCCESS',
-      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      ipAddress: getClientIp(req),
       userAgent: (req.headers['user-agent'] as string) || null,
       details: { method: 'SETTINGS_OTP_CONFIRM' },
     });
@@ -1082,6 +1362,13 @@ function markResetTokenConsumed(tokenId: string) {
 // 7. POST /api/auth/forgot-password
 router.post('/forgot-password', async (req: Request, res: Response) => {
   try {
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit('forgot-password-ip', clientIp, 15, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: 'Please wait a moment before requesting another recovery code.' });
+    }
+
     const { email } = req.body;
     if (!email || typeof email !== 'string' || !email.trim()) {
       return res.status(400).json({ error: 'Please enter your email address.' });
@@ -1243,7 +1530,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
             <h2 style="color: #0f172a; margin: 0 0 6px 0; font-size: 22px; font-weight: 800;">MTS Lab Staff Portal</h2>
             <p style="color: #64748b; margin: 0; font-size: 13px;">Security & Password Recovery Verification</p>
           </div>
-          <p style="color: #334155; font-size: 14px; line-height: 1.6;">Hello <strong>${user.name || 'MTS Team Member'}</strong>,</p>
+          <p style="color: #334155; font-size: 14px; line-height: 1.6;">Hello <strong>${escapeHtml(user.name || 'MTS Team Member')}</strong>,</p>
           <p style="color: #334155; font-size: 14px; line-height: 1.6;">A request was received to reset your staff account password. Use the verification code below to proceed:</p>
           <div style="background-color: #f8fafc; border: 2px dashed #06b6d4; padding: 18px; text-align: center; border-radius: 10px; margin: 24px 0;">
             <span style="font-family: 'SF Mono', Consolas, Monaco, monospace; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0891b2;">${secureCode}</span>
@@ -1311,6 +1598,13 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 // 8. POST /api/auth/verify-otp
 router.post('/verify-otp', async (req: Request, res: Response) => {
   try {
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit('verify-otp-ip', clientIp, 20, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many verification attempts. Please try again shortly.' });
+    }
+
     const { email, resetTicket, code } = req.body;
 
     if (!code || typeof code !== 'string') {
@@ -1324,14 +1618,17 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
 
     const inputHash = crypto.createHash('sha256').update(cleanCode).digest('hex');
 
-    // Query OTP record by ticket ID or falling back to registered email
+    // Query OTP record by validated ticket ID or falling back to registered email
     let query = supabaseAdmin
       .from('OTPVerification')
       .select('*')
       .eq('purpose', 'PASSWORD_RESET');
 
     if (resetTicket) {
-      query = query.eq('id', resetTicket);
+      if (!isValidUuid(resetTicket)) {
+        return res.status(400).json({ error: 'Invalid or expired recovery code.' });
+      }
+      query = query.eq('id', resetTicket.trim());
     } else if (email) {
       query = query.ilike('email', String(email).toLowerCase().trim()).order('createdAt', { ascending: false });
     } else {
@@ -1368,7 +1665,7 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
         resource: 'Auth',
         resourceId: otp.id,
         status: 'FAILED',
-        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        ipAddress: clientIp,
         userAgent: req.headers['user-agent'] || null,
         details: { reason: 'Recovery code expired', email: otp.email },
       });
@@ -1394,7 +1691,7 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
         resource: 'Auth',
         resourceId: otp.id,
         status: 'FAILED',
-        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+        ipAddress: clientIp,
         userAgent: req.headers['user-agent'] || null,
         details: { attemptNumber: updatedAttempts, reason: 'Incorrect recovery code', email: otp.email },
       });
@@ -1405,15 +1702,37 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Incorrect recovery code. Please check your email and try again.' });
     }
 
-    // Mark OTP as used immediately to guarantee single-use enforcement
+    // Atomically mark OTP as used to prevent concurrent OTP verification replay
     const resetTokenId = uuidv4();
-    await supabaseAdmin
+    const { data: consumedOtp, error: consumeErr } = await supabaseAdmin
       .from('OTPVerification')
       .update({
         isUsed: true,
         attempts: currentAttempts + 1,
       })
-      .eq('id', otp.id);
+      .eq('id', otp.id)
+      .eq('isUsed', false)
+      .select('id');
+
+    if (consumeErr || !consumedOtp || consumedOtp.length === 0) {
+      return res.status(400).json({ error: 'This recovery code has already been used. Please request a new one.' });
+    }
+
+    const resetExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    // Persist single-use reset token marker in PostgreSQL so replay is blocked across serverless instances
+    await supabaseAdmin.from('OTPVerification').insert([
+      {
+        id: resetTokenId,
+        userId: otp.userId,
+        email: otp.email,
+        codeHash: hashRefreshToken(resetTokenId),
+        purpose: 'PASSWORD_RESET_TOKEN',
+        expiresAt: resetExpiresAt,
+        isUsed: false,
+        attempts: 0,
+        createdAt: new Date().toISOString(),
+      },
+    ]);
 
     // Issue single-use, cryptographically signed reset token valid for 15 minutes
     const resetToken = jwt.sign(
@@ -1434,7 +1753,7 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
       resource: 'Auth',
       resourceId: otp.id,
       status: 'SUCCESS',
-      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      ipAddress: clientIp,
       userAgent: req.headers['user-agent'] || null,
       details: { email: otp.email, purpose: 'PASSWORD_RESET' },
     });
@@ -1453,6 +1772,13 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
 // 9. POST /api/auth/reset-password
 router.post('/reset-password', async (req: Request, res: Response) => {
   try {
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit('reset-password-ip', clientIp, 15, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many password reset attempts. Please try again later.' });
+    }
+
     const { resetToken, newPassword } = req.body;
     if (!resetToken || !newPassword) {
       return res.status(400).json({ error: 'Reset token and new password are required.' });
@@ -1473,13 +1799,32 @@ router.post('/reset-password', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Invalid or expired password reset token.' });
     }
 
-    if (decoded.purpose !== 'RESET_PASSWORD' || !decoded.userId || !decoded.tokenId) {
+    if (decoded.purpose !== 'RESET_PASSWORD' || !isValidUuid(decoded.userId) || !isValidUuid(decoded.tokenId)) {
       return res.status(400).json({ error: 'Invalid password reset token purpose.' });
     }
 
-    // Enforce single-use token: check if token ID was already consumed
+    // Enforce single-use token across memory AND PostgreSQL before updating password
     if (consumedResetTokens.has(decoded.tokenId)) {
       return res.status(400).json({ error: 'This reset token has already been used. Please request a new recovery code.' });
+    }
+
+    const { data: consumedDbTokens, error: tokenConsumeErr } = await supabaseAdmin
+      .from('OTPVerification')
+      .update({ isUsed: true })
+      .eq('id', decoded.tokenId)
+      .eq('userId', decoded.userId)
+      .eq('purpose', 'PASSWORD_RESET_TOKEN')
+      .eq('isUsed', false)
+      .select('id, expiresAt');
+
+    if (tokenConsumeErr || !consumedDbTokens || consumedDbTokens.length === 0) {
+      markResetTokenConsumed(decoded.tokenId);
+      return res.status(400).json({ error: 'This reset token has already been used. Please request a new recovery code.' });
+    }
+
+    if (new Date(consumedDbTokens[0].expiresAt).getTime() < Date.now()) {
+      markResetTokenConsumed(decoded.tokenId);
+      return res.status(400).json({ error: 'Invalid or expired password reset token.' });
     }
 
     // Verify user exists and is active in public.User
@@ -1504,6 +1849,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
       .update({
         password: passwordHash,
         failedLoginAttempts: 0,
+        lockoutUntil: null,
         updatedAt: nowIso,
       })
       .eq('id', user.id);
@@ -1527,6 +1873,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
       await supabaseAdmin.from('Session').delete().eq('userId', user.id);
     } catch (_) { }
     invalidateAuthCache(user.id);
+    clearAuthCookies(res);
 
     // Mark token ID as consumed immediately
     markResetTokenConsumed(decoded.tokenId);
@@ -1540,7 +1887,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
       resource: 'User',
       resourceId: user.id,
       status: 'SUCCESS',
-      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      ipAddress: clientIp,
       userAgent: req.headers['user-agent'] || null,
       details: { email: user.email, method: 'RECOVERY_CODE_RESET' },
     });
@@ -1558,24 +1905,82 @@ router.post('/reset-password', async (req: Request, res: Response) => {
 // 10. POST /api/auth/verify-email-status
 router.post('/verify-email-status', async (req: Request, res: Response) => {
   try {
-    const { email } = req.body;
-    if (!email) {
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit('verify-email-status', clientIp, 20, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
+    }
+
+    const { email, token: verificationToken, password } = req.body || {};
+
+    // Check if caller is an authenticated admin/receptionist
+    let isPrivilegedCaller = false;
+    const authHeader = req.headers.authorization;
+    const bearer = authHeader?.startsWith('Bearer ') ? authHeader.substring(7).trim() : req.cookies?.token;
+    if (bearer) {
+      try {
+        const decoded = jwt.verify(bearer, config.jwtSecret) as any;
+        if (decoded?.role && ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(String(decoded.role).toUpperCase())) {
+          isPrivilegedCaller = true;
+        }
+      } catch {
+        // Not a privileged JWT
+      }
+    }
+
+    // If a Supabase email verification token was supplied, verify via Supabase Auth
+    if (verificationToken && typeof verificationToken === 'string') {
+      try {
+        const { data: supaRes, error: supaErr } = await supabasePublic.auth.getUser(verificationToken);
+        if (!supaErr && supaRes?.user?.email) {
+          const verifiedEmail = supaRes.user.email.toLowerCase().trim();
+          const isConfirmed = Boolean(supaRes.user.email_confirmed_at || supaRes.user.confirmed_at);
+          if (isConfirmed) {
+            await supabaseAdmin
+              .from('User')
+              .update({ emailVerified: true, updatedAt: new Date().toISOString() })
+              .eq('email', verifiedEmail);
+          }
+          return res.json({ emailVerified: isConfirmed, isVerified: isConfirmed });
+        }
+      } catch {
+        // Fall through safely
+      }
+    }
+
+    if (!email || typeof email !== 'string') {
       return res.status(400).json({ error: 'Email is required.' });
     }
 
+    const normalizedEmail = email.toLowerCase().trim();
     const { data: users } = await supabaseAdmin
       .from('User')
-      .select('id, email, emailVerified, accountStatus')
-      .eq('email', email.toLowerCase().trim())
+      .select('id, email, password, emailVerified')
+      .eq('email', normalizedEmail)
+      .is('deletedAt', null)
       .limit(1);
 
     if (!users || users.length === 0) {
-      return res.json({ isVerified: false, accountStatus: 'PENDING' });
+      return res.json({ emailVerified: false, isVerified: false });
     }
 
+    const user = users[0];
+
+    // Only disclose verification state if privileged caller OR caller proves password ownership
+    let passwordConfirmed = false;
+    if (!isPrivilegedCaller && typeof password === 'string' && password.length > 0 && user.password) {
+      passwordConfirmed = await bcrypt.compare(password, user.password);
+    }
+
+    if (!isPrivilegedCaller && !passwordConfirmed) {
+      return res.json({ emailVerified: false, isVerified: false });
+    }
+
+    const verified = Boolean(user.emailVerified);
     return res.json({
-      isVerified: Boolean(users[0].emailVerified),
-      accountStatus: users[0].accountStatus,
+      emailVerified: verified,
+      isVerified: verified,
     });
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to verify email status.' });
@@ -1584,7 +1989,12 @@ router.post('/verify-email-status', async (req: Request, res: Response) => {
 
 // 11. POST /api/auth/resend-verification
 router.post('/resend-verification', async (req: Request, res: Response) => {
-  return res.json({ success: true, message: 'Verification link resent to your email.' });
+  const clientIp = getClientIp(req);
+  const ipLimit = checkRateLimit('resend-verif', clientIp, 10, 15 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return res.status(429).json({ error: 'Please wait before requesting another verification email.' });
+  }
+  return res.json({ success: true, message: 'If the account requires verification, instructions will be sent to your email.' });
 });
 
 // 12. GET /api/auth/activity
@@ -1766,8 +2176,8 @@ router.post('/logout-all', authenticate, async (req: AuthRequest, res: Response)
       });
     }
 
-    res.clearCookie('token');
-    res.clearCookie('refreshToken');
+    res.clearCookie('token', getCookieBaseOptions());
+    res.clearCookie('refreshToken', getCookieBaseOptions());
     return res.json({ success: true, message: 'Logged out from all devices.' });
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to logout from all devices.' });

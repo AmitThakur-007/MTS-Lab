@@ -1,107 +1,124 @@
+import crypto from 'node:crypto';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
-import { fetchWithResilience, withTimeout } from '../services/resilientClient';
+import { fetchWithResilience } from '../services/resilientClient';
 import { recordDbQueryTelemetry } from '../services/telemetryService';
 
 dotenv.config();
 
-const PRODUCTION_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
-const PRODUCTION_SUPABASE_ANON_KEY =
+const isProductionRuntime =
+  process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+
+function isPlaceholderValue(val: string): boolean {
+  if (!val) return true;
+  const lower = val.toLowerCase();
+  return (
+    lower.includes('your-project') ||
+    lower.includes('example.com') ||
+    lower.includes('placeholder') ||
+    lower.includes('changeme') ||
+    lower.includes('dev-secret') ||
+    (lower.startsWith('mts-lab-') && lower.includes('secret')) ||
+    val.includes('...')
+  );
+}
+
+const ephemeralGlobal = globalThis as typeof globalThis & {
+  __mtsEphemeralJwtSecret?: string;
+  __mtsEphemeralRefreshSecret?: string;
+};
+
+function resolveRequiredSecret(envName: 'JWT_SECRET' | 'REFRESH_SECRET'): string {
+  const raw = (process.env[envName] || '').trim();
+  const isWeakOrMissing = !raw || raw.length < 32 || isPlaceholderValue(raw);
+
+  if (isProductionRuntime) {
+    if (isWeakOrMissing) {
+      throw new Error(
+        `[FATAL SECURITY CONFIG] ${envName} must be set to a strong secret (>= 32 characters) in production.`
+      );
+    }
+    return raw;
+  }
+
+  if (!isWeakOrMissing) {
+    return raw;
+  }
+
+  // Non-production dev/test: generate an ephemeral CSPRNG secret held only in memory
+  if (envName === 'JWT_SECRET') {
+    if (!ephemeralGlobal.__mtsEphemeralJwtSecret) {
+      ephemeralGlobal.__mtsEphemeralJwtSecret = crypto.randomBytes(32).toString('hex');
+      console.warn('[SECURITY CONFIG] JWT_SECRET not configured; using ephemeral in-memory dev/test secret.');
+    }
+    return ephemeralGlobal.__mtsEphemeralJwtSecret;
+  }
+
+  if (!ephemeralGlobal.__mtsEphemeralRefreshSecret) {
+    ephemeralGlobal.__mtsEphemeralRefreshSecret = crypto.randomBytes(32).toString('hex');
+    console.warn('[SECURITY CONFIG] REFRESH_SECRET not configured; using ephemeral in-memory dev/test secret.');
+  }
+  return ephemeralGlobal.__mtsEphemeralRefreshSecret;
+}
+
+const resolvedJwtSecret = resolveRequiredSecret('JWT_SECRET');
+const resolvedRefreshSecret = resolveRequiredSecret('REFRESH_SECRET');
+
+if (isProductionRuntime && resolvedJwtSecret === resolvedRefreshSecret) {
+  throw new Error(
+    '[FATAL SECURITY CONFIG] REFRESH_SECRET must be distinct from JWT_SECRET in production.'
+  );
+}
+
+const DEV_PUBLIC_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
+const DEV_PUBLIC_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
 
 const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-const SUPABASE_URL = (!rawUrl || rawUrl.includes('your-project') || rawUrl.includes('example.com') || !rawUrl.startsWith('http'))
-  ? PRODUCTION_SUPABASE_URL
-  : rawUrl;
+if (isProductionRuntime && (!rawUrl || isPlaceholderValue(rawUrl) || !rawUrl.startsWith('http'))) {
+  throw new Error('[FATAL SECURITY CONFIG] SUPABASE_URL must be configured in production.');
+}
+const SUPABASE_URL =
+  rawUrl && !isPlaceholderValue(rawUrl) && rawUrl.startsWith('http')
+    ? rawUrl
+    : DEV_PUBLIC_SUPABASE_URL;
 
-const rawKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
-const SUPABASE_ANON_KEY = (!rawKey || rawKey.includes('...') || rawKey.length < 50)
-  ? PRODUCTION_SUPABASE_ANON_KEY
-  : rawKey;
+const rawServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const SUPABASE_SERVICE_ROLE_KEY =
+  rawServiceRoleKey && !isPlaceholderValue(rawServiceRoleKey) && rawServiceRoleKey.length > 50
+    ? rawServiceRoleKey
+    : undefined;
 
-const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY.includes('...') && process.env.SUPABASE_SERVICE_ROLE_KEY.length > 50)
-  ? process.env.SUPABASE_SERVICE_ROLE_KEY
-  : undefined;
-
-const SUPABASE_QUERY_TIMEOUT_MS = 12_000;
-const SUPABASE_AUTH_TIMEOUT_MS = 6_000;
-
-// Token cache for server-side authenticated database operations when service_role key is not configured
-let cachedAdminAuthToken: string | null = null;
-let adminAuthTokenExpiresAt: number = 0;
-let adminLoginPromise: Promise<string | null> | null = null;
-
-export async function getSystemAuthToken(): Promise<string | null> {
-  if (SUPABASE_SERVICE_ROLE_KEY) return null;
-  if (cachedAdminAuthToken && Date.now() < adminAuthTokenExpiresAt) {
-    return cachedAdminAuthToken;
-  }
-  if (adminLoginPromise) {
-    return adminLoginPromise;
-  }
-
-  adminLoginPromise = (async () => {
-    try {
-      const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: {
-          fetch: (url: any, options: any = {}) =>
-            fetchWithResilience(url, {
-              ...options,
-              timeoutMs: SUPABASE_AUTH_TIMEOUT_MS,
-              retries: 0,
-              idempotent: false,
-              label: 'supabase-system-auth',
-            }),
-        },
-      });
-      // System administrative accounts for backend database operations
-      const authAttempts = [
-        { email: 'admin@mtslab.com', password: 'admin123' },
-        { email: 'mtsmobilelab@gmail.com', password: 'admin123' },
-        { email: 'manojacharya526@gmail.com', password: 'admin123' }
-      ];
-
-      for (const cred of authAttempts) {
-        try {
-          const { data, error } = await withTimeout(
-            () => authClient.auth.signInWithPassword(cred),
-            SUPABASE_AUTH_TIMEOUT_MS,
-            'supabase-system-signin'
-          );
-          if (!error && data?.session?.access_token) {
-            cachedAdminAuthToken = data.session.access_token;
-            // Cache token, expiring 60 seconds before actual expiry
-            const expiresIn = data.session.expires_in || 3600;
-            adminAuthTokenExpiresAt = Date.now() + Math.max(300, expiresIn - 60) * 1000;
-            return cachedAdminAuthToken;
-          }
-        } catch (_) { }
-      }
-      return null;
-    } catch (e) {
-      console.warn('[SUPABASE SYSTEM AUTH WARN]', e);
-      return null;
-    } finally {
-      adminLoginPromise = null;
-    }
-  })();
-
-  return adminLoginPromise;
+if (isProductionRuntime && !SUPABASE_SERVICE_ROLE_KEY) {
+  throw new Error(
+    '[FATAL SECURITY CONFIG] SUPABASE_SERVICE_ROLE_KEY must be configured on the server in production.'
+  );
 }
 
-async function timedSupabaseFetch(url: any, options: any = {}, attachAdminToken: boolean): Promise<Response> {
-  if (attachAdminToken && !SUPABASE_SERVICE_ROLE_KEY) {
-    try {
-      const token = await getSystemAuthToken();
-      if (token) {
-        const headers = new Headers(options.headers || {});
-        headers.set('Authorization', `Bearer ${token}`);
-        options = { ...options, headers };
-      }
-    } catch (_) { }
-  }
+const rawAnonKey = (
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  ''
+).trim();
+if (isProductionRuntime && (!rawAnonKey || isPlaceholderValue(rawAnonKey) || rawAnonKey.length < 50)) {
+  throw new Error('[FATAL SECURITY CONFIG] SUPABASE_ANON_KEY must be configured in production.');
+}
+const SUPABASE_ANON_KEY =
+  rawAnonKey && !isPlaceholderValue(rawAnonKey) && rawAnonKey.length >= 50
+    ? rawAnonKey
+    : DEV_PUBLIC_SUPABASE_ANON_KEY;
 
+const SUPABASE_QUERY_TIMEOUT_MS = 12_000;
+
+/**
+ * Legacy helper retained as a no-op; hardcoded credential fallback logins are disabled.
+ * Server operations must authenticate using SUPABASE_SERVICE_ROLE_KEY.
+ */
+export async function getSystemAuthToken(): Promise<string | null> {
+  return null;
+}
+
+async function timedSupabaseFetch(url: any, options: any = {}): Promise<Response> {
   const startedAt = performance.now();
   try {
     return await fetchWithResilience(url, {
@@ -116,7 +133,7 @@ async function timedSupabaseFetch(url: any, options: any = {}, attachAdminToken:
   }
 }
 
-// Authoritative Server-Side Supabase Client (Service Role for Admin DB operations, Anon fallback with auto-authenticated token)
+// Authoritative Server-Side Supabase Client (requires SUPABASE_SERVICE_ROLE_KEY in production)
 export const supabaseAdmin: SupabaseClient = createClient(
   SUPABASE_URL,
   SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY,
@@ -126,7 +143,7 @@ export const supabaseAdmin: SupabaseClient = createClient(
       autoRefreshToken: false,
     },
     global: {
-      fetch: (url: any, options: any = {}) => timedSupabaseFetch(url, options, true),
+      fetch: (url: any, options: any = {}) => timedSupabaseFetch(url, options),
     },
   }
 );
@@ -141,7 +158,7 @@ export const supabasePublic: SupabaseClient = createClient(
       autoRefreshToken: false,
     },
     global: {
-      fetch: (url: any, options: any = {}) => timedSupabaseFetch(url, options, false),
+      fetch: (url: any, options: any = {}) => timedSupabaseFetch(url, options),
     },
   }
 );
@@ -177,8 +194,8 @@ function getCloudinaryCredentials() {
 export const config = {
   supabaseUrl: SUPABASE_URL,
   supabaseAnonKey: SUPABASE_ANON_KEY,
-  jwtSecret: process.env.JWT_SECRET || 'mts-lab-super-secret-key-2026',
-  refreshSecret: process.env.REFRESH_SECRET || 'mts-lab-refresh-secret-key-2026',
+  jwtSecret: resolvedJwtSecret,
+  refreshSecret: resolvedRefreshSecret,
   appUrl: process.env.APP_URL || 'http://localhost:3000',
   get cloudinaryCloudName() { return getCloudinaryCredentials().cloudName; },
   get cloudinaryApiKey() { return getCloudinaryCredentials().apiKey; },
@@ -186,3 +203,4 @@ export const config = {
   get cloudinaryUrl() { return getCloudinaryCredentials().cldUrl; },
   getCloudinaryCredentials,
 };
+

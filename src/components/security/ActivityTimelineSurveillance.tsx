@@ -300,28 +300,41 @@ export default function ActivityTimelineSurveillance({
       return;
     }
 
-    const headers = ['Timestamp', 'Action', 'Resource', 'Resource ID', 'Status', 'Staff Name', 'Email', 'Role', 'IP Address', 'Details'];
-    const rows = logs.map(l => [
-      format(new Date(l.createdAt), 'yyyy-MM-dd HH:mm:ss'),
-      `"${l.action || ''}"`,
-      `"${l.resource || ''}"`,
-      `"${l.resourceId || ''}"`,
-      `"${l.status || ''}"`,
-      `"${l.userName || ''}"`,
-      `"${l.userEmail || ''}"`,
-      `"${l.userRole || ''}"`,
-      `"${l.ipAddress || ''}"`,
-      `"${(l.details || '').replace(/"/g, '""')}"`
-    ]);
+    const escapeCsvCell = (value: unknown): string => {
+      let str = value === null || value === undefined ? '' : String(value).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+      const trimmedStart = str.replace(/^[\s\uFEFF\xA0]+/, '');
+      if (/^[=+\-@]/.test(trimmedStart) || /^[\t\r]/.test(str)) {
+        str = `'${str}`;
+      }
+      return `"${str.replace(/"/g, '""')}"`;
+    };
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const headers = ['Timestamp', 'Action', 'Resource', 'Resource ID', 'Status', 'Staff Name', 'Email', 'Role', 'IP Address', 'Details'];
+    const rows = logs.map((l) =>
+      [
+        format(new Date(l.createdAt), 'yyyy-MM-dd HH:mm:ss'),
+        l.action || '',
+        l.resource || '',
+        l.resourceId || '',
+        l.status || '',
+        l.userName || '',
+        l.userEmail || '',
+        l.userRole || '',
+        l.ipAddress || '',
+        l.details || '',
+      ].map(escapeCsvCell)
+    );
+
+    const csvContent = '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `MTS_Security_Audit_Log_${format(new Date(), 'yyyy-MM-dd_HHmm')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     toast.success('Security audit log exported to CSV.');
   };
 

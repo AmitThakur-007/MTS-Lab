@@ -701,9 +701,16 @@ export default function SmsReports() {
         // Fallback to current page items if export endpoint fails
       }
 
-      const escapeCell = (val: string) => `"${String(val || '').replace(/"/g, '""')}"`;
+      const escapeCell = (val: unknown) => {
+        let str = val === null || val === undefined ? '' : String(val).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+        const trimmedStart = str.replace(/^[\s\uFEFF\xA0]+/, '');
+        if (/^[=+\-@]/.test(trimmedStart) || /^[\t\r]/.test(str)) {
+          str = `'${str}`;
+        }
+        return `"${str.replace(/"/g, '""')}"`;
+      };
       const rows = [
-        ['Repair Number', 'Customer Name', 'Phone', 'Channel', 'Status', 'Staff Member', 'Role', 'Message', 'Date'],
+        ['Repair Number', 'Customer Name', 'Phone', 'Channel', 'Status', 'Staff Member', 'Role', 'Message', 'Date'].map(escapeCell),
         ...exportItems.map((h) => [
           escapeCell(`#${h.repairNumber || ''}`),
           escapeCell(h.customerName || ''),

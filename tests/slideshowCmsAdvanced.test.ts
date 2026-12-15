@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom';
 import HeroSlider from '../src/components/HeroSlider';
 import { TooltipProvider } from '../src/components/ui/tooltip';
 import { createApp } from '../api/_server/app';
+import { config as serverConfig } from '../api/_server/config/supabase';
 import { hasValidBannerImageMagicBytes } from '../api/_server/routes/slidesCms';
 import {
   buildViewportDimensionAdvisories,
@@ -25,7 +26,7 @@ import {
   sanitizeBannerCtaUrl,
 } from '../src/types/promotionalBanner';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key-2026';
+const JWT_SECRET = serverConfig.jwtSecret;
 
 describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration Suite', () => {
   let server: http.Server;

@@ -46,22 +46,16 @@ async function doRefreshToken(): Promise<string | null> {
     try {
       const { token, refreshToken, setToken, setRefreshToken, updateUser, logout } = useAuthStore.getState();
 
-      if (!refreshToken) {
-        lastRefreshFailureReason = 'expired';
-        logout();
-        return null;
-      }
-
-      const refreshHeaders: any = {
+      const refreshHeaders: Record<string, string> = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        'x-refresh-token': refreshToken,
+        ...(refreshToken ? { 'x-refresh-token': refreshToken } : {}),
       };
 
       const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
         method: 'POST',
         headers: refreshHeaders,
-        body: JSON.stringify({ refreshToken }),
+        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
         credentials: 'include'
       });
 

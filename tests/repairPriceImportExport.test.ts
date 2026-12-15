@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import jwt from 'jsonwebtoken';
-import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { v4 as uuidv4 } from 'uuid';
 import { createApp } from '../api/_server/app';
@@ -21,11 +20,15 @@ import {
   IMPORT_MAX_ROWS,
 } from '../api/_server/services/repairPriceImportExportService';
 
-function buildXlsxBuffer(headers: string[], rows: Array<Array<string | number | boolean>>): Buffer {
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-  XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+async function buildXlsxBuffer(headers: string[], rows: Array<Array<string | number | boolean>>): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Sheet1');
+  ws.addRow(headers);
+  for (const r of rows) {
+    ws.addRow(r);
+  }
+  const raw = await wb.xlsx.writeBuffer();
+  return Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
 }
 
 test('Services & Repair Prices Import / Export System — End-to-End Verification', async (t) => {
@@ -61,15 +64,17 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
       const xlsBuf = await buildExcelBufferFromArrays([
         { name: 'Test', headers: ['Service'], rows: [['+HYPERLINK("http://x")']] },
       ]);
-      const parsedWb = XLSX.read(xlsBuf, { type: 'buffer' });
-      const parsedRows = XLSX.utils.sheet_to_json(parsedWb.Sheets['Test'], { header: 1 }) as any[][];
-      assert.equal(parsedRows[1][0], '\'+HYPERLINK("http://x")');
+      const parsedWb = new ExcelJS.Workbook();
+      await parsedWb.xlsx.load(xlsBuf as any);
+      const parsedWs = parsedWb.getWorksheet('Test');
+      assert.ok(parsedWs);
+      assert.equal(parsedWs.getRow(2).getCell(1).value, '\'+HYPERLINK("http://x")');
     });
 
     // -----------------------------------------------------------------------
     // 2. File Signature & Schema Validation Tests
     // -----------------------------------------------------------------------
-    await t.test('Rejects empty, corrupted, binary-spoofed, HTML, oversized, and wrong-column files', () => {
+    await t.test('Rejects empty, corrupted, binary-spoofed, HTML, oversized, and wrong-column files', async () => {
       assert.throws(
         () => validateUploadFile({ originalname: 'empty.csv', buffer: Buffer.alloc(0) }),
         /empty/i
@@ -99,8 +104,8 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
         /Binary or executable/i
       );
 
-      const missingHeaderXlsx = buildXlsxBuffer(['Brand', 'Model'], [['Apple', 'iPhone 15']]);
-      assert.throws(
+      const missingHeaderXlsx = await buildXlsxBuffer(['Brand', 'Model'], [['Apple', 'iPhone 15']]);
+      await assert.rejects(
         () => parseSpreadsheetBuffer(missingHeaderXlsx, 'xlsx', 'ADD_AND_UPDATE'),
         /Missing required column/i
       );
@@ -109,7 +114,7 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
     // -----------------------------------------------------------------------
     // 3. Capacity Limit (2,000 rows OK, 2,001 rejected)
     // -----------------------------------------------------------------------
-    await t.test('Handles 2,000 rows efficiently and rejects > 2,000 row batches cleanly', () => {
+    await t.test('Handles 2,000 rows efficiently and rejects > 2,000 row batches cleanly', async () => {
       const headers = ['brand_name', 'model_name', 'category', 'service_name', 'price'];
       const valid2000Rows = Array.from({ length: IMPORT_MAX_ROWS }, (_, idx) => [
         'TestBrand',
@@ -119,7 +124,7 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
         5000 + idx,
       ]);
       const csv2000 = buildCsvBuffer(headers, valid2000Rows);
-      const parsed2000 = parseSpreadsheetBuffer(csv2000, 'csv', 'ADD_AND_UPDATE');
+      const parsed2000 = await parseSpreadsheetBuffer(csv2000, 'csv', 'ADD_AND_UPDATE');
       assert.equal(parsed2000.rows.length, IMPORT_MAX_ROWS);
 
       const evaluated2000 = evaluateImportRows(parsed2000.rows, [], 'ADD_AND_UPDATE');
@@ -128,7 +133,7 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
 
       const overLimitRows = [...valid2000Rows, ['TestBrand', 'Model-X', 'Display', 'Extra', 1000]];
       const csv2001 = buildCsvBuffer(headers, overLimitRows);
-      assert.throws(
+      await assert.rejects(
         () => parseSpreadsheetBuffer(csv2001, 'csv', 'ADD_AND_UPDATE'),
         /exceeding the maximum batch size of 2000/i
       );
@@ -142,8 +147,9 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
         const xlsxTpl = await buildTemplateFile(tplType, 'xlsx');
         assert.equal(xlsxTpl.buffer[0], 0x50);
         assert.equal(xlsxTpl.buffer[1], 0x4b);
-        const wb = XLSX.read(xlsxTpl.buffer, { type: 'buffer' });
-        assert.equal(wb.SheetNames.length, 2, `${tplType} .xlsx template must have data + instructions sheets`);
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(xlsxTpl.buffer as any);
+        assert.equal(wb.worksheets.length, 2, `${tplType} .xlsx template must have data + instructions sheets`);
 
         const csvTpl = await buildTemplateFile(tplType, 'csv');
         assert.ok(csvTpl.buffer.toString('utf-8').startsWith('\uFEFF'));
@@ -235,7 +241,7 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
       assert.equal(tplArrayBuf[0], 0x50);
 
       // 5c. Preview + Partial Validation + Error Report + ADD_AND_UPDATE Confirm
-      const previewXlsx = buildXlsxBuffer(
+      const previewXlsx = await buildXlsxBuffer(
         ['brand_name', 'model_name', 'category', 'service_name', 'price', 'price_type', 'is_active', 'Extra Col'],
         [
           [`${testRunTag}_Brand`, 'Model One', 'Display', 'OLED Screen Replacement', 15500, 'FIXED', 'TRUE', 'ignored'],
@@ -459,12 +465,11 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
       assert.equal(ws.getRow(1).getCell(1).font?.bold, true, 'Header row must be bold');
       assert.equal(ws.views?.[0]?.state, 'frozen', 'Header row should be frozen');
 
-      // Also verify SheetJS read & import parser compatibility
-      const exportWb = XLSX.read(exportBuf, { type: 'buffer' });
-      const exportRows = XLSX.utils.sheet_to_json(exportWb.Sheets['Service_Prices']) as any[];
-      assert.equal(exportRows.length, 3);
-      const screenRow = exportRows.find((r) => r['Service Name'] === 'OLED Screen Replacement');
-      assert.equal(Number(screenRow['Price (NPR)']), 17200);
+      // Verify parser round-trip compatibility on exported XLSX
+      const parsedXlsxExport = await parseSpreadsheetBuffer(exportBuf, 'xlsx', 'ADD_AND_UPDATE');
+      assert.equal(parsedXlsxExport.rows.length, 3);
+      const screenRow = parsedXlsxExport.rows.find((r) => r.serviceName === 'OLED Screen Replacement');
+      assert.equal(Number(screenRow?.price), 17200);
 
       // CSV HTTP check
       const exportCsvRes = await fetch(
@@ -482,7 +487,7 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
       assert.equal(exportCsvBuf[1], 0xbb);
       assert.equal(exportCsvBuf[2], 0xbf);
       assert.equal(Number(exportCsvRes.headers.get('content-length')), exportCsvBuf.length);
-      const parsedCsvExport = parseSpreadsheetBuffer(exportCsvBuf, 'csv', 'ADD_AND_UPDATE');
+      const parsedCsvExport = await parseSpreadsheetBuffer(exportCsvBuf, 'csv', 'ADD_AND_UPDATE');
       assert.equal(parsedCsvExport.rows.length, 3);
       const csvScreen = parsedCsvExport.rows.find((r) => r.serviceName === 'OLED Screen Replacement');
       assert.equal(Number(csvScreen?.price), 17200);
@@ -615,7 +620,7 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
       assert.equal(wsCheck.getRow(3).getCell(13).value, null, 'Empty optional numeric cell should be null');
       assert.ok(!String(wsCheck.getRow(2).getCell(7).value).includes('\x00'));
 
-      const parsedEdgeXlsx = parseSpreadsheetBuffer(xlsxOut.buffer, 'xlsx', 'ADD_AND_UPDATE');
+      const parsedEdgeXlsx = await parseSpreadsheetBuffer(xlsxOut.buffer, 'xlsx', 'ADD_AND_UPDATE');
       assert.equal(parsedEdgeXlsx.rows.length, 2);
       assert.equal(parsedEdgeXlsx.rows[0].serviceName, 'Display Replacement — काठमाडौँ');
 
@@ -623,7 +628,7 @@ test('Services & Repair Prices Import / Export System — End-to-End Verificatio
       assert.equal(csvOut.buffer[0], 0xef);
       assert.equal(csvOut.buffer[1], 0xbb);
       assert.equal(csvOut.buffer[2], 0xbf);
-      const parsedEdgeCsv = parseSpreadsheetBuffer(csvOut.buffer, 'csv', 'ADD_AND_UPDATE');
+      const parsedEdgeCsv = await parseSpreadsheetBuffer(csvOut.buffer, 'csv', 'ADD_AND_UPDATE');
       assert.equal(parsedEdgeCsv.rows.length, 2);
       assert.equal(parsedEdgeCsv.rows[0].model, 'iPhone 14 "Pro", Max');
       assert.equal(Number(parsedEdgeCsv.rows[0].price), 28500);

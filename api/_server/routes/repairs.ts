@@ -38,6 +38,7 @@ import {
   normalizeDeviceBrandOrDefault,
 } from '../../../src/lib/deviceBrands';
 import { formatDeviceName } from '../../../src/lib/device';
+import { isValidUuid, sanitizePostgrestLikeTerm, sanitizePostgrestTerm } from '../utils/securityHelpers';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -533,7 +534,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
 
       if (requestedBrand && String(requestedBrand).toUpperCase() !== 'ALL') {
         const brandTerms = getBrandSearchIlikeTerms(String(requestedBrand))
-          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .map((t) => sanitizePostgrestLikeTerm(t, 80))
           .filter(Boolean);
         if (brandTerms.length > 0) {
           q = q.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(','));
@@ -578,10 +579,10 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       }
 
       if (search) {
-        const s = String(search).trim().replace(/[,()]/g, ' ');
+        const s = sanitizePostgrestLikeTerm(search, 120);
         if (s) {
           const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s)))
-            .map((t) => t.replace(/[,()]/g, ' ').trim())
+            .map((t) => sanitizePostgrestLikeTerm(t, 80))
             .filter(Boolean)
             .map((t) => `deviceBrand.ilike.%${t}%`);
           q = q.or([
@@ -712,7 +713,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
 // ----------------------------------------------------
 // 1.5 GET /stats — Aggregated Repair Statistics by Date Filter (Nepal Timezone)
 // ----------------------------------------------------
-router.get('/stats', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/stats', authenticate, authorize(OPS_REPAIR_VIEW_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { preset = 'ALL', startDate, endDate, technicianId, branchId } = req.query;
     const stats = await computeRepairDashboardStats({
@@ -767,8 +768,10 @@ router.get('/technician/completed-work', authenticate, authorize(['SUPER_ADMIN',
       .in('status', COMPLETED_STATUSES);
 
     if (search && search.trim()) {
-      const q = search.trim();
-      repairQuery = repairQuery.or(`repairNumber.ilike.%${q}%,customerName.ilike.%${q}%,deviceModel.ilike.%${q}%,problemDescription.ilike.%${q}%`);
+      const q = sanitizePostgrestLikeTerm(search, 120);
+      if (q) {
+        repairQuery = repairQuery.or(`repairNumber.ilike.%${q}%,customerName.ilike.%${q}%,deviceModel.ilike.%${q}%,problemDescription.ilike.%${q}%`);
+      }
     }
 
     const { data: repairs, error } = await repairQuery;
@@ -909,7 +912,7 @@ export async function exportRepairsExcelBuffer(params: RepairsExportParams = {})
     const exportBrand = params.brand || params.deviceBrand;
     if (exportBrand && String(exportBrand).toUpperCase() !== 'ALL') {
       const brandTerms = getBrandSearchIlikeTerms(String(exportBrand))
-        .map((t) => t.replace(/[,()]/g, ' ').trim())
+        .map((t) => sanitizePostgrestLikeTerm(t, 80))
         .filter(Boolean);
       if (brandTerms.length > 0) {
         query = query.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(','));
@@ -920,10 +923,10 @@ export async function exportRepairsExcelBuffer(params: RepairsExportParams = {})
     if (effectiveEnd) query = query.lt('createdAt', effectiveEnd);
 
     if (search) {
-      const s = String(search).trim().replace(/[,()]/g, ' ');
+      const s = sanitizePostgrestLikeTerm(search, 120);
       if (s) {
         const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s)))
-          .map((t) => t.replace(/[,()]/g, ' ').trim())
+          .map((t) => sanitizePostgrestLikeTerm(t, 80))
           .filter(Boolean)
           .map((t) => `deviceBrand.ilike.%${t}%`);
         query = query.or([
@@ -982,7 +985,7 @@ export async function exportRepairsExcelBuffer(params: RepairsExportParams = {})
     'Created (NPT)': formatNptDateTime(r.createdAt),
   }));
 
-  const buffer = createExcelBuffer('Repairs', rows);
+  const buffer = await createExcelBuffer('Repairs', rows);
   const dateStamp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu' }).format(new Date());
   return {
     buffer,
@@ -1008,6 +1011,7 @@ router.get('/export', authenticate, authorize(REPAIR_EXPORT_ROLES), async (req: 
       deviceBrand: req.query.deviceBrand as string | undefined,
     });
     res.setHeader('Content-Type', result.contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
     return res.send(result.buffer);
   } catch (err: any) {
@@ -1019,7 +1023,7 @@ router.get('/export', authenticate, authorize(REPAIR_EXPORT_ROLES), async (req: 
 // ----------------------------------------------------
 // 3. GET /import/template — Excel Template
 // ----------------------------------------------------
-router.get('/import/template', authenticate, authorize(FRONT_DESK_OPS_ROLES), (_req: Request, res: Response) => {
+router.get('/import/template', authenticate, authorize(FRONT_DESK_OPS_ROLES), async (_req: Request, res: Response) => {
   const sampleData = [
     {
       'Customer Name': 'Ram Bahadur',
@@ -1035,8 +1039,9 @@ router.get('/import/template', authenticate, authorize(FRONT_DESK_OPS_ROLES), (_
       'Remarks': 'Urgent repair requested by customer'
     }
   ];
-  const buffer = createExcelBuffer('Import Template', sampleData);
+  const buffer = await createExcelBuffer('Import Template', sampleData);
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Disposition', 'attachment; filename="MTS_Lab_Repair_Import_Template.xlsx"');
   return res.send(buffer);
 });
@@ -1049,7 +1054,7 @@ router.post('/import/preview', authenticate, authorize(FRONT_DESK_OPS_ROLES), up
     if (!req.file) {
       return res.status(400).json({ error: 'No Excel file provided for import preview.' });
     }
-    const rows = parseExcelBuffer(req.file.buffer);
+    const rows = await parseExcelBuffer(req.file.buffer);
     if (!Array.isArray(rows) || rows.length === 0) {
       return res.status(400).json({ error: 'The uploaded spreadsheet has no data rows.' });
     }
@@ -1205,12 +1210,16 @@ router.post('/import/confirm', authenticate, authorize(FRONT_DESK_OPS_ROLES), as
       try {
         const phoneCheck = validateAndNormalizeNepalPhone(cleanPhone);
         const searchPhone = phoneCheck.isValid ? phoneCheck.normalized : cleanPhone;
-        const { data: existingCust } = await supabaseAdmin
-          .from('Customer')
-          .select('id')
-          .or(`phone.eq.${searchPhone},phone.eq.${cleanPhone}`)
-          .limit(1)
-          .maybeSingle();
+        const safeSearchPhone = sanitizePostgrestTerm(searchPhone, 40);
+        const safeCleanPhone = sanitizePostgrestTerm(cleanPhone, 40);
+        const { data: existingCust } = safeSearchPhone
+          ? await supabaseAdmin
+              .from('Customer')
+              .select('id')
+              .or(`phone.eq.${safeSearchPhone},phone.eq.${safeCleanPhone || safeSearchPhone}`)
+              .limit(1)
+              .maybeSingle()
+          : { data: null };
 
         if (existingCust?.id) {
           customerId = existingCust.id;
@@ -3339,7 +3348,7 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (
 // ----------------------------------------------------
 // 19. POST /:id/transfer-request — Technician Transfer Request
 // ----------------------------------------------------
-router.post('/:id/transfer-request', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/:id/transfer-request', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'TECHNICAL_ASSISTANT']), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { targetTechnicianId, reason } = req.body;
@@ -3415,11 +3424,13 @@ function isRepairedStatusEligible(status?: string | null): boolean {
 router.get('/:id/sms-status', authenticate, authorize(ALLOWED_SMS_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { data: repair, error } = await supabaseAdmin
+    const repairLookupQuery = supabaseAdmin
       .from('Repair')
-      .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status')
-      .or(`id.eq.${id},repairNumber.eq.${id}`)
-      .single();
+      .select('id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status');
+    const { data: repair, error } = await (isValidUuid(id)
+      ? repairLookupQuery.eq('id', id)
+      : repairLookupQuery.eq('repairNumber', String(id).trim())
+    ).single();
 
     if (error || !repair) {
       return res.status(404).json({ error: 'Repair ticket not found.' });
@@ -3478,11 +3489,13 @@ router.post('/:id/send-sms', authenticate, authorize(ALLOWED_SMS_ROLES), async (
       notes,
     } = req.body || {};
 
-    const { data: repair, error } = await supabaseAdmin
+    const repairLookupQuery = supabaseAdmin
       .from('Repair')
-      .select('*')
-      .or(`id.eq.${id},repairNumber.eq.${id}`)
-      .single();
+      .select('*');
+    const { data: repair, error } = await (isValidUuid(id)
+      ? repairLookupQuery.eq('id', id)
+      : repairLookupQuery.eq('repairNumber', String(id).trim())
+    ).single();
 
     if (error || !repair) {
       return res.status(404).json({ error: 'Repair ticket not found.' });
@@ -3661,11 +3674,13 @@ router.post('/:id/confirm-sms', authenticate, authorize(ALLOWED_SMS_ROLES), asyn
     const { id } = req.params;
     let { smsRecordId, notes } = req.body || {};
 
-    const { data: repair } = await supabaseAdmin
+    const repairLookupQuery = supabaseAdmin
       .from('Repair')
-      .select('id, repairNumber, customerName, customerPhone')
-      .or(`id.eq.${id},repairNumber.eq.${id}`)
-      .single();
+      .select('id, repairNumber, customerName, customerPhone');
+    const { data: repair } = await (isValidUuid(id)
+      ? repairLookupQuery.eq('id', id)
+      : repairLookupQuery.eq('repairNumber', String(id).trim())
+    ).single();
 
     if (!repair) {
       return res.status(404).json({ error: 'Repair ticket not found.' });

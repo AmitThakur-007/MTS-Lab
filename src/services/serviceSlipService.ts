@@ -550,88 +550,118 @@ export async function uploadServiceSlipToCloudinary(
  * Prints the Service Slip centered on A4 Landscape format using the browser print dialog.
  */
 export function printServiceSlipElement(element: HTMLElement) {
-  const printWindow = window.open('', '_blank', 'width=1050,height=750');
+  const printWindow = window.open('', '_blank', 'width=1050,height=750,noopener,noreferrer');
   if (!printWindow) {
     window.print();
     return;
   }
+  try {
+    printWindow.opener = null;
+  } catch {
+    // Ignore if browser enforces read-only opener
+  }
 
-  const htmlContent = element.outerHTML;
-  
-  printWindow.document.open();
-  printWindow.document.write(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>MTS Lab — Service Slip</title>
-        <meta charset="utf-8" />
-        <style>
-          @page {
-            size: 297mm 210mm;
-            size: A4 landscape;
-            margin: 0;
-          }
-          * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          html, body {
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 297mm !important;
-            height: 210mm !important;
-            max-width: 297mm !important;
-            max-height: 210mm !important;
-            font-family: "Segoe UI", "Nirmala UI", "Mangal", "Tiro Devanagari Hindi", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-            background: #ffffff !important;
-            color: #000000 !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            overflow: hidden !important;
-          }
-          .service-slip-root {
-            width: 240mm !important;
-            height: 157mm !important;
-            min-width: 240mm !important;
-            min-height: 157mm !important;
-            max-width: 240mm !important;
-            max-height: 157mm !important;
-            margin: auto !important;
-            padding: 9mm 12mm 9mm 12mm !important;
-            box-sizing: border-box !important;
-            overflow: hidden !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            border: 1.5px solid #000000 !important;
-            background-color: #ffffff !important;
-            color: #000000 !important;
-          }
-          @media print {
-            html, body {
-              width: 297mm !important;
-              height: 210mm !important;
-            }
-          }
-        </style>
-      </head>
-      <body>
-        ${htmlContent}
-        <script>
-          window.onload = function() {
-            setTimeout(function() {
-              window.print();
-              setTimeout(function() {
-                window.close();
-              }, 500);
-            }, 250);
-          };
-        </script>
-      </body>
-    </html>
-  `);
-  printWindow.document.close();
+  const doc = printWindow.document;
+  doc.open();
+  doc.close();
+
+  const head = doc.head || doc.getElementsByTagName('head')[0];
+  const body = doc.body || doc.getElementsByTagName('body')[0];
+
+  if (head) {
+    const meta = doc.createElement('meta');
+    meta.setAttribute('charset', 'utf-8');
+    head.appendChild(meta);
+
+    const title = doc.createElement('title');
+    title.textContent = 'MTS Lab — Service Slip';
+    head.appendChild(title);
+
+    const style = doc.createElement('style');
+    style.textContent = `
+      @page {
+        size: 297mm 210mm;
+        size: A4 landscape;
+        margin: 0;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 297mm !important;
+        height: 210mm !important;
+        max-width: 297mm !important;
+        max-height: 210mm !important;
+        font-family: "Segoe UI", "Nirmala UI", "Mangal", "Tiro Devanagari Hindi", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+        background: #ffffff !important;
+        color: #000000 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: hidden !important;
+      }
+      .service-slip-root {
+        width: 240mm !important;
+        height: 157mm !important;
+        min-width: 240mm !important;
+        min-height: 157mm !important;
+        max-width: 240mm !important;
+        max-height: 157mm !important;
+        margin: auto !important;
+        padding: 9mm 12mm 9mm 12mm !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        border: 1.5px solid #000000 !important;
+        background-color: #ffffff !important;
+        color: #000000 !important;
+      }
+      @media print {
+        html, body {
+          width: 297mm !important;
+          height: 210mm !important;
+        }
+      }
+    `;
+    head.appendChild(style);
+  }
+
+  if (body) {
+    const cloned = doc.importNode(element, true) as HTMLElement;
+    cloned.querySelectorAll('script, iframe, object, embed').forEach((node) => node.remove());
+    const allEls = [cloned, ...Array.from(cloned.querySelectorAll<HTMLElement>('*'))];
+    for (const el of allEls) {
+      for (const attr of Array.from(el.attributes)) {
+        const name = attr.name.toLowerCase();
+        const val = attr.value.trim().toLowerCase();
+        if (name.startsWith('on') || ((name === 'href' || name === 'src') && val.startsWith('javascript:'))) {
+          el.removeAttribute(attr.name);
+        }
+      }
+    }
+    body.appendChild(cloned);
+  }
+
+  window.setTimeout(() => {
+    try {
+      printWindow.focus();
+      printWindow.print();
+      window.setTimeout(() => {
+        try {
+          printWindow.close();
+        } catch {
+          // Ignore close errors
+        }
+      }, 500);
+    } catch {
+      // Fallback ignored
+    }
+  }, 250);
 }

@@ -6,31 +6,36 @@ import fetch from 'node-fetch';
 dotenv.config();
 
 const prisma = new PrismaClient();
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://pirynpugkiurjobrqiqg.supabase.co';
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const SUPABASE_URL = process.env.SUPABASE_URL || '';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || '';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+if (!SUPABASE_URL || !SUPABASE_KEY || !ADMIN_EMAIL || !ADMIN_PASSWORD) {
+  throw new Error('SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY/ANON_KEY, ADMIN_EMAIL, and ADMIN_PASSWORD env vars are required.');
+}
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 async function enableDirectLoginForAdmin() {
-  console.log('Enabling direct password login for Super Admin (admin@mtslab.com)...');
+  console.log(`Enabling direct password login for Super Admin (${ADMIN_EMAIL})...`);
 
   // 1. Update SQLite
   await prisma.user.updateMany({
-    where: { email: 'admin@mtslab.com' },
+    where: { email: ADMIN_EMAIL },
     data: { twoFactorEnabled: false, emailVerified: true, accountStatus: 'ACTIVE' }
   });
 
   // 2. Update Supabase
-  await supabase.from('User').update({ twoFactorEnabled: false, emailVerified: true, accountStatus: 'ACTIVE' }).eq('email', 'admin@mtslab.com');
+  await supabase.from('User').update({ twoFactorEnabled: false, emailVerified: true, accountStatus: 'ACTIVE' }).eq('email', ADMIN_EMAIL);
 
-  console.log('✅ Updated settings for admin@mtslab.com.');
+  console.log(`✅ Updated settings for ${ADMIN_EMAIL}.`);
 
   // 3. Test direct login
   const res = await fetch('http://localhost:3000/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      identity: 'admin@mtslab.com',
-      password: 'admin123'
+      identity: ADMIN_EMAIL,
+      password: ADMIN_PASSWORD
     })
   });
 

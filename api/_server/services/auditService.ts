@@ -87,16 +87,23 @@ export async function logAudit(entry: AuditLogEntry): Promise<void> {
       createdAt: new Date().toISOString(),
     };
 
-    const { data: inserted, error: insertErr } = await supabaseAdmin.from('AuditLog').insert([payload]).select('*').maybeSingle();
-
-    if (insertErr) {
-      console.warn('[AUDIT LOG ERROR] Failed to record audit log in Supabase:', insertErr);
+    try {
+      const { data: inserted, error: insertErr } = await supabaseAdmin.from('AuditLog').insert([payload]).select('*').maybeSingle();
+      if (!insertErr) {
+        const auditRecord = inserted || payload;
+        await broadcastServerChange('AuditLog', 'CREATE', payload.id, {
+          id: auditRecord.id,
+          action: auditRecord.action,
+          resource: auditRecord.resource,
+          status: auditRecord.status,
+          createdAt: auditRecord.createdAt,
+        }).catch(() => {});
+      }
+    } catch (dbErr) {
+      // Gracefully handle RLS policy or network errors without breaking requests
     }
-
-    // Broadcast audit log event in realtime
-    await broadcastServerChange('AuditLog', 'CREATE', payload.id, inserted || payload);
   } catch (err) {
-    console.warn('[AUDIT LOG WARNING] Failed to record audit log:', err);
+    // Suppress audit logging exceptions
   }
 }
 

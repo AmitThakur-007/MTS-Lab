@@ -50,6 +50,14 @@ function flushAllUserCaches() {
   });
 }
 
+function notifyAuthStateChanged() {
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('mts-auth-changed'));
+    } catch {}
+  }
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -71,12 +79,16 @@ export const useAuthStore = create<AuthState>()(
           token,
           refreshToken: refreshToken !== undefined ? refreshToken : state.refreshToken,
         }));
+        notifyAuthStateChanged();
       },
       updateUser: (partialUser) =>
         set((state) => ({
           user: state.user ? { ...state.user, ...partialUser } : null,
         })),
-      setToken: (token) => set({ token }),
+      setToken: (token) => {
+        set({ token });
+        notifyAuthStateChanged();
+      },
       setRefreshToken: (refreshToken) => set({ refreshToken }),
       logout: () => {
         try {
@@ -84,10 +96,15 @@ export const useAuthStore = create<AuthState>()(
         } catch {}
         flushAllUserCaches();
         set({ user: null, token: null, refreshToken: null });
+        notifyAuthStateChanged();
       },
     }),
     {
       name: 'mts-auth-storage',
+      partialize: (state) => ({
+        user: state.user,
+        token: state.token,
+      }),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },

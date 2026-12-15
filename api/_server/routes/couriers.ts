@@ -20,6 +20,7 @@ import {
   sortCourierRecords,
 } from '../services/courierHelpers';
 import { DEFAULT_DEVICE_BRAND, normalizeDeviceBrandOrDefault } from '../../../src/lib/deviceBrands';
+import { sanitizePostgrestLikeTerm, sanitizePostgrestTerm } from '../utils/securityHelpers';
 
 const router = Router();
 router.use(authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']));
@@ -215,9 +216,10 @@ router.get('/stats', authenticate, async (req: AuthRequest, res: Response) => {
 // ==========================================
 router.get('/eligible-repairs', authenticate, async (req: AuthRequest, res: Response) => {
   try {
-    const searchTerm = sanitizeCourierSearchTerm(
+    const rawSearchTerm = sanitizeCourierSearchTerm(
       req.query.search ? String(req.query.search) : undefined
     );
+    const searchTerm = sanitizePostgrestLikeTerm(rawSearchTerm, 120);
 
     let query = supabaseAdmin
       .from('Repair')
@@ -285,9 +287,10 @@ router.get('/filters-metadata', authenticate, async (_req: AuthRequest, res: Res
 // ==========================================
 router.get('/search-customers', authenticate, async (req: AuthRequest, res: Response) => {
   try {
-    const term = sanitizeCourierSearchTerm(
+    const rawTerm = sanitizeCourierSearchTerm(
       req.query.query ? String(req.query.query) : undefined
     );
+    const term = sanitizePostgrestLikeTerm(rawTerm, 120);
     if (!term) return res.json([]);
 
     const { data: customers } = await supabaseAdmin
@@ -384,7 +387,7 @@ router.get('/export', authenticate, async (req: AuthRequest, res: Response) => {
 // ==========================================
 router.post('/check-duplicate-awb', authenticate, async (req: AuthRequest, res: Response) => {
   try {
-    const awb = sanitizeCourierSearchTerm(req.body?.trackingNumber);
+    const awb = sanitizePostgrestTerm(sanitizeCourierSearchTerm(req.body?.trackingNumber), 80);
     const excludeId = req.body?.excludeId ? String(req.body.excludeId).trim() : null;
     if (!awb) return res.json({ exists: false });
 
