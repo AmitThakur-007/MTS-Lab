@@ -6,6 +6,13 @@ import { authenticate, AuthRequest, invalidateAuthCache } from '../middleware/au
 import { authorize, normalizeRole } from '../middleware/rbac';
 import { broadcastServerChange } from '../services/realtimeSync';
 import { logAuditFromRequest } from '../services/auditService';
+import {
+  deleteAuthSessionsByUserId,
+  incrementUserTokenVersion,
+  restoreUserPasswordAndTokenVersion,
+  syncSupabaseUserPassword,
+} from '../services/sessionSecurity';
+import { sanitizeSafeMediaUrl } from '../utils/securityHelpers';
 
 const router = Router();
 
@@ -47,7 +54,12 @@ router.get('/', authenticate, authorize(STAFF_DIRECTORY_ROLES), async (req: Auth
       return res.status(500).json({ error: 'Failed to fetch staff directory.' });
     }
 
-    return res.json(users || []);
+    const sanitizedUsers = (users || []).map((u: any) => ({
+      ...u,
+      profileImage: u.profileImage ? sanitizeSafeMediaUrl(u.profileImage) : null,
+    }));
+
+    return res.json(sanitizedUsers);
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to fetch staff members.' });
   }
@@ -69,7 +81,12 @@ router.get('/staff', authenticate, authorize(STAFF_DIRECTORY_ROLES), async (_req
       return res.status(500).json({ error: 'Failed to fetch staff list.' });
     }
 
-    return res.json(users || []);
+    const sanitizedStaff = (users || []).map((u: any) => ({
+      ...u,
+      profileImage: u.profileImage ? sanitizeSafeMediaUrl(u.profileImage) : null,
+    }));
+
+    return res.json(sanitizedStaff);
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to fetch staff list.' });
   }
@@ -86,12 +103,21 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
       phoneNumber,
       department,
       address,
+      profileImage,
       branchId,
       twoFactorEnabled = true,
     } = req.body;
 
     if (!name || !email) {
       return res.status(400).json({ error: 'Name and email are required to create a staff member.' });
+    }
+
+    let safeProfileImage: string | null = null;
+    if (profileImage !== undefined && profileImage !== null && String(profileImage).trim() !== '') {
+      safeProfileImage = sanitizeSafeMediaUrl(profileImage);
+      if (!safeProfileImage) {
+        return res.status(400).json({ error: 'Invalid or unsafe profile image URL.' });
+      }
     }
 
     if (typeof password !== 'string' || password.length < 8) {
@@ -157,7 +183,7 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
 
     const newStaff = {
       id: userId,
-      supabaseUid: supabaseUid || userId,
+      supabaseUid: supabaseUid || null,
       email: normalizedEmail,
       name: String(name).trim(),
       password: passwordHash,
@@ -165,6 +191,7 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
       phoneNumber: phoneNumber ? String(phoneNumber).trim() : null,
       department: department ? String(department).trim() : null,
       address: address ? String(address).trim() : null,
+      profileImage: safeProfileImage,
       branchId: branchId || null,
       accountStatus: 'ACTIVE',
       isActive: true,
@@ -258,7 +285,7 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 
     const { data: existingUser } = await supabaseAdmin
       .from('User')
-      .select('id, email, name, role, department, phoneNumber, accountStatus, isActive, twoFactorEnabled, password')
+      .select('id, email, name, role, department, phoneNumber, accountStatus, isActive, twoFactorEnabled, password, supabaseUid')
       .eq('id', id)
       .is('deletedAt', null)
       .maybeSingle();
@@ -287,7 +314,18 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     if (phoneNumber !== undefined) updatePayload.phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
     if (department !== undefined) updatePayload.department = department ? String(department).trim() : null;
     if (address !== undefined) updatePayload.address = address ? String(address).trim() : null;
-    if (profileImage !== undefined) updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
+    if (profileImage !== undefined) {
+      const trimmedImage = profileImage ? String(profileImage).trim() : '';
+      if (!trimmedImage) {
+        updatePayload.profileImage = null;
+      } else {
+        const safeImage = sanitizeSafeMediaUrl(trimmedImage);
+        if (!safeImage) {
+          return res.status(400).json({ error: 'Invalid or unsafe profile image URL.' });
+        }
+        updatePayload.profileImage = safeImage;
+      }
+    }
     if (branchId !== undefined) updatePayload.branchId = branchId || null;
 
     if (username !== undefined) {
@@ -368,11 +406,6 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       const passwordHash = await bcrypt.hash(password, 10);
       updatePayload.password = passwordHash;
       passwordUpdated = true;
-
-      // Update Supabase Auth if applicable
-      try {
-        await supabaseAdmin.auth.admin.updateUserById(id, { password });
-      } catch (_) {}
     }
 
     const { data: updated, error: updateErr } = await supabaseAdmin
@@ -387,9 +420,37 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       return res.status(500).json({ error: 'Failed to update user profile.' });
     }
 
-    // Revoke existing sessions if password changed or account deactivated
-    if (passwordUpdated || updatePayload.isActive === false || updatePayload.accountStatus === 'DISABLED' || updatePayload.accountStatus === 'REJECTED') {
-      await supabaseAdmin.from('Session').delete().eq('userId', id);
+    // Synchronize Supabase Auth password when user has a linked supabaseUid; rollback local hash on failure
+    if (passwordUpdated && existingUser.supabaseUid) {
+      const syncResult = await syncSupabaseUserPassword(existingUser.supabaseUid, password);
+      if (!syncResult.ok) {
+        await restoreUserPasswordAndTokenVersion(id, existingUser.password);
+        await logAuditFromRequest(req, {
+          action: 'PASSWORD_SYNC_FAILED',
+          resource: 'User',
+          resourceId: id,
+          status: 'FAILED',
+          details: { targetEmail: existingUser.email, reason: (syncResult as { error?: string }).error },
+        }).catch(() => {});
+        return res.status(502).json({
+          error: 'Failed to synchronize password with authentication provider. Password update was rolled back.',
+        });
+      }
+    }
+
+    const roleChanged = Boolean(updatePayload.role && updatePayload.role !== existingUser.role);
+    const deactivatedOrSuspended =
+      updatePayload.isActive === false ||
+      updatePayload.accountStatus === 'DISABLED' ||
+      updatePayload.accountStatus === 'REJECTED' ||
+      updatePayload.accountStatus === 'SUSPENDED';
+
+    if (passwordUpdated || roleChanged || deactivatedOrSuspended) {
+      await incrementUserTokenVersion(id);
+      const { error: sessDelErr } = await deleteAuthSessionsByUserId(id);
+      if (sessDelErr) {
+        console.error('[SESSION REVOKE ERROR]', sessDelErr);
+      }
     }
 
     if (updatePayload.role && updatePayload.role !== existingUser.role) {
@@ -609,8 +670,12 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (
       return res.status(500).json({ error: 'Failed to remove staff member.' });
     }
 
-    // Revoke all active sessions for the deleted user
-    await supabaseAdmin.from('Session').delete().eq('userId', id);
+    // Increment tokenVersion and revoke all active sessions for the deleted user
+    await incrementUserTokenVersion(id);
+    const { error: delSessErr } = await deleteAuthSessionsByUserId(id);
+    if (delSessErr) {
+      console.error('[DELETE USER SESSION REVOKE ERROR]', delSessErr);
+    }
 
     await logAuditFromRequest(req, {
       action: 'STAFF_DELETED',

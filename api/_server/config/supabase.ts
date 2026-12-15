@@ -229,6 +229,8 @@ export const config = {
   supabaseAnonKey: SUPABASE_ANON_KEY,
   jwtSecret: resolvedJwtSecret,
   refreshSecret: resolvedRefreshSecret,
+  isProductionRuntime,
+  hasServiceRoleKey: Boolean(SUPABASE_SERVICE_ROLE_KEY),
   appUrl: process.env.APP_URL || 'http://localhost:3000',
   get cloudinaryCloudName() { return getCloudinaryCredentials().cloudName; },
   get cloudinaryApiKey() { return getCloudinaryCredentials().apiKey; },

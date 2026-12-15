@@ -1,9 +1,14 @@
-import crypto from 'node:crypto';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { supabaseAdmin, supabasePublic, config } from '../config/supabase';
 import { setTelemetryAuthMs } from '../services/telemetryService';
 import { isValidUuid } from '../utils/securityHelpers';
+import {
+  checkDeviceAuthorization,
+  deleteAuthSessionById,
+  findAuthSessionById,
+  isUndefinedColumnError,
+} from '../services/sessionSecurity';
 
 export interface AuthenticatedUser {
   id: string;
@@ -19,72 +24,25 @@ export interface AuthenticatedUser {
   isActive?: boolean;
   emailVerified?: boolean;
   twoFactorEnabled?: boolean;
+  tokenVersion?: number;
 }
 
 export interface AuthRequest extends Request {
   user?: AuthenticatedUser;
+  sessionId?: string;
 }
 
-const AUTH_USER_COLUMNS =
+const AUTH_USER_COLUMNS_BASE =
   'id, email, name, role, branchId, phoneNumber, department, address, profileImage, accountStatus, isActive, emailVerified, twoFactorEnabled';
+const AUTH_USER_COLUMNS_WITH_TV = `${AUTH_USER_COLUMNS_BASE}, tokenVersion`;
 
-const AUTH_CACHE_TTL_MS = 15_000;
-const AUTH_CACHE_MAX = 500;
 const PRESENCE_THROTTLE_MS = 60_000;
-
-interface CachedAuthEntry {
-  user: AuthenticatedUser;
-  userId: string;
-  cacheExpiresAt: number;
-  tokenExpiresAtMs: number | null;
-  revokedDevices: Set<string>;
-  checkedDevices: Map<string, number>;
-}
-
-const tokenAuthCache = new Map<string, CachedAuthEntry>();
 const lastPresenceUpdateMap = new Map<string, number>();
 
-function hashToken(token: string): string {
-  return crypto.createHash('sha256').update(token).digest('hex');
-}
-
-function extractJwtExpMs(token: string): number | null {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-    if (typeof payload?.exp === 'number' && Number.isFinite(payload.exp)) {
-      return payload.exp * 1000;
-    }
-  } catch {
-    // Ignore malformed JWT metadata
-  }
-  return null;
-}
-
-export function invalidateAuthCache(userId?: string): void {
-  if (!userId) {
-    tokenAuthCache.clear();
-    return;
-  }
-  for (const [k, entry] of tokenAuthCache.entries()) {
-    if (entry.userId === userId) {
-      tokenAuthCache.delete(k);
-    }
-  }
-}
-
-function setCachedAuth(tokenHash: string, entry: CachedAuthEntry): void {
-  const now = Date.now();
-  for (const [k, existing] of tokenAuthCache.entries()) {
-    if (now >= existing.cacheExpiresAt) tokenAuthCache.delete(k);
-  }
-  while (tokenAuthCache.size >= AUTH_CACHE_MAX) {
-    const oldest = tokenAuthCache.keys().next().value;
-    if (!oldest) break;
-    tokenAuthCache.delete(oldest);
-  }
-  tokenAuthCache.set(tokenHash, entry);
+// Kept for backward API compatibility; authentication no longer relies on local-memory token caching
+// so session/token revocation takes effect immediately across all serverless instances.
+export function invalidateAuthCache(_userId?: string): void {
+  // Intentionally a no-op since auth is validated authoritatively per request against DB.
 }
 
 function maybeUpdatePresence(userId: string, deviceIdentifier: string | undefined, req: Request): void {
@@ -122,6 +80,49 @@ function maybeUpdatePresence(userId: string, deviceIdentifier: string | undefine
   }
 }
 
+async function queryUserForAuth(userEmail: string | null, authUid: string | null) {
+  const buildQuery = (columns: string) => {
+    let q = supabaseAdmin.from('User').select(columns).is('deletedAt', null);
+    if (userEmail) {
+      q = q.eq('email', userEmail.toLowerCase().trim());
+    } else if (authUid && isValidUuid(authUid)) {
+      q = q.or(`id.eq.${authUid},supabaseUid.eq.${authUid}`);
+    }
+    return q.limit(1);
+  };
+
+  let res = await buildQuery(AUTH_USER_COLUMNS_WITH_TV);
+  if (res.error && isUndefinedColumnError(res.error)) {
+    res = await buildQuery(AUTH_USER_COLUMNS_BASE);
+  }
+
+  if ((!res.data || res.data.length === 0) && authUid && isValidUuid(authUid) && userEmail) {
+    let uidRes: any = await supabaseAdmin
+      .from('User')
+      .select(AUTH_USER_COLUMNS_WITH_TV)
+      .or(`id.eq.${authUid},supabaseUid.eq.${authUid}`)
+      .is('deletedAt', null)
+      .limit(1);
+    if (uidRes.error && isUndefinedColumnError(uidRes.error)) {
+      uidRes = await supabaseAdmin
+        .from('User')
+        .select(AUTH_USER_COLUMNS_BASE)
+        .or(`id.eq.${authUid},supabaseUid.eq.${authUid}`)
+        .is('deletedAt', null)
+        .limit(1);
+    }
+    if (uidRes.data && uidRes.data.length > 0) {
+      return { users: uidRes.data, error: null };
+    }
+  }
+
+  return { users: res.data, error: res.error };
+}
+
+async function querySessionById(sessionId: string) {
+  return findAuthSessionById(sessionId);
+}
+
 export async function authenticate(req: AuthRequest, res: Response, next: NextFunction) {
   const authStartedAt = performance.now();
   try {
@@ -141,7 +142,6 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
       });
     }
 
-    const tokenHash = hashToken(token);
     const rawDeviceIdentifier =
       (req.headers['x-device-identifier'] as string) ||
       (req.body?.deviceIdentifier as string) ||
@@ -151,63 +151,24 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
         ? rawDeviceIdentifier.trim().slice(0, 128)
         : undefined;
 
-    const now = Date.now();
-    const cached = tokenAuthCache.get(tokenHash);
-    if (
-      cached &&
-      now < cached.cacheExpiresAt &&
-      (cached.tokenExpiresAtMs === null || now < cached.tokenExpiresAtMs)
-    ) {
-      if (deviceIdentifier) {
-        if (cached.revokedDevices.has(deviceIdentifier)) {
-          return res.status(403).json({
-            error: 'DeviceBlocked',
-            message: 'This device has been revoked or blocked from accessing MTS Lab by a security administrator.',
-          });
-        }
-        const deviceCheckedUntil = cached.checkedDevices.get(deviceIdentifier) || 0;
-        if (now >= deviceCheckedUntil) {
-          try {
-            const { data: devRecord } = await supabaseAdmin
-              .from('ApprovedDevice')
-              .select('status, deviceName')
-              .eq('userId', cached.userId)
-              .eq('deviceIdentifier', deviceIdentifier)
-              .maybeSingle();
-
-            if (devRecord && (devRecord.status === 'REVOKED' || devRecord.status === 'BLOCKED')) {
-              cached.revokedDevices.add(deviceIdentifier);
-              return res.status(403).json({
-                error: 'DeviceBlocked',
-                message: `This device (${devRecord.deviceName || 'Unidentified Hardware'}) has been revoked or blocked from accessing MTS Lab by a security administrator.`,
-              });
-            }
-            cached.checkedDevices.set(deviceIdentifier, now + AUTH_CACHE_TTL_MS);
-          } catch {
-            // Non-blocking fallback
-          }
-        }
-      }
-
-      maybeUpdatePresence(cached.userId, deviceIdentifier, req);
-      req.user = { ...cached.user };
-      return next();
-    }
-
     let userEmail: string | null = null;
     let authUid: string | null = null;
-    let tokenExpiresAtMs: number | null = extractJwtExpMs(token);
-
-    // 1. Try verifying local HS256 JWT first when format matches (zero network round-trip on local JWTs)
+    let sessionId: string | null = null;
+    let tokenVersionClaim: number | undefined;
     let verifiedLocally = false;
+
+    // 1. Verify HS256 access JWT
     try {
       const decoded = jwt.verify(token, config.jwtSecret) as any;
       if (decoded) {
         userEmail = typeof decoded.email === 'string' ? decoded.email : null;
         const candidateUid = decoded.id || decoded.sub || null;
         authUid = isValidUuid(candidateUid) ? candidateUid.trim() : null;
-        if (typeof decoded.exp === 'number') {
-          tokenExpiresAtMs = decoded.exp * 1000;
+        sessionId = isValidUuid(decoded.sid) ? decoded.sid.trim() : null;
+        if (typeof decoded.tv === 'number' && Number.isFinite(decoded.tv)) {
+          tokenVersionClaim = decoded.tv;
+        } else if (typeof decoded.tokenVersion === 'number' && Number.isFinite(decoded.tokenVersion)) {
+          tokenVersionClaim = decoded.tokenVersion;
         }
         verifiedLocally = Boolean(userEmail || authUid);
       }
@@ -215,7 +176,15 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
       verifiedLocally = false;
     }
 
-    // 2. Fallback to Supabase Auth verification when token is a Supabase session token
+    // 2. Reject local JWTs missing a valid session ID (sid) so unrevocable access tokens cannot be used
+    if (verifiedLocally && !sessionId) {
+      return res.status(401).json({
+        error: 'Unauthorized',
+        message: 'Invalid or legacy session token. Please log in again.',
+      });
+    }
+
+    // 3. Fallback to Supabase Auth verification when token is a Supabase session token
     if (!verifiedLocally) {
       try {
         const { data: supabaseUser, error } = await supabasePublic.auth.getUser(token);
@@ -235,34 +204,8 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
       });
     }
 
-    // 3. Query authoritative Staff Profile from public.User using explicit safe columns
-    let query = supabaseAdmin.from('User').select(AUTH_USER_COLUMNS).is('deletedAt', null);
-
-    if (userEmail) {
-      query = query.eq('email', userEmail.toLowerCase().trim());
-    } else if (authUid && isValidUuid(authUid)) {
-      query = query.or(`id.eq.${authUid},supabaseUid.eq.${authUid}`);
-    } else {
-      return res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Invalid or expired session token. Please log in again.',
-      });
-    }
-
-    let { data: users, error: dbError } = await query.limit(1);
-
-    if ((!users || users.length === 0) && authUid && isValidUuid(authUid) && userEmail) {
-      const { data: uidUsers } = await supabaseAdmin
-        .from('User')
-        .select(AUTH_USER_COLUMNS)
-        .or(`id.eq.${authUid},supabaseUid.eq.${authUid}`)
-        .is('deletedAt', null)
-        .limit(1);
-      if (uidUsers && uidUsers.length > 0) {
-        users = uidUsers;
-        dbError = null;
-      }
-    }
+    // 4. Query authoritative Staff Profile from public.User
+    const { users, error: dbError } = await queryUserForAuth(userEmail, authUid);
 
     if (dbError || !users || users.length === 0) {
       return res.status(401).json({
@@ -271,45 +214,77 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
       });
     }
 
-    const dbUser = users[0];
+    const dbUser: any = users[0];
 
-    // 4. Validate Account Status
-    if (dbUser.accountStatus === 'REJECTED' || dbUser.accountStatus === 'DISABLED' || dbUser.isActive === false) {
-      invalidateAuthCache(dbUser.id);
+    // 5. Validate Account Status
+    if (
+      dbUser.accountStatus === 'REJECTED' ||
+      dbUser.accountStatus === 'DISABLED' ||
+      dbUser.accountStatus === 'SUSPENDED' ||
+      dbUser.isActive === false
+    ) {
       return res.status(403).json({
         error: 'Forbidden',
         message: 'Your account is disabled or access has been revoked. Contact administrator.',
       });
     }
 
-    // 5. Device-Level Security Enforcement (Hardware Fingerprint Validation)
-    const checkedDevices = new Map<string, number>();
-    if (deviceIdentifier) {
-      try {
-        const { data: devRecord } = await supabaseAdmin
-          .from('ApprovedDevice')
-          .select('status, deviceName')
-          .eq('userId', dbUser.id)
-          .eq('deviceIdentifier', deviceIdentifier)
-          .maybeSingle();
-
-        if (devRecord && (devRecord.status === 'REVOKED' || devRecord.status === 'BLOCKED')) {
-          return res.status(403).json({
-            error: 'DeviceBlocked',
-            message: `This device (${devRecord.deviceName || 'Unidentified Hardware'}) has been revoked or blocked from accessing MTS Lab by a security administrator.`,
+    let verifiedSessionDeviceId: string | null = null;
+    // 6. Validate tokenVersion & active Session row across all serverless instances
+    if (verifiedLocally) {
+      if (typeof dbUser.tokenVersion === 'number') {
+        if (tokenVersionClaim === undefined || tokenVersionClaim !== dbUser.tokenVersion) {
+          return res.status(401).json({
+            error: 'Unauthorized',
+            message: 'Session has been invalidated. Please log in again.',
           });
         }
-        checkedDevices.set(deviceIdentifier, Date.now() + AUTH_CACHE_TTL_MS);
-      } catch {
-        // Non-blocking fallback
       }
+
+      const { data: sessionRow, error: sessionErr } = await querySessionById(sessionId!);
+      if (
+        sessionErr ||
+        !sessionRow ||
+        sessionRow.userId !== dbUser.id ||
+        Boolean((sessionRow as any).isRevoked) ||
+        Boolean((sessionRow as any).revokedAt) ||
+        (sessionRow.expiresAt && new Date(sessionRow.expiresAt).getTime() <= Date.now())
+      ) {
+        return res.status(401).json({
+          error: 'Unauthorized',
+          message: 'Session has been revoked or expired. Please log in again.',
+        });
+      }
+
+      req.sessionId = sessionRow.id;
+      verifiedSessionDeviceId = (sessionRow as any).deviceIdentifier || null;
     }
 
-    // 6. Throttled presence update (max once per 60s per user/device)
-    maybeUpdatePresence(dbUser.id, deviceIdentifier, req);
+    // 7. Device-Level Security Enforcement (Server-bound session device + client fingerprint)
+    const deviceAuthz = await checkDeviceAuthorization({
+      userId: dbUser.id,
+      sessionDeviceId: verifiedSessionDeviceId,
+      clientDeviceId: deviceIdentifier,
+    });
+    if (!deviceAuthz.allowed) {
+      if (req.sessionId) {
+        await deleteAuthSessionById(req.sessionId);
+      }
+      const blockedInfo = deviceAuthz as { allowed: false; reason: 'blocked' | 'mismatch'; deviceName: string };
+      return res.status(403).json({
+        error: 'DeviceBlocked',
+        message:
+          blockedInfo.reason === 'mismatch'
+            ? 'This session is bound to a different device and cannot be used from this device.'
+            : `This device (${blockedInfo.deviceName}) has been revoked or blocked from accessing MTS Lab by a security administrator.`,
+      });
+    }
 
-    // 7. Attach authoritative user to request & populate short-lived auth cache
-    const authenticatedUser: AuthenticatedUser = {
+    // 8. Throttled presence update (max once per 60s per user/device)
+    maybeUpdatePresence(dbUser.id, verifiedSessionDeviceId || deviceIdentifier, req);
+
+    // 9. Attach authoritative user to request
+    req.user = {
       id: dbUser.id,
       email: dbUser.email,
       name: dbUser.name,
@@ -323,23 +298,9 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
       isActive: dbUser.isActive,
       emailVerified: dbUser.emailVerified,
       twoFactorEnabled: dbUser.twoFactorEnabled,
+      ...(typeof dbUser.tokenVersion === 'number' ? { tokenVersion: dbUser.tokenVersion } : {}),
     };
 
-    const cacheUntil = Math.min(
-      Date.now() + AUTH_CACHE_TTL_MS,
-      tokenExpiresAtMs ?? Date.now() + AUTH_CACHE_TTL_MS
-    );
-
-    setCachedAuth(tokenHash, {
-      user: authenticatedUser,
-      userId: dbUser.id,
-      cacheExpiresAt: cacheUntil,
-      tokenExpiresAtMs,
-      revokedDevices: new Set(),
-      checkedDevices,
-    });
-
-    req.user = authenticatedUser;
     return next();
   } catch (err: any) {
     console.error('[AUTHENTICATION MIDDLEWARE ERROR]', err?.message || err);

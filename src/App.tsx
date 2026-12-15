@@ -97,6 +97,26 @@ function ProtectedRoute({ children, roles }: { children: React.ReactNode, roles?
       active = false;
     };
   }, [hasHydrated, token, user]);
+
+  useEffect(() => {
+    if (!hasHydrated || !token || !user) return;
+    try {
+      const parts = token.split('.');
+      if (parts.length !== 3) return;
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded));
+      if (typeof payload?.exp !== 'number') return;
+      const refreshAtMs = payload.exp * 1000 - 60_000;
+      const delayMs = Math.max(1000, refreshAtMs - Date.now());
+      const timer = window.setTimeout(() => {
+        refreshAuthSession().catch(() => {});
+      }, delayMs);
+      return () => window.clearTimeout(timer);
+    } catch {
+      return undefined;
+    }
+  }, [hasHydrated, token, user]);
   
   if (!hasHydrated) {
     return <SessionRestoringLoader />;

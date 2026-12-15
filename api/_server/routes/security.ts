@@ -15,6 +15,7 @@ import {
   ValidationError,
 } from '../services/logDeletionService';
 import { sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
+import { revokeSessionsForDevice } from '../services/sessionSecurity';
 
 const router = Router();
 
@@ -244,6 +245,7 @@ router.post('/devices/:id/revoke', async (req: AuthRequest, res: Response) => {
       .eq('id', id);
 
     if (updateErr) throw updateErr;
+    await revokeSessionsForDevice(device.userId, device.deviceIdentifier);
     invalidateAuthCache(device.userId);
 
     // Log security audit event
@@ -371,6 +373,11 @@ router.delete('/devices/:id', async (req: AuthRequest, res: Response) => {
       .eq('id', id);
 
     if (error) throw error;
+
+    if (device?.userId) {
+      await revokeSessionsForDevice(device.userId, device.deviceIdentifier);
+      invalidateAuthCache(device.userId);
+    }
 
     await logAudit({
       userId: req.user?.id,
@@ -868,6 +875,9 @@ const handleRejectAccessRequest = async (req: AuthRequest, res: Response) => {
           updatedAt: nowIso
         })
         .eq('deviceIdentifier', accessReq.deviceIdentifier);
+      if (accessReq.userId) {
+        await revokeSessionsForDevice(accessReq.userId, accessReq.deviceIdentifier);
+      }
     }
 
     // Log security audit event

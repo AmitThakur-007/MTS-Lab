@@ -5,6 +5,7 @@ import { supabaseAdmin } from '../config/supabase';
 import { broadcastServerChange } from './realtimeSync';
 import { serverCache } from './serverCache';
 import { deleteFromCloudinary, isCloudinaryConfigured } from './cloudinaryService';
+import { isSafeHttpOrUploadUrl } from '../utils/securityHelpers';
 import {
   DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE,
   extractBannerPublishedSnapshot,
@@ -530,18 +531,7 @@ export function sanitizeOptionalText(value: unknown, maxLength = 2000): string |
 }
 
 export function isValidShopImageUrl(url: unknown): boolean {
-  if (!url || typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/assets/') || trimmed.startsWith('/images/')) {
-    return !trimmed.includes('..');
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return isSafeHttpOrUploadUrl(url);
 }
 
 export function normalizeGalleryImages(

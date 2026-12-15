@@ -549,6 +549,8 @@ var config = {
   supabaseAnonKey: SUPABASE_ANON_KEY,
   jwtSecret: resolvedJwtSecret,
   refreshSecret: resolvedRefreshSecret,
+  isProductionRuntime,
+  hasServiceRoleKey: Boolean(SUPABASE_SERVICE_ROLE_KEY),
   appUrl: process.env.APP_URL || "http://localhost:3000",
   get cloudinaryCloudName() {
     return getCloudinaryCredentials().cloudName;
@@ -566,8 +568,78 @@ var config = {
 };
 
 // api/_server/middleware/auth.ts
-import crypto4 from "node:crypto";
 import jwt from "jsonwebtoken";
+
+// src/lib/urlValidation.ts
+var DANGEROUS_BROWSER_FILE_EXT_RE = /\.(svg|svgz|html?|xhtml|xml|m?js)(?:$|[?#])/i;
+var CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
+function hasPathTraversalOrBackslash(value) {
+  if (value.includes("\\")) return true;
+  const pathOnly = value.split(/[?#]/)[0];
+  const segments = pathOnly.split("/");
+  return segments.some((seg) => seg === ".." || seg === ".");
+}
+function isSafeHttpOrUploadUrl(raw, options = {}) {
+  if (typeof raw !== "string") return false;
+  const maxLength = options.maxLength ?? 2048;
+  const allowImagesPrefix = options.allowImagesPrefix ?? true;
+  const rejectDangerousExtensions = options.rejectDangerousExtensions ?? true;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > maxLength) return false;
+  if (CONTROL_CHAR_RE.test(trimmed)) return false;
+  if (trimmed.startsWith("//")) return false;
+  if (trimmed.startsWith("/uploads/") || trimmed.startsWith("/assets/") || allowImagesPrefix && trimmed.startsWith("/images/")) {
+    if (hasPathTraversalOrBackslash(trimmed)) return false;
+    if (rejectDangerousExtensions && DANGEROUS_BROWSER_FILE_EXT_RE.test(trimmed)) {
+      return false;
+    }
+    return true;
+  }
+  if (trimmed.includes("\\")) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return false;
+    }
+    if (parsed.username || parsed.password) {
+      return false;
+    }
+    if (rejectDangerousExtensions && DANGEROUS_BROWSER_FILE_EXT_RE.test(parsed.pathname)) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+function sanitizeSafeMediaUrl(raw, options) {
+  if (!isSafeHttpOrUploadUrl(raw, options)) return null;
+  return String(raw).trim();
+}
+function sanitizeSafeCtaUrl(raw, maxLength = 1e3) {
+  if (raw === null || raw === void 0 || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > maxLength) return null;
+  if (CONTROL_CHAR_RE.test(trimmed)) return null;
+  if (trimmed.includes("\\")) return null;
+  if (trimmed.startsWith("/")) {
+    if (trimmed.startsWith("//")) return null;
+    if (hasPathTraversalOrBackslash(trimmed)) return null;
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
 
 // api/_server/utils/securityHelpers.ts
 var SAFE_UPLOAD_MIME_EXTENSIONS = {
@@ -587,19 +659,14 @@ function sanitizePostgrestTerm(raw, maxLength = 120) {
 function sanitizePostgrestLikeTerm(raw, maxLength = 160) {
   return sanitizePostgrestTerm(raw, maxLength).replace(/[*%]/g, "").trim();
 }
-function isSafeHttpOrUploadUrl(raw) {
-  if (typeof raw !== "string") return false;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 2048) return false;
-  if (trimmed.startsWith("/uploads/") || trimmed.startsWith("/assets/")) {
-    return !trimmed.includes("..");
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
+function isSafeHttpOrUploadUrl2(raw) {
+  return isSafeHttpOrUploadUrl(raw);
+}
+function sanitizeSafeMediaUrl2(raw) {
+  return sanitizeSafeMediaUrl(raw);
+}
+function sanitizeSafeCtaUrl2(raw) {
+  return sanitizeSafeCtaUrl(raw);
 }
 var rateLimitStore = /* @__PURE__ */ new Map();
 function checkRateLimit(bucket, key, maxRequests, windowMs) {
@@ -685,50 +752,367 @@ function validateSafeUploadedBuffer(buffer, claimedMime, allowedMimes = new Set(
   return { valid: true, mime: detected.mime, ext: detected.ext };
 }
 
-// api/_server/middleware/auth.ts
-var AUTH_USER_COLUMNS = "id, email, name, role, branchId, phoneNumber, department, address, profileImage, accountStatus, isActive, emailVerified, twoFactorEnabled";
-var AUTH_CACHE_TTL_MS = 15e3;
-var AUTH_CACHE_MAX = 500;
-var PRESENCE_THROTTLE_MS = 6e4;
-var tokenAuthCache = /* @__PURE__ */ new Map();
-var lastPresenceUpdateMap = /* @__PURE__ */ new Map();
-function hashToken(token) {
-  return crypto4.createHash("sha256").update(token).digest("hex");
-}
-function extractJwtExpMs(token) {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return null;
-    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
-    if (typeof payload?.exp === "number" && Number.isFinite(payload.exp)) {
-      return payload.exp * 1e3;
-    }
-  } catch {
+// api/_server/services/sessionSecurity.ts
+import crypto4 from "node:crypto";
+var SESSION_COLUMNS_BASE = "id, userId, deviceIdentifier, expiresAt";
+var SESSION_COLUMNS_WITH_REV = `${SESSION_COLUMNS_BASE}, isRevoked, revokedAt`;
+var SESSION_LIST_COLUMNS_BASE = "id, userId, deviceIdentifier, deviceName, deviceType, browser, os, userAgent, ipAddress, lastActiveAt, expiresAt, createdAt";
+var SESSION_LIST_COLUMNS_WITH_REV = `${SESSION_LIST_COLUMNS_BASE}, isRevoked, revokedAt`;
+var devSessionGlobal = globalThis;
+function getDevSessionStore() {
+  if (!devSessionGlobal.__mtsDevSessionStore) {
+    devSessionGlobal.__mtsDevSessionStore = /* @__PURE__ */ new Map();
   }
-  return null;
+  return devSessionGlobal.__mtsDevSessionStore;
 }
-function invalidateAuthCache(userId) {
-  if (!userId) {
-    tokenAuthCache.clear();
+function isRlsPolicyError(err) {
+  if (!err) return false;
+  const code = String(err.code || "");
+  const msg = String(err.message || err.details || "");
+  return code === "42501" || /row-level security policy/i.test(msg);
+}
+function canUseDevSessionFallback() {
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+    return false;
+  }
+  if (config.isProductionRuntime || config.hasServiceRoleKey) {
+    return false;
+  }
+  return true;
+}
+function deriveSealKey(secret) {
+  return crypto4.createHash("sha256").update(`mts-short-seal:${secret}`).digest();
+}
+function sealShortLivedSecret(plaintext, secret) {
+  const key = deriveSealKey(secret);
+  const iv = crypto4.randomBytes(12);
+  const cipher = crypto4.createCipheriv("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${ciphertext.toString("base64url")}`;
+}
+function unsealShortLivedSecret(sealed, secret) {
+  if (!sealed || typeof sealed !== "string") return null;
+  const parts = sealed.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const [ivStr, tagStr, ctStr] = parts;
+    const key = deriveSealKey(secret);
+    const iv = Buffer.from(ivStr, "base64url");
+    const tag = Buffer.from(tagStr, "base64url");
+    const ct = Buffer.from(ctStr, "base64url");
+    if (iv.length !== 12 || tag.length !== 16) return null;
+    const decipher = crypto4.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(ct), decipher.final()]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
+}
+function isUndefinedColumnError(err) {
+  if (!err) return false;
+  const code = String(err.code || "");
+  const msg = String(err.message || err.details || "");
+  return code === "42703" || code === "PGRST204" || /column\s+["\w.]+\s+does not exist/i.test(msg) || /could not find the ['"]?\w+['"]? column/i.test(msg);
+}
+async function insertAuthSession(baseRow) {
+  let { error } = await supabaseAdmin.from("Session").insert([baseRow]);
+  if (error && isUndefinedColumnError(error)) {
+    const { isRevoked: _omit, ...compatRow } = baseRow;
+    const retryRes = await supabaseAdmin.from("Session").insert([compatRow]);
+    error = retryRes.error;
+  }
+  if (!error) {
     return;
   }
-  for (const [k, entry] of tokenAuthCache.entries()) {
-    if (entry.userId === userId) {
-      tokenAuthCache.delete(k);
+  if (canUseDevSessionFallback() && isRlsPolicyError(error)) {
+    if (!devSessionGlobal.__mtsDevSessionWarned) {
+      devSessionGlobal.__mtsDevSessionWarned = true;
+      console.warn(
+        "[DEV AUTH FALLBACK] SUPABASE_SERVICE_ROLE_KEY is not configured and Supabase RLS blocked Session insert; using non-production in-memory session store."
+      );
+    }
+    getDevSessionStore().set(baseRow.id, { ...baseRow });
+    return;
+  }
+  throw new Error(`Failed to persist session: ${error.message || "Database error"}`);
+}
+async function findAuthSessionById(sessionId) {
+  let res = await supabaseAdmin.from("Session").select(SESSION_COLUMNS_WITH_REV).eq("id", sessionId).maybeSingle();
+  if (res.error && isUndefinedColumnError(res.error)) {
+    res = await supabaseAdmin.from("Session").select(SESSION_COLUMNS_BASE).eq("id", sessionId).maybeSingle();
+  }
+  if (res.data) {
+    return { data: res.data, error: null };
+  }
+  if (canUseDevSessionFallback() && (!res.error || isRlsPolicyError(res.error))) {
+    const devRow = getDevSessionStore().get(sessionId);
+    if (devRow) {
+      return { data: { ...devRow }, error: null };
+    }
+  }
+  return { data: null, error: res.error || null };
+}
+async function findAuthSessionByRefreshHash(refreshHash, userId) {
+  let res = await supabaseAdmin.from("Session").select(SESSION_COLUMNS_WITH_REV).eq("refreshToken", refreshHash).eq("userId", userId).maybeSingle();
+  if (res.error && isUndefinedColumnError(res.error)) {
+    res = await supabaseAdmin.from("Session").select(SESSION_COLUMNS_BASE).eq("refreshToken", refreshHash).eq("userId", userId).maybeSingle();
+  }
+  if (res.data) {
+    return { data: res.data, error: null, inDevStore: false };
+  }
+  if (canUseDevSessionFallback() && (!res.error || isRlsPolicyError(res.error))) {
+    for (const row of getDevSessionStore().values()) {
+      if (row.refreshToken === refreshHash && row.userId === userId) {
+        return { data: { ...row }, error: null, inDevStore: true };
+      }
+    }
+  }
+  return { data: null, error: res.error || null, inDevStore: false };
+}
+async function rotateAuthSessionToken(params) {
+  if (!params.inDevStore) {
+    const { data: rotatedRows, error: rotateErr } = await supabaseAdmin.from("Session").update({
+      refreshToken: params.newHash,
+      lastActiveAt: params.nowIso,
+      expiresAt: params.newExpiresAt
+    }).eq("id", params.sessionId).eq("refreshToken", params.previousHash).select("id");
+    if (!rotateErr && rotatedRows && rotatedRows.length > 0) {
+      return true;
+    }
+  }
+  if (canUseDevSessionFallback()) {
+    const devRow = getDevSessionStore().get(params.sessionId);
+    if (devRow && devRow.refreshToken === params.previousHash && !devRow.isRevoked && !devRow.revokedAt) {
+      devRow.refreshToken = params.newHash;
+      devRow.lastActiveAt = params.nowIso;
+      devRow.expiresAt = params.newExpiresAt;
+      return true;
+    }
+  }
+  return false;
+}
+async function listActiveAuthSessions(userId, nowIso) {
+  let sessRes = await supabaseAdmin.from("Session").select(SESSION_LIST_COLUMNS_WITH_REV).eq("userId", userId).gte("expiresAt", nowIso).order("lastActiveAt", { ascending: false });
+  if (sessRes.error && isUndefinedColumnError(sessRes.error)) {
+    sessRes = await supabaseAdmin.from("Session").select(SESSION_LIST_COLUMNS_BASE).eq("userId", userId).gte("expiresAt", nowIso).order("lastActiveAt", { ascending: false });
+  }
+  if (sessRes.error && !(canUseDevSessionFallback() && isRlsPolicyError(sessRes.error))) {
+    console.warn("[GET SESSIONS QUERY WARN]", sessRes.error);
+  }
+  const rawList = Array.isArray(sessRes.data) ? sessRes.data : [];
+  const active = rawList.filter((s) => !s.isRevoked && !s.revokedAt);
+  if (canUseDevSessionFallback()) {
+    const seenIds = new Set(active.map((s) => s.id));
+    for (const row of getDevSessionStore().values()) {
+      if (row.userId === userId && !row.isRevoked && !row.revokedAt && (!row.expiresAt || row.expiresAt >= nowIso) && !seenIds.has(row.id)) {
+        const { refreshToken: _rt, ...safeDevRow } = row;
+        active.push(safeDevRow);
+        seenIds.add(row.id);
+      }
+    }
+    active.sort(
+      (a, b) => String(b.lastActiveAt || "").localeCompare(String(a.lastActiveAt || ""))
+    );
+  }
+  return active;
+}
+async function deleteAuthSessionById(sessionId, userId) {
+  let query = supabaseAdmin.from("Session").delete().eq("id", sessionId);
+  if (userId) {
+    query = query.eq("userId", userId);
+  }
+  const { error } = await query;
+  if (canUseDevSessionFallback()) {
+    const store = getDevSessionStore();
+    const existing = store.get(sessionId);
+    if (existing && (!userId || existing.userId === userId)) {
+      store.delete(sessionId);
+    }
+    if (error && isRlsPolicyError(error)) {
+      return { error: null };
+    }
+  }
+  return { error };
+}
+async function deleteAuthSessionsByIds(sessionIds) {
+  if (!sessionIds || sessionIds.length === 0) return { error: null };
+  const { error } = await supabaseAdmin.from("Session").delete().in("id", sessionIds);
+  if (canUseDevSessionFallback()) {
+    const store = getDevSessionStore();
+    for (const id of sessionIds) {
+      store.delete(id);
+    }
+    if (error && isRlsPolicyError(error)) {
+      return { error: null };
+    }
+  }
+  return { error };
+}
+function clearDevSessionsForUser(userId) {
+  if (!userId || !canUseDevSessionFallback()) return;
+  const store = getDevSessionStore();
+  for (const [id, row] of store.entries()) {
+    if (row.userId === userId) {
+      store.delete(id);
     }
   }
 }
-function setCachedAuth(tokenHash, entry) {
-  const now = Date.now();
-  for (const [k, existing] of tokenAuthCache.entries()) {
-    if (now >= existing.cacheExpiresAt) tokenAuthCache.delete(k);
+async function deleteAuthSessionsByUserId(userId) {
+  if (!userId) return { error: null };
+  const { error } = await supabaseAdmin.from("Session").delete().eq("userId", userId);
+  if (canUseDevSessionFallback()) {
+    clearDevSessionsForUser(userId);
+    if (error && isRlsPolicyError(error)) {
+      return { error: null };
+    }
   }
-  while (tokenAuthCache.size >= AUTH_CACHE_MAX) {
-    const oldest = tokenAuthCache.keys().next().value;
-    if (!oldest) break;
-    tokenAuthCache.delete(oldest);
+  return { error };
+}
+async function deleteAuthSessionByRefreshToken(hashedToken, rawToken) {
+  const { data: delByHash } = await supabaseAdmin.from("Session").delete().eq("refreshToken", hashedToken).select("id");
+  await supabaseAdmin.from("Session").delete().eq("refreshToken", rawToken);
+  let removed = Boolean(delByHash && delByHash.length > 0);
+  if (canUseDevSessionFallback()) {
+    const store = getDevSessionStore();
+    for (const [id, row] of store.entries()) {
+      if (row.refreshToken === hashedToken || row.refreshToken === rawToken) {
+        store.delete(id);
+        removed = true;
+      }
+    }
   }
-  tokenAuthCache.set(tokenHash, entry);
+  return removed;
+}
+async function syncSupabaseUserPassword(supabaseUid, newPassword) {
+  try {
+    const result = await supabaseAdmin.auth.admin.updateUserById(supabaseUid, {
+      password: newPassword
+    });
+    if (result?.error) {
+      return {
+        ok: false,
+        error: result.error.message || "Authentication provider rejected password update."
+      };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err?.message || "Failed to communicate with authentication provider."
+    };
+  }
+}
+async function getUserTokenVersion(userId) {
+  try {
+    const { data, error } = await supabaseAdmin.from("User").select("tokenVersion").eq("id", userId).maybeSingle();
+    if (error) {
+      if (isUndefinedColumnError(error)) return void 0;
+      return void 0;
+    }
+    if (data && typeof data.tokenVersion === "number") {
+      return data.tokenVersion;
+    }
+    return void 0;
+  } catch {
+    return void 0;
+  }
+}
+async function incrementUserTokenVersion(userId, knownCurrentVersion) {
+  try {
+    let current = typeof knownCurrentVersion === "number" ? knownCurrentVersion : void 0;
+    if (current === void 0) {
+      current = await getUserTokenVersion(userId);
+    }
+    const base = typeof current === "number" && Number.isFinite(current) ? current : 1;
+    const nextVersion = base + 1;
+    const { error } = await supabaseAdmin.from("User").update({
+      tokenVersion: nextVersion,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    }).eq("id", userId);
+    if (error) {
+      if (isUndefinedColumnError(error)) {
+        return { previousVersion: current, nextVersion: void 0 };
+      }
+      console.warn("[TOKEN VERSION INCREMENT WARN]", error);
+      return { previousVersion: current, nextVersion: void 0 };
+    }
+    return { previousVersion: base, nextVersion };
+  } catch (err) {
+    console.warn("[TOKEN VERSION INCREMENT EXCEPTION]", err);
+    return {};
+  }
+}
+async function restoreUserPasswordAndTokenVersion(userId, previousPasswordHash, previousTokenVersion) {
+  const rollbackPayload = {
+    password: previousPasswordHash,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  if (typeof previousTokenVersion === "number") {
+    rollbackPayload.tokenVersion = previousTokenVersion;
+  }
+  const { error } = await supabaseAdmin.from("User").update(rollbackPayload).eq("id", userId);
+  if (error && isUndefinedColumnError(error) && "tokenVersion" in rollbackPayload) {
+    delete rollbackPayload.tokenVersion;
+    await supabaseAdmin.from("User").update(rollbackPayload).eq("id", userId);
+  }
+}
+async function checkDeviceAuthorization(params) {
+  const sessionDev = typeof params.sessionDeviceId === "string" && params.sessionDeviceId.trim().length > 0 ? params.sessionDeviceId.trim().slice(0, 128) : null;
+  const clientDev = typeof params.clientDeviceId === "string" && params.clientDeviceId.trim().length > 0 ? params.clientDeviceId.trim().slice(0, 128) : null;
+  if (sessionDev && clientDev && sessionDev !== clientDev) {
+    return {
+      allowed: false,
+      reason: "mismatch",
+      deviceName: "Unrecognized Device"
+    };
+  }
+  const identifiers = Array.from(new Set([sessionDev, clientDev].filter((v) => Boolean(v))));
+  for (const devId of identifiers) {
+    const { data: devRecord } = await supabaseAdmin.from("ApprovedDevice").select("id, status, deviceName").eq("userId", params.userId).eq("deviceIdentifier", devId).maybeSingle();
+    if (devRecord && (devRecord.status === "REVOKED" || devRecord.status === "BLOCKED")) {
+      return {
+        allowed: false,
+        reason: "blocked",
+        deviceName: devRecord.deviceName || "Unidentified Hardware",
+        deviceId: devRecord.id
+      };
+    }
+  }
+  return { allowed: true };
+}
+async function revokeSessionsForDevice(userId, deviceIdentifier) {
+  if (!userId) return;
+  try {
+    const normalizedDev = typeof deviceIdentifier === "string" && deviceIdentifier.trim().length > 0 ? deviceIdentifier.trim().slice(0, 128) : null;
+    let query = supabaseAdmin.from("Session").delete().eq("userId", userId);
+    if (normalizedDev) {
+      query = query.eq("deviceIdentifier", normalizedDev);
+    }
+    const { error } = await query;
+    if (error && !(canUseDevSessionFallback() && isRlsPolicyError(error))) {
+      console.warn("[DEVICE SESSION REVOKE WARN]", error);
+    }
+    if (canUseDevSessionFallback()) {
+      const store = getDevSessionStore();
+      for (const [id, row] of store.entries()) {
+        if (row.userId === userId && (!normalizedDev || row.deviceIdentifier === normalizedDev)) {
+          store.delete(id);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("[DEVICE SESSION REVOKE EXCEPTION]", err);
+  }
+}
+
+// api/_server/middleware/auth.ts
+var AUTH_USER_COLUMNS_BASE = "id, email, name, role, branchId, phoneNumber, department, address, profileImage, accountStatus, isActive, emailVerified, twoFactorEnabled";
+var AUTH_USER_COLUMNS_WITH_TV = `${AUTH_USER_COLUMNS_BASE}, tokenVersion`;
+var PRESENCE_THROTTLE_MS = 6e4;
+var lastPresenceUpdateMap = /* @__PURE__ */ new Map();
+function invalidateAuthCache(_userId) {
 }
 function maybeUpdatePresence(userId, deviceIdentifier, req) {
   const now = Date.now();
@@ -760,6 +1144,34 @@ function maybeUpdatePresence(userId, deviceIdentifier, req) {
     }
   }
 }
+async function queryUserForAuth(userEmail, authUid) {
+  const buildQuery = (columns) => {
+    let q = supabaseAdmin.from("User").select(columns).is("deletedAt", null);
+    if (userEmail) {
+      q = q.eq("email", userEmail.toLowerCase().trim());
+    } else if (authUid && isValidUuid(authUid)) {
+      q = q.or(`id.eq.${authUid},supabaseUid.eq.${authUid}`);
+    }
+    return q.limit(1);
+  };
+  let res = await buildQuery(AUTH_USER_COLUMNS_WITH_TV);
+  if (res.error && isUndefinedColumnError(res.error)) {
+    res = await buildQuery(AUTH_USER_COLUMNS_BASE);
+  }
+  if ((!res.data || res.data.length === 0) && authUid && isValidUuid(authUid) && userEmail) {
+    let uidRes = await supabaseAdmin.from("User").select(AUTH_USER_COLUMNS_WITH_TV).or(`id.eq.${authUid},supabaseUid.eq.${authUid}`).is("deletedAt", null).limit(1);
+    if (uidRes.error && isUndefinedColumnError(uidRes.error)) {
+      uidRes = await supabaseAdmin.from("User").select(AUTH_USER_COLUMNS_BASE).or(`id.eq.${authUid},supabaseUid.eq.${authUid}`).is("deletedAt", null).limit(1);
+    }
+    if (uidRes.data && uidRes.data.length > 0) {
+      return { users: uidRes.data, error: null };
+    }
+  }
+  return { users: res.data, error: res.error };
+}
+async function querySessionById(sessionId) {
+  return findAuthSessionById(sessionId);
+}
 async function authenticate(req, res, next) {
   const authStartedAt = performance.now();
   try {
@@ -776,42 +1188,12 @@ async function authenticate(req, res, next) {
         message: "Authentication token missing or invalid."
       });
     }
-    const tokenHash = hashToken(token);
     const rawDeviceIdentifier = req.headers["x-device-identifier"] || req.body?.deviceIdentifier || req.query?.deviceIdentifier;
     const deviceIdentifier = typeof rawDeviceIdentifier === "string" && rawDeviceIdentifier.trim().length > 0 ? rawDeviceIdentifier.trim().slice(0, 128) : void 0;
-    const now = Date.now();
-    const cached = tokenAuthCache.get(tokenHash);
-    if (cached && now < cached.cacheExpiresAt && (cached.tokenExpiresAtMs === null || now < cached.tokenExpiresAtMs)) {
-      if (deviceIdentifier) {
-        if (cached.revokedDevices.has(deviceIdentifier)) {
-          return res.status(403).json({
-            error: "DeviceBlocked",
-            message: "This device has been revoked or blocked from accessing MTS Lab by a security administrator."
-          });
-        }
-        const deviceCheckedUntil = cached.checkedDevices.get(deviceIdentifier) || 0;
-        if (now >= deviceCheckedUntil) {
-          try {
-            const { data: devRecord } = await supabaseAdmin.from("ApprovedDevice").select("status, deviceName").eq("userId", cached.userId).eq("deviceIdentifier", deviceIdentifier).maybeSingle();
-            if (devRecord && (devRecord.status === "REVOKED" || devRecord.status === "BLOCKED")) {
-              cached.revokedDevices.add(deviceIdentifier);
-              return res.status(403).json({
-                error: "DeviceBlocked",
-                message: `This device (${devRecord.deviceName || "Unidentified Hardware"}) has been revoked or blocked from accessing MTS Lab by a security administrator.`
-              });
-            }
-            cached.checkedDevices.set(deviceIdentifier, now + AUTH_CACHE_TTL_MS);
-          } catch {
-          }
-        }
-      }
-      maybeUpdatePresence(cached.userId, deviceIdentifier, req);
-      req.user = { ...cached.user };
-      return next();
-    }
     let userEmail = null;
     let authUid = null;
-    let tokenExpiresAtMs = extractJwtExpMs(token);
+    let sessionId = null;
+    let tokenVersionClaim;
     let verifiedLocally = false;
     try {
       const decoded = jwt.verify(token, config.jwtSecret);
@@ -819,13 +1201,22 @@ async function authenticate(req, res, next) {
         userEmail = typeof decoded.email === "string" ? decoded.email : null;
         const candidateUid = decoded.id || decoded.sub || null;
         authUid = isValidUuid(candidateUid) ? candidateUid.trim() : null;
-        if (typeof decoded.exp === "number") {
-          tokenExpiresAtMs = decoded.exp * 1e3;
+        sessionId = isValidUuid(decoded.sid) ? decoded.sid.trim() : null;
+        if (typeof decoded.tv === "number" && Number.isFinite(decoded.tv)) {
+          tokenVersionClaim = decoded.tv;
+        } else if (typeof decoded.tokenVersion === "number" && Number.isFinite(decoded.tokenVersion)) {
+          tokenVersionClaim = decoded.tokenVersion;
         }
         verifiedLocally = Boolean(userEmail || authUid);
       }
     } catch {
       verifiedLocally = false;
+    }
+    if (verifiedLocally && !sessionId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+        message: "Invalid or legacy session token. Please log in again."
+      });
     }
     if (!verifiedLocally) {
       try {
@@ -843,25 +1234,7 @@ async function authenticate(req, res, next) {
         message: "Invalid or expired session token. Please log in again."
       });
     }
-    let query = supabaseAdmin.from("User").select(AUTH_USER_COLUMNS).is("deletedAt", null);
-    if (userEmail) {
-      query = query.eq("email", userEmail.toLowerCase().trim());
-    } else if (authUid && isValidUuid(authUid)) {
-      query = query.or(`id.eq.${authUid},supabaseUid.eq.${authUid}`);
-    } else {
-      return res.status(401).json({
-        error: "Unauthorized",
-        message: "Invalid or expired session token. Please log in again."
-      });
-    }
-    let { data: users, error: dbError } = await query.limit(1);
-    if ((!users || users.length === 0) && authUid && isValidUuid(authUid) && userEmail) {
-      const { data: uidUsers } = await supabaseAdmin.from("User").select(AUTH_USER_COLUMNS).or(`id.eq.${authUid},supabaseUid.eq.${authUid}`).is("deletedAt", null).limit(1);
-      if (uidUsers && uidUsers.length > 0) {
-        users = uidUsers;
-        dbError = null;
-      }
-    }
+    const { users, error: dbError } = await queryUserForAuth(userEmail, authUid);
     if (dbError || !users || users.length === 0) {
       return res.status(401).json({
         error: "Unauthorized",
@@ -869,29 +1242,49 @@ async function authenticate(req, res, next) {
       });
     }
     const dbUser = users[0];
-    if (dbUser.accountStatus === "REJECTED" || dbUser.accountStatus === "DISABLED" || dbUser.isActive === false) {
-      invalidateAuthCache(dbUser.id);
+    if (dbUser.accountStatus === "REJECTED" || dbUser.accountStatus === "DISABLED" || dbUser.accountStatus === "SUSPENDED" || dbUser.isActive === false) {
       return res.status(403).json({
         error: "Forbidden",
         message: "Your account is disabled or access has been revoked. Contact administrator."
       });
     }
-    const checkedDevices = /* @__PURE__ */ new Map();
-    if (deviceIdentifier) {
-      try {
-        const { data: devRecord } = await supabaseAdmin.from("ApprovedDevice").select("status, deviceName").eq("userId", dbUser.id).eq("deviceIdentifier", deviceIdentifier).maybeSingle();
-        if (devRecord && (devRecord.status === "REVOKED" || devRecord.status === "BLOCKED")) {
-          return res.status(403).json({
-            error: "DeviceBlocked",
-            message: `This device (${devRecord.deviceName || "Unidentified Hardware"}) has been revoked or blocked from accessing MTS Lab by a security administrator.`
+    let verifiedSessionDeviceId = null;
+    if (verifiedLocally) {
+      if (typeof dbUser.tokenVersion === "number") {
+        if (tokenVersionClaim === void 0 || tokenVersionClaim !== dbUser.tokenVersion) {
+          return res.status(401).json({
+            error: "Unauthorized",
+            message: "Session has been invalidated. Please log in again."
           });
         }
-        checkedDevices.set(deviceIdentifier, Date.now() + AUTH_CACHE_TTL_MS);
-      } catch {
       }
+      const { data: sessionRow, error: sessionErr } = await querySessionById(sessionId);
+      if (sessionErr || !sessionRow || sessionRow.userId !== dbUser.id || Boolean(sessionRow.isRevoked) || Boolean(sessionRow.revokedAt) || sessionRow.expiresAt && new Date(sessionRow.expiresAt).getTime() <= Date.now()) {
+        return res.status(401).json({
+          error: "Unauthorized",
+          message: "Session has been revoked or expired. Please log in again."
+        });
+      }
+      req.sessionId = sessionRow.id;
+      verifiedSessionDeviceId = sessionRow.deviceIdentifier || null;
     }
-    maybeUpdatePresence(dbUser.id, deviceIdentifier, req);
-    const authenticatedUser = {
+    const deviceAuthz = await checkDeviceAuthorization({
+      userId: dbUser.id,
+      sessionDeviceId: verifiedSessionDeviceId,
+      clientDeviceId: deviceIdentifier
+    });
+    if (!deviceAuthz.allowed) {
+      if (req.sessionId) {
+        await deleteAuthSessionById(req.sessionId);
+      }
+      const blockedInfo = deviceAuthz;
+      return res.status(403).json({
+        error: "DeviceBlocked",
+        message: blockedInfo.reason === "mismatch" ? "This session is bound to a different device and cannot be used from this device." : `This device (${blockedInfo.deviceName}) has been revoked or blocked from accessing MTS Lab by a security administrator.`
+      });
+    }
+    maybeUpdatePresence(dbUser.id, verifiedSessionDeviceId || deviceIdentifier, req);
+    req.user = {
       id: dbUser.id,
       email: dbUser.email,
       name: dbUser.name,
@@ -904,21 +1297,9 @@ async function authenticate(req, res, next) {
       accountStatus: dbUser.accountStatus,
       isActive: dbUser.isActive,
       emailVerified: dbUser.emailVerified,
-      twoFactorEnabled: dbUser.twoFactorEnabled
+      twoFactorEnabled: dbUser.twoFactorEnabled,
+      ...typeof dbUser.tokenVersion === "number" ? { tokenVersion: dbUser.tokenVersion } : {}
     };
-    const cacheUntil = Math.min(
-      Date.now() + AUTH_CACHE_TTL_MS,
-      tokenExpiresAtMs ?? Date.now() + AUTH_CACHE_TTL_MS
-    );
-    setCachedAuth(tokenHash, {
-      user: authenticatedUser,
-      userId: dbUser.id,
-      cacheExpiresAt: cacheUntil,
-      tokenExpiresAtMs,
-      revokedDevices: /* @__PURE__ */ new Set(),
-      checkedDevices
-    });
-    req.user = authenticatedUser;
     return next();
   } catch (err) {
     console.error("[AUTHENTICATION MIDDLEWARE ERROR]", err?.message || err);
@@ -1620,7 +2001,7 @@ function getCookieBaseOptions() {
 }
 function setAuthCookies(res, token, refreshToken) {
   const base = getCookieBaseOptions();
-  res.cookie("token", token, { ...base, maxAge: 8 * 60 * 60 * 1e3 });
+  res.cookie("token", token, { ...base, maxAge: 15 * 60 * 1e3 });
   res.cookie("refreshToken", refreshToken, { ...base, maxAge: 7 * 24 * 60 * 60 * 1e3 });
 }
 function clearAuthCookies(res) {
@@ -1636,50 +2017,49 @@ function prunePendingPasswordChanges() {
   }
 }
 async function persistAuthSession(params) {
-  try {
-    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString();
-    const sessionId = uuidv42();
-    await supabaseAdmin.from("Session").insert([
-      {
-        id: sessionId,
-        userId: params.userId,
-        refreshToken: hashRefreshToken(params.refreshToken),
-        deviceIdentifier: params.deviceIdentifier || null,
-        deviceName: params.deviceName || (params.browser ? `${params.browser} on ${params.os || "Workstation"}` : "Workstation Browser"),
-        deviceType: params.deviceType || "DESKTOP",
-        browser: params.browser || null,
-        os: params.os || null,
-        userAgent: params.userAgent || null,
-        ipAddress: params.ipAddress || null,
-        lastActiveAt: nowIso,
-        expiresAt,
-        createdAt: nowIso
-      }
-    ]);
-    await broadcastServerChange("session", "CREATE", sessionId, { userId: params.userId });
-  } catch (err) {
-    console.warn("[SESSION PERSIST WARN - NON FATAL]", err);
-  }
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString();
+  const baseRow = {
+    id: params.sessionId,
+    userId: params.userId,
+    refreshToken: hashRefreshToken(params.refreshToken),
+    deviceIdentifier: params.deviceIdentifier || null,
+    deviceName: params.deviceName || (params.browser ? `${params.browser} on ${params.os || "Workstation"}` : "Workstation Browser"),
+    deviceType: params.deviceType || "DESKTOP",
+    browser: params.browser || null,
+    os: params.os || null,
+    userAgent: params.userAgent || null,
+    ipAddress: params.ipAddress || null,
+    lastActiveAt: nowIso,
+    isRevoked: false,
+    expiresAt,
+    createdAt: nowIso
+  };
+  await insertAuthSession(baseRow);
+  await broadcastServerChange("session", "CREATE", params.sessionId, { userId: params.userId });
 }
-function generateTokens(user) {
+function generateTokens(user, sessionId) {
+  const tv = typeof user.tokenVersion === "number" && Number.isFinite(user.tokenVersion) ? user.tokenVersion : 1;
   const token = jwt2.sign(
     {
       id: user.id,
       email: user.email,
       name: user.name,
       role: user.role,
-      branchId: user.branchId
+      branchId: user.branchId,
+      sid: sessionId,
+      tv,
+      jti: uuidv42()
     },
     config.jwtSecret,
-    { expiresIn: "8h" }
+    { expiresIn: "15m" }
   );
   const refreshToken = jwt2.sign(
-    { id: user.id, tokenVersion: Date.now(), jti: uuidv42() },
+    { id: user.id, sid: sessionId, tv, jti: uuidv42() },
     config.refreshSecret,
     { expiresIn: "7d" }
   );
-  return { token, refreshToken };
+  return { token, refreshToken, sessionId };
 }
 router.post("/login", async (req, res) => {
   try {
@@ -1798,33 +2178,19 @@ router.post("/login", async (req, res) => {
       }
     }
     let passwordMatches = false;
-    try {
-      const { data: authData, error: authError } = await supabasePublic.auth.signInWithPassword({
-        email: user.email,
-        password
-      });
-      if (!authError && authData.user) {
-        passwordMatches = true;
-        if (!user.supabaseUid) {
-          await supabaseAdmin.from("User").update({ supabaseUid: authData.user.id }).eq("id", user.id);
-        }
-      }
-    } catch (_) {
-    }
-    if (!passwordMatches && user.password) {
+    if (user.password) {
       passwordMatches = await bcrypt.compare(password, user.password);
-      if (passwordMatches && !user.supabaseUid) {
-        try {
-          const { data: newAuthUser } = await supabaseAdmin.auth.admin.createUser({
-            email: user.email,
-            password,
-            email_confirm: true
-          });
-          if (newAuthUser?.user) {
-            await supabaseAdmin.from("User").update({ supabaseUid: newAuthUser.user.id }).eq("id", user.id);
-          }
-        } catch (_) {
+    } else if (user.supabaseUid) {
+      try {
+        const { data: authData, error: authError } = await supabasePublic.auth.signInWithPassword({
+          email: user.email,
+          password
+        });
+        if (!authError && authData?.user) {
+          passwordMatches = true;
         }
+      } catch (authCheckErr) {
+        console.warn("[SUPABASE LOGIN VERIFY WARN]", authCheckErr);
       }
     }
     if (!passwordMatches) {
@@ -1977,8 +2343,10 @@ router.post("/login", async (req, res) => {
         message: "A 2FA verification code has been sent to your email."
       });
     }
-    const { token, refreshToken } = generateTokens(user);
+    const sessionId = uuidv42();
+    const { token, refreshToken } = generateTokens(user, sessionId);
     await persistAuthSession({
+      sessionId,
       userId: user.id,
       refreshToken,
       deviceIdentifier,
@@ -2099,13 +2467,28 @@ router.post("/2fa/verify", async (req, res) => {
     if (user.isActive === false || user.accountStatus === "DISABLED" || user.accountStatus === "REJECTED" || user.accountStatus === "SUSPENDED") {
       return res.status(403).json({ error: "Account is disabled or suspended." });
     }
-    const { token, refreshToken } = generateTokens(user);
     const dev = req.body && typeof req.body.device === "object" && req.body.device ? req.body.device : {};
     const rawDevId = req.body?.deviceIdentifier || dev.deviceIdentifier || req.headers["x-device-identifier"] || null;
+    const normalizedDevId = rawDevId ? String(rawDevId).trim().slice(0, 128) : null;
+    if (normalizedDevId) {
+      const devAuthz = await checkDeviceAuthorization({
+        userId: user.id,
+        clientDeviceId: normalizedDevId
+      });
+      if (!devAuthz.allowed) {
+        return res.status(403).json({
+          error: "DeviceBlocked",
+          message: "This device has been blocked or revoked from accessing MTS Lab. Please contact a Super Administrator."
+        });
+      }
+    }
+    const sessionId = uuidv42();
+    const { token, refreshToken } = generateTokens(user, sessionId);
     await persistAuthSession({
+      sessionId,
       userId: user.id,
       refreshToken,
-      deviceIdentifier: rawDevId ? String(rawDevId).trim().slice(0, 128) : null,
+      deviceIdentifier: normalizedDevId,
       deviceName: req.body?.deviceName || dev.deviceName || null,
       deviceType: req.body?.deviceType || dev.deviceType || "DESKTOP",
       browser: req.body?.browser || dev.browser || null,
@@ -2232,28 +2615,54 @@ router.post("/refresh", async (req, res) => {
       return res.status(401).json({ error: "Invalid refresh token payload." });
     }
     const incomingHash = hashRefreshToken(refreshToken);
-    const { data: existingSession, error: sessErr } = await supabaseAdmin.from("Session").select("id, userId, expiresAt").eq("refreshToken", incomingHash).eq("userId", decoded.id).maybeSingle();
-    if (sessErr || !existingSession) {
+    const sessRes = await findAuthSessionByRefreshHash(incomingHash, decoded.id);
+    const existingSession = sessRes.data;
+    if (sessRes.error || !existingSession || Boolean(existingSession.isRevoked) || Boolean(existingSession.revokedAt)) {
       return res.status(401).json({ error: "Session revoked or expired. Please log in again." });
     }
+    if (decoded.sid && isValidUuid(decoded.sid) && decoded.sid !== existingSession.id) {
+      return res.status(401).json({ error: "Session mismatch. Please log in again." });
+    }
     if (existingSession.expiresAt && new Date(existingSession.expiresAt).getTime() <= Date.now()) {
-      await supabaseAdmin.from("Session").delete().eq("id", existingSession.id);
+      await deleteAuthSessionById(existingSession.id);
       return res.status(401).json({ error: "Session expired. Please log in again." });
     }
     const { data: users } = await supabaseAdmin.from("User").select("*").eq("id", decoded.id).is("deletedAt", null).limit(1);
     if (!users || users.length === 0 || users[0].isActive === false || users[0].accountStatus === "DISABLED" || users[0].accountStatus === "REJECTED" || users[0].accountStatus === "SUSPENDED") {
-      await supabaseAdmin.from("Session").delete().eq("userId", decoded.id);
+      await deleteAuthSessionsByUserId(decoded.id);
       return res.status(401).json({ error: "User session expired or account disabled." });
     }
     const user = users[0];
-    const { token: newToken, refreshToken: newRefreshToken } = generateTokens(user);
+    if (typeof user.tokenVersion === "number" && typeof decoded.tv === "number" && decoded.tv !== user.tokenVersion) {
+      await deleteAuthSessionById(existingSession.id);
+      return res.status(401).json({ error: "Session invalidated. Please log in again." });
+    }
+    const rawRefreshDevId = req.headers["x-device-identifier"] || req.body?.deviceIdentifier || null;
+    const clientRefreshDevId = typeof rawRefreshDevId === "string" && rawRefreshDevId.trim().length > 0 ? rawRefreshDevId.trim().slice(0, 128) : null;
+    const refreshDevAuthz = await checkDeviceAuthorization({
+      userId: user.id,
+      sessionDeviceId: existingSession.deviceIdentifier,
+      clientDeviceId: clientRefreshDevId
+    });
+    if (!refreshDevAuthz.allowed) {
+      await deleteAuthSessionById(existingSession.id);
+      const blockedInfo = refreshDevAuthz;
+      return res.status(403).json({
+        error: "DeviceBlocked",
+        message: blockedInfo.reason === "mismatch" ? "This session is bound to a different device and cannot be refreshed from this device." : `This device (${blockedInfo.deviceName}) has been revoked or blocked from accessing MTS Lab.`
+      });
+    }
+    const { token: newToken, refreshToken: newRefreshToken } = generateTokens(user, existingSession.id);
     const newRefreshHash = hashRefreshToken(newRefreshToken);
-    const { data: rotatedRows, error: rotateErr } = await supabaseAdmin.from("Session").update({
-      refreshToken: newRefreshHash,
-      lastActiveAt: (/* @__PURE__ */ new Date()).toISOString(),
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString()
-    }).eq("id", existingSession.id).eq("refreshToken", incomingHash).select("id");
-    if (rotateErr || !rotatedRows || rotatedRows.length === 0) {
+    const rotated = await rotateAuthSessionToken({
+      sessionId: existingSession.id,
+      previousHash: incomingHash,
+      newHash: newRefreshHash,
+      nowIso: (/* @__PURE__ */ new Date()).toISOString(),
+      newExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString(),
+      inDevStore: sessRes.inDevStore
+    });
+    if (!rotated) {
       return res.status(401).json({ error: "Refresh session already rotated or revoked." });
     }
     setAuthCookies(res, newToken, newRefreshToken);
@@ -2290,24 +2699,15 @@ router.post("/logout", async (req, res) => {
     }
     const refreshToken = req.body?.refreshToken || req.headers["x-refresh-token"] || req.cookies?.refreshToken;
     const deviceIdentifier = req.headers["x-device-identifier"];
-    if (refreshToken && typeof refreshToken === "string") {
-      const hashed = hashRefreshToken(refreshToken);
-      try {
-        await supabaseAdmin.from("Session").delete().eq("refreshToken", hashed);
-        await supabaseAdmin.from("Session").delete().eq("refreshToken", refreshToken);
-      } catch (_) {
-      }
-    }
+    let revokedSpecificSession = false;
     if (token) {
       try {
         const decoded = jwt2.verify(token, config.jwtSecret);
         if (decoded && decoded.id) {
           invalidateAuthCache(decoded.id);
-          if (deviceIdentifier) {
-            try {
-              await supabaseAdmin.from("Session").delete().eq("userId", decoded.id).eq("deviceIdentifier", String(deviceIdentifier).trim().slice(0, 128));
-            } catch (_) {
-            }
+          if (isValidUuid(decoded.sid)) {
+            await deleteAuthSessionById(decoded.sid, decoded.id);
+            revokedSpecificSession = true;
           }
           await logAudit({
             userId: decoded.id,
@@ -2319,13 +2719,30 @@ router.post("/logout", async (req, res) => {
             status: "SUCCESS",
             ipAddress: getClientIp(req),
             userAgent: req.headers["user-agent"] || null,
-            details: { message: "User logged out" }
+            details: { message: "User logged out", sessionId: decoded.sid || null }
           });
         }
-      } catch (_) {
+      } catch (err) {
+        console.warn("[LOGOUT TOKEN VERIFY WARN]", err?.message || err);
       }
     }
-  } catch (_) {
+    if (refreshToken && typeof refreshToken === "string") {
+      const hashed = hashRefreshToken(refreshToken);
+      const removed = await deleteAuthSessionByRefreshToken(hashed, refreshToken);
+      if (removed) revokedSpecificSession = true;
+    }
+    if (!revokedSpecificSession && token && deviceIdentifier) {
+      try {
+        const decoded = jwt2.decode(token);
+        if (decoded?.id && isValidUuid(decoded.id)) {
+          await revokeSessionsForDevice(decoded.id, deviceIdentifier);
+        }
+      } catch (err) {
+        console.warn("[LOGOUT DEVICE FALLBACK WARN]", err);
+      }
+    }
+  } catch (err) {
+    console.warn("[LOGOUT ERROR]", err);
   }
   clearAuthCookies(res);
   return res.json({ success: true, message: "Logged out successfully." });
@@ -2360,7 +2777,7 @@ router.patch("/profile", authenticate, async (req, res) => {
     if (department !== void 0) updatePayload.department = department ? String(department).trim() : null;
     if (address !== void 0) updatePayload.address = address ? String(address).trim() : null;
     if (profileImage !== void 0) {
-      if (profileImage && !isSafeHttpOrUploadUrl(profileImage)) {
+      if (profileImage && !isSafeHttpOrUploadUrl2(profileImage)) {
         return res.status(400).json({ error: "Invalid profile image URL." });
       }
       updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
@@ -2411,16 +2828,18 @@ router.post("/password-change/request", authenticate, async (req, res) => {
       return res.status(404).json({ error: "Account not found." });
     }
     let passwordMatches = false;
-    try {
-      const { data: authData, error: authErr } = await supabasePublic.auth.signInWithPassword({
-        email: user.email,
-        password: currentPassword
-      });
-      if (!authErr && authData?.user) passwordMatches = true;
-    } catch (_) {
-    }
-    if (!passwordMatches && user.password) {
+    if (user.password) {
       passwordMatches = await bcrypt.compare(currentPassword, user.password);
+    } else if (user.supabaseUid) {
+      try {
+        const { data: authData, error: authErr } = await supabasePublic.auth.signInWithPassword({
+          email: user.email,
+          password: currentPassword
+        });
+        if (!authErr && authData?.user) passwordMatches = true;
+      } catch (supaCheckErr) {
+        console.warn("[PASSWORD CHANGE VERIFY WARN]", supaCheckErr);
+      }
     }
     if (!passwordMatches) {
       return res.status(401).json({ error: "Current password is incorrect." });
@@ -2431,12 +2850,14 @@ router.post("/password-change/request", authenticate, async (req, res) => {
     const codeHash = crypto7.createHash("sha256").update(code).digest("hex");
     const expiresAtMs = Date.now() + 10 * 60 * 1e3;
     const newPasswordHash = await bcrypt.hash(newPassword, 10);
+    const sealedNewPassword = sealShortLivedSecret(newPassword, config.jwtSecret);
     const pwdTicket = jwt2.sign(
       {
         purpose: "PASSWORD_CHANGE_TICKET",
         otpId,
         userId: user.id,
-        passwordHash: newPasswordHash
+        passwordHash: newPasswordHash,
+        sealedNewPassword
       },
       config.jwtSecret,
       { expiresIn: "10m" }
@@ -2444,6 +2865,7 @@ router.post("/password-change/request", authenticate, async (req, res) => {
     pendingPasswordChanges.set(otpId, {
       userId: user.id,
       passwordHash: newPasswordHash,
+      sealedNewPassword,
       expiresAt: expiresAtMs
     });
     await supabaseAdmin.from("OTPVerification").insert([
@@ -2498,11 +2920,13 @@ router.post("/password-change/confirm", authenticate, async (req, res) => {
     }
     let otpId = null;
     let resolvedPasswordHash = null;
+    let sealedNewPassword = null;
     if (isValidUuid(pwdTicket)) {
       const pending = pendingPasswordChanges.get(pwdTicket);
       if (pending && pending.userId === req.user.id && pending.expiresAt >= Date.now()) {
         otpId = pwdTicket;
         resolvedPasswordHash = pending.passwordHash;
+        sealedNewPassword = pending.sealedNewPassword || null;
       }
     } else {
       try {
@@ -2510,12 +2934,21 @@ router.post("/password-change/confirm", authenticate, async (req, res) => {
         if (decoded && decoded.purpose === "PASSWORD_CHANGE_TICKET" && decoded.userId === req.user.id && isValidUuid(decoded.otpId) && typeof decoded.passwordHash === "string") {
           otpId = decoded.otpId;
           resolvedPasswordHash = decoded.passwordHash;
+          sealedNewPassword = typeof decoded.sealedNewPassword === "string" ? decoded.sealedNewPassword : null;
         }
       } catch {
       }
     }
     if (!otpId || !resolvedPasswordHash) {
       return res.status(400).json({ error: "Password change session expired. Please submit the form again." });
+    }
+    const decryptedNewPassword = sealedNewPassword ? unsealShortLivedSecret(sealedNewPassword, config.jwtSecret) : null;
+    const { data: targetUser, error: targetUserErr } = await supabaseAdmin.from("User").select("id, email, name, role, supabaseUid, password").eq("id", req.user.id).is("deletedAt", null).maybeSingle();
+    if (targetUserErr || !targetUser) {
+      return res.status(404).json({ error: "Account not found." });
+    }
+    if (targetUser.supabaseUid && !decryptedNewPassword) {
+      return res.status(400).json({ error: "Password change session invalid or expired. Please submit the form again." });
     }
     const { data: otp } = await supabaseAdmin.from("OTPVerification").select("*").eq("id", otpId).eq("userId", req.user.id).eq("purpose", "PASSWORD_CHANGE").maybeSingle();
     if (!otp || otp.isUsed) {
@@ -2543,6 +2976,7 @@ router.post("/password-change/confirm", authenticate, async (req, res) => {
     if (consumeErr || !consumedOtp || consumedOtp.length === 0) {
       return res.status(400).json({ error: "Verification code has already been used." });
     }
+    const previousPasswordHash = targetUser.password;
     const { error: updateErr } = await supabaseAdmin.from("User").update({
       password: resolvedPasswordHash,
       failedLoginAttempts: 0,
@@ -2550,12 +2984,37 @@ router.post("/password-change/confirm", authenticate, async (req, res) => {
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", req.user.id);
     if (updateErr) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: false }).eq("id", otp.id);
       return res.status(500).json({ error: "Failed to update password." });
     }
+    if (targetUser.supabaseUid && decryptedNewPassword) {
+      const syncResult = await syncSupabaseUserPassword(targetUser.supabaseUid, decryptedNewPassword);
+      if (!syncResult.ok) {
+        await restoreUserPasswordAndTokenVersion(targetUser.id, previousPasswordHash);
+        await supabaseAdmin.from("OTPVerification").update({ isUsed: false }).eq("id", otp.id);
+        await logAudit({
+          userId: targetUser.id,
+          userEmail: targetUser.email,
+          userName: targetUser.name,
+          userRole: targetUser.role,
+          action: "PASSWORD_SYNC_FAILED",
+          resource: "User",
+          resourceId: targetUser.id,
+          status: "FAILED",
+          ipAddress: getClientIp(req),
+          userAgent: req.headers["user-agent"] || null,
+          details: { method: "SETTINGS_OTP_CONFIRM", reason: syncResult.error }
+        });
+        return res.status(502).json({
+          error: "Failed to synchronize password with authentication provider. Password change was rolled back."
+        });
+      }
+    }
     pendingPasswordChanges.delete(otpId);
-    try {
-      await supabaseAdmin.from("Session").delete().eq("userId", req.user.id);
-    } catch (_) {
+    await incrementUserTokenVersion(targetUser.id);
+    const { error: sessDelErr } = await deleteAuthSessionsByUserId(req.user.id);
+    if (sessDelErr) {
+      console.error("[PASSWORD CHANGE SESSION REVOKE ERROR]", sessDelErr);
     }
     invalidateAuthCache(req.user.id);
     clearAuthCookies(res);
@@ -2957,11 +3416,12 @@ router.post("/reset-password", async (req, res) => {
       markResetTokenConsumed(decoded.tokenId);
       return res.status(400).json({ error: "Invalid or expired password reset token." });
     }
-    const { data: users, error: userErr } = await supabaseAdmin.from("User").select("id, email, name, role, supabaseUid, isActive, accountStatus").eq("id", decoded.userId).is("deletedAt", null).limit(1);
+    const { data: users, error: userErr } = await supabaseAdmin.from("User").select("id, email, name, role, supabaseUid, password, isActive, accountStatus").eq("id", decoded.userId).is("deletedAt", null).limit(1);
     if (userErr || !users || users.length === 0) {
       return res.status(404).json({ error: "User account not found or deactivated." });
     }
     const user = users[0];
+    const previousPasswordHash = user.password;
     const passwordHash = await bcrypt.hash(newPassword, 10);
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     const { error: updateErr } = await supabaseAdmin.from("User").update({
@@ -2972,19 +3432,37 @@ router.post("/reset-password", async (req, res) => {
     }).eq("id", user.id);
     if (updateErr) {
       console.error("[RESET PASSWORD DB UPDATE ERROR]", updateErr);
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: false }).eq("id", decoded.tokenId);
       return res.status(500).json({ error: "Failed to update user password." });
     }
     if (user.supabaseUid) {
-      try {
-        await supabaseAdmin.auth.admin.updateUserById(user.supabaseUid, {
-          password: newPassword
+      const syncResult = await syncSupabaseUserPassword(user.supabaseUid, newPassword);
+      if (!syncResult.ok) {
+        await restoreUserPasswordAndTokenVersion(user.id, previousPasswordHash);
+        await supabaseAdmin.from("OTPVerification").update({ isUsed: false }).eq("id", decoded.tokenId);
+        await logAudit({
+          userId: user.id,
+          userEmail: user.email,
+          userName: user.name,
+          userRole: user.role,
+          action: "PASSWORD_SYNC_FAILED",
+          resource: "User",
+          resourceId: user.id,
+          status: "FAILED",
+          ipAddress: clientIp,
+          userAgent: req.headers["user-agent"] || null,
+          details: { email: user.email, method: "RECOVERY_CODE_RESET", reason: syncResult.error }
         });
-      } catch (_) {
+        return res.status(502).json({
+          error: "Failed to synchronize password with authentication provider. Password reset was rolled back."
+        });
       }
     }
-    try {
-      await supabaseAdmin.from("Session").delete().eq("userId", user.id);
-    } catch (_) {
+    await incrementUserTokenVersion(user.id);
+    const { error: sessDelErr } = await supabaseAdmin.from("Session").delete().eq("userId", user.id);
+    clearDevSessionsForUser(user.id);
+    if (sessDelErr && !(canUseDevSessionFallback() && isRlsPolicyError(sessDelErr))) {
+      console.error("[RESET PASSWORD SESSION REVOKE ERROR]", sessDelErr);
     }
     invalidateAuthCache(user.id);
     clearAuthCookies(res);
@@ -3092,34 +3570,19 @@ router.get("/sessions", authenticate, async (req, res) => {
     const currentDeviceId = req.headers["x-device-identifier"] || null;
     const currentRefreshToken = req.headers["x-refresh-token"] || null;
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-    const { data: sessions, error } = await supabaseAdmin.from("Session").select("id, userId, deviceIdentifier, deviceName, deviceType, browser, os, userAgent, ipAddress, lastActiveAt, expiresAt, createdAt").eq("userId", req.user.id).gte("expiresAt", nowIso).order("lastActiveAt", { ascending: false });
-    if (error) {
-      console.warn("[GET SESSIONS QUERY WARN]", error);
-    }
-    const list = Array.isArray(sessions) ? sessions : [];
+    const list = await listActiveAuthSessions(req.user.id, nowIso);
     if (list.length === 0) {
-      return res.json([
-        {
-          id: "current-browser-session",
-          userId: req.user.id,
-          deviceIdentifier: currentDeviceId,
-          deviceName: "Current Browser Session",
-          deviceType: "DESKTOP",
-          userAgent: req.headers["user-agent"] || null,
-          ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
-          lastActiveAt: nowIso,
-          createdAt: nowIso,
-          isCurrent: true
-        }
-      ]);
+      return res.json([]);
     }
     let matchedCurrent = false;
     const mapped = list.map((s, idx) => {
-      const matchesDevice = Boolean(currentDeviceId && s.deviceIdentifier && s.deviceIdentifier === currentDeviceId);
-      const isCurrent = !matchedCurrent && matchesDevice || !currentDeviceId && !currentRefreshToken && idx === 0;
+      const matchesSid = Boolean(req.sessionId && s.id === req.sessionId);
+      const matchesDevice = Boolean(!req.sessionId && currentDeviceId && s.deviceIdentifier && s.deviceIdentifier === currentDeviceId);
+      const isCurrent = matchesSid || !matchedCurrent && matchesDevice || !req.sessionId && !currentDeviceId && !currentRefreshToken && idx === 0;
       if (isCurrent) matchedCurrent = true;
+      const { isRevoked: _ir, revokedAt: _ra, ...safeSession } = s;
       return {
-        ...s,
+        ...safeSession,
         isCurrent
       };
     });
@@ -3135,17 +3598,20 @@ router.get("/sessions", authenticate, async (req, res) => {
 router.delete("/sessions/:id", authenticate, async (req, res) => {
   try {
     const { id } = req.params;
-    if (id === "current-browser-session") {
+    if (id === "current-browser-session" || req.sessionId && id === req.sessionId) {
       return res.status(400).json({ error: "Use sign out to end your current session." });
     }
-    const { data: sessionRow } = await supabaseAdmin.from("Session").select("id, userId").eq("id", id).maybeSingle();
+    const { data: sessionRow } = await findAuthSessionById(id);
     if (!sessionRow) {
       return res.status(404).json({ error: "Session not found." });
     }
     if (sessionRow.userId !== req.user.id) {
       return res.status(403).json({ error: "Access denied: Cannot revoke another user session." });
     }
-    await supabaseAdmin.from("Session").delete().eq("id", id).eq("userId", req.user.id);
+    const { error: delErr } = await deleteAuthSessionById(id, req.user.id);
+    if (delErr) {
+      return res.status(500).json({ error: "Failed to revoke session." });
+    }
     await broadcastServerChange("session", "DELETE", id, { userId: req.user.id });
     await logAudit({
       userId: req.user.id,
@@ -3167,12 +3633,11 @@ router.delete("/sessions/:id", authenticate, async (req, res) => {
 router.delete("/sessions-revoke-other", authenticate, async (req, res) => {
   try {
     const currentDeviceId = req.headers["x-device-identifier"] || null;
-    const { data: sessions } = await supabaseAdmin.from("Session").select("id, deviceIdentifier, lastActiveAt").eq("userId", req.user.id).order("lastActiveAt", { ascending: false });
-    const list = Array.isArray(sessions) ? sessions : [];
-    const keepSession = currentDeviceId && list.find((s) => s.deviceIdentifier === currentDeviceId) || list[0];
+    const list = await listActiveAuthSessions(req.user.id, (/* @__PURE__ */ new Date(0)).toISOString());
+    const keepSession = req.sessionId && list.find((s) => s.id === req.sessionId) || currentDeviceId && list.find((s) => s.deviceIdentifier === currentDeviceId) || list[0];
     const idsToDelete = list.filter((s) => !keepSession || s.id !== keepSession.id).map((s) => s.id);
     if (idsToDelete.length > 0) {
-      await supabaseAdmin.from("Session").delete().in("id", idsToDelete);
+      await deleteAuthSessionsByIds(idsToDelete);
       await broadcastServerChange("session", "DELETE", "other-sessions", { userId: req.user.id });
     }
     await logAudit({
@@ -3195,11 +3660,12 @@ router.post("/logout-all", authenticate, async (req, res) => {
   try {
     if (req.user) {
       invalidateAuthCache(req.user.id);
-      try {
-        await supabaseAdmin.from("Session").delete().eq("userId", req.user.id);
-        await broadcastServerChange("session", "DELETE", "all", { userId: req.user.id });
-      } catch (_) {
+      await incrementUserTokenVersion(req.user.id, req.user.tokenVersion);
+      const { error: delErr } = await deleteAuthSessionsByUserId(req.user.id);
+      if (delErr) {
+        console.error("[LOGOUT ALL SESSION DELETE ERROR]", delErr);
       }
+      await broadcastServerChange("session", "DELETE", "all", { userId: req.user.id });
       await logAudit({
         userId: req.user.id,
         userEmail: req.user.email,
@@ -3251,7 +3717,11 @@ router2.get("/", authenticate, authorize(STAFF_DIRECTORY_ROLES), async (req, res
       console.error("[USERS GET ERROR]", error);
       return res.status(500).json({ error: "Failed to fetch staff directory." });
     }
-    return res.json(users || []);
+    const sanitizedUsers = (users || []).map((u) => ({
+      ...u,
+      profileImage: u.profileImage ? sanitizeSafeMediaUrl2(u.profileImage) : null
+    }));
+    return res.json(sanitizedUsers);
   } catch (err) {
     return res.status(500).json({ error: "Failed to fetch staff members." });
   }
@@ -3263,7 +3733,11 @@ router2.get("/staff", authenticate, authorize(STAFF_DIRECTORY_ROLES), async (_re
       console.error("[USERS STAFF GET ERROR]", error);
       return res.status(500).json({ error: "Failed to fetch staff list." });
     }
-    return res.json(users || []);
+    const sanitizedStaff = (users || []).map((u) => ({
+      ...u,
+      profileImage: u.profileImage ? sanitizeSafeMediaUrl2(u.profileImage) : null
+    }));
+    return res.json(sanitizedStaff);
   } catch (err) {
     return res.status(500).json({ error: "Failed to fetch staff list." });
   }
@@ -3278,11 +3752,19 @@ router2.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req,
       phoneNumber,
       department,
       address,
+      profileImage,
       branchId,
       twoFactorEnabled = true
     } = req.body;
     if (!name || !email) {
       return res.status(400).json({ error: "Name and email are required to create a staff member." });
+    }
+    let safeProfileImage = null;
+    if (profileImage !== void 0 && profileImage !== null && String(profileImage).trim() !== "") {
+      safeProfileImage = sanitizeSafeMediaUrl2(profileImage);
+      if (!safeProfileImage) {
+        return res.status(400).json({ error: "Invalid or unsafe profile image URL." });
+      }
     }
     if (typeof password !== "string" || password.length < 8) {
       return res.status(400).json({ error: "A strong password of at least 8 characters is required." });
@@ -3333,7 +3815,7 @@ router2.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req,
     }
     const newStaff = {
       id: userId,
-      supabaseUid: supabaseUid || userId,
+      supabaseUid: supabaseUid || null,
       email: normalizedEmail,
       name: String(name).trim(),
       password: passwordHash,
@@ -3341,6 +3823,7 @@ router2.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req,
       phoneNumber: phoneNumber ? String(phoneNumber).trim() : null,
       department: department ? String(department).trim() : null,
       address: address ? String(address).trim() : null,
+      profileImage: safeProfileImage,
       branchId: branchId || null,
       accountStatus: "ACTIVE",
       isActive: true,
@@ -3419,7 +3902,7 @@ router2.patch("/:id", authenticate, async (req, res) => {
       });
       return res.status(403).json({ error: "You are not authorized to modify this user account." });
     }
-    const { data: existingUser } = await supabaseAdmin.from("User").select("id, email, name, role, department, phoneNumber, accountStatus, isActive, twoFactorEnabled, password").eq("id", id).is("deletedAt", null).maybeSingle();
+    const { data: existingUser } = await supabaseAdmin.from("User").select("id, email, name, role, department, phoneNumber, accountStatus, isActive, twoFactorEnabled, password, supabaseUid").eq("id", id).is("deletedAt", null).maybeSingle();
     if (!existingUser) {
       return res.status(404).json({ error: "Staff member not found." });
     }
@@ -3442,7 +3925,18 @@ router2.patch("/:id", authenticate, async (req, res) => {
     if (phoneNumber !== void 0) updatePayload.phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
     if (department !== void 0) updatePayload.department = department ? String(department).trim() : null;
     if (address !== void 0) updatePayload.address = address ? String(address).trim() : null;
-    if (profileImage !== void 0) updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
+    if (profileImage !== void 0) {
+      const trimmedImage = profileImage ? String(profileImage).trim() : "";
+      if (!trimmedImage) {
+        updatePayload.profileImage = null;
+      } else {
+        const safeImage = sanitizeSafeMediaUrl2(trimmedImage);
+        if (!safeImage) {
+          return res.status(400).json({ error: "Invalid or unsafe profile image URL." });
+        }
+        updatePayload.profileImage = safeImage;
+      }
+    }
     if (branchId !== void 0) updatePayload.branchId = branchId || null;
     if (username !== void 0) {
       const normalizedUsername = username ? String(username).trim().toLowerCase() : null;
@@ -3511,18 +4005,37 @@ router2.patch("/:id", authenticate, async (req, res) => {
       const passwordHash = await bcrypt2.hash(password, 10);
       updatePayload.password = passwordHash;
       passwordUpdated = true;
-      try {
-        await supabaseAdmin.auth.admin.updateUserById(id, { password });
-      } catch (_) {
-      }
     }
     const { data: updated, error: updateErr } = await supabaseAdmin.from("User").update(updatePayload).eq("id", id).select(ADMIN_SAFE_USER_COLUMNS).single();
     if (updateErr) {
       console.error("[USER UPDATE ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update user profile." });
     }
-    if (passwordUpdated || updatePayload.isActive === false || updatePayload.accountStatus === "DISABLED" || updatePayload.accountStatus === "REJECTED") {
-      await supabaseAdmin.from("Session").delete().eq("userId", id);
+    if (passwordUpdated && existingUser.supabaseUid) {
+      const syncResult = await syncSupabaseUserPassword(existingUser.supabaseUid, password);
+      if (!syncResult.ok) {
+        await restoreUserPasswordAndTokenVersion(id, existingUser.password);
+        await logAuditFromRequest(req, {
+          action: "PASSWORD_SYNC_FAILED",
+          resource: "User",
+          resourceId: id,
+          status: "FAILED",
+          details: { targetEmail: existingUser.email, reason: syncResult.error }
+        }).catch(() => {
+        });
+        return res.status(502).json({
+          error: "Failed to synchronize password with authentication provider. Password update was rolled back."
+        });
+      }
+    }
+    const roleChanged = Boolean(updatePayload.role && updatePayload.role !== existingUser.role);
+    const deactivatedOrSuspended = updatePayload.isActive === false || updatePayload.accountStatus === "DISABLED" || updatePayload.accountStatus === "REJECTED" || updatePayload.accountStatus === "SUSPENDED";
+    if (passwordUpdated || roleChanged || deactivatedOrSuspended) {
+      await incrementUserTokenVersion(id);
+      const { error: sessDelErr } = await deleteAuthSessionsByUserId(id);
+      if (sessDelErr) {
+        console.error("[SESSION REVOKE ERROR]", sessDelErr);
+      }
     }
     if (updatePayload.role && updatePayload.role !== existingUser.role) {
       await logAuditFromRequest(req, {
@@ -3684,7 +4197,11 @@ router2.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async 
     if (error) {
       return res.status(500).json({ error: "Failed to remove staff member." });
     }
-    await supabaseAdmin.from("Session").delete().eq("userId", id);
+    await incrementUserTokenVersion(id);
+    const { error: delSessErr } = await deleteAuthSessionsByUserId(id);
+    if (delSessErr) {
+      console.error("[DELETE USER SESSION REVOKE ERROR]", delSessErr);
+    }
     await logAuditFromRequest(req, {
       action: "STAFF_DELETED",
       resource: "User",
@@ -10742,26 +11259,63 @@ router6.post("/folders", authenticate, authorize(INVENTORY_MANAGERS), async (req
     return res.status(500).json({ error: err.message || "Failed to create folder branch in database." });
   }
 });
+var ALLOWED_RENAME_LEVELS = /* @__PURE__ */ new Set(["brand", "model", "category"]);
+function parseValidatedFolderSegment(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 120 || trimmed.includes("%") || trimmed.includes("*")) {
+    return null;
+  }
+  return trimmed;
+}
 router6.post("/rename-folder", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) => {
   try {
-    const { level, oldName, newName, parentBrand, parentModel } = req.body;
-    if (!level || !oldName || !newName || !newName.trim()) {
-      return res.status(400).json({ error: "Missing required folder rename parameters." });
+    const { level, oldName, newName, parentBrand, parentModel } = req.body || {};
+    if (typeof level !== "string" || !ALLOWED_RENAME_LEVELS.has(level)) {
+      return res.status(400).json({
+        error: "Invalid folder level. Allowed values are brand, model, or category."
+      });
     }
-    const trimmedNew = newName.trim();
-    let query = supabaseAdmin.from("InventoryItem").update({
-      [level]: trimmedNew,
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    });
-    if (level === "brand") {
-      query = query.ilike("brand", oldName);
-    } else if (level === "model") {
-      query = query.ilike("model", oldName);
-      if (parentBrand) query = query.ilike("brand", parentBrand);
-    } else if (level === "category") {
-      query = query.ilike("category", oldName);
-      if (parentBrand) query = query.ilike("brand", parentBrand);
-      if (parentModel) query = query.ilike("model", parentModel);
+    const trimmedOld = parseValidatedFolderSegment(oldName);
+    const trimmedNew = parseValidatedFolderSegment(newName);
+    if (!trimmedOld || !trimmedNew) {
+      return res.status(400).json({ error: "Valid oldName and newName folder parameters are required." });
+    }
+    let trimmedParentBrand = null;
+    if (parentBrand !== void 0 && parentBrand !== null) {
+      trimmedParentBrand = parseValidatedFolderSegment(parentBrand);
+      if (!trimmedParentBrand) {
+        return res.status(400).json({ error: "Invalid parentBrand parameter." });
+      }
+    }
+    let trimmedParentModel = null;
+    if (parentModel !== void 0 && parentModel !== null) {
+      trimmedParentModel = parseValidatedFolderSegment(parentModel);
+      if (!trimmedParentModel) {
+        return res.status(400).json({ error: "Invalid parentModel parameter." });
+      }
+    }
+    if ((level === "model" || level === "category") && !trimmedParentBrand) {
+      return res.status(400).json({ error: "parentBrand is required when renaming a model or category folder." });
+    }
+    if (level === "category" && parentModel !== void 0 && parentModel !== null && !trimmedParentModel) {
+      return res.status(400).json({ error: "Invalid parentModel parameter." });
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    let query;
+    switch (level) {
+      case "brand":
+        query = supabaseAdmin.from("InventoryItem").update({ brand: trimmedNew, updatedAt: nowIso }).ilike("brand", trimmedOld);
+        break;
+      case "model":
+        query = supabaseAdmin.from("InventoryItem").update({ model: trimmedNew, updatedAt: nowIso }).ilike("model", trimmedOld).ilike("brand", trimmedParentBrand);
+        break;
+      case "category":
+        query = supabaseAdmin.from("InventoryItem").update({ category: trimmedNew, updatedAt: nowIso }).ilike("category", trimmedOld).ilike("brand", trimmedParentBrand);
+        if (trimmedParentModel) {
+          query = query.ilike("model", trimmedParentModel);
+        }
+        break;
     }
     const { data: updatedItems, error } = await query.select("id, name, brand, model, category");
     if (error) {
@@ -10772,16 +11326,16 @@ router6.post("/rename-folder", authenticate, authorize(INVENTORY_MANAGERS), asyn
     registryEntries.forEach(([k, entry]) => {
       let matched = false;
       const updatedEntry = { ...entry };
-      if (level === "brand" && entry.brand.toLowerCase() === oldName.toLowerCase()) {
+      if (level === "brand" && entry.brand.toLowerCase() === trimmedOld.toLowerCase()) {
         updatedEntry.brand = trimmedNew;
         matched = true;
-      } else if (level === "model" && entry.model && entry.model.toLowerCase() === oldName.toLowerCase()) {
-        if (!parentBrand || entry.brand.toLowerCase() === parentBrand.toLowerCase()) {
+      } else if (level === "model" && entry.model && entry.model.toLowerCase() === trimmedOld.toLowerCase()) {
+        if (!trimmedParentBrand || entry.brand.toLowerCase() === trimmedParentBrand.toLowerCase()) {
           updatedEntry.model = trimmedNew;
           matched = true;
         }
-      } else if (level === "category" && entry.category && entry.category.toLowerCase() === oldName.toLowerCase()) {
-        if ((!parentBrand || entry.brand.toLowerCase() === parentBrand.toLowerCase()) && (!parentModel || entry.model && entry.model.toLowerCase() === parentModel.toLowerCase())) {
+      } else if (level === "category" && entry.category && entry.category.toLowerCase() === trimmedOld.toLowerCase()) {
+        if ((!trimmedParentBrand || entry.brand.toLowerCase() === trimmedParentBrand.toLowerCase()) && (!trimmedParentModel || entry.model && entry.model.toLowerCase() === trimmedParentModel.toLowerCase())) {
           updatedEntry.category = trimmedNew;
           matched = true;
         }
@@ -10794,12 +11348,33 @@ router6.post("/rename-folder", authenticate, authorize(INVENTORY_MANAGERS), asyn
     });
     await logAudit({
       userId: req.user.id,
+      userEmail: req.user.email,
+      userName: req.user.name,
+      userRole: req.user.role,
       action: "INVENTORY_FOLDER_RENAMED",
       resource: "InventoryFolder",
-      details: { level, oldName, newName: trimmedNew, parentBrand, parentModel, affected: updatedItems?.length || 0 }
+      status: "SUCCESS",
+      ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+      userAgent: req.headers["user-agent"] || null,
+      details: {
+        level,
+        oldName: trimmedOld,
+        newName: trimmedNew,
+        parentBrand: trimmedParentBrand,
+        parentModel: trimmedParentModel,
+        affected: updatedItems?.length || 0
+      }
     });
-    await broadcastServerChange("inventory", "UPDATE", `${level}-${oldName}`, { level, oldName, newName: trimmedNew });
-    await broadcastServerChange("inventoryfolder", "UPDATE", `${level}-${oldName}`, { level, oldName, newName: trimmedNew });
+    await broadcastServerChange("inventory", "UPDATE", `${level}-${trimmedOld}`, {
+      level,
+      oldName: trimmedOld,
+      newName: trimmedNew
+    });
+    await broadcastServerChange("inventoryfolder", "UPDATE", `${level}-${trimmedOld}`, {
+      level,
+      oldName: trimmedOld,
+      newName: trimmedNew
+    });
     return res.json({ success: true, count: updatedItems?.length || 0 });
   } catch (err) {
     console.error("[INVENTORY RENAME EXCEPTION]", err);
@@ -11319,6 +11894,7 @@ router6.get("/files", authenticate, authorize(INVENTORY_READ_ROLES), async (req,
         if (f.notes) meta = JSON.parse(f.notes);
       } catch (_) {
       }
+      const safeUrl = sanitizeSafeMediaUrl2(f.imageUrl);
       return {
         id: f.id,
         name: f.name,
@@ -11326,9 +11902,9 @@ router6.get("/files", authenticate, authorize(INVENTORY_READ_ROLES), async (req,
         model: f.model,
         category: f.category,
         itemId: f.compatibility || null,
-        url: f.imageUrl,
+        url: safeUrl,
         description: f.description || "",
-        fileType: meta.fileType || (f.imageUrl?.endsWith(".pdf") ? "pdf" : "image"),
+        fileType: meta.fileType || (safeUrl?.toLowerCase().endsWith(".pdf") ? "pdf" : "image"),
         fileSize: meta.fileSize || 0,
         uploadedBy: meta.uploadedByName || "Staff",
         createdAt: f.createdAt,
@@ -11344,25 +11920,31 @@ router6.get("/files", authenticate, authorize(INVENTORY_READ_ROLES), async (req,
 router6.post("/files", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) => {
   try {
     const { name, url, fileType, fileSize, brand, model, category, itemId, description } = req.body;
-    if (!name || !url) {
+    if (!name || !String(name).trim() || !url || typeof url !== "string" || !String(url).trim()) {
       return res.status(400).json({ error: "File name and file URL are required." });
+    }
+    const safeUrl = sanitizeSafeMediaUrl2(url);
+    if (!safeUrl) {
+      return res.status(400).json({
+        error: "Invalid or unsafe file URL. Only verified http(s) URLs or /uploads/ /assets/ paths are permitted."
+      });
     }
     const fileId = uuidv49();
     const meta = {
-      fileType: fileType || (url.endsWith(".pdf") ? "pdf" : "image"),
+      fileType: fileType || (safeUrl.toLowerCase().endsWith(".pdf") ? "pdf" : "image"),
       fileSize: fileSize || 0,
       uploadedById: req.user.id,
       uploadedByName: req.user.name
     };
     const newFileRecord = {
       id: fileId,
-      name: name.trim(),
+      name: String(name).trim(),
       brand: brand ? String(brand).trim() : null,
       model: model ? String(model).trim() : null,
       category: category ? String(category).trim() : "Technical Documentation",
       sku: `FILE-${Date.now().toString().slice(-6)}`,
       compatibility: itemId ? String(itemId) : null,
-      imageUrl: url.trim(),
+      imageUrl: safeUrl,
       description: description ? String(description).trim() : null,
       notes: JSON.stringify(meta),
       status: "INVENTORY_FILE",
@@ -11383,7 +11965,7 @@ router6.post("/files", authenticate, authorize(INVENTORY_MANAGERS), async (req, 
       action: "INVENTORY_FILE_UPLOADED",
       resource: "InventoryFile",
       resourceId: fileId,
-      details: { name, brand, model, category, itemId, url }
+      details: { name: newFileRecord.name, brand, model, category, itemId, url: safeUrl }
     });
     await broadcastServerChange("InventoryFile", "CREATE", fileId, newFileRecord);
     return res.status(201).json({
@@ -11395,7 +11977,7 @@ router6.post("/files", authenticate, authorize(INVENTORY_MANAGERS), async (req, 
         model: created.model,
         category: created.category,
         itemId: created.compatibility || null,
-        url: created.imageUrl,
+        url: sanitizeSafeMediaUrl2(created.imageUrl),
         description: created.description,
         fileType: meta.fileType,
         fileSize: meta.fileSize,
@@ -11411,10 +11993,22 @@ router6.post("/files", authenticate, authorize(INVENTORY_MANAGERS), async (req, 
 router6.patch("/files/:id", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, description } = req.body;
+    const { name, description, url } = req.body;
     const updates = { updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
-    if (name) updates.name = String(name).trim();
+    if (name !== void 0) {
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({ error: "File name cannot be empty." });
+      }
+      updates.name = name.trim();
+    }
     if (description !== void 0) updates.description = description ? String(description).trim() : null;
+    if (url !== void 0) {
+      const safeUrl = sanitizeSafeMediaUrl2(url);
+      if (!safeUrl) {
+        return res.status(400).json({ error: "Invalid or unsafe file URL." });
+      }
+      updates.imageUrl = safeUrl;
+    }
     const { data: updated, error } = await supabaseAdmin.from("InventoryItem").update(updates).eq("id", id).eq("status", "INVENTORY_FILE").select("*").single();
     if (error || !updated) {
       return res.status(404).json({ error: "File not found or failed to update." });
@@ -11427,7 +12021,14 @@ router6.patch("/files/:id", authenticate, authorize(INVENTORY_MANAGERS), async (
       details: { name: updated.name, description: updated.description }
     });
     await broadcastServerChange("InventoryFile", "UPDATE", id, updated);
-    return res.json({ success: true, file: updated });
+    return res.json({
+      success: true,
+      file: {
+        ...updated,
+        imageUrl: sanitizeSafeMediaUrl2(updated.imageUrl),
+        url: sanitizeSafeMediaUrl2(updated.imageUrl)
+      }
+    });
   } catch (err) {
     return res.status(500).json({ error: "Failed to update file details." });
   }
@@ -11518,6 +12119,13 @@ router6.post("/", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) 
     if (!name || !name.trim()) {
       return res.status(400).json({ error: "Item name is required." });
     }
+    let safeImageUrl = null;
+    if (imageUrl !== void 0 && imageUrl !== null && String(imageUrl).trim() !== "") {
+      if (!isSafeHttpOrUploadUrl2(imageUrl)) {
+        return res.status(400).json({ error: "Invalid or unsafe item image URL." });
+      }
+      safeImageUrl = String(imageUrl).trim();
+    }
     const initialStock = parseInt(currentStock || "0", 10) || 0;
     const newItem = {
       id: uuidv49(),
@@ -11538,7 +12146,7 @@ router6.post("/", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) 
       storageLocation: storageLocation ? storageLocation.trim() : null,
       description: description ? description.trim() : null,
       notes: notes ? notes.trim() : null,
-      imageUrl: imageUrl || null,
+      imageUrl: safeImageUrl,
       status: status || "ACTIVE",
       createdById: req.user.id,
       createdAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -11614,6 +12222,12 @@ router6.patch("/:id", authenticate, authorize(INVENTORY_MANAGERS), async (req, r
       if (rawBody[field] !== void 0) {
         updateData[field] = typeof rawBody[field] === "string" ? rawBody[field].trim() || null : rawBody[field];
       }
+    }
+    if (rawBody.imageUrl !== void 0 && rawBody.imageUrl !== null && String(rawBody.imageUrl).trim() !== "") {
+      if (!isSafeHttpOrUploadUrl2(rawBody.imageUrl)) {
+        return res.status(400).json({ error: "Invalid or unsafe item image URL." });
+      }
+      updateData.imageUrl = String(rawBody.imageUrl).trim();
     }
     if (rawBody.status !== void 0) {
       const normalizedStatus = String(rawBody.status).toUpperCase().trim();
@@ -20765,22 +21379,31 @@ router12.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req
     if (!title || !String(title).trim()) {
       return res.status(400).json({ error: "Slide title is required." });
     }
-    if (!imageUrl || !String(imageUrl).trim()) {
-      return res.status(400).json({ error: "Slide image URL is required." });
+    if (!imageUrl || !String(imageUrl).trim() || !isSafeHttpOrUploadUrl2(imageUrl)) {
+      return res.status(400).json({ error: "Valid and safe slide image URL is required." });
+    }
+    if (mobileImageUrl !== void 0 && mobileImageUrl !== null && String(mobileImageUrl).trim() !== "" && !isSafeHttpOrUploadUrl2(mobileImageUrl)) {
+      return res.status(400).json({ error: "Invalid or unsafe mobile slide image URL." });
+    }
+    if (buttonLink !== void 0 && buttonLink !== null && String(buttonLink).trim() !== "" && !sanitizeSafeCtaUrl2(buttonLink)) {
+      return res.status(400).json({ error: "Invalid or unsafe slide button link." });
+    }
+    if (secondaryButtonLink !== void 0 && secondaryButtonLink !== null && String(secondaryButtonLink).trim() !== "" && !sanitizeSafeCtaUrl2(secondaryButtonLink)) {
+      return res.status(400).json({ error: "Invalid or unsafe secondary slide button link." });
     }
     const created = await createSlide(
       {
         ...req.body,
         title,
         description,
-        imageUrl,
-        mobileImageUrl,
+        imageUrl: String(imageUrl).trim(),
+        mobileImageUrl: mobileImageUrl ? String(mobileImageUrl).trim() : null,
         category,
         badgeText,
         buttonText,
-        buttonLink,
+        buttonLink: buttonLink ? sanitizeSafeCtaUrl2(buttonLink) || "/services?focus=search" : buttonLink,
         secondaryButtonText,
-        secondaryButtonLink,
+        secondaryButtonLink: secondaryButtonLink ? sanitizeSafeCtaUrl2(secondaryButtonLink) || "/track" : secondaryButtonLink,
         features,
         textAlign,
         overlayStrength,
@@ -20819,7 +21442,20 @@ var handleUpdateSlide = async (req, res) => {
     if (!id || id === "undefined" || id === "null") {
       return res.status(400).json({ error: "Valid slide ID is required." });
     }
-    const updated = await updateSlide(id, req.body, req.user?.id);
+    const body = req.body || {};
+    if (body.imageUrl !== void 0 && body.imageUrl !== null && String(body.imageUrl).trim() !== "" && !isSafeHttpOrUploadUrl2(body.imageUrl)) {
+      return res.status(400).json({ error: "Invalid or unsafe slide image URL." });
+    }
+    if (body.mobileImageUrl !== void 0 && body.mobileImageUrl !== null && String(body.mobileImageUrl).trim() !== "" && !isSafeHttpOrUploadUrl2(body.mobileImageUrl)) {
+      return res.status(400).json({ error: "Invalid or unsafe mobile slide image URL." });
+    }
+    if (body.buttonLink !== void 0 && body.buttonLink !== null && String(body.buttonLink).trim() !== "" && !sanitizeSafeCtaUrl2(body.buttonLink)) {
+      return res.status(400).json({ error: "Invalid or unsafe slide button link." });
+    }
+    if (body.secondaryButtonLink !== void 0 && body.secondaryButtonLink !== null && String(body.secondaryButtonLink).trim() !== "" && !sanitizeSafeCtaUrl2(body.secondaryButtonLink)) {
+      return res.status(400).json({ error: "Invalid or unsafe secondary slide button link." });
+    }
+    const updated = await updateSlide(id, body, req.user?.id);
     return res.json(updated);
   } catch (err) {
     console.error(`[UPDATE SLIDE EXCEPTION: ${req.params.id}]`, err);
@@ -21016,37 +21652,10 @@ function slugifyBannerCategory(value) {
   return String(value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 }
 function sanitizeBannerCtaUrl(rawUrl2) {
-  if (rawUrl2 === null || rawUrl2 === void 0) return null;
-  const trimmed = String(rawUrl2).trim();
-  if (!trimmed) return null;
-  if (trimmed.length > 1e3) return null;
-  if (/[\u0000-\u001F\u007F]/.test(trimmed)) return null;
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
-    return trimmed;
-  }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return sanitizeSafeCtaUrl(rawUrl2, 1e3);
 }
 function isValidBannerImageUrl(url) {
-  if (!url || typeof url !== "string") return false;
-  const trimmed = url.trim();
-  if (!trimmed || trimmed.length > 1500) return false;
-  if (trimmed.startsWith("/uploads/") || trimmed.startsWith("/assets/") || trimmed.startsWith("/images/")) {
-    return !trimmed.includes("..");
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
+  return isSafeHttpOrUploadUrl(url, { allowImagesPrefix: true, rejectDangerousExtensions: true, maxLength: 1500 });
 }
 function normalizeViewportImageConfig(raw, defaults) {
   const validFits = /* @__PURE__ */ new Set(["cover", "contain"]);
@@ -22804,22 +23413,7 @@ var MTS_SHOP_WHATSAPP_NUMBER = "9779869276668";
 var MTS_SHOP_WHATSAPP_DISPLAY = "+977 9869276668";
 var MTS_SHOP_PUBLIC_ORIGIN = "https://www.mobiletechnologystation.com.np";
 function sanitizeShopCtaUrl(rawUrl2) {
-  if (!rawUrl2 || typeof rawUrl2 !== "string") return null;
-  const trimmed = rawUrl2.trim();
-  if (!trimmed) return null;
-  if (/^\/\//.test(trimmed)) return null;
-  if (trimmed.startsWith("/")) {
-    return trimmed.replace(/[\u0000-\u001F\u007F]/g, "");
-  }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return sanitizeSafeCtaUrl(rawUrl2, 2e3);
 }
 function isShopBannerCurrentlyEligible(banner, now = /* @__PURE__ */ new Date()) {
   if (!banner || banner.status !== "ACTIVE") return false;
@@ -24502,18 +25096,7 @@ function sanitizeOptionalText(value, maxLength = 2e3) {
   return cleaned ? cleaned : null;
 }
 function isValidShopImageUrl(url) {
-  if (!url || typeof url !== "string") return false;
-  const trimmed = url.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith("/uploads/") || trimmed.startsWith("/assets/") || trimmed.startsWith("/images/")) {
-    return !trimmed.includes("..");
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
+  return isSafeHttpOrUploadUrl2(url);
 }
 function normalizeGalleryImages(input, fallbackMainUrl, fallbackAlt) {
   const rawList = Array.isArray(input) ? input : [];
@@ -35322,7 +35905,7 @@ router20.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]),
       }
     }
     try {
-      await supabaseAdmin.from("Session").delete().eq("userId", user.id);
+      await deleteAuthSessionsByUserId(user.id);
     } catch (_) {
     }
     await logAudit({
@@ -35510,6 +36093,7 @@ router21.post("/devices/:id/revoke", async (req, res) => {
       updatedAt: nowIso
     }).eq("id", id);
     if (updateErr) throw updateErr;
+    await revokeSessionsForDevice(device.userId, device.deviceIdentifier);
     invalidateAuthCache(device.userId);
     await logAudit({
       userId: req.user?.id,
@@ -35603,6 +36187,10 @@ router21.delete("/devices/:id", async (req, res) => {
     }
     const { error } = await supabaseAdmin.from("ApprovedDevice").delete().eq("id", id);
     if (error) throw error;
+    if (device?.userId) {
+      await revokeSessionsForDevice(device.userId, device.deviceIdentifier);
+      invalidateAuthCache(device.userId);
+    }
     await logAudit({
       userId: req.user?.id,
       userEmail: req.user?.email,
@@ -36010,6 +36598,9 @@ var handleRejectAccessRequest = async (req, res) => {
         revokedAt: nowIso,
         updatedAt: nowIso
       }).eq("deviceIdentifier", accessReq.deviceIdentifier);
+      if (accessReq.userId) {
+        await revokeSessionsForDevice(accessReq.userId, accessReq.deviceIdentifier);
+      }
     }
     await logAudit({
       userId: req.user?.id,

@@ -43,6 +43,7 @@ scratch/
 # Local data and dumps
 data/
 *.sql
+!supabase/migrations/*.sql
 *.dump
 
 # Next.js / Vite build caches

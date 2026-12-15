@@ -572,26 +572,10 @@ export const MTS_SHOP_WHATSAPP_NUMBER = '9779869276668';
 export const MTS_SHOP_WHATSAPP_DISPLAY = '+977 9869276668';
 export const MTS_SHOP_PUBLIC_ORIGIN = 'https://www.mobiletechnologystation.com.np';
 
+import { sanitizeSafeCtaUrl } from '@/lib/urlValidation';
+
 export function sanitizeShopCtaUrl(rawUrl?: string | null): string | null {
-  if (!rawUrl || typeof rawUrl !== 'string') return null;
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
-
-  // Reject dangerous or obfuscated URL schemes and protocol-relative open redirects
-  if (/^\/\//.test(trimmed)) return null;
-  if (trimmed.startsWith('/')) {
-    return trimmed.replace(/[\u0000-\u001F\u007F]/g, '');
-  }
-
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return sanitizeSafeCtaUrl(rawUrl, 2000);
 }
 
 export function isShopBannerCurrentlyEligible(

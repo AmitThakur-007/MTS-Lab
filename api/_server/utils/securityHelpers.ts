@@ -1,3 +1,9 @@
+import {
+  isSafeHttpOrUploadUrl as sharedIsSafeHttpOrUploadUrl,
+  sanitizeSafeMediaUrl as sharedSanitizeSafeMediaUrl,
+  sanitizeSafeCtaUrl as sharedSanitizeSafeCtaUrl,
+} from '../../../src/lib/urlValidation';
+
 export const SAFE_UPLOAD_MIME_EXTENSIONS: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -35,19 +41,17 @@ export function sanitizePostgrestLikeTerm(raw: unknown, maxLength = 160): string
 }
 
 export function isSafeHttpOrUploadUrl(raw: unknown): boolean {
-  if (typeof raw !== 'string') return false;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 2048) return false;
-  if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/assets/')) {
-    return !trimmed.includes('..');
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return sharedIsSafeHttpOrUploadUrl(raw);
 }
+
+export function sanitizeSafeMediaUrl(raw: unknown): string | null {
+  return sharedSanitizeSafeMediaUrl(raw);
+}
+
+export function sanitizeSafeCtaUrl(raw: unknown): string | null {
+  return sharedSanitizeSafeCtaUrl(raw);
+}
+
 
 interface RateLimitBucketEntry {
   timestamps: number[];

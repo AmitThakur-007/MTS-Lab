@@ -57,6 +57,12 @@ const MOCK_USERS: Record<string, any> = {
   },
 };
 
+const TEST_SESSION_IDS: Record<string, string> = {
+  '11111111-1111-4111-8111-111111111111': 'aaaa1111-1111-4111-8111-111111111111',
+  '22222222-2222-4222-8222-222222222222': 'bbbb2222-2222-4222-8222-222222222222',
+  '33333333-3333-4333-8333-333333333333': 'cccc3333-3333-4333-8333-333333333333',
+};
+
 function makeToken(role: string, id: string, extra: Record<string, any> = {}) {
   return jwt.sign(
     {
@@ -64,6 +70,8 @@ function makeToken(role: string, id: string, extra: Record<string, any> = {}) {
       email: `${role.toLowerCase()}-sec@example.com`,
       role,
       name: `Test ${role}`,
+      sid: TEST_SESSION_IDS[id] || 'dddd4444-4444-4444-8444-444444444444',
+      tv: 1,
       ...extra,
     },
     config.jwtSecret,
@@ -112,6 +120,32 @@ async function withMockedAuthUsers(fn: () => Promise<void>) {
         maybeSingle: async () => {
           const found = resolveUser();
           return { data: found, error: null };
+        },
+      };
+      return chain;
+    }
+    if (table === 'Session') {
+      let targetSid = '';
+      const chain: any = {
+        select: () => chain,
+        eq: (col: string, val: any) => {
+          if (col === 'id') targetSid = String(val);
+          return chain;
+        },
+        maybeSingle: async () => {
+          const entry = Object.entries(TEST_SESSION_IDS).find(([, sid]) => sid === targetSid);
+          if (!entry) return { data: null, error: null };
+          return {
+            data: {
+              id: entry[1],
+              userId: entry[0],
+              deviceIdentifier: null,
+              expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+              isRevoked: false,
+              revokedAt: null,
+            },
+            error: null,
+          };
         },
       };
       return chain;

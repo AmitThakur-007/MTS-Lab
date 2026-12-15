@@ -2,6 +2,18 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useRepairCache } from './repairCache';
 import { useDashboardCache } from './dashboardCache';
+import { sanitizeSafeMediaUrl } from '../lib/urlValidation';
+
+function sanitizeAuthUser<T extends { profileImage?: string }>(u: T): T {
+  if (!u || typeof u !== 'object') return u;
+  const rawImg = u.profileImage;
+  if (rawImg === undefined) return u;
+  const safeImg = rawImg ? sanitizeSafeMediaUrl(rawImg) : null;
+  return {
+    ...u,
+    profileImage: safeImg || undefined,
+  };
+}
 
 interface User {
   id: string;
@@ -67,15 +79,16 @@ export const useAuthStore = create<AuthState>()(
       hasHydrated: false,
       setHasHydrated: (hasHydrated) => set({ hasHydrated }),
       setAuth: (user, token, refreshToken) => {
+        const sanitizedUser = sanitizeAuthUser(user);
         const previousUserId = get().user?.id;
-        if (previousUserId && user?.id && previousUserId !== user.id) {
+        if (previousUserId && sanitizedUser?.id && previousUserId !== sanitizedUser.id) {
           flushAllUserCaches();
         }
         try {
           localStorage.setItem('mts_last_activity', String(Date.now()));
         } catch {}
         set((state) => ({
-          user,
+          user: sanitizedUser,
           token,
           refreshToken: refreshToken !== undefined ? refreshToken : state.refreshToken,
         }));
@@ -83,7 +96,7 @@ export const useAuthStore = create<AuthState>()(
       },
       updateUser: (partialUser) =>
         set((state) => ({
-          user: state.user ? { ...state.user, ...partialUser } : null,
+          user: state.user ? sanitizeAuthUser({ ...state.user, ...partialUser }) : null,
         })),
       setToken: (token) => {
         set({ token });
@@ -106,6 +119,9 @@ export const useAuthStore = create<AuthState>()(
         token: state.token,
       }),
       onRehydrateStorage: () => (state) => {
+        if (state?.user) {
+          state.updateUser({ profileImage: state.user.profileImage });
+        }
         state?.setHasHydrated(true);
       },
     }

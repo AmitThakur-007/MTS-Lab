@@ -24,6 +24,7 @@ import {
 import { getProtectedAuditEvidence } from '../services/protectedAuditStorage';
 import { getPerformanceSummary } from '../services/telemetryService';
 import { escapeHtml, sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
+import { deleteAuthSessionsByUserId } from '../services/sessionSecurity';
 
 const router = Router();
 
@@ -1215,7 +1216,7 @@ router.post('/change-email/confirm', authenticate, authorize(['SUPER_ADMIN']), a
     }
 
     try {
-      await supabaseAdmin.from('Session').delete().eq('userId', user.id);
+      await deleteAuthSessionsByUserId(user.id);
     } catch (_) {}
 
     await logAudit({

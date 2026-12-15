@@ -216,3 +216,43 @@ Run read-only probes against `https://www.mobiletechnologystation.com.np`:
 ### Step 4 — Follow-Up Cleanup (P2 — Non-Blocking)
 - Review and apply `supabase/migrations/20261215_security_rls_hardening.sql` in Supabase only after backup verification if any tables still lack intended RLS policies.
 - Optionally remove the dead server-env `process.env.SUPABASE_SERVICE_ROLE_KEY` branch inside `src/lib/supabase.ts:41` so browser bundles never even contain the env var *name* string.
+
+
+---
+
+# Security Summary
+
+Phase 1 critical security remediation is implemented and verified on the dedicated branch `security/phase1-critical` without modifying production data, secrets, or deployment settings:
+
+1. **Consistent Password Changes & Resets**
+   - Password changes, recovery resets, and admin password resets now update the user's Supabase Auth account (using their exact `supabaseUid`, never local `User.id`) together with the local password hash.
+   - If the Supabase Auth update fails, local password and OTP changes are rolled back immediately and the request fails cleanly instead of leaving two out-of-sync passwords.
+   - Login no longer falls back to an outdated Supabase password once a local password hash exists, and every password change or reset revokes active sessions and bumps the user's token version.
+
+2. **Safe Inventory Folder Renaming**
+   - Folder renames are strictly limited to `brand`, `model`, and `category` with validated folder segments, required parent context, scoped database filters, and audit logging.
+   - Unrelated columns such as stock counts, pricing, or status can no longer be targeted or mass-updated.
+
+3. **Short-Lived, Revocable Access Sessions**
+   - Access tokens are bound to a database session ID and user token version with a 15-minute lifetime, backed by rotating HttpOnly refresh cookies and proactive client refresh.
+   - Removed the local in-memory authentication bypass so logging out, logging out everywhere, password changes, role updates, and account deactivation or suspension take effect immediately across all serverless instances.
+
+4. **Safe Inventory File & Profile URLs**
+   - Strictly validates URLs on write and read across inventory files, user avatars, slides, and shop items to block scriptable schemes, protocol-relative URLs, dangerous extensions (such as `.svg` and `.html`), and unsafe characters.
+   - Hardened inventory file previews and downloads with sandboxed frames (`sandbox=""`, `referrerPolicy="no-referrer"`) and safe external link attributes (`rel="noopener noreferrer"`).
+
+5. **Server-Side Device Ban & Session Enforcement**
+   - Active requests, token refreshes, and 2FA verifications enforce device authorization on the server against both the session's bound device identifier and client headers.
+   - Revoking, deleting, or rejecting a device immediately terminates matching active sessions across all instances.
+
+6. **Production Startup Configuration Requirement**
+   - The serverless entry bundle requires distinct, non-placeholder `JWT_SECRET` and `REFRESH_SECRET` values alongside `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_ANON_KEY` in Vercel Production environment variables so startup never silently falls back to weak defaults.
+
+## PoC Verification
+
+- **Password Sync & Fallback Rejection**: Automated verification confirmed that changing or admin-resetting a password rejects the old password with HTTP 401, allows the new password, rolls back cleanly with HTTP 502 if Supabase Auth fails, and supports both Supabase-linked and local-only accounts.
+- **Inventory Folder Rename Allowlist**: Automated verification confirmed that attempts to target `status`, `currentStock`, `purchasePrice`, or arbitrary fields return HTTP 400 and modify zero rows, while valid `brand`/`model`/`category` renames succeed and write audit entries.
+- **Cross-Instance Session Revocation**: Automated verification confirmed that single-session logout revokes only the active session ID while logout-all, password changes, account suspension/deactivation, and role changes immediately invalidate previously issued access tokens across instances.
+- **Stored Script & Dangerous URL Rejection**: Automated verification confirmed that `javascript:`, `data:`, `vbscript:`, `.svg`, `.html`, and malformed URLs are rejected with HTTP 400 on write and stripped to `null` if encountered in stored records or client state.
+- **Device Ban Bypass Prevention**: Automated verification confirmed that revoking or deleting a trusted device immediately deletes its active sessions and blocks subsequent token use or refresh even when a client spoofs a clean device header.
+- **Build & Regression Checks**: Full frontend and serverless bundle build (`npm run build`), TypeScript type check (`tsc --noEmit`), all Phase 1 security suites, and core auth/RBAC/tracking regression suites passed cleanly after all fixes.

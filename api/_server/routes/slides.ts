@@ -5,7 +5,11 @@ import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize } from '../middleware/rbac';
-import { validateSafeUploadedBuffer } from '../utils/securityHelpers';
+import {
+  isSafeHttpOrUploadUrl,
+  sanitizeSafeCtaUrl,
+  validateSafeUploadedBuffer,
+} from '../utils/securityHelpers';
 import {
   uploadToCloudinary,
   uploadBase64ToCloudinary,
@@ -248,8 +252,17 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
     if (!title || !String(title).trim()) {
       return res.status(400).json({ error: 'Slide title is required.' });
     }
-    if (!imageUrl || !String(imageUrl).trim()) {
-      return res.status(400).json({ error: 'Slide image URL is required.' });
+    if (!imageUrl || !String(imageUrl).trim() || !isSafeHttpOrUploadUrl(imageUrl)) {
+      return res.status(400).json({ error: 'Valid and safe slide image URL is required.' });
+    }
+    if (mobileImageUrl !== undefined && mobileImageUrl !== null && String(mobileImageUrl).trim() !== '' && !isSafeHttpOrUploadUrl(mobileImageUrl)) {
+      return res.status(400).json({ error: 'Invalid or unsafe mobile slide image URL.' });
+    }
+    if (buttonLink !== undefined && buttonLink !== null && String(buttonLink).trim() !== '' && !sanitizeSafeCtaUrl(buttonLink)) {
+      return res.status(400).json({ error: 'Invalid or unsafe slide button link.' });
+    }
+    if (secondaryButtonLink !== undefined && secondaryButtonLink !== null && String(secondaryButtonLink).trim() !== '' && !sanitizeSafeCtaUrl(secondaryButtonLink)) {
+      return res.status(400).json({ error: 'Invalid or unsafe secondary slide button link.' });
     }
 
     const created = await createSlide(
@@ -257,14 +270,14 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
         ...req.body,
         title,
         description,
-        imageUrl,
-        mobileImageUrl,
+        imageUrl: String(imageUrl).trim(),
+        mobileImageUrl: mobileImageUrl ? String(mobileImageUrl).trim() : null,
         category,
         badgeText,
         buttonText,
-        buttonLink,
+        buttonLink: buttonLink ? sanitizeSafeCtaUrl(buttonLink) || '/services?focus=search' : buttonLink,
         secondaryButtonText,
-        secondaryButtonLink,
+        secondaryButtonLink: secondaryButtonLink ? sanitizeSafeCtaUrl(secondaryButtonLink) || '/track' : secondaryButtonLink,
         features,
         textAlign,
         overlayStrength,
@@ -312,7 +325,20 @@ const handleUpdateSlide = async (req: AuthRequest, res: Response) => {
     if (!id || id === 'undefined' || id === 'null') {
       return res.status(400).json({ error: 'Valid slide ID is required.' });
     }
-    const updated = await updateSlide(id, req.body, req.user?.id);
+    const body = req.body || {};
+    if (body.imageUrl !== undefined && body.imageUrl !== null && String(body.imageUrl).trim() !== '' && !isSafeHttpOrUploadUrl(body.imageUrl)) {
+      return res.status(400).json({ error: 'Invalid or unsafe slide image URL.' });
+    }
+    if (body.mobileImageUrl !== undefined && body.mobileImageUrl !== null && String(body.mobileImageUrl).trim() !== '' && !isSafeHttpOrUploadUrl(body.mobileImageUrl)) {
+      return res.status(400).json({ error: 'Invalid or unsafe mobile slide image URL.' });
+    }
+    if (body.buttonLink !== undefined && body.buttonLink !== null && String(body.buttonLink).trim() !== '' && !sanitizeSafeCtaUrl(body.buttonLink)) {
+      return res.status(400).json({ error: 'Invalid or unsafe slide button link.' });
+    }
+    if (body.secondaryButtonLink !== undefined && body.secondaryButtonLink !== null && String(body.secondaryButtonLink).trim() !== '' && !sanitizeSafeCtaUrl(body.secondaryButtonLink)) {
+      return res.status(400).json({ error: 'Invalid or unsafe secondary slide button link.' });
+    }
+    const updated = await updateSlide(id, body, req.user?.id);
     return res.json(updated);
   } catch (err: any) {
     console.error(`[UPDATE SLIDE EXCEPTION: ${req.params.id}]`, err);

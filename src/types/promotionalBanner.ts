@@ -1,4 +1,8 @@
 import { NEPAL_TIMEZONE, NPT_OFFSET_MS } from '@/lib/nepalDate';
+import {
+  isSafeHttpOrUploadUrl,
+  sanitizeSafeCtaUrl,
+} from '@/lib/urlValidation';
 
 export type BannerLifecycleStatus =
   | 'DRAFT'
@@ -294,46 +298,11 @@ export function slugifyBannerCategory(value: string): string {
  * Rejects javascript:, data:, vbscript:, file:, etc.
  */
 export function sanitizeBannerCtaUrl(rawUrl: unknown): string | null {
-  if (rawUrl === null || rawUrl === undefined) return null;
-  const trimmed = String(rawUrl).trim();
-  if (!trimmed) return null;
-  if (trimmed.length > 1000) return null;
-
-  // Reject control characters or whitespace inside scheme
-  if (/[\u0000-\u001F\u007F]/.test(trimmed)) return null;
-
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return trimmed;
-  }
-
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return sanitizeSafeCtaUrl(rawUrl, 1000);
 }
 
 export function isValidBannerImageUrl(url: unknown): boolean {
-  if (!url || typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  if (!trimmed || trimmed.length > 1500) return false;
-  if (
-    trimmed.startsWith('/uploads/') ||
-    trimmed.startsWith('/assets/') ||
-    trimmed.startsWith('/images/')
-  ) {
-    return !trimmed.includes('..');
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return isSafeHttpOrUploadUrl(url, { allowImagesPrefix: true, rejectDangerousExtensions: true, maxLength: 1500 });
 }
 
 export function normalizeViewportImageConfig(

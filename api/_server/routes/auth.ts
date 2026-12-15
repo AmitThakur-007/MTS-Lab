@@ -16,6 +16,28 @@ import {
   isValidUuid,
   sanitizePostgrestLikeTerm,
 } from '../utils/securityHelpers';
+import {
+  canUseDevSessionFallback,
+  checkDeviceAuthorization,
+  clearDevSessionsForUser,
+  deleteAuthSessionById,
+  deleteAuthSessionByRefreshToken,
+  deleteAuthSessionsByIds,
+  deleteAuthSessionsByUserId,
+  findAuthSessionById,
+  findAuthSessionByRefreshHash,
+  incrementUserTokenVersion,
+  insertAuthSession,
+  isRlsPolicyError,
+  isUndefinedColumnError,
+  listActiveAuthSessions,
+  restoreUserPasswordAndTokenVersion,
+  revokeSessionsForDevice,
+  rotateAuthSessionToken,
+  sealShortLivedSecret,
+  syncSupabaseUserPassword,
+  unsealShortLivedSecret,
+} from '../services/sessionSecurity';
 
 const router = Router();
 
@@ -38,7 +60,7 @@ function getCookieBaseOptions() {
 
 function setAuthCookies(res: Response, token: string, refreshToken: string) {
   const base = getCookieBaseOptions();
-  res.cookie('token', token, { ...base, maxAge: 8 * 60 * 60 * 1000 });
+  res.cookie('token', token, { ...base, maxAge: 15 * 60 * 1000 });
   res.cookie('refreshToken', refreshToken, { ...base, maxAge: 7 * 24 * 60 * 60 * 1000 });
 }
 
@@ -51,6 +73,7 @@ function clearAuthCookies(res: Response) {
 interface PendingPasswordChange {
   userId: string;
   passwordHash: string;
+  sealedNewPassword: string;
   expiresAt: number;
 }
 const pendingPasswordChanges = new Map<string, PendingPasswordChange>();
@@ -63,6 +86,7 @@ function prunePendingPasswordChanges() {
 }
 
 async function persistAuthSession(params: {
+  sessionId: string;
   userId: string;
   refreshToken: string;
   deviceIdentifier?: string | null;
@@ -73,37 +97,35 @@ async function persistAuthSession(params: {
   userAgent?: string | null;
   ipAddress?: string | null;
 }) {
-  try {
-    const nowIso = new Date().toISOString();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const sessionId = uuidv4();
-    await supabaseAdmin.from('Session').insert([
-      {
-        id: sessionId,
-        userId: params.userId,
-        refreshToken: hashRefreshToken(params.refreshToken),
-        deviceIdentifier: params.deviceIdentifier || null,
-        deviceName:
-          params.deviceName ||
-          (params.browser ? `${params.browser} on ${params.os || 'Workstation'}` : 'Workstation Browser'),
-        deviceType: params.deviceType || 'DESKTOP',
-        browser: params.browser || null,
-        os: params.os || null,
-        userAgent: params.userAgent || null,
-        ipAddress: params.ipAddress || null,
-        lastActiveAt: nowIso,
-        expiresAt,
-        createdAt: nowIso,
-      },
-    ]);
-    await broadcastServerChange('session', 'CREATE', sessionId, { userId: params.userId });
-  } catch (err) {
-    console.warn('[SESSION PERSIST WARN - NON FATAL]', err);
-  }
+  const nowIso = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const baseRow: Record<string, any> = {
+    id: params.sessionId,
+    userId: params.userId,
+    refreshToken: hashRefreshToken(params.refreshToken),
+    deviceIdentifier: params.deviceIdentifier || null,
+    deviceName:
+      params.deviceName ||
+      (params.browser ? `${params.browser} on ${params.os || 'Workstation'}` : 'Workstation Browser'),
+    deviceType: params.deviceType || 'DESKTOP',
+    browser: params.browser || null,
+    os: params.os || null,
+    userAgent: params.userAgent || null,
+    ipAddress: params.ipAddress || null,
+    lastActiveAt: nowIso,
+    isRevoked: false,
+    expiresAt,
+    createdAt: nowIso,
+  };
+
+  await insertAuthSession(baseRow);
+
+  await broadcastServerChange('session', 'CREATE', params.sessionId, { userId: params.userId });
 }
 
-// Helper to generate access & refresh tokens
-function generateTokens(user: any) {
+// Helper to generate short-lived (15m) revocable access JWT bound to sid & tokenVersion, plus 7d refresh JWT
+function generateTokens(user: any, sessionId: string) {
+  const tv = typeof user.tokenVersion === 'number' && Number.isFinite(user.tokenVersion) ? user.tokenVersion : 1;
   const token = jwt.sign(
     {
       id: user.id,
@@ -111,18 +133,21 @@ function generateTokens(user: any) {
       name: user.name,
       role: user.role,
       branchId: user.branchId,
+      sid: sessionId,
+      tv,
+      jti: uuidv4(),
     },
     config.jwtSecret,
-    { expiresIn: '8h' }
+    { expiresIn: '15m' }
   );
 
   const refreshToken = jwt.sign(
-    { id: user.id, tokenVersion: Date.now(), jti: uuidv4() },
+    { id: user.id, sid: sessionId, tv, jti: uuidv4() },
     config.refreshSecret,
     { expiresIn: '7d' }
   );
 
-  return { token, refreshToken };
+  return { token, refreshToken, sessionId };
 }
 
 // 1. POST /api/auth/login
@@ -282,40 +307,23 @@ router.post('/login', async (req: Request, res: Response) => {
       }
     }
 
-    // Authenticate password
+    // Authenticate password authoritatively — never allow an outdated credential store to accept an old password
     let passwordMatches = false;
 
-    // A. Try Supabase Auth password validation first (using authoritative user.email)
-    try {
-      const { data: authData, error: authError } = await supabasePublic.auth.signInWithPassword({
-        email: user.email,
-        password: password,
-      });
-
-      if (!authError && authData.user) {
-        passwordMatches = true;
-        if (!user.supabaseUid) {
-          await supabaseAdmin.from('User').update({ supabaseUid: authData.user.id }).eq('id', user.id);
-        }
-      }
-    } catch (_) {
-      // Fallback to bcrypt verification
-    }
-
-    // B. Fallback to bcrypt verification if Supabase Auth check didn't match or failed
-    if (!passwordMatches && user.password) {
+    if (user.password) {
       passwordMatches = await bcrypt.compare(password, user.password);
-      if (passwordMatches && !user.supabaseUid) {
-        try {
-          const { data: newAuthUser } = await supabaseAdmin.auth.admin.createUser({
-            email: user.email,
-            password: password,
-            email_confirm: true,
-          });
-          if (newAuthUser?.user) {
-            await supabaseAdmin.from('User').update({ supabaseUid: newAuthUser.user.id }).eq('id', user.id);
-          }
-        } catch (_) { }
+    } else if (user.supabaseUid) {
+      try {
+        const { data: authData, error: authError } = await supabasePublic.auth.signInWithPassword({
+          email: user.email,
+          password: password,
+        });
+
+        if (!authError && authData?.user) {
+          passwordMatches = true;
+        }
+      } catch (authCheckErr) {
+        console.warn('[SUPABASE LOGIN VERIFY WARN]', authCheckErr);
       }
     }
 
@@ -501,9 +509,11 @@ router.post('/login', async (req: Request, res: Response) => {
     }
 
     // Direct Login without 2FA
-    const { token, refreshToken } = generateTokens(user);
+    const sessionId = uuidv4();
+    const { token, refreshToken } = generateTokens(user, sessionId);
 
     await persistAuthSession({
+      sessionId,
       userId: user.id,
       refreshToken,
       deviceIdentifier,
@@ -671,14 +681,31 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
       return res.status(403).json({ error: 'Account is disabled or suspended.' });
     }
 
-    const { token, refreshToken } = generateTokens(user);
-
     const dev = (req.body && typeof req.body.device === 'object' && req.body.device) ? req.body.device : {};
     const rawDevId = req.body?.deviceIdentifier || dev.deviceIdentifier || (req.headers['x-device-identifier'] as string) || null;
+    const normalizedDevId = rawDevId ? String(rawDevId).trim().slice(0, 128) : null;
+
+    if (normalizedDevId) {
+      const devAuthz = await checkDeviceAuthorization({
+        userId: user.id,
+        clientDeviceId: normalizedDevId,
+      });
+      if (!devAuthz.allowed) {
+        return res.status(403).json({
+          error: 'DeviceBlocked',
+          message: 'This device has been blocked or revoked from accessing MTS Lab. Please contact a Super Administrator.',
+        });
+      }
+    }
+
+    const sessionId = uuidv4();
+    const { token, refreshToken } = generateTokens(user, sessionId);
+
     await persistAuthSession({
+      sessionId,
       userId: user.id,
       refreshToken,
-      deviceIdentifier: rawDevId ? String(rawDevId).trim().slice(0, 128) : null,
+      deviceIdentifier: normalizedDevId,
       deviceName: req.body?.deviceName || dev.deviceName || null,
       deviceType: req.body?.deviceType || dev.deviceType || 'DESKTOP',
       browser: req.body?.browser || dev.browser || null,
@@ -841,20 +868,25 @@ router.post('/refresh', async (req: Request, res: Response) => {
 
     const incomingHash = hashRefreshToken(refreshToken);
 
-    // Require an active, non-expired database session bound to the hashed refresh token
-    const { data: existingSession, error: sessErr } = await supabaseAdmin
-      .from('Session')
-      .select('id, userId, expiresAt')
-      .eq('refreshToken', incomingHash)
-      .eq('userId', decoded.id)
-      .maybeSingle();
+    // Require an active, non-expired, non-revoked database session bound to the hashed refresh token
+    const sessRes = await findAuthSessionByRefreshHash(incomingHash, decoded.id);
 
-    if (sessErr || !existingSession) {
+    const existingSession: any = sessRes.data;
+    if (
+      sessRes.error ||
+      !existingSession ||
+      Boolean(existingSession.isRevoked) ||
+      Boolean(existingSession.revokedAt)
+    ) {
       return res.status(401).json({ error: 'Session revoked or expired. Please log in again.' });
     }
 
+    if (decoded.sid && isValidUuid(decoded.sid) && decoded.sid !== existingSession.id) {
+      return res.status(401).json({ error: 'Session mismatch. Please log in again.' });
+    }
+
     if (existingSession.expiresAt && new Date(existingSession.expiresAt).getTime() <= Date.now()) {
-      await supabaseAdmin.from('Session').delete().eq('id', existingSession.id);
+      await deleteAuthSessionById(existingSession.id);
       return res.status(401).json({ error: 'Session expired. Please log in again.' });
     }
 
@@ -873,27 +905,56 @@ router.post('/refresh', async (req: Request, res: Response) => {
       users[0].accountStatus === 'REJECTED' ||
       users[0].accountStatus === 'SUSPENDED'
     ) {
-      await supabaseAdmin.from('Session').delete().eq('userId', decoded.id);
+      await deleteAuthSessionsByUserId(decoded.id);
       return res.status(401).json({ error: 'User session expired or account disabled.' });
     }
 
     const user = users[0];
-    const { token: newToken, refreshToken: newRefreshToken } = generateTokens(user);
+    if (typeof user.tokenVersion === 'number' && typeof decoded.tv === 'number' && decoded.tv !== user.tokenVersion) {
+      await deleteAuthSessionById(existingSession.id);
+      return res.status(401).json({ error: 'Session invalidated. Please log in again.' });
+    }
+
+    const rawRefreshDevId =
+      (req.headers['x-device-identifier'] as string) ||
+      (req.body?.deviceIdentifier as string) ||
+      null;
+    const clientRefreshDevId =
+      typeof rawRefreshDevId === 'string' && rawRefreshDevId.trim().length > 0
+        ? rawRefreshDevId.trim().slice(0, 128)
+        : null;
+
+    const refreshDevAuthz = await checkDeviceAuthorization({
+      userId: user.id,
+      sessionDeviceId: existingSession.deviceIdentifier,
+      clientDeviceId: clientRefreshDevId,
+    });
+    if (!refreshDevAuthz.allowed) {
+      await deleteAuthSessionById(existingSession.id);
+      const blockedInfo = refreshDevAuthz as { allowed: false; reason: 'blocked' | 'mismatch'; deviceName: string };
+      return res.status(403).json({
+        error: 'DeviceBlocked',
+        message:
+          blockedInfo.reason === 'mismatch'
+            ? 'This session is bound to a different device and cannot be refreshed from this device.'
+            : `This device (${blockedInfo.deviceName}) has been revoked or blocked from accessing MTS Lab.`,
+      });
+    }
+
+    const { token: newToken, refreshToken: newRefreshToken } = generateTokens(user, existingSession.id);
     const newRefreshHash = hashRefreshToken(newRefreshToken);
 
-    // Atomic optimistic-lock rotation prevents concurrent refresh token replay
-    const { data: rotatedRows, error: rotateErr } = await supabaseAdmin
-      .from('Session')
-      .update({
-        refreshToken: newRefreshHash,
-        lastActiveAt: new Date().toISOString(),
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      })
-      .eq('id', existingSession.id)
-      .eq('refreshToken', incomingHash)
-      .select('id');
+    // Atomic optimistic-lock rotation prevents concurrent refresh token replay while preserving sid
+    const rotated = await rotateAuthSessionToken({
+      sessionId: existingSession.id,
+      previousHash: incomingHash,
+      newHash: newRefreshHash,
+      nowIso: new Date().toISOString(),
+      newExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      inDevStore: sessRes.inDevStore,
+    });
 
-    if (rotateErr || !rotatedRows || rotatedRows.length === 0) {
+    if (!rotated) {
       return res.status(401).json({ error: 'Refresh session already rotated or revoked.' });
     }
 
@@ -922,7 +983,7 @@ router.post('/refresh', async (req: Request, res: Response) => {
   }
 });
 
-// 5. POST /api/auth/logout
+// 5. POST /api/auth/logout — Revoke only the current session
 router.post('/logout', async (req: Request, res: Response) => {
   try {
     const authHeader = req.headers.authorization;
@@ -935,28 +996,16 @@ router.post('/logout', async (req: Request, res: Response) => {
 
     const refreshToken = req.body?.refreshToken || req.headers['x-refresh-token'] || req.cookies?.refreshToken;
     const deviceIdentifier = req.headers['x-device-identifier'] as string | undefined;
-
-    if (refreshToken && typeof refreshToken === 'string') {
-      const hashed = hashRefreshToken(refreshToken);
-      try {
-        await supabaseAdmin.from('Session').delete().eq('refreshToken', hashed);
-        await supabaseAdmin.from('Session').delete().eq('refreshToken', refreshToken);
-      } catch (_) {}
-    }
+    let revokedSpecificSession = false;
 
     if (token) {
       try {
         const decoded = jwt.verify(token, config.jwtSecret) as any;
         if (decoded && decoded.id) {
           invalidateAuthCache(decoded.id);
-          if (deviceIdentifier) {
-            try {
-              await supabaseAdmin
-                .from('Session')
-                .delete()
-                .eq('userId', decoded.id)
-                .eq('deviceIdentifier', String(deviceIdentifier).trim().slice(0, 128));
-            } catch (_) {}
+          if (isValidUuid(decoded.sid)) {
+            await deleteAuthSessionById(decoded.sid, decoded.id);
+            revokedSpecificSession = true;
           }
           await logAudit({
             userId: decoded.id,
@@ -968,12 +1017,34 @@ router.post('/logout', async (req: Request, res: Response) => {
             status: 'SUCCESS',
             ipAddress: getClientIp(req),
             userAgent: (req.headers['user-agent'] as string) || null,
-            details: { message: 'User logged out' },
+            details: { message: 'User logged out', sessionId: decoded.sid || null },
           });
         }
-      } catch (_) {}
+      } catch (err) {
+        console.warn('[LOGOUT TOKEN VERIFY WARN]', (err as any)?.message || err);
+      }
     }
-  } catch (_) {}
+
+    if (refreshToken && typeof refreshToken === 'string') {
+      const hashed = hashRefreshToken(refreshToken);
+      const removed = await deleteAuthSessionByRefreshToken(hashed, refreshToken);
+      if (removed) revokedSpecificSession = true;
+    }
+
+    // Legacy fallback only when neither access sid nor refresh token identified a session
+    if (!revokedSpecificSession && token && deviceIdentifier) {
+      try {
+        const decoded = jwt.decode(token) as any;
+        if (decoded?.id && isValidUuid(decoded.id)) {
+          await revokeSessionsForDevice(decoded.id, deviceIdentifier);
+        }
+      } catch (err) {
+        console.warn('[LOGOUT DEVICE FALLBACK WARN]', err);
+      }
+    }
+  } catch (err) {
+    console.warn('[LOGOUT ERROR]', err);
+  }
   clearAuthCookies(res);
   return res.json({ success: true, message: 'Logged out successfully.' });
 });
@@ -1093,16 +1164,18 @@ router.post('/password-change/request', authenticate, async (req: AuthRequest, r
     }
 
     let passwordMatches = false;
-    try {
-      const { data: authData, error: authErr } = await supabasePublic.auth.signInWithPassword({
-        email: user.email,
-        password: currentPassword,
-      });
-      if (!authErr && authData?.user) passwordMatches = true;
-    } catch (_) {}
-
-    if (!passwordMatches && user.password) {
+    if (user.password) {
       passwordMatches = await bcrypt.compare(currentPassword, user.password);
+    } else if (user.supabaseUid) {
+      try {
+        const { data: authData, error: authErr } = await supabasePublic.auth.signInWithPassword({
+          email: user.email,
+          password: currentPassword,
+        });
+        if (!authErr && authData?.user) passwordMatches = true;
+      } catch (supaCheckErr) {
+        console.warn('[PASSWORD CHANGE VERIFY WARN]', supaCheckErr);
+      }
     }
 
     if (!passwordMatches) {
@@ -1121,6 +1194,7 @@ router.post('/password-change/request', authenticate, async (req: AuthRequest, r
     const codeHash = crypto.createHash('sha256').update(code).digest('hex');
     const expiresAtMs = Date.now() + 10 * 60 * 1000;
     const newPasswordHash = await bcrypt.hash(newPassword, 10);
+    const sealedNewPassword = sealShortLivedSecret(newPassword, config.jwtSecret);
 
     // Seal password change metadata in a signed ticket so confirmation works across serverless instances
     const pwdTicket = jwt.sign(
@@ -1129,6 +1203,7 @@ router.post('/password-change/request', authenticate, async (req: AuthRequest, r
         otpId,
         userId: user.id,
         passwordHash: newPasswordHash,
+        sealedNewPassword,
       },
       config.jwtSecret,
       { expiresIn: '10m' }
@@ -1137,6 +1212,7 @@ router.post('/password-change/request', authenticate, async (req: AuthRequest, r
     pendingPasswordChanges.set(otpId, {
       userId: user.id,
       passwordHash: newPasswordHash,
+      sealedNewPassword,
       expiresAt: expiresAtMs,
     });
 
@@ -1199,12 +1275,14 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
 
     let otpId: string | null = null;
     let resolvedPasswordHash: string | null = null;
+    let sealedNewPassword: string | null = null;
 
     if (isValidUuid(pwdTicket)) {
       const pending = pendingPasswordChanges.get(pwdTicket);
       if (pending && pending.userId === req.user!.id && pending.expiresAt >= Date.now()) {
         otpId = pwdTicket;
         resolvedPasswordHash = pending.passwordHash;
+        sealedNewPassword = pending.sealedNewPassword || null;
       }
     } else {
       try {
@@ -1218,6 +1296,7 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
         ) {
           otpId = decoded.otpId;
           resolvedPasswordHash = decoded.passwordHash;
+          sealedNewPassword = typeof decoded.sealedNewPassword === 'string' ? decoded.sealedNewPassword : null;
         }
       } catch {
         // invalid or expired ticket handled below
@@ -1226,6 +1305,25 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
 
     if (!otpId || !resolvedPasswordHash) {
       return res.status(400).json({ error: 'Password change session expired. Please submit the form again.' });
+    }
+
+    const decryptedNewPassword = sealedNewPassword
+      ? unsealShortLivedSecret(sealedNewPassword, config.jwtSecret)
+      : null;
+
+    const { data: targetUser, error: targetUserErr } = await supabaseAdmin
+      .from('User')
+      .select('id, email, name, role, supabaseUid, password')
+      .eq('id', req.user!.id)
+      .is('deletedAt', null)
+      .maybeSingle();
+
+    if (targetUserErr || !targetUser) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    if (targetUser.supabaseUid && !decryptedNewPassword) {
+      return res.status(400).json({ error: 'Password change session invalid or expired. Please submit the form again.' });
     }
 
     const { data: otp } = await supabaseAdmin
@@ -1276,6 +1374,7 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
       return res.status(400).json({ error: 'Verification code has already been used.' });
     }
 
+    const previousPasswordHash = targetUser.password;
     const { error: updateErr } = await supabaseAdmin
       .from('User')
       .update({
@@ -1287,14 +1386,42 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
       .eq('id', req.user!.id);
 
     if (updateErr) {
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: false }).eq('id', otp.id);
       return res.status(500).json({ error: 'Failed to update password.' });
+    }
+
+    // Synchronize Supabase Auth password when user has a linked supabaseUid; rollback local hash on failure
+    if (targetUser.supabaseUid && decryptedNewPassword) {
+      const syncResult = await syncSupabaseUserPassword(targetUser.supabaseUid, decryptedNewPassword);
+      if (!syncResult.ok) {
+        await restoreUserPasswordAndTokenVersion(targetUser.id, previousPasswordHash);
+        await supabaseAdmin.from('OTPVerification').update({ isUsed: false }).eq('id', otp.id);
+        await logAudit({
+          userId: targetUser.id,
+          userEmail: targetUser.email,
+          userName: targetUser.name,
+          userRole: targetUser.role,
+          action: 'PASSWORD_SYNC_FAILED',
+          resource: 'User',
+          resourceId: targetUser.id,
+          status: 'FAILED',
+          ipAddress: getClientIp(req),
+          userAgent: (req.headers['user-agent'] as string) || null,
+          details: { method: 'SETTINGS_OTP_CONFIRM', reason: (syncResult as { error?: string }).error },
+        });
+        return res.status(502).json({
+          error: 'Failed to synchronize password with authentication provider. Password change was rolled back.',
+        });
+      }
     }
 
     pendingPasswordChanges.delete(otpId);
 
-    try {
-      await supabaseAdmin.from('Session').delete().eq('userId', req.user!.id);
-    } catch (_) {}
+    await incrementUserTokenVersion(targetUser.id);
+    const { error: sessDelErr } = await deleteAuthSessionsByUserId(req.user!.id);
+    if (sessDelErr) {
+      console.error('[PASSWORD CHANGE SESSION REVOKE ERROR]', sessDelErr);
+    }
     invalidateAuthCache(req.user!.id);
     clearAuthCookies(res);
 
@@ -1830,7 +1957,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
     // Verify user exists and is active in public.User
     const { data: users, error: userErr } = await supabaseAdmin
       .from('User')
-      .select('id, email, name, role, supabaseUid, isActive, accountStatus')
+      .select('id, email, name, role, supabaseUid, password, isActive, accountStatus')
       .eq('id', decoded.userId)
       .is('deletedAt', null)
       .limit(1);
@@ -1840,6 +1967,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
     }
 
     const user = users[0];
+    const previousPasswordHash = user.password;
     const passwordHash = await bcrypt.hash(newPassword, 10);
     const nowIso = new Date().toISOString();
 
@@ -1856,22 +1984,43 @@ router.post('/reset-password', async (req: Request, res: Response) => {
 
     if (updateErr) {
       console.error('[RESET PASSWORD DB UPDATE ERROR]', updateErr);
+      await supabaseAdmin.from('OTPVerification').update({ isUsed: false }).eq('id', decoded.tokenId);
       return res.status(500).json({ error: 'Failed to update user password.' });
     }
 
-    // Sync new password to Supabase Auth if user has a linked auth record
+    // Sync new password to Supabase Auth if user has a linked auth record; rollback local hash on failure
     if (user.supabaseUid) {
-      try {
-        await supabaseAdmin.auth.admin.updateUserById(user.supabaseUid, {
-          password: newPassword,
+      const syncResult = await syncSupabaseUserPassword(user.supabaseUid, newPassword);
+      if (!syncResult.ok) {
+        await restoreUserPasswordAndTokenVersion(user.id, previousPasswordHash);
+        await supabaseAdmin.from('OTPVerification').update({ isUsed: false }).eq('id', decoded.tokenId);
+        await logAudit({
+          userId: user.id,
+          userEmail: user.email,
+          userName: user.name,
+          userRole: user.role,
+          action: 'PASSWORD_SYNC_FAILED',
+          resource: 'User',
+          resourceId: user.id,
+          status: 'FAILED',
+          ipAddress: clientIp,
+          userAgent: req.headers['user-agent'] || null,
+          details: { email: user.email, method: 'RECOVERY_CODE_RESET', reason: (syncResult as { error?: string }).error },
         });
-      } catch (_) { }
+        return res.status(502).json({
+          error: 'Failed to synchronize password with authentication provider. Password reset was rolled back.',
+        });
+      }
     }
 
+    await incrementUserTokenVersion(user.id);
+
     // Revoke all existing sessions and refresh tokens for this staff user
-    try {
-      await supabaseAdmin.from('Session').delete().eq('userId', user.id);
-    } catch (_) { }
+    const { error: sessDelErr } = await supabaseAdmin.from('Session').delete().eq('userId', user.id);
+    clearDevSessionsForUser(user.id);
+    if (sessDelErr && !(canUseDevSessionFallback() && isRlsPolicyError(sessDelErr))) {
+      console.error('[RESET PASSWORD SESSION REVOKE ERROR]', sessDelErr);
+    }
     invalidateAuthCache(user.id);
     clearAuthCookies(res);
 
@@ -2020,42 +2169,21 @@ router.get('/sessions', authenticate, async (req: AuthRequest, res: Response) =>
     const currentRefreshToken = (req.headers['x-refresh-token'] as string) || null;
     const nowIso = new Date().toISOString();
 
-    const { data: sessions, error } = await supabaseAdmin
-      .from('Session')
-      .select('id, userId, deviceIdentifier, deviceName, deviceType, browser, os, userAgent, ipAddress, lastActiveAt, expiresAt, createdAt')
-      .eq('userId', req.user!.id)
-      .gte('expiresAt', nowIso)
-      .order('lastActiveAt', { ascending: false });
+    const list = await listActiveAuthSessions(req.user!.id, nowIso);
 
-    if (error) {
-      console.warn('[GET SESSIONS QUERY WARN]', error);
-    }
-
-    const list = Array.isArray(sessions) ? sessions : [];
     if (list.length === 0) {
-      return res.json([
-        {
-          id: 'current-browser-session',
-          userId: req.user!.id,
-          deviceIdentifier: currentDeviceId,
-          deviceName: 'Current Browser Session',
-          deviceType: 'DESKTOP',
-          userAgent: req.headers['user-agent'] || null,
-          ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
-          lastActiveAt: nowIso,
-          createdAt: nowIso,
-          isCurrent: true,
-        },
-      ]);
+      return res.json([]);
     }
 
     let matchedCurrent = false;
     const mapped = list.map((s: any, idx: number) => {
-      const matchesDevice = Boolean(currentDeviceId && s.deviceIdentifier && s.deviceIdentifier === currentDeviceId);
-      const isCurrent = (!matchedCurrent && matchesDevice) || (!currentDeviceId && !currentRefreshToken && idx === 0);
+      const matchesSid = Boolean(req.sessionId && s.id === req.sessionId);
+      const matchesDevice = Boolean(!req.sessionId && currentDeviceId && s.deviceIdentifier && s.deviceIdentifier === currentDeviceId);
+      const isCurrent = matchesSid || (!matchedCurrent && matchesDevice) || (!req.sessionId && !currentDeviceId && !currentRefreshToken && idx === 0);
       if (isCurrent) matchedCurrent = true;
+      const { isRevoked: _ir, revokedAt: _ra, ...safeSession } = s;
       return {
-        ...s,
+        ...safeSession,
         isCurrent,
       };
     });
@@ -2075,15 +2203,11 @@ router.get('/sessions', authenticate, async (req: AuthRequest, res: Response) =>
 router.delete('/sessions/:id', authenticate, async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    if (id === 'current-browser-session') {
+    if (id === 'current-browser-session' || (req.sessionId && id === req.sessionId)) {
       return res.status(400).json({ error: 'Use sign out to end your current session.' });
     }
 
-    const { data: sessionRow } = await supabaseAdmin
-      .from('Session')
-      .select('id, userId')
-      .eq('id', id)
-      .maybeSingle();
+    const { data: sessionRow } = await findAuthSessionById(id);
 
     if (!sessionRow) {
       return res.status(404).json({ error: 'Session not found.' });
@@ -2092,7 +2216,10 @@ router.delete('/sessions/:id', authenticate, async (req: AuthRequest, res: Respo
       return res.status(403).json({ error: 'Access denied: Cannot revoke another user session.' });
     }
 
-    await supabaseAdmin.from('Session').delete().eq('id', id).eq('userId', req.user!.id);
+    const { error: delErr } = await deleteAuthSessionById(id, req.user!.id);
+    if (delErr) {
+      return res.status(500).json({ error: 'Failed to revoke session.' });
+    }
     await broadcastServerChange('session', 'DELETE', id, { userId: req.user!.id });
 
     await logAudit({
@@ -2118,19 +2245,16 @@ router.delete('/sessions/:id', authenticate, async (req: AuthRequest, res: Respo
 router.delete('/sessions-revoke-other', authenticate, async (req: AuthRequest, res: Response) => {
   try {
     const currentDeviceId = (req.headers['x-device-identifier'] as string) || null;
-    const { data: sessions } = await supabaseAdmin
-      .from('Session')
-      .select('id, deviceIdentifier, lastActiveAt')
-      .eq('userId', req.user!.id)
-      .order('lastActiveAt', { ascending: false });
+    const list = await listActiveAuthSessions(req.user!.id, new Date(0).toISOString());
 
-    const list = Array.isArray(sessions) ? sessions : [];
     const keepSession =
-      (currentDeviceId && list.find((s) => s.deviceIdentifier === currentDeviceId)) || list[0];
+      (req.sessionId && list.find((s) => s.id === req.sessionId)) ||
+      (currentDeviceId && list.find((s) => s.deviceIdentifier === currentDeviceId)) ||
+      list[0];
 
     const idsToDelete = list.filter((s) => !keepSession || s.id !== keepSession.id).map((s) => s.id);
     if (idsToDelete.length > 0) {
-      await supabaseAdmin.from('Session').delete().in('id', idsToDelete);
+      await deleteAuthSessionsByIds(idsToDelete);
       await broadcastServerChange('session', 'DELETE', 'other-sessions', { userId: req.user!.id });
     }
 
@@ -2157,10 +2281,12 @@ router.post('/logout-all', authenticate, async (req: AuthRequest, res: Response)
   try {
     if (req.user) {
       invalidateAuthCache(req.user.id);
-      try {
-        await supabaseAdmin.from('Session').delete().eq('userId', req.user.id);
-        await broadcastServerChange('session', 'DELETE', 'all', { userId: req.user.id });
-      } catch (_) {}
+      await incrementUserTokenVersion(req.user.id, req.user.tokenVersion);
+      const { error: delErr } = await deleteAuthSessionsByUserId(req.user.id);
+      if (delErr) {
+        console.error('[LOGOUT ALL SESSION DELETE ERROR]', delErr);
+      }
+      await broadcastServerChange('session', 'DELETE', 'all', { userId: req.user.id });
 
       await logAudit({
         userId: req.user.id,

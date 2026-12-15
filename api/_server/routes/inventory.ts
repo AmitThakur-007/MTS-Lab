@@ -5,7 +5,11 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize, normalizeRole } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
 import { broadcastServerChange } from '../services/realtimeSync';
-import { sanitizePostgrestTerm } from '../utils/securityHelpers';
+import {
+  isSafeHttpOrUploadUrl,
+  sanitizePostgrestTerm,
+  sanitizeSafeMediaUrl,
+} from '../utils/securityHelpers';
 
 const router = Router();
 
@@ -370,29 +374,85 @@ router.post('/folders', authenticate, authorize(INVENTORY_MANAGERS), async (req:
   }
 });
 
+const ALLOWED_RENAME_LEVELS = new Set(['brand', 'model', 'category']);
+
+function parseValidatedFolderSegment(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 120 || trimmed.includes('%') || trimmed.includes('*')) {
+    return null;
+  }
+  return trimmed;
+}
+
 // POST /api/inventory/rename-folder - Rename brand, model, or category folder (case-insensitive update across items and metadata)
 router.post('/rename-folder', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
   try {
-    const { level, oldName, newName, parentBrand, parentModel } = req.body;
-    if (!level || !oldName || !newName || !newName.trim()) {
-      return res.status(400).json({ error: 'Missing required folder rename parameters.' });
+    const { level, oldName, newName, parentBrand, parentModel } = req.body || {};
+
+    if (typeof level !== 'string' || !ALLOWED_RENAME_LEVELS.has(level)) {
+      return res.status(400).json({
+        error: 'Invalid folder level. Allowed values are brand, model, or category.',
+      });
     }
 
-    const trimmedNew = newName.trim();
-    let query = supabaseAdmin.from('InventoryItem').update({
-      [level]: trimmedNew,
-      updatedAt: new Date().toISOString(),
-    });
+    const trimmedOld = parseValidatedFolderSegment(oldName);
+    const trimmedNew = parseValidatedFolderSegment(newName);
+    if (!trimmedOld || !trimmedNew) {
+      return res.status(400).json({ error: 'Valid oldName and newName folder parameters are required.' });
+    }
 
-    if (level === 'brand') {
-      query = query.ilike('brand', oldName);
-    } else if (level === 'model') {
-      query = query.ilike('model', oldName);
-      if (parentBrand) query = query.ilike('brand', parentBrand);
-    } else if (level === 'category') {
-      query = query.ilike('category', oldName);
-      if (parentBrand) query = query.ilike('brand', parentBrand);
-      if (parentModel) query = query.ilike('model', parentModel);
+    let trimmedParentBrand: string | null = null;
+    if (parentBrand !== undefined && parentBrand !== null) {
+      trimmedParentBrand = parseValidatedFolderSegment(parentBrand);
+      if (!trimmedParentBrand) {
+        return res.status(400).json({ error: 'Invalid parentBrand parameter.' });
+      }
+    }
+
+    let trimmedParentModel: string | null = null;
+    if (parentModel !== undefined && parentModel !== null) {
+      trimmedParentModel = parseValidatedFolderSegment(parentModel);
+      if (!trimmedParentModel) {
+        return res.status(400).json({ error: 'Invalid parentModel parameter.' });
+      }
+    }
+
+    if ((level === 'model' || level === 'category') && !trimmedParentBrand) {
+      return res.status(400).json({ error: 'parentBrand is required when renaming a model or category folder.' });
+    }
+
+    if (level === 'category' && parentModel !== undefined && parentModel !== null && !trimmedParentModel) {
+      return res.status(400).json({ error: 'Invalid parentModel parameter.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    let query: any;
+
+    switch (level) {
+      case 'brand':
+        query = supabaseAdmin
+          .from('InventoryItem')
+          .update({ brand: trimmedNew, updatedAt: nowIso })
+          .ilike('brand', trimmedOld);
+        break;
+      case 'model':
+        query = supabaseAdmin
+          .from('InventoryItem')
+          .update({ model: trimmedNew, updatedAt: nowIso })
+          .ilike('model', trimmedOld)
+          .ilike('brand', trimmedParentBrand!);
+        break;
+      case 'category':
+        query = supabaseAdmin
+          .from('InventoryItem')
+          .update({ category: trimmedNew, updatedAt: nowIso })
+          .ilike('category', trimmedOld)
+          .ilike('brand', trimmedParentBrand!);
+        if (trimmedParentModel) {
+          query = query.ilike('model', trimmedParentModel);
+        }
+        break;
     }
 
     const { data: updatedItems, error } = await query.select('id, name, brand, model, category');
@@ -407,17 +467,19 @@ router.post('/rename-folder', authenticate, authorize(INVENTORY_MANAGERS), async
     registryEntries.forEach(([k, entry]) => {
       let matched = false;
       const updatedEntry = { ...entry };
-      if (level === 'brand' && entry.brand.toLowerCase() === oldName.toLowerCase()) {
+      if (level === 'brand' && entry.brand.toLowerCase() === trimmedOld.toLowerCase()) {
         updatedEntry.brand = trimmedNew;
         matched = true;
-      } else if (level === 'model' && entry.model && entry.model.toLowerCase() === oldName.toLowerCase()) {
-        if (!parentBrand || entry.brand.toLowerCase() === parentBrand.toLowerCase()) {
+      } else if (level === 'model' && entry.model && entry.model.toLowerCase() === trimmedOld.toLowerCase()) {
+        if (!trimmedParentBrand || entry.brand.toLowerCase() === trimmedParentBrand.toLowerCase()) {
           updatedEntry.model = trimmedNew;
           matched = true;
         }
-      } else if (level === 'category' && entry.category && entry.category.toLowerCase() === oldName.toLowerCase()) {
-        if ((!parentBrand || entry.brand.toLowerCase() === parentBrand.toLowerCase()) &&
-            (!parentModel || (entry.model && entry.model.toLowerCase() === parentModel.toLowerCase()))) {
+      } else if (level === 'category' && entry.category && entry.category.toLowerCase() === trimmedOld.toLowerCase()) {
+        if (
+          (!trimmedParentBrand || entry.brand.toLowerCase() === trimmedParentBrand.toLowerCase()) &&
+          (!trimmedParentModel || (entry.model && entry.model.toLowerCase() === trimmedParentModel.toLowerCase()))
+        ) {
           updatedEntry.category = trimmedNew;
           matched = true;
         }
@@ -432,13 +494,34 @@ router.post('/rename-folder', authenticate, authorize(INVENTORY_MANAGERS), async
 
     await logAudit({
       userId: req.user!.id,
+      userEmail: req.user!.email,
+      userName: req.user!.name,
+      userRole: req.user!.role,
       action: 'INVENTORY_FOLDER_RENAMED',
       resource: 'InventoryFolder',
-      details: { level, oldName, newName: trimmedNew, parentBrand, parentModel, affected: updatedItems?.length || 0 },
+      status: 'SUCCESS',
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
+      userAgent: (req.headers['user-agent'] as string) || null,
+      details: {
+        level,
+        oldName: trimmedOld,
+        newName: trimmedNew,
+        parentBrand: trimmedParentBrand,
+        parentModel: trimmedParentModel,
+        affected: updatedItems?.length || 0,
+      },
     });
 
-    await broadcastServerChange('inventory', 'UPDATE', `${level}-${oldName}`, { level, oldName, newName: trimmedNew });
-    await broadcastServerChange('inventoryfolder', 'UPDATE', `${level}-${oldName}`, { level, oldName, newName: trimmedNew });
+    await broadcastServerChange('inventory', 'UPDATE', `${level}-${trimmedOld}`, {
+      level,
+      oldName: trimmedOld,
+      newName: trimmedNew,
+    });
+    await broadcastServerChange('inventoryfolder', 'UPDATE', `${level}-${trimmedOld}`, {
+      level,
+      oldName: trimmedOld,
+      newName: trimmedNew,
+    });
 
     return res.json({ success: true, count: updatedItems?.length || 0 });
   } catch (err: any) {
@@ -1167,6 +1250,7 @@ router.get('/files', authenticate, authorize(INVENTORY_READ_ROLES), async (req: 
       try {
         if (f.notes) meta = JSON.parse(f.notes);
       } catch (_) { }
+      const safeUrl = sanitizeSafeMediaUrl(f.imageUrl);
       return {
         id: f.id,
         name: f.name,
@@ -1174,9 +1258,9 @@ router.get('/files', authenticate, authorize(INVENTORY_READ_ROLES), async (req: 
         model: f.model,
         category: f.category,
         itemId: f.compatibility || null,
-        url: f.imageUrl,
+        url: safeUrl,
         description: f.description || '',
-        fileType: meta.fileType || (f.imageUrl?.endsWith('.pdf') ? 'pdf' : 'image'),
+        fileType: meta.fileType || (safeUrl?.toLowerCase().endsWith('.pdf') ? 'pdf' : 'image'),
         fileSize: meta.fileSize || 0,
         uploadedBy: meta.uploadedByName || 'Staff',
         createdAt: f.createdAt,
@@ -1195,13 +1279,20 @@ router.get('/files', authenticate, authorize(INVENTORY_READ_ROLES), async (req: 
 router.post('/files', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
   try {
     const { name, url, fileType, fileSize, brand, model, category, itemId, description } = req.body;
-    if (!name || !url) {
+    if (!name || !String(name).trim() || !url || typeof url !== 'string' || !String(url).trim()) {
       return res.status(400).json({ error: 'File name and file URL are required.' });
+    }
+
+    const safeUrl = sanitizeSafeMediaUrl(url);
+    if (!safeUrl) {
+      return res.status(400).json({
+        error: 'Invalid or unsafe file URL. Only verified http(s) URLs or /uploads/ /assets/ paths are permitted.',
+      });
     }
 
     const fileId = uuidv4();
     const meta = {
-      fileType: fileType || (url.endsWith('.pdf') ? 'pdf' : 'image'),
+      fileType: fileType || (safeUrl.toLowerCase().endsWith('.pdf') ? 'pdf' : 'image'),
       fileSize: fileSize || 0,
       uploadedById: req.user!.id,
       uploadedByName: req.user!.name,
@@ -1209,13 +1300,13 @@ router.post('/files', authenticate, authorize(INVENTORY_MANAGERS), async (req: A
 
     const newFileRecord = {
       id: fileId,
-      name: name.trim(),
+      name: String(name).trim(),
       brand: brand ? String(brand).trim() : null,
       model: model ? String(model).trim() : null,
       category: category ? String(category).trim() : 'Technical Documentation',
       sku: `FILE-${Date.now().toString().slice(-6)}`,
       compatibility: itemId ? String(itemId) : null,
-      imageUrl: url.trim(),
+      imageUrl: safeUrl,
       description: description ? String(description).trim() : null,
       notes: JSON.stringify(meta),
       status: 'INVENTORY_FILE',
@@ -1243,7 +1334,7 @@ router.post('/files', authenticate, authorize(INVENTORY_MANAGERS), async (req: A
       action: 'INVENTORY_FILE_UPLOADED',
       resource: 'InventoryFile',
       resourceId: fileId,
-      details: { name, brand, model, category, itemId, url },
+      details: { name: newFileRecord.name, brand, model, category, itemId, url: safeUrl },
     });
 
     await broadcastServerChange('InventoryFile', 'CREATE', fileId, newFileRecord);
@@ -1257,7 +1348,7 @@ router.post('/files', authenticate, authorize(INVENTORY_MANAGERS), async (req: A
         model: created.model,
         category: created.category,
         itemId: created.compatibility || null,
-        url: created.imageUrl,
+        url: sanitizeSafeMediaUrl(created.imageUrl),
         description: created.description,
         fileType: meta.fileType,
         fileSize: meta.fileSize,
@@ -1275,11 +1366,23 @@ router.post('/files', authenticate, authorize(INVENTORY_MANAGERS), async (req: A
 router.patch('/files/:id', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { name, description } = req.body;
+    const { name, description, url } = req.body;
 
     const updates: any = { updatedAt: new Date().toISOString() };
-    if (name) updates.name = String(name).trim();
+    if (name !== undefined) {
+      if (typeof name !== 'string' || !name.trim()) {
+        return res.status(400).json({ error: 'File name cannot be empty.' });
+      }
+      updates.name = name.trim();
+    }
     if (description !== undefined) updates.description = description ? String(description).trim() : null;
+    if (url !== undefined) {
+      const safeUrl = sanitizeSafeMediaUrl(url);
+      if (!safeUrl) {
+        return res.status(400).json({ error: 'Invalid or unsafe file URL.' });
+      }
+      updates.imageUrl = safeUrl;
+    }
 
     const { data: updated, error } = await supabaseAdmin
       .from('InventoryItem')
@@ -1303,7 +1406,14 @@ router.patch('/files/:id', authenticate, authorize(INVENTORY_MANAGERS), async (r
 
     await broadcastServerChange('InventoryFile', 'UPDATE', id, updated);
 
-    return res.json({ success: true, file: updated });
+    return res.json({
+      success: true,
+      file: {
+        ...updated,
+        imageUrl: sanitizeSafeMediaUrl(updated.imageUrl),
+        url: sanitizeSafeMediaUrl(updated.imageUrl),
+      },
+    });
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to update file details.' });
   }
@@ -1433,6 +1543,14 @@ router.post('/', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRe
       return res.status(400).json({ error: 'Item name is required.' });
     }
 
+    let safeImageUrl: string | null = null;
+    if (imageUrl !== undefined && imageUrl !== null && String(imageUrl).trim() !== '') {
+      if (!isSafeHttpOrUploadUrl(imageUrl)) {
+        return res.status(400).json({ error: 'Invalid or unsafe item image URL.' });
+      }
+      safeImageUrl = String(imageUrl).trim();
+    }
+
     const initialStock = parseInt(currentStock || '0', 10) || 0;
     const newItem = {
       id: uuidv4(),
@@ -1453,7 +1571,7 @@ router.post('/', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRe
       storageLocation: storageLocation ? storageLocation.trim() : null,
       description: description ? description.trim() : null,
       notes: notes ? notes.trim() : null,
-      imageUrl: imageUrl || null,
+      imageUrl: safeImageUrl,
       status: status || 'ACTIVE',
       createdById: req.user!.id,
       createdAt: new Date().toISOString(),
@@ -1544,6 +1662,13 @@ router.patch('/:id', authenticate, authorize(INVENTORY_MANAGERS), async (req: Au
             ? rawBody[field].trim() || null
             : rawBody[field];
       }
+    }
+
+    if (rawBody.imageUrl !== undefined && rawBody.imageUrl !== null && String(rawBody.imageUrl).trim() !== '') {
+      if (!isSafeHttpOrUploadUrl(rawBody.imageUrl)) {
+        return res.status(400).json({ error: 'Invalid or unsafe item image URL.' });
+      }
+      updateData.imageUrl = String(rawBody.imageUrl).trim();
     }
 
     if (rawBody.status !== undefined) {

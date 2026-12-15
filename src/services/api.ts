@@ -136,8 +136,27 @@ export async function refreshAuthSession(): Promise<{ token: string | null; reas
 
 
 async function request<T = any>(endpoint: string, options: any = {}): Promise<T> {
-  const { token } = useAuthStore.getState();
+  let { token } = useAuthStore.getState();
   const deviceId = getDeviceIdentifier();
+
+  if (
+    token &&
+    isJwtExpired(token, 30_000) &&
+    !endpoint.includes('/auth/refresh') &&
+    !endpoint.includes('/auth/login') &&
+    !endpoint.includes('/auth/logout')
+  ) {
+    const refreshed = await doRefreshToken();
+    if (refreshed) {
+      token = refreshed;
+    } else if (lastRefreshFailureReason === 'expired' || lastRefreshFailureReason === 'inactivity') {
+      const errObj = new Error('Session expired. Please login again.') as any;
+      errObj.status = 401;
+      errObj.code = 401;
+      errObj.isSessionExpired = true;
+      throw errObj;
+    }
+  }
 
   const headers = {
     ...options.headers,

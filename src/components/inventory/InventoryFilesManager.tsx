@@ -43,6 +43,7 @@ import {
 import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { sanitizeSafeFilePreviewUrl } from '@/lib/urlValidation';
 import { format } from 'date-fns';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
@@ -175,11 +176,11 @@ export function InventoryFilesManager({
       return f.fileType?.includes('pdf') || f.url?.toLowerCase().endsWith('.pdf');
     }
     if (typeFilter === 'IMAGE') {
-      return f.fileType?.includes('image') || /\.(png|jpe?g|webp|gif|svg)$/i.test(f.url || '');
+      return f.fileType?.includes('image') || /\.(png|jpe?g|webp|gif)$/i.test(f.url || '');
     }
     if (typeFilter === 'OTHER') {
       const isPdf = f.fileType?.includes('pdf') || f.url?.toLowerCase().endsWith('.pdf');
-      const isImg = f.fileType?.includes('image') || /\.(png|jpe?g|webp|gif|svg)$/i.test(f.url || '');
+      const isImg = f.fileType?.includes('image') || /\.(png|jpe?g|webp|gif)$/i.test(f.url || '');
       return !isPdf && !isImg;
     }
     return true;
@@ -206,9 +207,10 @@ export function InventoryFilesManager({
 
   // Helper for File Icon
   const getFileIcon = (file: InventoryFileItem) => {
-    const isPdf = file.fileType?.includes('pdf') || file.url?.toLowerCase().endsWith('.pdf');
-    const isImg = file.fileType?.includes('image') || /\.(png|jpe?g|webp|gif|svg)$/i.test(file.url || '');
-    const isZip = /\.(zip|rar|7z|tar|gz)$/i.test(file.url || '');
+    const safeUrl = sanitizeSafeFilePreviewUrl(file.url) || '';
+    const isPdf = file.fileType?.includes('pdf') || safeUrl.toLowerCase().endsWith('.pdf');
+    const isImg = file.fileType?.includes('image') || /\.(png|jpe?g|webp|gif)$/i.test(safeUrl);
+    const isZip = /\.(zip|rar|7z|tar|gz)$/i.test(safeUrl);
 
     if (isPdf) return <FileText className="h-5 w-5 text-rose-500" />;
     if (isImg) return <ImageIcon className="h-5 w-5 text-emerald-500" />;
@@ -473,8 +475,9 @@ export function InventoryFilesManager({
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {paginatedFiles.data.map(file => {
-              const isImage = file.fileType?.includes('image') || /\.(png|jpe?g|webp|gif|svg)$/i.test(file.url || '');
-              const isPdf = file.fileType?.includes('pdf') || file.url?.toLowerCase().endsWith('.pdf');
+              const safeFileUrl = sanitizeSafeFilePreviewUrl(file.url);
+              const isImage = Boolean(safeFileUrl) && (file.fileType?.includes('image') || /\.(png|jpe?g|webp|gif)$/i.test(safeFileUrl || ''));
+              const isPdf = Boolean(safeFileUrl) && (file.fileType?.includes('pdf') || (safeFileUrl || '').toLowerCase().endsWith('.pdf'));
 
               return (
                 <Card 
@@ -531,17 +534,26 @@ export function InventoryFilesManager({
                           <Eye className="h-3.5 w-3.5" />
                         </Button>
                       </Tooltip>
-                      <Tooltip content="Direct Download" side="top">
-                        <a
-                          href={file.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          download={file.name}
-                          aria-label="Direct Download"
-                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors inline-flex items-center justify-center"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                        </a>
+                      <Tooltip content={safeFileUrl ? "Direct Download" : "Blocked unsafe URL"} side="top">
+                        {safeFileUrl ? (
+                          <a
+                            href={safeFileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download={file.name}
+                            aria-label="Direct Download"
+                            className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors inline-flex items-center justify-center"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                          </a>
+                        ) : (
+                          <span
+                            aria-label="Blocked unsafe download URL"
+                            className="p-1.5 rounded-lg text-slate-300 dark:text-slate-600 cursor-not-allowed inline-flex items-center justify-center"
+                          >
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                          </span>
+                        )}
                       </Tooltip>
                     </div>
 
@@ -632,7 +644,7 @@ export function InventoryFilesManager({
                 ref={fileInputRef} 
                 onChange={handleFileSelect} 
                 className="hidden"
-                accept=".pdf,.png,.jpg,.jpeg,.webp,.svg,.txt,.doc,.docx,.xls,.xlsx,.zip,.rar"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.doc,.docx,.xls,.xlsx,.zip,.rar"
               />
               {selectedUploadFile ? (
                 <>
@@ -865,48 +877,74 @@ export function InventoryFilesManager({
           </DialogHeader>
 
           <div className="mts-surface-secondary flex-1 overflow-auto my-3 min-h-[300px] flex items-center justify-center bg-slate-100 dark:bg-slate-800 rounded-2xl p-2">
-            {selectedFile?.url && (
-              selectedFile.fileType?.includes('image') || /\.(png|jpe?g|webp|gif|svg)$/i.test(selectedFile.url) ? (
-                <img 
-                  src={selectedFile.url} 
-                  alt={selectedFile.name} 
-                  className="max-h-[60vh] max-w-full object-contain rounded-xl"
-                  referrerPolicy="no-referrer"
-                />
-              ) : selectedFile.fileType?.includes('pdf') || selectedFile.url.toLowerCase().endsWith('.pdf') ? (
-                <iframe 
-                  src={selectedFile.url} 
-                  title={selectedFile.name} 
-                  className="w-full h-[60vh] rounded-xl border-none"
-                />
-              ) : (
+            {(() => {
+              const safeSelectedUrl = sanitizeSafeFilePreviewUrl(selectedFile?.url);
+              if (!selectedFile?.url || !safeSelectedUrl) {
+                return (
+                  <div className="text-center p-8 space-y-3">
+                    <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto" />
+                    <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold">
+                      File preview and download are blocked because the file URL uses an unsupported or unsafe format.
+                    </p>
+                  </div>
+                );
+              }
+              const isSafeImage = selectedFile.fileType?.includes('image') || /\.(png|jpe?g|webp|gif)$/i.test(safeSelectedUrl);
+              const isSafePdf = selectedFile.fileType?.includes('pdf') || safeSelectedUrl.toLowerCase().endsWith('.pdf');
+              if (isSafeImage) {
+                return (
+                  <img
+                    src={safeSelectedUrl}
+                    alt={selectedFile.name}
+                    className="max-h-[60vh] max-w-full object-contain rounded-xl"
+                    referrerPolicy="no-referrer"
+                  />
+                );
+              }
+              if (isSafePdf) {
+                return (
+                  <iframe
+                    src={safeSelectedUrl}
+                    title={selectedFile.name}
+                    sandbox=""
+                    referrerPolicy="no-referrer"
+                    className="w-full h-[60vh] rounded-xl border-none"
+                  />
+                );
+              }
+              return (
                 <div className="text-center p-8 space-y-3">
                   <FileText className="h-16 w-16 text-slate-400 mx-auto" />
                   <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold">Preview not supported for this file format.</p>
                   <a
-                    href={selectedFile.url}
+                    href={safeSelectedUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     download={selectedFile.name}
                     className="mts-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-black text-white text-xs font-bold"
                   >
                     <Download className="h-4 w-4" /> Download to View
                   </a>
                 </div>
-              )
-            )}
+              );
+            })()}
           </div>
 
           <DialogFooter className="gap-2">
-            <a
-              href={selectedFile?.url}
-              target="_blank"
-              rel="noreferrer"
-              download={selectedFile?.name}
-              className="mts-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <Download className="h-3.5 w-3.5" /> Download
-            </a>
+            {(() => {
+              const safeSelectedUrl = sanitizeSafeFilePreviewUrl(selectedFile?.url);
+              return safeSelectedUrl ? (
+                <a
+                  href={safeSelectedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download={selectedFile?.name}
+                  className="mts-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <Download className="h-3.5 w-3.5" /> Download
+                </a>
+              ) : null;
+            })()}
             <Button type="button" onClick={() => setIsPreviewOpen(false)} className="mts-btn-primary rounded-xl h-10 bg-black text-white font-bold text-xs px-6">
               Close Preview
             </Button>
