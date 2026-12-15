@@ -122,7 +122,13 @@ router.post(
           });
         }
 
-        // Local asset storage fallback when Cloudinary is absent
+        // Local asset storage fallback when Cloudinary is absent (dev/non-serverless only)
+        if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') {
+          return res.status(503).json({
+            error:
+              'Cloud media storage (Cloudinary) is not configured in this production environment. Please configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.',
+          });
+        }
         const uploadDir = path.join(process.cwd(), 'public', 'assets', 'images');
         if (!fs.existsSync(uploadDir)) {
           fs.mkdirSync(uploadDir, { recursive: true });
@@ -178,7 +184,13 @@ router.post(
           });
         }
 
-        // Parse and save base64 locally fallback
+        // Parse and save base64 locally fallback (dev/non-serverless only)
+        if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') {
+          return res.status(503).json({
+            error:
+              'Cloud media storage (Cloudinary) is not configured in this production environment. Please configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.',
+          });
+        }
         const uploadDir = path.join(process.cwd(), 'public', 'assets', 'images');
         if (!fs.existsSync(uploadDir)) {
           fs.mkdirSync(uploadDir, { recursive: true });

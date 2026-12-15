@@ -180,7 +180,7 @@ test('Backend & Frontend Real-Time Badge Architecture Integrity', () => {
 
   // 5. Real-time cache invalidation and local mutation sync
   assert.match(apiContent, /mts-badges-refresh/);
-  assert.match(realtimeContent, /'Attendance'/);
+  assert.match(realtimeContent, /'attendance'/);
   assert.match(realtimeContent, /repairtransfer/);
 
   // 6. Technician Manager payload & terminal status exclusions

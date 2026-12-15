@@ -113,7 +113,20 @@ function parseValidatedBase64Payload(
 
 // Local storage fallback helpers when Cloudinary is not configured.
 // Always uses CSPRNG UUID filename and server-verified MIME extension (ignores client originalname).
+class StorageUnavailableError extends Error {
+  status = 503;
+  constructor(message: string) {
+    super(message);
+    this.name = 'StorageUnavailableError';
+  }
+}
+
 function saveVerifiedBufferLocally(buffer: Buffer, mime: string, ext: string) {
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') {
+    throw new StorageUnavailableError(
+      'Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.'
+    );
+  }
   const uploadsDir = path.join(process.cwd(), 'uploads');
   if (!fs.existsSync(uploadsDir)) {
     try { fs.mkdirSync(uploadsDir, { recursive: true }); } catch (_) {}
@@ -325,7 +338,8 @@ router.post('/', authenticate, authorize(UPLOAD_STAFF_ROLES), upload.single('fil
     return res.status(400).json({ error: 'No file or image content provided in request.' });
   } catch (err: any) {
     console.error('[UPLOAD ROUTE ERROR]', err);
-    return res.status(500).json({
+    const status = typeof err?.status === 'number' ? err.status : 500;
+    return res.status(status).json({
       error: err.message || 'Failed to upload asset.',
     });
   }
@@ -439,7 +453,8 @@ router.post('/pdf', authenticate, authorize(UPLOAD_STAFF_ROLES), upload.single('
     });
   } catch (err: any) {
     console.error('[PDF UPLOAD ERROR]', err);
-    return res.status(500).json({
+    const status = typeof err?.status === 'number' ? err.status : 500;
+    return res.status(status).json({
       error: err.message || 'Failed to upload PDF.',
     });
   }

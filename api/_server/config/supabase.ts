@@ -28,15 +28,24 @@ const ephemeralGlobal = globalThis as typeof globalThis & {
   __mtsEphemeralRefreshSecret?: string;
 };
 
+const productionConfigErrors: string[] = [];
+
 function resolveRequiredSecret(envName: 'JWT_SECRET' | 'REFRESH_SECRET'): string {
   const raw = (process.env[envName] || '').trim();
-  const isWeakOrMissing = !raw || raw.length < 32 || isPlaceholderValue(raw);
+  const isMissing = !raw;
+  const isShort = raw.length > 0 && raw.length < 32;
+  const isPlaceholder = raw.length > 0 && isPlaceholderValue(raw);
+  const isWeakOrMissing = isMissing || isShort || isPlaceholder;
 
   if (isProductionRuntime) {
     if (isWeakOrMissing) {
-      throw new Error(
-        `[FATAL SECURITY CONFIG] ${envName} must be set to a strong secret (>= 32 characters) in production.`
-      );
+      const reason = isMissing
+        ? 'missing'
+        : isPlaceholder
+          ? 'placeholder/legacy fallback value rejected'
+          : 'shorter than 32 characters';
+      productionConfigErrors.push(`${envName} (${reason})`);
+      return '';
     }
     return raw;
   }
@@ -64,10 +73,13 @@ function resolveRequiredSecret(envName: 'JWT_SECRET' | 'REFRESH_SECRET'): string
 const resolvedJwtSecret = resolveRequiredSecret('JWT_SECRET');
 const resolvedRefreshSecret = resolveRequiredSecret('REFRESH_SECRET');
 
-if (isProductionRuntime && resolvedJwtSecret === resolvedRefreshSecret) {
-  throw new Error(
-    '[FATAL SECURITY CONFIG] REFRESH_SECRET must be distinct from JWT_SECRET in production.'
-  );
+if (
+  isProductionRuntime &&
+  resolvedJwtSecret &&
+  resolvedRefreshSecret &&
+  resolvedJwtSecret === resolvedRefreshSecret
+) {
+  productionConfigErrors.push('REFRESH_SECRET (must be distinct from JWT_SECRET)');
 }
 
 const DEV_PUBLIC_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
@@ -76,7 +88,9 @@ const DEV_PUBLIC_SUPABASE_ANON_KEY =
 
 const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
 if (isProductionRuntime && (!rawUrl || isPlaceholderValue(rawUrl) || !rawUrl.startsWith('http'))) {
-  throw new Error('[FATAL SECURITY CONFIG] SUPABASE_URL must be configured in production.');
+  productionConfigErrors.push(
+    !rawUrl ? 'SUPABASE_URL (missing; also checked VITE_SUPABASE_URL)' : 'SUPABASE_URL (invalid or placeholder URL)'
+  );
 }
 const SUPABASE_URL =
   rawUrl && !isPlaceholderValue(rawUrl) && rawUrl.startsWith('http')
@@ -90,8 +104,10 @@ const SUPABASE_SERVICE_ROLE_KEY =
     : undefined;
 
 if (isProductionRuntime && !SUPABASE_SERVICE_ROLE_KEY) {
-  throw new Error(
-    '[FATAL SECURITY CONFIG] SUPABASE_SERVICE_ROLE_KEY must be configured on the server in production.'
+  productionConfigErrors.push(
+    !rawServiceRoleKey
+      ? 'SUPABASE_SERVICE_ROLE_KEY (missing)'
+      : 'SUPABASE_SERVICE_ROLE_KEY (placeholder or invalid length)'
   );
 }
 
@@ -101,12 +117,29 @@ const rawAnonKey = (
   ''
 ).trim();
 if (isProductionRuntime && (!rawAnonKey || isPlaceholderValue(rawAnonKey) || rawAnonKey.length < 50)) {
-  throw new Error('[FATAL SECURITY CONFIG] SUPABASE_ANON_KEY must be configured in production.');
+  productionConfigErrors.push(
+    !rawAnonKey
+      ? 'SUPABASE_ANON_KEY (missing; also checked VITE_SUPABASE_ANON_KEY)'
+      : 'SUPABASE_ANON_KEY (placeholder or invalid length)'
+  );
 }
 const SUPABASE_ANON_KEY =
   rawAnonKey && !isPlaceholderValue(rawAnonKey) && rawAnonKey.length >= 50
     ? rawAnonKey
     : DEV_PUBLIC_SUPABASE_ANON_KEY;
+
+if (isProductionRuntime && productionConfigErrors.length > 0) {
+  const diagnosticPayload = {
+    runtime: process.env.VERCEL === '1' ? 'vercel' : 'node-production',
+    nodeEnv: process.env.NODE_ENV || 'unset',
+    vercelEnv: process.env.VERCEL_ENV || 'unset',
+    failedChecks: productionConfigErrors,
+  };
+  console.error('[FATAL SECURITY CONFIG] Production startup aborted:', JSON.stringify(diagnosticPayload));
+  throw new Error(
+    `[FATAL SECURITY CONFIG] Invalid or missing production configuration: ${productionConfigErrors.join('; ')}`
+  );
+}
 
 const SUPABASE_QUERY_TIMEOUT_MS = 12_000;
 

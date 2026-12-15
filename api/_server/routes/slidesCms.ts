@@ -163,6 +163,13 @@ function extractImageDimensions(
 }
 
 function saveBannerImageLocally(buffer: Buffer, mimeType: string) {
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') {
+    const err: any = new Error(
+      'Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.'
+    );
+    err.status = 503;
+    throw err;
+  }
   const uploadsDir = path.join(process.cwd(), 'uploads');
   if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });

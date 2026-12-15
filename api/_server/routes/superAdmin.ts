@@ -686,15 +686,15 @@ router.post(
 
       const filename = targetConfig.filename;
       const publicDir = path.join(process.cwd(), 'public', 'images', 'team');
-      if (!fs.existsSync(publicDir)) {
-        fs.mkdirSync(publicDir, { recursive: true });
-      }
-
       const publicFilePath = path.join(publicDir, filename);
       const tempFilename = `.${filename}.${Date.now()}-${uuidv4().substring(0, 8)}.tmp`;
       const tempFilePath = path.join(publicDir, tempFilename);
 
       try {
+        if (!fs.existsSync(publicDir)) {
+          fs.mkdirSync(publicDir, { recursive: true });
+        }
+
         // Step 1: Write to temporary file first (preserves existing image if write fails)
         fs.writeFileSync(tempFilePath, fileBuffer);
 
@@ -709,7 +709,13 @@ router.post(
         if (fs.existsSync(tempFilePath)) {
           try { fs.unlinkSync(tempFilePath); } catch (_) {}
         }
+        const code = writeErr?.code;
         console.error('[LEADERSHIP PHOTO STORAGE ERROR]', writeErr?.message || writeErr);
+        if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
+          return res.status(503).json({
+            error: 'Server filesystem is read-only in this deployment. Configure persistent cloud media storage for runtime photo updates.',
+          });
+        }
         return res.status(500).json({ error: 'Failed to safely store the new leadership photo.' });
       }
 
