@@ -8,10 +8,11 @@ import fs17 from "fs";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt2 from "jsonwebtoken";
-import crypto5 from "crypto";
+import crypto7 from "crypto";
 import { v4 as uuidv42 } from "uuid";
 
 // api/_server/config/supabase.ts
+import crypto3 from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
 
@@ -233,7 +234,7 @@ function telemetryMiddleware(req, res, next) {
   const originalWriteHead = res.writeHead.bind(res);
   let headerInjected = false;
   res.writeHead = function(statusCode, ...rest) {
-    if (!headerInjected && !res.headersSent) {
+    if (!headerInjected && !res.headersSent && process.env.NODE_ENV !== "production") {
       headerInjected = true;
       const elapsedMs = Number(process.hrtime.bigint() - ctx.startTimeNs) / 1e6;
       try {
@@ -401,83 +402,86 @@ function getPerformanceSummary() {
 
 // api/_server/config/supabase.ts
 dotenv.config();
-var PRODUCTION_SUPABASE_URL = "https://pirynpugkiurjobrqiqg.supabase.co";
-var PRODUCTION_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w";
-var rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
-var SUPABASE_URL = !rawUrl || rawUrl.includes("your-project") || rawUrl.includes("example.com") || !rawUrl.startsWith("http") ? PRODUCTION_SUPABASE_URL : rawUrl;
-var rawKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
-var SUPABASE_ANON_KEY = !rawKey || rawKey.includes("...") || rawKey.length < 50 ? PRODUCTION_SUPABASE_ANON_KEY : rawKey;
-var SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY.includes("...") && process.env.SUPABASE_SERVICE_ROLE_KEY.length > 50 ? process.env.SUPABASE_SERVICE_ROLE_KEY : void 0;
-var SUPABASE_QUERY_TIMEOUT_MS = 12e3;
-var SUPABASE_AUTH_TIMEOUT_MS = 6e3;
-var cachedAdminAuthToken = null;
-var adminAuthTokenExpiresAt = 0;
-var adminLoginPromise = null;
-async function getSystemAuthToken() {
-  if (SUPABASE_SERVICE_ROLE_KEY) return null;
-  if (cachedAdminAuthToken && Date.now() < adminAuthTokenExpiresAt) {
-    return cachedAdminAuthToken;
-  }
-  if (adminLoginPromise) {
-    return adminLoginPromise;
-  }
-  adminLoginPromise = (async () => {
-    try {
-      const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: {
-          fetch: (url, options = {}) => fetchWithResilience(url, {
-            ...options,
-            timeoutMs: SUPABASE_AUTH_TIMEOUT_MS,
-            retries: 0,
-            idempotent: false,
-            label: "supabase-system-auth"
-          })
-        }
-      });
-      const authAttempts = [
-        { email: "admin@mtslab.com", password: "admin123" },
-        { email: "mtsmobilelab@gmail.com", password: "admin123" },
-        { email: "manojacharya526@gmail.com", password: "admin123" }
-      ];
-      for (const cred of authAttempts) {
-        try {
-          const { data, error } = await withTimeout(
-            () => authClient.auth.signInWithPassword(cred),
-            SUPABASE_AUTH_TIMEOUT_MS,
-            "supabase-system-signin"
-          );
-          if (!error && data?.session?.access_token) {
-            cachedAdminAuthToken = data.session.access_token;
-            const expiresIn = data.session.expires_in || 3600;
-            adminAuthTokenExpiresAt = Date.now() + Math.max(300, expiresIn - 60) * 1e3;
-            return cachedAdminAuthToken;
-          }
-        } catch (_) {
-        }
-      }
-      return null;
-    } catch (e) {
-      console.warn("[SUPABASE SYSTEM AUTH WARN]", e);
-      return null;
-    } finally {
-      adminLoginPromise = null;
-    }
-  })();
-  return adminLoginPromise;
+var isProductionRuntime = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+function isPlaceholderValue(val) {
+  if (!val) return true;
+  const lower = val.toLowerCase();
+  return lower.includes("your-project") || lower.includes("example.com") || lower.includes("placeholder") || lower.includes("changeme") || lower.includes("dev-secret") || lower.startsWith("mts-lab-") && lower.includes("secret") || val.includes("...");
 }
-async function timedSupabaseFetch(url, options = {}, attachAdminToken) {
-  if (attachAdminToken && !SUPABASE_SERVICE_ROLE_KEY) {
-    try {
-      const token = await getSystemAuthToken();
-      if (token) {
-        const headers = new Headers(options.headers || {});
-        headers.set("Authorization", `Bearer ${token}`);
-        options = { ...options, headers };
-      }
-    } catch (_) {
+var ephemeralGlobal = globalThis;
+var productionConfigErrors = [];
+function resolveRequiredSecret(envName) {
+  const raw = (process.env[envName] || "").trim();
+  const isMissing = !raw;
+  const isShort = raw.length > 0 && raw.length < 32;
+  const isPlaceholder = raw.length > 0 && isPlaceholderValue(raw);
+  const isWeakOrMissing = isMissing || isShort || isPlaceholder;
+  if (isProductionRuntime) {
+    if (isWeakOrMissing) {
+      const reason = isMissing ? "missing" : isPlaceholder ? "placeholder/legacy fallback value rejected" : "shorter than 32 characters";
+      productionConfigErrors.push(`${envName} (${reason})`);
+      return "";
     }
+    return raw;
   }
+  if (!isWeakOrMissing) {
+    return raw;
+  }
+  if (envName === "JWT_SECRET") {
+    if (!ephemeralGlobal.__mtsEphemeralJwtSecret) {
+      ephemeralGlobal.__mtsEphemeralJwtSecret = crypto3.randomBytes(32).toString("hex");
+      console.warn("[SECURITY CONFIG] JWT_SECRET not configured; using ephemeral in-memory dev/test secret.");
+    }
+    return ephemeralGlobal.__mtsEphemeralJwtSecret;
+  }
+  if (!ephemeralGlobal.__mtsEphemeralRefreshSecret) {
+    ephemeralGlobal.__mtsEphemeralRefreshSecret = crypto3.randomBytes(32).toString("hex");
+    console.warn("[SECURITY CONFIG] REFRESH_SECRET not configured; using ephemeral in-memory dev/test secret.");
+  }
+  return ephemeralGlobal.__mtsEphemeralRefreshSecret;
+}
+var resolvedJwtSecret = resolveRequiredSecret("JWT_SECRET");
+var resolvedRefreshSecret = resolveRequiredSecret("REFRESH_SECRET");
+if (isProductionRuntime && resolvedJwtSecret && resolvedRefreshSecret && resolvedJwtSecret === resolvedRefreshSecret) {
+  productionConfigErrors.push("REFRESH_SECRET (must be distinct from JWT_SECRET)");
+}
+var DEV_PUBLIC_SUPABASE_URL = "https://pirynpugkiurjobrqiqg.supabase.co";
+var DEV_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w";
+var rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+if (isProductionRuntime && (!rawUrl || isPlaceholderValue(rawUrl) || !rawUrl.startsWith("http"))) {
+  productionConfigErrors.push(
+    !rawUrl ? "SUPABASE_URL (missing; also checked VITE_SUPABASE_URL)" : "SUPABASE_URL (invalid or placeholder URL)"
+  );
+}
+var SUPABASE_URL = rawUrl && !isPlaceholderValue(rawUrl) && rawUrl.startsWith("http") ? rawUrl : DEV_PUBLIC_SUPABASE_URL;
+var rawServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+var SUPABASE_SERVICE_ROLE_KEY = rawServiceRoleKey && !isPlaceholderValue(rawServiceRoleKey) && rawServiceRoleKey.length > 50 ? rawServiceRoleKey : void 0;
+if (isProductionRuntime && !SUPABASE_SERVICE_ROLE_KEY) {
+  productionConfigErrors.push(
+    !rawServiceRoleKey ? "SUPABASE_SERVICE_ROLE_KEY (missing)" : "SUPABASE_SERVICE_ROLE_KEY (placeholder or invalid length)"
+  );
+}
+var rawAnonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+if (isProductionRuntime && (!rawAnonKey || isPlaceholderValue(rawAnonKey) || rawAnonKey.length < 50)) {
+  productionConfigErrors.push(
+    !rawAnonKey ? "SUPABASE_ANON_KEY (missing; also checked VITE_SUPABASE_ANON_KEY)" : "SUPABASE_ANON_KEY (placeholder or invalid length)"
+  );
+}
+var SUPABASE_ANON_KEY = rawAnonKey && !isPlaceholderValue(rawAnonKey) && rawAnonKey.length >= 50 ? rawAnonKey : DEV_PUBLIC_SUPABASE_ANON_KEY;
+if (isProductionRuntime && productionConfigErrors.length > 0) {
+  const diagnosticPayload = {
+    runtime: process.env.VERCEL === "1" ? "vercel" : "node-production",
+    nodeEnv: process.env.NODE_ENV || "unset",
+    vercelEnv: process.env.VERCEL_ENV || "unset",
+    failedChecks: productionConfigErrors
+  };
+  console.error("[FATAL SECURITY CONFIG] Production startup aborted:", JSON.stringify(diagnosticPayload));
+  throw new Error(
+    `[FATAL SECURITY CONFIG] Invalid or missing production configuration: ${productionConfigErrors.join("; ")}`
+  );
+}
+var SUPABASE_QUERY_TIMEOUT_MS = 12e3;
+async function timedSupabaseFetch(url, options = {}) {
   const startedAt = performance.now();
   try {
     return await fetchWithResilience(url, {
@@ -500,7 +504,7 @@ var supabaseAdmin = createClient(
       autoRefreshToken: false
     },
     global: {
-      fetch: (url, options = {}) => timedSupabaseFetch(url, options, true)
+      fetch: (url, options = {}) => timedSupabaseFetch(url, options)
     }
   }
 );
@@ -513,7 +517,7 @@ var supabasePublic = createClient(
       autoRefreshToken: false
     },
     global: {
-      fetch: (url, options = {}) => timedSupabaseFetch(url, options, false)
+      fetch: (url, options = {}) => timedSupabaseFetch(url, options)
     }
   }
 );
@@ -543,8 +547,8 @@ function getCloudinaryCredentials() {
 var config = {
   supabaseUrl: SUPABASE_URL,
   supabaseAnonKey: SUPABASE_ANON_KEY,
-  jwtSecret: process.env.JWT_SECRET || "mts-lab-super-secret-key-2026",
-  refreshSecret: process.env.REFRESH_SECRET || "mts-lab-refresh-secret-key-2026",
+  jwtSecret: resolvedJwtSecret,
+  refreshSecret: resolvedRefreshSecret,
   appUrl: process.env.APP_URL || "http://localhost:3000",
   get cloudinaryCloudName() {
     return getCloudinaryCredentials().cloudName;
@@ -562,8 +566,126 @@ var config = {
 };
 
 // api/_server/middleware/auth.ts
-import crypto3 from "node:crypto";
+import crypto4 from "node:crypto";
 import jwt from "jsonwebtoken";
+
+// api/_server/utils/securityHelpers.ts
+var SAFE_UPLOAD_MIME_EXTENSIONS = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+  "application/pdf": ".pdf"
+};
+var UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isValidUuid(value) {
+  return typeof value === "string" && UUID_REGEX.test(value.trim());
+}
+function sanitizePostgrestTerm(raw, maxLength = 120) {
+  return String(raw ?? "").replace(/[\0\r\n,;()'"\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
+}
+function sanitizePostgrestLikeTerm(raw, maxLength = 160) {
+  return sanitizePostgrestTerm(raw, maxLength).replace(/[*%]/g, "").trim();
+}
+function isSafeHttpOrUploadUrl(raw) {
+  if (typeof raw !== "string") return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048) return false;
+  if (trimmed.startsWith("/uploads/") || trimmed.startsWith("/assets/")) {
+    return !trimmed.includes("..");
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+var rateLimitStore = /* @__PURE__ */ new Map();
+function checkRateLimit(bucket, key, maxRequests, windowMs) {
+  const now = Date.now();
+  const compositeKey = `${bucket}:${key || "anonymous"}`;
+  const cutoff = now - windowMs;
+  const existing = rateLimitStore.get(compositeKey);
+  const recent = existing ? existing.timestamps.filter((ts) => ts > cutoff) : [];
+  if (recent.length >= maxRequests) {
+    const oldest = recent[0] || now;
+    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1e3));
+    rateLimitStore.set(compositeKey, { timestamps: recent });
+    return { allowed: false, retryAfterSeconds, remaining: 0 };
+  }
+  recent.push(now);
+  rateLimitStore.set(compositeKey, { timestamps: recent });
+  if (rateLimitStore.size > 5e3) {
+    for (const [k, entry] of rateLimitStore.entries()) {
+      if (entry.timestamps.every((ts) => ts <= cutoff)) {
+        rateLimitStore.delete(k);
+      }
+    }
+  }
+  return {
+    allowed: true,
+    retryAfterSeconds: 0,
+    remaining: Math.max(0, maxRequests - recent.length)
+  };
+}
+function escapeHtml(raw) {
+  return String(raw ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function sanitizeSpreadsheetCell(value) {
+  if (typeof value !== "string") {
+    return value;
+  }
+  const trimmedStart = value.replace(/^[\s\uFEFF\xA0]+/, "");
+  if (trimmedStart.length > 0 && (trimmedStart.startsWith("=") || trimmedStart.startsWith("+") || trimmedStart.startsWith("-") || trimmedStart.startsWith("@") || value.startsWith("	") || value.startsWith("\r"))) {
+    return `'${value}`;
+  }
+  return value;
+}
+function detectSafeFileSignature(buffer) {
+  if (!buffer || buffer.length < 4) return null;
+  if (buffer.length >= 5 && buffer[0] === 37 && buffer[1] === 80 && buffer[2] === 68 && buffer[3] === 70 && buffer[4] === 45) {
+    return { mime: "application/pdf", ext: ".pdf" };
+  }
+  if (buffer.length >= 8 && buffer[0] === 137 && buffer[1] === 80 && buffer[2] === 78 && buffer[3] === 71 && buffer[4] === 13 && buffer[5] === 10 && buffer[6] === 26 && buffer[7] === 10) {
+    return { mime: "image/png", ext: ".png" };
+  }
+  if (buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255) {
+    return { mime: "image/jpeg", ext: ".jpg" };
+  }
+  if (buffer.length >= 6) {
+    const sig = buffer.subarray(0, 6).toString("ascii");
+    if (sig === "GIF87a" || sig === "GIF89a") {
+      return { mime: "image/gif", ext: ".gif" };
+    }
+  }
+  if (buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP") {
+    return { mime: "image/webp", ext: ".webp" };
+  }
+  return null;
+}
+function validateSafeUploadedBuffer(buffer, claimedMime, allowedMimes = new Set(Object.keys(SAFE_UPLOAD_MIME_EXTENSIONS))) {
+  const detected = detectSafeFileSignature(buffer);
+  if (!detected || !allowedMimes.has(detected.mime)) {
+    return {
+      valid: false,
+      error: "Unsupported or invalid file content. Only verified JPEG, PNG, WebP, GIF, or PDF files are allowed."
+    };
+  }
+  if (claimedMime) {
+    const normalizedClaimed = claimedMime.toLowerCase().trim();
+    const equivalentJpeg = (normalizedClaimed === "image/jpg" || normalizedClaimed === "image/pjpeg") && detected.mime === "image/jpeg";
+    if (!equivalentJpeg && normalizedClaimed !== detected.mime) {
+      return {
+        valid: false,
+        error: "Uploaded file signature does not match declared MIME type."
+      };
+    }
+  }
+  return { valid: true, mime: detected.mime, ext: detected.ext };
+}
+
+// api/_server/middleware/auth.ts
 var AUTH_USER_COLUMNS = "id, email, name, role, branchId, phoneNumber, department, address, profileImage, accountStatus, isActive, emailVerified, twoFactorEnabled";
 var AUTH_CACHE_TTL_MS = 15e3;
 var AUTH_CACHE_MAX = 500;
@@ -571,7 +693,7 @@ var PRESENCE_THROTTLE_MS = 6e4;
 var tokenAuthCache = /* @__PURE__ */ new Map();
 var lastPresenceUpdateMap = /* @__PURE__ */ new Map();
 function hashToken(token) {
-  return crypto3.createHash("sha256").update(token).digest("hex");
+  return crypto4.createHash("sha256").update(token).digest("hex");
 }
 function extractJwtExpMs(token) {
   try {
@@ -630,7 +752,7 @@ function maybeUpdatePresence(userId, deviceIdentifier, req) {
       Promise.resolve(
         supabaseAdmin.from("ApprovedDevice").update({
           lastUsedAt: nowIso,
-          ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+          ipAddress: req.ip || null,
           userAgent: req.headers["user-agent"] || null
         }).eq("userId", userId).eq("deviceIdentifier", deviceIdentifier)
       ).catch(() => {
@@ -655,7 +777,8 @@ async function authenticate(req, res, next) {
       });
     }
     const tokenHash = hashToken(token);
-    const deviceIdentifier = req.headers["x-device-identifier"] || req.body?.deviceIdentifier || req.query?.deviceIdentifier;
+    const rawDeviceIdentifier = req.headers["x-device-identifier"] || req.body?.deviceIdentifier || req.query?.deviceIdentifier;
+    const deviceIdentifier = typeof rawDeviceIdentifier === "string" && rawDeviceIdentifier.trim().length > 0 ? rawDeviceIdentifier.trim().slice(0, 128) : void 0;
     const now = Date.now();
     const cached = tokenAuthCache.get(tokenHash);
     if (cached && now < cached.cacheExpiresAt && (cached.tokenExpiresAtMs === null || now < cached.tokenExpiresAtMs)) {
@@ -693,8 +816,9 @@ async function authenticate(req, res, next) {
     try {
       const decoded = jwt.verify(token, config.jwtSecret);
       if (decoded) {
-        userEmail = decoded.email || null;
-        authUid = decoded.id || decoded.sub || null;
+        userEmail = typeof decoded.email === "string" ? decoded.email : null;
+        const candidateUid = decoded.id || decoded.sub || null;
+        authUid = isValidUuid(candidateUid) ? candidateUid.trim() : null;
         if (typeof decoded.exp === "number") {
           tokenExpiresAtMs = decoded.exp * 1e3;
         }
@@ -708,7 +832,7 @@ async function authenticate(req, res, next) {
         const { data: supabaseUser, error } = await supabasePublic.auth.getUser(token);
         if (!error && supabaseUser?.user) {
           userEmail = supabaseUser.user.email || null;
-          authUid = supabaseUser.user.id;
+          authUid = isValidUuid(supabaseUser.user.id) ? supabaseUser.user.id : null;
         }
       } catch (_) {
       }
@@ -721,12 +845,17 @@ async function authenticate(req, res, next) {
     }
     let query = supabaseAdmin.from("User").select(AUTH_USER_COLUMNS).is("deletedAt", null);
     if (userEmail) {
-      query = query.eq("email", userEmail.toLowerCase());
-    } else if (authUid) {
+      query = query.eq("email", userEmail.toLowerCase().trim());
+    } else if (authUid && isValidUuid(authUid)) {
       query = query.or(`id.eq.${authUid},supabaseUid.eq.${authUid}`);
+    } else {
+      return res.status(401).json({
+        error: "Unauthorized",
+        message: "Invalid or expired session token. Please log in again."
+      });
     }
     let { data: users, error: dbError } = await query.limit(1);
-    if ((!users || users.length === 0) && authUid && userEmail) {
+    if ((!users || users.length === 0) && authUid && isValidUuid(authUid) && userEmail) {
       const { data: uidUsers } = await supabaseAdmin.from("User").select(AUTH_USER_COLUMNS).or(`id.eq.${authUid},supabaseUid.eq.${authUid}`).is("deletedAt", null).limit(1);
       if (uidUsers && uidUsers.length > 0) {
         users = uidUsers;
@@ -805,8 +934,11 @@ async function authenticate(req, res, next) {
 // api/_server/services/auditService.ts
 import { v4 as uuidv4 } from "uuid";
 
+// api/_server/services/realtimeSync.ts
+import crypto6 from "node:crypto";
+
 // api/_server/services/serverCache.ts
-import crypto4 from "node:crypto";
+import crypto5 from "node:crypto";
 var MAX_CACHE_ENTRIES = 250;
 var BoundedSwrCache = class {
   constructor() {
@@ -911,7 +1043,7 @@ var BoundedSwrCache = class {
 };
 var serverCache = new BoundedSwrCache();
 function computeWeakEtag(serializedJson) {
-  const hash = crypto4.createHash("sha1").update(serializedJson).digest("base64url").slice(0, 16);
+  const hash = crypto5.createHash("sha1").update(serializedJson).digest("base64url").slice(0, 16);
   return `W/"${hash}-${serializedJson.length}"`;
 }
 function sendJsonWithEtag(req, res, payload, options) {
@@ -931,18 +1063,205 @@ function sendJsonWithEtag(req, res, payload, options) {
   return res.status(options.statusCode || 200).type("application/json").send(serialized);
 }
 
+// api/_server/middleware/rbac.ts
+function normalizeRole(role) {
+  if (!role) return "";
+  const r = role.toUpperCase().replace(/\s+/g, "_").trim();
+  if (r === "SUPERADMIN") return "SUPER_ADMIN";
+  if (r === "HEAD_TECHNICIAN" || r === "LEADTECHNICIAN") return "LEAD_TECHNICIAN";
+  return r;
+}
+function authorize(allowedRoles) {
+  const normalizedAllowed = allowedRoles.map(normalizeRole);
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({
+        error: "Unauthorized",
+        message: "Authentication required for this resource."
+      });
+    }
+    const userRole = normalizeRole(req.user.role);
+    if (userRole === "SUPER_ADMIN") {
+      return next();
+    }
+    if (normalizedAllowed.includes(userRole)) {
+      return next();
+    }
+    logAuditFromRequest(req, {
+      action: "UNAUTHORIZED_ACCESS_ATTEMPT",
+      resource: req.baseUrl || req.path || "API",
+      status: "DENIED",
+      details: {
+        method: req.method,
+        path: req.originalUrl || req.path,
+        userRole: req.user.role,
+        requiredRoles: allowedRoles,
+        reason: `Role '${req.user.role}' is not in authorized roles [${allowedRoles.join(", ")}]`
+      }
+    }).catch(() => {
+    });
+    return res.status(403).json({
+      error: "Forbidden",
+      message: `Access denied. Requires one of roles: [${allowedRoles.join(", ")}]. Current role: ${req.user.role}`
+    });
+  };
+}
+
 // api/_server/services/realtimeSync.ts
-var REALTIME_CHANNEL_NAME = "mts_app_db_changes";
+var PUBLIC_CHANNEL_NAME = "mts_app_db_changes";
 var REALTIME_EVENT_NAME = "db_event";
 var HTTP_SEND_TIMEOUT_MS = 5e3;
 var MAX_EVENT_BUFFER = 200;
 var recentEventsBuffer = [];
 var activeBroadcastCount = 0;
+var PUBLIC_REALTIME_ENTITIES = /* @__PURE__ */ new Set([
+  "repairprice",
+  "repairprices",
+  "homeslide",
+  "slide",
+  "slides",
+  "promotionalbanner",
+  "promotionalbanners",
+  "bannercategory",
+  "slideshowsettings",
+  "shopproduct",
+  "product",
+  "products",
+  "shopcategory",
+  "shopmedia",
+  "shopbanner",
+  "shopbanners",
+  "shopsettings",
+  "systemtheme"
+]);
+var ADMIN_REALTIME_ENTITIES = /* @__PURE__ */ new Set([
+  "auditlog",
+  "auditlogs",
+  "accessrequest",
+  "accessrequests",
+  "approveddevice",
+  "approveddevices",
+  "session",
+  "sessions",
+  "revenue",
+  "finance",
+  "appsetting",
+  "appsettings"
+]);
+var STAFF_ROLES = /* @__PURE__ */ new Set([
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "RECEPTIONIST",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT",
+  "INVENTORY_MANAGER",
+  "ACCOUNTANT"
+]);
+var SAFE_DATA_FIELDS_BY_SCOPE = {
+  public: /* @__PURE__ */ new Set(["id", "status", "category", "slug", "updatedAt"]),
+  staff: /* @__PURE__ */ new Set([
+    "id",
+    "repairId",
+    "technicianId",
+    "userId",
+    "status",
+    "priority",
+    "type",
+    "deviceBrand",
+    "deviceModel",
+    "repairNumber",
+    "date",
+    "updatedAt"
+  ]),
+  admin: /* @__PURE__ */ new Set(["id", "action", "resource", "status", "role", "updatedAt", "createdAt"])
+};
+function normalizeEntityKey(entityName) {
+  return String(entityName || "").toLowerCase().replace(/[-_\s]/g, "");
+}
+function getRealtimeScopeForEntity(entityName) {
+  const key = normalizeEntityKey(entityName);
+  if (PUBLIC_REALTIME_ENTITIES.has(key)) return "public";
+  if (ADMIN_REALTIME_ENTITIES.has(key)) return "admin";
+  return "staff";
+}
+function getAuthorizedChannelName(scope) {
+  if (scope === "public") return PUBLIC_CHANNEL_NAME;
+  const digest = crypto6.createHmac("sha256", config.jwtSecret).update(`mts-realtime-channel:${scope}`).digest("hex").slice(0, 24);
+  return `mts_${scope}_${digest}`;
+}
+function getAuthorizedRealtimeChannelsForRole(role) {
+  const normalized = normalizeRole(role || "");
+  const channels = [PUBLIC_CHANNEL_NAME];
+  if (STAFF_ROLES.has(normalized)) {
+    channels.push(getAuthorizedChannelName("staff"));
+  }
+  if (normalized === "SUPER_ADMIN" || normalized === "ADMIN") {
+    channels.push(getAuthorizedChannelName("admin"));
+  }
+  return channels;
+}
+function sanitizeRealtimeData(entityName, id, data) {
+  const scope = getRealtimeScopeForEntity(entityName);
+  const key = normalizeEntityKey(entityName);
+  const sanitized = { id: String(id) };
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return data !== void 0 ? sanitized : void 0;
+  }
+  if (key === "user" || key === "users" || key === "staff" || key === "customer" || key === "customers") {
+    const raw = data;
+    if (typeof raw.updatedAt === "string") sanitized.updatedAt = raw.updatedAt;
+    return sanitized;
+  }
+  const allowedFields = SAFE_DATA_FIELDS_BY_SCOPE[scope];
+  const rawObj = data;
+  for (const field of allowedFields) {
+    if (field === "id") continue;
+    const val = rawObj[field];
+    if (val !== void 0 && val !== null && (typeof val === "string" || typeof val === "number" || typeof val === "boolean")) {
+      sanitized[field] = val;
+    }
+  }
+  if (scope === "staff" && rawObj.metadata && typeof rawObj.metadata === "object" && !Array.isArray(rawObj.metadata)) {
+    const rawMeta = rawObj.metadata;
+    const safeMeta = {};
+    for (const metaKey of ["technicianId", "priority", "repairNumber", "repairId"]) {
+      const mVal = rawMeta[metaKey];
+      if (typeof mVal === "string" || typeof mVal === "number") {
+        safeMeta[metaKey] = mVal;
+      }
+    }
+    if (Object.keys(safeMeta).length > 0) {
+      sanitized.metadata = safeMeta;
+    }
+  }
+  return sanitized;
+}
 function getRecentEvents(sinceTimestamp = 0) {
   if (!sinceTimestamp || isNaN(sinceTimestamp)) {
     return recentEventsBuffer.slice(-50);
   }
   return recentEventsBuffer.filter((e) => e.timestamp > sinceTimestamp);
+}
+function getRecentEventsForRole(sinceTimestamp = 0, userRole) {
+  const normalized = normalizeRole(userRole || "");
+  const isAdmin = normalized === "SUPER_ADMIN" || normalized === "ADMIN";
+  const isStaff = STAFF_ROLES.has(normalized);
+  return getRecentEvents(sinceTimestamp).filter((ev) => {
+    const scope = getRealtimeScopeForEntity(ev.entity);
+    if (scope === "public") return true;
+    if (scope === "staff") return isStaff;
+    if (scope === "admin") return isAdmin;
+    return false;
+  });
+}
+function getRecentPublicCatalogEvents(sinceTimestamp = 0) {
+  return getRecentEvents(sinceTimestamp).filter((ev) => getRealtimeScopeForEntity(ev.entity) === "public").map((ev) => ({
+    entity: ev.entity,
+    action: ev.action,
+    timestamp: ev.timestamp
+  }));
 }
 function invalidateCachesForEntity(entityLower) {
   if (entityLower.includes("repairprice")) {
@@ -962,13 +1281,16 @@ function invalidateCachesForEntity(entityLower) {
   }
 }
 async function broadcastServerChange(entityName, action, id, data) {
-  const entityLower = entityName.toLowerCase();
+  const entityLower = String(entityName || "").toLowerCase();
   invalidateCachesForEntity(entityLower);
+  const scope = getRealtimeScopeForEntity(entityLower);
+  const targetChannel = getAuthorizedChannelName(scope);
+  const safeData = sanitizeRealtimeData(entityLower, id, data);
   const payload = {
     entity: entityLower,
     action,
     id: String(id),
-    data,
+    ...safeData ? { data: safeData } : {},
     timestamp: Date.now()
   };
   recentEventsBuffer.push(payload);
@@ -981,7 +1303,7 @@ async function broadcastServerChange(entityName, action, id, data) {
   let channel = null;
   activeBroadcastCount += 1;
   try {
-    channel = supabaseAdmin.channel(REALTIME_CHANNEL_NAME);
+    channel = supabaseAdmin.channel(targetChannel);
     const result = await channel.httpSend(REALTIME_EVENT_NAME, payload, {
       timeout: HTTP_SEND_TIMEOUT_MS
     });
@@ -1064,13 +1386,22 @@ async function logAudit(entry) {
       metadata: typeof cleanMeta === "object" ? JSON.stringify(cleanMeta) : cleanMeta ? String(cleanMeta) : null,
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    const { data: inserted, error: insertErr } = await supabaseAdmin.from("AuditLog").insert([payload]).select("*").maybeSingle();
-    if (insertErr) {
-      console.warn("[AUDIT LOG ERROR] Failed to record audit log in Supabase:", insertErr);
+    try {
+      const { data: inserted, error: insertErr } = await supabaseAdmin.from("AuditLog").insert([payload]).select("*").maybeSingle();
+      if (!insertErr) {
+        const auditRecord = inserted || payload;
+        await broadcastServerChange("AuditLog", "CREATE", payload.id, {
+          id: auditRecord.id,
+          action: auditRecord.action,
+          resource: auditRecord.resource,
+          status: auditRecord.status,
+          createdAt: auditRecord.createdAt
+        }).catch(() => {
+        });
+      }
+    } catch (dbErr) {
     }
-    await broadcastServerChange("AuditLog", "CREATE", payload.id, inserted || payload);
   } catch (err) {
-    console.warn("[AUDIT LOG WARNING] Failed to record audit log:", err);
   }
 }
 async function logAuditFromRequest(req, entry) {
@@ -1273,6 +1604,30 @@ async function sendEmail(options) {
 
 // api/_server/routes/auth.ts
 var router = Router();
+function hashRefreshToken(rawToken) {
+  return crypto7.createHash("sha256").update(rawToken).digest("hex");
+}
+function getClientIp(req) {
+  return req.ip || req.socket?.remoteAddress || "unknown";
+}
+function getCookieBaseOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/"
+  };
+}
+function setAuthCookies(res, token, refreshToken) {
+  const base = getCookieBaseOptions();
+  res.cookie("token", token, { ...base, maxAge: 8 * 60 * 60 * 1e3 });
+  res.cookie("refreshToken", refreshToken, { ...base, maxAge: 7 * 24 * 60 * 60 * 1e3 });
+}
+function clearAuthCookies(res) {
+  const base = getCookieBaseOptions();
+  res.clearCookie("token", base);
+  res.clearCookie("refreshToken", base);
+}
 var pendingPasswordChanges = /* @__PURE__ */ new Map();
 function prunePendingPasswordChanges() {
   const now = Date.now();
@@ -1289,7 +1644,7 @@ async function persistAuthSession(params) {
       {
         id: sessionId,
         userId: params.userId,
-        refreshToken: params.refreshToken,
+        refreshToken: hashRefreshToken(params.refreshToken),
         deviceIdentifier: params.deviceIdentifier || null,
         deviceName: params.deviceName || (params.browser ? `${params.browser} on ${params.os || "Workstation"}` : "Workstation Browser"),
         deviceType: params.deviceType || "DESKTOP",
@@ -1320,7 +1675,7 @@ function generateTokens(user) {
     { expiresIn: "8h" }
   );
   const refreshToken = jwt2.sign(
-    { id: user.id, tokenVersion: Date.now() },
+    { id: user.id, tokenVersion: Date.now(), jti: uuidv42() },
     config.refreshSecret,
     { expiresIn: "7d" }
   );
@@ -1328,20 +1683,33 @@ function generateTokens(user) {
 }
 router.post("/login", async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit("login-ip", clientIp, 30, 15 * 60 * 1e3);
+    if (!ipLimit.allowed) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({
+        error: "Too many login attempts. Please wait a few minutes and try again."
+      });
+    }
     const { email: emailField, identity, password } = req.body;
     const emailOrUsername = emailField || identity;
     if (!emailOrUsername || !password) {
       return res.status(400).json({ error: "Email and password are required." });
     }
     const normalizedIdentifier = String(emailOrUsername).toLowerCase().trim();
+    const safeIdentifier = sanitizePostgrestLikeTerm(normalizedIdentifier, 160);
+    if (!safeIdentifier) {
+      return res.status(401).json({ error: "Invalid email or password." });
+    }
     const dev = req.body && typeof req.body.device === "object" && req.body.device ? req.body.device : {};
-    const deviceIdentifier = req.body.deviceIdentifier || dev.deviceIdentifier || req.headers["x-device-identifier"] || null;
-    const deviceName = req.body.deviceName || dev.deviceName || null;
-    const deviceType = req.body.deviceType || dev.deviceType || "DESKTOP";
-    const browser = req.body.browser || dev.browser || null;
-    const os = req.body.os || dev.os || null;
-    const ipAddress = req.body.ipAddress || dev.ipAddress || req.ip || req.headers["x-forwarded-for"] || null;
-    let query = supabaseAdmin.from("User").select("*").or(`email.ilike.${normalizedIdentifier},username.ilike.${normalizedIdentifier}`).is("deletedAt", null).limit(1);
+    const rawDevId = req.body.deviceIdentifier || dev.deviceIdentifier || req.headers["x-device-identifier"] || null;
+    const deviceIdentifier = rawDevId ? String(rawDevId).trim().slice(0, 128) : null;
+    const deviceName = req.body.deviceName || dev.deviceName ? String(req.body.deviceName || dev.deviceName).slice(0, 120) : null;
+    const deviceType = req.body.deviceType || dev.deviceType ? String(req.body.deviceType || dev.deviceType).slice(0, 40) : "DESKTOP";
+    const browser = req.body.browser || dev.browser ? String(req.body.browser || dev.browser).slice(0, 80) : null;
+    const os = req.body.os || dev.os ? String(req.body.os || dev.os).slice(0, 80) : null;
+    const ipAddress = clientIp;
+    let query = supabaseAdmin.from("User").select("*").or(`email.ilike.${safeIdentifier},username.ilike.${safeIdentifier}`).is("deletedAt", null).limit(1);
     let { data: users, error: userErr } = await query;
     if ((!users || users.length === 0) && normalizedIdentifier.includes("@")) {
       const { data: directUsers } = await supabaseAdmin.from("User").select("*").eq("email", normalizedIdentifier).is("deletedAt", null).limit(1);
@@ -1356,7 +1724,7 @@ router.post("/login", async (req, res) => {
         action: "FAILED_LOGIN",
         resource: "Auth",
         status: "FAILED",
-        ipAddress: ipAddress || req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress,
         userAgent: req.headers["user-agent"] || null,
         deviceInfo: { deviceIdentifier, deviceName, browser, os },
         details: { reason: "User account not found", enteredIdentifier: normalizedIdentifier }
@@ -1364,7 +1732,29 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ error: "Invalid email or password." });
     }
     const user = users[0];
-    if (user.accountStatus === "REJECTED" || user.accountStatus === "DISABLED" || user.isActive === false) {
+    if (user.lockoutUntil && new Date(user.lockoutUntil).getTime() > Date.now()) {
+      const retrySeconds = Math.max(1, Math.ceil((new Date(user.lockoutUntil).getTime() - Date.now()) / 1e3));
+      res.setHeader("Retry-After", String(retrySeconds));
+      await logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        userRole: user.role,
+        action: "LOGIN_LOCKED_OUT",
+        resource: "User",
+        resourceId: user.id,
+        status: "DENIED",
+        ipAddress,
+        userAgent: req.headers["user-agent"] || null,
+        deviceInfo: { deviceIdentifier, deviceName, browser, os },
+        details: { lockoutUntil: user.lockoutUntil }
+      });
+      return res.status(429).json({
+        error: "AccountLocked",
+        message: "Too many failed login attempts. Your account is temporarily locked. Please try again later."
+      });
+    }
+    if (user.accountStatus === "REJECTED" || user.accountStatus === "DISABLED" || user.accountStatus === "SUSPENDED" || user.isActive === false) {
       await logAudit({
         userId: user.id,
         userEmail: user.email,
@@ -1374,7 +1764,7 @@ router.post("/login", async (req, res) => {
         resource: "User",
         resourceId: user.id,
         status: "DENIED",
-        ipAddress: ipAddress || req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress,
         userAgent: req.headers["user-agent"] || null,
         deviceInfo: { deviceIdentifier, deviceName, browser, os },
         details: { accountStatus: user.accountStatus, isActive: user.isActive, reason: "Account disabled or pending approval" }
@@ -1396,7 +1786,7 @@ router.post("/login", async (req, res) => {
           resource: "ApprovedDevice",
           resourceId: existingDevice.id,
           status: "FAILED",
-          ipAddress: ipAddress || req.ip || req.headers["x-forwarded-for"] || null,
+          ipAddress,
           userAgent: req.headers["user-agent"] || null,
           deviceInfo: { deviceIdentifier, deviceName, browser, os },
           details: { reason: "Login attempt from revoked/blocked device" }
@@ -1439,7 +1829,12 @@ router.post("/login", async (req, res) => {
     }
     if (!passwordMatches) {
       const attempts = (user.failedLoginAttempts || 0) + 1;
-      await supabaseAdmin.from("User").update({ failedLoginAttempts: attempts }).eq("id", user.id);
+      const shouldLock = attempts >= 10;
+      const lockoutUntil = shouldLock ? new Date(Date.now() + 15 * 60 * 1e3).toISOString() : void 0;
+      await supabaseAdmin.from("User").update({
+        failedLoginAttempts: attempts,
+        ...lockoutUntil ? { lockoutUntil } : {}
+      }).eq("id", user.id);
       await logAudit({
         userId: user.id,
         userEmail: user.email,
@@ -1449,33 +1844,40 @@ router.post("/login", async (req, res) => {
         resource: "User",
         resourceId: user.id,
         status: "FAILED",
-        ipAddress: ipAddress || req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress,
         userAgent: req.headers["user-agent"] || null,
         deviceInfo: { deviceIdentifier, deviceName, browser, os },
-        details: { attemptNumber: attempts }
+        details: { attemptNumber: attempts, locked: shouldLock }
       });
+      if (shouldLock) {
+        return res.status(429).json({
+          error: "AccountLocked",
+          message: "Too many failed login attempts. Your account has been temporarily locked for 15 minutes."
+        });
+      }
       return res.status(401).json({ error: "Invalid email or password." });
     }
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     await supabaseAdmin.from("User").update({
       failedLoginAttempts: 0,
+      lockoutUntil: null,
       lastLoginAt: nowIso,
       lastActiveAt: nowIso
     }).eq("id", user.id);
     if (deviceIdentifier) {
       try {
-        const { data: dev2 } = await supabaseAdmin.from("ApprovedDevice").select("id").eq("userId", user.id).eq("deviceIdentifier", deviceIdentifier).maybeSingle();
-        if (dev2) {
+        const { data: devRecord } = await supabaseAdmin.from("ApprovedDevice").select("id").eq("userId", user.id).eq("deviceIdentifier", deviceIdentifier).maybeSingle();
+        if (devRecord) {
           await supabaseAdmin.from("ApprovedDevice").update({
             deviceName: deviceName || void 0,
             deviceType: deviceType || "DESKTOP",
             browser: browser || void 0,
             os: os || void 0,
-            ipAddress: ipAddress || req.ip || null,
+            ipAddress,
             userAgent: req.headers["user-agent"] || null,
             lastUsedAt: nowIso,
             updatedAt: nowIso
-          }).eq("id", dev2.id);
+          }).eq("id", devRecord.id);
         } else {
           await supabaseAdmin.from("ApprovedDevice").insert([
             {
@@ -1486,7 +1888,7 @@ router.post("/login", async (req, res) => {
               deviceType: deviceType || "DESKTOP",
               browser: browser || null,
               os: os || null,
-              ipAddress: ipAddress || req.ip || null,
+              ipAddress,
               userAgent: req.headers["user-agent"] || null,
               status: "APPROVED",
               approvedAt: nowIso,
@@ -1505,7 +1907,7 @@ router.post("/login", async (req, res) => {
         {
           id: uuidv42(),
           userId: user.id,
-          ipAddress: ipAddress || req.ip || null,
+          ipAddress,
           userAgent: req.headers["user-agent"] || null,
           deviceIdentifier: deviceIdentifier || null,
           deviceName: deviceName || null,
@@ -1520,8 +1922,8 @@ router.post("/login", async (req, res) => {
     }
     const is2FA = user.twoFactorEnabled === true || user.twoFactorEnabled === "true" || user.twoFactorEnabled === 1;
     if (is2FA) {
-      const code = Math.floor(1e5 + Math.random() * 9e5).toString();
-      const codeHash = crypto5.createHash("sha256").update(code).digest("hex");
+      const code = crypto7.randomInt(1e5, 1e6).toString();
+      const codeHash = crypto7.createHash("sha256").update(code).digest("hex");
       const mfaTicket = uuidv42();
       const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
       await supabaseAdmin.from("OTPVerification").insert([
@@ -1533,6 +1935,7 @@ router.post("/login", async (req, res) => {
           purpose: "LOGIN_2FA",
           expiresAt,
           isUsed: false,
+          attempts: 0,
           createdAt: (/* @__PURE__ */ new Date()).toISOString()
         }
       ]);
@@ -1542,7 +1945,7 @@ router.post("/login", async (req, res) => {
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
             <h2 style="color: #2563eb;">MTS Lab Security Verification</h2>
-            <p>Hello <strong>${user.name}</strong>,</p>
+            <p>Hello <strong>${escapeHtml(user.name)}</strong>,</p>
             <p>Your two-factor authentication verification code is:</p>
             <div style="background-color: #f3f4f6; padding: 15px; text-align: center; border-radius: 6px; font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #1e293b;">
               ${code}
@@ -1560,7 +1963,7 @@ router.post("/login", async (req, res) => {
         resource: "Auth",
         resourceId: mfaTicket,
         status: "SUCCESS",
-        ipAddress: ipAddress || req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress,
         userAgent: req.headers["user-agent"] || null,
         deviceInfo: { deviceIdentifier, deviceName, deviceType, browser, os },
         details: { email: user.email, purpose: "LOGIN_2FA" }
@@ -1584,7 +1987,7 @@ router.post("/login", async (req, res) => {
       browser,
       os,
       userAgent: req.headers["user-agent"] || null,
-      ipAddress: ipAddress || req.ip || req.headers["x-forwarded-for"] || null
+      ipAddress
     });
     await logAudit({
       userId: user.id,
@@ -1595,11 +1998,12 @@ router.post("/login", async (req, res) => {
       resource: "User",
       resourceId: user.id,
       status: "SUCCESS",
-      ipAddress: ipAddress || req.ip || req.headers["x-forwarded-for"] || null,
+      ipAddress,
       userAgent: req.headers["user-agent"] || null,
       deviceInfo: { deviceIdentifier, deviceName, deviceType, browser, os },
       details: { email: user.email, role: user.role, method: "PASSWORD" }
     });
+    setAuthCookies(res, token, refreshToken);
     return res.json({
       success: true,
       token,
@@ -1624,23 +2028,32 @@ router.post("/login", async (req, res) => {
 });
 router.post("/2fa/verify", async (req, res) => {
   try {
-    const { mfaTicket, code, email } = req.body;
-    if (!code) {
-      return res.status(400).json({ error: "Verification code is required." });
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit("2fa-verify", clientIp, 20, 15 * 60 * 1e3);
+    if (!ipLimit.allowed) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: "Too many 2FA verification attempts. Please wait and try again." });
     }
-    const inputHash = crypto5.createHash("sha256").update(String(code).trim()).digest("hex");
-    let query = supabaseAdmin.from("OTPVerification").select("*").eq("purpose", "LOGIN_2FA").eq("isUsed", false);
-    if (mfaTicket) {
-      query = query.eq("id", mfaTicket);
-    } else if (email) {
-      query = query.eq("email", email.toLowerCase().trim()).order("createdAt", { ascending: false });
+    const { mfaTicket, code } = req.body || {};
+    if (!isValidUuid(mfaTicket)) {
+      return res.status(400).json({ error: "Valid MFA verification ticket is required." });
     }
-    const { data: otps, error: otpErr } = await query.limit(1);
+    if (!code || typeof code !== "string" || !/^\d{6}$/.test(code.trim())) {
+      return res.status(400).json({ error: "Valid 6-digit verification code is required." });
+    }
+    const inputHash = crypto7.createHash("sha256").update(code.trim()).digest("hex");
+    const { data: otps, error: otpErr } = await supabaseAdmin.from("OTPVerification").select("*").eq("purpose", "LOGIN_2FA").eq("id", mfaTicket.trim()).eq("isUsed", false).limit(1);
     if (otpErr || !otps || otps.length === 0) {
       return res.status(400).json({ error: "Invalid or expired 2FA verification session." });
     }
     const otp = otps[0];
-    if (new Date(otp.expiresAt) < /* @__PURE__ */ new Date()) {
+    const currentAttempts = otp.attempts || 0;
+    if (currentAttempts >= 5) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+      return res.status(429).json({ error: "Maximum 2FA attempts exceeded. Please log in again." });
+    }
+    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       await logAudit({
         userId: otp.userId,
         userEmail: otp.email,
@@ -1648,15 +2061,16 @@ router.post("/2fa/verify", async (req, res) => {
         resource: "Auth",
         resourceId: otp.id,
         status: "FAILED",
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress: clientIp,
         userAgent: req.headers["user-agent"] || null,
         details: { reason: "Verification code expired", email: otp.email }
       });
       return res.status(400).json({ error: "Verification code has expired. Please request a new code." });
     }
     if (otp.codeHash !== inputHash) {
-      const attempts = (otp.attempts || 0) + 1;
-      await supabaseAdmin.from("OTPVerification").update({ attempts }).eq("id", otp.id);
+      const attempts = currentAttempts + 1;
+      const locked = attempts >= 5;
+      await supabaseAdmin.from("OTPVerification").update({ attempts, ...locked ? { isUsed: true } : {} }).eq("id", otp.id);
       await logAudit({
         userId: otp.userId,
         userEmail: otp.email,
@@ -1664,30 +2078,40 @@ router.post("/2fa/verify", async (req, res) => {
         resource: "Auth",
         resourceId: otp.id,
         status: "FAILED",
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress: clientIp,
         userAgent: req.headers["user-agent"] || null,
-        details: { attemptNumber: attempts, reason: "Incorrect verification code", email: otp.email }
+        details: { attemptNumber: attempts, locked, reason: "Incorrect verification code", email: otp.email }
       });
+      if (locked) {
+        return res.status(429).json({ error: "Maximum 2FA attempts exceeded. Please log in again." });
+      }
       return res.status(400).json({ error: "Incorrect verification code. Please try again." });
     }
-    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
-    const { data: users } = await supabaseAdmin.from("User").select("*").eq("id", otp.userId).limit(1);
+    const { data: consumedOtp, error: consumeErr } = await supabaseAdmin.from("OTPVerification").update({ isUsed: true, attempts: currentAttempts + 1 }).eq("id", otp.id).eq("isUsed", false).select("id");
+    if (consumeErr || !consumedOtp || consumedOtp.length === 0) {
+      return res.status(400).json({ error: "This 2FA verification session has already been used." });
+    }
+    const { data: users } = await supabaseAdmin.from("User").select("*").eq("id", otp.userId).is("deletedAt", null).limit(1);
     if (!users || users.length === 0) {
       return res.status(404).json({ error: "User profile not found." });
     }
     const user = users[0];
+    if (user.isActive === false || user.accountStatus === "DISABLED" || user.accountStatus === "REJECTED" || user.accountStatus === "SUSPENDED") {
+      return res.status(403).json({ error: "Account is disabled or suspended." });
+    }
     const { token, refreshToken } = generateTokens(user);
     const dev = req.body && typeof req.body.device === "object" && req.body.device ? req.body.device : {};
+    const rawDevId = req.body?.deviceIdentifier || dev.deviceIdentifier || req.headers["x-device-identifier"] || null;
     await persistAuthSession({
       userId: user.id,
       refreshToken,
-      deviceIdentifier: req.body?.deviceIdentifier || dev.deviceIdentifier || req.headers["x-device-identifier"] || null,
+      deviceIdentifier: rawDevId ? String(rawDevId).trim().slice(0, 128) : null,
       deviceName: req.body?.deviceName || dev.deviceName || null,
       deviceType: req.body?.deviceType || dev.deviceType || "DESKTOP",
       browser: req.body?.browser || dev.browser || null,
       os: req.body?.os || dev.os || null,
       userAgent: req.headers["user-agent"] || null,
-      ipAddress: req.ip || req.headers["x-forwarded-for"] || null
+      ipAddress: clientIp
     });
     await logAudit({
       userId: user.id,
@@ -1698,10 +2122,11 @@ router.post("/2fa/verify", async (req, res) => {
       resource: "Auth",
       resourceId: user.id,
       status: "SUCCESS",
-      ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+      ipAddress: clientIp,
       userAgent: req.headers["user-agent"] || null,
       details: { email: user.email, method: "2FA_OTP" }
     });
+    setAuthCookies(res, token, refreshToken);
     return res.json({
       success: true,
       token,
@@ -1726,24 +2151,40 @@ router.post("/2fa/verify", async (req, res) => {
 });
 router.post("/2fa/resend", async (req, res) => {
   try {
-    const { mfaTicket, email } = req.body;
-    let query = supabaseAdmin.from("OTPVerification").select("*");
-    if (mfaTicket) {
-      query = query.eq("id", mfaTicket);
-    } else if (email) {
-      query = query.eq("email", email.toLowerCase().trim()).order("createdAt", { ascending: false });
-    } else {
-      return res.status(400).json({ error: "MFA session identifier is required." });
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit("2fa-resend", clientIp, 10, 15 * 60 * 1e3);
+    if (!ipLimit.allowed) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: "Too many resend attempts. Please wait and try again." });
     }
-    const { data: otps } = await query.limit(1);
+    const { mfaTicket } = req.body || {};
+    if (!isValidUuid(mfaTicket)) {
+      return res.status(400).json({ error: "Valid MFA session ticket is required." });
+    }
+    const { data: otps } = await supabaseAdmin.from("OTPVerification").select("*").eq("id", mfaTicket.trim()).eq("purpose", "LOGIN_2FA").limit(1);
     if (!otps || otps.length === 0) {
       return res.status(400).json({ error: "Session not found. Please log in again." });
     }
     const otp = otps[0];
-    const code = Math.floor(1e5 + Math.random() * 9e5).toString();
-    const codeHash = crypto5.createHash("sha256").update(code).digest("hex");
+    if (otp.isUsed || (otp.attempts || 0) >= 5 || new Date(otp.expiresAt).getTime() < Date.now()) {
+      return res.status(400).json({ error: "2FA session has expired or is locked. Please log in again." });
+    }
+    const lastIssuedAt = otp.createdAt ? new Date(otp.createdAt).getTime() : 0;
+    if (lastIssuedAt && Date.now() - lastIssuedAt < 60 * 1e3) {
+      const waitSec = Math.max(1, Math.ceil((60 * 1e3 - (Date.now() - lastIssuedAt)) / 1e3));
+      res.setHeader("Retry-After", String(waitSec));
+      return res.status(429).json({
+        error: `Please wait ${waitSec} seconds before requesting a new verification code.`
+      });
+    }
+    const code = crypto7.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto7.createHash("sha256").update(code).digest("hex");
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
-    await supabaseAdmin.from("OTPVerification").update({ codeHash, expiresAt, isUsed: false, attempts: 0 }).eq("id", otp.id);
+    const { data: updatedOtp, error: updateErr } = await supabaseAdmin.from("OTPVerification").update({ codeHash, expiresAt, createdAt: nowIso, attempts: 0 }).eq("id", otp.id).eq("isUsed", false).select("id");
+    if (updateErr || !updatedOtp || updatedOtp.length === 0) {
+      return res.status(400).json({ error: "2FA session is no longer active. Please log in again." });
+    }
     await sendEmail({
       to: otp.email,
       subject: "MTS Lab \u2014 Resent 2FA Verification Code",
@@ -1758,6 +2199,17 @@ router.post("/2fa/resend", async (req, res) => {
         </div>
       `
     });
+    await logAudit({
+      userId: otp.userId,
+      userEmail: otp.email,
+      action: "OTP_RESENT",
+      resource: "Auth",
+      resourceId: otp.id,
+      status: "SUCCESS",
+      ipAddress: clientIp,
+      userAgent: req.headers["user-agent"] || null,
+      details: { email: otp.email, purpose: "LOGIN_2FA" }
+    });
     return res.json({ success: true, mfaTicket: otp.id, message: "Verification code resent successfully." });
   } catch (err) {
     console.error("[2FA RESEND ERROR]", err);
@@ -1766,8 +2218,8 @@ router.post("/2fa/resend", async (req, res) => {
 });
 router.post("/refresh", async (req, res) => {
   try {
-    const refreshToken = req.body?.refreshToken || req.headers["x-refresh-token"];
-    if (!refreshToken) {
+    const refreshToken = req.body?.refreshToken || req.headers["x-refresh-token"] || req.cookies?.refreshToken;
+    if (!refreshToken || typeof refreshToken !== "string") {
       return res.status(401).json({ error: "Refresh token required." });
     }
     let decoded;
@@ -1776,23 +2228,35 @@ router.post("/refresh", async (req, res) => {
     } catch {
       return res.status(401).json({ error: "Invalid or expired refresh token." });
     }
+    if (!decoded?.id || !isValidUuid(decoded.id)) {
+      return res.status(401).json({ error: "Invalid refresh token payload." });
+    }
+    const incomingHash = hashRefreshToken(refreshToken);
+    const { data: existingSession, error: sessErr } = await supabaseAdmin.from("Session").select("id, userId, expiresAt").eq("refreshToken", incomingHash).eq("userId", decoded.id).maybeSingle();
+    if (sessErr || !existingSession) {
+      return res.status(401).json({ error: "Session revoked or expired. Please log in again." });
+    }
+    if (existingSession.expiresAt && new Date(existingSession.expiresAt).getTime() <= Date.now()) {
+      await supabaseAdmin.from("Session").delete().eq("id", existingSession.id);
+      return res.status(401).json({ error: "Session expired. Please log in again." });
+    }
     const { data: users } = await supabaseAdmin.from("User").select("*").eq("id", decoded.id).is("deletedAt", null).limit(1);
-    if (!users || users.length === 0 || users[0].isActive === false) {
+    if (!users || users.length === 0 || users[0].isActive === false || users[0].accountStatus === "DISABLED" || users[0].accountStatus === "REJECTED" || users[0].accountStatus === "SUSPENDED") {
+      await supabaseAdmin.from("Session").delete().eq("userId", decoded.id);
       return res.status(401).json({ error: "User session expired or account disabled." });
     }
     const user = users[0];
     const { token: newToken, refreshToken: newRefreshToken } = generateTokens(user);
-    try {
-      const { data: existingSession } = await supabaseAdmin.from("Session").select("id").eq("refreshToken", refreshToken).maybeSingle();
-      if (existingSession) {
-        await supabaseAdmin.from("Session").update({
-          refreshToken: newRefreshToken,
-          lastActiveAt: (/* @__PURE__ */ new Date()).toISOString(),
-          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString()
-        }).eq("id", existingSession.id);
-      }
-    } catch (_) {
+    const newRefreshHash = hashRefreshToken(newRefreshToken);
+    const { data: rotatedRows, error: rotateErr } = await supabaseAdmin.from("Session").update({
+      refreshToken: newRefreshHash,
+      lastActiveAt: (/* @__PURE__ */ new Date()).toISOString(),
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString()
+    }).eq("id", existingSession.id).eq("refreshToken", incomingHash).select("id");
+    if (rotateErr || !rotatedRows || rotatedRows.length === 0) {
+      return res.status(401).json({ error: "Refresh session already rotated or revoked." });
     }
+    setAuthCookies(res, newToken, newRefreshToken);
     return res.json({
       success: true,
       token: newToken,
@@ -1826,9 +2290,11 @@ router.post("/logout", async (req, res) => {
     }
     const refreshToken = req.body?.refreshToken || req.headers["x-refresh-token"] || req.cookies?.refreshToken;
     const deviceIdentifier = req.headers["x-device-identifier"];
-    if (refreshToken) {
+    if (refreshToken && typeof refreshToken === "string") {
+      const hashed = hashRefreshToken(refreshToken);
       try {
-        await supabaseAdmin.from("Session").delete().eq("refreshToken", String(refreshToken));
+        await supabaseAdmin.from("Session").delete().eq("refreshToken", hashed);
+        await supabaseAdmin.from("Session").delete().eq("refreshToken", refreshToken);
       } catch (_) {
       }
     }
@@ -1839,7 +2305,7 @@ router.post("/logout", async (req, res) => {
           invalidateAuthCache(decoded.id);
           if (deviceIdentifier) {
             try {
-              await supabaseAdmin.from("Session").delete().eq("userId", decoded.id).eq("deviceIdentifier", deviceIdentifier);
+              await supabaseAdmin.from("Session").delete().eq("userId", decoded.id).eq("deviceIdentifier", String(deviceIdentifier).trim().slice(0, 128));
             } catch (_) {
             }
           }
@@ -1851,7 +2317,7 @@ router.post("/logout", async (req, res) => {
             resource: "User",
             resourceId: decoded.id,
             status: "SUCCESS",
-            ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+            ipAddress: getClientIp(req),
             userAgent: req.headers["user-agent"] || null,
             details: { message: "User logged out" }
           });
@@ -1861,8 +2327,7 @@ router.post("/logout", async (req, res) => {
     }
   } catch (_) {
   }
-  res.clearCookie("token");
-  res.clearCookie("refreshToken");
+  clearAuthCookies(res);
   return res.json({ success: true, message: "Logged out successfully." });
 });
 router.get("/me", authenticate, async (req, res) => {
@@ -1894,7 +2359,12 @@ router.patch("/profile", authenticate, async (req, res) => {
     if (phoneNumber !== void 0) updatePayload.phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
     if (department !== void 0) updatePayload.department = department ? String(department).trim() : null;
     if (address !== void 0) updatePayload.address = address ? String(address).trim() : null;
-    if (profileImage !== void 0) updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
+    if (profileImage !== void 0) {
+      if (profileImage && !isSafeHttpOrUploadUrl(profileImage)) {
+        return res.status(400).json({ error: "Invalid profile image URL." });
+      }
+      updatePayload.profileImage = profileImage ? String(profileImage).trim() : null;
+    }
     const { data: updated, error: updateErr } = await supabaseAdmin.from("User").update(updatePayload).eq("id", req.user.id).select("id, email, username, name, role, phoneNumber, department, address, profileImage, branchId, accountStatus, isActive, emailVerified, twoFactorEnabled").single();
     if (updateErr || !updated) {
       return res.status(500).json({ error: "Failed to update profile." });
@@ -1923,6 +2393,11 @@ router.patch("/profile", authenticate, async (req, res) => {
 });
 router.post("/password-change/request", authenticate, async (req, res) => {
   try {
+    const rateCheck = checkRateLimit("pwd-change-req", req.user.id, 5, 15 * 60 * 1e3);
+    if (!rateCheck.allowed) {
+      res.setHeader("Retry-After", String(rateCheck.retryAfterSeconds));
+      return res.status(429).json({ error: "Too many password change requests. Please try again later." });
+    }
     prunePendingPasswordChanges();
     const { currentPassword, newPassword } = req.body || {};
     if (!currentPassword || !newPassword) {
@@ -1951,19 +2426,29 @@ router.post("/password-change/request", authenticate, async (req, res) => {
       return res.status(401).json({ error: "Current password is incorrect." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "PASSWORD_CHANGE").eq("isUsed", false);
-    const pwdTicket = uuidv42();
-    const code = crypto5.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto5.createHash("sha256").update(code).digest("hex");
+    const otpId = uuidv42();
+    const code = crypto7.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto7.createHash("sha256").update(code).digest("hex");
     const expiresAtMs = Date.now() + 10 * 60 * 1e3;
     const newPasswordHash = await bcrypt.hash(newPassword, 10);
-    pendingPasswordChanges.set(pwdTicket, {
+    const pwdTicket = jwt2.sign(
+      {
+        purpose: "PASSWORD_CHANGE_TICKET",
+        otpId,
+        userId: user.id,
+        passwordHash: newPasswordHash
+      },
+      config.jwtSecret,
+      { expiresIn: "10m" }
+    );
+    pendingPasswordChanges.set(otpId, {
       userId: user.id,
       passwordHash: newPasswordHash,
       expiresAt: expiresAtMs
     });
     await supabaseAdmin.from("OTPVerification").insert([
       {
-        id: pwdTicket,
+        id: otpId,
         userId: user.id,
         email: user.email,
         codeHash,
@@ -1980,7 +2465,7 @@ router.post("/password-change/request", authenticate, async (req, res) => {
       html: `
         <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #0f172a; margin-top: 0;">Password Change Verification</h2>
-          <p>Hello <strong>${user.name}</strong>,</p>
+          <p>Hello <strong>${escapeHtml(user.name)}</strong>,</p>
           <p>Use this 6-digit verification code to confirm changing your account password:</p>
           <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #0f172a;">
             ${code}
@@ -1990,8 +2475,8 @@ router.post("/password-change/request", authenticate, async (req, res) => {
       `
     });
     if (!sent) {
-      pendingPasswordChanges.delete(pwdTicket);
-      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", pwdTicket);
+      pendingPasswordChanges.delete(otpId);
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otpId);
       return res.status(502).json({ error: "Unable to send verification email at this moment." });
     }
     return res.json({
@@ -2008,44 +2493,72 @@ router.post("/password-change/confirm", authenticate, async (req, res) => {
   try {
     prunePendingPasswordChanges();
     const { pwdTicket, code } = req.body || {};
-    if (!pwdTicket || !code) {
+    if (!pwdTicket || typeof pwdTicket !== "string" || !code) {
       return res.status(400).json({ error: "Verification ticket and 6-digit code are required." });
     }
-    const pending = pendingPasswordChanges.get(pwdTicket);
-    if (!pending || pending.userId !== req.user.id || pending.expiresAt < Date.now()) {
+    let otpId = null;
+    let resolvedPasswordHash = null;
+    if (isValidUuid(pwdTicket)) {
+      const pending = pendingPasswordChanges.get(pwdTicket);
+      if (pending && pending.userId === req.user.id && pending.expiresAt >= Date.now()) {
+        otpId = pwdTicket;
+        resolvedPasswordHash = pending.passwordHash;
+      }
+    } else {
+      try {
+        const decoded = jwt2.verify(pwdTicket, config.jwtSecret);
+        if (decoded && decoded.purpose === "PASSWORD_CHANGE_TICKET" && decoded.userId === req.user.id && isValidUuid(decoded.otpId) && typeof decoded.passwordHash === "string") {
+          otpId = decoded.otpId;
+          resolvedPasswordHash = decoded.passwordHash;
+        }
+      } catch {
+      }
+    }
+    if (!otpId || !resolvedPasswordHash) {
       return res.status(400).json({ error: "Password change session expired. Please submit the form again." });
     }
-    const { data: otp } = await supabaseAdmin.from("OTPVerification").select("*").eq("id", pwdTicket).eq("userId", req.user.id).eq("purpose", "PASSWORD_CHANGE").maybeSingle();
+    const { data: otp } = await supabaseAdmin.from("OTPVerification").select("*").eq("id", otpId).eq("userId", req.user.id).eq("purpose", "PASSWORD_CHANGE").maybeSingle();
     if (!otp || otp.isUsed) {
       return res.status(400).json({ error: "Invalid or already used verification session." });
     }
+    const currentAttempts = otp.attempts || 0;
+    if (currentAttempts >= 5) {
+      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+      pendingPasswordChanges.delete(otpId);
+      return res.status(429).json({ error: "Maximum verification attempts exceeded." });
+    }
     if (new Date(otp.expiresAt).getTime() < Date.now()) {
-      pendingPasswordChanges.delete(pwdTicket);
+      pendingPasswordChanges.delete(otpId);
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Verification code has expired." });
     }
-    const inputHash = crypto5.createHash("sha256").update(String(code).trim()).digest("hex");
+    const inputHash = crypto7.createHash("sha256").update(String(code).trim()).digest("hex");
     if (otp.codeHash !== inputHash) {
-      const nextAttempts = (otp.attempts || 0) + 1;
+      const nextAttempts = currentAttempts + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
-      if (nextAttempts >= 5) pendingPasswordChanges.delete(pwdTicket);
+      if (nextAttempts >= 5) pendingPasswordChanges.delete(otpId);
       return res.status(400).json({ error: "Incorrect verification code. Please check your email." });
     }
+    const { data: consumedOtp, error: consumeErr } = await supabaseAdmin.from("OTPVerification").update({ isUsed: true, attempts: currentAttempts + 1 }).eq("id", otp.id).eq("isUsed", false).select("id");
+    if (consumeErr || !consumedOtp || consumedOtp.length === 0) {
+      return res.status(400).json({ error: "Verification code has already been used." });
+    }
     const { error: updateErr } = await supabaseAdmin.from("User").update({
-      password: pending.passwordHash,
+      password: resolvedPasswordHash,
       failedLoginAttempts: 0,
+      lockoutUntil: null,
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     }).eq("id", req.user.id);
     if (updateErr) {
       return res.status(500).json({ error: "Failed to update password." });
     }
-    pendingPasswordChanges.delete(pwdTicket);
-    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+    pendingPasswordChanges.delete(otpId);
     try {
       await supabaseAdmin.from("Session").delete().eq("userId", req.user.id);
     } catch (_) {
     }
     invalidateAuthCache(req.user.id);
+    clearAuthCookies(res);
     await logAudit({
       userId: req.user.id,
       userEmail: req.user.email,
@@ -2055,7 +2568,7 @@ router.post("/password-change/confirm", authenticate, async (req, res) => {
       resource: "User",
       resourceId: req.user.id,
       status: "SUCCESS",
-      ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+      ipAddress: getClientIp(req),
       userAgent: req.headers["user-agent"] || null,
       details: { method: "SETTINGS_OTP_CONFIRM" }
     });
@@ -2096,6 +2609,12 @@ function markResetTokenConsumed(tokenId) {
 }
 router.post("/forgot-password", async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit("forgot-password-ip", clientIp, 15, 15 * 60 * 1e3);
+    if (!ipLimit.allowed) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: "Please wait a moment before requesting another recovery code." });
+    }
     const { email } = req.body;
     if (!email || typeof email !== "string" || !email.trim()) {
       return res.status(400).json({ error: "Please enter your email address." });
@@ -2177,8 +2696,8 @@ router.post("/forgot-password", async (req, res) => {
       }
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "PASSWORD_RESET").eq("isUsed", false);
-    const secureCode = crypto5.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto5.createHash("sha256").update(secureCode).digest("hex");
+    const secureCode = crypto7.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto7.createHash("sha256").update(secureCode).digest("hex");
     const otpId = uuidv42();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
@@ -2204,7 +2723,7 @@ router.post("/forgot-password", async (req, res) => {
             <h2 style="color: #0f172a; margin: 0 0 6px 0; font-size: 22px; font-weight: 800;">MTS Lab Staff Portal</h2>
             <p style="color: #64748b; margin: 0; font-size: 13px;">Security & Password Recovery Verification</p>
           </div>
-          <p style="color: #334155; font-size: 14px; line-height: 1.6;">Hello <strong>${user.name || "MTS Team Member"}</strong>,</p>
+          <p style="color: #334155; font-size: 14px; line-height: 1.6;">Hello <strong>${escapeHtml(user.name || "MTS Team Member")}</strong>,</p>
           <p style="color: #334155; font-size: 14px; line-height: 1.6;">A request was received to reset your staff account password. Use the verification code below to proceed:</p>
           <div style="background-color: #f8fafc; border: 2px dashed #06b6d4; padding: 18px; text-align: center; border-radius: 10px; margin: 24px 0;">
             <span style="font-family: 'SF Mono', Consolas, Monaco, monospace; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0891b2;">${secureCode}</span>
@@ -2269,6 +2788,12 @@ If you did not request this, please disregard.`
 });
 router.post("/verify-otp", async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit("verify-otp-ip", clientIp, 20, 15 * 60 * 1e3);
+    if (!ipLimit.allowed) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: "Too many verification attempts. Please try again shortly." });
+    }
     const { email, resetTicket, code } = req.body;
     if (!code || typeof code !== "string") {
       return res.status(400).json({ error: "Please enter your 6-digit recovery code." });
@@ -2277,10 +2802,13 @@ router.post("/verify-otp", async (req, res) => {
     if (!/^\d{6}$/.test(cleanCode)) {
       return res.status(400).json({ error: "Please enter a valid 6-digit recovery code." });
     }
-    const inputHash = crypto5.createHash("sha256").update(cleanCode).digest("hex");
+    const inputHash = crypto7.createHash("sha256").update(cleanCode).digest("hex");
     let query = supabaseAdmin.from("OTPVerification").select("*").eq("purpose", "PASSWORD_RESET");
     if (resetTicket) {
-      query = query.eq("id", resetTicket);
+      if (!isValidUuid(resetTicket)) {
+        return res.status(400).json({ error: "Invalid or expired recovery code." });
+      }
+      query = query.eq("id", resetTicket.trim());
     } else if (email) {
       query = query.ilike("email", String(email).toLowerCase().trim()).order("createdAt", { ascending: false });
     } else {
@@ -2308,7 +2836,7 @@ router.post("/verify-otp", async (req, res) => {
         resource: "Auth",
         resourceId: otp.id,
         status: "FAILED",
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress: clientIp,
         userAgent: req.headers["user-agent"] || null,
         details: { reason: "Recovery code expired", email: otp.email }
       });
@@ -2328,7 +2856,7 @@ router.post("/verify-otp", async (req, res) => {
         resource: "Auth",
         resourceId: otp.id,
         status: "FAILED",
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress: clientIp,
         userAgent: req.headers["user-agent"] || null,
         details: { attemptNumber: updatedAttempts, reason: "Incorrect recovery code", email: otp.email }
       });
@@ -2338,10 +2866,27 @@ router.post("/verify-otp", async (req, res) => {
       return res.status(400).json({ error: "Incorrect recovery code. Please check your email and try again." });
     }
     const resetTokenId = uuidv42();
-    await supabaseAdmin.from("OTPVerification").update({
+    const { data: consumedOtp, error: consumeErr } = await supabaseAdmin.from("OTPVerification").update({
       isUsed: true,
       attempts: currentAttempts + 1
-    }).eq("id", otp.id);
+    }).eq("id", otp.id).eq("isUsed", false).select("id");
+    if (consumeErr || !consumedOtp || consumedOtp.length === 0) {
+      return res.status(400).json({ error: "This recovery code has already been used. Please request a new one." });
+    }
+    const resetExpiresAt = new Date(Date.now() + 15 * 60 * 1e3).toISOString();
+    await supabaseAdmin.from("OTPVerification").insert([
+      {
+        id: resetTokenId,
+        userId: otp.userId,
+        email: otp.email,
+        codeHash: hashRefreshToken(resetTokenId),
+        purpose: "PASSWORD_RESET_TOKEN",
+        expiresAt: resetExpiresAt,
+        isUsed: false,
+        attempts: 0,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ]);
     const resetToken = jwt2.sign(
       {
         userId: otp.userId,
@@ -2359,7 +2904,7 @@ router.post("/verify-otp", async (req, res) => {
       resource: "Auth",
       resourceId: otp.id,
       status: "SUCCESS",
-      ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+      ipAddress: clientIp,
       userAgent: req.headers["user-agent"] || null,
       details: { email: otp.email, purpose: "PASSWORD_RESET" }
     });
@@ -2375,6 +2920,12 @@ router.post("/verify-otp", async (req, res) => {
 });
 router.post("/reset-password", async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit("reset-password-ip", clientIp, 15, 15 * 60 * 1e3);
+    if (!ipLimit.allowed) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: "Too many password reset attempts. Please try again later." });
+    }
     const { resetToken, newPassword } = req.body;
     if (!resetToken || !newPassword) {
       return res.status(400).json({ error: "Reset token and new password are required." });
@@ -2391,11 +2942,20 @@ router.post("/reset-password", async (req, res) => {
     } catch {
       return res.status(400).json({ error: "Invalid or expired password reset token." });
     }
-    if (decoded.purpose !== "RESET_PASSWORD" || !decoded.userId || !decoded.tokenId) {
+    if (decoded.purpose !== "RESET_PASSWORD" || !isValidUuid(decoded.userId) || !isValidUuid(decoded.tokenId)) {
       return res.status(400).json({ error: "Invalid password reset token purpose." });
     }
     if (consumedResetTokens.has(decoded.tokenId)) {
       return res.status(400).json({ error: "This reset token has already been used. Please request a new recovery code." });
+    }
+    const { data: consumedDbTokens, error: tokenConsumeErr } = await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", decoded.tokenId).eq("userId", decoded.userId).eq("purpose", "PASSWORD_RESET_TOKEN").eq("isUsed", false).select("id, expiresAt");
+    if (tokenConsumeErr || !consumedDbTokens || consumedDbTokens.length === 0) {
+      markResetTokenConsumed(decoded.tokenId);
+      return res.status(400).json({ error: "This reset token has already been used. Please request a new recovery code." });
+    }
+    if (new Date(consumedDbTokens[0].expiresAt).getTime() < Date.now()) {
+      markResetTokenConsumed(decoded.tokenId);
+      return res.status(400).json({ error: "Invalid or expired password reset token." });
     }
     const { data: users, error: userErr } = await supabaseAdmin.from("User").select("id, email, name, role, supabaseUid, isActive, accountStatus").eq("id", decoded.userId).is("deletedAt", null).limit(1);
     if (userErr || !users || users.length === 0) {
@@ -2407,6 +2967,7 @@ router.post("/reset-password", async (req, res) => {
     const { error: updateErr } = await supabaseAdmin.from("User").update({
       password: passwordHash,
       failedLoginAttempts: 0,
+      lockoutUntil: null,
       updatedAt: nowIso
     }).eq("id", user.id);
     if (updateErr) {
@@ -2426,6 +2987,7 @@ router.post("/reset-password", async (req, res) => {
     } catch (_) {
     }
     invalidateAuthCache(user.id);
+    clearAuthCookies(res);
     markResetTokenConsumed(decoded.tokenId);
     await logAudit({
       userId: user.id,
@@ -2436,7 +2998,7 @@ router.post("/reset-password", async (req, res) => {
       resource: "User",
       resourceId: user.id,
       status: "SUCCESS",
-      ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+      ipAddress: clientIp,
       userAgent: req.headers["user-agent"] || null,
       details: { email: user.email, method: "RECOVERY_CODE_RESET" }
     });
@@ -2451,24 +3013,71 @@ router.post("/reset-password", async (req, res) => {
 });
 router.post("/verify-email-status", async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email) {
+    const clientIp = getClientIp(req);
+    const ipLimit = checkRateLimit("verify-email-status", clientIp, 20, 15 * 60 * 1e3);
+    if (!ipLimit.allowed) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: "Too many requests. Please wait a moment." });
+    }
+    const { email, token: verificationToken, password } = req.body || {};
+    let isPrivilegedCaller = false;
+    const authHeader = req.headers.authorization;
+    const bearer = authHeader?.startsWith("Bearer ") ? authHeader.substring(7).trim() : req.cookies?.token;
+    if (bearer) {
+      try {
+        const decoded = jwt2.verify(bearer, config.jwtSecret);
+        if (decoded?.role && ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"].includes(String(decoded.role).toUpperCase())) {
+          isPrivilegedCaller = true;
+        }
+      } catch {
+      }
+    }
+    if (verificationToken && typeof verificationToken === "string") {
+      try {
+        const { data: supaRes, error: supaErr } = await supabasePublic.auth.getUser(verificationToken);
+        if (!supaErr && supaRes?.user?.email) {
+          const verifiedEmail = supaRes.user.email.toLowerCase().trim();
+          const isConfirmed = Boolean(supaRes.user.email_confirmed_at || supaRes.user.confirmed_at);
+          if (isConfirmed) {
+            await supabaseAdmin.from("User").update({ emailVerified: true, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).eq("email", verifiedEmail);
+          }
+          return res.json({ emailVerified: isConfirmed, isVerified: isConfirmed });
+        }
+      } catch {
+      }
+    }
+    if (!email || typeof email !== "string") {
       return res.status(400).json({ error: "Email is required." });
     }
-    const { data: users } = await supabaseAdmin.from("User").select("id, email, emailVerified, accountStatus").eq("email", email.toLowerCase().trim()).limit(1);
+    const normalizedEmail = email.toLowerCase().trim();
+    const { data: users } = await supabaseAdmin.from("User").select("id, email, password, emailVerified").eq("email", normalizedEmail).is("deletedAt", null).limit(1);
     if (!users || users.length === 0) {
-      return res.json({ isVerified: false, accountStatus: "PENDING" });
+      return res.json({ emailVerified: false, isVerified: false });
     }
+    const user = users[0];
+    let passwordConfirmed = false;
+    if (!isPrivilegedCaller && typeof password === "string" && password.length > 0 && user.password) {
+      passwordConfirmed = await bcrypt.compare(password, user.password);
+    }
+    if (!isPrivilegedCaller && !passwordConfirmed) {
+      return res.json({ emailVerified: false, isVerified: false });
+    }
+    const verified = Boolean(user.emailVerified);
     return res.json({
-      isVerified: Boolean(users[0].emailVerified),
-      accountStatus: users[0].accountStatus
+      emailVerified: verified,
+      isVerified: verified
     });
   } catch (err) {
     return res.status(500).json({ error: "Failed to verify email status." });
   }
 });
 router.post("/resend-verification", async (req, res) => {
-  return res.json({ success: true, message: "Verification link resent to your email." });
+  const clientIp = getClientIp(req);
+  const ipLimit = checkRateLimit("resend-verif", clientIp, 10, 15 * 60 * 1e3);
+  if (!ipLimit.allowed) {
+    return res.status(429).json({ error: "Please wait before requesting another verification email." });
+  }
+  return res.json({ success: true, message: "If the account requires verification, instructions will be sent to your email." });
 });
 router.get("/activity", authenticate, async (req, res) => {
   try {
@@ -2604,8 +3213,8 @@ router.post("/logout-all", authenticate, async (req, res) => {
         details: { message: "User terminated sessions on all devices" }
       });
     }
-    res.clearCookie("token");
-    res.clearCookie("refreshToken");
+    res.clearCookie("token", getCookieBaseOptions());
+    res.clearCookie("refreshToken", getCookieBaseOptions());
     return res.json({ success: true, message: "Logged out from all devices." });
   } catch (err) {
     return res.status(500).json({ error: "Failed to logout from all devices." });
@@ -2617,56 +3226,27 @@ var auth_default = router;
 import { Router as Router2 } from "express";
 import bcrypt2 from "bcryptjs";
 import { v4 as uuidv43 } from "uuid";
-
-// api/_server/middleware/rbac.ts
-function normalizeRole(role) {
-  if (!role) return "";
-  const r = role.toUpperCase().replace(/\s+/g, "_").trim();
-  if (r === "SUPERADMIN") return "SUPER_ADMIN";
-  if (r === "HEAD_TECHNICIAN" || r === "LEADTECHNICIAN") return "LEAD_TECHNICIAN";
-  return r;
-}
-function authorize(allowedRoles) {
-  const normalizedAllowed = allowedRoles.map(normalizeRole);
-  return (req, res, next) => {
-    if (!req.user) {
-      return res.status(401).json({
-        error: "Unauthorized",
-        message: "Authentication required for this resource."
-      });
-    }
-    const userRole = normalizeRole(req.user.role);
-    if (userRole === "SUPER_ADMIN") {
-      return next();
-    }
-    if (normalizedAllowed.includes(userRole)) {
-      return next();
-    }
-    logAuditFromRequest(req, {
-      action: "UNAUTHORIZED_ACCESS_ATTEMPT",
-      resource: req.baseUrl || req.path || "API",
-      status: "DENIED",
-      details: {
-        method: req.method,
-        path: req.originalUrl || req.path,
-        userRole: req.user.role,
-        requiredRoles: allowedRoles,
-        reason: `Role '${req.user.role}' is not in authorized roles [${allowedRoles.join(", ")}]`
-      }
-    }).catch(() => {
-    });
-    return res.status(403).json({
-      error: "Forbidden",
-      message: `Access denied. Requires one of roles: [${allowedRoles.join(", ")}]. Current role: ${req.user.role}`
-    });
-  };
-}
-
-// api/_server/routes/users.ts
 var router2 = Router2();
-router2.get("/", authenticate, async (req, res) => {
+var STAFF_DIRECTORY_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "RECEPTIONIST",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT",
+  "INVENTORY_MANAGER",
+  "ACCOUNTANT"
+];
+var VALID_USER_ROLES = /* @__PURE__ */ new Set([...STAFF_DIRECTORY_ROLES, "CUSTOMER"]);
+var ADMIN_SAFE_USER_COLUMNS = "id, email, username, name, role, phoneNumber, department, address, profileImage, branchId, accountStatus, isActive, emailVerified, twoFactorEnabled, twoFactorType, lastLoginAt, createdAt, updatedAt";
+var STAFF_DIRECTORY_COLUMNS = "id, username, name, role, department, profileImage, branchId, accountStatus, isActive";
+router2.get("/", authenticate, authorize(STAFF_DIRECTORY_ROLES), async (req, res) => {
   try {
-    const { data: users, error } = await supabaseAdmin.from("User").select("id, email, username, name, role, phoneNumber, department, address, profileImage, branchId, accountStatus, isActive, emailVerified, twoFactorEnabled, twoFactorType, lastLoginAt, createdAt, updatedAt").is("deletedAt", null).order("name", { ascending: true });
+    const callerRole = normalizeRole(req.user.role);
+    const isAdminOrSuperAdmin = callerRole === "SUPER_ADMIN" || callerRole === "ADMIN";
+    const selectCols = isAdminOrSuperAdmin ? ADMIN_SAFE_USER_COLUMNS : STAFF_DIRECTORY_COLUMNS;
+    const { data: users, error } = await supabaseAdmin.from("User").select(selectCols).is("deletedAt", null).order("name", { ascending: true });
     if (error) {
       console.error("[USERS GET ERROR]", error);
       return res.status(500).json({ error: "Failed to fetch staff directory." });
@@ -2674,6 +3254,18 @@ router2.get("/", authenticate, async (req, res) => {
     return res.json(users || []);
   } catch (err) {
     return res.status(500).json({ error: "Failed to fetch staff members." });
+  }
+});
+router2.get("/staff", authenticate, authorize(STAFF_DIRECTORY_ROLES), async (_req, res) => {
+  try {
+    const { data: users, error } = await supabaseAdmin.from("User").select(STAFF_DIRECTORY_COLUMNS).is("deletedAt", null).eq("isActive", true).neq("role", "CUSTOMER").order("name", { ascending: true });
+    if (error) {
+      console.error("[USERS STAFF GET ERROR]", error);
+      return res.status(500).json({ error: "Failed to fetch staff list." });
+    }
+    return res.json(users || []);
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to fetch staff list." });
   }
 });
 router2.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
@@ -2692,8 +3284,29 @@ router2.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req,
     if (!name || !email) {
       return res.status(400).json({ error: "Name and email are required to create a staff member." });
     }
-    const normalizedEmail = email.toLowerCase().trim();
-    const normalizedTargetRole = normalizeRole(role);
+    if (typeof password !== "string" || password.length < 8) {
+      return res.status(400).json({ error: "A strong password of at least 8 characters is required." });
+    }
+    const callerRole = normalizeRole(req.user.role);
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const normalizedTargetRole = normalizeRole(String(role || "RECEPTIONIST"));
+    if (!VALID_USER_ROLES.has(normalizedTargetRole)) {
+      return res.status(400).json({ error: "Invalid role specified." });
+    }
+    if (normalizedTargetRole === "SUPER_ADMIN" && callerRole !== "SUPER_ADMIN") {
+      logAuditFromRequest(req, {
+        action: "UNAUTHORIZED_PRIVILEGE_ESCALATION",
+        resource: "User",
+        status: "DENIED",
+        details: {
+          reason: "ADMIN attempted to create a SUPER_ADMIN account.",
+          targetEmail: normalizedEmail,
+          attemptedRole: normalizedTargetRole
+        }
+      }).catch(() => {
+      });
+      return res.status(403).json({ error: "Only a Super Admin can create a Super Admin account." });
+    }
     const { data: existingUsers } = await supabaseAdmin.from("User").select("id, email, deletedAt").eq("email", normalizedEmail).limit(1);
     if (existingUsers && existingUsers.length > 0) {
       const existing = existingUsers[0];
@@ -2701,16 +3314,15 @@ router2.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req,
         return res.status(400).json({ error: "A staff member with this email already exists." });
       }
     }
-    const defaultPassword = password || "MtsLab@2026";
-    const passwordHash = await bcrypt2.hash(defaultPassword, 10);
+    const passwordHash = await bcrypt2.hash(password, 10);
     let userId = uuidv43();
     let supabaseUid = null;
     try {
       const { data: authUser, error: authErr } = await supabaseAdmin.auth.admin.createUser({
         email: normalizedEmail,
-        password: defaultPassword,
+        password,
         email_confirm: true,
-        user_metadata: { name, role: normalizedTargetRole }
+        user_metadata: { name: String(name).trim(), role: normalizedTargetRole }
       });
       if (!authErr && authUser?.user) {
         userId = authUser.user.id;
@@ -2723,12 +3335,12 @@ router2.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req,
       id: userId,
       supabaseUid: supabaseUid || userId,
       email: normalizedEmail,
-      name: name.trim(),
+      name: String(name).trim(),
       password: passwordHash,
       role: normalizedTargetRole,
-      phoneNumber: phoneNumber ? phoneNumber.trim() : null,
-      department: department ? department.trim() : null,
-      address: address ? address.trim() : null,
+      phoneNumber: phoneNumber ? String(phoneNumber).trim() : null,
+      department: department ? String(department).trim() : null,
+      address: address ? String(address).trim() : null,
       branchId: branchId || null,
       accountStatus: "ACTIVE",
       isActive: true,
@@ -2738,7 +3350,7 @@ router2.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req,
       createdAt: (/* @__PURE__ */ new Date()).toISOString(),
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    const { data: insertedUser, error: insertErr } = await supabaseAdmin.from("User").insert([newStaff]).select("*").single();
+    const { data: insertedUser, error: insertErr } = await supabaseAdmin.from("User").insert([newStaff]).select(ADMIN_SAFE_USER_COLUMNS).single();
     if (insertErr) {
       console.error("[STAFF INSERT ERROR]", insertErr);
       return res.status(500).json({ error: "Failed to create staff member profile." });
@@ -2762,7 +3374,10 @@ router2.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req,
         isActive: insertedUser.isActive
       }
     });
-    await broadcastServerChange("User", "CREATE", insertedUser.id, insertedUser);
+    await broadcastServerChange("User", "CREATE", insertedUser.id, {
+      id: insertedUser.id,
+      updatedAt: insertedUser.updatedAt
+    });
     return res.status(201).json(insertedUser);
   } catch (err) {
     console.error("[CREATE USER ERROR]", err);
@@ -2784,12 +3399,15 @@ router2.patch("/:id", authenticate, async (req, res) => {
       accountStatus,
       isActive,
       password,
+      currentPassword,
       twoFactorEnabled,
       emailVerified
     } = req.body;
     const callerRole = normalizeRole(req.user.role);
     const isSelf = req.user.id === id;
-    const isSuperAdminOrAdmin = callerRole === "SUPER_ADMIN" || callerRole === "ADMIN";
+    const callerIsSuperAdmin = callerRole === "SUPER_ADMIN";
+    const callerIsAdmin = callerRole === "ADMIN";
+    const isSuperAdminOrAdmin = callerIsSuperAdmin || callerIsAdmin;
     if (!isSelf && !isSuperAdminOrAdmin) {
       logAuditFromRequest(req, {
         action: "UNAUTHORIZED_USER_MUTATION",
@@ -2801,7 +3419,22 @@ router2.patch("/:id", authenticate, async (req, res) => {
       });
       return res.status(403).json({ error: "You are not authorized to modify this user account." });
     }
-    const { data: existingUser } = await supabaseAdmin.from("User").select("*").eq("id", id).maybeSingle();
+    const { data: existingUser } = await supabaseAdmin.from("User").select("id, email, name, role, department, phoneNumber, accountStatus, isActive, twoFactorEnabled, password").eq("id", id).is("deletedAt", null).maybeSingle();
+    if (!existingUser) {
+      return res.status(404).json({ error: "Staff member not found." });
+    }
+    const targetCurrentRole = normalizeRole(existingUser.role);
+    if (targetCurrentRole === "SUPER_ADMIN" && !callerIsSuperAdmin) {
+      logAuditFromRequest(req, {
+        action: "UNAUTHORIZED_PRIVILEGE_ESCALATION",
+        resource: "User",
+        resourceId: id,
+        status: "DENIED",
+        details: { reason: "Non-SuperAdmin attempted to modify a SUPER_ADMIN account.", targetUserId: id }
+      }).catch(() => {
+      });
+      return res.status(403).json({ error: "Only a Super Admin can modify a Super Admin account." });
+    }
     const updatePayload = {
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
@@ -2821,27 +3454,77 @@ router2.patch("/:id", authenticate, async (req, res) => {
       }
       updatePayload.username = normalizedUsername;
     }
+    if (role !== void 0) {
+      if (!isSuperAdminOrAdmin) {
+        return res.status(403).json({ error: "Only administrators can change account roles." });
+      }
+      const nextRole = normalizeRole(String(role));
+      if (!VALID_USER_ROLES.has(nextRole)) {
+        return res.status(400).json({ error: "Invalid role specified." });
+      }
+      if (nextRole === "SUPER_ADMIN" && !callerIsSuperAdmin) {
+        logAuditFromRequest(req, {
+          action: "UNAUTHORIZED_PRIVILEGE_ESCALATION",
+          resource: "User",
+          resourceId: id,
+          status: "DENIED",
+          details: { reason: "ADMIN attempted to promote user to SUPER_ADMIN.", targetUserId: id }
+        }).catch(() => {
+        });
+        return res.status(403).json({ error: "Only a Super Admin can assign the SUPER_ADMIN role." });
+      }
+      if (isSelf && !callerIsSuperAdmin && nextRole !== targetCurrentRole) {
+        return res.status(403).json({ error: "You cannot modify your own role." });
+      }
+      updatePayload.role = nextRole;
+    }
     if (isSuperAdminOrAdmin) {
-      if (role !== void 0) updatePayload.role = normalizeRole(role);
       if (accountStatus !== void 0) updatePayload.accountStatus = accountStatus;
       if (isActive !== void 0) updatePayload.isActive = Boolean(isActive);
-      if (twoFactorEnabled !== void 0) updatePayload.twoFactorEnabled = Boolean(twoFactorEnabled);
+      if (twoFactorEnabled !== void 0) {
+        const next2fa = Boolean(twoFactorEnabled);
+        if (isSelf && next2fa === false) {
+          if (typeof currentPassword !== "string" || !existingUser.password || !await bcrypt2.compare(currentPassword, existingUser.password)) {
+            return res.status(403).json({ error: "Current password verification is required to disable your own 2FA." });
+          }
+        }
+        updatePayload.twoFactorEnabled = next2fa;
+      }
       if (emailVerified !== void 0) updatePayload.emailVerified = Boolean(emailVerified);
     }
-    if (password) {
+    let passwordUpdated = false;
+    if (password !== void 0 && password !== "") {
+      if (typeof password !== "string" || password.length < 8) {
+        return res.status(400).json({ error: "Password must be at least 8 characters long." });
+      }
+      if (isSelf) {
+        if (typeof currentPassword !== "string" || !existingUser.password) {
+          return res.status(400).json({ error: "Current password is required to change your own password." });
+        }
+        const validCurrent = await bcrypt2.compare(currentPassword, existingUser.password);
+        if (!validCurrent) {
+          return res.status(401).json({ error: "Current password is incorrect." });
+        }
+      } else if (!isSuperAdminOrAdmin) {
+        return res.status(403).json({ error: "You are not authorized to change this user password." });
+      }
       const passwordHash = await bcrypt2.hash(password, 10);
       updatePayload.password = passwordHash;
+      passwordUpdated = true;
       try {
         await supabaseAdmin.auth.admin.updateUserById(id, { password });
       } catch (_) {
       }
     }
-    const { data: updated, error: updateErr } = await supabaseAdmin.from("User").update(updatePayload).eq("id", id).select("*").single();
+    const { data: updated, error: updateErr } = await supabaseAdmin.from("User").update(updatePayload).eq("id", id).select(ADMIN_SAFE_USER_COLUMNS).single();
     if (updateErr) {
       console.error("[USER UPDATE ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update user profile." });
     }
-    if (updatePayload.role && existingUser && updatePayload.role !== existingUser.role) {
+    if (passwordUpdated || updatePayload.isActive === false || updatePayload.accountStatus === "DISABLED" || updatePayload.accountStatus === "REJECTED") {
+      await supabaseAdmin.from("Session").delete().eq("userId", id);
+    }
+    if (updatePayload.role && updatePayload.role !== existingUser.role) {
       await logAuditFromRequest(req, {
         action: "STAFF_ROLE_CHANGED",
         resource: "User",
@@ -2852,7 +3535,7 @@ router2.patch("/:id", authenticate, async (req, res) => {
         newValue: { role: updatePayload.role }
       });
     }
-    if (updatePayload.accountStatus && existingUser && updatePayload.accountStatus !== existingUser.accountStatus || updatePayload.isActive !== void 0 && existingUser && updatePayload.isActive !== existingUser.isActive) {
+    if (updatePayload.accountStatus && updatePayload.accountStatus !== existingUser.accountStatus || updatePayload.isActive !== void 0 && updatePayload.isActive !== existingUser.isActive) {
       await logAuditFromRequest(req, {
         action: "STAFF_STATUS_CHANGED",
         resource: "User",
@@ -2868,14 +3551,13 @@ router2.patch("/:id", authenticate, async (req, res) => {
       resource: "User",
       resourceId: id,
       status: "SUCCESS",
-      details: { targetEmail: existingUser?.email, changedFields: Object.keys(updatePayload).filter((k) => k !== "updatedAt") },
-      previousValue: existingUser ? { name: existingUser.name, role: existingUser.role, department: existingUser.department, phoneNumber: existingUser.phoneNumber } : void 0,
+      details: { targetEmail: existingUser.email, changedFields: Object.keys(updatePayload).filter((k) => k !== "updatedAt" && k !== "password") },
+      previousValue: { name: existingUser.name, role: existingUser.role, department: existingUser.department, phoneNumber: existingUser.phoneNumber },
       newValue: { name: updated.name, role: updated.role, department: updated.department, phoneNumber: updated.phoneNumber }
     });
-    const { password: _pw, ...safeUpdated } = updated;
     invalidateAuthCache(id);
-    await broadcastServerChange("User", "UPDATE", id, safeUpdated);
-    return res.json(safeUpdated);
+    await broadcastServerChange("User", "UPDATE", id, { id: updated.id, updatedAt: updated.updatedAt });
+    return res.json(updated);
   } catch (err) {
     console.error("[USER UPDATE ERROR]", err);
     return res.status(500).json({ error: "Failed to update staff record." });
@@ -2886,20 +3568,38 @@ var handle2FAToggle = async (req, res) => {
     const { id } = req.params;
     const callerRole = normalizeRole(req.user.role);
     const isSelf = req.user.id === id;
-    const isSuperAdminOrAdmin = callerRole === "SUPER_ADMIN" || callerRole === "ADMIN";
-    if (!isSelf && !isSuperAdminOrAdmin) {
-      return res.status(403).json({ error: "You are not authorized to modify 2FA settings for this account." });
+    const callerIsSuperAdmin = callerRole === "SUPER_ADMIN";
+    const { data: targetUser } = await supabaseAdmin.from("User").select("id, email, role, twoFactorEnabled, password").eq("id", id).is("deletedAt", null).maybeSingle();
+    if (!targetUser) {
+      return res.status(404).json({ error: "User not found." });
     }
-    const { enabled, twoFactorEnabled } = req.body;
+    if (normalizeRole(targetUser.role) === "SUPER_ADMIN" && !callerIsSuperAdmin) {
+      logAuditFromRequest(req, {
+        action: "UNAUTHORIZED_PRIVILEGE_ESCALATION",
+        resource: "User",
+        resourceId: id,
+        status: "DENIED",
+        details: { reason: "Non-SuperAdmin attempted to modify SUPER_ADMIN 2FA settings.", targetUserId: id }
+      }).catch(() => {
+      });
+      return res.status(403).json({ error: "Only a Super Admin can modify 2FA settings for a Super Admin account." });
+    }
+    const { enabled, twoFactorEnabled, currentPassword } = req.body || {};
     const isEnabled = enabled !== void 0 ? Boolean(enabled) : Boolean(twoFactorEnabled);
+    if (isSelf && !isEnabled) {
+      if (typeof currentPassword !== "string" || !targetUser.password || !await bcrypt2.compare(currentPassword, targetUser.password)) {
+        return res.status(403).json({ error: "Current password verification is required to disable your own 2FA." });
+      }
+    }
     const { data: updated, error } = await supabaseAdmin.from("User").update({
       twoFactorEnabled: isEnabled,
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    }).eq("id", id).select("*").single();
+    }).eq("id", id).select(ADMIN_SAFE_USER_COLUMNS).single();
     if (error) {
       return res.status(500).json({ error: "Failed to update 2FA configuration." });
     }
-    await broadcastServerChange("User", "UPDATE", id, updated);
+    invalidateAuthCache(id);
+    await broadcastServerChange("User", "UPDATE", id, { id: updated.id, updatedAt: updated.updatedAt });
     await logAuditFromRequest(req, {
       action: "STAFF_2FA_TOGGLED",
       resource: "User",
@@ -2914,22 +3614,30 @@ var handle2FAToggle = async (req, res) => {
     return res.status(500).json({ error: "Failed to toggle 2FA." });
   }
 };
-router2.patch("/:id/2fa", authenticate, handle2FAToggle);
-router2.post("/:id/2fa", authenticate, handle2FAToggle);
-router2.patch("/:id/toggle-2fa", authenticate, handle2FAToggle);
-router2.post("/:id/toggle-2fa", authenticate, handle2FAToggle);
+router2.patch("/:id/2fa", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), handle2FAToggle);
+router2.post("/:id/2fa", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), handle2FAToggle);
+router2.patch("/:id/toggle-2fa", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), handle2FAToggle);
+router2.post("/:id/toggle-2fa", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), handle2FAToggle);
 var handleDirectVerifyEmail = async (req, res) => {
   try {
     const { id } = req.params;
+    const { data: targetUser } = await supabaseAdmin.from("User").select("id, role").eq("id", id).is("deletedAt", null).maybeSingle();
+    if (!targetUser) {
+      return res.status(404).json({ error: "User not found." });
+    }
+    if (normalizeRole(targetUser.role) === "SUPER_ADMIN" && normalizeRole(req.user.role) !== "SUPER_ADMIN") {
+      return res.status(403).json({ error: "Only a Super Admin can modify a Super Admin account." });
+    }
     const { data: updated, error } = await supabaseAdmin.from("User").update({
       emailVerified: true,
       accountStatus: "ACTIVE",
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    }).eq("id", id).select("*").single();
+    }).eq("id", id).select(ADMIN_SAFE_USER_COLUMNS).single();
     if (error) {
       return res.status(500).json({ error: "Failed to verify staff email." });
     }
-    await broadcastServerChange("User", "UPDATE", id, updated);
+    invalidateAuthCache(id);
+    await broadcastServerChange("User", "UPDATE", id, { id: updated.id, updatedAt: updated.updatedAt });
     await logAuditFromRequest(req, {
       action: "STAFF_EMAIL_VERIFIED",
       resource: "User",
@@ -2954,7 +3662,10 @@ router2.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async 
       return res.status(400).json({ error: "You cannot delete your own account." });
     }
     const { data: user } = await supabaseAdmin.from("User").select("role, email").eq("id", id).single();
-    if (user && normalizeRole(user.role) === "SUPER_ADMIN" && normalizeRole(req.user.role) !== "SUPER_ADMIN") {
+    if (!user) {
+      return res.status(404).json({ error: "Staff member not found." });
+    }
+    if (normalizeRole(user.role) === "SUPER_ADMIN" && normalizeRole(req.user.role) !== "SUPER_ADMIN") {
       logAuditFromRequest(req, {
         action: "UNAUTHORIZED_USER_MUTATION",
         resource: "User",
@@ -2973,6 +3684,7 @@ router2.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async 
     if (error) {
       return res.status(500).json({ error: "Failed to remove staff member." });
     }
+    await supabaseAdmin.from("Session").delete().eq("userId", id);
     await logAuditFromRequest(req, {
       action: "STAFF_DELETED",
       resource: "User",
@@ -2997,18 +3709,116 @@ import { v4 as uuidv47 } from "uuid";
 import multer from "multer";
 
 // api/_server/services/excelService.ts
-import * as XLSX from "xlsx";
-function createExcelBuffer(sheetName, data) {
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.json_to_sheet(data);
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  return XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+import ExcelJS from "exceljs";
+var MAX_EXCEL_PARSE_ROWS = 5e3;
+var INVALID_XML_CONTROL_CHARS_REGEX = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\uFFFE\uFFFF]/g;
+function sanitizeSheetName(raw) {
+  const cleaned = String(raw || "Sheet1").replace(INVALID_XML_CONTROL_CHARS_REGEX, "").replace(/[*?:\\/[\]]/g, "_").trim().slice(0, 31);
+  return cleaned || "Sheet1";
 }
-function parseExcelBuffer(buffer) {
-  const wb = XLSX.read(buffer, { type: "buffer" });
-  const firstSheetName = wb.SheetNames[0];
-  const ws = wb.Sheets[firstSheetName];
-  return XLSX.utils.sheet_to_json(ws, { defval: "" });
+function unwrapExcelJsCellValue(value) {
+  if (value === null || value === void 0) return "";
+  if (typeof value === "number") return Number.isFinite(value) ? value : "";
+  if (typeof value === "boolean") return value;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString();
+  if (typeof value === "object") {
+    const obj = value;
+    if (Array.isArray(obj.richText)) {
+      return obj.richText.map((part) => String(part?.text ?? "")).join("");
+    }
+    if (typeof obj.text === "string") {
+      return obj.text;
+    }
+    if ("result" in obj) {
+      return unwrapExcelJsCellValue(obj.result);
+    }
+    if ("error" in obj) {
+      return "";
+    }
+  }
+  return String(value);
+}
+async function createExcelBuffer(sheetName, data) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "MTS LAB";
+  workbook.lastModifiedBy = "MTS LAB";
+  const now = /* @__PURE__ */ new Date();
+  workbook.created = now;
+  workbook.modified = now;
+  const worksheet = workbook.addWorksheet(sanitizeSheetName(sheetName));
+  if (Array.isArray(data) && data.length > 0) {
+    const headerKeys = [];
+    const seenKeys = /* @__PURE__ */ new Set();
+    for (const row of data) {
+      if (row && typeof row === "object") {
+        for (const key of Object.keys(row)) {
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            headerKeys.push(key);
+          }
+        }
+      }
+    }
+    if (headerKeys.length > 0) {
+      const safeHeaders = headerKeys.map((h) => String(sanitizeSpreadsheetCell(h) ?? ""));
+      worksheet.addRow(safeHeaders);
+      for (const row of data) {
+        const values = headerKeys.map((key) => {
+          const rawVal = row && typeof row === "object" ? row[key] : "";
+          if (rawVal === null || rawVal === void 0) return "";
+          if (typeof rawVal === "number") return Number.isFinite(rawVal) ? rawVal : "";
+          if (typeof rawVal === "boolean") return rawVal;
+          const cleaned = String(rawVal).replace(INVALID_XML_CONTROL_CHARS_REGEX, "");
+          return sanitizeSpreadsheetCell(cleaned);
+        });
+        worksheet.addRow(values);
+      }
+    }
+  }
+  const rawBuffer = await workbook.xlsx.writeBuffer();
+  return Buffer.isBuffer(rawBuffer) ? rawBuffer : Buffer.from(rawBuffer);
+}
+async function parseExcelBuffer(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4 || buffer[0] !== 80 || buffer[1] !== 75) {
+    throw new Error("Invalid or unsupported spreadsheet format. Please upload a valid .xlsx workbook.");
+  }
+  if (buffer.includes(Buffer.from("vbaProject.bin", "utf-8"))) {
+    throw new Error("Macro-enabled workbooks are not permitted for security reasons.");
+  }
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet || worksheet.rowCount < 1) {
+    return [];
+  }
+  const headerRow = worksheet.getRow(1);
+  const maxCol = Math.max(headerRow.cellCount || 0, worksheet.columnCount || 0);
+  const headers = [];
+  for (let col = 1; col <= maxCol; col++) {
+    const rawHeader = unwrapExcelJsCellValue(headerRow.getCell(col).value);
+    const trimmedHeader = String(rawHeader ?? "").trim();
+    headers.push(trimmedHeader);
+  }
+  const results = [];
+  const lastRow = Math.min(worksheet.rowCount, MAX_EXCEL_PARSE_ROWS + 1);
+  for (let rowIdx = 2; rowIdx <= lastRow; rowIdx++) {
+    const row = worksheet.getRow(rowIdx);
+    const obj = {};
+    let hasValue = false;
+    for (let col = 1; col <= headers.length; col++) {
+      const header = headers[col - 1];
+      if (!header) continue;
+      const cellVal = unwrapExcelJsCellValue(row.getCell(col).value);
+      if (cellVal !== "") {
+        hasValue = true;
+      }
+      obj[header] = cellVal;
+    }
+    if (hasValue) {
+      results.push(obj);
+    }
+  }
+  return results;
 }
 
 // api/_server/services/notificationStorage.ts
@@ -3599,6 +4409,14 @@ async function fetchAuthoritativeTransfersFromDb() {
 fetchAuthoritativeTransfersFromDb().catch(() => {
 });
 async function getMyTransferRequests(userId) {
+  if (!isValidUuid(userId)) {
+    return {
+      incoming: [],
+      outgoing: [],
+      pendingIncomingCount: 0,
+      all: []
+    };
+  }
   let userTransfers = null;
   try {
     const { data, error } = await supabaseAdmin.from("RepairTransferRequest").select("*").or(`senderTechnicianId.eq.${userId},targetTechnicianId.eq.${userId}`).order("createdAt", { ascending: false });
@@ -6236,7 +7054,7 @@ router3.get("/", authenticate, async (req, res) => {
         q = q.eq("priority", String(priority));
       }
       if (requestedBrand && String(requestedBrand).toUpperCase() !== "ALL") {
-        const brandTerms = getBrandSearchIlikeTerms(String(requestedBrand)).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean);
+        const brandTerms = getBrandSearchIlikeTerms(String(requestedBrand)).map((t) => sanitizePostgrestLikeTerm(t, 80)).filter(Boolean);
         if (brandTerms.length > 0) {
           q = q.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(","));
         }
@@ -6271,9 +7089,9 @@ router3.get("/", authenticate, async (req, res) => {
         q = q.lt("createdAt", effectiveEnd);
       }
       if (search) {
-        const s = String(search).trim().replace(/[,()]/g, " ");
+        const s = sanitizePostgrestLikeTerm(search, 120);
         if (s) {
-          const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+          const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => sanitizePostgrestLikeTerm(t, 80)).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
           q = q.or([
             `repairNumber.ilike.%${s}%`,
             `customerName.ilike.%${s}%`,
@@ -6374,7 +7192,7 @@ router3.get("/", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to load repair records." });
   }
 });
-router3.get("/stats", authenticate, async (req, res) => {
+router3.get("/stats", authenticate, authorize(OPS_REPAIR_VIEW_ROLES), async (req, res) => {
   try {
     const { preset = "ALL", startDate, endDate, technicianId, branchId } = req.query;
     const stats = await computeRepairDashboardStats({
@@ -6412,8 +7230,10 @@ router3.get("/technician/completed-work", authenticate, authorize(["SUPER_ADMIN"
     const COMPLETED_STATUSES2 = ["REPAIRED", "READY_FOR_PICKUP", "READY", "DELIVERED", "COMPLETED", "REPROBLEM_FIXED"];
     let repairQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, partsUsed, remarks, technicianId, assignedAt, assignedByName, createdAt, updatedAt").eq("technicianId", targetTechId).in("status", COMPLETED_STATUSES2);
     if (search && search.trim()) {
-      const q = search.trim();
-      repairQuery = repairQuery.or(`repairNumber.ilike.%${q}%,customerName.ilike.%${q}%,deviceModel.ilike.%${q}%,problemDescription.ilike.%${q}%`);
+      const q = sanitizePostgrestLikeTerm(search, 120);
+      if (q) {
+        repairQuery = repairQuery.or(`repairNumber.ilike.%${q}%,customerName.ilike.%${q}%,deviceModel.ilike.%${q}%,problemDescription.ilike.%${q}%`);
+      }
     }
     const { data: repairs, error } = await repairQuery;
     if (error) {
@@ -6511,7 +7331,7 @@ async function exportRepairsExcelBuffer(params = {}) {
     }
     const exportBrand = params.brand || params.deviceBrand;
     if (exportBrand && String(exportBrand).toUpperCase() !== "ALL") {
-      const brandTerms = getBrandSearchIlikeTerms(String(exportBrand)).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean);
+      const brandTerms = getBrandSearchIlikeTerms(String(exportBrand)).map((t) => sanitizePostgrestLikeTerm(t, 80)).filter(Boolean);
       if (brandTerms.length > 0) {
         query = query.or(brandTerms.map((t) => `deviceBrand.ilike.${t}`).join(","));
       }
@@ -6519,9 +7339,9 @@ async function exportRepairsExcelBuffer(params = {}) {
     if (effectiveStart) query = query.gte("createdAt", effectiveStart);
     if (effectiveEnd) query = query.lt("createdAt", effectiveEnd);
     if (search) {
-      const s = String(search).trim().replace(/[,()]/g, " ");
+      const s = sanitizePostgrestLikeTerm(search, 120);
       if (s) {
-        const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+        const brandSearchClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => sanitizePostgrestLikeTerm(t, 80)).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
         query = query.or([
           `repairNumber.ilike.%${s}%`,
           `customerName.ilike.%${s}%`,
@@ -6574,7 +7394,7 @@ async function exportRepairsExcelBuffer(params = {}) {
     "Technician": r.technician?.name || "Unassigned",
     "Created (NPT)": formatNptDateTime(r.createdAt)
   }));
-  const buffer = createExcelBuffer("Repairs", rows);
+  const buffer = await createExcelBuffer("Repairs", rows);
   const dateStamp = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kathmandu" }).format(/* @__PURE__ */ new Date());
   return {
     buffer,
@@ -6596,6 +7416,7 @@ router3.get("/export", authenticate, authorize(REPAIR_EXPORT_ROLES), async (req,
       deviceBrand: req.query.deviceBrand
     });
     res.setHeader("Content-Type", result.contentType);
+    res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
     return res.send(result.buffer);
   } catch (err) {
@@ -6603,7 +7424,7 @@ router3.get("/export", authenticate, authorize(REPAIR_EXPORT_ROLES), async (req,
     return res.status(500).json({ error: "Failed to export repairs." });
   }
 });
-router3.get("/import/template", authenticate, authorize(FRONT_DESK_OPS_ROLES), (_req, res) => {
+router3.get("/import/template", authenticate, authorize(FRONT_DESK_OPS_ROLES), async (_req, res) => {
   const sampleData = [
     {
       "Customer Name": "Ram Bahadur",
@@ -6619,8 +7440,9 @@ router3.get("/import/template", authenticate, authorize(FRONT_DESK_OPS_ROLES), (
       "Remarks": "Urgent repair requested by customer"
     }
   ];
-  const buffer = createExcelBuffer("Import Template", sampleData);
+  const buffer = await createExcelBuffer("Import Template", sampleData);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Content-Disposition", 'attachment; filename="MTS_Lab_Repair_Import_Template.xlsx"');
   return res.send(buffer);
 });
@@ -6629,7 +7451,7 @@ router3.post("/import/preview", authenticate, authorize(FRONT_DESK_OPS_ROLES), u
     if (!req.file) {
       return res.status(400).json({ error: "No Excel file provided for import preview." });
     }
-    const rows = parseExcelBuffer(req.file.buffer);
+    const rows = await parseExcelBuffer(req.file.buffer);
     if (!Array.isArray(rows) || rows.length === 0) {
       return res.status(400).json({ error: "The uploaded spreadsheet has no data rows." });
     }
@@ -6756,7 +7578,9 @@ router3.post("/import/confirm", authenticate, authorize(FRONT_DESK_OPS_ROLES), a
       try {
         const phoneCheck = validateAndNormalizeNepalPhone(cleanPhone);
         const searchPhone = phoneCheck.isValid ? phoneCheck.normalized : cleanPhone;
-        const { data: existingCust } = await supabaseAdmin.from("Customer").select("id").or(`phone.eq.${searchPhone},phone.eq.${cleanPhone}`).limit(1).maybeSingle();
+        const safeSearchPhone = sanitizePostgrestTerm(searchPhone, 40);
+        const safeCleanPhone = sanitizePostgrestTerm(cleanPhone, 40);
+        const { data: existingCust } = safeSearchPhone ? await supabaseAdmin.from("Customer").select("id").or(`phone.eq.${safeSearchPhone},phone.eq.${safeCleanPhone || safeSearchPhone}`).limit(1).maybeSingle() : { data: null };
         if (existingCust?.id) {
           customerId = existingCust.id;
         } else {
@@ -8464,7 +9288,7 @@ router3.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async 
     return res.status(500).json({ error: "Failed to delete repair record." });
   }
 });
-router3.post("/:id/transfer-request", authenticate, async (req, res) => {
+router3.post("/:id/transfer-request", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST", "LEAD_TECHNICIAN", "TECHNICIAN", "TECHNICAL_ASSISTANT"]), async (req, res) => {
   try {
     const { id } = req.params;
     const { targetTechnicianId, reason } = req.body;
@@ -8519,7 +9343,8 @@ function isRepairedStatusEligible(status) {
 router3.get("/:id/sms-status", authenticate, authorize(ALLOWED_SMS_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
-    const { data: repair, error } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status").or(`id.eq.${id},repairNumber.eq.${id}`).single();
+    const repairLookupQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status");
+    const { data: repair, error } = await (isValidUuid(id) ? repairLookupQuery.eq("id", id) : repairLookupQuery.eq("repairNumber", String(id).trim())).single();
     if (error || !repair) {
       return res.status(404).json({ error: "Repair ticket not found." });
     }
@@ -8567,7 +9392,8 @@ router3.post("/:id/send-sms", authenticate, authorize(ALLOWED_SMS_ROLES), async 
       // 'INITIATED' | 'SENT'
       notes
     } = req.body || {};
-    const { data: repair, error } = await supabaseAdmin.from("Repair").select("*").or(`id.eq.${id},repairNumber.eq.${id}`).single();
+    const repairLookupQuery = supabaseAdmin.from("Repair").select("*");
+    const { data: repair, error } = await (isValidUuid(id) ? repairLookupQuery.eq("id", id) : repairLookupQuery.eq("repairNumber", String(id).trim())).single();
     if (error || !repair) {
       return res.status(404).json({ error: "Repair ticket not found." });
     }
@@ -8709,7 +9535,8 @@ router3.post("/:id/confirm-sms", authenticate, authorize(ALLOWED_SMS_ROLES), asy
   try {
     const { id } = req.params;
     let { smsRecordId, notes } = req.body || {};
-    const { data: repair } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerName, customerPhone").or(`id.eq.${id},repairNumber.eq.${id}`).single();
+    const repairLookupQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerName, customerPhone");
+    const { data: repair } = await (isValidUuid(id) ? repairLookupQuery.eq("id", id) : repairLookupQuery.eq("repairNumber", String(id).trim())).single();
     if (!repair) {
       return res.status(404).json({ error: "Repair ticket not found." });
     }
@@ -8796,7 +9623,17 @@ var repairs_default = router3;
 // api/_server/routes/repairTransfers.ts
 import { Router as Router4 } from "express";
 var router4 = Router4();
-router4.get("/my-requests", authenticate, async (req, res) => {
+var TRANSFER_STAFF_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "RECEPTIONIST",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT"
+];
+var TRANSFER_OVERSIGHT_ROLES = /* @__PURE__ */ new Set(["SUPER_ADMIN", "ADMIN", "MANAGER", "LEAD_TECHNICIAN"]);
+router4.get("/my-requests", authenticate, authorize(TRANSFER_STAFF_ROLES), async (req, res) => {
   try {
     const result = await getMyTransferRequests(req.user.id);
     return res.json(result);
@@ -8814,18 +9651,24 @@ router4.get("/all", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", 
     return res.status(500).json({ error: "Failed to retrieve transfer requests." });
   }
 });
-router4.get("/:id", authenticate, async (req, res) => {
+router4.get("/:id", authenticate, authorize(TRANSFER_STAFF_ROLES), async (req, res) => {
   try {
     const transfer = await getTransferRequestById(req.params.id);
     if (!transfer) {
       return res.status(404).json({ error: "Transfer request not found." });
+    }
+    const callerRole = String(req.user?.role || "").toUpperCase().trim();
+    const isOversight = TRANSFER_OVERSIGHT_ROLES.has(callerRole);
+    const isParticipant = transfer.senderTechnicianId === req.user.id || transfer.targetTechnicianId === req.user.id;
+    if (!isOversight && !isParticipant) {
+      return res.status(403).json({ error: "Forbidden: You can only view transfer requests you participate in." });
     }
     return res.json(transfer);
   } catch (err) {
     return res.status(500).json({ error: "Failed to fetch transfer request." });
   }
 });
-router4.post("/:id/respond", authenticate, async (req, res) => {
+router4.post("/:id/respond", authenticate, authorize(TRANSFER_STAFF_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const { action, responseNote } = req.body;
@@ -8846,7 +9689,7 @@ router4.post("/:id/respond", authenticate, async (req, res) => {
     return res.status(500).json({ error: err.message || "Failed to process transfer response." });
   }
 });
-router4.post("/:id/accept", authenticate, async (req, res) => {
+router4.post("/:id/accept", authenticate, authorize(TRANSFER_STAFF_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const { responseNote } = req.body || {};
@@ -8866,7 +9709,7 @@ router4.post("/:id/accept", authenticate, async (req, res) => {
     return res.status(500).json({ error: err.message || "Failed to accept transfer request." });
   }
 });
-router4.post("/:id/reject", authenticate, async (req, res) => {
+router4.post("/:id/reject", authenticate, authorize(TRANSFER_STAFF_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const { responseNote } = req.body || {};
@@ -8886,7 +9729,7 @@ router4.post("/:id/reject", authenticate, async (req, res) => {
     return res.status(500).json({ error: err.message || "Failed to reject transfer request." });
   }
 });
-router4.post("/:id/cancel", authenticate, async (req, res) => {
+router4.post("/:id/cancel", authenticate, authorize(TRANSFER_STAFF_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const result = await cancelTransferRequest({
@@ -9015,14 +9858,16 @@ router5.get("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RE
         query = query.gte("createdAt", startOfMonth);
       }
       if (search) {
-        const s = String(search).trim();
-        const cleanedPhone = cleanNepalPhone(s);
-        if (cleanedPhone && cleanedPhone.length >= 3 && cleanedPhone !== s) {
-          query = query.or(
-            `name.ilike.%${s}%,phone.ilike.%${s}%,phone.ilike.%${cleanedPhone}%,customerId.ilike.%${s}%,email.ilike.%${s}%`
-          );
-        } else {
-          query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,customerId.ilike.%${s}%,email.ilike.%${s}%`);
+        const s = sanitizePostgrestLikeTerm(search, 120);
+        const cleanedPhone = sanitizePostgrestLikeTerm(cleanNepalPhone(s), 40);
+        if (s) {
+          if (cleanedPhone && cleanedPhone.length >= 3 && cleanedPhone !== s) {
+            query = query.or(
+              `name.ilike.%${s}%,phone.ilike.%${s}%,phone.ilike.%${cleanedPhone}%,customerId.ilike.%${s}%,email.ilike.%${s}%`
+            );
+          } else {
+            query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,customerId.ilike.%${s}%,email.ilike.%${s}%`);
+          }
         }
       }
       const validSortFields = ["createdAt", "updatedAt", "name", "phone", "customerId"];
@@ -9132,8 +9977,11 @@ router5.get("/lookup", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER
     if (!queryTerm || queryTerm.trim().length < 2) {
       return res.json([]);
     }
-    const searchTerm = queryTerm.trim();
-    const cleaned = cleanNepalPhone(searchTerm);
+    const searchTerm = sanitizePostgrestLikeTerm(queryTerm, 120);
+    if (!searchTerm || searchTerm.length < 2) {
+      return res.json([]);
+    }
+    const cleaned = sanitizePostgrestLikeTerm(cleanNepalPhone(searchTerm), 40);
     let query = supabaseAdmin.from("Customer").select("id, customerId, name, phone, email, address, district, municipality, landmark").eq("archived", false);
     if (cleaned && cleaned.length >= 3 && cleaned !== searchTerm) {
       query = query.or(`phone.ilike.%${searchTerm}%,phone.ilike.%${cleaned}%,name.ilike.%${searchTerm}%,customerId.ilike.%${searchTerm}%`);
@@ -9155,8 +10003,11 @@ router5.get("/search", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER
     if (!q || String(q).trim().length === 0) {
       return res.json([]);
     }
-    const term = String(q).trim();
-    const cleaned = cleanNepalPhone(term);
+    const term = sanitizePostgrestLikeTerm(q, 120);
+    if (!term) {
+      return res.json([]);
+    }
+    const cleaned = sanitizePostgrestLikeTerm(cleanNepalPhone(term), 40);
     let query = supabaseAdmin.from("Customer").select("id, customerId, name, phone, alternativePhone, email, district, municipality, address, landmark").eq("archived", false);
     if (cleaned && cleaned.length >= 3 && cleaned !== term) {
       query = query.or(`phone.ilike.%${term}%,phone.ilike.%${cleaned}%,name.ilike.%${term}%,customerId.ilike.%${term}%`);
@@ -9632,8 +10483,20 @@ var customers_default = router5;
 import { Router as Router6 } from "express";
 import { v4 as uuidv49 } from "uuid";
 var router6 = Router6();
-var INVENTORY_MANAGERS = ["SUPER_ADMIN", "ADMIN", "MANAGER", "INVENTORY_MANAGER", "LEAD_TECHNICIAN", "TECHNICIAN", "RECEPTIONIST"];
+var INVENTORY_READ_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "INVENTORY_MANAGER",
+  "RECEPTIONIST",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT"
+];
+var INVENTORY_MANAGERS = ["SUPER_ADMIN", "ADMIN", "MANAGER", "INVENTORY_MANAGER", "RECEPTIONIST", "LEAD_TECHNICIAN", "TECHNICIAN"];
+var INVENTORY_DESTRUCTIVE_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "INVENTORY_MANAGER"];
 var INVENTORY_STOCK_OUT_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "INVENTORY_MANAGER", "LEAD_TECHNICIAN", "TECHNICIAN", "RECEPTIONIST"];
+var ALLOWED_INVENTORY_STATUSES = /* @__PURE__ */ new Set(["ACTIVE", "ARCHIVED", "INACTIVE", "OUT_OF_STOCK"]);
 var customFoldersRegistry = /* @__PURE__ */ new Map();
 function getFolderKey(brand, model, category) {
   return `${(brand || "").trim().toLowerCase()}|${(model || "").trim().toLowerCase()}|${(category || "").trim().toLowerCase()}`;
@@ -9708,7 +10571,7 @@ function getDeviceType(item) {
   if (text.includes("iphone") || text.includes("galaxy") || text.includes("pixel") || text.includes("redmi") || text.includes("realme") || text.includes("xiaomi") || text.includes("oppo") || text.includes("vivo") || text.includes("oneplus") || text.includes("motorola") || text.includes("huawei") || text.includes("nokia") || text.includes("phone")) return "Smartphone";
   return "Other";
 }
-router6.get("/folders", authenticate, async (req, res) => {
+router6.get("/folders", authenticate, authorize(INVENTORY_READ_ROLES), async (req, res) => {
   try {
     const { status = "ALL" } = req.query;
     let query = supabaseAdmin.from("InventoryItem").select("id, name, brand, model, category, subcategory, status, createdAt").not("brand", "is", null).neq("status", "INVENTORY_FILE").limit(5e3);
@@ -9989,6 +10852,11 @@ router6.post("/delete-folder", authenticate, authorize(INVENTORY_MANAGERS), asyn
     if (!brand || !brand.trim()) {
       return res.status(400).json({ error: "Brand is required to delete/archive a folder." });
     }
+    if (Boolean(permanent) && !INVENTORY_DESTRUCTIVE_ROLES.includes(normalizeRole(req.user.role))) {
+      return res.status(403).json({
+        error: "Forbidden: Only Super Admin, Admin, Manager, or Inventory Manager can permanently delete folders."
+      });
+    }
     const trimmedBrand = brand.trim();
     const trimmedModel = model && typeof model === "string" && model.trim() ? model.trim() : void 0;
     const trimmedCategory = category && typeof category === "string" && category.trim() ? category.trim() : void 0;
@@ -10203,10 +11071,11 @@ router6.post("/bulk-archive", authenticate, authorize(INVENTORY_MANAGERS), async
 router6.post("/bulk-status", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) => {
   try {
     const { ids, status } = req.body;
-    if (!ids || !Array.isArray(ids) || ids.length === 0 || !status) {
+    const normalizedStatus = String(status || "").toUpperCase().trim();
+    if (!ids || !Array.isArray(ids) || ids.length === 0 || !ALLOWED_INVENTORY_STATUSES.has(normalizedStatus)) {
       return res.status(400).json({ error: "Item IDs and valid status are required." });
     }
-    const { error } = await supabaseAdmin.from("InventoryItem").update({ status, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).in("id", ids);
+    const { error } = await supabaseAdmin.from("InventoryItem").update({ status: normalizedStatus, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).in("id", ids);
     if (error) return res.status(500).json({ error: "Failed to update items status." });
     for (const id of ids) {
       await broadcastServerChange("InventoryItem", "UPDATE", id, { id, status });
@@ -10222,7 +11091,7 @@ router6.post("/bulk-status", authenticate, authorize(INVENTORY_MANAGERS), async 
     return res.status(500).json({ error: "Failed to update status in bulk." });
   }
 });
-router6.get("/suppliers", authenticate, async (req, res) => {
+router6.get("/suppliers", authenticate, authorize(INVENTORY_READ_ROLES), async (req, res) => {
   try {
     const { data: items } = await supabaseAdmin.from("InventoryItem").select("supplier").not("supplier", "is", null);
     const suppliers = Array.from(new Set((items || []).map((i) => i.supplier).filter(Boolean)));
@@ -10231,7 +11100,7 @@ router6.get("/suppliers", authenticate, async (req, res) => {
     return res.json([]);
   }
 });
-router6.get("/locations", authenticate, async (req, res) => {
+router6.get("/locations", authenticate, authorize(INVENTORY_READ_ROLES), async (req, res) => {
   try {
     const { data: items } = await supabaseAdmin.from("InventoryItem").select("storageLocation").not("storageLocation", "is", null);
     const locations = Array.from(new Set((items || []).map((i) => i.storageLocation).filter(Boolean)));
@@ -10240,7 +11109,7 @@ router6.get("/locations", authenticate, async (req, res) => {
     return res.json([]);
   }
 });
-router6.get("/", authenticate, async (req, res) => {
+router6.get("/", authenticate, authorize(INVENTORY_READ_ROLES), async (req, res) => {
   try {
     const { category, brand, status = "ACTIVE", search, deviceType, limit = "1000" } = req.query;
     let query = supabaseAdmin.from("InventoryItem").select("*").neq("status", "FOLDER_METADATA").neq("status", "INVENTORY_FILE");
@@ -10254,8 +11123,10 @@ router6.get("/", authenticate, async (req, res) => {
       query = query.eq("brand", String(brand));
     }
     if (search) {
-      const s = String(search).trim();
-      query = query.or(`name.ilike.%${s}%,sku.ilike.%${s}%,model.ilike.%${s}%,compatibility.ilike.%${s}%`);
+      const s = sanitizePostgrestTerm(search);
+      if (s) {
+        query = query.or(`name.ilike.%${s}%,sku.ilike.%${s}%,model.ilike.%${s}%,compatibility.ilike.%${s}%`);
+      }
     }
     const { data: items, error } = await query.order("name", { ascending: true }).limit(parseInt(limit, 10) || 1e3);
     if (error) {
@@ -10271,7 +11142,7 @@ router6.get("/", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve inventory." });
   }
 });
-router6.get("/stats", authenticate, async (req, res) => {
+router6.get("/stats", authenticate, authorize(INVENTORY_READ_ROLES), async (req, res) => {
   try {
     const { data: activeItems, error: activeErr } = await supabaseAdmin.from("InventoryItem").select("id, name, brand, model, category, subcategory, compatibility, currentStock, minStockLevel, purchasePrice, sellingPrice, status").eq("status", "ACTIVE");
     if (activeErr) {
@@ -10360,7 +11231,7 @@ router6.get("/stats", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to calculate inventory statistics." });
   }
 });
-router6.get("/categories", authenticate, async (req, res) => {
+router6.get("/categories", authenticate, authorize(INVENTORY_READ_ROLES), async (req, res) => {
   try {
     const { data: categories } = await supabaseAdmin.from("InventoryCategory").select("*");
     return res.json(categories || []);
@@ -10387,7 +11258,7 @@ router6.post("/categories", authenticate, authorize(INVENTORY_MANAGERS), async (
     return res.status(500).json({ error: "Failed to add inventory category." });
   }
 });
-router6.get("/transactions/history", authenticate, async (req, res) => {
+router6.get("/transactions/history", authenticate, authorize(INVENTORY_READ_ROLES), async (req, res) => {
   try {
     const { itemId, limit = "100" } = req.query;
     let query = supabaseAdmin.from("InventoryTransaction").select("*, item:InventoryItem(name, sku, category)");
@@ -10403,7 +11274,7 @@ router6.get("/transactions/history", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve transaction logs." });
   }
 });
-router6.post("/bulk-delete", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) => {
+router6.post("/bulk-delete", authenticate, authorize(INVENTORY_DESTRUCTIVE_ROLES), async (req, res) => {
   try {
     const { ids } = req.body;
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
@@ -10426,7 +11297,7 @@ router6.post("/bulk-delete", authenticate, authorize(INVENTORY_MANAGERS), async 
     return res.status(500).json({ error: "Failed to process bulk delete." });
   }
 });
-router6.get("/files", authenticate, async (req, res) => {
+router6.get("/files", authenticate, authorize(INVENTORY_READ_ROLES), async (req, res) => {
   try {
     const { brand, model, category, itemId } = req.query;
     let query = supabaseAdmin.from("InventoryItem").select("*").eq("status", "INVENTORY_FILE");
@@ -10561,7 +11432,7 @@ router6.patch("/files/:id", authenticate, authorize(INVENTORY_MANAGERS), async (
     return res.status(500).json({ error: "Failed to update file details." });
   }
 });
-router6.delete("/files/:id", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) => {
+router6.delete("/files/:id", authenticate, authorize(INVENTORY_DESTRUCTIVE_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const { error } = await supabaseAdmin.from("InventoryItem").delete().eq("id", id).eq("status", "INVENTORY_FILE");
@@ -10609,7 +11480,7 @@ router6.post("/files/:id/move", authenticate, authorize(INVENTORY_MANAGERS), asy
     return res.status(500).json({ error: "Failed to move file." });
   }
 });
-router6.get("/:id", authenticate, async (req, res) => {
+router6.get("/:id", authenticate, authorize(INVENTORY_READ_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const { data: item, error } = await supabaseAdmin.from("InventoryItem").select("*, transactions:InventoryTransaction(*)").eq("id", id).single();
@@ -10722,20 +11593,55 @@ router6.post("/", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) 
 router6.patch("/:id", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = { ...req.body, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
-    delete updateData.id;
-    delete updateData.transactions;
-    if (updateData.currentStock !== void 0) {
-      updateData.currentStock = parseInt(updateData.currentStock, 10) || 0;
+    const rawBody = req.body || {};
+    const updateData = { updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+    const stringFields = [
+      "name",
+      "brand",
+      "model",
+      "sku",
+      "category",
+      "subcategory",
+      "compatibility",
+      "unit",
+      "supplier",
+      "storageLocation",
+      "description",
+      "notes",
+      "imageUrl"
+    ];
+    for (const field of stringFields) {
+      if (rawBody[field] !== void 0) {
+        updateData[field] = typeof rawBody[field] === "string" ? rawBody[field].trim() || null : rawBody[field];
+      }
     }
-    if (updateData.minStockLevel !== void 0) {
-      updateData.minStockLevel = parseInt(updateData.minStockLevel, 10) || 5;
+    if (rawBody.status !== void 0) {
+      const normalizedStatus = String(rawBody.status).toUpperCase().trim();
+      if (!ALLOWED_INVENTORY_STATUSES.has(normalizedStatus)) {
+        return res.status(400).json({ error: "Invalid inventory status value." });
+      }
+      updateData.status = normalizedStatus;
     }
-    if (updateData.purchasePrice !== void 0 && updateData.purchasePrice !== "") {
-      updateData.purchasePrice = parseFloat(updateData.purchasePrice);
+    if (rawBody.currentStock !== void 0) {
+      updateData.currentStock = Math.max(0, parseInt(rawBody.currentStock, 10) || 0);
     }
-    if (updateData.sellingPrice !== void 0 && updateData.sellingPrice !== "") {
-      updateData.sellingPrice = parseFloat(updateData.sellingPrice);
+    if (rawBody.minStockLevel !== void 0) {
+      updateData.minStockLevel = Math.max(0, parseInt(rawBody.minStockLevel, 10) || 5);
+    }
+    if (rawBody.maxStockLevel !== void 0) {
+      updateData.maxStockLevel = rawBody.maxStockLevel !== null && rawBody.maxStockLevel !== "" ? Math.max(0, parseInt(rawBody.maxStockLevel, 10) || 0) : null;
+    }
+    if (rawBody.purchasePrice !== void 0 && rawBody.purchasePrice !== "") {
+      const parsedPurchase = parseFloat(rawBody.purchasePrice);
+      if (Number.isFinite(parsedPurchase) && parsedPurchase >= 0) {
+        updateData.purchasePrice = parsedPurchase;
+      }
+    }
+    if (rawBody.sellingPrice !== void 0 && rawBody.sellingPrice !== "") {
+      const parsedSelling = parseFloat(rawBody.sellingPrice);
+      if (Number.isFinite(parsedSelling) && parsedSelling >= 0) {
+        updateData.sellingPrice = parsedSelling;
+      }
     }
     const { data: updated, error } = await supabaseAdmin.from("InventoryItem").update(updateData).eq("id", id).select("*").single();
     if (error) {
@@ -10928,6 +11834,11 @@ router6.delete("/:id", authenticate, authorize(INVENTORY_MANAGERS), async (req, 
     const { id } = req.params;
     const { permanent = false } = req.query;
     if (String(permanent) === "true") {
+      if (!INVENTORY_DESTRUCTIVE_ROLES.includes(normalizeRole(req.user.role))) {
+        return res.status(403).json({
+          error: "Forbidden: Only Super Admin, Admin, Manager, or Inventory Manager can permanently delete inventory items."
+        });
+      }
       await supabaseAdmin.from("InventoryTransaction").delete().eq("itemId", id);
       const { error } = await supabaseAdmin.from("InventoryItem").delete().eq("id", id);
       if (error) return res.status(500).json({ error: "Failed to delete inventory item." });
@@ -11397,8 +12308,9 @@ function computeCourierStats(records, refDate = /* @__PURE__ */ new Date()) {
   };
 }
 function csvSafeCell(val) {
-  let str = val === null || val === void 0 ? "" : String(val);
-  if (/^[=+\-@\t\r]/.test(str)) {
+  let str = val === null || val === void 0 ? "" : String(val).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "");
+  const trimmedStart = str.replace(/^[\s\uFEFF\xA0]+/, "");
+  if (/^[=+\-@]/.test(trimmedStart) || /^[\t\r]/.test(str)) {
     str = `'${str}`;
   }
   const escaped = str.replace(/"/g, '""');
@@ -11611,9 +12523,10 @@ router7.get("/stats", authenticate, async (req, res) => {
 });
 router7.get("/eligible-repairs", authenticate, async (req, res) => {
   try {
-    const searchTerm = sanitizeCourierSearchTerm(
+    const rawSearchTerm = sanitizeCourierSearchTerm(
       req.query.search ? String(req.query.search) : void 0
     );
+    const searchTerm = sanitizePostgrestLikeTerm(rawSearchTerm, 120);
     let query = supabaseAdmin.from("Repair").select(
       "id, repairNumber, customerName, customerPhone, customerAddress, deviceBrand, deviceModel, status, totalPaid, estimatedCost, customer:customerId(name, phone, address, district)"
     ).order("createdAt", { ascending: false }).limit(150);
@@ -11657,9 +12570,10 @@ router7.get("/filters-metadata", authenticate, async (_req, res) => {
 });
 router7.get("/search-customers", authenticate, async (req, res) => {
   try {
-    const term = sanitizeCourierSearchTerm(
+    const rawTerm = sanitizeCourierSearchTerm(
       req.query.query ? String(req.query.query) : void 0
     );
+    const term = sanitizePostgrestLikeTerm(rawTerm, 120);
     if (!term) return res.json([]);
     const { data: customers } = await supabaseAdmin.from("Customer").select("id, customerId, name, phone, alternativePhone, address, district, municipality").or(`phone.ilike.%${term}%,name.ilike.%${term}%,alternativePhone.ilike.%${term}%`).limit(10);
     return res.json(customers || []);
@@ -11724,7 +12638,7 @@ router7.get("/export", authenticate, async (req, res) => {
 });
 router7.post("/check-duplicate-awb", authenticate, async (req, res) => {
   try {
-    const awb = sanitizeCourierSearchTerm(req.body?.trackingNumber);
+    const awb = sanitizePostgrestTerm(sanitizeCourierSearchTerm(req.body?.trackingNumber), 80);
     const excludeId = req.body?.excludeId ? String(req.body.excludeId).trim() : null;
     if (!awb) return res.json({ exists: false });
     const { data: existing } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerName, courierArchived, courierStatus").or(`courierTrackingNumber.eq.${awb},returnCourierTrackingNumber.eq.${awb}`).limit(5);
@@ -12527,7 +13441,7 @@ var couriers_default = router7;
 
 // api/_server/routes/batteryWarranties.ts
 import { Router as Router8 } from "express";
-import crypto6 from "crypto";
+import crypto8 from "crypto";
 import { v4 as uuidv411 } from "uuid";
 import multer2 from "multer";
 
@@ -12537,6 +13451,18 @@ var BATTERY_WARRANTIES_PER_PAGE = 35;
 // api/_server/routes/batteryWarranties.ts
 var router8 = Router8();
 var upload2 = multer2({ storage: multer2.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+var WARRANTY_VIEW_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "RECEPTIONIST",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT",
+  "ACCOUNTANT"
+];
+var WARRANTY_OPS_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"];
+var ALLOWED_WARRANTY_STATUSES = /* @__PURE__ */ new Set(["ACTIVE", "EXPIRED", "CLAIMED", "REPLACED", "VOID"]);
 function parseWarrantyDurationMonths2(periodStr) {
   if (!periodStr) return 6;
   const str = String(periodStr).toUpperCase().trim();
@@ -12630,7 +13556,7 @@ async function generateClaimNumber() {
   const nextNum = maxNum + 1;
   return `BWC-${currentYear}-${nextNum.toString().padStart(4, "0")}`;
 }
-router8.get("/", authenticate, async (req, res) => {
+router8.get("/", authenticate, authorize(WARRANTY_VIEW_ROLES), async (req, res) => {
   try {
     const {
       status,
@@ -12923,7 +13849,7 @@ async function exportBatteryWarrantiesExcelBuffer(params = {}) {
     "Status": w.status,
     "Claims Count": w.claimCount || 0
   }));
-  const buffer = createExcelBuffer("Battery Warranties", rows);
+  const buffer = await createExcelBuffer("Battery Warranties", rows);
   const filename = `MTS_Battery_Warranties_${(/* @__PURE__ */ new Date()).toISOString().split("T")[0]}.xlsx`;
   return {
     buffer,
@@ -12932,7 +13858,7 @@ async function exportBatteryWarrantiesExcelBuffer(params = {}) {
     rowCount: rows.length
   };
 }
-router8.get("/export", authenticate, async (req, res) => {
+router8.get("/export", authenticate, authorize(WARRANTY_OPS_ROLES), async (req, res) => {
   try {
     const result = await exportBatteryWarrantiesExcelBuffer({
       status: req.query.status,
@@ -12944,6 +13870,7 @@ router8.get("/export", authenticate, async (req, res) => {
       endDate: req.query.endDate
     });
     res.setHeader("Content-Type", result.contentType);
+    res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
     return res.send(result.buffer);
   } catch (err) {
@@ -12951,7 +13878,7 @@ router8.get("/export", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to export battery warranties." });
   }
 });
-router8.get("/import/template", authenticate, (req, res) => {
+router8.get("/import/template", authenticate, authorize(WARRANTY_OPS_ROLES), async (req, res) => {
   const sample = [
     {
       "Customer Name": "Hari Sharma",
@@ -12987,15 +13914,16 @@ router8.get("/import/template", authenticate, (req, res) => {
       "Warranty Duration": "6 Months"
     }
   ];
-  const buffer = createExcelBuffer("Warranty Template", sample);
+  const buffer = await createExcelBuffer("Warranty Template", sample);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Content-Disposition", 'attachment; filename="MTS_Lab_Battery_Warranty_Template.xlsx"');
   return res.send(buffer);
 });
-router8.post("/import/preview", authenticate, upload2.single("file"), (req, res) => {
+router8.post("/import/preview", authenticate, authorize(WARRANTY_OPS_ROLES), upload2.single("file"), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: "No Excel file provided." });
-    const rows = parseExcelBuffer(req.file.buffer);
+    const rows = await parseExcelBuffer(req.file.buffer);
     const parsed = rows.map((r, idx) => {
       const rawMonths = r["Warranty Duration"] || r["Warranty Months"] || r["warrantyPeriod"] || r["warrantyMonths"] || "6 Months";
       const months = parseWarrantyDurationMonths2(rawMonths);
@@ -13053,7 +13981,7 @@ router8.post("/import/preview", authenticate, upload2.single("file"), (req, res)
     return res.status(400).json({ error: "Failed to parse Excel file." });
   }
 });
-router8.post("/import/confirm", authenticate, async (req, res) => {
+router8.post("/import/confirm", authenticate, authorize(WARRANTY_OPS_ROLES), async (req, res) => {
   try {
     const { items } = req.body;
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -13100,7 +14028,7 @@ router8.post("/import/confirm", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to commit warranty import." });
   }
 });
-router8.get("/:id", authenticate, async (req, res) => {
+router8.get("/:id", authenticate, authorize(WARRANTY_VIEW_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const { data: warranty, error } = await supabaseAdmin.from("BatteryWarranty").select("*").eq("id", id).single();
@@ -13126,7 +14054,7 @@ router8.get("/:id", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch warranty record." });
   }
 });
-router8.post("/", authenticate, async (req, res) => {
+router8.post("/", authenticate, authorize(WARRANTY_OPS_ROLES), async (req, res) => {
   try {
     const {
       repairId,
@@ -13201,17 +14129,36 @@ var handleWarrantyUpdate = async (req, res) => {
     const { id } = req.params;
     const { data: existing } = await supabaseAdmin.from("BatteryWarranty").select("*").eq("id", id).single();
     if (!existing) return res.status(404).json({ error: "Battery warranty not found." });
-    const updateData = { ...req.body };
-    delete updateData.id;
-    delete updateData.claims;
-    delete updateData.repair;
-    delete updateData.warrantyPeriodMonths;
-    delete updateData.warrantyPeriodLabel;
-    delete updateData.daysRemaining;
-    delete updateData.calculatedStatus;
-    delete updateData.nepalRegDate;
-    if (updateData.warrantyPeriod || updateData.warrantyMonths) {
-      const months = parseWarrantyDurationMonths2(updateData.warrantyPeriod || updateData.warrantyMonths);
+    const rawBody = req.body || {};
+    const updateData = {};
+    const editableTextFields = [
+      "customerName",
+      "customerPhone",
+      "customerEmail",
+      "customerAddress",
+      "deviceModel",
+      "imeiNumber",
+      "batteryType",
+      "terms",
+      "notes"
+    ];
+    for (const field of editableTextFields) {
+      if (rawBody[field] !== void 0) {
+        updateData[field] = typeof rawBody[field] === "string" ? rawBody[field].trim() || null : rawBody[field];
+      }
+    }
+    if (rawBody.deviceBrand !== void 0) {
+      updateData.deviceBrand = normalizeDeviceBrandOrDefault(rawBody.deviceBrand, DEFAULT_DEVICE_BRAND);
+    }
+    if (rawBody.status !== void 0) {
+      const normalizedStatus = String(rawBody.status).toUpperCase().trim();
+      if (!ALLOWED_WARRANTY_STATUSES.has(normalizedStatus)) {
+        return res.status(400).json({ error: "Invalid warranty status value." });
+      }
+      updateData.status = normalizedStatus;
+    }
+    if (rawBody.warrantyPeriod || rawBody.warrantyMonths) {
+      const months = parseWarrantyDurationMonths2(rawBody.warrantyPeriod || rawBody.warrantyMonths);
       updateData.warrantyPeriod = formatWarrantyPeriodLabel(months);
       const regDate = new Date(existing.registrationDate || existing.createdAt || Date.now());
       updateData.expiryDate = calculateWarrantyExpiry(regDate, months).toISOString();
@@ -13235,10 +14182,10 @@ var handleWarrantyUpdate = async (req, res) => {
     return res.status(500).json({ error: "Failed to update warranty." });
   }
 };
-router8.put("/:id", authenticate, handleWarrantyUpdate);
-router8.patch("/:id", authenticate, handleWarrantyUpdate);
-router8.all("/:id/edit", authenticate, handleWarrantyUpdate);
-router8.post("/:id/claim", authenticate, async (req, res) => {
+router8.put("/:id", authenticate, authorize(WARRANTY_OPS_ROLES), handleWarrantyUpdate);
+router8.patch("/:id", authenticate, authorize(WARRANTY_OPS_ROLES), handleWarrantyUpdate);
+router8.all("/:id/edit", authenticate, authorize(WARRANTY_OPS_ROLES), handleWarrantyUpdate);
+router8.post("/:id/claim", authenticate, authorize(WARRANTY_OPS_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const { issueDescription, actionTaken = "FREE_REPLACEMENT", notes } = req.body;
@@ -13279,35 +14226,57 @@ router8.post("/:id/claim", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to record warranty claim." });
   }
 });
-router8.post("/:id/send-email", authenticate, async (req, res) => {
+router8.post("/:id/send-email", authenticate, authorize(WARRANTY_OPS_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
-    const { email } = req.body;
+    const { email } = req.body || {};
     const { data: warranty } = await supabaseAdmin.from("BatteryWarranty").select("*").eq("id", id).single();
     if (!warranty) return res.status(404).json({ error: "Warranty not found." });
-    const targetEmail = email || warranty.customerEmail;
+    const targetEmail = String(email || warranty.customerEmail || "").trim();
     if (!targetEmail) return res.status(400).json({ error: "No email address available for customer." });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail) || targetEmail.length > 254) {
+      return res.status(400).json({ error: "Invalid recipient email address." });
+    }
+    const safeCustomerName = escapeHtml(warranty.customerName);
+    const safeWarrantyNum = escapeHtml(warranty.warrantyNumber);
+    const safeRepairNum = warranty.repairNumber ? escapeHtml(warranty.repairNumber) : "";
+    const safeDeviceName = escapeHtml(formatDeviceName(warranty.deviceBrand, warranty.deviceModel).fullName);
+    const safeBatteryType = escapeHtml(warranty.batteryType || "Original Replacement Battery");
+    const safeWarrantyPeriod = escapeHtml(warranty.warrantyPeriod);
+    const safeValidUntil = escapeHtml(new Date(warranty.expiryDate).toLocaleDateString("en-GB"));
     await sendEmail({
       to: targetEmail,
       subject: `MTS Lab \u2014 Battery Warranty Certificate (${warranty.warrantyNumber})`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #0f172a; margin-top: 0;">MTS LAB \u2014 Official Battery Warranty Certificate</h2>
-          <p>Dear <strong>${warranty.customerName}</strong>,</p>
+          <p>Dear <strong>${safeCustomerName}</strong>,</p>
           <p>Thank you for choosing MTS Lab. Your battery replacement warranty has been successfully registered.</p>
           <div style="background-color: #f8fafc; padding: 16px; border-radius: 8px; margin: 20px 0; border: 1px solid #cbd5e1;">
-            <p style="margin: 4px 0;"><strong>Warranty ID:</strong> ${warranty.warrantyNumber}</p>
-            ${warranty.repairNumber ? `<p style="margin: 4px 0;"><strong>Repair Job:</strong> #${warranty.repairNumber}</p>` : ""}
-            <p style="margin: 4px 0;"><strong>Device:</strong> ${formatDeviceName(warranty.deviceBrand, warranty.deviceModel).fullName}</p>
-            <p style="margin: 4px 0;"><strong>Battery Spec:</strong> ${warranty.batteryType || "Original Replacement Battery"}</p>
-            <p style="margin: 4px 0;"><strong>Warranty Duration:</strong> ${warranty.warrantyPeriod}</p>
-            <p style="margin: 4px 0;"><strong>Valid Until:</strong> ${new Date(warranty.expiryDate).toLocaleDateString("en-GB")}</p>
+            <p style="margin: 4px 0;"><strong>Warranty ID:</strong> ${safeWarrantyNum}</p>
+            ${safeRepairNum ? `<p style="margin: 4px 0;"><strong>Repair Job:</strong> #${safeRepairNum}</p>` : ""}
+            <p style="margin: 4px 0;"><strong>Device:</strong> ${safeDeviceName}</p>
+            <p style="margin: 4px 0;"><strong>Battery Spec:</strong> ${safeBatteryType}</p>
+            <p style="margin: 4px 0;"><strong>Warranty Duration:</strong> ${safeWarrantyPeriod}</p>
+            <p style="margin: 4px 0;"><strong>Valid Until:</strong> ${safeValidUntil}</p>
           </div>
           <p style="color: #64748b; font-size: 13px;">Please present this warranty certificate or ID whenever requesting warranty diagnostics or replacement at MTS Lab.</p>
           <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
           <p style="font-size: 12px; color: #94a3b8; margin: 0;">MTS Lab \u2022 New Road, Kathmandu, Nepal \u2022 Phone: 986927668, 015364307</p>
         </div>
       `
+    });
+    await logAudit({
+      userId: req.user.id,
+      userEmail: req.user.email,
+      userName: req.user.name,
+      userRole: req.user.role,
+      action: "WARRANTY_EMAIL_SENT",
+      resource: "BatteryWarranty",
+      resourceId: id,
+      status: "SUCCESS",
+      details: { recipient: targetEmail, warrantyNumber: warranty.warrantyNumber }
+    }).catch(() => {
     });
     return res.json({ success: true, message: "Warranty certificate email sent successfully." });
   } catch (err) {
@@ -13339,8 +14308,8 @@ router8.post("/delete-2fa/request", authenticate, authorize(["SUPER_ADMIN"]), as
       }
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", userId).eq("purpose", "WARRANTY_DELETION_2FA").eq("isUsed", false);
-    const generatedCode = crypto6.randomInt(1e5, 999999).toString();
-    const codeHash = crypto6.createHash("sha256").update(generatedCode).digest("hex");
+    const generatedCode = crypto8.randomInt(1e5, 999999).toString();
+    const codeHash = crypto8.createHash("sha256").update(generatedCode).digest("hex");
     const expiresAt = new Date(Date.now() + 5 * 60 * 1e3).toISOString();
     const otpId = uuidv411();
     const { error: insertErr } = await supabaseAdmin.from("OTPVerification").insert([{
@@ -13359,7 +14328,6 @@ router8.post("/delete-2fa/request", authenticate, authorize(["SUPER_ADMIN"]), as
       console.error("[2FA OTP DB INSERT ERROR]", insertErr);
       return res.status(500).json({ error: "Failed to generate 2FA verification session." });
     }
-    console.log(`[2FA OTP GENERATED] Purpose: WARRANTY_DELETION_2FA, User: ${userEmail}, OTP: ${generatedCode}`);
     let masked = userEmail;
     if (userEmail.includes("@")) {
       const [name, domain] = userEmail.split("@");
@@ -13465,7 +14433,7 @@ async function verifyAndExecuteWarrantyDeletion(req, res, ids, code, ticket) {
       error: "Maximum verification attempts exceeded. Please request a fresh 2FA code."
     });
   }
-  const inputHash = crypto6.createHash("sha256").update(trimmedCode).digest("hex");
+  const inputHash = crypto8.createHash("sha256").update(trimmedCode).digest("hex");
   if (otp.codeHash !== inputHash) {
     const attempts = (otp.attempts || 0) + 1;
     await supabaseAdmin.from("OTPVerification").update({ attempts }).eq("id", otp.id);
@@ -13902,6 +14870,16 @@ async function getAttendanceAuditLogs(filters) {
 var router9 = Router9();
 var ATTENDANCE_MANAGEMENT_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER"];
 var ATTENDANCE_ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN"];
+var ATTENDANCE_STAFF_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "RECEPTIONIST",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT",
+  "ACCOUNTANT"
+];
 router9.get("/server-time", (req, res) => {
   try {
     const time = getNepalBusinessTime();
@@ -14035,8 +15013,8 @@ var handleGetRoster = async (req, res) => {
     return res.status(500).json({ error: "Failed to generate attendance roster." });
   }
 };
-router9.get("/roster", authenticate, handleGetRoster);
-router9.get("/today", authenticate, handleGetRoster);
+router9.get("/roster", authenticate, authorize(ATTENDANCE_STAFF_ROLES), handleGetRoster);
+router9.get("/today", authenticate, authorize(ATTENDANCE_STAFF_ROLES), handleGetRoster);
 var handleGetPendingRequests = async (req, res) => {
   try {
     const currentUser = req.user;
@@ -14071,8 +15049,8 @@ var handleGetPendingRequests = async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch pending attendance requests." });
   }
 };
-router9.get("/pending-requests", authenticate, handleGetPendingRequests);
-router9.get("/pending", authenticate, handleGetPendingRequests);
+router9.get("/pending-requests", authenticate, authorize(ATTENDANCE_STAFF_ROLES), handleGetPendingRequests);
+router9.get("/pending", authenticate, authorize(ATTENDANCE_STAFF_ROLES), handleGetPendingRequests);
 router9.post("/pending-requests/:id/approve", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
@@ -14316,7 +15294,7 @@ router9.get("/monthly-report", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROL
     return res.status(500).json({ error: "Failed to generate monthly attendance report." });
   }
 });
-router9.get("/staff/:userId/monthly", authenticate, async (req, res) => {
+router9.get("/staff/:userId/monthly", authenticate, authorize(ATTENDANCE_STAFF_ROLES), async (req, res) => {
   try {
     const { userId } = req.params;
     const currentUser = req.user;
@@ -14410,7 +15388,7 @@ router9.get("/staff/:userId/monthly", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch staff monthly logs." });
   }
 });
-router9.post("/mark", authenticate, async (req, res) => {
+router9.post("/mark", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) return res.status(401).json({ error: "Unauthorized" });
@@ -14527,7 +15505,7 @@ router9.post("/mark", authenticate, async (req, res) => {
     return res.status(500).json({ error: err?.message || "Failed to record attendance." });
   }
 });
-router9.post("/bulk-mark", authenticate, async (req, res) => {
+router9.post("/bulk-mark", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) return res.status(401).json({ error: "Unauthorized" });
@@ -14574,7 +15552,7 @@ router9.post("/bulk-mark", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to complete bulk attendance." });
   }
 });
-router9.get("/my", authenticate, async (req, res) => {
+router9.get("/my", authenticate, authorize(ATTENDANCE_STAFF_ROLES), async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) return res.status(401).json({ error: "Unauthorized" });
@@ -14617,7 +15595,7 @@ router9.get("/my", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve personal attendance." });
   }
 });
-router9.get("/history", authenticate, async (req, res) => {
+router9.get("/history", authenticate, authorize(ATTENDANCE_STAFF_ROLES), async (req, res) => {
   try {
     const currentUser = req.user;
     if (!currentUser) return res.status(401).json({ error: "Unauthorized" });
@@ -15023,9 +16001,9 @@ async function queryDamageRecords(options) {
       if (options.endDate) query = query.lte("damageDate", options.endDate);
     }
     if (options.search) {
-      const s = options.search.trim().replace(/[,()]/g, " ");
+      const s = sanitizePostgrestLikeTerm(options.search, 120);
       if (s) {
-        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(s))).map((t) => sanitizePostgrestLikeTerm(t, 80)).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
         query = query.or([
           `recordNumber.ilike.%${s}%`,
           `staffName.ilike.%${s}%`,
@@ -15352,13 +16330,22 @@ async function archiveDamageRecord(id, actor, reason) {
 
 // api/_server/routes/repairDamage.ts
 var router10 = Router10();
+var DAMAGE_STAFF_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "RECEPTIONIST",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT"
+];
 function isElevatedRole(role) {
   return ["SUPER_ADMIN", "ADMIN", "MANAGER"].includes(role || "");
 }
 function canModifyDamage(role) {
   return ["SUPER_ADMIN", "ADMIN"].includes(role || "");
 }
-router10.get("/server-time", authenticate, (_req, res) => {
+router10.get("/server-time", authenticate, authorize(DAMAGE_STAFF_ROLES), (_req, res) => {
   const npt = getNepalDateTime();
   return res.json({
     success: true,
@@ -15368,7 +16355,7 @@ router10.get("/server-time", authenticate, (_req, res) => {
     iso: npt.iso
   });
 });
-router10.get("/overview", authenticate, async (req, res) => {
+router10.get("/overview", authenticate, authorize(DAMAGE_STAFF_ROLES), async (req, res) => {
   try {
     const userRole = req.user?.role;
     const userId = req.user?.id;
@@ -15390,7 +16377,7 @@ router10.get("/overview", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to generate repair-related damage overview." });
   }
 });
-router10.get("/components", authenticate, async (_req, res) => {
+router10.get("/components", authenticate, authorize(DAMAGE_STAFF_ROLES), async (_req, res) => {
   try {
     const standardComponents = [
       "Display Panel",
@@ -15420,7 +16407,7 @@ router10.get("/components", authenticate, async (_req, res) => {
     return res.json(["Display Panel", "OCA Glass", "Flex Cable", "Camera Lens", "Back Housing", "Power IC", "Other"]);
   }
 });
-router10.get("/", authenticate, async (req, res) => {
+router10.get("/", authenticate, authorize(DAMAGE_STAFF_ROLES), async (req, res) => {
   try {
     const userRole = req.user?.role;
     const userId = req.user?.id;
@@ -15497,7 +16484,56 @@ router10.get("/", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve repair-related damage records." });
   }
 });
-router10.get("/:id", authenticate, async (req, res) => {
+router10.get("/export", authenticate, authorize(DAMAGE_STAFF_ROLES), async (req, res) => {
+  try {
+    const userRole = req.user?.role;
+    const userId = req.user?.id;
+    let targetStaffId = req.query.staffId ? String(req.query.staffId) : void 0;
+    if (!isElevatedRole(userRole)) {
+      targetStaffId = userId;
+    }
+    const { role, component, damageType, date, month, year, startDate, endDate, search } = req.query;
+    const result = await queryDamageRecords({
+      staffId: targetStaffId,
+      role: role && role !== "ALL" ? String(role) : void 0,
+      component: component && component !== "ALL" ? String(component) : void 0,
+      damageType: damageType && damageType !== "ALL" ? String(damageType) : void 0,
+      date: date ? String(date) : void 0,
+      month: month ? String(month) : void 0,
+      year: year ? String(year) : void 0,
+      startDate: startDate ? String(startDate) : void 0,
+      endDate: endDate ? String(endDate) : void 0,
+      search: search ? String(search) : void 0,
+      limit: 1e3
+    });
+    const rows = result.records.map((r) => ({
+      "Record #": r.recordNumber,
+      "Staff Name": r.staffName,
+      "Role": r.staffRole?.replace(/_/g, " "),
+      "Damaged Component": r.damagedComponent,
+      "Damage Type": r.damageType || "Accidental",
+      "Device Model": `${r.deviceBrand || ""} ${r.deviceModel || ""}`.trim() || "\u2014",
+      "Repair Job #": r.repairNumber ? `#${r.repairNumber}` : "\u2014",
+      "Incident Date": r.damageDate,
+      "Incident Time": r.damageTime || "\u2014",
+      "Quantity": r.quantity || 1,
+      "Estimated Cost (NPR)": r.estimatedCost !== null && r.estimatedCost !== void 0 ? Number(r.estimatedCost) : "\u2014",
+      "Damage Description": r.damageDescription,
+      "Recorded By": `${r.recordedByName || "System"} (${r.recordedByRole || "MANAGER"})`,
+      "Status": r.status || "ACTIVE"
+    }));
+    const buffer = await createExcelBuffer("Repair Damage Log", rows);
+    const nptDate = getNepalDateTime().date;
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Disposition", `attachment; filename="MTS_Repair_Damage_${nptDate}.xlsx"`);
+    return res.send(buffer);
+  } catch (err) {
+    console.error("[EXPORT DAMAGE ERROR]", err);
+    return res.status(500).json({ error: "Failed to export damage records." });
+  }
+});
+router10.get("/:id", authenticate, authorize(DAMAGE_STAFF_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
     const userRole = req.user?.role;
@@ -15670,54 +16706,6 @@ router10.delete("/:id", authenticate, async (req, res) => {
       return res.status(404).json({ error: err.message });
     }
     return res.status(500).json({ error: err.message || "Failed to archive damage record." });
-  }
-});
-router10.get("/export", authenticate, async (req, res) => {
-  try {
-    const userRole = req.user?.role;
-    const userId = req.user?.id;
-    let targetStaffId = req.query.staffId ? String(req.query.staffId) : void 0;
-    if (!isElevatedRole(userRole)) {
-      targetStaffId = userId;
-    }
-    const { role, component, damageType, date, month, year, startDate, endDate, search } = req.query;
-    const result = await queryDamageRecords({
-      staffId: targetStaffId,
-      role: role && role !== "ALL" ? String(role) : void 0,
-      component: component && component !== "ALL" ? String(component) : void 0,
-      damageType: damageType && damageType !== "ALL" ? String(damageType) : void 0,
-      date: date ? String(date) : void 0,
-      month: month ? String(month) : void 0,
-      year: year ? String(year) : void 0,
-      startDate: startDate ? String(startDate) : void 0,
-      endDate: endDate ? String(endDate) : void 0,
-      search: search ? String(search) : void 0,
-      limit: 1e3
-    });
-    const rows = result.records.map((r) => ({
-      "Record #": r.recordNumber,
-      "Staff Name": r.staffName,
-      "Role": r.staffRole?.replace(/_/g, " "),
-      "Damaged Component": r.damagedComponent,
-      "Damage Type": r.damageType || "Accidental",
-      "Device Model": `${r.deviceBrand || ""} ${r.deviceModel || ""}`.trim() || "\u2014",
-      "Repair Job #": r.repairNumber ? `#${r.repairNumber}` : "\u2014",
-      "Incident Date": r.damageDate,
-      "Incident Time": r.damageTime || "\u2014",
-      "Quantity": r.quantity || 1,
-      "Estimated Cost (NPR)": r.estimatedCost !== null && r.estimatedCost !== void 0 ? Number(r.estimatedCost) : "\u2014",
-      "Damage Description": r.damageDescription,
-      "Recorded By": `${r.recordedByName || "System"} (${r.recordedByRole || "MANAGER"})`,
-      "Status": r.status || "ACTIVE"
-    }));
-    const buffer = createExcelBuffer("Repair Damage Log", rows);
-    const nptDate = getNepalDateTime().date;
-    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="MTS_Repair_Damage_${nptDate}.xlsx"`);
-    return res.send(buffer);
-  } catch (err) {
-    console.error("[EXPORT DAMAGE ERROR]", err);
-    return res.status(500).json({ error: "Failed to export damage records." });
   }
 });
 var repairDamage_default = router10;
@@ -15975,8 +16963,7 @@ function sanitizeServiceDescription(service, description) {
 }
 
 // api/_server/services/repairPriceImportExportService.ts
-import * as XLSX2 from "xlsx";
-import ExcelJS from "exceljs";
+import ExcelJS2 from "exceljs";
 import { v4 as uuidv414 } from "uuid";
 var IMPORT_MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
 var IMPORT_MAX_ROWS = 2e3;
@@ -16084,13 +17071,13 @@ ${metaTag}` : metaTag;
   return baseNotes || null;
 }
 var FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/;
-var INVALID_XML_CONTROL_CHARS_REGEX = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\uFFFE\uFFFF]/g;
+var INVALID_XML_CONTROL_CHARS_REGEX2 = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\uFFFE\uFFFF]/g;
 var MAX_EXCEL_CELL_CHARS = 32767;
 function sanitizeSpreadsheetText(raw) {
-  const cleaned = raw.replace(INVALID_XML_CONTROL_CHARS_REGEX, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const cleaned = raw.replace(INVALID_XML_CONTROL_CHARS_REGEX2, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   return cleaned.length > MAX_EXCEL_CELL_CHARS ? cleaned.slice(0, MAX_EXCEL_CELL_CHARS) : cleaned;
 }
-function sanitizeSpreadsheetCell(value) {
+function sanitizeSpreadsheetCell2(value) {
   if (value === null || value === void 0) return "";
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : "";
@@ -16112,7 +17099,7 @@ function sanitizeCsvRow(values, expectedColumnCount) {
     (_, idx) => idx < values.length ? values[idx] : ""
   ) : values;
   return normalizedValues.map((val) => {
-    const safeVal = sanitizeSpreadsheetCell(val);
+    const safeVal = sanitizeSpreadsheetCell2(val);
     if (typeof safeVal === "number") {
       return Number.isFinite(safeVal) ? String(safeVal) : "";
     }
@@ -16147,7 +17134,7 @@ function sanitizeWorksheetName(rawName, usedNames) {
   return candidate;
 }
 async function buildExcelBufferFromArrays(sheets) {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = new ExcelJS2.Workbook();
   workbook.creator = "MTS LAB";
   workbook.lastModifiedBy = "MTS LAB";
   const now = /* @__PURE__ */ new Date();
@@ -16159,11 +17146,11 @@ async function buildExcelBufferFromArrays(sheets) {
     const worksheet = workbook.addWorksheet(safeSheetName, {
       views: [{ state: "frozen", ySplit: 1 }]
     });
-    const safeHeaders = sheet.headers.map((h) => sanitizeSpreadsheetCell(h));
+    const safeHeaders = sheet.headers.map((h) => sanitizeSpreadsheetCell2(h));
     const safeRows = sheet.rows.map(
       (row) => Array.from(
         { length: safeHeaders.length },
-        (_, idx) => sanitizeSpreadsheetCell(idx < row.length ? row[idx] : "")
+        (_, idx) => sanitizeSpreadsheetCell2(idx < row.length ? row[idx] : "")
       )
     );
     worksheet.columns = safeHeaders.map((h, idx) => {
@@ -16382,38 +17369,58 @@ function parseCsvMatrix(csvText) {
   }
   return rows;
 }
-function parseSpreadsheetBuffer(buffer, ext, mode) {
+function unwrapExcelJsCellValue2(value) {
+  if (value === null || value === void 0) return "";
+  if (typeof value === "number") return Number.isFinite(value) ? value : "";
+  if (typeof value === "boolean") return value;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString();
+  if (typeof value === "object") {
+    const obj = value;
+    if (Array.isArray(obj.richText)) {
+      return obj.richText.map((part) => String(part?.text ?? "")).join("");
+    }
+    if (typeof obj.text === "string") {
+      return obj.text;
+    }
+    if ("result" in obj) {
+      return unwrapExcelJsCellValue2(obj.result);
+    }
+    if ("error" in obj) {
+      return "";
+    }
+  }
+  return String(value);
+}
+async function parseSpreadsheetBuffer(buffer, ext, mode) {
   let matrix = [];
   if (ext === "csv") {
     const csvStr = buffer.toString("utf-8");
     matrix = parseCsvMatrix(csvStr);
   } else {
-    let wb;
+    if (buffer.includes(Buffer.from("vbaProject.bin", "utf-8"))) {
+      throw new Error("Macro-enabled workbooks are not permitted for security reasons. Please save as standard .xlsx or .csv.");
+    }
+    const wb = new ExcelJS2.Workbook();
     try {
-      wb = XLSX2.read(buffer, {
-        type: "buffer",
-        cellFormula: false,
-        cellHTML: false,
-        cellStyles: false,
-        WTF: false
-      });
+      await wb.xlsx.load(buffer);
     } catch {
       throw new Error("Unable to read Excel (.xlsx) workbook. The file may be corrupted or password-protected.");
     }
-    if (wb.vbaraw) {
-      throw new Error("Macro-enabled workbooks are not permitted for security reasons. Please save as standard .xlsx or .csv.");
-    }
-    const firstSheetName = wb.SheetNames[0];
-    if (!firstSheetName) {
+    const ws = wb.worksheets[0];
+    if (!ws) {
       throw new Error("Excel workbook contains no worksheets.");
     }
-    const ws = wb.Sheets[firstSheetName];
-    matrix = XLSX2.utils.sheet_to_json(ws, {
-      header: 1,
-      defval: "",
-      blankrows: true,
-      raw: true
-    });
+    const headerColCount = Math.max(ws.getRow(1).cellCount || 0, ws.columnCount || 0);
+    const maxRowsToRead = Math.min(ws.rowCount || 0, IMPORT_MAX_ROWS + 250);
+    for (let r = 1; r <= maxRowsToRead; r++) {
+      const excelRow = ws.getRow(r);
+      const colLimit = Math.max(headerColCount, excelRow.cellCount || 0);
+      const rowCells = [];
+      for (let c = 1; c <= colLimit; c++) {
+        rowCells.push(unwrapExcelJsCellValue2(excelRow.getCell(c).value));
+      }
+      matrix.push(rowCells);
+    }
   }
   if (!matrix || matrix.length === 0) {
     throw new Error("Spreadsheet is empty. Please include column headers and at least one service row.");
@@ -17928,7 +18935,7 @@ router11.post(
         return res.status(400).json({ error: "Please select an Excel (.xlsx) or CSV (.csv) file to upload." });
       }
       const validatedFile = validateUploadFile(req.file);
-      const parsed = parseSpreadsheetBuffer(req.file.buffer, validatedFile.ext, mode);
+      const parsed = await parseSpreadsheetBuffer(req.file.buffer, validatedFile.ext, mode);
       const snapshot = await loadAllRepairPricesSnapshot(getOverlayContext());
       const evaluated = evaluateImportRows(parsed.rows, snapshot, mode);
       return res.json({
@@ -18027,7 +19034,7 @@ router11.post("/import/report", authenticate, authorize(["SUPER_ADMIN", "ADMIN",
 });
 var ALLOWED_PRICE_TYPES = /* @__PURE__ */ new Set(["FIXED", "STARTING_FROM", "ON_INSPECTION", "CONTACT_FOR_PRICE"]);
 var ALLOWED_STATUSES = /* @__PURE__ */ new Set(["ACTIVE", "INACTIVE"]);
-router11.get("/folders", authenticate, async (_req, res) => {
+router11.get("/folders", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"]), async (_req, res) => {
   try {
     ensureFoldersHydrated();
     const { data: prices, error } = await supabaseAdmin.from("RepairPrice").select("id, brand, model, category").not("brand", "is", null);
@@ -18420,7 +19427,7 @@ var handleGetPrices = async (req, res) => {
       if (model && model !== "ALL") query = query.eq("model", String(model));
       if (category && category !== "ALL") query = query.eq("category", String(category));
       if (search) {
-        const safeSearch = String(search).replace(/[,%()]/g, " ").trim();
+        const safeSearch = sanitizePostgrestLikeTerm(search, 120);
         if (safeSearch) {
           query = query.or(`brand.ilike.%${safeSearch}%,model.ilike.%${safeSearch}%,serviceName.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,problem.ilike.%${safeSearch}%`);
         }
@@ -18811,6 +19818,7 @@ import { Router as Router12 } from "express";
 import multer4 from "multer";
 import fs5 from "fs";
 import path5 from "path";
+import { v4 as uuidv417 } from "uuid";
 
 // api/_server/services/cloudinaryService.ts
 import { v2 as cloudinary } from "cloudinary";
@@ -19570,10 +20578,19 @@ async function duplicateSlide(id, userId) {
 
 // api/_server/routes/slides.ts
 var router12 = Router12();
+var SLIDE_ALLOWED_IMAGE_MIMES = /* @__PURE__ */ new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 var upload3 = multer4({
   storage: multer4.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 }
+  limits: { fileSize: 25 * 1024 * 1024 },
   // 25MB
+  fileFilter: (_req, file, cb) => {
+    const mime = String(file.mimetype || "").toLowerCase();
+    if (mime === "image/jpg" || mime === "image/pjpeg" || SLIDE_ALLOWED_IMAGE_MIMES.has(mime)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Unsupported slide image format. Only JPEG, PNG, WebP, and GIF images are allowed."));
+    }
+  }
 });
 var getSlidesHandler = async (req, res) => {
   try {
@@ -19621,6 +20638,14 @@ router12.post(
       const files = req.files;
       const uploadedFile = files?.image?.[0] || files?.file?.[0] || req.file;
       if (uploadedFile) {
+        const validation = validateSafeUploadedBuffer(
+          uploadedFile.buffer,
+          uploadedFile.mimetype,
+          SLIDE_ALLOWED_IMAGE_MIMES
+        );
+        if (validation.valid === false || "error" in validation) {
+          return res.status(400).json({ error: "error" in validation ? validation.error : "Invalid uploaded image." });
+        }
         if (isCloudinaryConfigured()) {
           const result = await uploadToCloudinary(uploadedFile.buffer, {
             folder: "mts_lab/slides",
@@ -19633,12 +20658,16 @@ router12.post(
             publicId: result.public_id
           });
         }
+        if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+          return res.status(503).json({
+            error: "Cloud media storage (Cloudinary) is not configured in this production environment. Please configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+          });
+        }
         const uploadDir = path5.join(process.cwd(), "public", "assets", "images");
         if (!fs5.existsSync(uploadDir)) {
           fs5.mkdirSync(uploadDir, { recursive: true });
         }
-        const safeOriginalName = uploadedFile.originalname.replace(/[^a-zA-Z0-9.-]/g, "_");
-        const fileName = `slide_${Date.now()}_${safeOriginalName}`;
+        const fileName = `slide_${Date.now()}_${uuidv417()}${validation.ext}`;
         const filePath = path5.join(uploadDir, fileName);
         fs5.writeFileSync(filePath, uploadedFile.buffer);
         try {
@@ -19657,8 +20686,20 @@ router12.post(
       }
       const base64Data = req.body?.base64Image || req.body?.image || req.body?.file;
       if (base64Data && typeof base64Data === "string") {
+        const matches = String(base64Data).trim().match(/^data:([a-zA-Z0-9.+\/-]+);base64,([A-Za-z0-9+/=\r\n]+)$/);
+        const claimedMime = matches ? matches[1].toLowerCase() : void 0;
+        const rawPayload = matches ? matches[2] : String(base64Data).trim();
+        const buffer = Buffer.from(rawPayload.replace(/\s+/g, ""), "base64");
+        if (!buffer || buffer.length === 0 || buffer.length > 25 * 1024 * 1024) {
+          return res.status(400).json({ error: "Invalid or oversized base64 image payload." });
+        }
+        const validation = validateSafeUploadedBuffer(buffer, claimedMime, SLIDE_ALLOWED_IMAGE_MIMES);
+        if (validation.valid === false || "error" in validation) {
+          return res.status(400).json({ error: "error" in validation ? validation.error : "Invalid uploaded image." });
+        }
         if (isCloudinaryConfigured()) {
-          const result = await uploadBase64ToCloudinary(base64Data, {
+          const dataUri = `data:${validation.mime};base64,${buffer.toString("base64")}`;
+          const result = await uploadBase64ToCloudinary(dataUri, {
             folder: "mts_lab/slides",
             resourceType: "image"
           });
@@ -19669,24 +20710,16 @@ router12.post(
             publicId: result.public_id
           });
         }
+        if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+          return res.status(503).json({
+            error: "Cloud media storage (Cloudinary) is not configured in this production environment. Please configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+          });
+        }
         const uploadDir = path5.join(process.cwd(), "public", "assets", "images");
         if (!fs5.existsSync(uploadDir)) {
           fs5.mkdirSync(uploadDir, { recursive: true });
         }
-        const matches = String(base64Data).match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-        let ext = "jpg";
-        let buffer;
-        if (matches && matches.length === 3) {
-          const mime = matches[1];
-          if (mime.includes("png")) ext = "png";
-          else if (mime.includes("webp")) ext = "webp";
-          else if (mime.includes("avif")) ext = "avif";
-          else if (mime.includes("gif")) ext = "gif";
-          buffer = Buffer.from(matches[2], "base64");
-        } else {
-          buffer = Buffer.from(base64Data, "base64");
-        }
-        const fileName = `slide_${Date.now()}.${ext}`;
+        const fileName = `slide_${Date.now()}_${uuidv417()}${validation.ext}`;
         const filePath = path5.join(uploadDir, fileName);
         fs5.writeFileSync(filePath, buffer);
         try {
@@ -19856,12 +20889,12 @@ import { Router as Router13 } from "express";
 import multer5 from "multer";
 import fs7 from "fs";
 import path7 from "path";
-import crypto7 from "crypto";
+import crypto9 from "crypto";
 
 // api/_server/services/promotionalBannersStorage.ts
 import fs6 from "fs";
 import path6 from "path";
-import { v4 as uuidv417 } from "uuid";
+import { v4 as uuidv418 } from "uuid";
 
 // src/lib/nepalDate.ts
 var NEPAL_TIMEZONE2 = "Asia/Kathmandu";
@@ -20254,7 +21287,7 @@ async function persistCmsAuditEvent(resource, action, entityId, payload, actor) 
   try {
     await supabaseAdmin.from("AuditLog").insert([
       {
-        id: uuidv417(),
+        id: uuidv418(),
         userId: actor?.id || null,
         userEmail: actor?.email || null,
         userName: actor?.name || "System",
@@ -20354,7 +21387,7 @@ function normalizeImageMeta(raw) {
 function normalizeCategoryRecord(raw) {
   const name = sanitizeBannerText(raw?.name, 100) || "General Announcements";
   return {
-    id: String(raw?.id || uuidv417()),
+    id: String(raw?.id || uuidv418()),
     name,
     slug: slugifyBannerCategory(raw?.slug || name) || `cat-${String(raw?.id || "").slice(0, 8)}`,
     description: sanitizeOptionalBannerText(raw?.description, 300),
@@ -20384,7 +21417,7 @@ function normalizeBannerRecord(raw, now = /* @__PURE__ */ new Date()) {
   const isPublished = raw?.isPublished !== void 0 ? Boolean(raw.isPublished) : false;
   const isActive = raw?.isActive !== void 0 ? Boolean(raw.isActive) : true;
   const base = {
-    id: String(raw?.id || uuidv417()),
+    id: String(raw?.id || uuidv418()),
     eyebrowLabel: sanitizeOptionalBannerText(raw?.eyebrowLabel, 80),
     title: sanitizeBannerText(raw?.title, 180) || "Untitled Banner",
     subtitle: sanitizeOptionalBannerText(raw?.subtitle, 240),
@@ -20536,7 +21569,7 @@ async function createBannerCategory(input, actor) {
   }
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const record = normalizeCategoryRecord({
-    id: uuidv417(),
+    id: uuidv418(),
     name,
     slug,
     description: input?.description,
@@ -20901,7 +21934,7 @@ async function createPromotionalBanner(input, actor) {
   const maxOrder = existing.reduce((max, item) => Math.max(max, item.displayOrder), 0);
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const record = normalizeBannerRecord({
-    id: uuidv417(),
+    id: uuidv418(),
     eyebrowLabel: input?.eyebrowLabel,
     title,
     subtitle: input?.subtitle,
@@ -21228,6 +22261,13 @@ function extractImageDimensions(buffer, mimeType) {
   return { width: null, height: null };
 }
 function saveBannerImageLocally(buffer, mimeType) {
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+    const err = new Error(
+      "Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+    );
+    err.status = 503;
+    throw err;
+  }
   const uploadsDir = path7.join(process.cwd(), "uploads");
   if (!fs7.existsSync(uploadsDir)) {
     fs7.mkdirSync(uploadsDir, { recursive: true });
@@ -21242,7 +22282,7 @@ function saveBannerImageLocally(buffer, mimeType) {
   };
   const mime = mimeType.toLowerCase();
   const ext = extMap[mime] || ".jpg";
-  const filename = `promo-banner-${Date.now()}-${crypto7.randomBytes(6).toString("hex")}${ext}`;
+  const filename = `promo-banner-${Date.now()}-${crypto9.randomBytes(6).toString("hex")}${ext}`;
   const fullPath = path7.join(uploadsDir, filename);
   fs7.writeFileSync(fullPath, buffer);
   return {
@@ -21725,7 +22765,7 @@ import { Router as Router14 } from "express";
 // api/_server/services/shopStorage.ts
 import fs8 from "fs";
 import path8 from "path";
-import { v4 as uuidv418 } from "uuid";
+import { v4 as uuidv419 } from "uuid";
 
 // src/types/shop.ts
 function normalizeShopRoleKey(role) {
@@ -21963,7 +23003,7 @@ var BUSINESS_GEO = {
   latitude: 27.7029,
   longitude: 85.3123
 };
-function escapeHtml(str) {
+function escapeHtml2(str) {
   if (!str) return "";
   return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
@@ -23308,7 +24348,7 @@ async function persistAuditEntityEvent(resource, action, entityId, payload, acto
   try {
     await supabaseAdmin.from("AuditLog").insert([
       {
-        id: uuidv418(),
+        id: uuidv419(),
         userId: actor?.id || null,
         userEmail: actor?.email || null,
         userName: actor?.name || "System",
@@ -23486,7 +24526,7 @@ function normalizeGalleryImages(input, fallbackMainUrl, fallbackAlt) {
     if (seenUrls.has(url)) continue;
     seenUrls.add(url);
     normalized.push({
-      id: sanitizeSafeText(item.id, 80) || uuidv418(),
+      id: sanitizeSafeText(item.id, 80) || uuidv419(),
       mediaId: sanitizeOptionalText(item.mediaId, 80),
       url,
       altText: sanitizeSafeText(item.altText, 240) || sanitizeSafeText(fallbackAlt, 240) || "Product image",
@@ -23500,7 +24540,7 @@ function normalizeGalleryImages(input, fallbackMainUrl, fallbackAlt) {
     const existingMainIdx = normalized.findIndex((img) => img.url === cleanMain);
     if (existingMainIdx === -1) {
       normalized.unshift({
-        id: uuidv418(),
+        id: uuidv419(),
         url: cleanMain,
         altText: sanitizeSafeText(fallbackAlt, 240) || "Product image",
         sortOrder: 0,
@@ -23524,7 +24564,7 @@ function normalizeSpecifications(input) {
   const raw = input && typeof input === "object" ? input : {};
   const rawItems = Array.isArray(raw.items) ? raw.items : [];
   const items = rawItems.map((item) => ({
-    id: sanitizeSafeText(item?.id, 80) || uuidv418(),
+    id: sanitizeSafeText(item?.id, 80) || uuidv419(),
     name: sanitizeSafeText(item?.name, 120),
     value: sanitizeSafeText(item?.value, 500)
   })).filter((item) => item.name.length > 0 && item.value.length > 0);
@@ -23560,7 +24600,7 @@ function normalizeCategoryRecord2(raw, productCount = 0) {
   const isArchived = Boolean(raw?.isArchived) || status === "ARCHIVED";
   const name = sanitizeSafeText(raw?.name, 120) || "Unnamed Category";
   return {
-    id: String(raw?.id || uuidv418()),
+    id: String(raw?.id || uuidv419()),
     name,
     slug: slugifyShopText(raw?.slug || name) || `category-${String(raw?.id || "").slice(0, 8)}`,
     imageUrl: isValidShopImageUrl(raw?.imageUrl) ? String(raw.imageUrl).trim() : null,
@@ -23581,7 +24621,7 @@ function normalizeCategoryRecord2(raw, productCount = 0) {
 function normalizeProductFaqs(input) {
   if (!Array.isArray(input)) return [];
   return input.map((item) => ({
-    id: sanitizeSafeText(item?.id, 80) || uuidv418(),
+    id: sanitizeSafeText(item?.id, 80) || uuidv419(),
     question: sanitizeSafeText(item?.question, 300),
     answer: sanitizeSafeText(item?.answer, 2e3)
   })).filter((faq) => faq.question.length > 0 && faq.answer.length > 0).slice(0, 15);
@@ -23956,7 +24996,7 @@ async function createShopProduct(input, actor) {
     categoryName = "Uncategorized";
   }
   const now = (/* @__PURE__ */ new Date()).toISOString();
-  const id = uuidv418();
+  const id = uuidv419();
   const stockQuantity = Math.max(0, Math.floor(Number(input?.stockQuantity ?? 0) || 0));
   const trackStock = input?.trackStock !== void 0 ? Boolean(input.trackStock) : true;
   const price = input?.price !== void 0 && input?.price !== null && input?.price !== "" ? Math.max(0, Number(input.price) || 0) : 0;
@@ -24318,7 +25358,7 @@ async function createShopCategory(input, actor) {
   const statusUpper = String(input?.status || "ACTIVE").trim().toUpperCase();
   const status = VALID_CATEGORY_STATUSES.has(statusUpper) ? statusUpper : "ACTIVE";
   const record = {
-    id: uuidv418(),
+    id: uuidv419(),
     name,
     slug,
     imageUrl: isValidShopImageUrl(input?.imageUrl) ? String(input.imageUrl).trim() : null,
@@ -24546,7 +25586,7 @@ async function createShopMediaRecord(input, actor) {
   await hydrateSnapshotFromSupabase2();
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const record = {
-    id: uuidv418(),
+    id: uuidv419(),
     url: input.url,
     secureUrl: input.secureUrl || input.url,
     publicId: input.publicId || null,
@@ -24785,7 +25825,7 @@ function normalizeBannerRecord2(raw) {
   const mobileImageUrl = isValidShopImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null;
   const cleanStaticCfg = raw?.staticSlotConfig ? normalizeBannerLayoutConfig(raw.staticSlotConfig) : null;
   return {
-    id: String(raw?.id || uuidv418()),
+    id: String(raw?.id || uuidv419()),
     title: sanitizeSafeText(raw?.title, 180) || "Untitled Banner",
     subtitle: sanitizeOptionalText(raw?.subtitle, 240),
     badgeText: sanitizeOptionalText(raw?.badgeText, 60),
@@ -24961,7 +26001,7 @@ async function createShopBanner(input, actor) {
   const status = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : "ACTIVE";
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const record = {
-    id: uuidv418(),
+    id: uuidv419(),
     title,
     subtitle: sanitizeOptionalText(input?.subtitle, 240),
     badgeText: sanitizeOptionalText(input?.badgeText, 60),
@@ -25508,7 +26548,7 @@ function normalizeEnquiryRecord(raw) {
   const sourceRaw = String(raw?.source || "PRODUCT_DETAIL").trim().toUpperCase();
   const source = VALID_ENQUIRY_SOURCES.has(sourceRaw) ? sourceRaw : "PRODUCT_DETAIL";
   return {
-    id: String(raw?.id || uuidv418()),
+    id: String(raw?.id || uuidv419()),
     productId: sanitizeOptionalText(raw?.productId, 80),
     productTitle: sanitizeSafeText(raw?.productTitle, 200) || "Storefront Product Enquiry",
     productSlug: sanitizeOptionalText(raw?.productSlug, 140),
@@ -25546,7 +26586,7 @@ async function createShopEnquiryInitiation(input) {
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const configuredPhone = String(settings.whatsapp.whatsappNumber || MTS_SHOP_WHATSAPP_NUMBER).replace(/[^\d]/g, "") || MTS_SHOP_WHATSAPP_NUMBER;
   const record = {
-    id: uuidv418(),
+    id: uuidv419(),
     productId: matchedProduct?.id || sanitizeOptionalText(input.productId, 80),
     productTitle,
     productSlug: matchedProduct?.slug || sanitizeOptionalText(input.productSlug, 140),
@@ -25927,7 +26967,7 @@ function normalizeRedirectRecord(raw) {
   const etRaw = String(raw?.entityType || "MANUAL").trim().toUpperCase();
   const entityType = etRaw === "PRODUCT" || etRaw === "CATEGORY" ? etRaw : "MANUAL";
   return {
-    id: String(raw?.id || uuidv418()),
+    id: String(raw?.id || uuidv419()),
     sourcePath: normalizeShopRedirectPath(raw?.sourcePath) || "/shop/unknown",
     targetPath: normalizeShopRedirectPath(raw?.targetPath) || "/shop",
     statusCode,
@@ -26035,7 +27075,7 @@ async function upsertAutoSlugRedirect(params) {
     updatedById: params.actor?.id || existingSameSource.updatedById,
     updatedAt: now
   } : {
-    id: uuidv418(),
+    id: uuidv419(),
     sourcePath,
     targetPath,
     statusCode: 301,
@@ -26085,7 +27125,7 @@ async function createShopRedirect(input, actor) {
   assertNoRedirectLoop(sourcePath, targetPath, all);
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const record = {
-    id: uuidv418(),
+    id: uuidv419(),
     sourcePath,
     targetPath,
     statusCode: Number(input?.statusCode) === 302 ? 302 : 301,
@@ -26489,7 +27529,7 @@ import { Router as Router16 } from "express";
 import multer6 from "multer";
 import fs10 from "fs";
 import path10 from "path";
-import crypto8 from "crypto";
+import crypto10 from "crypto";
 
 // api/_server/routes/seo.ts
 import { Router as Router15 } from "express";
@@ -26597,7 +27637,7 @@ function injectSeoIntoTemplate(template, options) {
     bodyHtml
   } = options;
   let html = template;
-  const escapedTitle = escapeHtml(title);
+  const escapedTitle = escapeHtml2(title);
   if (html.includes("<title>")) {
     html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapedTitle}</title>`);
   } else {
@@ -26605,20 +27645,20 @@ function injectSeoIntoTemplate(template, options) {
 </head>`);
   }
   const robotsValue = noindex ? "noindex, nofollow" : nofollow ? "index, nofollow" : "index, follow, max-snippet:-1, max-image-preview:large";
-  const resolvedOgTitle = escapeHtml(ogTitle || title);
-  const resolvedOgDesc = escapeHtml(ogDescription || description);
-  const resolvedOgImage = escapeHtml(resolveAbsoluteSeoImageUrl(ogImage || "/mts-logo.jpg"));
+  const resolvedOgTitle = escapeHtml2(ogTitle || title);
+  const resolvedOgDesc = escapeHtml2(ogDescription || description);
+  const resolvedOgImage = escapeHtml2(resolveAbsoluteSeoImageUrl(ogImage || "/mts-logo.jpg"));
   const metaTags = [
-    `<meta name="description" content="${escapeHtml(description)}" />`,
+    `<meta name="description" content="${escapeHtml2(description)}" />`,
     `<meta name="robots" content="${robotsValue}" />`,
-    `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
+    `<link rel="canonical" href="${escapeHtml2(canonicalUrl)}" />`,
     `<meta property="og:title" content="${resolvedOgTitle}" />`,
     `<meta property="og:description" content="${resolvedOgDesc}" />`,
-    `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
-    `<meta property="og:type" content="${escapeHtml(ogType)}" />`,
+    `<meta property="og:url" content="${escapeHtml2(canonicalUrl)}" />`,
+    `<meta property="og:type" content="${escapeHtml2(ogType)}" />`,
     `<meta property="og:image" content="${resolvedOgImage}" />`,
-    `<meta property="og:site_name" content="${escapeHtml(BUSINESS_NAME)}" />`,
-    `<meta name="twitter:card" content="${escapeHtml(twitterCard)}" />`,
+    `<meta property="og:site_name" content="${escapeHtml2(BUSINESS_NAME)}" />`,
+    `<meta name="twitter:card" content="${escapeHtml2(twitterCard)}" />`,
     `<meta name="twitter:title" content="${resolvedOgTitle}" />`,
     `<meta name="twitter:description" content="${resolvedOgDesc}" />`,
     `<meta name="twitter:image" content="${resolvedOgImage}" />`
@@ -26758,7 +27798,7 @@ async function generateDynamicSitemapSnapshot(forceRefresh = false) {
     const lastmod = getStaticPageLastmod(item.path);
     entries.push(
       `  <url>
-    <loc>${escapeHtml(item.loc)}</loc>
+    <loc>${escapeHtml2(item.loc)}</loc>
 ${lastmod ? `    <lastmod>${lastmod}</lastmod>
 ` : ""}    <changefreq>${item.changefreq}</changefreq>
     <priority>${item.priority}</priority>
@@ -26776,7 +27816,7 @@ ${lastmod ? `    <lastmod>${lastmod}</lastmod>
     const serviceLastmod = getValidW3cDate(svc.updatedAt) || getValidW3cDate(svc.createdAt);
     entries.push(
       `  <url>
-    <loc>${escapeHtml(`${SITE_URL}/services/${cleanSlug}`)}</loc>
+    <loc>${escapeHtml2(`${SITE_URL}/services/${cleanSlug}`)}</loc>
 ${serviceLastmod ? `    <lastmod>${serviceLastmod}</lastmod>
 ` : ""}    <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -26796,7 +27836,7 @@ ${serviceLastmod ? `    <lastmod>${serviceLastmod}</lastmod>
         const catLoc = `${SITE_URL}/shop?category=${encodeURIComponent(cat.slug)}`;
         const catLastmod = getValidW3cDate(cat.updatedAt) || getValidW3cDate(cat.createdAt);
         const xmlRow = `  <url>
-    <loc>${escapeHtml(catLoc)}</loc>
+    <loc>${escapeHtml2(catLoc)}</loc>
 ${catLastmod ? `    <lastmod>${catLastmod}</lastmod>
 ` : ""}    <changefreq>weekly</changefreq>
     <priority>0.7</priority>
@@ -26812,7 +27852,7 @@ ${catLastmod ? `    <lastmod>${catLastmod}</lastmod>
         const prodLoc = `${SITE_URL}/shop/${cleanProdSlug}`;
         const prodLastmod = getValidW3cDate(prod.updatedAt) || getValidW3cDate(prod.createdAt);
         const xmlRow = `  <url>
-    <loc>${escapeHtml(prodLoc)}</loc>
+    <loc>${escapeHtml2(prodLoc)}</loc>
 ${prodLastmod ? `    <lastmod>${prodLastmod}</lastmod>
 ` : ""}    <changefreq>weekly</changefreq>
     <priority>0.75</priority>
@@ -26933,15 +27973,15 @@ router15.get("/services", async (req, res) => {
       serviceItemsHtml += `
         <article style="border:1px solid #e2e8f0; border-radius:12px; padding:16px; margin-bottom:12px;">
           <h2 style="font-size:18px; margin:0 0 6px 0;">
-            <a href="/services/${escapeHtml(slug)}" style="color:#0f172a; text-decoration:underline;">
-              ${escapeHtml(service.serviceName)} - ${escapeHtml(device)}
+            <a href="/services/${escapeHtml2(slug)}" style="color:#0f172a; text-decoration:underline;">
+              ${escapeHtml2(service.serviceName)} - ${escapeHtml2(device)}
             </a>
           </h2>
-          <p style="margin:4px 0; color:#475569; font-size:14px;">Brand: <strong>${escapeHtml(service.brand)}</strong> | Category: <strong>${escapeHtml(service.category || "Repair")}</strong></p>
-          <p style="margin:4px 0; color:#059669; font-weight:bold; font-size:16px;">Cost: ${escapeHtml(priceStr)}</p>
-          ${service.estimatedTime ? `<p style="margin:4px 0; color:#64748b; font-size:13px;">Estimated Turnaround: ${escapeHtml(service.estimatedTime)}</p>` : ""}
-          ${service.problem ? `<p style="margin:4px 0; color:#334155; font-size:13px;">${escapeHtml(service.problem)}</p>` : ""}
-          <p style="margin:6px 0 0 0;"><a href="/services/${escapeHtml(slug)}" style="color:#2563eb; font-weight:600;">View full service details &rarr;</a></p>
+          <p style="margin:4px 0; color:#475569; font-size:14px;">Brand: <strong>${escapeHtml2(service.brand)}</strong> | Category: <strong>${escapeHtml2(service.category || "Repair")}</strong></p>
+          <p style="margin:4px 0; color:#059669; font-weight:bold; font-size:16px;">Cost: ${escapeHtml2(priceStr)}</p>
+          ${service.estimatedTime ? `<p style="margin:4px 0; color:#64748b; font-size:13px;">Estimated Turnaround: ${escapeHtml2(service.estimatedTime)}</p>` : ""}
+          ${service.problem ? `<p style="margin:4px 0; color:#334155; font-size:13px;">${escapeHtml2(service.problem)}</p>` : ""}
+          <p style="margin:6px 0 0 0;"><a href="/services/${escapeHtml2(slug)}" style="color:#2563eb; font-weight:600;">View full service details &rarr;</a></p>
         </article>
       `;
     });
@@ -26952,10 +27992,10 @@ router15.get("/services", async (req, res) => {
           <span style="color:#0f172a; font-weight:600;">Repair Services</span>
         </nav>
         <header style="margin-bottom:24px;">
-          <h1 style="font-size:28px; font-weight:800; color:#0f172a;">${escapeHtml(seoConfig.title)}</h1>
-          <p style="font-size:16px; color:#475569; margin-top:8px;">${escapeHtml(seoConfig.description)}</p>
+          <h1 style="font-size:28px; font-weight:800; color:#0f172a;">${escapeHtml2(seoConfig.title)}</h1>
+          <p style="font-size:16px; color:#475569; margin-top:8px;">${escapeHtml2(seoConfig.description)}</p>
           <div style="margin-top:12px; font-size:14px; color:#334155;">
-            <strong>Location:</strong> ${escapeHtml(BUSINESS_ADDRESS.streetAddress)}, ${escapeHtml(BUSINESS_ADDRESS.addressLocality)} | 
+            <strong>Location:</strong> ${escapeHtml2(BUSINESS_ADDRESS.streetAddress)}, ${escapeHtml2(BUSINESS_ADDRESS.addressLocality)} | 
             <strong>Hotline:</strong> <a href="tel:${BUSINESS_PHONE}" style="color:#059669; font-weight:bold;">${BUSINESS_PHONE}</a> | 
             <strong>Landline:</strong> ${BUSINESS_LANDLINE}
           </div>
@@ -27012,7 +28052,7 @@ router15.get("/services/:slug", async (req, res) => {
       const notFoundBody = `
         <main style="max-width:640px; margin:40px auto; padding:24px; text-align:center; font-family:system-ui,-apple-system,sans-serif;">
           <h1 style="font-size:24px; color:#0f172a;">Repair Service Not Found</h1>
-          <p style="color:#64748b; margin:12px 0 24px;">The repair service slug "${escapeHtml(reqSlug)}" does not exist in our active database.</p>
+          <p style="color:#64748b; margin:12px 0 24px;">The repair service slug "${escapeHtml2(reqSlug)}" does not exist in our active database.</p>
           <p><a href="/services" style="display:inline-block; padding:10px 20px; background:#0f172a; color:#fff; text-decoration:none; border-radius:8px; font-weight:bold;">Browse All Services</a></p>
         </main>
       `;
@@ -27040,8 +28080,8 @@ router15.get("/services/:slug", async (req, res) => {
     for (const faq of faqs) {
       faqHtml += `
         <div style="margin-top:16px;">
-          <h3 style="font-size:16px; font-weight:700; color:#0f172a; margin:0 0 4px 0;">${escapeHtml(faq.question)}</h3>
-          <p style="color:#475569; font-size:14px; margin:0; line-height:1.5;">${escapeHtml(faq.answer)}</p>
+          <h3 style="font-size:16px; font-weight:700; color:#0f172a; margin:0 0 4px 0;">${escapeHtml2(faq.question)}</h3>
+          <p style="color:#475569; font-size:14px; margin:0; line-height:1.5;">${escapeHtml2(faq.answer)}</p>
         </div>
       `;
     }
@@ -27050,44 +28090,44 @@ router15.get("/services/:slug", async (req, res) => {
         <nav style="font-size:14px; color:#64748b; margin-bottom:16px;">
           <a href="/" style="color:#64748b; text-decoration:none;">Home</a> &gt; 
           <a href="/services" style="color:#64748b; text-decoration:none;">Repair Services</a> &gt; 
-          <span style="color:#0f172a; font-weight:600;">${escapeHtml(service.serviceName)}</span>
+          <span style="color:#0f172a; font-weight:600;">${escapeHtml2(service.serviceName)}</span>
         </nav>
 
         <article style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:24px; margin-bottom:24px;">
           <div style="display:inline-block; padding:4px 10px; background:#f1f5f9; border-radius:100px; font-size:12px; font-weight:700; color:#334155; margin-bottom:12px;">
-            ${escapeHtml(service.brand)} &bull; ${escapeHtml(service.category || "Repair")}
+            ${escapeHtml2(service.brand)} &bull; ${escapeHtml2(service.category || "Repair")}
           </div>
           <h1 style="font-size:28px; font-weight:800; color:#0f172a; margin:0 0 8px 0; line-height:1.3;">
-            ${escapeHtml(service.serviceName)} for ${escapeHtml(fullDeviceName)}
+            ${escapeHtml2(service.serviceName)} for ${escapeHtml2(fullDeviceName)}
           </h1>
-          <p style="font-size:16px; color:#475569; margin:0 0 16px 0;">Hardware Device: <strong>${escapeHtml(fullDeviceName)}</strong></p>
+          <p style="font-size:16px; color:#475569; margin:0 0 16px 0;">Hardware Device: <strong>${escapeHtml2(fullDeviceName)}</strong></p>
 
           <div style="background:#0f172a; color:#fff; border-radius:12px; padding:20px; margin:16px 0;">
             <div style="font-size:12px; text-transform:uppercase; letter-spacing:1px; color:#94a3b8;">Verified Laboratory Cost</div>
-            <div style="font-size:28px; font-weight:900; color:#34d399; margin:4px 0;">${escapeHtml(priceDisplay)}</div>
-            ${service.estimatedTime ? `<div style="font-size:13px; color:#cbd5e1; margin-top:6px;">Estimated Turnaround: <strong>${escapeHtml(service.estimatedTime)}</strong></div>` : ""}
+            <div style="font-size:28px; font-weight:900; color:#34d399; margin:4px 0;">${escapeHtml2(priceDisplay)}</div>
+            ${service.estimatedTime ? `<div style="font-size:13px; color:#cbd5e1; margin-top:6px;">Estimated Turnaround: <strong>${escapeHtml2(service.estimatedTime)}</strong></div>` : ""}
           </div>
 
           <div style="margin:20px 0; padding:16px; background:#eff6ff; border-left:4px solid #3b82f6; border-radius:8px;">
             <strong style="color:#1e40af; font-size:14px; display:block; margin-bottom:4px;">Diagnostic Overview:</strong>
-            <p style="margin:0; font-size:14px; color:#1e293b; line-height:1.5;">${escapeHtml(directAnswer)}</p>
+            <p style="margin:0; font-size:14px; color:#1e293b; line-height:1.5;">${escapeHtml2(directAnswer)}</p>
           </div>
 
           ${service.problem ? `
             <div style="margin:20px 0;">
               <h2 style="font-size:18px; font-weight:700; color:#0f172a; margin:0 0 6px 0;">Problem Addressed</h2>
-              <p style="font-size:14px; color:#334155; margin:0; line-height:1.5;">${escapeHtml(service.problem)}</p>
+              <p style="font-size:14px; color:#334155; margin:0; line-height:1.5;">${escapeHtml2(service.problem)}</p>
             </div>
           ` : ""}
 
           <div style="margin:24px 0; padding-top:16px; border-top:1px solid #e2e8f0;">
             <h2 style="font-size:20px; font-weight:800; color:#0f172a; margin:0 0 4px 0;">Frequently Asked Questions</h2>
-            <p style="font-size:13px; color:#64748b; margin:0 0 12px 0;">${escapeHtml(faqSubtitle)}</p>
+            <p style="font-size:13px; color:#64748b; margin:0 0 12px 0;">${escapeHtml2(faqSubtitle)}</p>
             ${faqHtml}
           </div>
 
           <div style="margin-top:24px; padding:16px; background:#f8fafc; border-radius:12px; border:1px solid #e2e8f0; font-size:14px; color:#334155;">
-            <p style="margin:0 0 6px 0;"><strong>Laboratory Location:</strong> ${escapeHtml(BUSINESS_ADDRESS.streetAddress)}, ${escapeHtml(BUSINESS_ADDRESS.addressLocality)}, Nepal.</p>
+            <p style="margin:0 0 6px 0;"><strong>Laboratory Location:</strong> ${escapeHtml2(BUSINESS_ADDRESS.streetAddress)}, ${escapeHtml2(BUSINESS_ADDRESS.addressLocality)}, Nepal.</p>
             <p style="margin:0;"><strong>Hotline Call:</strong> <a href="tel:${BUSINESS_PHONE}" style="color:#059669; font-weight:700;">${BUSINESS_PHONE}</a> | <strong>Landline:</strong> ${BUSINESS_LANDLINE}</p>
           </div>
         </article>
@@ -27115,13 +28155,13 @@ router15.get("/about", async (req, res) => {
     const template = getHtmlTemplate();
     const bodyHtml = `
       <main style="max-width:800px; margin:0 auto; padding:32px 16px; font-family:system-ui,-apple-system,sans-serif;">
-        <h1 style="font-size:28px; font-weight:800; color:#0f172a; margin:0 0 12px 0;">${escapeHtml(seoConfig.title)}</h1>
-        <p style="font-size:16px; color:#475569; line-height:1.6;">${escapeHtml(seoConfig.description)}</p>
+        <h1 style="font-size:28px; font-weight:800; color:#0f172a; margin:0 0 12px 0;">${escapeHtml2(seoConfig.title)}</h1>
+        <p style="font-size:16px; color:#475569; line-height:1.6;">${escapeHtml2(seoConfig.description)}</p>
         <section style="margin-top:24px; line-height:1.6; color:#334155; font-size:15px;">
           <h2 style="font-size:20px; font-weight:700; color:#0f172a; margin:16px 0 8px;">Cleanroom Hardware Repair Facility</h2>
           <p>MTS Lab is Kathmandu's advanced mobile hardware station specializing in laser screen line repairs, OCA laminations, motherboard IC micro-soldering, and certified hardware restoration.</p>
           <h2 style="font-size:20px; font-weight:700; color:#0f172a; margin:16px 0 8px;">Address & Contact</h2>
-          <p>${escapeHtml(BUSINESS_ADDRESS.streetAddress)}, ${escapeHtml(BUSINESS_ADDRESS.addressLocality)}, Nepal.</p>
+          <p>${escapeHtml2(BUSINESS_ADDRESS.streetAddress)}, ${escapeHtml2(BUSINESS_ADDRESS.addressLocality)}, Nepal.</p>
           <p>Phone: <a href="tel:${BUSINESS_PHONE}" style="color:#059669; font-weight:700;">${BUSINESS_PHONE}</a> | Landline: ${BUSINESS_LANDLINE}</p>
         </section>
       </main>
@@ -27148,11 +28188,11 @@ router15.get("/contact", async (req, res) => {
     const template = getHtmlTemplate();
     const bodyHtml = `
       <main style="max-width:800px; margin:0 auto; padding:32px 16px; font-family:system-ui,-apple-system,sans-serif;">
-        <h1 style="font-size:28px; font-weight:800; color:#0f172a; margin:0 0 12px 0;">${escapeHtml(seoConfig.title)}</h1>
-        <p style="font-size:16px; color:#475569; line-height:1.6;">${escapeHtml(seoConfig.description)}</p>
+        <h1 style="font-size:28px; font-weight:800; color:#0f172a; margin:0 0 12px 0;">${escapeHtml2(seoConfig.title)}</h1>
+        <p style="font-size:16px; color:#475569; line-height:1.6;">${escapeHtml2(seoConfig.description)}</p>
         <section style="margin-top:24px; line-height:1.6; color:#334155; font-size:15px; background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:24px;">
           <h2 style="font-size:20px; font-weight:700; color:#0f172a; margin:0 0 12px;">Kathmandu Laboratory Hub</h2>
-          <p style="margin:4px 0;"><strong>Address:</strong> ${escapeHtml(BUSINESS_ADDRESS.streetAddress)}, ${escapeHtml(BUSINESS_ADDRESS.addressLocality)} 44600, Nepal.</p>
+          <p style="margin:4px 0;"><strong>Address:</strong> ${escapeHtml2(BUSINESS_ADDRESS.streetAddress)}, ${escapeHtml2(BUSINESS_ADDRESS.addressLocality)} 44600, Nepal.</p>
           <p style="margin:4px 0;"><strong>Hotline Phone:</strong> <a href="tel:${BUSINESS_PHONE}" style="color:#059669; font-weight:700;">${BUSINESS_PHONE}</a></p>
           <p style="margin:4px 0;"><strong>Landline:</strong> ${BUSINESS_LANDLINE}</p>
           <p style="margin:4px 0;"><strong>Email:</strong> <a href="mailto:${BUSINESS_EMAIL}" style="color:#2563eb;">${BUSINESS_EMAIL}</a></p>
@@ -27193,8 +28233,8 @@ router15.get("/track", async (req, res) => {
           <span style="color:#0f172a; font-weight:600;">Track Repair</span>
         </nav>
         <header style="margin-bottom:24px;">
-          <h1 style="font-size:28px; font-weight:800; color:#0f172a;">${escapeHtml(seoConfig.title)}</h1>
-          <p style="font-size:16px; color:#475569; line-height:1.6; margin-top:8px;">${escapeHtml(seoConfig.description)}</p>
+          <h1 style="font-size:28px; font-weight:800; color:#0f172a;">${escapeHtml2(seoConfig.title)}</h1>
+          <p style="font-size:16px; color:#475569; line-height:1.6; margin-top:8px;">${escapeHtml2(seoConfig.description)}</p>
         </header>
         <section style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:24px; margin-bottom:24px;">
           <h2 style="font-size:20px; font-weight:700; color:#0f172a; margin:0 0 12px;">Live Laboratory Repair Tracking</h2>
@@ -27243,23 +28283,23 @@ router15.get("/shop", async (req, res) => {
     const canonicalUrl = settings.seo.canonicalUrl || STATIC_PAGES_SEO["/shop"].canonical;
     const template = getHtmlTemplate();
     const catLinks = categories.map(
-      (cat) => `<a href="/shop?category=${escapeHtml(cat.slug)}" style="display:inline-block;margin:0 8px 8px 0;">${escapeHtml(cat.name)}</a>`
+      (cat) => `<a href="/shop?category=${escapeHtml2(cat.slug)}" style="display:inline-block;margin:0 8px 8px 0;">${escapeHtml2(cat.name)}</a>`
     ).join("");
     const itemsHtml = products.slice(0, 24).map(
       (prod) => `
         <article style="border:1px solid #1e293b; border-radius:12px; padding:16px; margin-bottom:12px;">
           <h2 style="font-size:18px; margin:0 0 6px 0;">
-            <a href="/shop/${escapeHtml(prod.slug)}">${escapeHtml(prod.name)}</a>
+            <a href="/shop/${escapeHtml2(prod.slug)}">${escapeHtml2(prod.name)}</a>
           </h2>
-          ${prod.shortDescription ? `<p style="margin:4px 0;">${escapeHtml(prod.shortDescription)}</p>` : ""}
-          <p style="margin:4px 0;">Category: ${escapeHtml(prod.category)}${prod.brand ? ` | Brand: ${escapeHtml(prod.brand)}` : ""}</p>
+          ${prod.shortDescription ? `<p style="margin:4px 0;">${escapeHtml2(prod.shortDescription)}</p>` : ""}
+          <p style="margin:4px 0;">Category: ${escapeHtml2(prod.category)}${prod.brand ? ` | Brand: ${escapeHtml2(prod.brand)}` : ""}</p>
         </article>`
     ).join("");
     const bodyHtml = `
       <main style="max-width:960px; margin:0 auto; padding:24px 16px; font-family:system-ui,-apple-system,sans-serif;">
         <nav aria-label="Breadcrumb"><a href="/">Home</a> &gt; <span>Shop</span></nav>
-        <h1>${escapeHtml(settings.store.storefrontTitle || title)}</h1>
-        <p>${escapeHtml(settings.store.storefrontTagline || description)}</p>
+        <h1>${escapeHtml2(settings.store.storefrontTitle || title)}</h1>
+        <p>${escapeHtml2(settings.store.storefrontTagline || description)}</p>
         ${catLinks ? `<nav aria-label="Shop Categories" style="margin:16px 0;">${catLinks}</nav>` : ""}
         <section>${itemsHtml}</section>
       </main>
@@ -27332,31 +28372,31 @@ router15.get("/shop/:slug", async (req, res) => {
     const waDisplay = settings.whatsapp.displayPhone || "+977 9869276668";
     const specsRows = [];
     if (prod.specifications?.deviceCompatibility) {
-      specsRows.push(`<li><strong>Device Compatibility:</strong> ${escapeHtml(prod.specifications.deviceCompatibility)}</li>`);
+      specsRows.push(`<li><strong>Device Compatibility:</strong> ${escapeHtml2(prod.specifications.deviceCompatibility)}</li>`);
     }
     if (prod.specifications?.qualityGrade) {
-      specsRows.push(`<li><strong>Quality Grade:</strong> ${escapeHtml(prod.specifications.qualityGrade)}</li>`);
+      specsRows.push(`<li><strong>Quality Grade:</strong> ${escapeHtml2(prod.specifications.qualityGrade)}</li>`);
     }
     if (prod.specifications?.condition) {
-      specsRows.push(`<li><strong>Condition:</strong> ${escapeHtml(prod.specifications.condition)}</li>`);
+      specsRows.push(`<li><strong>Condition:</strong> ${escapeHtml2(prod.specifications.condition)}</li>`);
     }
     for (const s of prod.specifications?.items || []) {
-      specsRows.push(`<li><strong>${escapeHtml(s.name)}:</strong> ${escapeHtml(s.value)}</li>`);
+      specsRows.push(`<li><strong>${escapeHtml2(s.name)}:</strong> ${escapeHtml2(s.value)}</li>`);
     }
     const faqs = (prod.aeoFaqs || []).filter((f) => f.question?.trim() && f.answer?.trim());
     const faqHtml = faqs.map(
-      (faq) => `<div style="margin-top:12px;"><h3>${escapeHtml(faq.question)}</h3><p>${escapeHtml(faq.answer)}</p></div>`
+      (faq) => `<div style="margin-top:12px;"><h3>${escapeHtml2(faq.question)}</h3><p>${escapeHtml2(faq.answer)}</p></div>`
     ).join("");
     const bodyHtml = `
       <main style="max-width:860px; margin:0 auto; padding:32px 16px; font-family:system-ui,-apple-system,sans-serif;">
-        <nav aria-label="Breadcrumb"><a href="/">Home</a> &gt; <a href="/shop">Shop</a> &gt; <span>${escapeHtml(prod.name)}</span></nav>
-        <h1>${escapeHtml(prod.name)}</h1>
-        ${prod.aeoDirectAnswer ? `<section aria-label="Product Quick Summary"><p>${escapeHtml(prod.aeoDirectAnswer)}</p></section>` : ""}
-        <p>${escapeHtml(description)}</p>
-        ${prod.brand || prod.model ? `<p>Brand / Model: ${escapeHtml([prod.brand, prod.model].filter(Boolean).join(" "))}</p>` : ""}
+        <nav aria-label="Breadcrumb"><a href="/">Home</a> &gt; <a href="/shop">Shop</a> &gt; <span>${escapeHtml2(prod.name)}</span></nav>
+        <h1>${escapeHtml2(prod.name)}</h1>
+        ${prod.aeoDirectAnswer ? `<section aria-label="Product Quick Summary"><p>${escapeHtml2(prod.aeoDirectAnswer)}</p></section>` : ""}
+        <p>${escapeHtml2(description)}</p>
+        ${prod.brand || prod.model ? `<p>Brand / Model: ${escapeHtml2([prod.brand, prod.model].filter(Boolean).join(" "))}</p>` : ""}
         ${specsRows.length > 0 ? `<section><h2>Specifications</h2><ul>${specsRows.join("")}</ul></section>` : ""}
         ${faqs.length > 0 ? `<section><h2>Frequently Asked Questions</h2>${faqHtml}</section>` : ""}
-        <p>Enquire on WhatsApp: <a href="https://wa.me/${escapeHtml(waPhone)}">WhatsApp ${escapeHtml(waDisplay)}</a></p>
+        <p>Enquire on WhatsApp: <a href="https://wa.me/${escapeHtml2(waPhone)}">WhatsApp ${escapeHtml2(waDisplay)}</a></p>
       </main>
     `;
     const html = injectSeoIntoTemplate(template, {
@@ -27431,6 +28471,13 @@ function hasValidImageMagicBytes(buffer, mimeType) {
   return false;
 }
 function saveShopImageLocally(buffer, mimeType) {
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+    const err = new Error(
+      "Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+    );
+    err.status = 503;
+    throw err;
+  }
   const uploadsDir = path10.join(process.cwd(), "uploads");
   if (!fs10.existsSync(uploadsDir)) {
     fs10.mkdirSync(uploadsDir, { recursive: true });
@@ -27442,7 +28489,7 @@ function saveShopImageLocally(buffer, mimeType) {
     "image/gif": ".gif"
   };
   const ext = extMap[mimeType] || ".jpg";
-  const filename = `shop-${Date.now()}-${crypto8.randomBytes(6).toString("hex")}${ext}`;
+  const filename = `shop-${Date.now()}-${crypto10.randomBytes(6).toString("hex")}${ext}`;
   const fullPath = path10.join(uploadsDir, filename);
   fs10.writeFileSync(fullPath, buffer);
   return {
@@ -28103,7 +29150,8 @@ router16.post(
       });
       return res.status(201).json({ ...created, media: created });
     } catch (err) {
-      return res.status(500).json({ error: err?.message || "Failed to upload image." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to upload image." });
     }
   }
 );
@@ -29828,12 +30876,12 @@ var dashboard_default = router18;
 
 // api/_server/routes/revenue.ts
 import { Router as Router19 } from "express";
-import { v4 as uuidv420 } from "uuid";
+import { v4 as uuidv421 } from "uuid";
 
 // api/_server/services/financialStorage.ts
 import fs11 from "fs";
 import path11 from "path";
-import { v4 as uuidv419 } from "uuid";
+import { v4 as uuidv420 } from "uuid";
 
 // src/lib/format.ts
 function roundFinancial(value, decimals = 2) {
@@ -30488,7 +31536,7 @@ function createFinancialStorage(options = {}) {
   }
   async function recordFinancialAudit(event, actor) {
     const entry = {
-      id: uuidv419(),
+      id: uuidv420(),
       entityType: event.entityType,
       entityId: event.entityId,
       action: event.action,
@@ -30633,7 +31681,7 @@ function createFinancialStorage(options = {}) {
     const validated = buildValidatedUnitEconomicsPayload(input);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const record = {
-      id: uuidv419(),
+      id: uuidv420(),
       ...validated,
       createdById: actor?.id || null,
       updatedById: actor?.id || null,
@@ -30813,7 +31861,7 @@ function createFinancialStorage(options = {}) {
     assertNoDuplicateActiveOverhead(validated);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const record = {
-      id: uuidv419(),
+      id: uuidv420(),
       ...validated,
       createdById: actor?.id || null,
       updatedById: actor?.id || null,
@@ -30978,10 +32026,10 @@ function createFinancialStorage(options = {}) {
       customPercentages: input.customPercentages || {}
     });
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const configId = uuidv419();
+    const configId = uuidv420();
     const previousConfigs = store.allocationConfigs.map((c) => ({ ...c, items: [...c.items] }));
     const newItems = calculation.lines.map((line) => ({
-      id: uuidv419(),
+      id: uuidv420(),
       allocationConfigId: configId,
       unitEconomicsId: line.id,
       allocationPercentage: roundFinancial(line.allocationPercentage, 4),
@@ -31072,7 +32120,7 @@ function createFinancialStorage(options = {}) {
       items: []
     };
     const snapshot = {
-      id: uuidv419(),
+      id: uuidv420(),
       reportingMonth: workspace.reportingMonth,
       label,
       allocationMethod: workspace.calculation.method,
@@ -31176,8 +32224,8 @@ var REVENUE_ANALYTICS_ROLES = ["SUPER_ADMIN", "ADMIN"];
 var REVENUE_VIEW_ROLES = ["SUPER_ADMIN", "ADMIN"];
 var ALLOWED_PAYMENT_METHODS = /* @__PURE__ */ new Set(["CASH", "ESEWA", "KHALTI", "BANK", "BANK_TRANSFER", "CARD", "OTHER"]);
 var ALLOWED_PAYMENT_TYPES = /* @__PURE__ */ new Set(["SETTLEMENT", "ADVANCE", "PARTIAL"]);
-var UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-var isUuid = (val) => typeof val === "string" && UUID_REGEX.test(val.trim());
+var UUID_REGEX2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+var isUuid = (val) => typeof val === "string" && UUID_REGEX2.test(val.trim());
 function getUtcBufferedIsoBounds(startDate, endDate) {
   const bufferMs = 36 * 60 * 60 * 1e3;
   let startIso = null;
@@ -32226,7 +33274,7 @@ router19.post("/payments", authenticate, authorize(REVENUE_ANALYTICS_ROLES), asy
     const currentEstCost = Number(repair.estimatedCost || 0);
     const newTotalPaid = roundFinancial(currentTotalPaid + payAmount, 2);
     const newPaymentStatus = newTotalPaid >= currentEstCost && currentEstCost > 0 ? "PAID" : newTotalPaid > 0 ? "PARTIAL" : "UNPAID";
-    const paymentId = uuidv420();
+    const paymentId = uuidv421();
     const { error: payInsertErr } = await supabaseAdmin.from("Payment").insert({
       id: paymentId,
       repairId,
@@ -32807,10 +33855,10 @@ var revenue_default = router19;
 import { Router as Router20 } from "express";
 import path14 from "path";
 import fs14 from "fs";
-import crypto9 from "crypto";
+import crypto11 from "crypto";
 import bcrypt3 from "bcryptjs";
 import multer7 from "multer";
-import { v4 as uuidv422 } from "uuid";
+import { v4 as uuidv423 } from "uuid";
 
 // api/_server/services/systemThemeService.ts
 import fs12 from "fs";
@@ -33054,7 +34102,7 @@ async function updateSystemThemeConfig(updates, user) {
 // api/_server/services/protectedAuditStorage.ts
 import path13 from "path";
 import fs13 from "fs";
-import { v4 as uuidv421 } from "uuid";
+import { v4 as uuidv422 } from "uuid";
 var DATA_DIR6 = path13.join(process.cwd(), "data");
 var PROTECTED_AUDIT_FILE = path13.join(DATA_DIR6, "protected_audit_evidence.json");
 if (!fs13.existsSync(DATA_DIR6)) {
@@ -33095,7 +34143,7 @@ function ensureInitialized() {
 async function recordProtectedDeletionAudit(data) {
   ensureInitialized();
   const record = {
-    id: uuidv421(),
+    id: uuidv422(),
     timestamp: (/* @__PURE__ */ new Date()).toISOString(),
     actorId: data.actorId,
     actorEmail: data.actorEmail || null,
@@ -33449,11 +34497,14 @@ router20.get("/audit-logs", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), a
         } else if (resVal === "PAYMENT") {
           query = query.or("resource.ilike.%Payment%,resource.ilike.%PAYMENT%");
         } else {
-          query = query.ilike("resource", `%${resVal}%`);
+          const safeRes = sanitizePostgrestLikeTerm(resVal, 80);
+          if (safeRes) {
+            query = query.ilike("resource", `%${safeRes}%`);
+          }
         }
       }
       if (search && String(search).trim()) {
-        const s = String(search).trim().replace(/[%,]/g, "");
+        const s = sanitizePostgrestLikeTerm(search, 120);
         if (s) {
           query = query.or(`userName.ilike.%${s}%,userEmail.ilike.%${s}%,action.ilike.%${s}%,resource.ilike.%${s}%,ipAddress.ilike.%${s}%,details.ilike.%${s}%`);
         }
@@ -33724,8 +34775,8 @@ router20.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADM
 router20.post(["/applet", "/share/applet", "/"], authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
   try {
     const { title, description, permissions, expiresAt, appletName, visibility, sharingTarget, allowFork } = req.body;
-    const shareId = uuidv422();
-    const shareToken = uuidv422().replace(/-/g, "");
+    const shareId = uuidv423();
+    const shareToken = uuidv423().replace(/-/g, "");
     const cleanTitle = title || appletName || "MTS Lab System";
     const cleanVisibility = visibility || "PUBLIC";
     const cleanPermissions = permissions || (cleanVisibility === "PUBLIC" ? ["READ"] : ["TEAM_READ"]);
@@ -33858,13 +34909,13 @@ router20.post(
       }
       const filename = targetConfig.filename;
       const publicDir = path14.join(process.cwd(), "public", "images", "team");
-      if (!fs14.existsSync(publicDir)) {
-        fs14.mkdirSync(publicDir, { recursive: true });
-      }
       const publicFilePath = path14.join(publicDir, filename);
-      const tempFilename = `.${filename}.${Date.now()}-${uuidv422().substring(0, 8)}.tmp`;
+      const tempFilename = `.${filename}.${Date.now()}-${uuidv423().substring(0, 8)}.tmp`;
       const tempFilePath = path14.join(publicDir, tempFilename);
       try {
+        if (!fs14.existsSync(publicDir)) {
+          fs14.mkdirSync(publicDir, { recursive: true });
+        }
         fs14.writeFileSync(tempFilePath, fileBuffer);
         if (!fs14.existsSync(tempFilePath) || fs14.statSync(tempFilePath).size !== fileBuffer.length) {
           throw new Error("Verification of written temporary image failed.");
@@ -33877,7 +34928,13 @@ router20.post(
           } catch (_) {
           }
         }
+        const code = writeErr?.code;
         console.error("[LEADERSHIP PHOTO STORAGE ERROR]", writeErr?.message || writeErr);
+        if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
+          return res.status(503).json({
+            error: "Server filesystem is read-only in this deployment. Configure persistent cloud media storage for runtime photo updates."
+          });
+        }
         return res.status(500).json({ error: "Failed to safely store the new leadership photo." });
       }
       const distRoot = path14.join(process.cwd(), "dist");
@@ -34076,9 +35133,9 @@ router20.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]),
       return res.status(401).json({ error: "Current password is incorrect." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").eq("isUsed", false);
-    const code = crypto9.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto9.createHash("sha256").update(code).digest("hex");
-    const ticketId = uuidv422();
+    const code = crypto11.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto11.createHash("sha256").update(code).digest("hex");
+    const ticketId = uuidv423();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
       {
@@ -34099,7 +35156,7 @@ router20.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]),
       html: `
         <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #0f172a; margin-top: 0;">Verify Current Email Address</h2>
-          <p>Hello <strong>${user.name}</strong>,</p>
+          <p>Hello <strong>${escapeHtml(user.name)}</strong>,</p>
           <p>Use this verification code to authorize Step 1 of your primary Super Admin email change:</p>
           <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #0f172a;">
             ${code}
@@ -34153,7 +35210,7 @@ router20.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Verification code has expired." });
     }
-    const inputHash = crypto9.createHash("sha256").update(cleanCode).digest("hex");
+    const inputHash = crypto11.createHash("sha256").update(cleanCode).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -34164,9 +35221,9 @@ router20.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       return res.status(409).json({ error: "Another staff account already uses this email address." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
-    const newCode = crypto9.randomInt(1e5, 1e6).toString();
-    const newCodeHash = crypto9.createHash("sha256").update(newCode).digest("hex");
-    const newTicket = uuidv422();
+    const newCode = crypto11.randomInt(1e5, 1e6).toString();
+    const newCodeHash = crypto11.createHash("sha256").update(newCode).digest("hex");
+    const newTicket = uuidv423();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("User").update({
       emailChangePending: normalizedNewEmail,
@@ -34193,7 +35250,7 @@ router20.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       html: `
         <div style="font-family: sans-serif; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #0f172a; margin-top: 0;">Confirm New Email Address</h2>
-          <p>Use this confirmation code to finalize changing your primary Super Admin email to <strong>${normalizedNewEmail}</strong>:</p>
+          <p>Use this confirmation code to finalize changing your primary Super Admin email to <strong>${escapeHtml(normalizedNewEmail)}</strong>:</p>
           <div style="background: #f8fafc; padding: 16px; text-align: center; border-radius: 8px; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #059669;">
             ${newCode}
           </div>
@@ -34229,7 +35286,7 @@ router20.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]),
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Confirmation code has expired." });
     }
-    const inputHash = crypto9.createHash("sha256").update(String(code).trim()).digest("hex");
+    const inputHash = crypto11.createHash("sha256").update(String(code).trim()).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -34308,7 +35365,7 @@ var superAdmin_default = router20;
 
 // api/_server/routes/security.ts
 import { Router as Router21 } from "express";
-import { v4 as uuidv423 } from "uuid";
+import { v4 as uuidv424 } from "uuid";
 var router21 = Router21();
 router21.use(authenticate);
 router21.use(authorize(["SUPER_ADMIN", "ADMIN"]));
@@ -34443,6 +35500,9 @@ router21.post("/devices/:id/revoke", async (req, res) => {
     if (devErr || !device) {
       return res.status(404).json({ error: "Device not found." });
     }
+    if (normalizeRole(device.user?.role || "") === "SUPER_ADMIN" && normalizeRole(req.user.role) !== "SUPER_ADMIN") {
+      return res.status(403).json({ error: "Only a Super Admin can revoke a Super Admin device." });
+    }
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     const { error: updateErr } = await supabaseAdmin.from("ApprovedDevice").update({
       status: "REVOKED",
@@ -34537,7 +35597,10 @@ router21.post("/devices/:id/approve", async (req, res) => {
 router21.delete("/devices/:id", async (req, res) => {
   try {
     const { id } = req.params;
-    const { data: device } = await supabaseAdmin.from("ApprovedDevice").select("*").eq("id", id).maybeSingle();
+    const { data: device } = await supabaseAdmin.from("ApprovedDevice").select("*, user:User (id, role)").eq("id", id).maybeSingle();
+    if (device && normalizeRole(device.user?.role || "") === "SUPER_ADMIN" && normalizeRole(req.user.role) !== "SUPER_ADMIN") {
+      return res.status(403).json({ error: "Only a Super Admin can delete a Super Admin device." });
+    }
     const { error } = await supabaseAdmin.from("ApprovedDevice").delete().eq("id", id);
     if (error) throw error;
     await logAudit({
@@ -34586,7 +35649,10 @@ router21.get("/activity-timeline", async (req, res) => {
         } else if (resVal === "AUTH") {
           query = query.or("resource.eq.AUTH,resource.eq.Auth,resource.ilike.%Auth%");
         } else {
-          query = query.ilike("resource", `%${resVal}%`);
+          const safeRes = sanitizePostgrestLikeTerm(resVal, 80);
+          if (safeRes) {
+            query = query.ilike("resource", `%${safeRes}%`);
+          }
         }
       }
       if (action && action !== "ALL") {
@@ -34638,7 +35704,7 @@ router21.get("/activity-timeline", async (req, res) => {
         query = query.lte("createdAt", end.toISOString());
       }
       if (search && String(search).trim()) {
-        const s = String(search).trim().replace(/[%,]/g, "");
+        const s = sanitizePostgrestLikeTerm(search, 120);
         if (s) {
           query = query.or(`userName.ilike.%${s}%,userEmail.ilike.%${s}%,action.ilike.%${s}%,resource.ilike.%${s}%,ipAddress.ilike.%${s}%,details.ilike.%${s}%`);
         }
@@ -34797,7 +35863,35 @@ var handleApproveAccessRequest = async (req, res) => {
       return res.status(404).json({ error: "Access request not found." });
     }
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-    const finalRole = assignedRole || accessReq.requestedRole || "RECEPTIONIST";
+    const VALID_APPROVED_ROLES = /* @__PURE__ */ new Set([
+      "SUPER_ADMIN",
+      "ADMIN",
+      "MANAGER",
+      "RECEPTIONIST",
+      "LEAD_TECHNICIAN",
+      "TECHNICIAN",
+      "TECHNICAL_ASSISTANT",
+      "INVENTORY_MANAGER",
+      "ACCOUNTANT",
+      "CUSTOMER"
+    ]);
+    const finalRole = normalizeRole(String(assignedRole || accessReq.requestedRole || "RECEPTIONIST"));
+    if (!VALID_APPROVED_ROLES.has(finalRole)) {
+      return res.status(400).json({ error: "Invalid role specified for access approval." });
+    }
+    const callerRole = normalizeRole(req.user.role);
+    if (finalRole === "SUPER_ADMIN" && callerRole !== "SUPER_ADMIN") {
+      return res.status(403).json({ error: "Only a Super Admin can approve or assign the SUPER_ADMIN role." });
+    }
+    let existingUser = null;
+    if (accessReq.userId || accessReq.email) {
+      const userCondition = accessReq.userId ? { id: accessReq.userId } : { email: accessReq.email.toLowerCase() };
+      const { data: foundUser } = await supabaseAdmin.from("User").select("id, name, email, role").match(userCondition).maybeSingle();
+      existingUser = foundUser || null;
+      if (existingUser && normalizeRole(existingUser.role) === "SUPER_ADMIN" && callerRole !== "SUPER_ADMIN") {
+        return res.status(403).json({ error: "Only a Super Admin can approve or modify access for a Super Admin account." });
+      }
+    }
     await supabaseAdmin.from("AccessRequest").update({
       status: "APPROVED",
       requestedRole: finalRole,
@@ -34805,49 +35899,46 @@ var handleApproveAccessRequest = async (req, res) => {
       approvedAt: nowIso,
       updatedAt: nowIso
     }).eq("id", id);
-    if (accessReq.userId || accessReq.email) {
-      const userCondition = accessReq.userId ? { id: accessReq.userId } : { email: accessReq.email.toLowerCase() };
-      const { data: existingUser } = await supabaseAdmin.from("User").select("id, name, email").match(userCondition).maybeSingle();
-      if (existingUser) {
-        await supabaseAdmin.from("User").update({
-          role: finalRole,
-          accountStatus: "ACTIVE",
-          isActive: true,
-          emailVerified: true,
-          failedLoginAttempts: 0,
-          updatedAt: nowIso
-        }).eq("id", existingUser.id);
-        if (accessReq.deviceIdentifier) {
-          const { data: dev } = await supabaseAdmin.from("ApprovedDevice").select("id").eq("userId", existingUser.id).eq("deviceIdentifier", accessReq.deviceIdentifier).maybeSingle();
-          if (dev) {
-            await supabaseAdmin.from("ApprovedDevice").update({
+    if (existingUser) {
+      await supabaseAdmin.from("User").update({
+        role: finalRole,
+        accountStatus: "ACTIVE",
+        isActive: true,
+        emailVerified: true,
+        failedLoginAttempts: 0,
+        updatedAt: nowIso
+      }).eq("id", existingUser.id);
+      invalidateAuthCache(existingUser.id);
+      if (accessReq.deviceIdentifier) {
+        const { data: dev } = await supabaseAdmin.from("ApprovedDevice").select("id").eq("userId", existingUser.id).eq("deviceIdentifier", accessReq.deviceIdentifier).maybeSingle();
+        if (dev) {
+          await supabaseAdmin.from("ApprovedDevice").update({
+            status: "APPROVED",
+            approvedBy: req.user?.name || req.user?.email,
+            approvedAt: nowIso,
+            revokedAt: null,
+            updatedAt: nowIso
+          }).eq("id", dev.id);
+        } else {
+          await supabaseAdmin.from("ApprovedDevice").insert([
+            {
+              id: uuidv424(),
+              userId: existingUser.id,
+              deviceIdentifier: accessReq.deviceIdentifier,
+              deviceName: accessReq.deviceName || "Workstation",
+              deviceType: accessReq.deviceType || "DESKTOP",
+              browser: accessReq.browser || null,
+              os: accessReq.os || null,
+              ipAddress: accessReq.ipAddress || null,
+              userAgent: accessReq.userAgent || null,
               status: "APPROVED",
               approvedBy: req.user?.name || req.user?.email,
               approvedAt: nowIso,
-              revokedAt: null,
+              lastUsedAt: nowIso,
+              createdAt: nowIso,
               updatedAt: nowIso
-            }).eq("id", dev.id);
-          } else {
-            await supabaseAdmin.from("ApprovedDevice").insert([
-              {
-                id: uuidv423(),
-                userId: existingUser.id,
-                deviceIdentifier: accessReq.deviceIdentifier,
-                deviceName: accessReq.deviceName || "Workstation",
-                deviceType: accessReq.deviceType || "DESKTOP",
-                browser: accessReq.browser || null,
-                os: accessReq.os || null,
-                ipAddress: accessReq.ipAddress || null,
-                userAgent: accessReq.userAgent || null,
-                status: "APPROVED",
-                approvedBy: req.user?.name || req.user?.email,
-                approvedAt: nowIso,
-                lastUsedAt: nowIso,
-                createdAt: nowIso,
-                updatedAt: nowIso
-              }
-            ]);
-          }
+            }
+          ]);
         }
       }
     }
@@ -35027,7 +36118,7 @@ var handleSystemRepair = async (req, res) => {
         if (!dev) {
           await supabaseAdmin.from("ApprovedDevice").insert([
             {
-              id: uuidv423(),
+              id: uuidv424(),
               userId: usr.id,
               deviceIdentifier: `legacy_${usr.id.substring(0, 8)}`,
               deviceName: "Primary Workstation",
@@ -35074,16 +36165,29 @@ import { Router as Router22 } from "express";
 import multer8 from "multer";
 import fs15 from "fs";
 import path15 from "path";
-import crypto10 from "crypto";
+import crypto12 from "crypto";
 var router22 = Router22();
+var UPLOAD_STAFF_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "RECEPTIONIST",
+  "INVENTORY_MANAGER",
+  "LEAD_TECHNICIAN",
+  "TECHNICIAN",
+  "TECHNICAL_ASSISTANT",
+  "ACCOUNTANT"
+];
+var UPLOAD_ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER"];
+var UPLOAD_DOC_READ_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST", "ACCOUNTANT"];
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set([
   "image/jpeg",
   "image/png",
   "image/webp",
   "image/gif",
-  "image/svg+xml",
   "application/pdf"
 ]);
+var ALLOWED_PDF_ONLY = /* @__PURE__ */ new Set(["application/pdf"]);
 var ALLOWED_FOLDERS = /* @__PURE__ */ new Set([
   "mts_lab",
   "mts_lab/service-slips",
@@ -35100,56 +36204,66 @@ var upload5 = multer8({
   storage: multer8.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
   // 25MB
-  fileFilter: (req, file, cb) => {
-    if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
+  fileFilter: (_req, file, cb) => {
+    const normalized = String(file.mimetype || "").toLowerCase().trim();
+    if (ALLOWED_MIME_TYPES.has(normalized) || normalized === "image/jpg") {
       cb(null, true);
     } else {
-      cb(new Error(`File type ${file.mimetype} is not permitted. Only images and PDFs are allowed.`));
+      cb(new Error("File type is not permitted. Only verified JPEG, PNG, WebP, GIF, and PDF files are allowed."));
     }
   }
 });
-function saveFileLocally(buffer, originalName, mimeType) {
-  const uploadsDir = path15.join(process.cwd(), "uploads");
-  if (!fs15.existsSync(uploadsDir)) {
-    try {
-      fs15.mkdirSync(uploadsDir, { recursive: true });
-    } catch (_) {
-    }
-  }
-  const ext = path15.extname(originalName) || (mimeType === "application/pdf" ? ".pdf" : ".jpg");
-  const filename = `${Date.now()}-${crypto10.randomBytes(6).toString("hex")}${ext}`;
-  const filePath = path15.join(uploadsDir, filename);
-  fs15.writeFileSync(filePath, buffer);
-  return {
-    url: `/uploads/${filename}`,
-    secureUrl: `/uploads/${filename}`,
-    publicId: filename,
-    format: ext.replace(".", ""),
-    bytes: buffer.length,
-    resourceType: mimeType === "application/pdf" ? "raw" : "image"
-  };
-}
-function saveBase64Locally(base64Data) {
-  const uploadsDir = path15.join(process.cwd(), "uploads");
-  if (!fs15.existsSync(uploadsDir)) {
-    try {
-      fs15.mkdirSync(uploadsDir, { recursive: true });
-    } catch (_) {
-    }
-  }
-  const matches = base64Data.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-  let ext = ".jpg";
-  let buffer;
-  let isPdf = false;
+function parseValidatedBase64Payload(base64Data, allowedMimes) {
+  const trimmed = String(base64Data || "").trim();
+  const matches = trimmed.match(/^data:([a-zA-Z0-9.+/-]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  let claimedMime;
+  let b64Payload;
   if (matches && matches.length === 3) {
-    const mime = matches[1];
-    isPdf = mime === "application/pdf";
-    ext = isPdf ? ".pdf" : mime === "image/png" ? ".png" : mime === "image/webp" ? ".webp" : ".jpg";
-    buffer = Buffer.from(matches[2], "base64");
+    claimedMime = matches[1].toLowerCase().trim();
+    b64Payload = matches[2].replace(/\s+/g, "");
   } else {
-    buffer = Buffer.from(base64Data, "base64");
+    b64Payload = trimmed.replace(/\s+/g, "");
   }
-  const filename = `${Date.now()}-${crypto10.randomBytes(6).toString("hex")}${ext}`;
+  if (claimedMime === "image/svg+xml") {
+    return { valid: false, error: "SVG uploads are prohibited for security reasons." };
+  }
+  const buffer = Buffer.from(b64Payload, "base64");
+  if (!buffer.length || buffer.length > 25 * 1024 * 1024) {
+    return { valid: false, error: "Uploaded file is empty or exceeds the 25MB limit." };
+  }
+  const verified = validateSafeUploadedBuffer(buffer, claimedMime, allowedMimes);
+  if (verified.valid === false) {
+    return { valid: false, error: verified.error };
+  }
+  return {
+    valid: true,
+    buffer,
+    mime: verified.mime,
+    ext: verified.ext,
+    normalizedDataUri: `data:${verified.mime};base64,${buffer.toString("base64")}`
+  };
+}
+var StorageUnavailableError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.status = 503;
+    this.name = "StorageUnavailableError";
+  }
+};
+function saveVerifiedBufferLocally(buffer, mime, ext) {
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+    throw new StorageUnavailableError(
+      "Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+    );
+  }
+  const uploadsDir = path15.join(process.cwd(), "uploads");
+  if (!fs15.existsSync(uploadsDir)) {
+    try {
+      fs15.mkdirSync(uploadsDir, { recursive: true });
+    } catch (_) {
+    }
+  }
+  const filename = `${Date.now()}-${crypto12.randomUUID()}${ext}`;
   const filePath = path15.join(uploadsDir, filename);
   fs15.writeFileSync(filePath, buffer);
   return {
@@ -35158,10 +36272,10 @@ function saveBase64Locally(base64Data) {
     publicId: filename,
     format: ext.replace(".", ""),
     bytes: buffer.length,
-    resourceType: isPdf ? "raw" : "image"
+    resourceType: mime === "application/pdf" ? "raw" : "image"
   };
 }
-router22.get("/status", async (req, res) => {
+router22.get("/status", authenticate, authorize(UPLOAD_STAFF_ROLES), async (_req, res) => {
   try {
     const status = await pingCloudinary();
     return res.json({
@@ -35178,7 +36292,7 @@ router22.get("/status", async (req, res) => {
     });
   }
 });
-router22.post("/test", authenticate, async (req, res) => {
+router22.post("/test", authenticate, authorize(UPLOAD_ADMIN_ROLES), async (_req, res) => {
   try {
     const isConfigured2 = isCloudinaryConfigured();
     if (!isConfigured2) {
@@ -35205,11 +36319,11 @@ router22.post("/test", authenticate, async (req, res) => {
     });
   }
 });
-router22.get("/documents", authenticate, async (req, res) => {
+router22.get("/documents", authenticate, authorize(UPLOAD_DOC_READ_ROLES), async (req, res) => {
   try {
     const referenceNumber = (req.query.referenceNumber || "").trim();
     const docType = (req.query.docType || "").trim().toUpperCase();
-    let query = supabaseAdmin.from("AuditLog").select("*").eq("action", "DOCUMENT_UPLOAD").order("createdAt", { ascending: false });
+    let query = supabaseAdmin.from("AuditLog").select("id, resource, resourceId, metadata, createdAt, userName").eq("action", "DOCUMENT_UPLOAD").order("createdAt", { ascending: false });
     if (referenceNumber) {
       query = query.eq("resourceId", referenceNumber);
     }
@@ -35246,7 +36360,7 @@ router22.get("/documents", authenticate, async (req, res) => {
     return res.status(500).json({ error: "Failed to retrieve documents." });
   }
 });
-router22.post("/", authenticate, upload5.single("file"), async (req, res) => {
+router22.post("/", authenticate, authorize(UPLOAD_STAFF_ROLES), upload5.single("file"), async (req, res) => {
   try {
     const useCloudinary = isCloudinaryConfigured();
     let folder = (req.query.folder || req.body?.folder || "mts_lab").trim();
@@ -35254,8 +36368,12 @@ router22.post("/", authenticate, upload5.single("file"), async (req, res) => {
       folder = "mts_lab";
     }
     if (req.file) {
+      const verified = validateSafeUploadedBuffer(req.file.buffer, req.file.mimetype, ALLOWED_MIME_TYPES);
+      if (verified.valid === false) {
+        return res.status(400).json({ error: verified.error });
+      }
       if (useCloudinary) {
-        const isPdf = req.file.mimetype === "application/pdf";
+        const isPdf = verified.mime === "application/pdf";
         const resourceType = isPdf ? "auto" : "image";
         const result = await uploadToCloudinary(req.file.buffer, {
           folder,
@@ -35275,7 +36393,7 @@ router22.post("/", authenticate, upload5.single("file"), async (req, res) => {
           height: result.height
         });
       } else {
-        const local = saveFileLocally(req.file.buffer, req.file.originalname, req.file.mimetype);
+        const local = saveVerifiedBufferLocally(req.file.buffer, verified.mime, verified.ext);
         return res.json({
           success: true,
           storageProvider: "LOCAL_STORAGE",
@@ -35286,10 +36404,14 @@ router22.post("/", authenticate, upload5.single("file"), async (req, res) => {
     }
     const base64Data = req.body?.base64Image || req.body?.image || req.body?.file;
     if (base64Data && typeof base64Data === "string") {
+      const parsed = parseValidatedBase64Payload(base64Data, ALLOWED_MIME_TYPES);
+      if (parsed.valid === false) {
+        return res.status(400).json({ error: parsed.error });
+      }
       if (useCloudinary) {
-        const isPdf = base64Data.startsWith("data:application/pdf");
+        const isPdf = parsed.mime === "application/pdf";
         const resourceType = isPdf ? "auto" : "image";
-        const result = await uploadBase64ToCloudinary(base64Data, {
+        const result = await uploadBase64ToCloudinary(parsed.normalizedDataUri, {
           folder,
           resourceType
         });
@@ -35307,7 +36429,7 @@ router22.post("/", authenticate, upload5.single("file"), async (req, res) => {
           height: result.height
         });
       } else {
-        const local = saveBase64Locally(base64Data);
+        const local = saveVerifiedBufferLocally(parsed.buffer, parsed.mime, parsed.ext);
         return res.json({
           success: true,
           storageProvider: "LOCAL_STORAGE",
@@ -35319,35 +36441,44 @@ router22.post("/", authenticate, upload5.single("file"), async (req, res) => {
     return res.status(400).json({ error: "No file or image content provided in request." });
   } catch (err) {
     console.error("[UPLOAD ROUTE ERROR]", err);
-    return res.status(500).json({
+    const status = typeof err?.status === "number" ? err.status : 500;
+    return res.status(status).json({
       error: err.message || "Failed to upload asset."
     });
   }
 });
-router22.post("/pdf", authenticate, upload5.single("file"), async (req, res) => {
+router22.post("/pdf", authenticate, authorize(UPLOAD_STAFF_ROLES), upload5.single("file"), async (req, res) => {
   try {
     const useCloudinary = isCloudinaryConfigured();
     const docType = (req.body?.docType || req.query.docType || "GENERAL").toUpperCase();
-    const referenceNumber = (req.body?.referenceNumber || req.query.referenceNumber || "doc").trim();
-    let uploadedDoc;
-    if (useCloudinary) {
-      let result;
-      if (req.file) {
-        result = await uploadPdfToCloudinary(
-          req.file.buffer,
-          docType === "SERVICE_SLIP" ? "SERVICE_SLIP" : docType === "BATTERY_WARRANTY" ? "BATTERY_WARRANTY" : "GENERAL",
-          referenceNumber
-        );
-      } else if (req.body?.pdfBase64 || req.body?.base64) {
-        const b64 = req.body.pdfBase64 || req.body.base64;
-        result = await uploadPdfToCloudinary(
-          b64,
-          docType === "SERVICE_SLIP" ? "SERVICE_SLIP" : docType === "BATTERY_WARRANTY" ? "BATTERY_WARRANTY" : "GENERAL",
-          referenceNumber
-        );
-      } else {
-        return res.status(400).json({ error: "No PDF file or base64 data provided." });
+    const referenceNumber = String(req.body?.referenceNumber || req.query.referenceNumber || "doc").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80) || "doc";
+    let pdfBuffer;
+    let normalizedPdfDataUri;
+    if (req.file) {
+      const verified = validateSafeUploadedBuffer(req.file.buffer, req.file.mimetype, ALLOWED_PDF_ONLY);
+      if (verified.valid === false) {
+        return res.status(400).json({ error: "Only valid PDF documents (%PDF-) are accepted on this endpoint." });
       }
+      pdfBuffer = req.file.buffer;
+      normalizedPdfDataUri = `data:application/pdf;base64,${pdfBuffer.toString("base64")}`;
+    } else if (req.body?.pdfBase64 || req.body?.base64) {
+      const parsed = parseValidatedBase64Payload(req.body.pdfBase64 || req.body.base64, ALLOWED_PDF_ONLY);
+      if (parsed.valid === false) {
+        return res.status(400).json({ error: "Only valid PDF documents (%PDF-) are accepted on this endpoint." });
+      }
+      pdfBuffer = parsed.buffer;
+      normalizedPdfDataUri = parsed.normalizedDataUri;
+    } else {
+      return res.status(400).json({ error: "No PDF file or base64 data provided." });
+    }
+    let uploadedDoc;
+    const mappedDocType = docType === "SERVICE_SLIP" ? "SERVICE_SLIP" : docType === "BATTERY_WARRANTY" ? "BATTERY_WARRANTY" : "GENERAL";
+    if (useCloudinary) {
+      const result = await uploadPdfToCloudinary(
+        req.file ? pdfBuffer : normalizedPdfDataUri,
+        mappedDocType,
+        referenceNumber
+      );
       uploadedDoc = {
         url: result.secure_url,
         secureUrl: result.secure_url,
@@ -35358,15 +36489,7 @@ router22.post("/pdf", authenticate, upload5.single("file"), async (req, res) => 
         storageProvider: "CLOUDINARY"
       };
     } else {
-      let local;
-      if (req.file) {
-        local = saveFileLocally(req.file.buffer, req.file.originalname, "application/pdf");
-      } else if (req.body?.pdfBase64 || req.body?.base64) {
-        const b64 = req.body.pdfBase64 || req.body.base64;
-        local = saveBase64Locally(b64);
-      } else {
-        return res.status(400).json({ error: "No PDF file or base64 data provided." });
-      }
+      const local = saveVerifiedBufferLocally(pdfBuffer, "application/pdf", ".pdf");
       uploadedDoc = {
         url: local.url,
         secureUrl: local.secureUrl,
@@ -35408,19 +36531,32 @@ router22.post("/pdf", authenticate, upload5.single("file"), async (req, res) => 
     });
   } catch (err) {
     console.error("[PDF UPLOAD ERROR]", err);
-    return res.status(500).json({
+    const status = typeof err?.status === "number" ? err.status : 500;
+    return res.status(status).json({
       error: err.message || "Failed to upload PDF."
     });
   }
 });
-router22.delete("/", authenticate, async (req, res) => {
+router22.delete("/", authenticate, authorize(UPLOAD_ADMIN_ROLES), async (req, res) => {
   try {
-    const { publicId, url, resourceType = "image" } = req.body;
+    const { publicId, url, resourceType = "image" } = req.body || {};
     const target = publicId || (url ? extractPublicIdFromUrl(url) : null);
-    if (!target) {
+    if (!target || typeof target !== "string") {
       return res.status(400).json({ error: "Target publicId or url is required for deletion." });
     }
-    const deletion = await deleteFromCloudinary(target, resourceType);
+    const sanitizedTarget = target.trim();
+    if (!sanitizedTarget.startsWith("mts_lab/") || sanitizedTarget.includes("..")) {
+      return res.status(400).json({ error: "Invalid asset publicId scope. Only mts_lab assets can be deleted." });
+    }
+    const deletion = await deleteFromCloudinary(sanitizedTarget, resourceType);
+    await logAuditFromRequest(req, {
+      action: "ASSET_DELETED",
+      resource: "Upload",
+      resourceId: sanitizedTarget,
+      status: "SUCCESS",
+      details: { resourceType, target: sanitizedTarget }
+    }).catch(() => {
+    });
     return res.json({
       success: true,
       ...deletion
@@ -35457,10 +36593,30 @@ data: ${JSON.stringify({ status: "connected", engine: "supabase", timestamp: Dat
     timestamp: Date.now()
   });
 });
-router23.get("/recent", (req, res) => {
+router23.get("/channels", authenticate, (req, res) => {
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  const channels = getAuthorizedRealtimeChannelsForRole(req.user?.role);
+  return res.json({
+    success: true,
+    channels,
+    serverTimestamp: Date.now()
+  });
+});
+router23.get("/public-recent", (req, res) => {
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
   const since = req.query.since ? parseInt(String(req.query.since), 10) : 0;
-  const events = getRecentEvents(since);
+  const events = getRecentPublicCatalogEvents(since);
+  return res.json({
+    success: true,
+    count: events.length,
+    events,
+    serverTimestamp: Date.now()
+  });
+});
+router23.get("/recent", authenticate, (req, res) => {
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  const since = req.query.since ? parseInt(String(req.query.since), 10) : 0;
+  const events = getRecentEventsForRole(since, req.user?.role);
   return res.json({
     success: true,
     count: events.length,
@@ -35595,7 +36751,7 @@ function extractClientIp(headers, fallbackIp) {
   const realIp = Array.isArray(xri) ? xri[0] : typeof xri === "string" ? xri : "";
   return (firstForwarded || realIp || fallbackIp || "unknown").trim().slice(0, 64);
 }
-function checkRateLimit(ip, repairKey, now = Date.now()) {
+function checkRateLimit2(ip, repairKey, now = Date.now()) {
   pruneBucketMap(ipBuckets, IP_WINDOW_MS, now);
   pruneBucketMap(pairFailureBuckets, PAIR_WINDOW_MS, now);
   const ipBucket = ipBuckets.get(ip) || { timestamps: [] };
@@ -36033,7 +37189,7 @@ async function executePublicRepairTracking(params) {
     }
     const ip = extractClientIp(params.headers, params.clientIp);
     const now = params.now || /* @__PURE__ */ new Date();
-    const rate = checkRateLimit(ip, cleanRepairNumber, now.getTime());
+    const rate = checkRateLimit2(ip, cleanRepairNumber, now.getTime());
     if (!rate.allowed) {
       return {
         statusCode: 429,
@@ -36208,7 +37364,7 @@ async function executePublicRepairTracking(params) {
 // api/_server/routes/public.ts
 import fs16 from "fs";
 import path16 from "path";
-import crypto11 from "crypto";
+import crypto13 from "crypto";
 var router24 = Router24();
 var handlePublicSlides = async (req, res) => {
   try {
@@ -36303,7 +37459,7 @@ function checkInquiryRateLimit(ip, phone, messageHash) {
   inquiryRateMap.set(key, record);
   return { allowed: true };
 }
-function escapeHtml2(str) {
+function escapeHtml3(str) {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 var INQUIRIES_FILE = path16.join(process.cwd(), "data", "inquiries.json");
@@ -36361,7 +37517,7 @@ var handlePublicContact = async (req, res) => {
     const cleanSubject = typeof subject === "string" && subject.trim().length > 0 ? subject.trim().slice(0, 150) : "General Inquiry";
     const cleanMessage = message.trim().slice(0, 3e3);
     const clientIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "unknown";
-    const messageHash = crypto11.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
+    const messageHash = crypto13.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
     const rateCheck = checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
     if (!rateCheck.allowed) {
       if (rateCheck.isDuplicate) {
@@ -36430,19 +37586,19 @@ var handlePublicContact = async (req, res) => {
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px;">
           <tr>
             <td style="padding: 8px 0; color: #64748b; width: 130px; font-weight: 600;">Customer Name:</td>
-            <td style="padding: 8px 0; color: #0f172a; font-weight: bold;">${escapeHtml2(cleanName)}</td>
+            <td style="padding: 8px 0; color: #0f172a; font-weight: bold;">${escapeHtml3(cleanName)}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600;">Phone Number:</td>
-            <td style="padding: 8px 0; color: #0f172a;"><a href="tel:${escapeHtml2(cleanPhone)}" style="color: #059669; text-decoration: none; font-weight: bold;">${escapeHtml2(cleanPhone)}</a></td>
+            <td style="padding: 8px 0; color: #0f172a;"><a href="tel:${escapeHtml3(cleanPhone)}" style="color: #059669; text-decoration: none; font-weight: bold;">${escapeHtml3(cleanPhone)}</a></td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600;">Email Address:</td>
-            <td style="padding: 8px 0; color: #0f172a;">${cleanEmail ? `<a href="mailto:${escapeHtml2(cleanEmail)}" style="color: #4f46e5; text-decoration: none;">${escapeHtml2(cleanEmail)}</a>` : '<span style="color: #94a3b8;">Not provided</span>'}</td>
+            <td style="padding: 8px 0; color: #0f172a;">${cleanEmail ? `<a href="mailto:${escapeHtml3(cleanEmail)}" style="color: #4f46e5; text-decoration: none;">${escapeHtml3(cleanEmail)}</a>` : '<span style="color: #94a3b8;">Not provided</span>'}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600;">Inquiry Subject:</td>
-            <td style="padding: 8px 0; color: #0f172a; font-weight: 600;">${escapeHtml2(cleanSubject)}</td>
+            <td style="padding: 8px 0; color: #0f172a; font-weight: 600;">${escapeHtml3(cleanSubject)}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600;">Submitted Time:</td>
@@ -36452,7 +37608,7 @@ var handlePublicContact = async (req, res) => {
 
         <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
           <h4 style="margin: 0 0 10px; font-size: 12px; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;">Customer Message</h4>
-          <div style="font-size: 14px; line-height: 1.6; color: #1e293b; white-space: pre-wrap;">${escapeHtml2(cleanMessage)}</div>
+          <div style="font-size: 14px; line-height: 1.6; color: #1e293b; white-space: pre-wrap;">${escapeHtml3(cleanMessage)}</div>
         </div>
 
         <div style="border-top: 1px solid #e2e8f0; padding-top: 14px; font-size: 12px; color: #94a3b8;">
@@ -36719,7 +37875,7 @@ var public_default = router24;
 
 // api/_server/routes/sms.ts
 import { Router as Router25 } from "express";
-import { v4 as uuidv424 } from "uuid";
+import { v4 as uuidv425 } from "uuid";
 var router25 = Router25();
 var SMS_SEND_ROLES = ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"];
 var SMS_REPORT_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST"];
@@ -37015,11 +38171,11 @@ router25.get("/devices/repaired", authenticate, authorize(SMS_VIEW_ROLES), async
     const REPAIRED_STATUS_LIST = ["REPAIRED", "READY_FOR_PICKUP", "repaired", "ready_for_pickup", "Repaired"];
     const BATCH_SIZE = 1e3;
     const rawList = [];
-    const trimmedSearch = search && search.trim() ? search.trim().replace(/[,()]/g, " ") : "";
+    const trimmedSearch = search ? sanitizePostgrestLikeTerm(search, 120) : "";
     for (let batchOffset = 0; batchOffset < 1e4; batchOffset += BATCH_SIZE) {
       let repairQuery = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, problemDescription, status, priority, courierReceivedDate, isCourierIn, expectedCompletionDate, createdAt, updatedAt").in("status", REPAIRED_STATUS_LIST).order("updatedAt", { ascending: false }).order("id", { ascending: true }).range(batchOffset, batchOffset + BATCH_SIZE - 1);
       if (trimmedSearch) {
-        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(trimmedSearch))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(trimmedSearch))).map((t) => sanitizePostgrestLikeTerm(t, 80)).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
         repairQuery = repairQuery.or([
           `repairNumber.ilike.%${trimmedSearch}%`,
           `customerName.ilike.%${trimmedSearch}%`,
@@ -37154,10 +38310,10 @@ router25.get("/devices/received", authenticate, authorize(SMS_VIEW_ROLES), async
     const pageNum = parsePositiveInt(page, 1);
     const limitNum = Math.min(35, parsePositiveInt(queryPageSize ?? limit, 35));
     const BATCH_SIZE = 1e3;
-    const trimmedSearch = search && search.trim() ? search.trim().replace(/[,()]/g, " ") : "";
+    const trimmedSearch = search ? sanitizePostgrestLikeTerm(search, 120) : "";
     const applySearchFilter = (q) => {
       if (!trimmedSearch) return q;
-      const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(trimmedSearch))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+      const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(trimmedSearch))).map((t) => sanitizePostgrestLikeTerm(t, 80)).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
       return q.or([
         `repairNumber.ilike.%${trimmedSearch}%`,
         `customerName.ilike.%${trimmedSearch}%`,
@@ -37292,7 +38448,8 @@ router25.get("/repair/:id", authenticate, authorize(SMS_VIEW_ROLES), async (req,
   try {
     await ensureSmsStorageSynced();
     const { id } = req.params;
-    const { data: repair, error } = await supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status, priority, expectedCompletionDate, createdAt, updatedAt").or(`id.eq.${id},repairNumber.eq.${id}`).single();
+    const repairLookup = supabaseAdmin.from("Repair").select("id, repairNumber, customerId, customerName, customerPhone, deviceBrand, deviceModel, status, priority, expectedCompletionDate, createdAt, updatedAt");
+    const { data: repair, error } = await (isValidUuid(id) ? repairLookup.eq("id", id) : repairLookup.eq("repairNumber", String(id).trim())).single();
     if (error || !repair) {
       return res.status(404).json({ error: "Repair ticket not found." });
     }
@@ -37336,7 +38493,8 @@ router25.post("/prepare", authenticate, authorize(SMS_SEND_ROLES), async (req, r
     if (!repairId) {
       return res.status(400).json({ error: "repairId is required." });
     }
-    const { data: repair } = await supabaseAdmin.from("Repair").select("*").or(`id.eq.${repairId},repairNumber.eq.${repairId}`).single();
+    const repairLookup = supabaseAdmin.from("Repair").select("*");
+    const { data: repair } = await (isValidUuid(repairId) ? repairLookup.eq("id", repairId) : repairLookup.eq("repairNumber", String(repairId).trim())).single();
     if (!repair) {
       return res.status(404).json({ error: "Repair ticket not found." });
     }
@@ -37380,7 +38538,8 @@ router25.post("/open", authenticate, authorize(SMS_SEND_ROLES), async (req, res)
     if (!repairId && !smsRecordId) {
       return res.status(400).json({ error: "repairId or smsRecordId is required." });
     }
-    const { data: repair } = await supabaseAdmin.from("Repair").select("*").or(`id.eq.${repairId},repairNumber.eq.${repairId}`).single();
+    const repairLookup = supabaseAdmin.from("Repair").select("*");
+    const { data: repair } = await (isValidUuid(repairId) ? repairLookup.eq("id", repairId) : repairLookup.eq("repairNumber", String(repairId).trim())).single();
     if (!repair) {
       return res.status(404).json({ error: "Repair ticket not found." });
     }
@@ -37486,7 +38645,8 @@ router25.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, r
       if (active) {
         recordId = active.id;
       } else {
-        const { data: repairTicket } = await supabaseAdmin.from("Repair").select("*").or(`id.eq.${targetRepairId},repairNumber.eq.${targetRepairId}`).single();
+        const repairLookup = supabaseAdmin.from("Repair").select("*");
+        const { data: repairTicket } = await (isValidUuid(targetRepairId) ? repairLookup.eq("id", targetRepairId) : repairLookup.eq("repairNumber", String(targetRepairId).trim())).single();
         if (repairTicket) {
           const deviceModelFull = formatDeviceName(repairTicket.deviceBrand, repairTicket.deviceModel).fullName;
           const prepared = await prepareOrGetPendingNotification({
@@ -37527,7 +38687,7 @@ router25.post("/confirm", authenticate, authorize(SMS_SEND_ROLES), async (req, r
     if (!updated) {
       return res.status(404).json({ error: "Notification record could not be updated in the database." });
     }
-    const logId = uuidv424();
+    const logId = uuidv425();
     try {
       const channelLabel = updated.channel === "WHATSAPP" ? "WhatsApp" : updated.channel === "WINDOWS_PHONE_LINK" ? "Windows Phone Link" : updated.channel === "SMS_PROTOCOL" ? "SMS Protocol" : "SMS";
       await supabaseAdmin.from("RepairLog").insert([
@@ -37579,7 +38739,8 @@ router25.post("/resend", authenticate, authorize(SMS_SEND_ROLES), async (req, re
     if (!repairId) {
       return res.status(400).json({ error: "repairId is required." });
     }
-    const { data: repair } = await supabaseAdmin.from("Repair").select("*").or(`id.eq.${repairId},repairNumber.eq.${repairId}`).single();
+    const repairLookup = supabaseAdmin.from("Repair").select("*");
+    const { data: repair } = await (isValidUuid(repairId) ? repairLookup.eq("id", repairId) : repairLookup.eq("repairNumber", String(repairId).trim())).single();
     if (!repair) {
       return res.status(404).json({ error: "Repair ticket not found." });
     }
@@ -37643,7 +38804,7 @@ var sms_default = router25;
 
 // api/_server/routes/technicianManager.ts
 import { Router as Router26 } from "express";
-import { v4 as uuidv425 } from "uuid";
+import { v4 as uuidv426 } from "uuid";
 var router26 = Router26();
 router26.use(authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANAGER"]));
 var TECHNICIAN_ROLES = [
@@ -38027,7 +39188,7 @@ router26.post("/assign", async (req, res) => {
       console.error("[ASSIGN TECH ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update technician assignment in database." });
     }
-    const logId = uuidv425();
+    const logId = uuidv426();
     try {
       const logMessage = targetTech ? `Assigned to ${targetTech.name} (${targetTech.role.replace(/_/g, " ")}) by ${req.user.name}${notes ? `. Note: ${notes.trim()}` : ""}` : `Repair unassigned by ${req.user.name}${notes ? `. Note: ${notes.trim()}` : ""}`;
       await supabaseAdmin.from("RepairLog").insert([
@@ -38122,7 +39283,7 @@ router26.post("/priority", async (req, res) => {
       console.error("[UPDATE PRIORITY ERROR]", updateErr);
       return res.status(500).json({ error: "Failed to update repair priority in database." });
     }
-    const logId = uuidv425();
+    const logId = uuidv426();
     try {
       const priorityLabel = {
         URGENT: "\u{1F534} URGENT",
@@ -38245,9 +39406,9 @@ router26.get("/repairs", async (req, res) => {
       }
     }
     if (search && String(search).trim() !== "") {
-      const q = String(search).trim().replace(/[,()]/g, " ");
+      const q = sanitizePostgrestLikeTerm(search, 120);
       if (q) {
-        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(q))).map((t) => t.replace(/[,()]/g, " ").trim()).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
+        const brandClauses = Array.from(new Set(getBrandSearchIlikeTerms(q))).map((t) => sanitizePostgrestLikeTerm(t, 80)).filter(Boolean).map((t) => `deviceBrand.ilike.%${t}%`);
         query = query.or([
           `repairNumber.ilike.%${q}%`,
           `customerName.ilike.%${q}%`,
@@ -38289,8 +39450,8 @@ var technicianManager_default = router26;
 import { Router as Router27 } from "express";
 
 // api/_server/services/backgroundJobs.ts
-import crypto12 from "node:crypto";
-import { v4 as uuidv426 } from "uuid";
+import crypto14 from "node:crypto";
+import { v4 as uuidv427 } from "uuid";
 var JOB_ROLE_REQUIREMENTS = {
   REPAIR_PRICES_EXPORT: ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"],
   REPAIRS_EXPORT: ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST", "ACCOUNTANT"],
@@ -38346,7 +39507,7 @@ function canonicalizeParams(input) {
   return input;
 }
 function buildDedupeKey(userId, type, params) {
-  return crypto12.createHash("sha256").update(JSON.stringify({ userId, type, params: canonicalizeParams(params) })).digest("hex");
+  return crypto14.createHash("sha256").update(JSON.stringify({ userId, type, params: canonicalizeParams(params) })).digest("hex");
 }
 function pruneArtifacts() {
   const now = Date.now();
@@ -38548,7 +39709,7 @@ function enqueueBackgroundJob(type, params, actor, options = {}) {
   }
   const maxAttempts = Math.min(5, Math.max(1, options.maxAttempts ?? 3));
   const job = {
-    id: uuidv426(),
+    id: uuidv427(),
     type,
     label: JOB_LABELS[type] || type,
     status: "QUEUED",
@@ -38626,6 +39787,7 @@ function retryBackgroundJobForActor(jobId, actor) {
 
 // api/_server/routes/jobs.ts
 var router27 = Router27();
+var JOB_EXPORT_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "RECEPTIONIST", "ACCOUNTANT"];
 var SUPPORTED_JOB_TYPES = /* @__PURE__ */ new Set([
   "REPAIR_PRICES_EXPORT",
   "REPAIRS_EXPORT",
@@ -38639,7 +39801,7 @@ function getActorFromReq(req) {
     role: req.user.role
   };
 }
-router27.post("/enqueue", authenticate, (req, res) => {
+router27.post("/enqueue", authenticate, authorize(JOB_EXPORT_ROLES), (req, res) => {
   const rawType = String(req.body?.type || "").toUpperCase().trim();
   if (!SUPPORTED_JOB_TYPES.has(rawType)) {
     return res.status(400).json({
@@ -38665,13 +39827,13 @@ router27.post("/enqueue", authenticate, (req, res) => {
     message: "Export queued successfully. You can continue working while the report is generated."
   });
 });
-router27.get("/", authenticate, (req, res) => {
+router27.get("/", authenticate, authorize(JOB_EXPORT_ROLES), (req, res) => {
   const actor = getActorFromReq(req);
   const jobs = listBackgroundJobsForActor(actor);
   res.setHeader("Cache-Control", "no-store");
   return res.json({ success: true, jobs });
 });
-router27.get("/:id", authenticate, (req, res) => {
+router27.get("/:id", authenticate, authorize(JOB_EXPORT_ROLES), (req, res) => {
   const actor = getActorFromReq(req);
   const outcome = getBackgroundJobForActor(req.params.id, actor);
   res.setHeader("Cache-Control", "no-store");
@@ -38686,7 +39848,7 @@ router27.get("/:id", authenticate, (req, res) => {
   }
   return res.json({ success: true, job: outcome.job });
 });
-router27.post("/:id/retry", authenticate, (req, res) => {
+router27.post("/:id/retry", authenticate, authorize(JOB_EXPORT_ROLES), (req, res) => {
   const actor = getActorFromReq(req);
   const outcome = retryBackgroundJobForActor(req.params.id, actor);
   res.setHeader("Cache-Control", "no-store");
@@ -38709,7 +39871,7 @@ router27.post("/:id/retry", authenticate, (req, res) => {
     message: "Export re-queued successfully. You can continue working while the report is generated."
   });
 });
-router27.get("/:id/download", authenticate, (req, res) => {
+router27.get("/:id/download", authenticate, authorize(JOB_EXPORT_ROLES), (req, res) => {
   const actor = getActorFromReq(req);
   const outcome = getBackgroundJobArtifactForActor(req.params.id, actor);
   if (outcome.status === "NOT_FOUND") {
@@ -38912,16 +40074,22 @@ function createCompressionMiddleware(options = {}) {
 // api/_server/app.ts
 function createApp() {
   const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", 1);
   app.use(telemetryMiddleware);
   app.use(createCompressionMiddleware());
-  app.use(express.json({ limit: "50mb" }));
-  app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+  app.use(express.json({ limit: "15mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "15mb" }));
   app.use(cookieParser());
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
-    res.setHeader("X-XSS-Protection", "1; mode=block");
+    res.setHeader("X-XSS-Protection", "0");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (process.env.NODE_ENV === "production") {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
     next();
   });
   getSystemThemeConfigAsync().catch(() => {
@@ -38929,6 +40097,7 @@ function createApp() {
   const staticMediaCacheOptions = {
     maxAge: "7d",
     setHeaders: (res) => {
+      res.setHeader("X-Content-Type-Options", "nosniff");
       res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000");
     }
   };
@@ -39007,17 +40176,20 @@ function createApp() {
     } catch (_) {
       dbStatus = "unavailable";
     }
-    const mem = process.memoryUsage();
     const isHealthy = dbStatus === "connected";
+    const isDetailedHealth = process.env.NODE_ENV !== "production";
+    const mem = process.memoryUsage();
     return res.status(isHealthy ? 200 : 503).json({
       status: isHealthy ? "healthy" : "degraded",
       database: dbStatus,
-      uptimeSeconds: Math.floor(process.uptime()),
-      memory: {
-        rssMb: Math.round(mem.rss / 1024 / 1024),
-        heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024)
-      },
-      environment: process.env.NODE_ENV || "development",
+      ...isDetailedHealth ? {
+        uptimeSeconds: Math.floor(process.uptime()),
+        memory: {
+          rssMb: Math.round(mem.rss / 1024 / 1024),
+          heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024)
+        },
+        environment: process.env.NODE_ENV || "development"
+      } : {},
       timestamp: (/* @__PURE__ */ new Date()).toISOString()
     });
   });
@@ -39034,10 +40206,11 @@ function createApp() {
       return next(err);
     }
     const statusCode = typeof err?.status === "number" && err.status >= 400 && err.status <= 599 ? err.status : 500;
+    const isProd = process.env.NODE_ENV === "production";
     return res.status(statusCode).json({
       success: false,
-      error: err?.name || "InternalServerError",
-      message: err?.message || "An unexpected internal server error occurred.",
+      error: isProd && statusCode >= 500 ? "InternalServerError" : err?.name || "InternalServerError",
+      message: isProd && statusCode >= 500 ? "An unexpected internal server error occurred." : err?.message || "An unexpected internal server error occurred.",
       status: statusCode
     });
   });

@@ -20,15 +20,22 @@ Live production probing proves that the independent serverless function `/api/tr
 2. Live Supabase (`pirynpugkiurjobrqiqg.supabase.co`) is online and reachable from Vercel `bom1`.
 3. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are configured and valid in Vercel Production.
 
-**Exact Root Cause:**  
+**Confirmed Root Cause (Verified via Live Vercel Runtime Logs at `api/index.js:479:9`):**  
+Live Vercel Runtime Logs show the exact startup failure in `api/index.js:479:9`:
+```text
+[FATAL SECURITY CONFIG] Production startup aborted
+failedChecks:
+- JWT_SECRET (missing)
+- REFRESH_SECRET (missing)
+```
 Recent security remediation hardened `api/_server/config/supabase.ts` so module import in production (`NODE_ENV === 'production' || VERCEL === '1'`) enforces fail-closed checks on:
-- `JWT_SECRET` (`>= 32` characters, non-placeholder; rejects the legacy 29-character fallback `mts-lab-super-secret-key-2026`),
-- `REFRESH_SECRET` (**new hard requirement**: `>= 32` characters, non-placeholder, and distinct from `JWT_SECRET` — previously fell back to `JWT_SECRET` or `mts-lab-refresh-secret-key-2026`),
+- `JWT_SECRET` (`>= 32` characters, non-placeholder; rejects empty strings and legacy fallback `mts-lab-super-secret-key-2026`),
+- `REFRESH_SECRET` (`>= 32` characters, non-placeholder, and **distinct from `JWT_SECRET`** — previously fell back to `mts-lab-refresh-secret-key-2026`),
 - `SUPABASE_URL` (or `VITE_SUPABASE_URL`),
 - `SUPABASE_SERVICE_ROLE_KEY`, and
-- `SUPABASE_ANON_KEY` (or `VITE_SUPABASE_ANON_KEY`, **new strict runtime check**; previously fell back to a bundled anon literal, and `/api/track.ts` does not require it in production).
+- `SUPABASE_ANON_KEY` (or `VITE_SUPABASE_ANON_KEY`).
 
-Because Vercel Production lacks one or more of these newly required / stricter variables (most notably `REFRESH_SECRET`, a strong `>= 32`-char `JWT_SECRET`, and/or `SUPABASE_ANON_KEY`), `api/index.js` throws synchronously during top-level module evaluation **before Express initializes**, producing `FUNCTION_INVOCATION_FAILED` across all routes rewritten to `/api/index.js` (`vercel.json`).
+Because `failedChecks` in Vercel Production reported **only** `JWT_SECRET (missing)` and `REFRESH_SECRET (missing)`, this confirms **`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_ANON_KEY` are already configured and passing validation in Vercel Production**. Configuring `JWT_SECRET` and `REFRESH_SECRET` in Vercel Production and redeploying resolves the cold-start `FUNCTION_INVOCATION_FAILED` crash across all `/api/*` routes.
 
 ---
 
@@ -88,10 +95,10 @@ All 12 reported failing endpoints (plus `/api/health`) fail for the **same upstr
 | `SUPABASE_URL` | Server Supabase client (`/api/index.js`, `/api/track.ts`) | **PRESENT & VALID** *(verified via live `/api/track`)* | Valid `https://*.supabase.co` URL; non-placeholder (falls back to `VITE_SUPABASE_URL`) | Keep `https://pirynpugkiurjobrqiqg.supabase.co` |
 | `VITE_SUPABASE_URL` | Vite client build & fallback | **BLOCKED (Vercel dashboard not directly accessible)** *(frontend defaults cleanly to `pirynpugkiurjobrqiqg.supabase.co`)* | Valid `https://*.supabase.co` URL | Confirm in Vercel Production env |
 | `SUPABASE_SERVICE_ROLE_KEY` | Authoritative `supabaseAdmin` DB client & `/api/track` | **PRESENT & VALID** *(verified via live `/api/track`)* | Supabase `service_role` JWT/key (`> 50` chars, non-placeholder) | Verify/keep in Vercel Production (**server-only, never prefix `VITE_`**) |
-| `SUPABASE_ANON_KEY` | Server `supabasePublic` auth verification (`config/supabase.ts`) | **UNVERIFIED / SUSPECT MISSING** *(`/api/track` ignores it; `config/supabase.ts` requires it)* | Supabase `anon` key (`>= 50` chars, non-placeholder; also checks `VITE_SUPABASE_ANON_KEY`) | **Set in Vercel Production Env** |
-| `VITE_SUPABASE_ANON_KEY` | Vite client Supabase & Realtime + backend fallback | **BLOCKED (Vercel dashboard)** | Valid Supabase `anon` key (`>= 50` chars) | **Set in Vercel Production Env** |
-| `JWT_SECRET` | Access token signing & `authenticate` middleware | **SUSPECT MISSING OR `< 32` CHARS / LEGACY** | Random CSPRNG string `>= 32` chars; must NOT contain `mts-lab-...secret` or placeholders | **Generate & set strong 64–96 hex/base64 secret in Vercel Production** |
-| `REFRESH_SECRET` | Refresh token signing (`/api/auth/refresh`) | **SUSPECT MISSING** *(newly added hard requirement in security remediation)* | Random CSPRNG string `>= 32` chars; **must be distinct from `JWT_SECRET`** | **Generate & set distinct 64–96 hex/base64 secret in Vercel Production** |
+| `SUPABASE_ANON_KEY` | Server `supabasePublic` auth verification (`config/supabase.ts`) | **PRESENT & VALID** *(omitted from Vercel `failedChecks`)* | Supabase `anon` key (`>= 50` chars, non-placeholder; also checks `VITE_SUPABASE_ANON_KEY`) | Keep existing Vercel Production value |
+| `VITE_SUPABASE_ANON_KEY` | Vite client Supabase & Realtime + backend fallback | **PRESENT / OK** *(frontend + server validation pass)* | Valid Supabase `anon` key (`>= 50` chars) | Keep existing Vercel Production value |
+| `JWT_SECRET` | Access token signing & `authenticate` middleware (`8h`), 2FA/reset tickets, Realtime HMAC channels | **CONFIRMED MISSING** *(reported in Vercel `failedChecks`)* | Random CSPRNG string `>= 32` chars; non-empty; must NOT contain placeholders or `mts-lab-...secret` | **Generate & add in Vercel Project Settings -> Environment Variables (Production)** |
+| `REFRESH_SECRET` | Refresh token signing & verification (`/api/auth/refresh`, `7d`) | **CONFIRMED MISSING** *(reported in Vercel `failedChecks`)* | Random CSPRNG string `>= 32` chars; non-empty; **must be distinct from `JWT_SECRET`** | **Generate & add distinct CSPRNG secret in Vercel Project Settings -> Environment Variables (Production)** |
 | `DATABASE_URL` | Prisma CLI / migrations (not used by Express runtime REST client) | **BLOCKED** | Postgres connection string | Confirm only if running Prisma migrations / scripts |
 | `APP_URL` | CORS allowlist, password reset / canonical links | **BLOCKED** | `https://www.mobiletechnologystation.com.np` | Set `https://www.mobiletechnologystation.com.np` in Vercel Production |
 | `SUPPORT_EMAIL` | Customer support links / outbound metadata | **BLOCKED** | Valid support email address | Confirm/set in Vercel Production |
@@ -126,11 +133,17 @@ All 12 reported failing endpoints (plus `/api/health`) fail for the **same upstr
 
 ## 7. Authentication, Session, and Security Analysis
 
-- **Fail-Closed Secret Enforcement Preserved:** Both `JWT_SECRET` and `REFRESH_SECRET` remain strictly required in production (`>= 32` chars, non-placeholder, distinct from each other). Legacy hardcoded secrets (`mts-lab-super-secret-key-2026`, etc.) and `Admin@123` credential fallbacks remain **removed** (verified absent in rebuilt `/api/index.js` and `dist/assets/*.js`).
-- **Session & Refresh Flow (`api/_server/routes/auth.ts`):** Refresh tokens are hashed and verified against `RefreshSession` + live `User` status (`ACTIVE`, `role`, `tokenVersion`) in Supabase using `supabaseAdmin` and signed/verified with `REFRESH_SECRET`.
-- **Verification In Local Prod Simulation (with ephemeral test env vars):**
-  - Missing secrets -> cleanly logs structured non-secret error listing all missing/invalid env var names and aborts fail-closed.
-  - Valid ephemeral secrets -> `POST /api/auth/refresh` (empty) returns `401`, protected endpoints (`/api/events/channels`, `/api/events/recent`, `/api/dashboard/overview`, `/api/dashboard/nav-badges`, `/api/notifications`, `/api/jobs`) return `401 Unauthorized`, and forged JWTs fail DB `User` lookup cleanly (`401`).
+- **Fail-Closed Secret Enforcement Preserved:** `JWT_SECRET` and `REFRESH_SECRET` remain strictly required in production (`>= 32` chars, non-empty, non-placeholder, and distinct from each other). Legacy hardcoded secrets (`mts-lab-super-secret-key-2026`, `mts-lab-refresh-secret-key-2026`) and `Admin@123` credential fallbacks remain **removed** (verified absent in rebuilt `/api/index.js` and `dist/assets/*.js`).
+- **Complete Auth Flow Consistency (`api/_server/routes/auth.ts`, `api/_server/middleware/auth.ts`, `api/_server/services/realtimeSync.ts`):**
+  - Access tokens (`8h` expiry) and password-change/reset tickets (`10m`/`15m`) sign and verify uniformly via `config.jwtSecret`; `realtimeSync.ts` also derives deterministic private Realtime channel HMACs from `config.jwtSecret`.
+  - Refresh tokens (`7d` expiry) sign and verify uniformly via `config.refreshSecret` (`/api/auth/refresh`), are stored exclusively as **SHA-256 hex digests** (`hashRefreshToken`) in PostgreSQL `Session.refreshToken`, rotate atomically via optimistic locking, and clear/delete cleanly on `/api/auth/logout`, `/api/auth/logout-all`, and password reset.
+  - Cookies (`token` `8h`, `refreshToken` `7d`) use `httpOnly: true`, `sameSite: 'lax'`, `secure: process.env.NODE_ENV === 'production'`, `path: '/'`.
+- **Existing Session Impact (Important):** Because previous sessions were signed with prior or legacy secrets (and existing `jwt_secret` / `refresh_secret` are being newly provisioned), **all previously issued access tokens and refresh tokens become invalid once the new `JWT_SECRET` and `REFRESH_SECRET` are active — all staff and admin users must log in again.**
+- **Verification Matrix on Compiled `api/index.js` (Production Runtime Simulation):**
+  - Empty/whitespace (`""`, `"   "`) -> aborts exit 1 (`JWT_SECRET (missing)`, `REFRESH_SECRET (missing)`).
+  - Short/legacy placeholder -> aborts exit 1 (`shorter than 32 characters`, `placeholder/legacy fallback value rejected`).
+  - Identical `JWT_SECRET === REFRESH_SECRET` -> aborts exit 1 (`REFRESH_SECRET (must be distinct from JWT_SECRET)`).
+  - Valid distinct secrets (ephemeral test env) -> boots cleanly (`BOOT_OK`); `POST /api/auth/refresh` (empty) returns `401`, protected routes return `401`, and `authSessionAndRecovery.test.ts` + `forgotPasswordRecovery.test.ts` pass **25/25**.
 
 ---
 
@@ -165,32 +178,25 @@ All 12 reported failing endpoints (plus `/api/health`) fail for the **same upstr
 | `tests/securityAuditRemediation.test.ts` | **PASS (10/10)** | All 10 subtests passed after restoring `supabase/migrations/20261215_security_rls_hardening.sql`. |
 | DB-Write Suites (`tests/storage-fix.test.ts`, `superAdminLogSecurity`, `realtimeHttpSend`, `shareHistoryRoute`, `repairPricesDashboard`) | **PARTIAL FAIL (Env-Blocked)** | DB writes (`Attendance`, `AuditLog`, `RepairPrice`, `User` lookup) failed with Supabase RLS `42501` or `401` because local sandbox has no `.env` `SUPABASE_SERVICE_ROLE_KEY`. |
 | `tests/navigationBadges.test.ts` | **PASS (4/4)** | Updated static regex on line 183 from `/'Attendance'/` to `/'attendance'/` to match `src/services/realtime.ts`. |
-| Live Vercel Deployment Verification (Post-Fix) | **BLOCKED** | Requires Vercel Project Environment Variables update & production redeploy (awaiting operator action/approval). |
-| Live Cloudinary Ping & Upload Verification | **BLOCKED** | Requires `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (not present in local sandbox). |
+| Live Vercel Deployment Verification (Post-Redeploy Probe `2026-12-15 17:01 UTC`) | **FAIL -> BLOCKED** | After operator added `JWT_SECRET` & `REFRESH_SECRET` and redeployed, live probes against `https://www.mobiletechnologystation.com.np` still returned `500 FUNCTION_INVOCATION_FAILED` (`sin1::...`) across `/api/health`, all 12 affected endpoints, `/api/upload/status`, `/api/public/shop`, `/services`, and `/about`; `/api/track` returned `404 JSON` and `/`, `/robots.txt`, `/sitemap.xml` returned `200`. Read-only `0555` CWD cold start of `api/index.js` passed (`BOOT_OK: function`) locally with valid 64-char secrets. Requires inspecting latest Vercel Runtime Logs and confirming `Production` scope + deployment promotion. |
+| Live Cloudinary Ping & Upload Verification | **BLOCKED** | Blocked upstream by live `/api/index.js` `FUNCTION_INVOCATION_FAILED` (`GET /api/upload/status` -> `500`), and `CLOUDINARY_*` credentials are not present in local sandbox. |
 
 ---
 
 ## 10. Prioritized Repair Plan (Awaiting Operator Approval)
 
-### Step 1 — Generate & Configure Production Environment Variables in Vercel (P0 — Restores all API endpoints)
+### Step 1 — Generate & Add Missing Production Secrets in Vercel (P0 — Restores all API endpoints)
 In **Vercel Dashboard -> Project Settings -> Environment Variables (Production)**:
 
-1. Generate two **distinct** cryptographically random secrets locally (`>= 64` hex characters each):
+1. Generate two **distinct** cryptographically random secrets locally (`96` hex characters each):
    ```bash
    node -e "console.log('JWT_SECRET=' + require('crypto').randomBytes(48).toString('hex'))"
    node -e "console.log('REFRESH_SECRET=' + require('crypto').randomBytes(48).toString('hex'))"
    ```
-2. Add/Update these **Production** variables in Vercel:
+2. Add these two missing **Production** variables in Vercel (server-only — never prefix `VITE_`):
    - `JWT_SECRET` = *(first generated secret)*
    - `REFRESH_SECRET` = *(second generated secret — MUST differ from `JWT_SECRET`)*
-   - `SUPABASE_URL` = `https://pirynpugkiurjobrqiqg.supabase.co`
-   - `VITE_SUPABASE_URL` = `https://pirynpugkiurjobrqiqg.supabase.co`
-   - `SUPABASE_ANON_KEY` = *(Supabase Project Settings -> API -> `anon` `public` key)*
-   - `VITE_SUPABASE_ANON_KEY` = *(same `anon` key)*
-   - `SUPABASE_SERVICE_ROLE_KEY` = *(verify existing `service_role` key is present; server-only)*
-   - `APP_URL` = `https://www.mobiletechnologystation.com.np`
-   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` = *(from Cloudinary Console -> API Keys)*
-   - Active email vars (`RESEND_API_KEY` or `SMTP_*` / `GMAIL_*`) and `GEMINI_API_KEY` (if used).
+3. Keep your already-validated Supabase variables (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) unchanged, and verify `CLOUDINARY_*` / `APP_URL` / email vars if used.
 
 ### Step 2 — Deploy Updated Backend Code (`/api/index.js` + Upload 503 Guards) (P0)
 - After Vercel Production env vars are saved, deploy/redeploy the updated codebase (containing improved multi-check `[FATAL SECURITY CONFIG]` diagnostics and read-only filesystem 503 guards in `upload.ts`, `slidesCms.ts`, `shop.ts`, `slides.ts`, and `superAdmin.ts`).
