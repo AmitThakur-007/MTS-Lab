@@ -8,6 +8,7 @@ import { authorize, normalizeRole } from '../middleware/rbac';
 import { logAuditFromRequest } from '../services/auditService';
 import { isCloudinaryConfigured, uploadToCloudinary } from '../services/cloudinaryService';
 import { serverCache, sendJsonWithEtag } from '../services/serverCache';
+import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 import {
   buildDynamicRobotsTxt,
   buildShopSeoAuditReport,
@@ -112,7 +113,7 @@ function hasValidImageMagicBytes(buffer: Buffer, mimeType: string): boolean {
 }
 
 function saveShopImageLocally(buffer: Buffer, mimeType: string) {
-  if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') {
+  if (!isLocalSnapshotEnabled()) {
     const err: any = new Error(
       'Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.'
     );
@@ -199,7 +200,14 @@ async function handleGetPublicProducts(req: Request, res: Response) {
       cacheStatus,
     });
   } catch (err: any) {
-    return res.status(500).json({ error: 'Failed to retrieve public shop products.' });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error('[PUBLIC SHOP PRODUCTS ERROR]', { status, message: err?.message || 'Unknown error' });
+    return res.status(status).json({
+      error:
+        status === 503
+          ? 'Shop catalog database is temporarily unavailable.'
+          : 'Failed to retrieve public shop products.',
+    });
   }
 }
 
@@ -239,7 +247,14 @@ async function handleGetPublicProductByIdOrSlug(req: Request, res: Response) {
       { cacheControl: PUBLIC_SHOP_CACHE_CONTROL, cacheStatus }
     );
   } catch (err: any) {
-    return res.status(500).json({ error: 'Failed to retrieve product details.' });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error('[PUBLIC SHOP PRODUCT DETAIL ERROR]', { status, message: err?.message || 'Unknown error' });
+    return res.status(status).json({
+      error:
+        status === 503
+          ? 'Shop catalog database is temporarily unavailable.'
+          : 'Failed to retrieve product details.',
+    });
   }
 }
 
@@ -279,7 +294,14 @@ async function handleGetPublicCategories(req: Request, res: Response) {
       cacheStatus,
     });
   } catch (err: any) {
-    return res.status(500).json({ error: 'Failed to retrieve public shop categories.' });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error('[PUBLIC SHOP CATEGORIES ERROR]', { status, message: err?.message || 'Unknown error' });
+    return res.status(status).json({
+      error:
+        status === 503
+          ? 'Shop categories database is temporarily unavailable.'
+          : 'Failed to retrieve public shop categories.',
+    });
   }
 }
 
@@ -301,7 +323,14 @@ async function handleGetPublicBanners(req: Request, res: Response) {
       cacheStatus,
     });
   } catch (err: any) {
-    return res.status(500).json({ error: 'Failed to retrieve public shop banners.' });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error('[PUBLIC SHOP BANNERS ERROR]', { status, message: err?.message || 'Unknown error' });
+    return res.status(status).json({
+      error:
+        status === 503
+          ? 'Shop banners database is temporarily unavailable.'
+          : 'Failed to retrieve public shop banners.',
+    });
   }
 }
 
@@ -338,7 +367,14 @@ async function handleGetPublicCatalog(req: Request, res: Response) {
       cacheStatus,
     });
   } catch (err: any) {
-    return res.status(500).json({ error: 'Failed to retrieve public shop storefront catalog.' });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error('[PUBLIC SHOP CATALOG ERROR]', { status, message: err?.message || 'Unknown error' });
+    return res.status(status).json({
+      error:
+        status === 503
+          ? 'Shop storefront catalog database is temporarily unavailable.'
+          : 'Failed to retrieve public shop storefront catalog.',
+    });
   }
 }
 
@@ -376,7 +412,14 @@ async function handleGetPublicShopConfig(req: Request, res: Response) {
       cacheStatus,
     });
   } catch (err: any) {
-    return res.status(500).json({ error: 'Failed to retrieve storefront configuration.' });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error('[PUBLIC SHOP CONFIG ERROR]', { status, message: err?.message || 'Unknown error' });
+    return res.status(status).json({
+      error:
+        status === 503
+          ? 'Shop storefront configuration database is temporarily unavailable.'
+          : 'Failed to retrieve storefront configuration.',
+    });
   }
 }
 
@@ -421,7 +464,8 @@ router.get(
       const metrics = await getShopOverviewMetrics();
       return res.json(metrics);
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to load Shop overview metrics.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load Shop overview metrics.' });
     }
   }
 );
@@ -444,7 +488,8 @@ router.get(
       });
       return res.json({ products, total: products.length });
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to load Shop products.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load Shop products.' });
     }
   }
 );
@@ -461,7 +506,8 @@ router.get(
       }
       return res.json(product);
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to load product.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load product.' });
     }
   }
 );
@@ -636,7 +682,8 @@ router.get(
       const categories = await listShopCategories({ includeArchived });
       return res.json({ categories, total: categories.length });
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to load product categories.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load product categories.' });
     }
   }
 );
@@ -778,7 +825,8 @@ router.get(
       });
       return res.json({ media, total: media.length });
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to load Shop media library.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load Shop media library.' });
     }
   }
 );
@@ -979,7 +1027,8 @@ router.get(
       });
       return res.json({ banners, total: banners.length });
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to load Shop banners.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load Shop banners.' });
     }
   }
 );
@@ -1171,7 +1220,8 @@ router.get(
 
       return res.json({ enquiries: filtered, total: filtered.length, counts });
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to load product enquiries.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load product enquiries.' });
     }
   }
 );
@@ -1231,7 +1281,8 @@ router.get(
       const data = await getShopStorefrontPreviewData(includeDrafts);
       return res.json(data);
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to load Storefront Preview data.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load Storefront Preview data.' });
     }
   }
 );
@@ -1250,8 +1301,9 @@ router.get(
         updatedAt: settings.updatedAt,
         updatedByName: settings.updatedByName,
       });
-    } catch {
-      return res.status(500).json({ error: 'Failed to load homepage sections.' });
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load homepage sections.' });
     }
   }
 );
@@ -1306,8 +1358,9 @@ router.get(
         updatedAt: settings.updatedAt,
         updatedByName: settings.updatedByName,
       });
-    } catch {
-      return res.status(500).json({ error: 'Failed to load Shop SEO settings & audit.' });
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load Shop SEO settings & audit.' });
     }
   }
 );
@@ -1603,8 +1656,9 @@ router.get(
         updatedAt: settings.updatedAt,
         updatedByName: settings.updatedByName,
       });
-    } catch {
-      return res.status(500).json({ error: 'Failed to load WhatsApp enquiry settings.' });
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load WhatsApp enquiry settings.' });
     }
   }
 );
@@ -1628,7 +1682,8 @@ router.put(
         updatedByName: updated.updatedByName,
       });
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Failed to update WhatsApp settings.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to update WhatsApp settings.' });
     }
   }
 );
@@ -1646,8 +1701,9 @@ router.get(
         implemented: true,
         ...settings,
       });
-    } catch {
-      return res.status(500).json({ error: 'Failed to load Global Shop Settings.' });
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load Global Shop Settings.' });
     }
   }
 );

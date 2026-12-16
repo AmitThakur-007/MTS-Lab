@@ -12,6 +12,7 @@ import { executePublicRepairTracking } from '../services/publicTrackingService';
 import { normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
 import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { recordWebVital } from '../services/telemetryService';
+import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 import fs from 'fs';
 
 import path from 'path';
@@ -152,6 +153,9 @@ function escapeHtml(str: string): string {
 const INQUIRIES_FILE = path.join(process.cwd(), 'data', 'inquiries.json');
 
 function saveInquiryRecord(inquiry: any) {
+  if (!isLocalSnapshotEnabled()) {
+    return;
+  }
   try {
     const dataDir = path.join(process.cwd(), 'data');
     if (!fs.existsSync(dataDir)) {

@@ -5,6 +5,12 @@ import { supabaseAdmin } from '../config/supabase';
 import { broadcastServerChange } from './realtimeSync';
 import { deleteFromCloudinary, isCloudinaryConfigured } from './cloudinaryService';
 import {
+  isLocalSnapshotEnabled,
+  isMissingSchemaError,
+  readLocalSnapshotJson,
+  writeLocalSnapshotJson,
+} from '../utils/localSnapshot';
+import {
   BannerCategoryRecord,
   BannerContentPosition,
   BannerImageMeta,
@@ -65,41 +71,36 @@ const emptySnapshot = (): PromotionalCmsSnapshot => ({
 
 let memorySnapshot: PromotionalCmsSnapshot = emptySnapshot();
 
-function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    } catch (_) {}
-  }
+export function resetPromotionalBannersCacheForTest(): void {
+  promoBannerTableSupported = null;
+  promoCategoryTableSupported = null;
+  slideshowSettingsTableSupported = null;
+  schemaDetectPromise = null;
+  snapshotHydratePromise = null;
+  lastSupabaseHydrateAt = 0;
+  memorySnapshot = emptySnapshot();
 }
 
 function loadLocalSnapshot(): PromotionalCmsSnapshot {
-  ensureDataDir();
-  try {
-    if (fs.existsSync(CMS_CACHE_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(CMS_CACHE_FILE, 'utf-8'));
-      return {
-        banners: parsed?.banners && typeof parsed.banners === 'object' ? parsed.banners : {},
-        categories: parsed?.categories && typeof parsed.categories === 'object' ? parsed.categories : {},
-        settings: parsed?.settings && typeof parsed.settings === 'object' ? parsed.settings : null,
-        deletedBannerIds: Array.isArray(parsed?.deletedBannerIds) ? parsed.deletedBannerIds : [],
-        deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
-        hydratedAt: parsed?.hydratedAt,
-      };
-    }
-  } catch (_) {}
-  return emptySnapshot();
+  if (!isLocalSnapshotEnabled()) {
+    return emptySnapshot();
+  }
+  return readLocalSnapshotJson<PromotionalCmsSnapshot>(
+    CMS_CACHE_FILE,
+    emptySnapshot,
+    'PROMO_CMS_LOCAL_READ'
+  );
 }
 
 function saveLocalSnapshot(snapshot: PromotionalCmsSnapshot) {
-  ensureDataDir();
-  try {
-    const tmp = `${CMS_CACHE_FILE}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ ...snapshot, hydratedAt: new Date().toISOString() }, null, 2));
-    fs.renameSync(tmp, CMS_CACHE_FILE);
-  } catch (err) {
-    console.warn('[PROMO CMS LOCAL SAVE WARN]', err);
+  if (!isLocalSnapshotEnabled()) {
+    return;
   }
+  writeLocalSnapshotJson(
+    CMS_CACHE_FILE,
+    { ...snapshot, hydratedAt: new Date().toISOString() },
+    'PROMO_CMS_LOCAL_SAVE'
+  );
 }
 
 async function detectSchemaCapabilities(): Promise<void> {
@@ -119,11 +120,19 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (promoBannerTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from('PromotionalBanner').select('id').limit(1);
-            promoBannerTableSupported = !error;
-          } catch {
+          const { error } = await supabaseAdmin.from('PromotionalBanner').select('id').limit(1);
+          if (!error) {
+            promoBannerTableSupported = true;
+          } else if (isMissingSchemaError(error)) {
             promoBannerTableSupported = false;
+          } else {
+            console.error('[PROMO BANNER SCHEMA CHECK ERROR]', {
+              code: error.code,
+              message: error.message,
+            });
+            throw Object.assign(new Error('Promotional banner database is temporarily unavailable.'), {
+              status: 503,
+            });
           }
         })()
       );
@@ -132,11 +141,19 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (promoCategoryTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from('BannerCategory').select('id').limit(1);
-            promoCategoryTableSupported = !error;
-          } catch {
+          const { error } = await supabaseAdmin.from('BannerCategory').select('id').limit(1);
+          if (!error) {
+            promoCategoryTableSupported = true;
+          } else if (isMissingSchemaError(error)) {
             promoCategoryTableSupported = false;
+          } else {
+            console.error('[BANNER CATEGORY SCHEMA CHECK ERROR]', {
+              code: error.code,
+              message: error.message,
+            });
+            throw Object.assign(new Error('Banner category database is temporarily unavailable.'), {
+              status: 503,
+            });
           }
         })()
       );
@@ -145,11 +162,19 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (slideshowSettingsTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from('SlideshowSettings').select('id').limit(1);
-            slideshowSettingsTableSupported = !error;
-          } catch {
+          const { error } = await supabaseAdmin.from('SlideshowSettings').select('id').limit(1);
+          if (!error) {
+            slideshowSettingsTableSupported = true;
+          } else if (isMissingSchemaError(error)) {
             slideshowSettingsTableSupported = false;
+          } else {
+            console.error('[SLIDESHOW SETTINGS SCHEMA CHECK ERROR]', {
+              code: error.code,
+              message: error.message,
+            });
+            throw Object.assign(new Error('Slideshow settings database is temporarily unavailable.'), {
+              status: 503,
+            });
           }
         })()
       );
@@ -164,6 +189,11 @@ async function detectSchemaCapabilities(): Promise<void> {
 }
 
 async function hydrateSnapshotFromSupabase(force = false): Promise<PromotionalCmsSnapshot> {
+  if (!isLocalSnapshotEnabled()) {
+    memorySnapshot = emptySnapshot();
+    return memorySnapshot;
+  }
+
   const now = Date.now();
   if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4000) {
     return memorySnapshot;
@@ -175,8 +205,14 @@ async function hydrateSnapshotFromSupabase(force = false): Promise<PromotionalCm
   const run = (async (): Promise<PromotionalCmsSnapshot> => {
     const next = loadLocalSnapshot();
     lastSupabaseHydrateAt = Date.now();
-    memorySnapshot = next;
-    saveLocalSnapshot(next);
+    memorySnapshot = {
+      banners: next?.banners && typeof next.banners === 'object' ? next.banners : {},
+      categories: next?.categories && typeof next.categories === 'object' ? next.categories : {},
+      settings: next?.settings && typeof next.settings === 'object' ? next.settings : null,
+      deletedBannerIds: Array.isArray(next?.deletedBannerIds) ? next.deletedBannerIds : [],
+      deletedCategoryIds: Array.isArray(next?.deletedCategoryIds) ? next.deletedCategoryIds : [],
+      hydratedAt: next?.hydratedAt,
+    };
     return memorySnapshot;
   })().finally(() => {
     snapshotHydratePromise = null;
@@ -380,24 +416,28 @@ export async function listBannerCategories(options?: {
   }
 
   if (promoCategoryTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('BannerCategory')
-        .select('*')
-        .order('displayOrder', { ascending: true });
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          if (!snapshot.deletedCategoryIds.includes(row.id)) {
-            map.set(row.id, row);
-          }
+    const { data, error } = await supabaseAdmin
+      .from('BannerCategory')
+      .select('*')
+      .order('displayOrder', { ascending: true });
+    if (error) {
+      console.error('[BANNER CATEGORY DB READ ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to load banner categories from database.'), { status: 503 });
+    }
+    if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!snapshot.deletedCategoryIds.includes(row.id)) {
+          map.set(row.id, row);
         }
       }
-    } catch (_) {}
+    }
   }
 
-  for (const [id, cat] of Object.entries(snapshot.categories)) {
-    if (!snapshot.deletedCategoryIds.includes(id)) {
-      map.set(id, { ...(map.get(id) || {}), ...cat });
+  if (isLocalSnapshotEnabled()) {
+    for (const [id, cat] of Object.entries(snapshot.categories)) {
+      if (!snapshot.deletedCategoryIds.includes(id)) {
+        map.set(id, { ...(map.get(id) || {}), ...cat });
+      }
     }
   }
 
@@ -428,7 +468,7 @@ export async function listBannerCategories(options?: {
 
 export async function createBannerCategory(
   input: any,
-  actor: { id?: string; email?: string; name?: string; role?: string }
+  actor?: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<BannerCategoryRecord> {
   await detectSchemaCapabilities();
   await hydrateSnapshotFromSupabase();
@@ -468,12 +508,18 @@ export async function createBannerCategory(
 
   if (promoCategoryTableSupported) {
     const { bannerCount: _bc, ...dbRow } = record;
-    await supabaseAdmin.from('BannerCategory').insert([dbRow]);
+    const { error } = await supabaseAdmin.from('BannerCategory').insert([dbRow]);
+    if (error) {
+      console.error('[BANNER CATEGORY INSERT ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to save banner category to database.'), { status: 503 });
+    }
   }
 
-  memorySnapshot.categories[record.id] = record;
-  memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.categories[record.id] = record;
+    memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange('BannerCategory', 'CREATE', record.id, record);
 
   return { ...record, bannerCount: 0 };
@@ -526,11 +572,17 @@ export async function updateBannerCategory(
 
   if (promoCategoryTableSupported) {
     const { bannerCount: _bc, id: _id, ...dbRow } = updated;
-    await supabaseAdmin.from('BannerCategory').upsert([{ id, ...dbRow }]);
+    const { error } = await supabaseAdmin.from('BannerCategory').upsert([{ id, ...dbRow }]);
+    if (error) {
+      console.error('[BANNER CATEGORY UPDATE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to update banner category in database.'), { status: 503 });
+    }
   }
 
-  memorySnapshot.categories[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.categories[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
 
   // Sync categoryName on linked banners
   if (existing.name !== updated.name) {
@@ -571,14 +623,20 @@ export async function deleteBannerCategory(
   }
 
   if (promoCategoryTableSupported) {
-    await supabaseAdmin.from('BannerCategory').delete().eq('id', id);
+    const { error } = await supabaseAdmin.from('BannerCategory').delete().eq('id', id);
+    if (error) {
+      console.error('[BANNER CATEGORY DELETE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to delete banner category from database.'), { status: 503 });
+    }
   }
 
-  delete memorySnapshot.categories[id];
-  if (!memorySnapshot.deletedCategoryIds.includes(id)) {
-    memorySnapshot.deletedCategoryIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.categories[id];
+    if (!memorySnapshot.deletedCategoryIds.includes(id)) {
+      memorySnapshot.deletedCategoryIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
   }
-  saveLocalSnapshot(memorySnapshot);
   await broadcastServerChange('BannerCategory', 'DELETE', id);
 }
 
@@ -593,19 +651,21 @@ export async function getSlideshowTimingSettings(options?: {
   const snapshot = await hydrateSnapshotFromSupabase(Boolean(options?.forceRefresh));
 
   if (slideshowSettingsTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('SlideshowSettings')
-        .select('*')
-        .eq('id', 'default')
-        .maybeSingle();
-      if (!error && data) {
-        return normalizeTimingSettings({ ...data, ...(snapshot.settings || {}) });
-      }
-    } catch (_) {}
+    const { data, error } = await supabaseAdmin
+      .from('SlideshowSettings')
+      .select('*')
+      .eq('id', 'default')
+      .maybeSingle();
+    if (error) {
+      console.error('[SLIDESHOW SETTINGS DB READ ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to load slideshow timing settings from database.'), { status: 503 });
+    }
+    if (data) {
+      return normalizeTimingSettings(data);
+    }
   }
 
-  if (snapshot.settings) {
+  if (isLocalSnapshotEnabled() && snapshot.settings) {
     return normalizeTimingSettings(snapshot.settings);
   }
 
@@ -675,11 +735,17 @@ export async function updateSlideshowTimingSettings(
   });
 
   if (slideshowSettingsTableSupported) {
-    await supabaseAdmin.from('SlideshowSettings').upsert([{ id: 'default', ...next }]);
+    const { error } = await supabaseAdmin.from('SlideshowSettings').upsert([{ id: 'default', ...next }]);
+    if (error) {
+      console.error('[SLIDESHOW SETTINGS UPSERT ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to save slideshow settings to database.'), { status: 503 });
+    }
   }
 
-  memorySnapshot.settings = next;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.settings = next;
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange('SlideshowSettings', 'UPDATE', 'default', next);
 
   return next;
@@ -703,24 +769,28 @@ export async function listPromotionalBanners(filters?: {
   const bannerMap = new Map<string, any>();
 
   if (promoBannerTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('PromotionalBanner')
-        .select('*')
-        .order('displayOrder', { ascending: true });
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          if (!snapshot.deletedBannerIds.includes(row.id)) {
-            bannerMap.set(row.id, row);
-          }
+    const { data, error } = await supabaseAdmin
+      .from('PromotionalBanner')
+      .select('*')
+      .order('displayOrder', { ascending: true });
+    if (error) {
+      console.error('[PROMO BANNER DB READ ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to load promotional banners from database.'), { status: 503 });
+    }
+    if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!snapshot.deletedBannerIds.includes(row.id)) {
+          bannerMap.set(row.id, row);
         }
       }
-    } catch (_) {}
+    }
   }
 
-  for (const [id, b] of Object.entries(snapshot.banners)) {
-    if (!snapshot.deletedBannerIds.includes(id)) {
-      bannerMap.set(id, { ...(bannerMap.get(id) || {}), ...b });
+  if (isLocalSnapshotEnabled()) {
+    for (const [id, b] of Object.entries(snapshot.banners)) {
+      if (!snapshot.deletedBannerIds.includes(id)) {
+        bannerMap.set(id, { ...(bannerMap.get(id) || {}), ...b });
+      }
     }
   }
 
@@ -894,7 +964,7 @@ function toPrismaRow(record: PromotionalBannerRecord) {
 
 export async function createPromotionalBanner(
   input: any,
-  actor: { id?: string; email?: string; name?: string; role?: string }
+  actor?: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<PromotionalBannerRecord> {
   await detectSchemaCapabilities();
   await hydrateSnapshotFromSupabase();
@@ -985,12 +1055,17 @@ export async function createPromotionalBanner(
 
   if (promoBannerTableSupported) {
     const { error } = await supabaseAdmin.from('PromotionalBanner').insert([toPrismaRow(record)]);
-    if (error) console.warn('[PROMO BANNER INSERT WARN]', error.message);
+    if (error) {
+      console.error('[PROMO BANNER INSERT ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to create promotional banner in database.'), { status: 503 });
+    }
   }
 
-  memorySnapshot.banners[record.id] = record;
-  memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.banners[record.id] = record;
+    memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange('PromotionalBanner', 'CREATE', record.id, record);
 
   return record;
@@ -1116,11 +1191,17 @@ export async function updatePromotionalBanner(
   if (promoBannerTableSupported) {
     const row = toPrismaRow(updated);
     const { id: _id, ...updateFields } = row;
-    await supabaseAdmin.from('PromotionalBanner').update(updateFields).eq('id', id);
+    const { error } = await supabaseAdmin.from('PromotionalBanner').update(updateFields).eq('id', id);
+    if (error) {
+      console.error('[PROMO BANNER UPDATE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to update promotional banner in database.'), { status: 503 });
+    }
   }
 
-  memorySnapshot.banners[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.banners[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange('PromotionalBanner', 'UPDATE', id, updated);
 
   return updated;
@@ -1216,7 +1297,7 @@ export async function deletePromotionalBanner(
       } catch (err) {
         console.warn('[PROMO BANNER CLOUDINARY DELETE WARN]', err);
       }
-    } else if (target.url.startsWith('/uploads/promo-banner-')) {
+    } else if (isLocalSnapshotEnabled() && target.url.startsWith('/uploads/promo-banner-')) {
       const safeName = path.basename(target.url);
       const localPath = path.join(process.cwd(), 'uploads', safeName);
       if (fs.existsSync(localPath)) {
@@ -1228,13 +1309,19 @@ export async function deletePromotionalBanner(
   }
 
   if (promoBannerTableSupported) {
-    await supabaseAdmin.from('PromotionalBanner').delete().eq('id', id);
+    const { error } = await supabaseAdmin.from('PromotionalBanner').delete().eq('id', id);
+    if (error) {
+      console.error('[PROMO BANNER DELETE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to delete promotional banner from database.'), { status: 503 });
+    }
   }
 
-  delete memorySnapshot.banners[id];
-  if (!memorySnapshot.deletedBannerIds.includes(id)) {
-    memorySnapshot.deletedBannerIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.banners[id];
+    if (!memorySnapshot.deletedBannerIds.includes(id)) {
+      memorySnapshot.deletedBannerIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
   }
-  saveLocalSnapshot(memorySnapshot);
   await broadcastServerChange('PromotionalBanner', 'DELETE', id);
 }

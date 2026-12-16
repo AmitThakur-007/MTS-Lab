@@ -11,6 +11,7 @@ import { logAuditFromRequest } from '../services/auditService';
 import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { sanitizeServiceDescription } from '../../../src/lib/warrantyPolicy';
 import { sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
+import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 import {
   IMPORT_MAX_FILE_SIZE_BYTES,
   parseServiceItem as parseServiceItemBase,
@@ -58,6 +59,9 @@ function getFolderKey(brand: string, model?: string | null, category?: string | 
 }
 
 function getFolderStoreCandidatePaths(): string[] {
+  if (!isLocalSnapshotEnabled()) {
+    return [];
+  }
   const candidates: string[] = [];
   try {
     candidates.push(path.join(process.cwd(), 'data', 'repair_price_folders.json'));
@@ -72,6 +76,7 @@ function getFolderStoreCandidatePaths(): string[] {
 function ensureFoldersHydrated(): void {
   if (foldersHydrated) return;
   foldersHydrated = true;
+  if (!isLocalSnapshotEnabled()) return;
   for (const filePath of getFolderStoreCandidatePaths()) {
     try {
       if (fs.existsSync(filePath)) {
@@ -100,6 +105,9 @@ function ensureFoldersHydrated(): void {
 }
 
 function persistCustomFolders(): void {
+  if (!isLocalSnapshotEnabled()) {
+    return;
+  }
   const list = Array.from(customRepairFoldersRegistry.values());
   const payload = JSON.stringify(list, null, 2);
   for (const filePath of getFolderStoreCandidatePaths()) {

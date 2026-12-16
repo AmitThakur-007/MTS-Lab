@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { broadcastServerChange } from './realtimeSync';
 import { supabaseAdmin } from '../config/supabase';
+import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 
 export type GlobalThemeId =
   | 'light'
@@ -95,6 +96,9 @@ function isMissingTableError(err: any): boolean {
 }
 
 function getConfigCandidatePaths(): string[] {
+  if (!isLocalSnapshotEnabled()) {
+    return [];
+  }
   const paths: string[] = [];
   try {
     paths.push(path.join(process.cwd(), 'data', 'system_theme.json'));
@@ -107,6 +111,9 @@ function getConfigCandidatePaths(): string[] {
 }
 
 function persistToFile(config: SystemThemeConfig): void {
+  if (!isLocalSnapshotEnabled()) {
+    return;
+  }
   const candidates = getConfigCandidatePaths();
   for (const filePath of candidates) {
     try {
@@ -116,12 +123,15 @@ function persistToFile(config: SystemThemeConfig): void {
       }
       fs.writeFileSync(filePath, JSON.stringify(config, null, 2), 'utf-8');
     } catch (_) {
-      // Continue to next candidate if directory is read-only (e.g., Vercel /var/task)
+      // Continue to next candidate if directory is read-only
     }
   }
 }
 
 function readFromFile(): Partial<SystemThemeConfig> | null {
+  if (!isLocalSnapshotEnabled()) {
+    return null;
+  }
   const candidates = getConfigCandidatePaths();
   for (const filePath of candidates) {
     try {

@@ -8,6 +8,7 @@ import { authorize } from '../middleware/rbac';
 import { logAuditFromRequest } from '../services/auditService';
 import { isCloudinaryConfigured, uploadToCloudinary } from '../services/cloudinaryService';
 import { serverCache, sendJsonWithEtag } from '../services/serverCache';
+import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 import {
   createBannerCategory,
   createPromotionalBanner,
@@ -163,7 +164,7 @@ function extractImageDimensions(
 }
 
 function saveBannerImageLocally(buffer: Buffer, mimeType: string) {
-  if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') {
+  if (!isLocalSnapshotEnabled()) {
     const err: any = new Error(
       'Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.'
     );
@@ -235,8 +236,14 @@ async function handlePublicPromotionalBanners(req: Request, res: Response) {
       cacheStatus,
     });
   } catch (err: any) {
-    console.error('[PUBLIC PROMO BANNERS ERROR]', err);
-    return res.status(500).json({ error: 'Failed to retrieve promotional banners.' });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error('[PUBLIC PROMO BANNERS ERROR]', { status, message: err?.message || 'Unknown error' });
+    return res.status(status).json({
+      error:
+        status === 503
+          ? 'Promotional banners database is temporarily unavailable.'
+          : 'Failed to retrieve promotional banners.',
+    });
   }
 }
 
@@ -268,8 +275,9 @@ router.get(
         timezone: NEPAL_TIMEZONE,
       });
     } catch (err: any) {
-      console.error('[SLIDES CMS OVERVIEW ERROR]', err);
-      return res.status(500).json({ error: 'Failed to load Slideshow CMS overview.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      console.error('[SLIDES CMS OVERVIEW ERROR]', { status, message: err?.message || 'Unknown error' });
+      return res.status(status).json({ error: 'Failed to load Slideshow CMS overview.' });
     }
   }
 );
@@ -299,7 +307,8 @@ router.get(
 
       return res.json({ banners, total: banners.length, stats });
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to retrieve promotional banners.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to retrieve promotional banners.' });
     }
   }
 );
@@ -316,7 +325,8 @@ router.get(
       }
       return res.json({ banner });
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to retrieve banner.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to retrieve banner.' });
     }
   }
 );
@@ -511,7 +521,8 @@ router.get(
       const categories = await listBannerCategories();
       return res.json({ categories, total: categories.length });
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to load banner categories.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to load banner categories.' });
     }
   }
 );
@@ -592,7 +603,8 @@ router.get(
       const settings = await getSlideshowTimingSettings();
       return res.json({ settings });
     } catch (err: any) {
-      return res.status(500).json({ error: 'Failed to retrieve slideshow settings.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: 'Failed to retrieve slideshow settings.' });
     }
   }
 );
@@ -715,8 +727,9 @@ router.post(
         viewport,
       });
     } catch (err: any) {
-      console.error('[PROMO BANNER UPLOAD ERROR]', err);
-      return res.status(500).json({ error: err?.message || 'Banner image upload failed.' });
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      console.error('[PROMO BANNER UPLOAD ERROR]', { status, message: err?.message || 'Unknown error' });
+      return res.status(status).json({ error: err?.message || 'Banner image upload failed.' });
     }
   }
 );

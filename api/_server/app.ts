@@ -34,6 +34,7 @@ import { supabaseAdmin } from './config/supabase';
 import { telemetryMiddleware } from './services/telemetryService';
 import { createCompressionMiddleware } from './middleware/compression';
 import { csrfProtectionMiddleware } from './utils/securityHelpers';
+import { isLocalSnapshotEnabled } from './utils/localSnapshot';
 
 export function createApp() {
   const app = express();
@@ -69,24 +70,31 @@ export function createApp() {
     },
   };
 
-  // Static uploads directory
+  // Static uploads directory (mkdir only in non-production local dev)
   const uploadsDir = path.join(process.cwd(), 'uploads');
-  if (!fs.existsSync(uploadsDir)) {
+  if (isLocalSnapshotEnabled() && !fs.existsSync(uploadsDir)) {
     try {
       fs.mkdirSync(uploadsDir, { recursive: true });
-    } catch (_) { }
+    } catch (_) {}
   }
-  app.use('/uploads', express.static(uploadsDir, staticMediaCacheOptions));
+  if (fs.existsSync(uploadsDir)) {
+    app.use('/uploads', express.static(uploadsDir, staticMediaCacheOptions));
+  }
+  app.use('/uploads', (_req, res) => {
+    res.status(404).json({ error: 'Uploaded asset not found.' });
+  });
 
-  // Static assets/images directory (ensures slideshow images are served in both dev & production)
+  // Static assets/images directory (read-only in production/serverless)
   const publicAssetsImagesDir = path.join(process.cwd(), 'public', 'assets', 'images');
-  if (!fs.existsSync(publicAssetsImagesDir)) {
+  if (isLocalSnapshotEnabled() && !fs.existsSync(publicAssetsImagesDir)) {
     try {
       fs.mkdirSync(publicAssetsImagesDir, { recursive: true });
-    } catch (_) { }
+    } catch (_) {}
   }
-  app.use('/assets/images', express.static(publicAssetsImagesDir, staticMediaCacheOptions));
-  app.use('/public/assets/images', express.static(publicAssetsImagesDir, staticMediaCacheOptions));
+  if (fs.existsSync(publicAssetsImagesDir)) {
+    app.use('/assets/images', express.static(publicAssetsImagesDir, staticMediaCacheOptions));
+    app.use('/public/assets/images', express.static(publicAssetsImagesDir, staticMediaCacheOptions));
+  }
 
   // Enforce CSRF protection (Origin/Referer, Sec-Fetch-Site, and cookie-auth checks) on API mutations
   app.use('/api', csrfProtectionMiddleware);

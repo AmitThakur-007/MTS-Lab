@@ -7,6 +7,12 @@ import { serverCache } from './serverCache';
 import { deleteFromCloudinary, isCloudinaryConfigured } from './cloudinaryService';
 import { isSafeHttpOrUploadUrl } from '../utils/securityHelpers';
 import {
+  isLocalSnapshotEnabled,
+  isMissingSchemaError,
+  readLocalSnapshotJson,
+  writeLocalSnapshotJson,
+} from '../utils/localSnapshot';
+import {
   DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE,
   extractBannerPublishedSnapshot,
   isShopBannerCurrentlyEligible,
@@ -154,48 +160,57 @@ const emptySnapshot = (): ShopFoundationSnapshot => ({
 
 let memorySnapshot: ShopFoundationSnapshot = emptySnapshot();
 
-function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    } catch (_) {}
-  }
+export function resetShopStorageCacheForTest(): void {
+  extendedProductColumnsSupported = null;
+  productSeoColumnsSupported = null;
+  shopCategoryTableSupported = null;
+  shopMediaTableSupported = null;
+  shopBannerTableSupported = null;
+  shopBannerExtendedColumnsSupported = null;
+  shopEnquiryTableSupported = null;
+  shopSettingsTableSupported = null;
+  shopRedirectTableSupported = null;
+  lastSupabaseHydrateAt = 0;
+  schemaCapabilityDetectPromise = null;
+  snapshotHydrationPromise = null;
+  memorySnapshot = emptySnapshot();
 }
 
 function loadLocalSnapshot(): ShopFoundationSnapshot {
-  ensureDataDir();
-  try {
-    if (fs.existsSync(SHOP_CACHE_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(SHOP_CACHE_FILE, 'utf-8'));
-      return {
-        categories: parsed?.categories && typeof parsed.categories === 'object' ? parsed.categories : {},
-        productsMeta: parsed?.productsMeta && typeof parsed.productsMeta === 'object' ? parsed.productsMeta : {},
-        media: parsed?.media && typeof parsed.media === 'object' ? parsed.media : {},
-        banners: parsed?.banners && typeof parsed.banners === 'object' ? parsed.banners : {},
-        enquiries: parsed?.enquiries && typeof parsed.enquiries === 'object' ? parsed.enquiries : {},
-        redirects: parsed?.redirects && typeof parsed.redirects === 'object' ? parsed.redirects : {},
-        settings: parsed?.settings && typeof parsed.settings === 'object' ? parsed.settings : null,
-        deletedProductIds: Array.isArray(parsed?.deletedProductIds) ? parsed.deletedProductIds : [],
-        deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
-        deletedMediaIds: Array.isArray(parsed?.deletedMediaIds) ? parsed.deletedMediaIds : [],
-        deletedBannerIds: Array.isArray(parsed?.deletedBannerIds) ? parsed.deletedBannerIds : [],
-        deletedRedirectIds: Array.isArray(parsed?.deletedRedirectIds) ? parsed.deletedRedirectIds : [],
-        hydratedAt: parsed?.hydratedAt,
-      };
-    }
-  } catch (_) {}
-  return emptySnapshot();
+  if (!isLocalSnapshotEnabled()) {
+    return emptySnapshot();
+  }
+  const parsed = readLocalSnapshotJson<Partial<ShopFoundationSnapshot>>(
+    SHOP_CACHE_FILE,
+    emptySnapshot,
+    'SHOP_STORAGE_LOCAL_READ'
+  );
+  return {
+    categories: parsed?.categories && typeof parsed.categories === 'object' ? parsed.categories : {},
+    productsMeta: parsed?.productsMeta && typeof parsed.productsMeta === 'object' ? parsed.productsMeta : {},
+    media: parsed?.media && typeof parsed.media === 'object' ? parsed.media : {},
+    banners: parsed?.banners && typeof parsed.banners === 'object' ? parsed.banners : {},
+    enquiries: parsed?.enquiries && typeof parsed.enquiries === 'object' ? parsed.enquiries : {},
+    redirects: parsed?.redirects && typeof parsed.redirects === 'object' ? parsed.redirects : {},
+    settings: parsed?.settings && typeof parsed.settings === 'object' ? parsed.settings : null,
+    deletedProductIds: Array.isArray(parsed?.deletedProductIds) ? parsed.deletedProductIds : [],
+    deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
+    deletedMediaIds: Array.isArray(parsed?.deletedMediaIds) ? parsed.deletedMediaIds : [],
+    deletedBannerIds: Array.isArray(parsed?.deletedBannerIds) ? parsed.deletedBannerIds : [],
+    deletedRedirectIds: Array.isArray(parsed?.deletedRedirectIds) ? parsed.deletedRedirectIds : [],
+    hydratedAt: parsed?.hydratedAt,
+  };
 }
 
 function saveLocalSnapshot(snapshot: ShopFoundationSnapshot) {
-  ensureDataDir();
-  try {
-    const tmp = `${SHOP_CACHE_FILE}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ ...snapshot, hydratedAt: new Date().toISOString() }, null, 2));
-    fs.renameSync(tmp, SHOP_CACHE_FILE);
-  } catch (err) {
-    console.warn('[SHOP STORAGE LOCAL SAVE WARN]', err);
+  if (!isLocalSnapshotEnabled()) {
+    return;
   }
+  writeLocalSnapshotJson(
+    SHOP_CACHE_FILE,
+    { ...snapshot, hydratedAt: new Date().toISOString() },
+    'SHOP_STORAGE_LOCAL_SAVE'
+  );
 }
 
 async function detectSchemaCapabilities(): Promise<void> {
@@ -217,18 +232,38 @@ async function detectSchemaCapabilities(): Promise<void> {
     return schemaCapabilityDetectPromise;
   }
 
+  const probeCapability = async (
+    label: string,
+    queryFn: () => PromiseLike<{ error: any }>
+  ): Promise<boolean> => {
+    try {
+      const { error } = await queryFn();
+      if (!error) return true;
+      if (isMissingSchemaError(error)) return false;
+      console.error(`[SHOP SCHEMA CHECK ERROR] ${label}`, {
+        code: error.code,
+        message: error.message,
+      });
+      throw Object.assign(new Error('Shop database is temporarily unavailable.'), { status: 503 });
+    } catch (err: any) {
+      if (err?.status === 503) throw err;
+      if (isMissingSchemaError(err)) return false;
+      console.error(`[SHOP SCHEMA CHECK EXCEPTION] ${label}`, {
+        message: err?.message || 'Unknown database error',
+      });
+      throw Object.assign(new Error('Shop database is temporarily unavailable.'), { status: 503 });
+    }
+  };
+
   schemaCapabilityDetectPromise = (async () => {
     const tasks: Array<Promise<void>> = [];
 
     if (extendedProductColumnsSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from('Product').select('id,slug,sku,status').limit(1);
-            extendedProductColumnsSupported = !error;
-          } catch {
-            extendedProductColumnsSupported = false;
-          }
+          extendedProductColumnsSupported = await probeCapability('Product.extended', () =>
+            supabaseAdmin.from('Product').select('id,slug,sku,status').limit(1)
+          );
         })()
       );
     }
@@ -236,15 +271,12 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (productSeoColumnsSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin
+          productSeoColumnsSupported = await probeCapability('Product.seo', () =>
+            supabaseAdmin
               .from('Product')
               .select('id,seoTitle,noIndex,aeoDirectAnswer,aeoFaqsJson')
-              .limit(1);
-            productSeoColumnsSupported = !error;
-          } catch {
-            productSeoColumnsSupported = false;
-          }
+              .limit(1)
+          );
         })()
       );
     }
@@ -252,12 +284,9 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (shopCategoryTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from('ShopCategory').select('id').limit(1);
-            shopCategoryTableSupported = !error;
-          } catch {
-            shopCategoryTableSupported = false;
-          }
+          shopCategoryTableSupported = await probeCapability('ShopCategory', () =>
+            supabaseAdmin.from('ShopCategory').select('id').limit(1)
+          );
         })()
       );
     }
@@ -265,12 +294,9 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (shopMediaTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from('ShopMedia').select('id').limit(1);
-            shopMediaTableSupported = !error;
-          } catch {
-            shopMediaTableSupported = false;
-          }
+          shopMediaTableSupported = await probeCapability('ShopMedia', () =>
+            supabaseAdmin.from('ShopMedia').select('id').limit(1)
+          );
         })()
       );
     }
@@ -278,12 +304,9 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (shopBannerTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from('ShopBanner').select('id').limit(1);
-            shopBannerTableSupported = !error;
-          } catch {
-            shopBannerTableSupported = false;
-          }
+          shopBannerTableSupported = await probeCapability('ShopBanner', () =>
+            supabaseAdmin.from('ShopBanner').select('id').limit(1)
+          );
         })()
       );
     }
@@ -291,15 +314,12 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (shopBannerExtendedColumnsSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin
+          shopBannerExtendedColumnsSupported = await probeCapability('ShopBanner.extended', () =>
+            supabaseAdmin
               .from('ShopBanner')
               .select('id,badgeText,publishState,publishedSnapshotJson,staticSlotConfigJson,deviceConfigsJson')
-              .limit(1);
-            shopBannerExtendedColumnsSupported = !error;
-          } catch {
-            shopBannerExtendedColumnsSupported = false;
-          }
+              .limit(1)
+          );
         })()
       );
     }
@@ -307,12 +327,9 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (shopEnquiryTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from('ShopEnquiry').select('id').limit(1);
-            shopEnquiryTableSupported = !error;
-          } catch {
-            shopEnquiryTableSupported = false;
-          }
+          shopEnquiryTableSupported = await probeCapability('ShopEnquiry', () =>
+            supabaseAdmin.from('ShopEnquiry').select('id').limit(1)
+          );
         })()
       );
     }
@@ -320,12 +337,9 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (shopSettingsTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from('ShopSettings').select('id').limit(1);
-            shopSettingsTableSupported = !error;
-          } catch {
-            shopSettingsTableSupported = false;
-          }
+          shopSettingsTableSupported = await probeCapability('ShopSettings', () =>
+            supabaseAdmin.from('ShopSettings').select('id').limit(1)
+          );
         })()
       );
     }
@@ -333,12 +347,9 @@ async function detectSchemaCapabilities(): Promise<void> {
     if (shopRedirectTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from('ShopRedirect').select('id').limit(1);
-            shopRedirectTableSupported = !error;
-          } catch {
-            shopRedirectTableSupported = false;
-          }
+          shopRedirectTableSupported = await probeCapability('ShopRedirect', () =>
+            supabaseAdmin.from('ShopRedirect').select('id').limit(1)
+          );
         })()
       );
     }
@@ -352,6 +363,11 @@ async function detectSchemaCapabilities(): Promise<void> {
 }
 
 async function hydrateSnapshotFromSupabase(force = false): Promise<ShopFoundationSnapshot> {
+  if (!isLocalSnapshotEnabled()) {
+    memorySnapshot = emptySnapshot();
+    return memorySnapshot;
+  }
+
   const now = Date.now();
   if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4000) {
     return memorySnapshot;
@@ -363,51 +379,8 @@ async function hydrateSnapshotFromSupabase(force = false): Promise<ShopFoundatio
 
   const run = (async (): Promise<ShopFoundationSnapshot> => {
     const next = loadLocalSnapshot();
-
-    // Hydrate from dedicated Shop tables directly (never from AuditLog)
-    try {
-      const pageSize = 1000;
-      const deletedBannerSet = new Set(next.deletedBannerIds);
-
-      if (shopBannerTableSupported) {
-        for (let offset = 0; offset < 5000; offset += pageSize) {
-          const baseQuery = supabaseAdmin
-            .from('ShopBanner')
-            .select('*')
-            .order('displayOrder', { ascending: true });
-
-          const supportsRange = typeof (baseQuery as any)?.range === 'function';
-          const { data: batch, error: batchError } = supportsRange
-            ? await (baseQuery as any).range(offset, offset + pageSize - 1)
-            : await baseQuery.limit(pageSize);
-
-          if (batchError || !Array.isArray(batch) || batch.length === 0) {
-            break;
-          }
-
-          for (const row of batch) {
-            if (!deletedBannerSet.has(row.id)) {
-              const existingLocal = next.banners[row.id];
-              const normalizedDb = normalizeBannerRecord(row);
-              next.banners[row.id] = shopBannerExtendedColumnsSupported
-                ? normalizedDb
-                : normalizeBannerRecord({ ...(existingLocal || {}), ...row });
-            }
-          }
-
-          if (!supportsRange || batch.length < pageSize) {
-            break;
-          }
-        }
-      }
-
-      lastSupabaseHydrateAt = Date.now();
-    } catch (err) {
-      console.warn('[SHOP STORAGE HYDRATE WARN]', err);
-    }
-
+    lastSupabaseHydrateAt = Date.now();
     memorySnapshot = next;
-    saveLocalSnapshot(next);
     return memorySnapshot;
   })().finally(() => {
     snapshotHydrationPromise = null;
@@ -779,19 +752,24 @@ export async function listShopCategories(options?: {
 }): Promise<ShopCategoryRecord[]> {
   await detectSchemaCapabilities();
   const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const rawCategoriesMap = new Map<string, any>();
 
   const fetchCategories = async () => {
     if (!shopCategoryTableSupported) return [] as any[];
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('ShopCategory')
-        .select('*')
-        .order('displayOrder', { ascending: true });
-      return !error && Array.isArray(data) ? data : [];
-    } catch (_) {
-      return [] as any[];
+    const { data, error } = await supabaseAdmin
+      .from('ShopCategory')
+      .select('*')
+      .order('displayOrder', { ascending: true });
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopCategoryTableSupported = false;
+        return [] as any[];
+      }
+      console.error('[SHOP CATEGORIES DB READ ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to load shop categories from database.'), { status: 503 });
     }
+    return Array.isArray(data) ? data : [];
   };
 
   const [dbCategories, productsForCounts] = await Promise.all([
@@ -800,12 +778,16 @@ export async function listShopCategories(options?: {
   ]);
 
   for (const row of dbCategories) {
-    rawCategoriesMap.set(row.id, row);
+    if (!useLocalSnapshot || !snapshot.deletedCategoryIds.includes(row.id)) {
+      rawCategoriesMap.set(row.id, row);
+    }
   }
 
-  for (const [id, cat] of Object.entries(snapshot.categories)) {
-    if (!snapshot.deletedCategoryIds.includes(id)) {
-      rawCategoriesMap.set(id, { ...(rawCategoriesMap.get(id) || {}), ...cat });
+  if (useLocalSnapshot) {
+    for (const [id, cat] of Object.entries(snapshot.categories)) {
+      if (!snapshot.deletedCategoryIds.includes(id)) {
+        rawCategoriesMap.set(id, { ...(rawCategoriesMap.get(id) || {}), ...cat });
+      }
     }
   }
 
@@ -855,46 +837,63 @@ export async function listShopProducts(filters?: {
 }): Promise<ShopProductRecord[]> {
   await detectSchemaCapabilities();
   const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
 
   // Build categories lookup without recursion
   const rawCatMap = new Map<string, ShopCategoryRecord>();
   if (shopCategoryTableSupported) {
-    try {
-      const { data } = await supabaseAdmin.from('ShopCategory').select('*');
-      if (Array.isArray(data)) {
-        for (const r of data) rawCatMap.set(r.id, normalizeCategoryRecord(r));
+    const { data, error: catErr } = await supabaseAdmin.from('ShopCategory').select('*');
+    if (catErr) {
+      if (isMissingSchemaError(catErr)) {
+        shopCategoryTableSupported = false;
+      } else {
+        console.error('[SHOP PRODUCT CATEGORIES READ ERROR]', { code: catErr.code, message: catErr.message });
+        throw Object.assign(new Error('Failed to load shop categories from database.'), { status: 503 });
       }
-    } catch (_) {}
+    } else if (Array.isArray(data)) {
+      for (const r of data) {
+        if (!useLocalSnapshot || !snapshot.deletedCategoryIds.includes(r.id)) {
+          rawCatMap.set(r.id, normalizeCategoryRecord(r));
+        }
+      }
+    }
   }
-  for (const [id, c] of Object.entries(snapshot.categories)) {
-    if (!snapshot.deletedCategoryIds.includes(id)) {
-      rawCatMap.set(id, normalizeCategoryRecord({ ...(rawCatMap.get(id) || {}), ...c }));
+  if (useLocalSnapshot) {
+    for (const [id, c] of Object.entries(snapshot.categories)) {
+      if (!snapshot.deletedCategoryIds.includes(id)) {
+        rawCatMap.set(id, normalizeCategoryRecord({ ...(rawCatMap.get(id) || {}), ...c }));
+      }
     }
   }
 
   const dbRowsMap = new Map<string, any>();
-  try {
-    const { data, error } = await supabaseAdmin.from('Product').select('*').order('createdAt', { ascending: false });
-    if (!error && Array.isArray(data)) {
-      for (const row of data) {
-        if (!snapshot.deletedProductIds.includes(row.id)) {
-          dbRowsMap.set(row.id, row);
-        }
+  const { data, error } = await supabaseAdmin
+    .from('Product')
+    .select('*')
+    .order('createdAt', { ascending: false });
+  if (error) {
+    console.error('[SHOP PRODUCTS DB READ ERROR]', { code: error.code, message: error.message });
+    throw Object.assign(new Error('Failed to load shop products from database.'), { status: 503 });
+  }
+  if (Array.isArray(data)) {
+    for (const row of data) {
+      if (!useLocalSnapshot || !snapshot.deletedProductIds.includes(row.id)) {
+        dbRowsMap.set(row.id, row);
       }
     }
-  } catch (err) {
-    console.warn('[SHOP PRODUCTS DB READ WARN]', err);
   }
 
-  // Merge snapshot products that might not yet exist in DB if DB insert had partial fallback
-  for (const [id, meta] of Object.entries(snapshot.productsMeta)) {
-    if (!snapshot.deletedProductIds.includes(id) && !dbRowsMap.has(id)) {
-      dbRowsMap.set(id, meta);
+  if (useLocalSnapshot) {
+    // Merge local dev snapshot products that might not yet exist in DB
+    for (const [id, meta] of Object.entries(snapshot.productsMeta)) {
+      if (!snapshot.deletedProductIds.includes(id) && !dbRowsMap.has(id)) {
+        dbRowsMap.set(id, meta);
+      }
     }
   }
 
   let items = Array.from(dbRowsMap.entries()).map(([id, dbRow]) =>
-    mergeProductRow(dbRow, snapshot.productsMeta[id], rawCatMap)
+    mergeProductRow(dbRow, useLocalSnapshot ? snapshot.productsMeta[id] : undefined, rawCatMap)
   );
 
   if (filters?.publicOnly) {
@@ -1178,12 +1177,15 @@ export async function createShopProduct(
 
   const { error: insertErr } = await supabaseAdmin.from('Product').insert([dbPayload]);
   if (insertErr) {
-    console.warn('[SHOP PRODUCT INSERT WARN]', insertErr.message);
+    console.error('[SHOP PRODUCT INSERT ERROR]', { code: insertErr.code, message: insertErr.message });
+    throw Object.assign(new Error('Failed to persist product to database.'), { status: 503 });
   }
 
-  memorySnapshot.productsMeta[record.id] = record;
-  memorySnapshot.deletedProductIds = memorySnapshot.deletedProductIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.productsMeta[record.id] = record;
+    memorySnapshot.deletedProductIds = memorySnapshot.deletedProductIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
   await attachProductMediaReferences(record.id, record.galleryImages, record.imageUrl, actor);
 
   notifyShopSeoChanged();
@@ -1424,11 +1426,14 @@ export async function updateShopProduct(
 
   const { error: updateErr } = await supabaseAdmin.from('Product').update(dbPayload).eq('id', id);
   if (updateErr) {
-    console.warn('[SHOP PRODUCT UPDATE WARN]', updateErr.message);
+    console.error('[SHOP PRODUCT UPDATE ERROR]', { code: updateErr.code, message: updateErr.message });
+    throw Object.assign(new Error('Failed to update product in database.'), { status: 503 });
   }
 
-  memorySnapshot.productsMeta[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.productsMeta[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
   await attachProductMediaReferences(updated.id, updated.galleryImages, updated.imageUrl, actor);
 
   if (existing.slug && updated.slug && existing.slug !== updated.slug) {
@@ -1467,14 +1472,17 @@ export async function deleteShopProduct(
 
   const { error } = await supabaseAdmin.from('Product').delete().eq('id', id);
   if (error) {
-    console.warn('[SHOP PRODUCT DELETE WARN]', error.message);
+    console.error('[SHOP PRODUCT DELETE ERROR]', { code: error.code, message: error.message });
+    throw Object.assign(new Error('Failed to delete product from database.'), { status: 503 });
   }
 
-  delete memorySnapshot.productsMeta[id];
-  if (!memorySnapshot.deletedProductIds.includes(id)) {
-    memorySnapshot.deletedProductIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.productsMeta[id];
+    if (!memorySnapshot.deletedProductIds.includes(id)) {
+      memorySnapshot.deletedProductIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
   }
-  saveLocalSnapshot(memorySnapshot);
   await deactivateRedirectsForTarget(`/shop/${existing.slug}`, actor);
 
   notifyShopSeoChanged();
@@ -1498,7 +1506,7 @@ async function generateUniqueCategorySlug(baseInput: string, excludeId?: string)
 
 export async function createShopCategory(
   input: any,
-  actor: { id?: string; email?: string; name?: string; role?: string }
+  actor?: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<ShopCategoryRecord> {
   await detectSchemaCapabilities();
   await hydrateSnapshotFromSupabase();
@@ -1545,12 +1553,19 @@ export async function createShopCategory(
   if (shopCategoryTableSupported) {
     const { productCount: _pc, ...dbCat } = record;
     const { error } = await supabaseAdmin.from('ShopCategory').insert([dbCat]);
-    if (error) console.warn('[SHOP CATEGORY INSERT WARN]', error.message);
+    if (error) {
+      console.error('[SHOP CATEGORY INSERT ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to create shop category in database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop category database table is not available.'), { status: 503 });
   }
 
-  memorySnapshot.categories[record.id] = record;
-  memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.categories[record.id] = record;
+    memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
 
   notifyShopSeoChanged();
   await broadcastServerChange('ShopCategory', 'CREATE', record.id, record);
@@ -1637,11 +1652,19 @@ export async function updateShopCategory(
 
   if (shopCategoryTableSupported) {
     const { productCount: _pc, id: _id, ...dbCat } = updated;
-    await supabaseAdmin.from('ShopCategory').update(dbCat).eq('id', id);
+    const { error } = await supabaseAdmin.from('ShopCategory').update(dbCat).eq('id', id);
+    if (error) {
+      console.error('[SHOP CATEGORY UPDATE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to update shop category in database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop category database table is not available.'), { status: 503 });
   }
 
-  memorySnapshot.categories[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.categories[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
 
   // If category renamed, keep linked products synchronized
   if (existing.name !== updated.name) {
@@ -1730,14 +1753,22 @@ export async function deleteOrArchiveShopCategory(
   }
 
   if (shopCategoryTableSupported) {
-    await supabaseAdmin.from('ShopCategory').delete().eq('id', id);
+    const { error } = await supabaseAdmin.from('ShopCategory').delete().eq('id', id);
+    if (error) {
+      console.error('[SHOP CATEGORY DELETE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to delete shop category from database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop category database table is not available.'), { status: 503 });
   }
 
-  delete memorySnapshot.categories[id];
-  if (!memorySnapshot.deletedCategoryIds.includes(id)) {
-    memorySnapshot.deletedCategoryIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.categories[id];
+    if (!memorySnapshot.deletedCategoryIds.includes(id)) {
+      memorySnapshot.deletedCategoryIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
   }
-  saveLocalSnapshot(memorySnapshot);
   await deactivateRedirectsForTarget(`/shop?category=${existing.slug}`, actor);
   notifyShopSeoChanged();
   await broadcastServerChange('ShopCategory', 'DELETE', id);
@@ -1752,24 +1783,35 @@ export async function deleteOrArchiveShopCategory(
 export async function listShopMedia(filters?: { entityType?: string; search?: string }): Promise<ShopMediaRecord[]> {
   await detectSchemaCapabilities();
   const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const mediaMap = new Map<string, ShopMediaRecord>();
 
   if (shopMediaTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin.from('ShopMedia').select('*').order('createdAt', { ascending: false });
-      if (!error && Array.isArray(data)) {
-        for (const r of data) {
-          if (!snapshot.deletedMediaIds.includes(r.id)) {
-            mediaMap.set(r.id, r);
-          }
+    const { data, error } = await supabaseAdmin
+      .from('ShopMedia')
+      .select('*')
+      .order('createdAt', { ascending: false });
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopMediaTableSupported = false;
+      } else {
+        console.error('[SHOP MEDIA DB READ ERROR]', { code: error.code, message: error.message });
+        throw Object.assign(new Error('Failed to load shop media from database.'), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
+      for (const r of data) {
+        if (!useLocalSnapshot || !snapshot.deletedMediaIds.includes(r.id)) {
+          mediaMap.set(r.id, r);
         }
       }
-    } catch (_) {}
+    }
   }
 
-  for (const [id, item] of Object.entries(snapshot.media)) {
-    if (!snapshot.deletedMediaIds.includes(id)) {
-      mediaMap.set(id, { ...(mediaMap.get(id) || {}), ...item });
+  if (useLocalSnapshot) {
+    for (const [id, item] of Object.entries(snapshot.media)) {
+      if (!snapshot.deletedMediaIds.includes(id)) {
+        mediaMap.set(id, { ...(mediaMap.get(id) || {}), ...item });
+      }
     }
   }
 
@@ -1854,12 +1896,19 @@ export async function createShopMediaRecord(
   if (shopMediaTableSupported) {
     const { usageCount: _uc, usedByTitles: _ut, ...dbMedia } = record;
     const { error } = await supabaseAdmin.from('ShopMedia').insert([dbMedia]);
-    if (error) console.warn('[SHOP MEDIA INSERT WARN]', error.message);
+    if (error) {
+      console.error('[SHOP MEDIA INSERT ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to persist media record to database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop media database table is not available.'), { status: 503 });
   }
 
-  memorySnapshot.media[record.id] = record;
-  memorySnapshot.deletedMediaIds = memorySnapshot.deletedMediaIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.media[record.id] = record;
+    memorySnapshot.deletedMediaIds = memorySnapshot.deletedMediaIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange('ShopMedia', 'CREATE', record.id, record);
 
   return { ...record, usageCount: 0, usedByTitles: [] };
@@ -1888,7 +1937,7 @@ export async function updateShopMediaMetadata(
   };
 
   if (shopMediaTableSupported) {
-    await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from('ShopMedia')
       .update({
         altText: updated.altText,
@@ -1897,11 +1946,19 @@ export async function updateShopMediaMetadata(
         updatedAt: updated.updatedAt,
       })
       .eq('id', id);
+    if (error) {
+      console.error('[SHOP MEDIA UPDATE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to update media record in database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop media database table is not available.'), { status: 503 });
   }
 
-  const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updated;
-  memorySnapshot.media[id] = cleanRecord;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updated;
+    memorySnapshot.media[id] = cleanRecord;
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange('ShopMedia', 'UPDATE', id, updated);
 
   return updated;
@@ -1927,7 +1984,7 @@ export async function deleteShopMediaAsset(
     } catch (err) {
       console.warn('[SHOP MEDIA CLOUDINARY DELETE WARN]', err);
     }
-  } else if (existing.url && existing.url.startsWith('/uploads/')) {
+  } else if (isLocalSnapshotEnabled() && existing.url && existing.url.startsWith('/uploads/')) {
     const fileName = path.basename(existing.url);
     const localPath = path.join(process.cwd(), 'uploads', fileName);
     if (fs.existsSync(localPath)) {
@@ -1938,14 +1995,22 @@ export async function deleteShopMediaAsset(
   }
 
   if (shopMediaTableSupported) {
-    await supabaseAdmin.from('ShopMedia').delete().eq('id', id);
+    const { error } = await supabaseAdmin.from('ShopMedia').delete().eq('id', id);
+    if (error) {
+      console.error('[SHOP MEDIA DELETE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to delete media record from database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop media database table is not available.'), { status: 503 });
   }
 
-  delete memorySnapshot.media[id];
-  if (!memorySnapshot.deletedMediaIds.includes(id)) {
-    memorySnapshot.deletedMediaIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.media[id];
+    if (!memorySnapshot.deletedMediaIds.includes(id)) {
+      memorySnapshot.deletedMediaIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
   }
-  saveLocalSnapshot(memorySnapshot);
   await broadcastServerChange('ShopMedia', 'DELETE', id);
 }
 
@@ -1989,10 +2054,14 @@ async function attachProductMediaReferences(
             .eq('id', asset.id);
         } catch (_) {}
       }
-      memorySnapshot.media[asset.id] = cleanRecord;
+      if (isLocalSnapshotEnabled()) {
+        memorySnapshot.media[asset.id] = cleanRecord;
+      }
     }
   }
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    saveLocalSnapshot(memorySnapshot);
+  }
 }
 
 export async function cleanupUnattachedShopMedia(
@@ -2230,27 +2299,35 @@ export async function listShopBanners(filters?: {
 }): Promise<ShopBannerRecord[]> {
   await detectSchemaCapabilities();
   const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const bannerMap = new Map<string, any>();
 
   if (shopBannerTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('ShopBanner')
-        .select('*')
-        .order('displayOrder', { ascending: true });
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          if (!snapshot.deletedBannerIds.includes(row.id)) {
-            bannerMap.set(row.id, row);
-          }
+    const { data, error } = await supabaseAdmin
+      .from('ShopBanner')
+      .select('*')
+      .order('displayOrder', { ascending: true });
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopBannerTableSupported = false;
+      } else {
+        console.error('[SHOP BANNERS DB READ ERROR]', { code: error.code, message: error.message });
+        throw Object.assign(new Error('Failed to load shop banners from database.'), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!useLocalSnapshot || !snapshot.deletedBannerIds.includes(row.id)) {
+          bannerMap.set(row.id, row);
         }
       }
-    } catch (_) {}
+    }
   }
 
-  for (const [id, b] of Object.entries(snapshot.banners)) {
-    if (!snapshot.deletedBannerIds.includes(id)) {
-      bannerMap.set(id, { ...(bannerMap.get(id) || {}), ...b });
+  if (useLocalSnapshot) {
+    for (const [id, b] of Object.entries(snapshot.banners)) {
+      if (!snapshot.deletedBannerIds.includes(id)) {
+        bannerMap.set(id, { ...(bannerMap.get(id) || {}), ...b });
+      }
     }
   }
 
@@ -2434,12 +2511,19 @@ export async function createShopBanner(
 
   if (shopBannerTableSupported) {
     const { error } = await supabaseAdmin.from('ShopBanner').insert([toSupabaseBannerRow(record)]);
-    if (error) console.warn('[SHOP BANNER INSERT WARN]', error.message);
+    if (error) {
+      console.error('[SHOP BANNER INSERT ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to create shop banner in database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop banner database table is not available.'), { status: 503 });
   }
 
-  memorySnapshot.banners[record.id] = record;
-  memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.banners[record.id] = record;
+    memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
   if (!saveAsDraft) {
     notifyShopSeoChanged();
   }
@@ -2629,11 +2713,19 @@ export async function updateShopBanner(
 
   if (shopBannerTableSupported) {
     const { id: _id, ...dbBanner } = toSupabaseBannerRow(updated);
-    await supabaseAdmin.from('ShopBanner').update(dbBanner).eq('id', id);
+    const { error } = await supabaseAdmin.from('ShopBanner').update(dbBanner).eq('id', id);
+    if (error) {
+      console.error('[SHOP BANNER UPDATE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to update shop banner in database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop banner database table is not available.'), { status: 503 });
   }
 
-  memorySnapshot.banners[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.banners[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
   if (!isDraftSave) {
     notifyShopSeoChanged();
   }
@@ -2668,11 +2760,19 @@ export async function publishShopBanner(
 
   if (shopBannerTableSupported) {
     const { id: _id, ...dbBanner } = toSupabaseBannerRow(published);
-    await supabaseAdmin.from('ShopBanner').update(dbBanner).eq('id', id);
+    const { error } = await supabaseAdmin.from('ShopBanner').update(dbBanner).eq('id', id);
+    if (error) {
+      console.error('[SHOP BANNER PUBLISH ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to publish shop banner in database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop banner database table is not available.'), { status: 503 });
   }
 
-  memorySnapshot.banners[id] = published;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.banners[id] = published;
+    saveLocalSnapshot(memorySnapshot);
+  }
   notifyShopSeoChanged();
   await broadcastServerChange('ShopBanner', 'UPDATE', id, published);
 
@@ -2730,16 +2830,26 @@ export async function reorderShopBanners(
         updatedAt: now,
       };
       if (shopBannerTableSupported) {
-        await supabaseAdmin
+        const { error } = await supabaseAdmin
           .from('ShopBanner')
           .update({ displayOrder: nextOrder, updatedAt: now })
           .eq('id', id);
+        if (error) {
+          console.error('[SHOP BANNER REORDER ERROR]', { code: error.code, message: error.message });
+          throw Object.assign(new Error('Failed to reorder shop banners in database.'), { status: 503 });
+        }
+      } else if (!isLocalSnapshotEnabled()) {
+        throw Object.assign(new Error('Shop banner database table is not available.'), { status: 503 });
       }
-      memorySnapshot.banners[id] = updated;
+      if (isLocalSnapshotEnabled()) {
+        memorySnapshot.banners[id] = updated;
+      }
     }
   }
 
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    saveLocalSnapshot(memorySnapshot);
+  }
   notifyShopSeoChanged();
   await broadcastServerChange('ShopBanner', 'UPDATE', 'reorder', { orderedIds: finalOrder });
 
@@ -2759,14 +2869,22 @@ export async function deleteShopBanner(
   }
 
   if (shopBannerTableSupported) {
-    await supabaseAdmin.from('ShopBanner').delete().eq('id', id);
+    const { error } = await supabaseAdmin.from('ShopBanner').delete().eq('id', id);
+    if (error) {
+      console.error('[SHOP BANNER DELETE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to delete shop banner from database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop banner database table is not available.'), { status: 503 });
   }
 
-  delete memorySnapshot.banners[id];
-  if (!memorySnapshot.deletedBannerIds.includes(id)) {
-    memorySnapshot.deletedBannerIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.banners[id];
+    if (!memorySnapshot.deletedBannerIds.includes(id)) {
+      memorySnapshot.deletedBannerIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
   }
-  saveLocalSnapshot(memorySnapshot);
   notifyShopSeoChanged();
   await broadcastServerChange('ShopBanner', 'DELETE', id);
 }
@@ -3206,11 +3324,18 @@ export async function createShopEnquiryInitiation(input: {
 
   if (shopEnquiryTableSupported) {
     const { error } = await supabaseAdmin.from('ShopEnquiry').insert([record]);
-    if (error) console.warn('[SHOP ENQUIRY INSERT WARN]', error.message);
+    if (error) {
+      console.error('[SHOP ENQUIRY INSERT ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to persist shop enquiry to database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop enquiry database table is not available.'), { status: 503 });
   }
 
-  memorySnapshot.enquiries[record.id] = record;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.enquiries[record.id] = record;
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange('ShopEnquiry', 'CREATE', record.id, record);
 
   return record;
@@ -3225,25 +3350,33 @@ export async function listShopEnquiries(filters?: {
 }): Promise<ShopEnquiryRecord[]> {
   await detectSchemaCapabilities();
   const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const enquiryMap = new Map<string, any>();
 
   if (shopEnquiryTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('ShopEnquiry')
-        .select('*')
-        .order('createdAt', { ascending: false })
-        .limit(1000);
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          enquiryMap.set(row.id, row);
-        }
+    const { data, error } = await supabaseAdmin
+      .from('ShopEnquiry')
+      .select('*')
+      .order('createdAt', { ascending: false })
+      .limit(1000);
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopEnquiryTableSupported = false;
+      } else {
+        console.error('[SHOP ENQUIRIES DB READ ERROR]', { code: error.code, message: error.message });
+        throw Object.assign(new Error('Failed to load shop enquiries from database.'), { status: 503 });
       }
-    } catch (_) {}
+    } else if (Array.isArray(data)) {
+      for (const row of data) {
+        enquiryMap.set(row.id, row);
+      }
+    }
   }
 
-  for (const [id, item] of Object.entries(snapshot.enquiries)) {
-    enquiryMap.set(id, { ...(enquiryMap.get(id) || {}), ...item });
+  if (useLocalSnapshot) {
+    for (const [id, item] of Object.entries(snapshot.enquiries)) {
+      enquiryMap.set(id, { ...(enquiryMap.get(id) || {}), ...item });
+    }
   }
 
   let list = Array.from(enquiryMap.values()).map(normalizeEnquiryRecord);
@@ -3322,7 +3455,7 @@ export async function updateShopEnquiry(
   };
 
   if (shopEnquiryTableSupported) {
-    await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from('ShopEnquiry')
       .update({
         status: updated.status,
@@ -3332,10 +3465,18 @@ export async function updateShopEnquiry(
         updatedAt: updated.updatedAt,
       })
       .eq('id', id);
+    if (error) {
+      console.error('[SHOP ENQUIRY UPDATE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to update shop enquiry in database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop enquiry database table is not available.'), { status: 503 });
   }
 
-  memorySnapshot.enquiries[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.enquiries[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange('ShopEnquiry', 'UPDATE', id, updated);
 
   return updated;
@@ -3349,11 +3490,19 @@ export async function deleteShopEnquiry(
   await hydrateSnapshotFromSupabase();
 
   if (shopEnquiryTableSupported) {
-    await supabaseAdmin.from('ShopEnquiry').delete().eq('id', id);
+    const { error } = await supabaseAdmin.from('ShopEnquiry').delete().eq('id', id);
+    if (error) {
+      console.error('[SHOP ENQUIRY DELETE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to delete shop enquiry from database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop enquiry database table is not available.'), { status: 503 });
   }
 
-  delete memorySnapshot.enquiries[id];
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.enquiries[id];
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange('ShopEnquiry', 'DELETE', id);
 }
 
@@ -3597,19 +3746,24 @@ export async function getShopSettings(): Promise<ShopSettingsPayload> {
   let dbRow: any = null;
 
   if (shopSettingsTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('ShopSettings')
-        .select('*')
-        .eq('id', 'default')
-        .maybeSingle();
-      if (!error && data) {
-        dbRow = data;
+    const { data, error } = await supabaseAdmin
+      .from('ShopSettings')
+      .select('*')
+      .eq('id', 'default')
+      .maybeSingle();
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopSettingsTableSupported = false;
+      } else {
+        console.error('[SHOP SETTINGS DB READ ERROR]', { code: error.code, message: error.message });
+        throw Object.assign(new Error('Failed to load shop settings from database.'), { status: 503 });
       }
-    } catch (_) {}
+    } else if (data) {
+      dbRow = data;
+    }
   }
 
-  return mergeShopSettings(snapshot.settings || dbRow || {});
+  return mergeShopSettings(dbRow || (isLocalSnapshotEnabled() ? snapshot.settings : null) || {});
 }
 
 export async function getPublicShopConfig(): Promise<ShopPublicConfigResponse> {
@@ -3682,11 +3836,18 @@ export async function updateShopSettingsSection(
       updatedAt: merged.updatedAt,
     };
     const { error } = await supabaseAdmin.from('ShopSettings').upsert([dbRow], { onConflict: 'id' });
-    if (error) console.warn('[SHOP SETTINGS UPSERT WARN]', error.message);
+    if (error) {
+      console.error('[SHOP SETTINGS UPSERT ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to save shop settings to database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop settings database table is not available.'), { status: 503 });
   }
 
-  memorySnapshot.settings = merged;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.settings = merged;
+    saveLocalSnapshot(memorySnapshot);
+  }
   notifyShopSeoChanged();
   await broadcastServerChange('ShopSettings', 'UPDATE', 'default', merged);
 
@@ -3758,27 +3919,35 @@ function normalizeRedirectRecord(raw: any): ShopRedirectRecord {
 export async function listShopRedirects(): Promise<ShopRedirectRecord[]> {
   await detectSchemaCapabilities();
   const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const map = new Map<string, any>();
 
   if (shopRedirectTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('ShopRedirect')
-        .select('*')
-        .order('updatedAt', { ascending: false });
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          if (!snapshot.deletedRedirectIds.includes(row.id)) {
-            map.set(row.id, row);
-          }
+    const { data, error } = await supabaseAdmin
+      .from('ShopRedirect')
+      .select('*')
+      .order('updatedAt', { ascending: false });
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopRedirectTableSupported = false;
+      } else {
+        console.error('[SHOP REDIRECTS DB READ ERROR]', { code: error.code, message: error.message });
+        throw Object.assign(new Error('Failed to load shop redirects from database.'), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!useLocalSnapshot || !snapshot.deletedRedirectIds.includes(row.id)) {
+          map.set(row.id, row);
         }
       }
-    } catch (_) {}
+    }
   }
 
-  for (const [id, rec] of Object.entries(snapshot.redirects)) {
-    if (!snapshot.deletedRedirectIds.includes(id)) {
-      map.set(id, { ...(map.get(id) || {}), ...rec });
+  if (useLocalSnapshot) {
+    for (const [id, rec] of Object.entries(snapshot.redirects)) {
+      if (!snapshot.deletedRedirectIds.includes(id)) {
+        map.set(id, { ...(map.get(id) || {}), ...rec });
+      }
     }
   }
 
@@ -3824,11 +3993,19 @@ async function persistRedirectRecord(
   actor?: { id?: string; email?: string; name?: string; role?: string }
 ) {
   if (shopRedirectTableSupported) {
-    await supabaseAdmin.from('ShopRedirect').upsert([record], { onConflict: 'id' });
+    const { error } = await supabaseAdmin.from('ShopRedirect').upsert([record], { onConflict: 'id' });
+    if (error) {
+      console.error('[SHOP REDIRECT UPSERT ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to persist shop redirect to database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop redirect database table is not available.'), { status: 503 });
   }
-  memorySnapshot.redirects[record.id] = record;
-  memorySnapshot.deletedRedirectIds = memorySnapshot.deletedRedirectIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.redirects[record.id] = record;
+    memorySnapshot.deletedRedirectIds = memorySnapshot.deletedRedirectIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
 }
 
 export async function upsertAutoSlugRedirect(params: {
@@ -4052,13 +4229,21 @@ export async function deleteShopRedirect(
   }
 
   if (shopRedirectTableSupported) {
-    await supabaseAdmin.from('ShopRedirect').delete().eq('id', id);
+    const { error } = await supabaseAdmin.from('ShopRedirect').delete().eq('id', id);
+    if (error) {
+      console.error('[SHOP REDIRECT DELETE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to delete shop redirect from database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Shop redirect database table is not available.'), { status: 503 });
   }
-  delete memorySnapshot.redirects[id];
-  if (!memorySnapshot.deletedRedirectIds.includes(id)) {
-    memorySnapshot.deletedRedirectIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.redirects[id];
+    if (!memorySnapshot.deletedRedirectIds.includes(id)) {
+      memorySnapshot.deletedRedirectIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
   }
-  saveLocalSnapshot(memorySnapshot);
   notifyShopSeoChanged();
   await broadcastServerChange('ShopRedirect', 'DELETE', id);
 }
@@ -4100,8 +4285,10 @@ export async function resolveShopRedirect(
       hitCount: (direct.hitCount || 0) + 1,
       lastHitAt: now,
     };
-    memorySnapshot.redirects[direct.id] = bumped;
-    saveLocalSnapshot(memorySnapshot);
+    if (isLocalSnapshotEnabled()) {
+      memorySnapshot.redirects[direct.id] = bumped;
+      saveLocalSnapshot(memorySnapshot);
+    }
     if (shopRedirectTableSupported) {
       supabaseAdmin
         .from('ShopRedirect')
