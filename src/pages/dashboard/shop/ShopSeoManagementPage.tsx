@@ -7,6 +7,7 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { ShopSeoManagementSkeleton } from '@/components/shop/ShopSkeletons';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
+import { SafeImage } from '@/components/common/SafeImage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -449,11 +450,13 @@ export default function ShopSeoManagementPage() {
               </p>
             </div>
             <div className="bg-[var(--surface-primary)]">
-              <div className="aspect-[16/9] w-full bg-[var(--surface-secondary)] overflow-hidden border-b border-[var(--border-subtle)]">
-                <img
+              <div className="aspect-[16/9] w-full bg-[var(--surface-secondary)] overflow-hidden border-b border-[var(--border-subtle)] flex items-center justify-center">
+                <SafeImage
                   src={ogPreviewImage}
+                  optimize={{ width: 800 }}
                   alt={currentSeo.ogTitle || 'Shop social preview'}
                   className="w-full h-full object-cover"
+                  fallback={<Globe className="w-8 h-8 text-[var(--text-muted)] opacity-50" />}
                 />
               </div>
               <div className="p-4 space-y-1">

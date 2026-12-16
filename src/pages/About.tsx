@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
   MapPin,
@@ -93,6 +93,32 @@ export default function About() {
   const [isUploading, setIsUploading] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTarget, setActiveTarget] = useState<string>('ceo');
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/public/leadership-photos')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.overrides || typeof data.overrides !== 'object') return;
+        const clean: Record<string, string> = {};
+        for (const key of ['ceo', 'founder', 'technical-head']) {
+          const val = data.overrides[key];
+          if (typeof val === 'string' && val.trim()) {
+            clean[key] = val.trim();
+          }
+        }
+        if (Object.keys(clean).length > 0) {
+          setPhotoOverrides((prev) => ({ ...clean, ...prev }));
+          setImgErrors({});
+        }
+      })
+      .catch(() => {
+        // Non-fatal: static bundled portraits remain active
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const getTargetKey = (shortRole: string) => {
     if (shortRole === 'CEO') return 'ceo';
@@ -513,7 +539,15 @@ export default function About() {
                         referrerPolicy="no-referrer"
                         onError={() => {
                           const targetKey = getTargetKey(leader.shortRole);
-                          setImgErrors(prev => ({ ...prev, [targetKey]: true }));
+                          if (photoOverrides[targetKey]) {
+                            setPhotoOverrides((prev) => {
+                              const next = { ...prev };
+                              delete next[targetKey];
+                              return next;
+                            });
+                            return;
+                          }
+                          setImgErrors((prev) => ({ ...prev, [targetKey]: true }));
                         }}
                         className={`w-full h-full object-cover ${leader.objectPosition} group-hover:scale-105 transition-transform duration-500 ease-out`}
                       />

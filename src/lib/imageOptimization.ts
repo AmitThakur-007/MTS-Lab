@@ -38,42 +38,52 @@ export function getLocalWebpSource(url?: string | null): string | undefined {
   return LOCAL_WEBP_SOURCES.get(cleanPath);
 }
 
+export function normalizeDeliveryImageUrl(url?: string | null): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (/^http:\/\/res\.cloudinary\.com\//i.test(trimmed)) {
+    return trimmed.replace(/^http:\/\//i, 'https://');
+  }
+  return trimmed;
+}
+
 export function optimizeImageUrl(
   url?: string | null,
   options?: OptimizeImageOptions
 ): string {
-  if (!url) return '';
-  const trimmed = url.trim();
-  if (!trimmed) return '';
+  const normalized = normalizeDeliveryImageUrl(url);
+  if (!normalized) return '';
 
   // Never alter data URIs, blob URIs, or local assets
   if (
-    trimmed.startsWith('data:') ||
-    trimmed.startsWith('blob:') ||
-    trimmed.startsWith('/')
+    normalized.startsWith('data:') ||
+    normalized.startsWith('blob:') ||
+    normalized.startsWith('/')
   ) {
-    return trimmed;
+    return normalized;
   }
 
   // Only add delivery transforms to Cloudinary image upload URLs
+  const lower = normalized.toLowerCase();
   const uploadMarker = '/image/upload/';
-  if (!trimmed.includes('res.cloudinary.com') || !trimmed.includes(uploadMarker)) {
-    return trimmed;
+  if (!lower.includes('res.cloudinary.com') || !lower.includes(uploadMarker)) {
+    return normalized;
   }
 
-  const markerIdx = trimmed.indexOf(uploadMarker);
-  const prefix = trimmed.slice(0, markerIdx + uploadMarker.length);
-  const rest = trimmed.slice(markerIdx + uploadMarker.length);
+  const markerIdx = lower.indexOf(uploadMarker);
+  const prefix = normalized.slice(0, markerIdx + uploadMarker.length);
+  const rest = normalized.slice(markerIdx + uploadMarker.length);
 
   // Skip if URL already carries explicit Cloudinary transformations before version/folder
   const firstSegment = rest.split('/')[0] || '';
-  const looksLikeVersion = /^v\d+$/.test(firstSegment);
+  const looksLikeVersion = /^v\d+$/i.test(firstSegment);
   const hasExistingTransforms =
     !looksLikeVersion &&
-    (firstSegment.includes(',') || /^(f_|q_|w_|h_|c_|dpr_|g_)/.test(firstSegment));
+    (firstSegment.includes(',') || /^(f_|q_|w_|h_|c_|dpr_|g_|ar_|e_)/.test(firstSegment));
 
   if (hasExistingTransforms) {
-    return trimmed;
+    return normalized;
   }
 
   const parts: string[] = ['f_auto', `q_${options?.quality || 'auto:good'}`];

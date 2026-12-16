@@ -16,6 +16,7 @@ import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { uploadOptimizedShopImage } from '@/lib/shopImageOptimizer';
+import { SafeImage } from '@/components/common/SafeImage';
 import {
   clampBannerDimension,
   isStaticSlotPlacement,
@@ -1246,20 +1247,21 @@ export function ShopBannerFormDialog({
                         </div>
 
                         <div className="relative h-24 rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--surface-primary)] flex items-center justify-center">
-                          {slot.value ? (
-                            <img
-                              src={slot.value}
-                              alt={`${slot.label} thumbnail`}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="text-center px-3 text-[10px] text-[var(--text-muted)]">
-                              {slot.key === 'desktop'
-                                ? 'No image (neutral container fallback)'
-                                : 'Using fallback image'}
-                            </div>
-                          )}
+                          <SafeImage
+                            src={slot.value}
+                            optimize={{ width: 420 }}
+                            alt={`${slot.label} thumbnail`}
+                            className="w-full h-full object-cover"
+                            fallback={
+                              <div className="text-center px-3 text-[10px] text-[var(--text-muted)]">
+                                {slot.value
+                                  ? 'Image preview unavailable'
+                                  : slot.key === 'desktop'
+                                  ? 'No image (neutral container fallback)'
+                                  : 'Using fallback image'}
+                              </div>
+                            }
+                          />
                         </div>
 
                         <p className="text-[11px] text-[var(--text-muted)] leading-snug">
@@ -1377,12 +1379,13 @@ export function ShopBannerFormDialog({
                                 : 'border-[var(--border-default)] hover:border-cyan-400'
                             )}
                           >
-                            <div className="aspect-video bg-zinc-900">
-                              <img
+                            <div className="aspect-video bg-zinc-900 flex items-center justify-center">
+                              <SafeImage
                                 src={asset.url}
+                                optimize={{ width: 320 }}
                                 alt={asset.altText || asset.fileName || 'Shop asset'}
-                                referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover"
+                                fallback={<Images className="w-5 h-5 text-slate-500" />}
                               />
                             </div>
                             <div className="px-2 py-1 bg-[var(--surface-primary)] flex items-center justify-between gap-1">

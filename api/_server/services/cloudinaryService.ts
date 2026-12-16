@@ -310,25 +310,40 @@ export async function uploadPdfToCloudinary(
  * Extracts public_id from a Cloudinary URL
  * Example: https://res.cloudinary.com/d0mavfi1/image/upload/v1788530915/mts_lab/test/alive_check.png -> mts_lab/test/alive_check
  */
+export function normalizeCloudinaryUrl(url: string): string {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (/^http:\/\/res\.cloudinary\.com\//i.test(trimmed)) {
+    return trimmed.replace(/^http:\/\//i, 'https://');
+  }
+  return trimmed;
+}
+
 export function extractPublicIdFromUrl(url: string): string | null {
   if (!url || typeof url !== 'string') return null;
-  if (!url.includes('cloudinary.com')) {
+  const trimmed = url.trim();
+  if (!trimmed.toLowerCase().includes('cloudinary.com')) {
     // If it's already a public_id
-    if (url.startsWith('mts_lab/')) return url;
+    if (trimmed.startsWith('mts_lab/') || trimmed.startsWith('mts_slides/')) return trimmed;
     return null;
   }
 
   try {
-    const urlObj = new URL(url);
+    const urlObj = new URL(trimmed);
     const parts = urlObj.pathname.split('/');
     // Find "upload" in the path
     const uploadIdx = parts.findIndex((p) => p === 'upload');
     if (uploadIdx === -1) return null;
 
-    // Everything after "upload" (excluding version like v12345678)
+    // Everything after "upload" (excluding version like v12345678 and any inline transform segments)
     const afterUpload = parts.slice(uploadIdx + 1);
-    const withoutVersion = afterUpload.filter((p) => !/^v\d+$/.test(p));
-    const fullPath = withoutVersion.join('/');
+    const cleaned = afterUpload.filter((p) => {
+      if (!p) return false;
+      if (/^v\d+$/.test(p)) return false;
+      if (p.includes(',') || /^(f_|q_|w_|h_|c_|dpr_|g_|ar_|e_)/.test(p)) return false;
+      return true;
+    });
+    const fullPath = cleaned.join('/');
     // Remove file extension if present (.jpg, .png, .pdf, etc.)
     return fullPath.replace(/\.[^/.]+$/, '');
   } catch {
@@ -388,14 +403,24 @@ export async function deleteFromCloudinary(
  */
 export function isValidCloudinaryUrl(url: string): boolean {
   if (!url || typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  if (!trimmed.startsWith('https://res.cloudinary.com/')) return false;
+  const trimmed = normalizeCloudinaryUrl(url);
+  try {
+    const urlObj = new URL(trimmed);
+    if (urlObj.protocol !== 'https:' || urlObj.hostname.toLowerCase() !== 'res.cloudinary.com') {
+      return false;
+    }
 
-  const creds = config.getCloudinaryCredentials();
-  if (creds.cloudName && !trimmed.includes(`res.cloudinary.com/${creds.cloudName}/`)) {
-    // URL does not belong to configured cloud
+    const creds = config.getCloudinaryCredentials();
+    if (
+      creds.cloudName &&
+      !urlObj.pathname.toLowerCase().startsWith(`/${creds.cloudName.toLowerCase()}/`)
+    ) {
+      // URL does not belong to configured cloud
+      return false;
+    }
+
+    return true;
+  } catch {
     return false;
   }
-
-  return true;
 }

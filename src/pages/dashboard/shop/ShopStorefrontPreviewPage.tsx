@@ -5,6 +5,7 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ShopStorefrontPreviewSkeleton } from '@/components/shop/ShopSkeletons';
+import { SafeImage } from '@/components/common/SafeImage';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -385,19 +386,18 @@ export default function ShopStorefrontPreviewPage() {
                             viewport === 'desktop' ? 'min-h-[380px]' : viewport === 'tablet' ? 'min-h-[260px]' : 'min-h-[220px]'
                           )}
                         >
-                          {imgUrl ? (
-                            <img
-                              src={imgUrl}
-                              alt={b.title}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover opacity-80 absolute inset-0"
-                            />
-                          ) : (
-                            <div
-                              aria-hidden="true"
-                              className="absolute inset-0 bg-gradient-to-br from-slate-900 via-zinc-900 to-slate-950"
-                            />
-                          )}
+                          <SafeImage
+                            src={imgUrl}
+                            optimize={{ width: viewport === 'mobile' ? 900 : 1400 }}
+                            alt={b.title}
+                            className="w-full h-full object-cover opacity-80 absolute inset-0"
+                            fallback={
+                              <div
+                                aria-hidden="true"
+                                className="absolute inset-0 bg-gradient-to-br from-slate-900 via-zinc-900 to-slate-950"
+                              />
+                            }
+                          />
                           <div className="relative z-10 h-full bg-gradient-to-r from-slate-950/95 via-slate-950/70 to-transparent p-5 flex flex-col justify-end">
                             <div className="flex flex-wrap items-center gap-2 mb-1.5">
                               <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
@@ -472,22 +472,21 @@ export default function ShopStorefrontPreviewPage() {
                                 : 'min-h-[126px]'
                             )}
                           >
-                            {imgUrl ? (
-                              <img
-                                src={imgUrl}
-                                alt={b.title}
-                                referrerPolicy="no-referrer"
-                                style={{ objectPosition: FOCAL_TO_CSS[cfg.focalPoint] || 'center center' }}
-                                className={cn(
-                                  'absolute inset-0 w-full h-full opacity-85',
-                                  cfg.objectFit === 'contain' ? 'object-contain p-2' : 'object-cover'
-                                )}
-                              />
-                            ) : (
-                              <div className="absolute top-2.5 right-2.5 opacity-25 pointer-events-none">
-                                <Layers className="w-6 h-6" />
-                              </div>
-                            )}
+                            <SafeImage
+                              src={imgUrl}
+                              optimize={{ width: 640 }}
+                              alt={b.title}
+                              style={{ objectPosition: FOCAL_TO_CSS[cfg.focalPoint] || 'center center' }}
+                              className={cn(
+                                'absolute inset-0 w-full h-full opacity-85',
+                                cfg.objectFit === 'contain' ? 'object-contain p-2' : 'object-cover'
+                              )}
+                              fallback={
+                                <div className="absolute top-2.5 right-2.5 opacity-25 pointer-events-none">
+                                  <Layers className="w-6 h-6" />
+                                </div>
+                              }
+                            />
 
                             <div
                               style={{ padding: `${Math.min(cfg.paddingPx, 14)}px` }}
@@ -589,18 +588,17 @@ export default function ShopStorefrontPreviewPage() {
                       className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden flex flex-col"
                     >
                       <div className="relative aspect-[4/3] bg-slate-800">
-                        {product.imageUrl ? (
-                          <img
-                            src={product.imageUrl}
-                            alt={product.name}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-contain p-2"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-500">
-                            <Package className="w-8 h-8" />
-                          </div>
-                        )}
+                        <SafeImage
+                          src={product.imageUrl}
+                          optimize={{ width: 480 }}
+                          alt={product.name}
+                          className="w-full h-full object-contain p-2"
+                          fallback={
+                            <div className="w-full h-full flex items-center justify-center text-slate-500">
+                              <Package className="w-8 h-8" />
+                            </div>
+                          }
+                        />
                         {product.status !== 'PUBLISHED' && (
                           <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-amber-500/90 text-slate-950 text-[10px] font-extrabold">
                             {SHOP_PRODUCT_STATUS_LABELS[product.status]}
@@ -667,18 +665,17 @@ export default function ShopStorefrontPreviewPage() {
               <div className={cn('grid gap-6', viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-12')}>
                 <div className={cn(viewport === 'mobile' ? '' : 'col-span-5')}>
                   <div className="aspect-square rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
-                    {selectedProduct.imageUrl ? (
-                      <img
-                        src={selectedProduct.imageUrl}
-                        alt={selectedProduct.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-slate-500">
-                        <Package className="w-12 h-12" />
-                      </div>
-                    )}
+                    <SafeImage
+                      src={selectedProduct.imageUrl}
+                      optimize={{ width: 800 }}
+                      alt={selectedProduct.name}
+                      className="w-full h-full object-cover"
+                      fallback={
+                        <div className="w-full h-full flex items-center justify-center text-slate-500">
+                          <Package className="w-12 h-12" />
+                        </div>
+                      }
+                    />
                   </div>
                 </div>
                 <div className={cn('space-y-4', viewport === 'mobile' ? '' : 'col-span-7')}>

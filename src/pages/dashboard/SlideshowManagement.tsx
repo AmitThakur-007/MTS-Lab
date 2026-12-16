@@ -11,6 +11,7 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { DestructiveConfirmDialog } from '@/components/common/DestructiveConfirmDialog';
+import { SafeImage } from '@/components/common/SafeImage';
 import { BannerEditorDialog } from '@/components/slideshow/BannerEditorDialog';
 import { BannerLivePreviewModal } from '@/components/slideshow/BannerLivePreviewModal';
 import { BannerCategoriesDialog } from '@/components/slideshow/BannerCategoriesDialog';
@@ -879,16 +880,13 @@ export default function SlideshowManagement() {
                       <td className="py-3.5 px-3 align-middle min-w-0">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="h-12 w-20 rounded-xl border border-[var(--border-default)] bg-slate-900 overflow-hidden shrink-0 flex items-center justify-center">
-                            {banner.desktopImageUrl ? (
-                              <img
-                                src={banner.desktopImageUrl}
-                                alt={banner.title}
-                                referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-[10px] text-slate-400">No Image</span>
-                            )}
+                            <SafeImage
+                              src={banner.desktopImageUrl}
+                              optimize={{ width: 240 }}
+                              alt={banner.title}
+                              className="h-full w-full object-cover"
+                              fallback={<span className="text-[10px] text-slate-400">No Image</span>}
+                            />
                           </div>
                           <div className="min-w-0 flex-1 space-y-0.5">
                             {banner.eyebrowLabel && (
@@ -1047,16 +1045,13 @@ export default function SlideshowManagement() {
                       <td className="py-3 px-3 align-middle min-w-0">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="relative h-11 w-16 rounded-lg border border-[var(--border-default)] bg-slate-900 overflow-hidden shrink-0 flex items-center justify-center">
-                            {banner.desktopImageUrl ? (
-                              <img
-                                src={banner.desktopImageUrl}
-                                alt={banner.title}
-                                referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-[9px] text-slate-400">None</span>
-                            )}
+                            <SafeImage
+                              src={banner.desktopImageUrl}
+                              optimize={{ width: 200 }}
+                              alt={banner.title}
+                              className="h-full w-full object-cover"
+                              fallback={<span className="text-[9px] text-slate-400">None</span>}
+                            />
                             <span className="absolute top-0.5 left-0.5 rounded bg-black/75 px-1 text-[9px] font-bold text-white tabular-nums">
                               #{banner.displayOrder}
                             </span>
@@ -1156,18 +1151,17 @@ export default function SlideshowManagement() {
                   className="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden mts-shell-card flex flex-col min-w-0"
                 >
                   <div className="relative h-36 bg-slate-900">
-                    {banner.desktopImageUrl ? (
-                      <img
-                        src={banner.desktopImageUrl}
-                        alt={banner.title}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="h-full w-full flex items-center justify-center text-xs text-slate-400">
-                        No Desktop Image
-                      </div>
-                    )}
+                    <SafeImage
+                      src={banner.desktopImageUrl}
+                      optimize={{ width: 640 }}
+                      alt={banner.title}
+                      className="h-full w-full object-cover"
+                      fallback={
+                        <div className="h-full w-full flex items-center justify-center text-xs text-slate-400">
+                          No Desktop Image
+                        </div>
+                      }
+                    />
                     <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
                       <span className="rounded-lg bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
                         #{banner.displayOrder}

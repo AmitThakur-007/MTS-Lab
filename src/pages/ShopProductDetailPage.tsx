@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
+import { SafeImage } from '@/components/common/SafeImage';
 import { cn } from '@/lib/utils';
 import { formatNPR } from '@/lib/format';
 import Footer from '@/components/Footer';
@@ -64,6 +65,7 @@ export default function ShopProductDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const galleryTouchStartXRef = useRef<number | null>(null);
+  const mainImgRef = useRef<HTMLImageElement | null>(null);
 
   const loadProduct = useCallback(
     async (signal?: AbortSignal) => {
@@ -156,6 +158,19 @@ export default function ShopProductDetailPage() {
   }, [product]);
 
   const activeImage = gallery.find((g) => g.url === selectedImageUrl) || gallery[0] || null;
+
+  useEffect(() => {
+    const imgEl = mainImgRef.current;
+    if (imgEl && imgEl.complete) {
+      if (imgEl.naturalWidth > 0) {
+        setImageLoaded(true);
+        setImageError(false);
+      } else {
+        setImageError(true);
+        setImageLoaded(true);
+      }
+    }
+  }, [activeImage?.url]);
 
   const specRows = useMemo(() => {
     if (!product) return [];
@@ -422,19 +437,19 @@ export default function ShopProductDetailPage() {
                 setImageLoaded(false);
               }}
             >
-              {!imageLoaded && activeImage?.url && !imageError && <ShopProductGallerySkeleton />}
-              <div
-                className={cn(
-                  'relative aspect-square rounded-2xl sm:rounded-3xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-5 sm:p-8 flex items-center justify-center shadow-2xs',
-                  !imageLoaded && activeImage?.url && !imageError && 'sr-only'
+              <div className="relative aspect-square rounded-2xl sm:rounded-3xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-5 sm:p-8 flex items-center justify-center shadow-2xs">
+                {!imageLoaded && activeImage?.url && !imageError && (
+                  <div className="absolute inset-0 z-10 pointer-events-none">
+                    <ShopProductGallerySkeleton />
+                  </div>
                 )}
-              >
                 {activeImage?.url && !imageError ? (
                   <picture className="w-full h-full flex items-center justify-center">
                     {getLocalWebpSource(activeImage.url) && (
                       <source srcSet={getLocalWebpSource(activeImage.url)} type="image/webp" />
                     )}
                     <img
+                      ref={mainImgRef}
                       src={optimizeImageUrl(activeImage.url, { width: 960 })}
                       alt={activeImage.altText || product.name}
                       width={900}
@@ -448,7 +463,10 @@ export default function ShopProductDetailPage() {
                         setImageError(true);
                         setImageLoaded(true);
                       }}
-                      className="w-full h-full object-contain"
+                      className={cn(
+                        'w-full h-full object-contain transition-opacity duration-200',
+                        imageLoaded ? 'opacity-100' : 'opacity-0'
+                      )}
                     />
                   </picture>
                 ) : (
@@ -516,15 +534,17 @@ export default function ShopProductDetailPage() {
                             : 'border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
                         )}
                       >
-                        <img
-                          src={optimizeImageUrl(img.url, { width: 240 })}
+                        <SafeImage
+                          src={img.url}
+                          optimize={{ width: 240 }}
+                          useLocalWebp
                           alt={img.altText || `${product.name} view ${idx + 1}`}
                           width={160}
                           height={160}
                           loading="lazy"
                           decoding="async"
-                          referrerPolicy="no-referrer"
                           className="w-full h-full object-contain"
+                          fallback={<Package className="w-5 h-5 text-[#64748B] opacity-50" aria-hidden="true" />}
                         />
                       </button>
                     );
@@ -761,21 +781,21 @@ export default function ShopProductDetailPage() {
                         to={`/shop/${rel.slug}`}
                         className="aspect-[4/3] bg-[#F8FAFC] dark:bg-slate-800/70 border-b border-[#E2E8F0] dark:border-[#1E293B] p-3 flex items-center justify-center overflow-hidden"
                       >
-                        {rel.imageUrl ? (
-                          <img
-                            src={rel.imageUrl}
-                            alt={rel.name}
-                            loading="lazy"
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-contain hover:scale-[1.03] transition-transform duration-300"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center text-[#64748B] dark:text-[#94A3B8] text-center">
-                            <Package className="w-8 h-8 opacity-45" aria-hidden="true" />
-                            <span className="text-[11px] font-medium mt-1.5">Image unavailable</span>
-                          </div>
-                        )}
+                        <SafeImage
+                          src={rel.imageUrl}
+                          optimize={{ width: 480 }}
+                          useLocalWebp
+                          alt={rel.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-contain hover:scale-[1.03] transition-transform duration-300"
+                          fallback={
+                            <div className="w-full h-full flex flex-col items-center justify-center text-[#64748B] dark:text-[#94A3B8] text-center">
+                              <Package className="w-8 h-8 opacity-45" aria-hidden="true" />
+                              <span className="text-[11px] font-medium mt-1.5">Image unavailable</span>
+                            </div>
+                          }
+                        />
                       </Link>
                       <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-3">
                         <div className="space-y-1">

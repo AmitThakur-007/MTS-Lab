@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { SafeImage } from '@/components/common/SafeImage';
 
 interface ImageUploadProps {
   value: string;
@@ -84,11 +85,17 @@ export function ImageUpload({ value, onChange, onRemove, className }: ImageUploa
           </div>
         ) : value ? (
           <div className="relative w-full h-full group">
-            <img 
-              src={value} 
-              alt="Preview" 
+            <SafeImage
+              src={value}
+              alt="Preview"
+              optimize={{ width: 640 }}
               className="w-full max-h-[300px] object-contain rounded-xl"
-              referrerPolicy="no-referrer"
+              fallback={
+                <div className="w-full min-h-[160px] rounded-xl bg-slate-100 dark:bg-slate-800/80 flex flex-col items-center justify-center gap-2 p-4 text-slate-500 dark:text-slate-400">
+                  <ImageIcon className="h-8 w-8 opacity-60" />
+                  <p className="text-xs font-semibold">Preview unavailable — hover to replace or remove</p>
+                </div>
+              }
             />
             <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex flex-wrap items-center justify-center gap-3 p-3">
               <Button 

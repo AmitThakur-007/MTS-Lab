@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { ShopOverviewSkeleton } from '@/components/shop/ShopSkeletons';
 import { ShopProductPreviewDialog } from '@/components/shop/ShopProductPreviewDialog';
 import { ShopProductFormDialog } from '@/components/shop/ShopProductFormDialog';
+import { SafeImage } from '@/components/common/SafeImage';
 import { formatNPR } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -224,11 +225,13 @@ export default function ShopOverviewPage() {
             className="w-full text-left p-3.5 hover:bg-[var(--surface-hover)] transition-colors flex items-center gap-3 min-w-0 cursor-pointer"
           >
             <div className="w-11 h-11 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden shrink-0 flex items-center justify-center">
-              {item.imageUrl ? (
-                <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
-              ) : (
-                <Package className="w-5 h-5 text-[var(--text-muted)] opacity-50" />
-              )}
+              <SafeImage
+                src={item.imageUrl}
+                optimize={{ width: 120 }}
+                alt={item.name}
+                className="w-full h-full object-cover"
+                fallback={<Package className="w-5 h-5 text-[var(--text-muted)] opacity-50" />}
+              />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 min-w-0">

@@ -42,6 +42,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { ImageUpload } from '@/components/ImageUpload';
+import { SafeImage } from '@/components/common/SafeImage';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 
@@ -425,7 +426,17 @@ export default function Products() {
                     <TableCell className="px-4 lg:px-6 py-4">
                       <div className="flex items-center space-x-3.5 min-w-0">
                         <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 overflow-hidden shadow-sm border border-white dark:border-slate-700 shrink-0">
-                          <img src={p.imageUrl || "https://images.unsplash.com/photo-1556656793-062ff98782fe?w=100&h=100&q=80"} className="w-full h-full object-cover" alt="" />
+                          <SafeImage
+                            src={p.imageUrl}
+                            optimize={{ width: 160 }}
+                            className="w-full h-full object-cover"
+                            alt={p.name || ''}
+                            fallback={
+                              <div className="w-full h-full flex items-center justify-center text-slate-400 dark:text-slate-500">
+                                <Package className="h-5 w-5" />
+                              </div>
+                            }
+                          />
                         </div>
                         <Tooltip content={p.name} side="top" maxWidth={280}>
                           <span className="font-bold text-slate-900 dark:text-slate-100 break-words">{p.name}</span>

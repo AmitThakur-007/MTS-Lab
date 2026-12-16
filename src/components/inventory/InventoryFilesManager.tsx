@@ -48,6 +48,7 @@ import { format } from 'date-fns';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { Tooltip } from '@/components/ui/tooltip';
+import { SafeImage } from '@/components/common/SafeImage';
 
 export interface InventoryFileItem {
   id: string;
@@ -893,11 +894,19 @@ export function InventoryFilesManager({
               const isSafePdf = selectedFile.fileType?.includes('pdf') || safeSelectedUrl.toLowerCase().endsWith('.pdf');
               if (isSafeImage) {
                 return (
-                  <img
+                  <SafeImage
                     src={safeSelectedUrl}
                     alt={selectedFile.name}
+                    optimize={false}
                     className="max-h-[60vh] max-w-full object-contain rounded-xl"
-                    referrerPolicy="no-referrer"
+                    fallback={
+                      <div className="text-center p-8 space-y-3">
+                        <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto" />
+                        <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold">
+                          Image preview failed to load. You can still try downloading the file directly.
+                        </p>
+                      </div>
+                    }
                   />
                 );
               }

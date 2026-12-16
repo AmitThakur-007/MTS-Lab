@@ -26,6 +26,7 @@ import {
   Box,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SafeImage } from '@/components/common/SafeImage';
 
 interface ShopProductPreviewDialogProps {
   open: boolean;
@@ -121,18 +122,20 @@ export function ShopProductPreviewDialog({
             {/* Gallery Column */}
             <div className="space-y-3">
               <div className="aspect-square rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 overflow-hidden flex items-center justify-center relative">
-                {activeImg?.url ? (
-                  <img
-                    src={activeImg.url}
-                    alt={activeImg.altText || product.name}
-                    className="w-full h-full object-contain p-2"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center gap-2 text-zinc-400 dark:text-zinc-500">
-                    <Package className="w-12 h-12 opacity-40" />
-                    <span className="text-xs font-medium">No product image uploaded</span>
-                  </div>
-                )}
+                <SafeImage
+                  src={activeImg?.url}
+                  optimize={{ width: 800 }}
+                  alt={activeImg?.altText || product.name}
+                  className="w-full h-full object-contain p-2"
+                  fallback={
+                    <div className="flex flex-col items-center gap-2 text-zinc-400 dark:text-zinc-500">
+                      <Package className="w-12 h-12 opacity-40" />
+                      <span className="text-xs font-medium">
+                        {activeImg?.url ? 'Image unavailable' : 'No product image uploaded'}
+                      </span>
+                    </div>
+                  }
+                />
                 {product.isFeatured && (
                   <Badge className="absolute top-3 left-3 bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-[10px] font-bold rounded-md">
                     Featured
@@ -160,10 +163,12 @@ export function ShopProductPreviewDialog({
                           : 'border-zinc-200 dark:border-zinc-800 opacity-75 hover:opacity-100'
                       )}
                     >
-                      <img
+                      <SafeImage
                         src={img.url}
+                        optimize={{ width: 200 }}
                         alt={img.altText || product.name}
                         className="w-full h-full object-cover"
+                        fallback={<Package className="w-5 h-5 text-zinc-400 opacity-50 mx-auto my-auto" />}
                       />
                     </button>
                   ))}

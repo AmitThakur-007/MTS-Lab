@@ -37,6 +37,7 @@ import {
   SITE_URL,
 } from '@/lib/seo';
 import { uploadOptimizedShopImage, validateShopImageFile } from '@/lib/shopImageOptimizer';
+import { SafeImage } from '@/components/common/SafeImage';
 import {
   Loader2,
   Upload,
@@ -1237,10 +1238,12 @@ export function ShopProductFormDialog({
                               )}
                               title={asset.fileName || asset.altText || 'Select image'}
                             >
-                              <img
+                              <SafeImage
                                 src={asset.url}
+                                optimize={{ width: 240 }}
                                 alt={asset.altText || asset.fileName || 'Library image'}
                                 className="w-full h-full object-cover"
+                                fallback={<ImageIcon className="w-5 h-5 text-[var(--text-muted)] opacity-50" />}
                               />
                               {alreadyAdded && (
                                 <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-[var(--accent-primary)] text-white flex items-center justify-center">
@@ -1270,11 +1273,13 @@ export function ShopProductFormDialog({
                         key={img.id || `${img.url}-${idx}`}
                         className="p-3 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] flex flex-col sm:flex-row gap-3 items-start"
                       >
-                        <div className="relative w-full sm:w-24 h-36 sm:h-24 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-secondary)] overflow-hidden shrink-0">
-                          <img
+                        <div className="relative w-full sm:w-24 h-36 sm:h-24 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-secondary)] overflow-hidden shrink-0 flex items-center justify-center">
+                          <SafeImage
                             src={img.url}
+                            optimize={{ width: 240 }}
                             alt={img.altText || name || 'Product preview'}
                             className="w-full h-full object-contain p-1"
+                            fallback={<ImageIcon className="w-6 h-6 text-[var(--text-muted)] opacity-50" />}
                           />
                           {img.isMain && (
                             <Badge className="absolute top-1.5 left-1.5 bg-[var(--accent-primary)] text-white text-[9px] font-bold px-1.5 py-0 rounded-md">
@@ -1682,11 +1687,13 @@ export function ShopProductFormDialog({
                     </div>
 
                     <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-3 flex items-center gap-3">
-                      <div className="w-16 h-16 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-secondary)] overflow-hidden shrink-0">
-                        <img
+                      <div className="w-16 h-16 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-secondary)] overflow-hidden shrink-0 flex items-center justify-center">
+                        <SafeImage
                           src={socialImagePreview}
+                          optimize={{ width: 240 }}
                           alt={name || 'Social preview'}
                           className="w-full h-full object-cover"
+                          fallback={<ImageIcon className="w-5 h-5 text-[var(--text-muted)] opacity-50" />}
                         />
                       </div>
                       <div className="min-w-0 flex-1 space-y-0.5">

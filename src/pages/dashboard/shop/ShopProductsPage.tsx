@@ -15,6 +15,7 @@ import { DestructiveConfirmDialog } from '@/components/common/DestructiveConfirm
 import { ShopProductsListSkeleton } from '@/components/shop/ShopSkeletons';
 import { ShopProductFormDialog } from '@/components/shop/ShopProductFormDialog';
 import { ShopProductPreviewDialog } from '@/components/shop/ShopProductPreviewDialog';
+import { SafeImage } from '@/components/common/SafeImage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -520,11 +521,13 @@ export default function ShopProductsPage() {
               >
                 <div className="flex items-start gap-3">
                   <div className="w-14 h-14 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden shrink-0 flex items-center justify-center">
-                    {p.imageUrl ? (
-                      <img src={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <Package className="w-6 h-6 text-[var(--text-muted)] opacity-50" />
-                    )}
+                    <SafeImage
+                      src={p.imageUrl}
+                      optimize={{ width: 160 }}
+                      alt={p.name}
+                      className="w-full h-full object-cover"
+                      fallback={<Package className="w-6 h-6 text-[var(--text-muted)] opacity-50" />}
+                    />
                   </div>
                   <div className="flex-1 min-w-0 space-y-1">
                     <h3 className="text-sm font-extrabold text-[var(--text-primary)] line-clamp-2 leading-snug">
@@ -589,11 +592,13 @@ export default function ShopProductsPage() {
                     <td className="py-3 px-3 align-top">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-10 h-10 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden shrink-0 flex items-center justify-center">
-                          {p.imageUrl ? (
-                            <img src={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <Package className="w-4 h-4 text-[var(--text-muted)] opacity-50" />
-                          )}
+                          <SafeImage
+                            src={p.imageUrl}
+                            optimize={{ width: 120 }}
+                            alt={p.name}
+                            className="w-full h-full object-cover"
+                            fallback={<Package className="w-4 h-4 text-[var(--text-muted)] opacity-50" />}
+                          />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-extrabold text-[var(--text-primary)] truncate">{p.name}</p>
@@ -665,11 +670,13 @@ export default function ShopProductsPage() {
                   <tr key={p.id} className="hover:bg-[var(--surface-hover)]/60 transition-colors">
                     <td className="py-2.5 px-2 align-middle">
                       <div className="w-9 h-9 rounded-lg border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden flex items-center justify-center">
-                        {p.imageUrl ? (
-                          <img src={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
-                        ) : (
-                          <Package className="w-4 h-4 text-[var(--text-muted)] opacity-50" />
-                        )}
+                        <SafeImage
+                          src={p.imageUrl}
+                          optimize={{ width: 120 }}
+                          alt={p.name}
+                          className="w-full h-full object-cover"
+                          fallback={<Package className="w-4 h-4 text-[var(--text-muted)] opacity-50" />}
+                        />
                       </div>
                     </td>
                     <td className="py-2.5 px-2 align-middle min-w-0">

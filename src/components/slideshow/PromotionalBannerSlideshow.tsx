@@ -8,6 +8,7 @@ import {
   SlideshowTimingSettings,
 } from '@/types/promotionalBanner';
 import { cn } from '@/lib/utils';
+import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
 import {
   ArrowRight,
   ChevronLeft,
@@ -410,6 +411,24 @@ function PromotionalSlideItem({
     ? banner.mobileImageUrl || banner.desktopImageUrl
     : banner.desktopImageUrl || banner.mobileImageUrl || '';
 
+  const [imageFailed, setImageFailed] = useState(false);
+
+  const optimizedDesktopSrc = optimizeImageUrl(
+    banner.desktopImageUrl || banner.mobileImageUrl,
+    { width: 1600 }
+  );
+  const optimizedMobileSrc = optimizeImageUrl(
+    banner.mobileImageUrl || banner.desktopImageUrl,
+    { width: 900 }
+  );
+  const optimizedForcedSrc = optimizeImageUrl(selectedForcedSrc, {
+    width: effectiveMobileMode ? 900 : 1600,
+  });
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [optimizedDesktopSrc, optimizedMobileSrc, optimizedForcedSrc]);
+
   const imgStyle: React.CSSProperties = {
     objectFit: config.objectFit || 'cover',
     objectPosition: objectPos,
@@ -439,29 +458,47 @@ function PromotionalSlideItem({
   return (
     <div className="relative h-full w-full shrink-0 overflow-hidden bg-slate-950">
       {/* Single-variant responsive image loading via <picture> in live mode or exact asset in forced preview */}
-      {forcedViewport === 'auto' && banner.mobileImageUrl ? (
+      {imageFailed || (!optimizedDesktopSrc && !optimizedForcedSrc) ? (
+        <div
+          aria-hidden="true"
+          className="h-full w-full bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950/80"
+        />
+      ) : forcedViewport === 'auto' && banner.mobileImageUrl ? (
         <picture className="block h-full w-full">
-          <source media="(max-width: 767px)" srcSet={banner.mobileImageUrl} />
+          <source media="(max-width: 767px)" srcSet={optimizedMobileSrc} />
+          {getLocalWebpSource(banner.desktopImageUrl || banner.mobileImageUrl) && (
+            <source
+              srcSet={getLocalWebpSource(banner.desktopImageUrl || banner.mobileImageUrl)}
+              type="image/webp"
+            />
+          )}
           <img
-            src={banner.desktopImageUrl || banner.mobileImageUrl}
+            src={optimizedDesktopSrc}
             alt={altText}
             loading={slideIndex === 0 ? 'eager' : 'lazy'}
             decoding={slideIndex === 0 ? 'sync' : 'async'}
             referrerPolicy="no-referrer"
+            onError={() => setImageFailed(true)}
             className="h-full w-full block"
             style={imgStyle}
           />
         </picture>
       ) : (
-        <img
-          src={selectedForcedSrc}
-          alt={altText}
-          loading={slideIndex === 0 ? 'eager' : 'lazy'}
-          decoding={slideIndex === 0 ? 'sync' : 'async'}
-          referrerPolicy="no-referrer"
-          className="h-full w-full block"
-          style={imgStyle}
-        />
+        <picture className="block h-full w-full">
+          {getLocalWebpSource(selectedForcedSrc) && (
+            <source srcSet={getLocalWebpSource(selectedForcedSrc)} type="image/webp" />
+          )}
+          <img
+            src={optimizedForcedSrc}
+            alt={altText}
+            loading={slideIndex === 0 ? 'eager' : 'lazy'}
+            decoding={slideIndex === 0 ? 'sync' : 'async'}
+            referrerPolicy="no-referrer"
+            onError={() => setImageFailed(true)}
+            className="h-full w-full block"
+            style={imgStyle}
+          />
+        </picture>
       )}
 
       {/* Contrast Protection Overlay */}

@@ -9,7 +9,7 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { DestructiveConfirmDialog } from '@/components/common/DestructiveConfirmDialog';
 import { ShopMediaLibrarySkeleton } from '@/components/shop/ShopSkeletons';
 import { uploadOptimizedShopImage } from '@/lib/shopImageOptimizer';
-import { optimizeImageUrl } from '@/lib/imageOptimization';
+import { SafeImage } from '@/components/common/SafeImage';
 import {
   Dialog,
   DialogContent,
@@ -289,12 +289,19 @@ export default function ShopMediaLibraryPage() {
               className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden shadow-xs flex flex-col"
             >
               <div className="relative h-44 bg-[var(--surface-secondary)] border-b border-[var(--border-subtle)] flex items-center justify-center overflow-hidden">
-                <img
-                  src={optimizeImageUrl(asset.url, { width: 420 })}
+                <SafeImage
+                  src={asset.url}
+                  optimize={{ width: 420 }}
                   alt={asset.altText || asset.fileName || 'Shop media'}
                   className="w-full h-full object-contain p-2"
                   loading="lazy"
                   decoding="async"
+                  fallback={
+                    <div className="w-full h-full flex flex-col items-center justify-center text-[var(--text-muted)] p-3 text-center">
+                      <Images className="w-7 h-7 opacity-45" />
+                      <span className="text-[11px] font-medium mt-1">Preview unavailable</span>
+                    </div>
+                  }
                 />
                 <Badge
                   variant="secondary"

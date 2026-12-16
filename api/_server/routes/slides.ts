@@ -14,7 +14,9 @@ import {
   uploadToCloudinary,
   uploadBase64ToCloudinary,
   isCloudinaryConfigured,
+  normalizeCloudinaryUrl,
 } from '../services/cloudinaryService';
+import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 import {
   getSlides,
   getSlideById,
@@ -58,7 +60,8 @@ const getSlidesHandler = async (req: Request, res: Response) => {
     return res.json(slides || []);
   } catch (err: any) {
     console.error('[GET SLIDES EXCEPTION]', err);
-    return res.status(500).json({ error: 'Failed to retrieve slides.' });
+    const status = typeof err?.status === 'number' ? err.status : 500;
+    return res.status(status).json({ error: err?.message || 'Failed to retrieve slides.' });
   }
 };
 
@@ -84,7 +87,8 @@ router.get('/:id', async (req: Request, res: Response) => {
     return res.json(slide);
   } catch (err: any) {
     console.error(`[GET SLIDE BY ID EXCEPTION: ${req.params.id}]`, err);
-    return res.status(500).json({ error: 'Failed to retrieve slide.' });
+    const status = typeof err?.status === 'number' ? err.status : 500;
+    return res.status(status).json({ error: err?.message || 'Failed to retrieve slide.' });
   }
 });
 
@@ -121,13 +125,13 @@ router.post(
           return res.json({
             success: true,
             storageProvider: 'CLOUDINARY',
-            url: result.secure_url,
+            url: normalizeCloudinaryUrl(result.secure_url || result.url),
             publicId: result.public_id,
           });
         }
 
         // Local asset storage fallback when Cloudinary is absent (dev/non-serverless only)
-        if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') {
+        if (!isLocalSnapshotEnabled()) {
           return res.status(503).json({
             error:
               'Cloud media storage (Cloudinary) is not configured in this production environment. Please configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.',
@@ -183,13 +187,13 @@ router.post(
           return res.json({
             success: true,
             storageProvider: 'CLOUDINARY',
-            url: result.secure_url,
+            url: normalizeCloudinaryUrl(result.secure_url || result.url),
             publicId: result.public_id,
           });
         }
 
         // Parse and save base64 locally fallback (dev/non-serverless only)
-        if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') {
+        if (!isLocalSnapshotEnabled()) {
           return res.status(503).json({
             error:
               'Cloud media storage (Cloudinary) is not configured in this production environment. Please configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.',
@@ -290,7 +294,8 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
     return res.status(201).json(created);
   } catch (err: any) {
     console.error('[CREATE SLIDE EXCEPTION]', err);
-    return res.status(500).json({ error: err?.message || 'Failed to save slide.' });
+    const status = typeof err?.status === 'number' ? err.status : 500;
+    return res.status(status).json({ error: err?.message || 'Failed to save slide.' });
   }
 });
 
@@ -314,7 +319,8 @@ router.put('/reorder', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async 
     return res.json({ success: true, message: 'Slides reordered successfully.' });
   } catch (err: any) {
     console.error('[REORDER SLIDES ERROR]', err);
-    return res.status(500).json({ error: 'Failed to reorder slides.' });
+    const status = typeof err?.status === 'number' ? err.status : 500;
+    return res.status(status).json({ error: err?.message || 'Failed to reorder slides.' });
   }
 });
 
@@ -342,7 +348,12 @@ const handleUpdateSlide = async (req: AuthRequest, res: Response) => {
     return res.json(updated);
   } catch (err: any) {
     console.error(`[UPDATE SLIDE EXCEPTION: ${req.params.id}]`, err);
-    const statusCode = err?.message?.includes('not found') ? 404 : 500;
+    const statusCode =
+      typeof err?.status === 'number'
+        ? err.status
+        : err?.message?.includes('not found')
+        ? 404
+        : 500;
     return res.status(statusCode).json({ error: err?.message || 'Failed to update slide.' });
   }
 };
@@ -408,7 +419,8 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (
     return res.json({ success: true, message: 'Slide deleted successfully.' });
   } catch (err: any) {
     console.error(`[DELETE SLIDE EXCEPTION: ${req.params.id}]`, err);
-    return res.status(500).json({ error: err?.message || 'Failed to delete slide.' });
+    const statusCode = typeof err?.status === 'number' ? err.status : 500;
+    return res.status(statusCode).json({ error: err?.message || 'Failed to delete slide.' });
   }
 });
 

@@ -14,10 +14,12 @@ import {
   testCloudinaryUpload,
   extractPublicIdFromUrl,
   isCloudinaryConfigured,
+  normalizeCloudinaryUrl,
 } from '../services/cloudinaryService';
 import { supabaseAdmin } from '../config/supabase';
 import { logAuditFromRequest } from '../services/auditService';
 import { validateSafeUploadedBuffer } from '../utils/securityHelpers';
+import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 
 const router = Router();
 
@@ -122,7 +124,7 @@ class StorageUnavailableError extends Error {
 }
 
 function saveVerifiedBufferLocally(buffer: Buffer, mime: string, ext: string) {
-  if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') {
+  if (!isLocalSnapshotEnabled()) {
     throw new StorageUnavailableError(
       'Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.'
     );
@@ -222,6 +224,8 @@ router.get('/documents', authenticate, authorize(UPLOAD_DOC_READ_ROLES), async (
     }
     if (docType) {
       docQuery = docQuery.eq('docType', docType);
+    } else {
+      docQuery = docQuery.neq('docType', 'LEADERSHIP_PHOTO');
     }
 
     const { data: docRows, error: docError } = await docQuery.limit(50);
@@ -320,11 +324,12 @@ router.post('/', authenticate, authorize(UPLOAD_STAFF_ROLES), upload.single('fil
           resourceType,
         });
 
+        const secureUrl = normalizeCloudinaryUrl(result.secure_url || result.url);
         return res.json({
           success: true,
           storageProvider: 'CLOUDINARY',
-          url: result.secure_url,
-          secureUrl: result.secure_url,
+          url: secureUrl,
+          secureUrl,
           publicId: result.public_id,
           format: result.format,
           bytes: result.bytes,
@@ -361,11 +366,12 @@ router.post('/', authenticate, authorize(UPLOAD_STAFF_ROLES), upload.single('fil
           resourceType,
         });
 
+        const secureUrl = normalizeCloudinaryUrl(result.secure_url || result.url);
         return res.json({
           success: true,
           storageProvider: 'CLOUDINARY',
-          url: result.secure_url,
-          secureUrl: result.secure_url,
+          url: secureUrl,
+          secureUrl,
           publicId: result.public_id,
           format: result.format,
           bytes: result.bytes,

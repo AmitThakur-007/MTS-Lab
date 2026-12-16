@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ShopCategoriesListSkeleton } from '@/components/shop/ShopSkeletons';
 import { uploadOptimizedShopImage } from '@/lib/shopImageOptimizer';
+import { SafeImage } from '@/components/common/SafeImage';
 import {
   Dialog,
   DialogContent,
@@ -402,11 +403,13 @@ export default function ShopCategoriesPage() {
               >
                 <div className="flex items-start gap-3">
                   <div className="w-12 h-12 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden shrink-0 flex items-center justify-center">
-                    {cat.imageUrl ? (
-                      <img src={cat.imageUrl} alt={cat.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <FolderTree className="w-5 h-5 text-[var(--text-muted)] opacity-60" />
-                    )}
+                    <SafeImage
+                      src={cat.imageUrl}
+                      optimize={{ width: 160 }}
+                      alt={cat.name}
+                      className="w-full h-full object-cover"
+                      fallback={<FolderTree className="w-5 h-5 text-[var(--text-muted)] opacity-60" />}
+                    />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
@@ -461,11 +464,13 @@ export default function ShopCategoriesPage() {
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-10 h-10 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden shrink-0 flex items-center justify-center">
-                          {cat.imageUrl ? (
-                            <img src={cat.imageUrl} alt={cat.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <FolderTree className="w-4 h-4 text-[var(--text-muted)] opacity-60" />
-                          )}
+                          <SafeImage
+                            src={cat.imageUrl}
+                            optimize={{ width: 120 }}
+                            alt={cat.name}
+                            className="w-full h-full object-cover"
+                            fallback={<FolderTree className="w-4 h-4 text-[var(--text-muted)] opacity-60" />}
+                          />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-extrabold text-[var(--text-primary)] truncate">{cat.name}</p>
@@ -521,11 +526,13 @@ export default function ShopCategoriesPage() {
                   <tr key={cat.id} className="hover:bg-[var(--surface-hover)]/60 transition-colors">
                     <td className="py-2.5 px-2.5 align-middle">
                       <div className="w-10 h-10 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden flex items-center justify-center">
-                        {cat.imageUrl ? (
-                          <img src={cat.imageUrl} alt={cat.name} className="w-full h-full object-cover" />
-                        ) : (
-                          <FolderTree className="w-4 h-4 text-[var(--text-muted)] opacity-60" />
-                        )}
+                        <SafeImage
+                          src={cat.imageUrl}
+                          optimize={{ width: 120 }}
+                          alt={cat.name}
+                          className="w-full h-full object-cover"
+                          fallback={<FolderTree className="w-4 h-4 text-[var(--text-muted)] opacity-60" />}
+                        />
                       </div>
                     </td>
                     <td className="py-2.5 px-2.5 align-middle min-w-0">
@@ -664,11 +671,13 @@ export default function ShopCategoriesPage() {
                 <Label className="text-xs font-bold">Category Image</Label>
                 <div className="flex items-center gap-3 p-3 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)]">
                   <div className="w-14 h-14 rounded-xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden shrink-0 flex items-center justify-center">
-                    {imageUrl ? (
-                      <img src={imageUrl} alt={name || 'Category'} className="w-full h-full object-cover" />
-                    ) : (
-                      <FolderTree className="w-5 h-5 text-[var(--text-muted)] opacity-50" />
-                    )}
+                    <SafeImage
+                      src={imageUrl}
+                      optimize={{ width: 160 }}
+                      alt={name || 'Category'}
+                      className="w-full h-full object-cover"
+                      fallback={<FolderTree className="w-5 h-5 text-[var(--text-muted)] opacity-50" />}
+                    />
                   </div>
                   <div className="flex-1 min-w-0 space-y-1.5">
                     <Input

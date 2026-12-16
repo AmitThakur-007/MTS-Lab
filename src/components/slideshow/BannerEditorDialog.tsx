@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { PromotionalBannerSlideshow } from '@/components/slideshow/PromotionalBannerSlideshow';
 import { uploadBannerImageWithProgress } from '@/lib/bannerImageUpload';
+import { SafeImage } from '@/components/common/SafeImage';
 import {
   BannerAspectRatioPreset,
   BannerCategoryRecord,
@@ -1287,10 +1288,10 @@ function ViewportMediaSection({
       {imageUrl ? (
         <div className="space-y-2">
           <div className="relative rounded-xl overflow-hidden border border-[var(--border-default)] bg-slate-900 h-44 flex items-center justify-center">
-            <img
+            <SafeImage
               src={imageUrl}
+              optimize={{ width: 900 }}
               alt={`${viewport} banner preview`}
-              referrerPolicy="no-referrer"
               className="h-full w-full"
               style={{
                 objectFit: config.objectFit,
@@ -1299,6 +1300,11 @@ function ViewportMediaSection({
                     ? `${config.focalX}% ${config.focalY}%`
                     : config.objectPosition,
               }}
+              fallback={
+                <span className="text-xs text-slate-400 font-medium px-3 text-center">
+                  Preview unavailable for this URL
+                </span>
+              }
             />
             <div className="absolute top-2 right-2 flex items-center gap-1.5">
               <Button

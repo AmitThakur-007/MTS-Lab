@@ -13,6 +13,7 @@ import { normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
 import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { recordWebVital } from '../services/telemetryService';
 import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
+import { getLeadershipPhotoOverrides } from '../services/leadershipPhotoStorage';
 import fs from 'fs';
 
 import path from 'path';
@@ -638,5 +639,26 @@ const handlePostWebVitals = (req: Request, res: Response) => {
 
 router.post('/vitals', handlePostWebVitals);
 router.post('/public/vitals', handlePostWebVitals);
+
+// GET /api/public/leadership-photos and /api/leadership-photos
+const handlePublicLeadershipPhotos = async (req: Request, res: Response) => {
+  try {
+    const { value: payload, status: cacheStatus } = await serverCache.getOrSet(
+      'public-leadership-photos:map',
+      { namespace: 'public-leadership-photos', ttlMs: 30_000, staleTtlMs: 120_000 },
+      () => getLeadershipPhotoOverrides()
+    );
+    return sendJsonWithEtag(req, res, payload, {
+      cacheControl: 'public, max-age=15, s-maxage=60, stale-while-revalidate=300',
+      cacheStatus,
+    });
+  } catch (err: any) {
+    console.error('[PUBLIC LEADERSHIP PHOTOS ERROR]', err?.message || err);
+    return res.status(500).json({ error: 'Failed to retrieve leadership photos.' });
+  }
+};
+
+router.get('/leadership-photos', handlePublicLeadershipPhotos);
+router.get('/public/leadership-photos', handlePublicLeadershipPhotos);
 
 export default router;

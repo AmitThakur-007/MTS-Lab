@@ -25,6 +25,17 @@ import { getProtectedAuditEvidence } from '../services/protectedAuditStorage';
 import { getPerformanceSummary } from '../services/telemetryService';
 import { escapeHtml, sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
 import { deleteAuthSessionsByUserId } from '../services/sessionSecurity';
+import {
+  isCloudinaryConfigured,
+  uploadToCloudinary,
+  normalizeCloudinaryUrl,
+} from '../services/cloudinaryService';
+import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
+import {
+  LEADERSHIP_TARGETS,
+  saveLeadershipPhotoOverride,
+} from '../services/leadershipPhotoStorage';
+import { serverCache } from '../services/serverCache';
 
 const router = Router();
 
@@ -582,20 +593,7 @@ router.post(['/applet', '/share/applet', '/'], authenticate, authorize(['SUPER_A
   }
 });
 
-// Explicit server-side allowlist for leadership targets mapping to immutable filenames
-const LEADERSHIP_TARGETS: Record<string, { filename: string; roleLabel: string }> = {
-  'ceo': { filename: 'sabita-thakur.jpg', roleLabel: 'CEO' },
-  'sabita-thakur': { filename: 'sabita-thakur.jpg', roleLabel: 'CEO' },
-  'sabita': { filename: 'sabita-thakur.jpg', roleLabel: 'CEO' },
-  'founder': { filename: 'manish-sharma.jpg', roleLabel: 'Founder' },
-  'manish-sharma': { filename: 'manish-sharma.jpg', roleLabel: 'Founder' },
-  'manish': { filename: 'manish-sharma.jpg', roleLabel: 'Founder' },
-  'technical-head': { filename: 'amit-sharma.jpg', roleLabel: 'Technical Head' },
-  'technical_head': { filename: 'amit-sharma.jpg', roleLabel: 'Technical Head' },
-  'technicalhead': { filename: 'amit-sharma.jpg', roleLabel: 'Technical Head' },
-  'amit-sharma': { filename: 'amit-sharma.jpg', roleLabel: 'Technical Head' },
-  'amit': { filename: 'amit-sharma.jpg', roleLabel: 'Technical Head' },
-};
+// Leadership target allowlist imported from leadershipPhotoStorage
 
 // Strict file signature (magic bytes) validation for images
 function validateImageSignature(buffer: Buffer): { valid: boolean; format?: string } {
@@ -691,91 +689,135 @@ router.post(
       }
 
       const filename = targetConfig.filename;
-      const publicDir = path.join(process.cwd(), 'public', 'images', 'team');
-      const publicFilePath = path.join(publicDir, filename);
-      const tempFilename = `.${filename}.${Date.now()}-${uuidv4().substring(0, 8)}.tmp`;
-      const tempFilePath = path.join(publicDir, tempFilename);
+      const canonicalKey = targetConfig.canonicalKey;
+      let publicUrl = '';
+      let uploadedPublicId: string | null = null;
+      let storageProvider: 'CLOUDINARY' | 'LOCAL_STORAGE' = 'LOCAL_STORAGE';
 
-      try {
-        if (!fs.existsSync(publicDir)) {
-          fs.mkdirSync(publicDir, { recursive: true });
-        }
-
-        // Step 1: Write to temporary file first (preserves existing image if write fails)
-        fs.writeFileSync(tempFilePath, fileBuffer);
-
-        // Step 2: Verify written file integrity
-        if (!fs.existsSync(tempFilePath) || fs.statSync(tempFilePath).size !== fileBuffer.length) {
-          throw new Error('Verification of written temporary image failed.');
-        }
-
-        // Step 3: Atomically overwrite existing image
-        fs.renameSync(tempFilePath, publicFilePath);
-      } catch (writeErr: any) {
-        if (fs.existsSync(tempFilePath)) {
-          try { fs.unlinkSync(tempFilePath); } catch (_) {}
-        }
-        const code = writeErr?.code;
-        console.error('[LEADERSHIP PHOTO STORAGE ERROR]', writeErr?.message || writeErr);
-        if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
+      if (isCloudinaryConfigured()) {
+        const result = await uploadToCloudinary(fileBuffer, {
+          folder: 'mts_lab/leadership',
+          publicId: canonicalKey,
+          overwrite: true,
+          resourceType: 'image',
+          tags: ['mts_lab', 'leadership', canonicalKey],
+        });
+        publicUrl = normalizeCloudinaryUrl(result.secure_url || result.url);
+        uploadedPublicId = result.public_id || null;
+        storageProvider = 'CLOUDINARY';
+      } else {
+        if (!isLocalSnapshotEnabled()) {
           return res.status(503).json({
-            error: 'Server filesystem is read-only in this deployment. Configure persistent cloud media storage for runtime photo updates.',
+            error:
+              'Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.',
           });
         }
-        return res.status(500).json({ error: 'Failed to safely store the new leadership photo.' });
-      }
 
-      // Step 4: Mirror to dist directory if production build exists
-      const distRoot = path.join(process.cwd(), 'dist');
-      if (fs.existsSync(distRoot)) {
+        const publicDir = path.join(process.cwd(), 'public', 'images', 'team');
+        const publicFilePath = path.join(publicDir, filename);
+        const tempFilename = `.${filename}.${Date.now()}-${uuidv4().substring(0, 8)}.tmp`;
+        const tempFilePath = path.join(publicDir, tempFilename);
+
         try {
-          const distDir = path.join(distRoot, 'images', 'team');
-          if (!fs.existsSync(distDir)) {
-            fs.mkdirSync(distDir, { recursive: true });
+          if (!fs.existsSync(publicDir)) {
+            fs.mkdirSync(publicDir, { recursive: true });
           }
-          const distFilePath = path.join(distDir, filename);
-          const distTemp = path.join(distDir, tempFilename);
-          fs.writeFileSync(distTemp, fileBuffer);
-          fs.renameSync(distTemp, distFilePath);
-        } catch (_) {}
+
+          // Step 1: Write to temporary file first (preserves existing image if write fails)
+          fs.writeFileSync(tempFilePath, fileBuffer);
+
+          // Step 2: Verify written file integrity
+          if (!fs.existsSync(tempFilePath) || fs.statSync(tempFilePath).size !== fileBuffer.length) {
+            throw new Error('Verification of written temporary image failed.');
+          }
+
+          // Step 3: Atomically overwrite existing image
+          fs.renameSync(tempFilePath, publicFilePath);
+        } catch (writeErr: any) {
+          if (fs.existsSync(tempFilePath)) {
+            try { fs.unlinkSync(tempFilePath); } catch (_) {}
+          }
+          const code = writeErr?.code;
+          console.error('[LEADERSHIP PHOTO STORAGE ERROR]', writeErr?.message || writeErr);
+          if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
+            return res.status(503).json({
+              error: 'Server filesystem is read-only in this deployment. Configure persistent cloud media storage for runtime photo updates.',
+            });
+          }
+          return res.status(500).json({ error: 'Failed to safely store the new leadership photo.' });
+        }
+
+        // Mirror to dist directory if production build exists
+        const distRoot = path.join(process.cwd(), 'dist');
+        if (fs.existsSync(distRoot)) {
+          try {
+            const distDir = path.join(distRoot, 'images', 'team');
+            if (!fs.existsSync(distDir)) {
+              fs.mkdirSync(distDir, { recursive: true });
+            }
+            const distFilePath = path.join(distDir, filename);
+            const distTemp = path.join(distDir, tempFilename);
+            fs.writeFileSync(distTemp, fileBuffer);
+            fs.renameSync(distTemp, distFilePath);
+          } catch (_) {}
+        }
+
+        // Mirror to src/assets/team backup if present
+        const assetDir = path.join(process.cwd(), 'src', 'assets', 'team');
+        if (fs.existsSync(assetDir)) {
+          try {
+            const assetFilePath = path.join(assetDir, filename);
+            fs.writeFileSync(assetFilePath, fileBuffer);
+          } catch (_) {}
+        }
+
+        publicUrl = `/images/team/${filename}?v=${Date.now()}`;
       }
 
-      // Mirror to src/assets/team backup if present
-      const assetDir = path.join(process.cwd(), 'src', 'assets', 'team');
-      if (fs.existsSync(assetDir)) {
-        try {
-          const assetFilePath = path.join(assetDir, filename);
-          fs.writeFileSync(assetFilePath, fileBuffer);
-        } catch (_) {}
-      }
+      // Persist authoritative URL override across restarts / serverless invocations
+      await saveLeadershipPhotoOverride({
+        canonicalKey,
+        url: publicUrl,
+        publicId: uploadedPublicId,
+        storageProvider,
+        bytes: fileBuffer.length,
+        format: signatureCheck.format || 'jpg',
+        uploadedById: req.user?.id || null,
+        uploadedByName: req.user?.name || req.user?.email || null,
+      });
 
-      const timestamp = Date.now();
-      const publicUrl = `/images/team/${filename}?v=${timestamp}`;
+      serverCache.invalidateNamespace('public-leadership-photos');
 
-      // Step 5: Secure audit logging
+      // Secure audit logging
       await logAudit({
         userId: req.user?.id || 'system',
         userEmail: req.user?.email || 'admin@mtslab.com',
         action: 'UPDATE_LEADERSHIP_PHOTO',
         resource: 'LeadershipTeam',
+        resourceId: canonicalKey,
         details: {
           target: rawTarget,
+          canonicalKey,
           role: targetConfig.roleLabel,
           filename,
+          url: publicUrl,
+          publicId: uploadedPublicId,
+          storageProvider,
           size: fileBuffer.length,
           actorRole: req.user?.role,
           format: signatureCheck.format,
         },
       });
 
-      // Step 6: Realtime broadcast
-      await broadcastServerChange('AppSetting', 'UPDATE', `team-photo-${rawTarget}`);
+      // Realtime broadcast
+      await broadcastServerChange('AppSetting', 'UPDATE', `team-photo-${canonicalKey}`);
 
       return res.json({
         success: true,
         message: `Successfully updated ${targetConfig.roleLabel} photo.`,
         url: publicUrl,
-        target: rawTarget,
+        storageProvider,
+        target: canonicalKey,
       });
     } catch (err: any) {
       console.error('[UPDATE LEADERSHIP PHOTO ERROR]', err?.message || err);

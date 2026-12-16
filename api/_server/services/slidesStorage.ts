@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
 import { broadcastServerChange } from './realtimeSync';
 import { deleteFromCloudinary, isCloudinaryConfigured } from './cloudinaryService';
+import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 
 export interface HomeSlideRecord {
   id: string;
@@ -116,12 +117,11 @@ export function deriveSlideDefaults(slide: Partial<HomeSlideRecord>): {
 const DATA_DIR = path.join(process.cwd(), 'data');
 const SLIDES_FILE = path.join(DATA_DIR, 'home_slides.json');
 
-// Ensure data directory exists
-if (!fs.existsSync(DATA_DIR)) {
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  } catch (e) {
-    console.warn('[STORAGE DIR INIT WARN]', e);
+export class SlidesStorageUnavailableError extends Error {
+  status = 503;
+  constructor(message: string) {
+    super(message);
+    this.name = 'SlidesStorageUnavailableError';
   }
 }
 
@@ -213,6 +213,9 @@ function isPresetAsset(url: string): boolean {
 }
 
 function loadLocalFile(): HomeSlideRecord[] {
+  if (!isLocalSnapshotEnabled()) {
+    return INITIAL_PRESET_SLIDES;
+  }
   try {
     if (fs.existsSync(SLIDES_FILE)) {
       const content = fs.readFileSync(SLIDES_FILE, 'utf-8');
@@ -228,8 +231,11 @@ function loadLocalFile(): HomeSlideRecord[] {
 }
 
 function saveLocalFile(data: HomeSlideRecord[]): void {
-  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) return;
+  if (!isLocalSnapshotEnabled()) return;
   try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
     const tempPath = `${SLIDES_FILE}.tmp.${Date.now()}`;
     fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf-8');
     fs.renameSync(tempPath, SLIDES_FILE);
@@ -243,7 +249,7 @@ function saveLocalFile(data: HomeSlideRecord[]): void {
  */
 export async function initializeSlidesStorage(): Promise<void> {
   if (slidesCache.size === 0) {
-    const local = loadLocalFile();
+    const local = isLocalSnapshotEnabled() ? loadLocalFile() : INITIAL_PRESET_SLIDES;
     local.forEach(s => slidesCache.set(s.id, s));
   }
 }
@@ -268,7 +274,9 @@ export async function getSlides(onlyActive: boolean = false): Promise<HomeSlideR
     const { data: supaSlides, error } = await query;
 
     if (!error && Array.isArray(supaSlides)) {
-      const localMap = new Map(loadLocalFile().map(s => [s.id, s]));
+      const localMap = isLocalSnapshotEnabled()
+        ? new Map(loadLocalFile().map(s => [s.id, s]))
+        : slidesCache;
       const normalized: HomeSlideRecord[] = supaSlides.map((s: any) => {
         const local = localMap.get(String(s.id));
         const derived = deriveSlideDefaults({
@@ -352,7 +360,7 @@ export async function getSlideById(id: string): Promise<HomeSlideRecord | null> 
       .maybeSingle();
 
     if (!error && data) {
-      const local = slidesCache.get(id) || loadLocalFile().find(s => s.id === id);
+      const local = slidesCache.get(id) || (isLocalSnapshotEnabled() ? loadLocalFile().find(s => s.id === id) : undefined);
       const derived = deriveSlideDefaults({
         title: data.title,
         category: local?.category,
@@ -442,27 +450,26 @@ export async function createSlide(slideData: Partial<HomeSlideRecord>, userId?: 
   };
 
   // 1. Authoritative persist in Supabase (known columns only)
-  try {
-    const supaPayload = {
-      id: newSlide.id,
-      title: newSlide.title,
-      description: newSlide.description,
-      imageUrl: newSlide.imageUrl,
-      buttonText: newSlide.buttonText,
-      buttonLink: newSlide.buttonLink,
-      displayOrder: newSlide.displayOrder,
-      status: newSlide.status,
-      createdBy: newSlide.createdBy,
-      updatedBy: newSlide.updatedBy,
-      createdAt: newSlide.createdAt,
-      updatedAt: newSlide.updatedAt,
-    };
-    const { error } = await supabaseAdmin.from('HomeSlide').upsert([supaPayload]);
-    if (error) {
-      console.error('[SUPABASE SLIDE CREATE ERROR]', error);
+  const supaPayload = {
+    id: newSlide.id,
+    title: newSlide.title,
+    description: newSlide.description,
+    imageUrl: newSlide.imageUrl,
+    buttonText: newSlide.buttonText,
+    buttonLink: newSlide.buttonLink,
+    displayOrder: newSlide.displayOrder,
+    status: newSlide.status,
+    createdBy: newSlide.createdBy,
+    updatedBy: newSlide.updatedBy,
+    createdAt: newSlide.createdAt,
+    updatedAt: newSlide.updatedAt,
+  };
+  const { error } = await supabaseAdmin.from('HomeSlide').upsert([supaPayload]);
+  if (error) {
+    console.error('[SUPABASE SLIDE CREATE ERROR]', error);
+    if (!isLocalSnapshotEnabled()) {
+      throw new SlidesStorageUnavailableError(error.message || 'Database persistence unavailable for slides.');
     }
-  } catch (err: any) {
-    console.warn('[SUPABASE SLIDE CREATE EXCEPTION]', err?.message || err);
   }
 
   // 2. Update memory cache and local file with full rich object
@@ -514,27 +521,26 @@ export async function updateSlide(id: string, updates: Partial<HomeSlideRecord>,
   };
 
   // 1. Authoritative update in Supabase database FIRST (known columns only)
-  try {
-    const { error } = await supabaseAdmin
-      .from('HomeSlide')
-      .update({
-        title: updated.title,
-        description: updated.description,
-        imageUrl: updated.imageUrl,
-        buttonText: updated.buttonText,
-        buttonLink: updated.buttonLink,
-        displayOrder: updated.displayOrder,
-        status: updated.status,
-        updatedBy: updated.updatedBy,
-        updatedAt: updated.updatedAt,
-      })
-      .eq('id', id);
+  const { error } = await supabaseAdmin
+    .from('HomeSlide')
+    .update({
+      title: updated.title,
+      description: updated.description,
+      imageUrl: updated.imageUrl,
+      buttonText: updated.buttonText,
+      buttonLink: updated.buttonLink,
+      displayOrder: updated.displayOrder,
+      status: updated.status,
+      updatedBy: updated.updatedBy,
+      updatedAt: updated.updatedAt,
+    })
+    .eq('id', id);
 
-    if (error) {
-      console.error('[SUPABASE SLIDE UPDATE ERROR]', error);
+  if (error) {
+    console.error('[SUPABASE SLIDE UPDATE ERROR]', error);
+    if (!isLocalSnapshotEnabled()) {
+      throw new SlidesStorageUnavailableError(error.message || 'Database persistence unavailable for slide update.');
     }
-  } catch (err: any) {
-    console.warn('[SUPABASE SLIDE UPDATE EXCEPTION]', err?.message || err);
   }
 
   // 2. Synchronize local cache and disk file with full rich object
@@ -592,12 +598,13 @@ export async function reorderSlides(items: { id: string; displayOrder: number }[
       slidesCache.set(item.id, existing);
     }
 
-    try {
-      await supabaseAdmin
-        .from('HomeSlide')
-        .update({ displayOrder: item.displayOrder, updatedAt: now })
-        .eq('id', item.id);
-    } catch (_) { }
+    const { error } = await supabaseAdmin
+      .from('HomeSlide')
+      .update({ displayOrder: item.displayOrder, updatedAt: now })
+      .eq('id', item.id);
+    if (error && !isLocalSnapshotEnabled()) {
+      throw new SlidesStorageUnavailableError(error.message || 'Database persistence unavailable for slide reorder.');
+    }
   }
 
   saveLocalFile(Array.from(slidesCache.values()));
@@ -617,13 +624,12 @@ export async function deleteSlide(id: string): Promise<void> {
   }
 
   // 1. Authoritative delete from Supabase
-  try {
-    const { error } = await supabaseAdmin.from('HomeSlide').delete().eq('id', id);
-    if (error) {
-      console.error('[SUPABASE SLIDE DELETE ERROR]', error);
+  const { error } = await supabaseAdmin.from('HomeSlide').delete().eq('id', id);
+  if (error) {
+    console.error('[SUPABASE SLIDE DELETE ERROR]', error);
+    if (!isLocalSnapshotEnabled()) {
+      throw new SlidesStorageUnavailableError(error.message || 'Database persistence unavailable for slide deletion.');
     }
-  } catch (err: any) {
-    console.warn('[SUPABASE SLIDE DELETE EXCEPTION]', err?.message || err);
   }
 
   // 2. Remove from memory cache & local backup

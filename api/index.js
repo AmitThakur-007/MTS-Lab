@@ -1,8 +1,8 @@
 // api/_server/app.ts
 import express from "express";
 import cookieParser from "cookie-parser";
-import path17 from "path";
-import fs17 from "fs";
+import path19 from "path";
+import fs19 from "fs";
 
 // api/_server/routes/auth.ts
 import { Router } from "express";
@@ -2068,12 +2068,12 @@ function hashRefreshToken(rawToken) {
 function getClientIp(req) {
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
-function getCookieBaseOptions(path18 = "/api") {
+function getCookieBaseOptions(path20 = "/api") {
   return {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
-    path: path18
+    path: path20
   };
 }
 function setAuthCookies(res, token, refreshToken) {
@@ -17669,8 +17669,8 @@ var repairDamage_default = router10;
 
 // api/_server/routes/repairPrices.ts
 import { Router as Router11 } from "express";
-import fs3 from "fs";
-import path3 from "path";
+import fs4 from "fs";
+import path4 from "path";
 import multer3 from "multer";
 import { v4 as uuidv415 } from "uuid";
 
@@ -17917,6 +17917,75 @@ function sanitizeServiceDescription(service, description) {
   sanitized = sanitized.replace(/\bwarrant(?:y|ies)\b/gi, "quality verification");
   sanitized = sanitized.replace(/[ \t]{2,}/g, " ").replace(/\s*,\s*\./g, ".").replace(/\n{3,}/g, "\n\n").trim();
   return sanitized;
+}
+
+// api/_server/utils/localSnapshot.ts
+import fs3 from "fs";
+import path3 from "path";
+function isServerlessRuntime() {
+  return Boolean(
+    process.env.VERCEL === "1" || process.env.VERCEL === "true" || Boolean(process.env.VERCEL_ENV) || Boolean(process.env.VERCEL_URL) || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME) || Boolean(process.env.LAMBDA_TASK_ROOT) || process.cwd().startsWith("/var/task")
+  );
+}
+function isLocalSnapshotEnabled() {
+  if (isServerlessRuntime()) return false;
+  if (process.env.NODE_ENV === "production") return false;
+  return true;
+}
+function isMissingSchemaError(err) {
+  if (!err || typeof err !== "object") return false;
+  const record = err;
+  const code = String(record.code || "").toUpperCase();
+  const msg = String(record.message || record.details || "").toLowerCase();
+  return code === "42P01" || code === "42703" || code === "PGRST205" || code === "PGRST204" || msg.includes("could not find the table") || msg.includes("relation") && msg.includes("does not exist") || msg.includes("column") && msg.includes("does not exist");
+}
+function readLocalSnapshotJson(filePath, fallback, logContext = "LOCAL_SNAPSHOT_READ") {
+  if (!isLocalSnapshotEnabled()) {
+    return fallback();
+  }
+  try {
+    if (fs3.existsSync(filePath)) {
+      const raw = fs3.readFileSync(filePath, "utf-8");
+      return JSON.parse(raw);
+    }
+  } catch (err) {
+    const e = err;
+    console.warn(`[${logContext}] Failed to read local snapshot`, {
+      file: path3.basename(filePath),
+      code: e?.code || "PARSE_ERROR",
+      message: e?.message || "Unknown read error"
+    });
+  }
+  return fallback();
+}
+function writeLocalSnapshotJson(filePath, payload, logContext = "LOCAL_SNAPSHOT_WRITE") {
+  if (!isLocalSnapshotEnabled()) {
+    return false;
+  }
+  const dir = path3.dirname(filePath);
+  const tmpPath = `${filePath}.${process.pid}.tmp`;
+  try {
+    if (!fs3.existsSync(dir)) {
+      fs3.mkdirSync(dir, { recursive: true });
+    }
+    fs3.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), "utf-8");
+    fs3.renameSync(tmpPath, filePath);
+    return true;
+  } catch (err) {
+    const e = err;
+    try {
+      if (fs3.existsSync(tmpPath)) {
+        fs3.unlinkSync(tmpPath);
+      }
+    } catch {
+    }
+    console.warn(`[${logContext}] Failed to persist local snapshot`, {
+      file: path3.basename(filePath),
+      code: e?.code || "WRITE_ERROR",
+      message: e?.message || "Unknown write error"
+    });
+    return false;
+  }
 }
 
 // api/_server/services/repairPriceImportExportService.ts
@@ -19559,14 +19628,17 @@ function getFolderKey2(brand, model, category) {
   return `${normSeg(brand)}|${normSeg(model)}|${normSeg(category)}`;
 }
 function getFolderStoreCandidatePaths() {
+  if (!isLocalSnapshotEnabled()) {
+    return [];
+  }
   const candidates = [];
   try {
-    candidates.push(path3.join(process.cwd(), "data", "repair_price_folders.json"));
+    candidates.push(path4.join(process.cwd(), "data", "repair_price_folders.json"));
   } catch (_) {
   }
   try {
     const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
-    candidates.push(path3.join(tmpDir, "repair_price_folders.json"));
+    candidates.push(path4.join(tmpDir, "repair_price_folders.json"));
   } catch (_) {
   }
   return candidates;
@@ -19574,10 +19646,11 @@ function getFolderStoreCandidatePaths() {
 function ensureFoldersHydrated() {
   if (foldersHydrated) return;
   foldersHydrated = true;
+  if (!isLocalSnapshotEnabled()) return;
   for (const filePath of getFolderStoreCandidatePaths()) {
     try {
-      if (fs3.existsSync(filePath)) {
-        const raw = fs3.readFileSync(filePath, "utf-8");
+      if (fs4.existsSync(filePath)) {
+        const raw = fs4.readFileSync(filePath, "utf-8");
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
           parsed.forEach((f) => {
@@ -19602,15 +19675,18 @@ function ensureFoldersHydrated() {
   }
 }
 function persistCustomFolders() {
+  if (!isLocalSnapshotEnabled()) {
+    return;
+  }
   const list = Array.from(customRepairFoldersRegistry.values());
   const payload = JSON.stringify(list, null, 2);
   for (const filePath of getFolderStoreCandidatePaths()) {
     try {
-      const dir = path3.dirname(filePath);
-      if (!fs3.existsSync(dir)) {
-        fs3.mkdirSync(dir, { recursive: true });
+      const dir = path4.dirname(filePath);
+      if (!fs4.existsSync(dir)) {
+        fs4.mkdirSync(dir, { recursive: true });
       }
-      fs3.writeFileSync(filePath, payload, "utf-8");
+      fs4.writeFileSync(filePath, payload, "utf-8");
     } catch (_) {
     }
   }
@@ -20773,8 +20849,8 @@ var repairPrices_default = router11;
 // api/_server/routes/slides.ts
 import { Router as Router12 } from "express";
 import multer4 from "multer";
-import fs5 from "fs";
-import path5 from "path";
+import fs6 from "fs";
+import path6 from "path";
 import { v4 as uuidv417 } from "uuid";
 
 // api/_server/services/cloudinaryService.ts
@@ -20992,20 +21068,34 @@ async function uploadPdfToCloudinary(pdfInput, docType = "GENERAL", referenceId)
     });
   }
 }
+function normalizeCloudinaryUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (/^http:\/\/res\.cloudinary\.com\//i.test(trimmed)) {
+    return trimmed.replace(/^http:\/\//i, "https://");
+  }
+  return trimmed;
+}
 function extractPublicIdFromUrl(url) {
   if (!url || typeof url !== "string") return null;
-  if (!url.includes("cloudinary.com")) {
-    if (url.startsWith("mts_lab/")) return url;
+  const trimmed = url.trim();
+  if (!trimmed.toLowerCase().includes("cloudinary.com")) {
+    if (trimmed.startsWith("mts_lab/") || trimmed.startsWith("mts_slides/")) return trimmed;
     return null;
   }
   try {
-    const urlObj = new URL(url);
+    const urlObj = new URL(trimmed);
     const parts = urlObj.pathname.split("/");
     const uploadIdx = parts.findIndex((p) => p === "upload");
     if (uploadIdx === -1) return null;
     const afterUpload = parts.slice(uploadIdx + 1);
-    const withoutVersion = afterUpload.filter((p) => !/^v\d+$/.test(p));
-    const fullPath = withoutVersion.join("/");
+    const cleaned = afterUpload.filter((p) => {
+      if (!p) return false;
+      if (/^v\d+$/.test(p)) return false;
+      if (p.includes(",") || /^(f_|q_|w_|h_|c_|dpr_|g_|ar_|e_)/.test(p)) return false;
+      return true;
+    });
+    const fullPath = cleaned.join("/");
     return fullPath.replace(/\.[^/.]+$/, "");
   } catch {
     return null;
@@ -21046,8 +21136,8 @@ async function deleteFromCloudinary(publicIdOrUrl, resourceType = "image") {
 }
 
 // api/_server/services/slidesStorage.ts
-import fs4 from "fs";
-import path4 from "path";
+import fs5 from "fs";
+import path5 from "path";
 import { v4 as uuidv416 } from "uuid";
 function deriveSlideDefaults(slide) {
   const title = (slide.title || "").toLowerCase();
@@ -21091,15 +21181,15 @@ function deriveSlideDefaults(slide) {
     overlayIntensity: slide.overlayIntensity || "heavy"
   };
 }
-var DATA_DIR3 = path4.join(process.cwd(), "data");
-var SLIDES_FILE = path4.join(DATA_DIR3, "home_slides.json");
-if (!fs4.existsSync(DATA_DIR3)) {
-  try {
-    fs4.mkdirSync(DATA_DIR3, { recursive: true });
-  } catch (e) {
-    console.warn("[STORAGE DIR INIT WARN]", e);
+var DATA_DIR3 = path5.join(process.cwd(), "data");
+var SLIDES_FILE = path5.join(DATA_DIR3, "home_slides.json");
+var SlidesStorageUnavailableError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.status = 503;
+    this.name = "SlidesStorageUnavailableError";
   }
-}
+};
 var INITIAL_PRESET_SLIDES = [
   {
     id: "51a6593c-8b46-4b18-ba7f-9fe1eefc7f21",
@@ -21184,9 +21274,12 @@ function isPresetAsset(url) {
   return url.startsWith("/assets/") || url.includes("/assets/images/") || !url.includes("cloudinary.com") && !url.startsWith("http");
 }
 function loadLocalFile3() {
+  if (!isLocalSnapshotEnabled()) {
+    return INITIAL_PRESET_SLIDES;
+  }
   try {
-    if (fs4.existsSync(SLIDES_FILE)) {
-      const content = fs4.readFileSync(SLIDES_FILE, "utf-8");
+    if (fs5.existsSync(SLIDES_FILE)) {
+      const content = fs5.readFileSync(SLIDES_FILE, "utf-8");
       const parsed = JSON.parse(content);
       if (Array.isArray(parsed) && parsed.length > 0) {
         return parsed;
@@ -21198,18 +21291,21 @@ function loadLocalFile3() {
   return INITIAL_PRESET_SLIDES;
 }
 function saveLocalFile3(data) {
-  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) return;
+  if (!isLocalSnapshotEnabled()) return;
   try {
+    if (!fs5.existsSync(DATA_DIR3)) {
+      fs5.mkdirSync(DATA_DIR3, { recursive: true });
+    }
     const tempPath = `${SLIDES_FILE}.tmp.${Date.now()}`;
-    fs4.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
-    fs4.renameSync(tempPath, SLIDES_FILE);
+    fs5.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
+    fs5.renameSync(tempPath, SLIDES_FILE);
   } catch (err) {
     console.warn(`[STORAGE LOCAL WRITE WARN: ${SLIDES_FILE}]`, err?.message || err);
   }
 }
 async function initializeSlidesStorage() {
   if (slidesCache.size === 0) {
-    const local = loadLocalFile3();
+    const local = isLocalSnapshotEnabled() ? loadLocalFile3() : INITIAL_PRESET_SLIDES;
     local.forEach((s) => slidesCache.set(s.id, s));
   }
 }
@@ -21222,7 +21318,7 @@ async function getSlides(onlyActive = false) {
     }
     const { data: supaSlides, error } = await query;
     if (!error && Array.isArray(supaSlides)) {
-      const localMap = new Map(loadLocalFile3().map((s) => [s.id, s]));
+      const localMap = isLocalSnapshotEnabled() ? new Map(loadLocalFile3().map((s) => [s.id, s])) : slidesCache;
       const normalized = supaSlides.map((s) => {
         const local = localMap.get(String(s.id));
         const derived = deriveSlideDefaults({
@@ -21287,7 +21383,7 @@ async function getSlideById(id) {
   try {
     const { data, error } = await supabaseAdmin.from("HomeSlide").select("*").eq("id", id).maybeSingle();
     if (!error && data) {
-      const local = slidesCache.get(id) || loadLocalFile3().find((s) => s.id === id);
+      const local = slidesCache.get(id) || (isLocalSnapshotEnabled() ? loadLocalFile3().find((s) => s.id === id) : void 0);
       const derived = deriveSlideDefaults({
         title: data.title,
         category: local?.category,
@@ -21363,27 +21459,26 @@ async function createSlide(slideData, userId) {
     createdAt: now,
     updatedAt: now
   };
-  try {
-    const supaPayload = {
-      id: newSlide.id,
-      title: newSlide.title,
-      description: newSlide.description,
-      imageUrl: newSlide.imageUrl,
-      buttonText: newSlide.buttonText,
-      buttonLink: newSlide.buttonLink,
-      displayOrder: newSlide.displayOrder,
-      status: newSlide.status,
-      createdBy: newSlide.createdBy,
-      updatedBy: newSlide.updatedBy,
-      createdAt: newSlide.createdAt,
-      updatedAt: newSlide.updatedAt
-    };
-    const { error } = await supabaseAdmin.from("HomeSlide").upsert([supaPayload]);
-    if (error) {
-      console.error("[SUPABASE SLIDE CREATE ERROR]", error);
+  const supaPayload = {
+    id: newSlide.id,
+    title: newSlide.title,
+    description: newSlide.description,
+    imageUrl: newSlide.imageUrl,
+    buttonText: newSlide.buttonText,
+    buttonLink: newSlide.buttonLink,
+    displayOrder: newSlide.displayOrder,
+    status: newSlide.status,
+    createdBy: newSlide.createdBy,
+    updatedBy: newSlide.updatedBy,
+    createdAt: newSlide.createdAt,
+    updatedAt: newSlide.updatedAt
+  };
+  const { error } = await supabaseAdmin.from("HomeSlide").upsert([supaPayload]);
+  if (error) {
+    console.error("[SUPABASE SLIDE CREATE ERROR]", error);
+    if (!isLocalSnapshotEnabled()) {
+      throw new SlidesStorageUnavailableError(error.message || "Database persistence unavailable for slides.");
     }
-  } catch (err) {
-    console.warn("[SUPABASE SLIDE CREATE EXCEPTION]", err?.message || err);
   }
   slidesCache.set(id, newSlide);
   saveLocalFile3(Array.from(slidesCache.values()));
@@ -21421,23 +21516,22 @@ async function updateSlide(id, updates, userId) {
     updatedAt: now,
     updatedBy: userId || existing.updatedBy || null
   };
-  try {
-    const { error } = await supabaseAdmin.from("HomeSlide").update({
-      title: updated.title,
-      description: updated.description,
-      imageUrl: updated.imageUrl,
-      buttonText: updated.buttonText,
-      buttonLink: updated.buttonLink,
-      displayOrder: updated.displayOrder,
-      status: updated.status,
-      updatedBy: updated.updatedBy,
-      updatedAt: updated.updatedAt
-    }).eq("id", id);
-    if (error) {
-      console.error("[SUPABASE SLIDE UPDATE ERROR]", error);
+  const { error } = await supabaseAdmin.from("HomeSlide").update({
+    title: updated.title,
+    description: updated.description,
+    imageUrl: updated.imageUrl,
+    buttonText: updated.buttonText,
+    buttonLink: updated.buttonLink,
+    displayOrder: updated.displayOrder,
+    status: updated.status,
+    updatedBy: updated.updatedBy,
+    updatedAt: updated.updatedAt
+  }).eq("id", id);
+  if (error) {
+    console.error("[SUPABASE SLIDE UPDATE ERROR]", error);
+    if (!isLocalSnapshotEnabled()) {
+      throw new SlidesStorageUnavailableError(error.message || "Database persistence unavailable for slide update.");
     }
-  } catch (err) {
-    console.warn("[SUPABASE SLIDE UPDATE EXCEPTION]", err?.message || err);
   }
   slidesCache.set(id, updated);
   saveLocalFile3(Array.from(slidesCache.values()));
@@ -21471,9 +21565,9 @@ async function reorderSlides(items) {
       existing.updatedAt = now;
       slidesCache.set(item.id, existing);
     }
-    try {
-      await supabaseAdmin.from("HomeSlide").update({ displayOrder: item.displayOrder, updatedAt: now }).eq("id", item.id);
-    } catch (_) {
+    const { error } = await supabaseAdmin.from("HomeSlide").update({ displayOrder: item.displayOrder, updatedAt: now }).eq("id", item.id);
+    if (error && !isLocalSnapshotEnabled()) {
+      throw new SlidesStorageUnavailableError(error.message || "Database persistence unavailable for slide reorder.");
     }
   }
   saveLocalFile3(Array.from(slidesCache.values()));
@@ -21485,13 +21579,12 @@ async function deleteSlide(id) {
   if (!existing) {
     return;
   }
-  try {
-    const { error } = await supabaseAdmin.from("HomeSlide").delete().eq("id", id);
-    if (error) {
-      console.error("[SUPABASE SLIDE DELETE ERROR]", error);
+  const { error } = await supabaseAdmin.from("HomeSlide").delete().eq("id", id);
+  if (error) {
+    console.error("[SUPABASE SLIDE DELETE ERROR]", error);
+    if (!isLocalSnapshotEnabled()) {
+      throw new SlidesStorageUnavailableError(error.message || "Database persistence unavailable for slide deletion.");
     }
-  } catch (err) {
-    console.warn("[SUPABASE SLIDE DELETE EXCEPTION]", err?.message || err);
   }
   slidesCache.delete(id);
   saveLocalFile3(Array.from(slidesCache.values()));
@@ -21559,7 +21652,8 @@ var getSlidesHandler = async (req, res) => {
     return res.json(slides || []);
   } catch (err) {
     console.error("[GET SLIDES EXCEPTION]", err);
-    return res.status(500).json({ error: "Failed to retrieve slides." });
+    const status = typeof err?.status === "number" ? err.status : 500;
+    return res.status(status).json({ error: err?.message || "Failed to retrieve slides." });
   }
 };
 router12.get("/", getSlidesHandler);
@@ -21579,7 +21673,8 @@ router12.get("/:id", async (req, res) => {
     return res.json(slide);
   } catch (err) {
     console.error(`[GET SLIDE BY ID EXCEPTION: ${req.params.id}]`, err);
-    return res.status(500).json({ error: "Failed to retrieve slide." });
+    const status = typeof err?.status === "number" ? err.status : 500;
+    return res.status(status).json({ error: err?.message || "Failed to retrieve slide." });
   }
 });
 router12.post(
@@ -21611,26 +21706,26 @@ router12.post(
           return res.json({
             success: true,
             storageProvider: "CLOUDINARY",
-            url: result.secure_url,
+            url: normalizeCloudinaryUrl(result.secure_url || result.url),
             publicId: result.public_id
           });
         }
-        if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+        if (!isLocalSnapshotEnabled()) {
           return res.status(503).json({
             error: "Cloud media storage (Cloudinary) is not configured in this production environment. Please configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
           });
         }
-        const uploadDir = path5.join(process.cwd(), "public", "assets", "images");
-        if (!fs5.existsSync(uploadDir)) {
-          fs5.mkdirSync(uploadDir, { recursive: true });
+        const uploadDir = path6.join(process.cwd(), "public", "assets", "images");
+        if (!fs6.existsSync(uploadDir)) {
+          fs6.mkdirSync(uploadDir, { recursive: true });
         }
         const fileName = `slide_${Date.now()}_${uuidv417()}${validation.ext}`;
-        const filePath = path5.join(uploadDir, fileName);
-        fs5.writeFileSync(filePath, uploadedFile.buffer);
+        const filePath = path6.join(uploadDir, fileName);
+        fs6.writeFileSync(filePath, uploadedFile.buffer);
         try {
-          const generalUploadsDir = path5.join(process.cwd(), "uploads");
-          if (fs5.existsSync(generalUploadsDir)) {
-            fs5.writeFileSync(path5.join(generalUploadsDir, fileName), uploadedFile.buffer);
+          const generalUploadsDir = path6.join(process.cwd(), "uploads");
+          if (fs6.existsSync(generalUploadsDir)) {
+            fs6.writeFileSync(path6.join(generalUploadsDir, fileName), uploadedFile.buffer);
           }
         } catch (_) {
         }
@@ -21663,26 +21758,26 @@ router12.post(
           return res.json({
             success: true,
             storageProvider: "CLOUDINARY",
-            url: result.secure_url,
+            url: normalizeCloudinaryUrl(result.secure_url || result.url),
             publicId: result.public_id
           });
         }
-        if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+        if (!isLocalSnapshotEnabled()) {
           return res.status(503).json({
             error: "Cloud media storage (Cloudinary) is not configured in this production environment. Please configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
           });
         }
-        const uploadDir = path5.join(process.cwd(), "public", "assets", "images");
-        if (!fs5.existsSync(uploadDir)) {
-          fs5.mkdirSync(uploadDir, { recursive: true });
+        const uploadDir = path6.join(process.cwd(), "public", "assets", "images");
+        if (!fs6.existsSync(uploadDir)) {
+          fs6.mkdirSync(uploadDir, { recursive: true });
         }
         const fileName = `slide_${Date.now()}_${uuidv417()}${validation.ext}`;
-        const filePath = path5.join(uploadDir, fileName);
-        fs5.writeFileSync(filePath, buffer);
+        const filePath = path6.join(uploadDir, fileName);
+        fs6.writeFileSync(filePath, buffer);
         try {
-          const generalUploadsDir = path5.join(process.cwd(), "uploads");
-          if (fs5.existsSync(generalUploadsDir)) {
-            fs5.writeFileSync(path5.join(generalUploadsDir, fileName), buffer);
+          const generalUploadsDir = path6.join(process.cwd(), "uploads");
+          if (fs6.existsSync(generalUploadsDir)) {
+            fs6.writeFileSync(path6.join(generalUploadsDir, fileName), buffer);
           }
         } catch (_) {
         }
@@ -21758,7 +21853,8 @@ router12.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req
     return res.status(201).json(created);
   } catch (err) {
     console.error("[CREATE SLIDE EXCEPTION]", err);
-    return res.status(500).json({ error: err?.message || "Failed to save slide." });
+    const status = typeof err?.status === "number" ? err.status : 500;
+    return res.status(status).json({ error: err?.message || "Failed to save slide." });
   }
 });
 router12.put("/reorder", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async (req, res) => {
@@ -21776,7 +21872,8 @@ router12.put("/reorder", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), asyn
     return res.json({ success: true, message: "Slides reordered successfully." });
   } catch (err) {
     console.error("[REORDER SLIDES ERROR]", err);
-    return res.status(500).json({ error: "Failed to reorder slides." });
+    const status = typeof err?.status === "number" ? err.status : 500;
+    return res.status(status).json({ error: err?.message || "Failed to reorder slides." });
   }
 });
 var handleUpdateSlide = async (req, res) => {
@@ -21802,7 +21899,7 @@ var handleUpdateSlide = async (req, res) => {
     return res.json(updated);
   } catch (err) {
     console.error(`[UPDATE SLIDE EXCEPTION: ${req.params.id}]`, err);
-    const statusCode = err?.message?.includes("not found") ? 404 : 500;
+    const statusCode = typeof err?.status === "number" ? err.status : err?.message?.includes("not found") ? 404 : 500;
     return res.status(statusCode).json({ error: err?.message || "Failed to update slide." });
   }
 };
@@ -21858,7 +21955,8 @@ router12.delete("/:id", authenticate, authorize(["SUPER_ADMIN", "ADMIN"]), async
     return res.json({ success: true, message: "Slide deleted successfully." });
   } catch (err) {
     console.error(`[DELETE SLIDE EXCEPTION: ${req.params.id}]`, err);
-    return res.status(500).json({ error: err?.message || "Failed to delete slide." });
+    const statusCode = typeof err?.status === "number" ? err.status : 500;
+    return res.status(statusCode).json({ error: err?.message || "Failed to delete slide." });
   }
 });
 var slides_default = router12;
@@ -21866,13 +21964,13 @@ var slides_default = router12;
 // api/_server/routes/slidesCms.ts
 import { Router as Router13 } from "express";
 import multer5 from "multer";
-import fs7 from "fs";
-import path7 from "path";
+import fs8 from "fs";
+import path8 from "path";
 import crypto9 from "crypto";
 
 // api/_server/services/promotionalBannersStorage.ts
-import fs6 from "fs";
-import path6 from "path";
+import fs7 from "fs";
+import path7 from "path";
 import { v4 as uuidv418 } from "uuid";
 
 // src/lib/nepalDate.ts
@@ -22130,8 +22228,8 @@ function computeBannerStats(banners, refDate = /* @__PURE__ */ new Date()) {
 }
 
 // api/_server/services/promotionalBannersStorage.ts
-var DATA_DIR4 = path6.join(process.cwd(), "data");
-var CMS_CACHE_FILE = path6.join(DATA_DIR4, "promotional_banners_cms.json");
+var DATA_DIR4 = path7.join(process.cwd(), "data");
+var CMS_CACHE_FILE = path7.join(DATA_DIR4, "promotional_banners_cms.json");
 var VALID_TEXT_ALIGNS = /* @__PURE__ */ new Set(["left", "center", "right"]);
 var VALID_CONTENT_POSITIONS = /* @__PURE__ */ new Set(["left", "center", "right"]);
 var VALID_OVERLAY_STRENGTHS = /* @__PURE__ */ new Set(["none", "subtle", "medium", "strong"]);
@@ -22150,41 +22248,25 @@ var emptySnapshot = () => ({
   deletedCategoryIds: []
 });
 var memorySnapshot = emptySnapshot();
-function ensureDataDir() {
-  if (!fs6.existsSync(DATA_DIR4)) {
-    try {
-      fs6.mkdirSync(DATA_DIR4, { recursive: true });
-    } catch (_) {
-    }
-  }
-}
 function loadLocalSnapshot() {
-  ensureDataDir();
-  try {
-    if (fs6.existsSync(CMS_CACHE_FILE)) {
-      const parsed = JSON.parse(fs6.readFileSync(CMS_CACHE_FILE, "utf-8"));
-      return {
-        banners: parsed?.banners && typeof parsed.banners === "object" ? parsed.banners : {},
-        categories: parsed?.categories && typeof parsed.categories === "object" ? parsed.categories : {},
-        settings: parsed?.settings && typeof parsed.settings === "object" ? parsed.settings : null,
-        deletedBannerIds: Array.isArray(parsed?.deletedBannerIds) ? parsed.deletedBannerIds : [],
-        deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
-        hydratedAt: parsed?.hydratedAt
-      };
-    }
-  } catch (_) {
+  if (!isLocalSnapshotEnabled()) {
+    return emptySnapshot();
   }
-  return emptySnapshot();
+  return readLocalSnapshotJson(
+    CMS_CACHE_FILE,
+    emptySnapshot,
+    "PROMO_CMS_LOCAL_READ"
+  );
 }
 function saveLocalSnapshot(snapshot) {
-  ensureDataDir();
-  try {
-    const tmp = `${CMS_CACHE_FILE}.${process.pid}.tmp`;
-    fs6.writeFileSync(tmp, JSON.stringify({ ...snapshot, hydratedAt: (/* @__PURE__ */ new Date()).toISOString() }, null, 2));
-    fs6.renameSync(tmp, CMS_CACHE_FILE);
-  } catch (err) {
-    console.warn("[PROMO CMS LOCAL SAVE WARN]", err);
+  if (!isLocalSnapshotEnabled()) {
+    return;
   }
+  writeLocalSnapshotJson(
+    CMS_CACHE_FILE,
+    { ...snapshot, hydratedAt: (/* @__PURE__ */ new Date()).toISOString() },
+    "PROMO_CMS_LOCAL_SAVE"
+  );
 }
 async function detectSchemaCapabilities() {
   if (promoBannerTableSupported !== null && promoCategoryTableSupported !== null && slideshowSettingsTableSupported !== null) {
@@ -22196,11 +22278,19 @@ async function detectSchemaCapabilities() {
     if (promoBannerTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("PromotionalBanner").select("id").limit(1);
-            promoBannerTableSupported = !error;
-          } catch {
+          const { error } = await supabaseAdmin.from("PromotionalBanner").select("id").limit(1);
+          if (!error) {
+            promoBannerTableSupported = true;
+          } else if (isMissingSchemaError(error)) {
             promoBannerTableSupported = false;
+          } else {
+            console.error("[PROMO BANNER SCHEMA CHECK ERROR]", {
+              code: error.code,
+              message: error.message
+            });
+            throw Object.assign(new Error("Promotional banner database is temporarily unavailable."), {
+              status: 503
+            });
           }
         })()
       );
@@ -22208,11 +22298,19 @@ async function detectSchemaCapabilities() {
     if (promoCategoryTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("BannerCategory").select("id").limit(1);
-            promoCategoryTableSupported = !error;
-          } catch {
+          const { error } = await supabaseAdmin.from("BannerCategory").select("id").limit(1);
+          if (!error) {
+            promoCategoryTableSupported = true;
+          } else if (isMissingSchemaError(error)) {
             promoCategoryTableSupported = false;
+          } else {
+            console.error("[BANNER CATEGORY SCHEMA CHECK ERROR]", {
+              code: error.code,
+              message: error.message
+            });
+            throw Object.assign(new Error("Banner category database is temporarily unavailable."), {
+              status: 503
+            });
           }
         })()
       );
@@ -22220,11 +22318,19 @@ async function detectSchemaCapabilities() {
     if (slideshowSettingsTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("SlideshowSettings").select("id").limit(1);
-            slideshowSettingsTableSupported = !error;
-          } catch {
+          const { error } = await supabaseAdmin.from("SlideshowSettings").select("id").limit(1);
+          if (!error) {
+            slideshowSettingsTableSupported = true;
+          } else if (isMissingSchemaError(error)) {
             slideshowSettingsTableSupported = false;
+          } else {
+            console.error("[SLIDESHOW SETTINGS SCHEMA CHECK ERROR]", {
+              code: error.code,
+              message: error.message
+            });
+            throw Object.assign(new Error("Slideshow settings database is temporarily unavailable."), {
+              status: 503
+            });
           }
         })()
       );
@@ -22236,6 +22342,10 @@ async function detectSchemaCapabilities() {
   return schemaDetectPromise;
 }
 async function hydrateSnapshotFromSupabase(force = false) {
+  if (!isLocalSnapshotEnabled()) {
+    memorySnapshot = emptySnapshot();
+    return memorySnapshot;
+  }
   const now = Date.now();
   if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4e3) {
     return memorySnapshot;
@@ -22246,8 +22356,14 @@ async function hydrateSnapshotFromSupabase(force = false) {
   const run = (async () => {
     const next = loadLocalSnapshot();
     lastSupabaseHydrateAt = Date.now();
-    memorySnapshot = next;
-    saveLocalSnapshot(next);
+    memorySnapshot = {
+      banners: next?.banners && typeof next.banners === "object" ? next.banners : {},
+      categories: next?.categories && typeof next.categories === "object" ? next.categories : {},
+      settings: next?.settings && typeof next.settings === "object" ? next.settings : null,
+      deletedBannerIds: Array.isArray(next?.deletedBannerIds) ? next.deletedBannerIds : [],
+      deletedCategoryIds: Array.isArray(next?.deletedCategoryIds) ? next.deletedCategoryIds : [],
+      hydratedAt: next?.hydratedAt
+    };
     return memorySnapshot;
   })().finally(() => {
     snapshotHydratePromise = null;
@@ -22397,21 +22513,24 @@ async function listBannerCategories(options) {
     }
   }
   if (promoCategoryTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin.from("BannerCategory").select("*").order("displayOrder", { ascending: true });
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          if (!snapshot.deletedCategoryIds.includes(row.id)) {
-            map.set(row.id, row);
-          }
+    const { data, error } = await supabaseAdmin.from("BannerCategory").select("*").order("displayOrder", { ascending: true });
+    if (error) {
+      console.error("[BANNER CATEGORY DB READ ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to load banner categories from database."), { status: 503 });
+    }
+    if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!snapshot.deletedCategoryIds.includes(row.id)) {
+          map.set(row.id, row);
         }
       }
-    } catch (_) {
     }
   }
-  for (const [id, cat] of Object.entries(snapshot.categories)) {
-    if (!snapshot.deletedCategoryIds.includes(id)) {
-      map.set(id, { ...map.get(id) || {}, ...cat });
+  if (isLocalSnapshotEnabled()) {
+    for (const [id, cat] of Object.entries(snapshot.categories)) {
+      if (!snapshot.deletedCategoryIds.includes(id)) {
+        map.set(id, { ...map.get(id) || {}, ...cat });
+      }
     }
   }
   const banners = await listPromotionalBanners();
@@ -22467,11 +22586,17 @@ async function createBannerCategory(input, actor) {
   });
   if (promoCategoryTableSupported) {
     const { bannerCount: _bc, ...dbRow } = record;
-    await supabaseAdmin.from("BannerCategory").insert([dbRow]);
+    const { error } = await supabaseAdmin.from("BannerCategory").insert([dbRow]);
+    if (error) {
+      console.error("[BANNER CATEGORY INSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to save banner category to database."), { status: 503 });
+    }
   }
-  memorySnapshot.categories[record.id] = record;
-  memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.categories[record.id] = record;
+    memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange("BannerCategory", "CREATE", record.id, record);
   return { ...record, bannerCount: 0 };
 }
@@ -22508,10 +22633,16 @@ async function updateBannerCategory(id, input, actor) {
   });
   if (promoCategoryTableSupported) {
     const { bannerCount: _bc, id: _id, ...dbRow } = updated;
-    await supabaseAdmin.from("BannerCategory").upsert([{ id, ...dbRow }]);
+    const { error } = await supabaseAdmin.from("BannerCategory").upsert([{ id, ...dbRow }]);
+    if (error) {
+      console.error("[BANNER CATEGORY UPDATE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to update banner category in database."), { status: 503 });
+    }
   }
-  memorySnapshot.categories[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.categories[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
   if (existing.name !== updated.name) {
     const banners = await listPromotionalBanners();
     for (const banner of banners) {
@@ -22542,28 +22673,35 @@ async function deleteBannerCategory(id, actor) {
     );
   }
   if (promoCategoryTableSupported) {
-    await supabaseAdmin.from("BannerCategory").delete().eq("id", id);
+    const { error } = await supabaseAdmin.from("BannerCategory").delete().eq("id", id);
+    if (error) {
+      console.error("[BANNER CATEGORY DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete banner category from database."), { status: 503 });
+    }
   }
-  delete memorySnapshot.categories[id];
-  if (!memorySnapshot.deletedCategoryIds.includes(id)) {
-    memorySnapshot.deletedCategoryIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.categories[id];
+    if (!memorySnapshot.deletedCategoryIds.includes(id)) {
+      memorySnapshot.deletedCategoryIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
   }
-  saveLocalSnapshot(memorySnapshot);
   await broadcastServerChange("BannerCategory", "DELETE", id);
 }
 async function getSlideshowTimingSettings(options) {
   await detectSchemaCapabilities();
   const snapshot = await hydrateSnapshotFromSupabase(Boolean(options?.forceRefresh));
   if (slideshowSettingsTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin.from("SlideshowSettings").select("*").eq("id", "default").maybeSingle();
-      if (!error && data) {
-        return normalizeTimingSettings({ ...data, ...snapshot.settings || {} });
-      }
-    } catch (_) {
+    const { data, error } = await supabaseAdmin.from("SlideshowSettings").select("*").eq("id", "default").maybeSingle();
+    if (error) {
+      console.error("[SLIDESHOW SETTINGS DB READ ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to load slideshow timing settings from database."), { status: 503 });
+    }
+    if (data) {
+      return normalizeTimingSettings(data);
     }
   }
-  if (snapshot.settings) {
+  if (isLocalSnapshotEnabled() && snapshot.settings) {
     return normalizeTimingSettings(snapshot.settings);
   }
   return normalizeTimingSettings(DEFAULT_SLIDESHOW_TIMING_SETTINGS);
@@ -22611,10 +22749,16 @@ async function updateSlideshowTimingSettings(input, actor) {
     updatedByName: actor?.name || "Admin"
   });
   if (slideshowSettingsTableSupported) {
-    await supabaseAdmin.from("SlideshowSettings").upsert([{ id: "default", ...next }]);
+    const { error } = await supabaseAdmin.from("SlideshowSettings").upsert([{ id: "default", ...next }]);
+    if (error) {
+      console.error("[SLIDESHOW SETTINGS UPSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to save slideshow settings to database."), { status: 503 });
+    }
   }
-  memorySnapshot.settings = next;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.settings = next;
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange("SlideshowSettings", "UPDATE", "default", next);
   return next;
 }
@@ -22623,21 +22767,24 @@ async function listPromotionalBanners(filters) {
   const snapshot = await hydrateSnapshotFromSupabase(Boolean(filters?.forceRefresh));
   const bannerMap = /* @__PURE__ */ new Map();
   if (promoBannerTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin.from("PromotionalBanner").select("*").order("displayOrder", { ascending: true });
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          if (!snapshot.deletedBannerIds.includes(row.id)) {
-            bannerMap.set(row.id, row);
-          }
+    const { data, error } = await supabaseAdmin.from("PromotionalBanner").select("*").order("displayOrder", { ascending: true });
+    if (error) {
+      console.error("[PROMO BANNER DB READ ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to load promotional banners from database."), { status: 503 });
+    }
+    if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!snapshot.deletedBannerIds.includes(row.id)) {
+          bannerMap.set(row.id, row);
         }
       }
-    } catch (_) {
     }
   }
-  for (const [id, b] of Object.entries(snapshot.banners)) {
-    if (!snapshot.deletedBannerIds.includes(id)) {
-      bannerMap.set(id, { ...bannerMap.get(id) || {}, ...b });
+  if (isLocalSnapshotEnabled()) {
+    for (const [id, b] of Object.entries(snapshot.banners)) {
+      if (!snapshot.deletedBannerIds.includes(id)) {
+        bannerMap.set(id, { ...bannerMap.get(id) || {}, ...b });
+      }
     }
   }
   const now = /* @__PURE__ */ new Date();
@@ -22851,11 +22998,16 @@ async function createPromotionalBanner(input, actor) {
   });
   if (promoBannerTableSupported) {
     const { error } = await supabaseAdmin.from("PromotionalBanner").insert([toPrismaRow(record)]);
-    if (error) console.warn("[PROMO BANNER INSERT WARN]", error.message);
+    if (error) {
+      console.error("[PROMO BANNER INSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to create promotional banner in database."), { status: 503 });
+    }
   }
-  memorySnapshot.banners[record.id] = record;
-  memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.banners[record.id] = record;
+    memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange("PromotionalBanner", "CREATE", record.id, record);
   return record;
 }
@@ -22933,10 +23085,16 @@ async function updatePromotionalBanner(id, input, actor) {
   if (promoBannerTableSupported) {
     const row = toPrismaRow(updated);
     const { id: _id, ...updateFields } = row;
-    await supabaseAdmin.from("PromotionalBanner").update(updateFields).eq("id", id);
+    const { error } = await supabaseAdmin.from("PromotionalBanner").update(updateFields).eq("id", id);
+    if (error) {
+      console.error("[PROMO BANNER UPDATE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to update promotional banner in database."), { status: 503 });
+    }
   }
-  memorySnapshot.banners[id] = updated;
-  saveLocalSnapshot(memorySnapshot);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.banners[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
   await broadcastServerChange("PromotionalBanner", "UPDATE", id, updated);
   return updated;
 }
@@ -23007,25 +23165,31 @@ async function deletePromotionalBanner(id, actor) {
       } catch (err) {
         console.warn("[PROMO BANNER CLOUDINARY DELETE WARN]", err);
       }
-    } else if (target.url.startsWith("/uploads/promo-banner-")) {
-      const safeName = path6.basename(target.url);
-      const localPath = path6.join(process.cwd(), "uploads", safeName);
-      if (fs6.existsSync(localPath)) {
+    } else if (isLocalSnapshotEnabled() && target.url.startsWith("/uploads/promo-banner-")) {
+      const safeName = path7.basename(target.url);
+      const localPath = path7.join(process.cwd(), "uploads", safeName);
+      if (fs7.existsSync(localPath)) {
         try {
-          fs6.unlinkSync(localPath);
+          fs7.unlinkSync(localPath);
         } catch (_) {
         }
       }
     }
   }
   if (promoBannerTableSupported) {
-    await supabaseAdmin.from("PromotionalBanner").delete().eq("id", id);
+    const { error } = await supabaseAdmin.from("PromotionalBanner").delete().eq("id", id);
+    if (error) {
+      console.error("[PROMO BANNER DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete promotional banner from database."), { status: 503 });
+    }
   }
-  delete memorySnapshot.banners[id];
-  if (!memorySnapshot.deletedBannerIds.includes(id)) {
-    memorySnapshot.deletedBannerIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.banners[id];
+    if (!memorySnapshot.deletedBannerIds.includes(id)) {
+      memorySnapshot.deletedBannerIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
   }
-  saveLocalSnapshot(memorySnapshot);
   await broadcastServerChange("PromotionalBanner", "DELETE", id);
 }
 
@@ -23140,16 +23304,16 @@ function extractImageDimensions(buffer, mimeType) {
   return { width: null, height: null };
 }
 function saveBannerImageLocally(buffer, mimeType) {
-  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+  if (!isLocalSnapshotEnabled()) {
     const err = new Error(
       "Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
     );
     err.status = 503;
     throw err;
   }
-  const uploadsDir = path7.join(process.cwd(), "uploads");
-  if (!fs7.existsSync(uploadsDir)) {
-    fs7.mkdirSync(uploadsDir, { recursive: true });
+  const uploadsDir = path8.join(process.cwd(), "uploads");
+  if (!fs8.existsSync(uploadsDir)) {
+    fs8.mkdirSync(uploadsDir, { recursive: true });
   }
   const extMap = {
     "image/jpeg": ".jpg",
@@ -23162,8 +23326,8 @@ function saveBannerImageLocally(buffer, mimeType) {
   const mime = mimeType.toLowerCase();
   const ext = extMap[mime] || ".jpg";
   const filename = `promo-banner-${Date.now()}-${crypto9.randomBytes(6).toString("hex")}${ext}`;
-  const fullPath = path7.join(uploadsDir, filename);
-  fs7.writeFileSync(fullPath, buffer);
+  const fullPath = path8.join(uploadsDir, filename);
+  fs8.writeFileSync(fullPath, buffer);
   return {
     url: `/uploads/${filename}`,
     publicId: filename,
@@ -23204,8 +23368,11 @@ async function handlePublicPromotionalBanners(req, res) {
       cacheStatus
     });
   } catch (err) {
-    console.error("[PUBLIC PROMO BANNERS ERROR]", err);
-    return res.status(500).json({ error: "Failed to retrieve promotional banners." });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error("[PUBLIC PROMO BANNERS ERROR]", { status, message: err?.message || "Unknown error" });
+    return res.status(status).json({
+      error: status === 503 ? "Promotional banners database is temporarily unavailable." : "Failed to retrieve promotional banners."
+    });
   }
 }
 publicPromotionalBannersRouter.get("/", handlePublicPromotionalBanners);
@@ -23230,8 +23397,9 @@ router13.get(
         timezone: NEPAL_TIMEZONE2
       });
     } catch (err) {
-      console.error("[SLIDES CMS OVERVIEW ERROR]", err);
-      return res.status(500).json({ error: "Failed to load Slideshow CMS overview." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      console.error("[SLIDES CMS OVERVIEW ERROR]", { status, message: err?.message || "Unknown error" });
+      return res.status(status).json({ error: "Failed to load Slideshow CMS overview." });
     }
   }
 );
@@ -23257,7 +23425,8 @@ router13.get(
       ]);
       return res.json({ banners, total: banners.length, stats });
     } catch (err) {
-      return res.status(500).json({ error: "Failed to retrieve promotional banners." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to retrieve promotional banners." });
     }
   }
 );
@@ -23273,7 +23442,8 @@ router13.get(
       }
       return res.json({ banner });
     } catch (err) {
-      return res.status(500).json({ error: "Failed to retrieve banner." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to retrieve banner." });
     }
   }
 );
@@ -23454,7 +23624,8 @@ router13.get(
       const categories = await listBannerCategories();
       return res.json({ categories, total: categories.length });
     } catch (err) {
-      return res.status(500).json({ error: "Failed to load banner categories." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load banner categories." });
     }
   }
 );
@@ -23527,7 +23698,8 @@ router13.get(
       const settings = await getSlideshowTimingSettings();
       return res.json({ settings });
     } catch (err) {
-      return res.status(500).json({ error: "Failed to retrieve slideshow settings." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to retrieve slideshow settings." });
     }
   }
 );
@@ -23631,8 +23803,9 @@ router13.post(
         viewport
       });
     } catch (err) {
-      console.error("[PROMO BANNER UPLOAD ERROR]", err);
-      return res.status(500).json({ error: err?.message || "Banner image upload failed." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      console.error("[PROMO BANNER UPLOAD ERROR]", { status, message: err?.message || "Unknown error" });
+      return res.status(status).json({ error: err?.message || "Banner image upload failed." });
     }
   }
 );
@@ -23642,8 +23815,8 @@ var slidesCms_default = router13;
 import { Router as Router14 } from "express";
 
 // api/_server/services/shopStorage.ts
-import fs8 from "fs";
-import path8 from "path";
+import fs9 from "fs";
+import path9 from "path";
 import { v4 as uuidv419 } from "uuid";
 
 // src/types/shop.ts
@@ -24984,8 +25157,8 @@ function getShopProductJsonLd(product) {
 }
 
 // api/_server/services/shopStorage.ts
-var DATA_DIR5 = path8.join(process.cwd(), "data");
-var SHOP_CACHE_FILE = path8.join(DATA_DIR5, "shop_foundation.json");
+var DATA_DIR5 = path9.join(process.cwd(), "data");
+var SHOP_CACHE_FILE = path9.join(DATA_DIR5, "shop_foundation.json");
 var VALID_PRODUCT_STATUSES = /* @__PURE__ */ new Set(["DRAFT", "PUBLISHED", "UNPUBLISHED", "ARCHIVED"]);
 var VALID_AVAILABILITY_STATUSES = /* @__PURE__ */ new Set([
   "IN_STOCK",
@@ -25055,48 +25228,40 @@ var emptySnapshot2 = () => ({
   deletedRedirectIds: []
 });
 var memorySnapshot2 = emptySnapshot2();
-function ensureDataDir2() {
-  if (!fs8.existsSync(DATA_DIR5)) {
-    try {
-      fs8.mkdirSync(DATA_DIR5, { recursive: true });
-    } catch (_) {
-    }
-  }
-}
 function loadLocalSnapshot2() {
-  ensureDataDir2();
-  try {
-    if (fs8.existsSync(SHOP_CACHE_FILE)) {
-      const parsed = JSON.parse(fs8.readFileSync(SHOP_CACHE_FILE, "utf-8"));
-      return {
-        categories: parsed?.categories && typeof parsed.categories === "object" ? parsed.categories : {},
-        productsMeta: parsed?.productsMeta && typeof parsed.productsMeta === "object" ? parsed.productsMeta : {},
-        media: parsed?.media && typeof parsed.media === "object" ? parsed.media : {},
-        banners: parsed?.banners && typeof parsed.banners === "object" ? parsed.banners : {},
-        enquiries: parsed?.enquiries && typeof parsed.enquiries === "object" ? parsed.enquiries : {},
-        redirects: parsed?.redirects && typeof parsed.redirects === "object" ? parsed.redirects : {},
-        settings: parsed?.settings && typeof parsed.settings === "object" ? parsed.settings : null,
-        deletedProductIds: Array.isArray(parsed?.deletedProductIds) ? parsed.deletedProductIds : [],
-        deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
-        deletedMediaIds: Array.isArray(parsed?.deletedMediaIds) ? parsed.deletedMediaIds : [],
-        deletedBannerIds: Array.isArray(parsed?.deletedBannerIds) ? parsed.deletedBannerIds : [],
-        deletedRedirectIds: Array.isArray(parsed?.deletedRedirectIds) ? parsed.deletedRedirectIds : [],
-        hydratedAt: parsed?.hydratedAt
-      };
-    }
-  } catch (_) {
+  if (!isLocalSnapshotEnabled()) {
+    return emptySnapshot2();
   }
-  return emptySnapshot2();
+  const parsed = readLocalSnapshotJson(
+    SHOP_CACHE_FILE,
+    emptySnapshot2,
+    "SHOP_STORAGE_LOCAL_READ"
+  );
+  return {
+    categories: parsed?.categories && typeof parsed.categories === "object" ? parsed.categories : {},
+    productsMeta: parsed?.productsMeta && typeof parsed.productsMeta === "object" ? parsed.productsMeta : {},
+    media: parsed?.media && typeof parsed.media === "object" ? parsed.media : {},
+    banners: parsed?.banners && typeof parsed.banners === "object" ? parsed.banners : {},
+    enquiries: parsed?.enquiries && typeof parsed.enquiries === "object" ? parsed.enquiries : {},
+    redirects: parsed?.redirects && typeof parsed.redirects === "object" ? parsed.redirects : {},
+    settings: parsed?.settings && typeof parsed.settings === "object" ? parsed.settings : null,
+    deletedProductIds: Array.isArray(parsed?.deletedProductIds) ? parsed.deletedProductIds : [],
+    deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
+    deletedMediaIds: Array.isArray(parsed?.deletedMediaIds) ? parsed.deletedMediaIds : [],
+    deletedBannerIds: Array.isArray(parsed?.deletedBannerIds) ? parsed.deletedBannerIds : [],
+    deletedRedirectIds: Array.isArray(parsed?.deletedRedirectIds) ? parsed.deletedRedirectIds : [],
+    hydratedAt: parsed?.hydratedAt
+  };
 }
 function saveLocalSnapshot2(snapshot) {
-  ensureDataDir2();
-  try {
-    const tmp = `${SHOP_CACHE_FILE}.${process.pid}.tmp`;
-    fs8.writeFileSync(tmp, JSON.stringify({ ...snapshot, hydratedAt: (/* @__PURE__ */ new Date()).toISOString() }, null, 2));
-    fs8.renameSync(tmp, SHOP_CACHE_FILE);
-  } catch (err) {
-    console.warn("[SHOP STORAGE LOCAL SAVE WARN]", err);
+  if (!isLocalSnapshotEnabled()) {
+    return;
   }
+  writeLocalSnapshotJson(
+    SHOP_CACHE_FILE,
+    { ...snapshot, hydratedAt: (/* @__PURE__ */ new Date()).toISOString() },
+    "SHOP_STORAGE_LOCAL_SAVE"
+  );
 }
 async function detectSchemaCapabilities2() {
   if (extendedProductColumnsSupported !== null && productSeoColumnsSupported !== null && shopCategoryTableSupported !== null && shopMediaTableSupported !== null && shopBannerTableSupported !== null && shopBannerExtendedColumnsSupported !== null && shopEnquiryTableSupported !== null && shopSettingsTableSupported !== null && shopRedirectTableSupported !== null) {
@@ -25105,113 +25270,114 @@ async function detectSchemaCapabilities2() {
   if (schemaCapabilityDetectPromise) {
     return schemaCapabilityDetectPromise;
   }
+  const probeCapability = async (label, queryFn) => {
+    try {
+      const { error } = await queryFn();
+      if (!error) return true;
+      if (isMissingSchemaError(error)) return false;
+      console.error(`[SHOP SCHEMA CHECK ERROR] ${label}`, {
+        code: error.code,
+        message: error.message
+      });
+      throw Object.assign(new Error("Shop database is temporarily unavailable."), { status: 503 });
+    } catch (err) {
+      if (err?.status === 503) throw err;
+      if (isMissingSchemaError(err)) return false;
+      console.error(`[SHOP SCHEMA CHECK EXCEPTION] ${label}`, {
+        message: err?.message || "Unknown database error"
+      });
+      throw Object.assign(new Error("Shop database is temporarily unavailable."), { status: 503 });
+    }
+  };
   schemaCapabilityDetectPromise = (async () => {
     const tasks = [];
     if (extendedProductColumnsSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("Product").select("id,slug,sku,status").limit(1);
-            extendedProductColumnsSupported = !error;
-          } catch {
-            extendedProductColumnsSupported = false;
-          }
+          extendedProductColumnsSupported = await probeCapability(
+            "Product.extended",
+            () => supabaseAdmin.from("Product").select("id,slug,sku,status").limit(1)
+          );
         })()
       );
     }
     if (productSeoColumnsSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("Product").select("id,seoTitle,noIndex,aeoDirectAnswer,aeoFaqsJson").limit(1);
-            productSeoColumnsSupported = !error;
-          } catch {
-            productSeoColumnsSupported = false;
-          }
+          productSeoColumnsSupported = await probeCapability(
+            "Product.seo",
+            () => supabaseAdmin.from("Product").select("id,seoTitle,noIndex,aeoDirectAnswer,aeoFaqsJson").limit(1)
+          );
         })()
       );
     }
     if (shopCategoryTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("ShopCategory").select("id").limit(1);
-            shopCategoryTableSupported = !error;
-          } catch {
-            shopCategoryTableSupported = false;
-          }
+          shopCategoryTableSupported = await probeCapability(
+            "ShopCategory",
+            () => supabaseAdmin.from("ShopCategory").select("id").limit(1)
+          );
         })()
       );
     }
     if (shopMediaTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("ShopMedia").select("id").limit(1);
-            shopMediaTableSupported = !error;
-          } catch {
-            shopMediaTableSupported = false;
-          }
+          shopMediaTableSupported = await probeCapability(
+            "ShopMedia",
+            () => supabaseAdmin.from("ShopMedia").select("id").limit(1)
+          );
         })()
       );
     }
     if (shopBannerTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("ShopBanner").select("id").limit(1);
-            shopBannerTableSupported = !error;
-          } catch {
-            shopBannerTableSupported = false;
-          }
+          shopBannerTableSupported = await probeCapability(
+            "ShopBanner",
+            () => supabaseAdmin.from("ShopBanner").select("id").limit(1)
+          );
         })()
       );
     }
     if (shopBannerExtendedColumnsSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("ShopBanner").select("id,badgeText,publishState,publishedSnapshotJson,staticSlotConfigJson,deviceConfigsJson").limit(1);
-            shopBannerExtendedColumnsSupported = !error;
-          } catch {
-            shopBannerExtendedColumnsSupported = false;
-          }
+          shopBannerExtendedColumnsSupported = await probeCapability(
+            "ShopBanner.extended",
+            () => supabaseAdmin.from("ShopBanner").select("id,badgeText,publishState,publishedSnapshotJson,staticSlotConfigJson,deviceConfigsJson").limit(1)
+          );
         })()
       );
     }
     if (shopEnquiryTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("ShopEnquiry").select("id").limit(1);
-            shopEnquiryTableSupported = !error;
-          } catch {
-            shopEnquiryTableSupported = false;
-          }
+          shopEnquiryTableSupported = await probeCapability(
+            "ShopEnquiry",
+            () => supabaseAdmin.from("ShopEnquiry").select("id").limit(1)
+          );
         })()
       );
     }
     if (shopSettingsTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("ShopSettings").select("id").limit(1);
-            shopSettingsTableSupported = !error;
-          } catch {
-            shopSettingsTableSupported = false;
-          }
+          shopSettingsTableSupported = await probeCapability(
+            "ShopSettings",
+            () => supabaseAdmin.from("ShopSettings").select("id").limit(1)
+          );
         })()
       );
     }
     if (shopRedirectTableSupported === null) {
       tasks.push(
         (async () => {
-          try {
-            const { error } = await supabaseAdmin.from("ShopRedirect").select("id").limit(1);
-            shopRedirectTableSupported = !error;
-          } catch {
-            shopRedirectTableSupported = false;
-          }
+          shopRedirectTableSupported = await probeCapability(
+            "ShopRedirect",
+            () => supabaseAdmin.from("ShopRedirect").select("id").limit(1)
+          );
         })()
       );
     }
@@ -25222,6 +25388,10 @@ async function detectSchemaCapabilities2() {
   return schemaCapabilityDetectPromise;
 }
 async function hydrateSnapshotFromSupabase2(force = false) {
+  if (!isLocalSnapshotEnabled()) {
+    memorySnapshot2 = emptySnapshot2();
+    return memorySnapshot2;
+  }
   const now = Date.now();
   if (!force && lastSupabaseHydrateAt2 > 0 && now - lastSupabaseHydrateAt2 < 4e3) {
     return memorySnapshot2;
@@ -25231,35 +25401,8 @@ async function hydrateSnapshotFromSupabase2(force = false) {
   }
   const run = (async () => {
     const next = loadLocalSnapshot2();
-    try {
-      const pageSize = 1e3;
-      const deletedBannerSet = new Set(next.deletedBannerIds);
-      if (shopBannerTableSupported) {
-        for (let offset = 0; offset < 5e3; offset += pageSize) {
-          const baseQuery = supabaseAdmin.from("ShopBanner").select("*").order("displayOrder", { ascending: true });
-          const supportsRange = typeof baseQuery?.range === "function";
-          const { data: batch, error: batchError } = supportsRange ? await baseQuery.range(offset, offset + pageSize - 1) : await baseQuery.limit(pageSize);
-          if (batchError || !Array.isArray(batch) || batch.length === 0) {
-            break;
-          }
-          for (const row of batch) {
-            if (!deletedBannerSet.has(row.id)) {
-              const existingLocal = next.banners[row.id];
-              const normalizedDb = normalizeBannerRecord2(row);
-              next.banners[row.id] = shopBannerExtendedColumnsSupported ? normalizedDb : normalizeBannerRecord2({ ...existingLocal || {}, ...row });
-            }
-          }
-          if (!supportsRange || batch.length < pageSize) {
-            break;
-          }
-        }
-      }
-      lastSupabaseHydrateAt2 = Date.now();
-    } catch (err) {
-      console.warn("[SHOP STORAGE HYDRATE WARN]", err);
-    }
+    lastSupabaseHydrateAt2 = Date.now();
     memorySnapshot2 = next;
-    saveLocalSnapshot2(next);
     return memorySnapshot2;
   })().finally(() => {
     snapshotHydrationPromise = null;
@@ -25545,26 +25688,35 @@ function scoreShopProductSearchRelevance(p, rawSearch) {
 async function listShopCategories(options) {
   await detectSchemaCapabilities2();
   const snapshot = await hydrateSnapshotFromSupabase2();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const rawCategoriesMap = /* @__PURE__ */ new Map();
   const fetchCategories = async () => {
     if (!shopCategoryTableSupported) return [];
-    try {
-      const { data, error } = await supabaseAdmin.from("ShopCategory").select("*").order("displayOrder", { ascending: true });
-      return !error && Array.isArray(data) ? data : [];
-    } catch (_) {
-      return [];
+    const { data, error } = await supabaseAdmin.from("ShopCategory").select("*").order("displayOrder", { ascending: true });
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopCategoryTableSupported = false;
+        return [];
+      }
+      console.error("[SHOP CATEGORIES DB READ ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to load shop categories from database."), { status: 503 });
     }
+    return Array.isArray(data) ? data : [];
   };
   const [dbCategories, productsForCounts] = await Promise.all([
     fetchCategories(),
     options?.skipProductCounts ? Promise.resolve([]) : listShopProducts()
   ]);
   for (const row of dbCategories) {
-    rawCategoriesMap.set(row.id, row);
+    if (!useLocalSnapshot || !snapshot.deletedCategoryIds.includes(row.id)) {
+      rawCategoriesMap.set(row.id, row);
+    }
   }
-  for (const [id, cat] of Object.entries(snapshot.categories)) {
-    if (!snapshot.deletedCategoryIds.includes(id)) {
-      rawCategoriesMap.set(id, { ...rawCategoriesMap.get(id) || {}, ...cat });
+  if (useLocalSnapshot) {
+    for (const [id, cat] of Object.entries(snapshot.categories)) {
+      if (!snapshot.deletedCategoryIds.includes(id)) {
+        rawCategoriesMap.set(id, { ...rawCategoriesMap.get(id) || {}, ...cat });
+      }
     }
   }
   const countById = /* @__PURE__ */ new Map();
@@ -25599,41 +25751,54 @@ async function listShopCategories(options) {
 async function listShopProducts(filters) {
   await detectSchemaCapabilities2();
   const snapshot = await hydrateSnapshotFromSupabase2();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const rawCatMap = /* @__PURE__ */ new Map();
   if (shopCategoryTableSupported) {
-    try {
-      const { data } = await supabaseAdmin.from("ShopCategory").select("*");
-      if (Array.isArray(data)) {
-        for (const r of data) rawCatMap.set(r.id, normalizeCategoryRecord2(r));
+    const { data: data2, error: catErr } = await supabaseAdmin.from("ShopCategory").select("*");
+    if (catErr) {
+      if (isMissingSchemaError(catErr)) {
+        shopCategoryTableSupported = false;
+      } else {
+        console.error("[SHOP PRODUCT CATEGORIES READ ERROR]", { code: catErr.code, message: catErr.message });
+        throw Object.assign(new Error("Failed to load shop categories from database."), { status: 503 });
       }
-    } catch (_) {
-    }
-  }
-  for (const [id, c] of Object.entries(snapshot.categories)) {
-    if (!snapshot.deletedCategoryIds.includes(id)) {
-      rawCatMap.set(id, normalizeCategoryRecord2({ ...rawCatMap.get(id) || {}, ...c }));
-    }
-  }
-  const dbRowsMap = /* @__PURE__ */ new Map();
-  try {
-    const { data, error } = await supabaseAdmin.from("Product").select("*").order("createdAt", { ascending: false });
-    if (!error && Array.isArray(data)) {
-      for (const row of data) {
-        if (!snapshot.deletedProductIds.includes(row.id)) {
-          dbRowsMap.set(row.id, row);
+    } else if (Array.isArray(data2)) {
+      for (const r of data2) {
+        if (!useLocalSnapshot || !snapshot.deletedCategoryIds.includes(r.id)) {
+          rawCatMap.set(r.id, normalizeCategoryRecord2(r));
         }
       }
     }
-  } catch (err) {
-    console.warn("[SHOP PRODUCTS DB READ WARN]", err);
   }
-  for (const [id, meta] of Object.entries(snapshot.productsMeta)) {
-    if (!snapshot.deletedProductIds.includes(id) && !dbRowsMap.has(id)) {
-      dbRowsMap.set(id, meta);
+  if (useLocalSnapshot) {
+    for (const [id, c] of Object.entries(snapshot.categories)) {
+      if (!snapshot.deletedCategoryIds.includes(id)) {
+        rawCatMap.set(id, normalizeCategoryRecord2({ ...rawCatMap.get(id) || {}, ...c }));
+      }
+    }
+  }
+  const dbRowsMap = /* @__PURE__ */ new Map();
+  const { data, error } = await supabaseAdmin.from("Product").select("*").order("createdAt", { ascending: false });
+  if (error) {
+    console.error("[SHOP PRODUCTS DB READ ERROR]", { code: error.code, message: error.message });
+    throw Object.assign(new Error("Failed to load shop products from database."), { status: 503 });
+  }
+  if (Array.isArray(data)) {
+    for (const row of data) {
+      if (!useLocalSnapshot || !snapshot.deletedProductIds.includes(row.id)) {
+        dbRowsMap.set(row.id, row);
+      }
+    }
+  }
+  if (useLocalSnapshot) {
+    for (const [id, meta] of Object.entries(snapshot.productsMeta)) {
+      if (!snapshot.deletedProductIds.includes(id) && !dbRowsMap.has(id)) {
+        dbRowsMap.set(id, meta);
+      }
     }
   }
   let items = Array.from(dbRowsMap.entries()).map(
-    ([id, dbRow]) => mergeProductRow(dbRow, snapshot.productsMeta[id], rawCatMap)
+    ([id, dbRow]) => mergeProductRow(dbRow, useLocalSnapshot ? snapshot.productsMeta[id] : void 0, rawCatMap)
   );
   if (filters?.publicOnly) {
     items = items.filter((p) => p.status === "PUBLISHED");
@@ -25872,11 +26037,14 @@ async function createShopProduct(input, actor) {
   }
   const { error: insertErr } = await supabaseAdmin.from("Product").insert([dbPayload]);
   if (insertErr) {
-    console.warn("[SHOP PRODUCT INSERT WARN]", insertErr.message);
+    console.error("[SHOP PRODUCT INSERT ERROR]", { code: insertErr.code, message: insertErr.message });
+    throw Object.assign(new Error("Failed to persist product to database."), { status: 503 });
   }
-  memorySnapshot2.productsMeta[record.id] = record;
-  memorySnapshot2.deletedProductIds = memorySnapshot2.deletedProductIds.filter((d) => d !== record.id);
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.productsMeta[record.id] = record;
+    memorySnapshot2.deletedProductIds = memorySnapshot2.deletedProductIds.filter((d) => d !== record.id);
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   await attachProductMediaReferences(record.id, record.galleryImages, record.imageUrl, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopProduct", "CREATE", record.id, record);
@@ -26047,10 +26215,13 @@ async function updateShopProduct(id, input, actor) {
   }
   const { error: updateErr } = await supabaseAdmin.from("Product").update(dbPayload).eq("id", id);
   if (updateErr) {
-    console.warn("[SHOP PRODUCT UPDATE WARN]", updateErr.message);
+    console.error("[SHOP PRODUCT UPDATE ERROR]", { code: updateErr.code, message: updateErr.message });
+    throw Object.assign(new Error("Failed to update product in database."), { status: 503 });
   }
-  memorySnapshot2.productsMeta[id] = updated;
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.productsMeta[id] = updated;
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   await attachProductMediaReferences(updated.id, updated.galleryImages, updated.imageUrl, actor);
   if (existing.slug && updated.slug && existing.slug !== updated.slug) {
     await upsertAutoSlugRedirect({
@@ -26079,13 +26250,16 @@ async function deleteShopProduct(id, actor) {
   }
   const { error } = await supabaseAdmin.from("Product").delete().eq("id", id);
   if (error) {
-    console.warn("[SHOP PRODUCT DELETE WARN]", error.message);
+    console.error("[SHOP PRODUCT DELETE ERROR]", { code: error.code, message: error.message });
+    throw Object.assign(new Error("Failed to delete product from database."), { status: 503 });
   }
-  delete memorySnapshot2.productsMeta[id];
-  if (!memorySnapshot2.deletedProductIds.includes(id)) {
-    memorySnapshot2.deletedProductIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot2.productsMeta[id];
+    if (!memorySnapshot2.deletedProductIds.includes(id)) {
+      memorySnapshot2.deletedProductIds.push(id);
+    }
+    saveLocalSnapshot2(memorySnapshot2);
   }
-  saveLocalSnapshot2(memorySnapshot2);
   await deactivateRedirectsForTarget(`/shop/${existing.slug}`, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopProduct", "DELETE", id);
@@ -26140,11 +26314,18 @@ async function createShopCategory(input, actor) {
   if (shopCategoryTableSupported) {
     const { productCount: _pc, ...dbCat } = record;
     const { error } = await supabaseAdmin.from("ShopCategory").insert([dbCat]);
-    if (error) console.warn("[SHOP CATEGORY INSERT WARN]", error.message);
+    if (error) {
+      console.error("[SHOP CATEGORY INSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to create shop category in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop category database table is not available."), { status: 503 });
   }
-  memorySnapshot2.categories[record.id] = record;
-  memorySnapshot2.deletedCategoryIds = memorySnapshot2.deletedCategoryIds.filter((d) => d !== record.id);
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.categories[record.id] = record;
+    memorySnapshot2.deletedCategoryIds = memorySnapshot2.deletedCategoryIds.filter((d) => d !== record.id);
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   notifyShopSeoChanged();
   await broadcastServerChange("ShopCategory", "CREATE", record.id, record);
   return record;
@@ -26195,10 +26376,18 @@ async function updateShopCategory(id, input, actor) {
   };
   if (shopCategoryTableSupported) {
     const { productCount: _pc, id: _id, ...dbCat } = updated;
-    await supabaseAdmin.from("ShopCategory").update(dbCat).eq("id", id);
+    const { error } = await supabaseAdmin.from("ShopCategory").update(dbCat).eq("id", id);
+    if (error) {
+      console.error("[SHOP CATEGORY UPDATE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to update shop category in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop category database table is not available."), { status: 503 });
   }
-  memorySnapshot2.categories[id] = updated;
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.categories[id] = updated;
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   if (existing.name !== updated.name) {
     const products = await listShopProducts();
     for (const prod of products) {
@@ -26269,13 +26458,21 @@ async function deleteOrArchiveShopCategory(id, options, actor) {
     }
   }
   if (shopCategoryTableSupported) {
-    await supabaseAdmin.from("ShopCategory").delete().eq("id", id);
+    const { error } = await supabaseAdmin.from("ShopCategory").delete().eq("id", id);
+    if (error) {
+      console.error("[SHOP CATEGORY DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete shop category from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop category database table is not available."), { status: 503 });
   }
-  delete memorySnapshot2.categories[id];
-  if (!memorySnapshot2.deletedCategoryIds.includes(id)) {
-    memorySnapshot2.deletedCategoryIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot2.categories[id];
+    if (!memorySnapshot2.deletedCategoryIds.includes(id)) {
+      memorySnapshot2.deletedCategoryIds.push(id);
+    }
+    saveLocalSnapshot2(memorySnapshot2);
   }
-  saveLocalSnapshot2(memorySnapshot2);
   await deactivateRedirectsForTarget(`/shop?category=${existing.slug}`, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopCategory", "DELETE", id);
@@ -26284,23 +26481,30 @@ async function deleteOrArchiveShopCategory(id, options, actor) {
 async function listShopMedia(filters) {
   await detectSchemaCapabilities2();
   const snapshot = await hydrateSnapshotFromSupabase2();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const mediaMap = /* @__PURE__ */ new Map();
   if (shopMediaTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin.from("ShopMedia").select("*").order("createdAt", { ascending: false });
-      if (!error && Array.isArray(data)) {
-        for (const r of data) {
-          if (!snapshot.deletedMediaIds.includes(r.id)) {
-            mediaMap.set(r.id, r);
-          }
+    const { data, error } = await supabaseAdmin.from("ShopMedia").select("*").order("createdAt", { ascending: false });
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopMediaTableSupported = false;
+      } else {
+        console.error("[SHOP MEDIA DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load shop media from database."), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
+      for (const r of data) {
+        if (!useLocalSnapshot || !snapshot.deletedMediaIds.includes(r.id)) {
+          mediaMap.set(r.id, r);
         }
       }
-    } catch (_) {
     }
   }
-  for (const [id, item] of Object.entries(snapshot.media)) {
-    if (!snapshot.deletedMediaIds.includes(id)) {
-      mediaMap.set(id, { ...mediaMap.get(id) || {}, ...item });
+  if (useLocalSnapshot) {
+    for (const [id, item] of Object.entries(snapshot.media)) {
+      if (!snapshot.deletedMediaIds.includes(id)) {
+        mediaMap.set(id, { ...mediaMap.get(id) || {}, ...item });
+      }
     }
   }
   const [products, categories, banners] = await Promise.all([
@@ -26369,11 +26573,18 @@ async function createShopMediaRecord(input, actor) {
   if (shopMediaTableSupported) {
     const { usageCount: _uc, usedByTitles: _ut, ...dbMedia } = record;
     const { error } = await supabaseAdmin.from("ShopMedia").insert([dbMedia]);
-    if (error) console.warn("[SHOP MEDIA INSERT WARN]", error.message);
+    if (error) {
+      console.error("[SHOP MEDIA INSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to persist media record to database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop media database table is not available."), { status: 503 });
   }
-  memorySnapshot2.media[record.id] = record;
-  memorySnapshot2.deletedMediaIds = memorySnapshot2.deletedMediaIds.filter((d) => d !== record.id);
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.media[record.id] = record;
+    memorySnapshot2.deletedMediaIds = memorySnapshot2.deletedMediaIds.filter((d) => d !== record.id);
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   await broadcastServerChange("ShopMedia", "CREATE", record.id, record);
   return { ...record, usageCount: 0, usedByTitles: [] };
 }
@@ -26393,16 +26604,24 @@ async function updateShopMediaMetadata(id, input, actor) {
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
   if (shopMediaTableSupported) {
-    await supabaseAdmin.from("ShopMedia").update({
+    const { error } = await supabaseAdmin.from("ShopMedia").update({
       altText: updated.altText,
       caption: updated.caption,
       entityType: updated.entityType,
       updatedAt: updated.updatedAt
     }).eq("id", id);
+    if (error) {
+      console.error("[SHOP MEDIA UPDATE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to update media record in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop media database table is not available."), { status: 503 });
   }
-  const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updated;
-  memorySnapshot2.media[id] = cleanRecord;
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updated;
+    memorySnapshot2.media[id] = cleanRecord;
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   await broadcastServerChange("ShopMedia", "UPDATE", id, updated);
   return updated;
 }
@@ -26420,24 +26639,32 @@ async function deleteShopMediaAsset(id, actor) {
     } catch (err) {
       console.warn("[SHOP MEDIA CLOUDINARY DELETE WARN]", err);
     }
-  } else if (existing.url && existing.url.startsWith("/uploads/")) {
-    const fileName = path8.basename(existing.url);
-    const localPath = path8.join(process.cwd(), "uploads", fileName);
-    if (fs8.existsSync(localPath)) {
+  } else if (isLocalSnapshotEnabled() && existing.url && existing.url.startsWith("/uploads/")) {
+    const fileName = path9.basename(existing.url);
+    const localPath = path9.join(process.cwd(), "uploads", fileName);
+    if (fs9.existsSync(localPath)) {
       try {
-        fs8.unlinkSync(localPath);
+        fs9.unlinkSync(localPath);
       } catch (_) {
       }
     }
   }
   if (shopMediaTableSupported) {
-    await supabaseAdmin.from("ShopMedia").delete().eq("id", id);
+    const { error } = await supabaseAdmin.from("ShopMedia").delete().eq("id", id);
+    if (error) {
+      console.error("[SHOP MEDIA DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete media record from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop media database table is not available."), { status: 503 });
   }
-  delete memorySnapshot2.media[id];
-  if (!memorySnapshot2.deletedMediaIds.includes(id)) {
-    memorySnapshot2.deletedMediaIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot2.media[id];
+    if (!memorySnapshot2.deletedMediaIds.includes(id)) {
+      memorySnapshot2.deletedMediaIds.push(id);
+    }
+    saveLocalSnapshot2(memorySnapshot2);
   }
-  saveLocalSnapshot2(memorySnapshot2);
   await broadcastServerChange("ShopMedia", "DELETE", id);
 }
 async function attachProductMediaReferences(productId, galleryImages, mainImageUrl, actor) {
@@ -26469,10 +26696,14 @@ async function attachProductMediaReferences(productId, galleryImages, mainImageU
         } catch (_) {
         }
       }
-      memorySnapshot2.media[asset.id] = cleanRecord;
+      if (isLocalSnapshotEnabled()) {
+        memorySnapshot2.media[asset.id] = cleanRecord;
+      }
     }
   }
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    saveLocalSnapshot2(memorySnapshot2);
+  }
 }
 async function cleanupUnattachedShopMedia(mediaIds, actor) {
   await detectSchemaCapabilities2();
@@ -26661,23 +26892,30 @@ function toSupabaseBannerRow(record) {
 async function listShopBanners(filters) {
   await detectSchemaCapabilities2();
   const snapshot = await hydrateSnapshotFromSupabase2();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const bannerMap = /* @__PURE__ */ new Map();
   if (shopBannerTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin.from("ShopBanner").select("*").order("displayOrder", { ascending: true });
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          if (!snapshot.deletedBannerIds.includes(row.id)) {
-            bannerMap.set(row.id, row);
-          }
+    const { data, error } = await supabaseAdmin.from("ShopBanner").select("*").order("displayOrder", { ascending: true });
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopBannerTableSupported = false;
+      } else {
+        console.error("[SHOP BANNERS DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load shop banners from database."), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!useLocalSnapshot || !snapshot.deletedBannerIds.includes(row.id)) {
+          bannerMap.set(row.id, row);
         }
       }
-    } catch (_) {
     }
   }
-  for (const [id, b] of Object.entries(snapshot.banners)) {
-    if (!snapshot.deletedBannerIds.includes(id)) {
-      bannerMap.set(id, { ...bannerMap.get(id) || {}, ...b });
+  if (useLocalSnapshot) {
+    for (const [id, b] of Object.entries(snapshot.banners)) {
+      if (!snapshot.deletedBannerIds.includes(id)) {
+        bannerMap.set(id, { ...bannerMap.get(id) || {}, ...b });
+      }
     }
   }
   let banners = Array.from(bannerMap.values()).map(normalizeBannerRecord2);
@@ -26815,11 +27053,18 @@ async function createShopBanner(input, actor) {
   }
   if (shopBannerTableSupported) {
     const { error } = await supabaseAdmin.from("ShopBanner").insert([toSupabaseBannerRow(record)]);
-    if (error) console.warn("[SHOP BANNER INSERT WARN]", error.message);
+    if (error) {
+      console.error("[SHOP BANNER INSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to create shop banner in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
   }
-  memorySnapshot2.banners[record.id] = record;
-  memorySnapshot2.deletedBannerIds = memorySnapshot2.deletedBannerIds.filter((d) => d !== record.id);
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.banners[record.id] = record;
+    memorySnapshot2.deletedBannerIds = memorySnapshot2.deletedBannerIds.filter((d) => d !== record.id);
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   if (!saveAsDraft) {
     notifyShopSeoChanged();
   }
@@ -26958,10 +27203,18 @@ async function updateShopBanner(id, input, actor) {
   updated.publishedSnapshot = isDraftSave ? preservedPublishedSnapshot : extractBannerPublishedSnapshot(updated);
   if (shopBannerTableSupported) {
     const { id: _id, ...dbBanner } = toSupabaseBannerRow(updated);
-    await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
+    const { error } = await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
+    if (error) {
+      console.error("[SHOP BANNER UPDATE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to update shop banner in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
   }
-  memorySnapshot2.banners[id] = updated;
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.banners[id] = updated;
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   if (!isDraftSave) {
     notifyShopSeoChanged();
   }
@@ -26988,10 +27241,18 @@ async function publishShopBanner(id, actor) {
   published.publishedSnapshot = extractBannerPublishedSnapshot(published);
   if (shopBannerTableSupported) {
     const { id: _id, ...dbBanner } = toSupabaseBannerRow(published);
-    await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
+    const { error } = await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
+    if (error) {
+      console.error("[SHOP BANNER PUBLISH ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to publish shop banner in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
   }
-  memorySnapshot2.banners[id] = published;
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.banners[id] = published;
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   notifyShopSeoChanged();
   await broadcastServerChange("ShopBanner", "UPDATE", id, published);
   return published;
@@ -27036,12 +27297,22 @@ async function reorderShopBanners(orderedIds, actor) {
         updatedAt: now
       };
       if (shopBannerTableSupported) {
-        await supabaseAdmin.from("ShopBanner").update({ displayOrder: nextOrder, updatedAt: now }).eq("id", id);
+        const { error } = await supabaseAdmin.from("ShopBanner").update({ displayOrder: nextOrder, updatedAt: now }).eq("id", id);
+        if (error) {
+          console.error("[SHOP BANNER REORDER ERROR]", { code: error.code, message: error.message });
+          throw Object.assign(new Error("Failed to reorder shop banners in database."), { status: 503 });
+        }
+      } else if (!isLocalSnapshotEnabled()) {
+        throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
       }
-      memorySnapshot2.banners[id] = updated;
+      if (isLocalSnapshotEnabled()) {
+        memorySnapshot2.banners[id] = updated;
+      }
     }
   }
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   notifyShopSeoChanged();
   await broadcastServerChange("ShopBanner", "UPDATE", "reorder", { orderedIds: finalOrder });
   return listShopBanners();
@@ -27054,13 +27325,21 @@ async function deleteShopBanner(id, actor) {
     throw Object.assign(new Error("Banner not found."), { status: 404 });
   }
   if (shopBannerTableSupported) {
-    await supabaseAdmin.from("ShopBanner").delete().eq("id", id);
+    const { error } = await supabaseAdmin.from("ShopBanner").delete().eq("id", id);
+    if (error) {
+      console.error("[SHOP BANNER DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete shop banner from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
   }
-  delete memorySnapshot2.banners[id];
-  if (!memorySnapshot2.deletedBannerIds.includes(id)) {
-    memorySnapshot2.deletedBannerIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot2.banners[id];
+    if (!memorySnapshot2.deletedBannerIds.includes(id)) {
+      memorySnapshot2.deletedBannerIds.push(id);
+    }
+    saveLocalSnapshot2(memorySnapshot2);
   }
-  saveLocalSnapshot2(memorySnapshot2);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopBanner", "DELETE", id);
 }
@@ -27378,30 +27657,44 @@ async function createShopEnquiryInitiation(input) {
   };
   if (shopEnquiryTableSupported) {
     const { error } = await supabaseAdmin.from("ShopEnquiry").insert([record]);
-    if (error) console.warn("[SHOP ENQUIRY INSERT WARN]", error.message);
+    if (error) {
+      console.error("[SHOP ENQUIRY INSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to persist shop enquiry to database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop enquiry database table is not available."), { status: 503 });
   }
-  memorySnapshot2.enquiries[record.id] = record;
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.enquiries[record.id] = record;
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   await broadcastServerChange("ShopEnquiry", "CREATE", record.id, record);
   return record;
 }
 async function listShopEnquiries(filters) {
   await detectSchemaCapabilities2();
   const snapshot = await hydrateSnapshotFromSupabase2();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const enquiryMap = /* @__PURE__ */ new Map();
   if (shopEnquiryTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin.from("ShopEnquiry").select("*").order("createdAt", { ascending: false }).limit(1e3);
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          enquiryMap.set(row.id, row);
-        }
+    const { data, error } = await supabaseAdmin.from("ShopEnquiry").select("*").order("createdAt", { ascending: false }).limit(1e3);
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopEnquiryTableSupported = false;
+      } else {
+        console.error("[SHOP ENQUIRIES DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load shop enquiries from database."), { status: 503 });
       }
-    } catch (_) {
+    } else if (Array.isArray(data)) {
+      for (const row of data) {
+        enquiryMap.set(row.id, row);
+      }
     }
   }
-  for (const [id, item] of Object.entries(snapshot.enquiries)) {
-    enquiryMap.set(id, { ...enquiryMap.get(id) || {}, ...item });
+  if (useLocalSnapshot) {
+    for (const [id, item] of Object.entries(snapshot.enquiries)) {
+      enquiryMap.set(id, { ...enquiryMap.get(id) || {}, ...item });
+    }
   }
   let list = Array.from(enquiryMap.values()).map(normalizeEnquiryRecord);
   if (filters?.status && filters.status !== "ALL") {
@@ -27456,16 +27749,24 @@ async function updateShopEnquiry(id, input, actor) {
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
   if (shopEnquiryTableSupported) {
-    await supabaseAdmin.from("ShopEnquiry").update({
+    const { error } = await supabaseAdmin.from("ShopEnquiry").update({
       status: updated.status,
       internalNotes: updated.internalNotes,
       handledById: updated.handledById,
       handledByName: updated.handledByName,
       updatedAt: updated.updatedAt
     }).eq("id", id);
+    if (error) {
+      console.error("[SHOP ENQUIRY UPDATE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to update shop enquiry in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop enquiry database table is not available."), { status: 503 });
   }
-  memorySnapshot2.enquiries[id] = updated;
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.enquiries[id] = updated;
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   await broadcastServerChange("ShopEnquiry", "UPDATE", id, updated);
   return updated;
 }
@@ -27473,10 +27774,18 @@ async function deleteShopEnquiry(id, actor) {
   await detectSchemaCapabilities2();
   await hydrateSnapshotFromSupabase2();
   if (shopEnquiryTableSupported) {
-    await supabaseAdmin.from("ShopEnquiry").delete().eq("id", id);
+    const { error } = await supabaseAdmin.from("ShopEnquiry").delete().eq("id", id);
+    if (error) {
+      console.error("[SHOP ENQUIRY DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete shop enquiry from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop enquiry database table is not available."), { status: 503 });
   }
-  delete memorySnapshot2.enquiries[id];
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot2.enquiries[id];
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   await broadcastServerChange("ShopEnquiry", "DELETE", id);
 }
 function getDefaultShopSettings() {
@@ -27650,15 +27959,19 @@ async function getShopSettings() {
   const snapshot = await hydrateSnapshotFromSupabase2();
   let dbRow = null;
   if (shopSettingsTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin.from("ShopSettings").select("*").eq("id", "default").maybeSingle();
-      if (!error && data) {
-        dbRow = data;
+    const { data, error } = await supabaseAdmin.from("ShopSettings").select("*").eq("id", "default").maybeSingle();
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopSettingsTableSupported = false;
+      } else {
+        console.error("[SHOP SETTINGS DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load shop settings from database."), { status: 503 });
       }
-    } catch (_) {
+    } else if (data) {
+      dbRow = data;
     }
   }
-  return mergeShopSettings(snapshot.settings || dbRow || {});
+  return mergeShopSettings(dbRow || (isLocalSnapshotEnabled() ? snapshot.settings : null) || {});
 }
 async function getPublicShopConfig() {
   const full = await getShopSettings();
@@ -27697,10 +28010,17 @@ async function updateShopSettingsSection(section, data, actor) {
       updatedAt: merged.updatedAt
     };
     const { error } = await supabaseAdmin.from("ShopSettings").upsert([dbRow], { onConflict: "id" });
-    if (error) console.warn("[SHOP SETTINGS UPSERT WARN]", error.message);
+    if (error) {
+      console.error("[SHOP SETTINGS UPSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to save shop settings to database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop settings database table is not available."), { status: 503 });
   }
-  memorySnapshot2.settings = merged;
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.settings = merged;
+    saveLocalSnapshot2(memorySnapshot2);
+  }
   notifyShopSeoChanged();
   await broadcastServerChange("ShopSettings", "UPDATE", "default", merged);
   return merged;
@@ -27756,23 +28076,30 @@ function normalizeRedirectRecord(raw) {
 async function listShopRedirects() {
   await detectSchemaCapabilities2();
   const snapshot = await hydrateSnapshotFromSupabase2();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
   const map = /* @__PURE__ */ new Map();
   if (shopRedirectTableSupported) {
-    try {
-      const { data, error } = await supabaseAdmin.from("ShopRedirect").select("*").order("updatedAt", { ascending: false });
-      if (!error && Array.isArray(data)) {
-        for (const row of data) {
-          if (!snapshot.deletedRedirectIds.includes(row.id)) {
-            map.set(row.id, row);
-          }
+    const { data, error } = await supabaseAdmin.from("ShopRedirect").select("*").order("updatedAt", { ascending: false });
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        shopRedirectTableSupported = false;
+      } else {
+        console.error("[SHOP REDIRECTS DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load shop redirects from database."), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!useLocalSnapshot || !snapshot.deletedRedirectIds.includes(row.id)) {
+          map.set(row.id, row);
         }
       }
-    } catch (_) {
     }
   }
-  for (const [id, rec] of Object.entries(snapshot.redirects)) {
-    if (!snapshot.deletedRedirectIds.includes(id)) {
-      map.set(id, { ...map.get(id) || {}, ...rec });
+  if (useLocalSnapshot) {
+    for (const [id, rec] of Object.entries(snapshot.redirects)) {
+      if (!snapshot.deletedRedirectIds.includes(id)) {
+        map.set(id, { ...map.get(id) || {}, ...rec });
+      }
     }
   }
   return Array.from(map.values()).map(normalizeRedirectRecord).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
@@ -27804,11 +28131,19 @@ function assertNoRedirectLoop(sourcePath, targetPath, existing, excludeId) {
 }
 async function persistRedirectRecord(record, actor) {
   if (shopRedirectTableSupported) {
-    await supabaseAdmin.from("ShopRedirect").upsert([record], { onConflict: "id" });
+    const { error } = await supabaseAdmin.from("ShopRedirect").upsert([record], { onConflict: "id" });
+    if (error) {
+      console.error("[SHOP REDIRECT UPSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to persist shop redirect to database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop redirect database table is not available."), { status: 503 });
   }
-  memorySnapshot2.redirects[record.id] = record;
-  memorySnapshot2.deletedRedirectIds = memorySnapshot2.deletedRedirectIds.filter((d) => d !== record.id);
-  saveLocalSnapshot2(memorySnapshot2);
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot2.redirects[record.id] = record;
+    memorySnapshot2.deletedRedirectIds = memorySnapshot2.deletedRedirectIds.filter((d) => d !== record.id);
+    saveLocalSnapshot2(memorySnapshot2);
+  }
 }
 async function upsertAutoSlugRedirect(params) {
   const sourcePath = normalizeShopRedirectPath(params.sourcePath);
@@ -27961,13 +28296,21 @@ async function deleteShopRedirect(id, actor) {
     throw Object.assign(new Error("Redirect rule not found."), { status: 404 });
   }
   if (shopRedirectTableSupported) {
-    await supabaseAdmin.from("ShopRedirect").delete().eq("id", id);
+    const { error } = await supabaseAdmin.from("ShopRedirect").delete().eq("id", id);
+    if (error) {
+      console.error("[SHOP REDIRECT DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete shop redirect from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop redirect database table is not available."), { status: 503 });
   }
-  delete memorySnapshot2.redirects[id];
-  if (!memorySnapshot2.deletedRedirectIds.includes(id)) {
-    memorySnapshot2.deletedRedirectIds.push(id);
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot2.redirects[id];
+    if (!memorySnapshot2.deletedRedirectIds.includes(id)) {
+      memorySnapshot2.deletedRedirectIds.push(id);
+    }
+    saveLocalSnapshot2(memorySnapshot2);
   }
-  saveLocalSnapshot2(memorySnapshot2);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopRedirect", "DELETE", id);
 }
@@ -27999,8 +28342,10 @@ async function resolveShopRedirect(rawRequestUrlOrPath, options) {
       hitCount: (direct.hitCount || 0) + 1,
       lastHitAt: now
     };
-    memorySnapshot2.redirects[direct.id] = bumped;
-    saveLocalSnapshot2(memorySnapshot2);
+    if (isLocalSnapshotEnabled()) {
+      memorySnapshot2.redirects[direct.id] = bumped;
+      saveLocalSnapshot2(memorySnapshot2);
+    }
     if (shopRedirectTableSupported) {
       supabaseAdmin.from("ShopRedirect").update({ hitCount: bumped.hitCount, lastHitAt: now }).eq("id", direct.id).then(
         () => {
@@ -28294,14 +28639,14 @@ var products_default = router14;
 // api/_server/routes/shop.ts
 import { Router as Router16 } from "express";
 import multer6 from "multer";
-import fs10 from "fs";
-import path10 from "path";
+import fs11 from "fs";
+import path11 from "path";
 import crypto10 from "crypto";
 
 // api/_server/routes/seo.ts
 import { Router as Router15 } from "express";
-import fs9 from "fs";
-import path9 from "path";
+import fs10 from "fs";
+import path10 from "path";
 var router15 = Router15();
 var cachedActiveServices = null;
 var lastCacheFetchTime = 0;
@@ -28358,17 +28703,17 @@ var FALLBACK_HTML_TEMPLATE = `<!doctype html>
 function getHtmlTemplate() {
   if (process.env.NODE_ENV === "production") {
     try {
-      const prodPath = path9.join(process.cwd(), "dist", "index.html");
-      if (fs9.existsSync(prodPath)) {
-        return fs9.readFileSync(prodPath, "utf8");
+      const prodPath = path10.join(process.cwd(), "dist", "index.html");
+      if (fs10.existsSync(prodPath)) {
+        return fs10.readFileSync(prodPath, "utf8");
       }
     } catch (_) {
     }
   }
   try {
-    const devPath = path9.join(process.cwd(), "index.html");
-    if (fs9.existsSync(devPath)) {
-      return fs9.readFileSync(devPath, "utf8");
+    const devPath = path10.join(process.cwd(), "index.html");
+    if (fs10.existsSync(devPath)) {
+      return fs10.readFileSync(devPath, "utf8");
     }
   } catch (_) {
   }
@@ -28462,9 +28807,9 @@ function getStaticPageLastmod(routePath) {
   const relFile = STATIC_PAGE_FILES[routePath];
   if (relFile) {
     try {
-      const fullPath = path9.join(process.cwd(), relFile);
-      if (fs9.existsSync(fullPath)) {
-        const stat = fs9.statSync(fullPath);
+      const fullPath = path10.join(process.cwd(), relFile);
+      if (fs10.existsSync(fullPath)) {
+        const stat = fs10.statSync(fullPath);
         if (stat.mtime && !isNaN(stat.mtime.getTime())) {
           return stat.mtime.toISOString().split("T")[0];
         }
@@ -28494,9 +28839,9 @@ router15.get("/robots.txt", async (_req, res) => {
   } catch (err) {
     console.warn("[SEO ROUTER DYNAMIC ROBOTS WARN]", err);
     try {
-      const publicRobots = path9.join(process.cwd(), "public", "robots.txt");
-      if (fs9.existsSync(publicRobots)) {
-        const content = fs9.readFileSync(publicRobots, "utf8");
+      const publicRobots = path10.join(process.cwd(), "public", "robots.txt");
+      if (fs10.existsSync(publicRobots)) {
+        const content = fs10.readFileSync(publicRobots, "utf8");
         res.setHeader("Content-Type", "text/plain; charset=utf-8");
         res.setHeader("Cache-Control", "public, max-age=300");
         return res.status(200).send(content);
@@ -29238,16 +29583,16 @@ function hasValidImageMagicBytes(buffer, mimeType) {
   return false;
 }
 function saveShopImageLocally(buffer, mimeType) {
-  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+  if (!isLocalSnapshotEnabled()) {
     const err = new Error(
       "Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
     );
     err.status = 503;
     throw err;
   }
-  const uploadsDir = path10.join(process.cwd(), "uploads");
-  if (!fs10.existsSync(uploadsDir)) {
-    fs10.mkdirSync(uploadsDir, { recursive: true });
+  const uploadsDir = path11.join(process.cwd(), "uploads");
+  if (!fs11.existsSync(uploadsDir)) {
+    fs11.mkdirSync(uploadsDir, { recursive: true });
   }
   const extMap = {
     "image/jpeg": ".jpg",
@@ -29257,8 +29602,8 @@ function saveShopImageLocally(buffer, mimeType) {
   };
   const ext = extMap[mimeType] || ".jpg";
   const filename = `shop-${Date.now()}-${crypto10.randomBytes(6).toString("hex")}${ext}`;
-  const fullPath = path10.join(uploadsDir, filename);
-  fs10.writeFileSync(fullPath, buffer);
+  const fullPath = path11.join(uploadsDir, filename);
+  fs11.writeFileSync(fullPath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -29311,7 +29656,11 @@ async function handleGetPublicProducts(req, res) {
       cacheStatus
     });
   } catch (err) {
-    return res.status(500).json({ error: "Failed to retrieve public shop products." });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error("[PUBLIC SHOP PRODUCTS ERROR]", { status, message: err?.message || "Unknown error" });
+    return res.status(status).json({
+      error: status === 503 ? "Shop catalog database is temporarily unavailable." : "Failed to retrieve public shop products."
+    });
   }
 }
 async function handleGetPublicProductByIdOrSlug(req, res) {
@@ -29350,7 +29699,11 @@ async function handleGetPublicProductByIdOrSlug(req, res) {
       { cacheControl: PUBLIC_SHOP_CACHE_CONTROL, cacheStatus }
     );
   } catch (err) {
-    return res.status(500).json({ error: "Failed to retrieve product details." });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error("[PUBLIC SHOP PRODUCT DETAIL ERROR]", { status, message: err?.message || "Unknown error" });
+    return res.status(status).json({
+      error: status === 503 ? "Shop catalog database is temporarily unavailable." : "Failed to retrieve product details."
+    });
   }
 }
 async function handleGetPublicCategories(req, res) {
@@ -29384,7 +29737,11 @@ async function handleGetPublicCategories(req, res) {
       cacheStatus
     });
   } catch (err) {
-    return res.status(500).json({ error: "Failed to retrieve public shop categories." });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error("[PUBLIC SHOP CATEGORIES ERROR]", { status, message: err?.message || "Unknown error" });
+    return res.status(status).json({
+      error: status === 503 ? "Shop categories database is temporarily unavailable." : "Failed to retrieve public shop categories."
+    });
   }
 }
 async function handleGetPublicBanners(req, res) {
@@ -29404,7 +29761,11 @@ async function handleGetPublicBanners(req, res) {
       cacheStatus
     });
   } catch (err) {
-    return res.status(500).json({ error: "Failed to retrieve public shop banners." });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error("[PUBLIC SHOP BANNERS ERROR]", { status, message: err?.message || "Unknown error" });
+    return res.status(status).json({
+      error: status === 503 ? "Shop banners database is temporarily unavailable." : "Failed to retrieve public shop banners."
+    });
   }
 }
 async function handleGetPublicCatalog(req, res) {
@@ -29433,7 +29794,11 @@ async function handleGetPublicCatalog(req, res) {
       cacheStatus
     });
   } catch (err) {
-    return res.status(500).json({ error: "Failed to retrieve public shop storefront catalog." });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error("[PUBLIC SHOP CATALOG ERROR]", { status, message: err?.message || "Unknown error" });
+    return res.status(status).json({
+      error: status === 503 ? "Shop storefront catalog database is temporarily unavailable." : "Failed to retrieve public shop storefront catalog."
+    });
   }
 }
 async function handleTrackPublicEnquiry(req, res) {
@@ -29469,7 +29834,11 @@ async function handleGetPublicShopConfig(req, res) {
       cacheStatus
     });
   } catch (err) {
-    return res.status(500).json({ error: "Failed to retrieve storefront configuration." });
+    const status = err?.status === 503 ? 503 : 500;
+    console.error("[PUBLIC SHOP CONFIG ERROR]", { status, message: err?.message || "Unknown error" });
+    return res.status(status).json({
+      error: status === 503 ? "Shop storefront configuration database is temporarily unavailable." : "Failed to retrieve storefront configuration."
+    });
   }
 }
 publicShopRouter.get("/config", handleGetPublicShopConfig);
@@ -29506,7 +29875,8 @@ router16.get(
       const metrics = await getShopOverviewMetrics();
       return res.json(metrics);
     } catch (err) {
-      return res.status(500).json({ error: "Failed to load Shop overview metrics." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load Shop overview metrics." });
     }
   }
 );
@@ -29526,7 +29896,8 @@ router16.get(
       });
       return res.json({ products, total: products.length });
     } catch (err) {
-      return res.status(500).json({ error: "Failed to load Shop products." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load Shop products." });
     }
   }
 );
@@ -29542,7 +29913,8 @@ router16.get(
       }
       return res.json(product);
     } catch (err) {
-      return res.status(500).json({ error: "Failed to load product." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load product." });
     }
   }
 );
@@ -29696,7 +30068,8 @@ router16.get(
       const categories = await listShopCategories({ includeArchived });
       return res.json({ categories, total: categories.length });
     } catch (err) {
-      return res.status(500).json({ error: "Failed to load product categories." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load product categories." });
     }
   }
 );
@@ -29822,7 +30195,8 @@ router16.get(
       });
       return res.json({ media, total: media.length });
     } catch (err) {
-      return res.status(500).json({ error: "Failed to load Shop media library." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load Shop media library." });
     }
   }
 );
@@ -29991,7 +30365,8 @@ router16.get(
       });
       return res.json({ banners, total: banners.length });
     } catch (err) {
-      return res.status(500).json({ error: "Failed to load Shop banners." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load Shop banners." });
     }
   }
 );
@@ -30169,7 +30544,8 @@ router16.get(
       };
       return res.json({ enquiries: filtered, total: filtered.length, counts });
     } catch (err) {
-      return res.status(500).json({ error: "Failed to load product enquiries." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load product enquiries." });
     }
   }
 );
@@ -30224,7 +30600,8 @@ router16.get(
       const data = await getShopStorefrontPreviewData(includeDrafts);
       return res.json(data);
     } catch (err) {
-      return res.status(500).json({ error: "Failed to load Storefront Preview data." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load Storefront Preview data." });
     }
   }
 );
@@ -30240,8 +30617,9 @@ router16.get(
         updatedAt: settings.updatedAt,
         updatedByName: settings.updatedByName
       });
-    } catch {
-      return res.status(500).json({ error: "Failed to load homepage sections." });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load homepage sections." });
     }
   }
 );
@@ -30288,8 +30666,9 @@ router16.get(
         updatedAt: settings.updatedAt,
         updatedByName: settings.updatedByName
       });
-    } catch {
-      return res.status(500).json({ error: "Failed to load Shop SEO settings & audit." });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load Shop SEO settings & audit." });
     }
   }
 );
@@ -30558,8 +30937,9 @@ router16.get(
         updatedAt: settings.updatedAt,
         updatedByName: settings.updatedByName
       });
-    } catch {
-      return res.status(500).json({ error: "Failed to load WhatsApp enquiry settings." });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load WhatsApp enquiry settings." });
     }
   }
 );
@@ -30582,7 +30962,8 @@ router16.put(
         updatedByName: updated.updatedByName
       });
     } catch (err) {
-      return res.status(500).json({ error: err?.message || "Failed to update WhatsApp settings." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to update WhatsApp settings." });
     }
   }
 );
@@ -30597,8 +30978,9 @@ router16.get(
         implemented: true,
         ...settings
       });
-    } catch {
-      return res.status(500).json({ error: "Failed to load Global Shop Settings." });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: "Failed to load Global Shop Settings." });
     }
   }
 );
@@ -31646,8 +32028,8 @@ import { Router as Router19 } from "express";
 import { v4 as uuidv421 } from "uuid";
 
 // api/_server/services/financialStorage.ts
-import fs11 from "fs";
-import path11 from "path";
+import fs12 from "fs";
+import path12 from "path";
 import { v4 as uuidv420 } from "uuid";
 
 // src/lib/format.ts
@@ -32086,7 +32468,7 @@ function summarizePortfolioKPIs(allocation) {
 }
 
 // api/_server/services/financialStorage.ts
-var DEFAULT_DATA_FILE = path11.join(process.cwd(), "data", "finance_foundation.json");
+var DEFAULT_DATA_FILE = path12.join(process.cwd(), "data", "finance_foundation.json");
 function getCurrentNepalMonth() {
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kathmandu",
@@ -32140,15 +32522,15 @@ function createFinancialStorage(options = {}) {
     auditEvents: []
   };
   function ensureDir() {
-    const dir = path11.dirname(storageFilePath);
-    if (!fs11.existsSync(dir)) {
-      fs11.mkdirSync(dir, { recursive: true });
+    const dir = path12.dirname(storageFilePath);
+    if (!fs12.existsSync(dir)) {
+      fs12.mkdirSync(dir, { recursive: true });
     }
   }
   function loadLocal() {
     try {
-      if (fs11.existsSync(storageFilePath)) {
-        const raw = fs11.readFileSync(storageFilePath, "utf-8");
+      if (fs12.existsSync(storageFilePath)) {
+        const raw = fs12.readFileSync(storageFilePath, "utf-8");
         const parsed = JSON.parse(raw);
         return {
           unitEconomics: Array.isArray(parsed.unitEconomics) ? parsed.unitEconomics : [],
@@ -32174,8 +32556,8 @@ function createFinancialStorage(options = {}) {
     try {
       ensureDir();
       const tempPath = `${storageFilePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
-      fs11.writeFileSync(tempPath, JSON.stringify(store, null, 2), "utf-8");
-      fs11.renameSync(tempPath, storageFilePath);
+      fs12.writeFileSync(tempPath, JSON.stringify(store, null, 2), "utf-8");
+      fs12.renameSync(tempPath, storageFilePath);
     } catch (err) {
       console.warn("[FINANCIAL STORAGE WRITE WARN]", err?.message || err);
     }
@@ -34620,16 +35002,16 @@ var revenue_default = router19;
 
 // api/_server/routes/superAdmin.ts
 import { Router as Router20 } from "express";
-import path14 from "path";
-import fs14 from "fs";
-import crypto11 from "crypto";
+import path16 from "path";
+import fs16 from "fs";
+import crypto12 from "crypto";
 import bcrypt3 from "bcryptjs";
 import multer7 from "multer";
 import { v4 as uuidv423 } from "uuid";
 
 // api/_server/services/systemThemeService.ts
-import fs12 from "fs";
-import path12 from "path";
+import fs13 from "fs";
+import path13 from "path";
 var VALID_THEMES = [
   "light",
   "dark",
@@ -34679,37 +35061,46 @@ function isMissingTableError(err) {
   return code === "42P01" || code === "PGRST205" || msg.includes("could not find the table") || msg.includes("relation") && msg.includes("does not exist");
 }
 function getConfigCandidatePaths() {
+  if (!isLocalSnapshotEnabled()) {
+    return [];
+  }
   const paths = [];
   try {
-    paths.push(path12.join(process.cwd(), "data", "system_theme.json"));
+    paths.push(path13.join(process.cwd(), "data", "system_theme.json"));
   } catch (_) {
   }
   try {
     const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
-    paths.push(path12.join(tmpDir, "system_theme.json"));
+    paths.push(path13.join(tmpDir, "system_theme.json"));
   } catch (_) {
   }
   return paths;
 }
 function persistToFile(config2) {
+  if (!isLocalSnapshotEnabled()) {
+    return;
+  }
   const candidates = getConfigCandidatePaths();
   for (const filePath of candidates) {
     try {
-      const dir = path12.dirname(filePath);
-      if (!fs12.existsSync(dir)) {
-        fs12.mkdirSync(dir, { recursive: true });
+      const dir = path13.dirname(filePath);
+      if (!fs13.existsSync(dir)) {
+        fs13.mkdirSync(dir, { recursive: true });
       }
-      fs12.writeFileSync(filePath, JSON.stringify(config2, null, 2), "utf-8");
+      fs13.writeFileSync(filePath, JSON.stringify(config2, null, 2), "utf-8");
     } catch (_) {
     }
   }
 }
 function readFromFile() {
+  if (!isLocalSnapshotEnabled()) {
+    return null;
+  }
   const candidates = getConfigCandidatePaths();
   for (const filePath of candidates) {
     try {
-      if (fs12.existsSync(filePath)) {
-        const raw = fs12.readFileSync(filePath, "utf-8");
+      if (fs13.existsSync(filePath)) {
+        const raw = fs13.readFileSync(filePath, "utf-8");
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
           return parsed;
@@ -34933,8 +35324,8 @@ async function updateSystemThemeConfig(updates, user) {
 }
 
 // api/_server/services/protectedAuditStorage.ts
-import path13 from "path";
-import fs13 from "fs";
+import path14 from "path";
+import fs14 from "fs";
 import { v4 as uuidv422 } from "uuid";
 var evidenceCache = [];
 var protectedIdCache = /* @__PURE__ */ new Set();
@@ -34947,15 +35338,15 @@ function isMissingTableError2(err) {
 function getFallbackFileCandidates() {
   const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
   return [
-    path13.join(tmpDir, "protected_audit_evidence.json"),
-    path13.join(process.cwd(), "data", "protected_audit_evidence.json")
+    path14.join(tmpDir, "protected_audit_evidence.json"),
+    path14.join(process.cwd(), "data", "protected_audit_evidence.json")
   ];
 }
 function readLegacyFallbackFile() {
   for (const filePath of getFallbackFileCandidates()) {
     try {
-      if (fs13.existsSync(filePath)) {
-        const parsed = JSON.parse(fs13.readFileSync(filePath, "utf-8"));
+      if (fs14.existsSync(filePath)) {
+        const parsed = JSON.parse(fs14.readFileSync(filePath, "utf-8"));
         if (Array.isArray(parsed)) {
           return parsed;
         }
@@ -34967,14 +35358,14 @@ function readLegacyFallbackFile() {
 }
 function writeLegacyFallbackFile(records) {
   const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
-  const fallbackPath = path13.join(tmpDir, "protected_audit_evidence.json");
+  const fallbackPath = path14.join(tmpDir, "protected_audit_evidence.json");
   try {
-    if (!fs13.existsSync(path13.dirname(fallbackPath))) {
-      fs13.mkdirSync(path13.dirname(fallbackPath), { recursive: true });
+    if (!fs14.existsSync(path14.dirname(fallbackPath))) {
+      fs14.mkdirSync(path14.dirname(fallbackPath), { recursive: true });
     }
     const tempPath = `${fallbackPath}.tmp.${Date.now()}`;
-    fs13.writeFileSync(tempPath, JSON.stringify(records.slice(0, 500), null, 2), "utf-8");
-    fs13.renameSync(tempPath, fallbackPath);
+    fs14.writeFileSync(tempPath, JSON.stringify(records.slice(0, 500), null, 2), "utf-8");
+    fs14.renameSync(tempPath, fallbackPath);
   } catch (_) {
   }
 }
@@ -35465,6 +35856,168 @@ async function clearLogCategoryRecords(scope, actor, meta = {}) {
   };
 }
 
+// api/_server/services/leadershipPhotoStorage.ts
+import fs15 from "fs";
+import path15 from "path";
+import crypto11 from "crypto";
+var LEADERSHIP_DEFAULT_PHOTOS = {
+  ceo: "/images/team/sabita-thakur.jpg",
+  founder: "/images/team/manish-sharma.jpg",
+  "technical-head": "/images/team/amit-sharma.jpg"
+};
+var LEADERSHIP_TARGETS = {
+  ceo: { canonicalKey: "ceo", filename: "sabita-thakur.jpg", roleLabel: "CEO" },
+  "sabita-thakur": { canonicalKey: "ceo", filename: "sabita-thakur.jpg", roleLabel: "CEO" },
+  sabita: { canonicalKey: "ceo", filename: "sabita-thakur.jpg", roleLabel: "CEO" },
+  founder: { canonicalKey: "founder", filename: "manish-sharma.jpg", roleLabel: "Founder" },
+  "manish-sharma": { canonicalKey: "founder", filename: "manish-sharma.jpg", roleLabel: "Founder" },
+  manish: { canonicalKey: "founder", filename: "manish-sharma.jpg", roleLabel: "Founder" },
+  "technical-head": { canonicalKey: "technical-head", filename: "amit-sharma.jpg", roleLabel: "Technical Head" },
+  technical_head: { canonicalKey: "technical-head", filename: "amit-sharma.jpg", roleLabel: "Technical Head" },
+  technicalhead: { canonicalKey: "technical-head", filename: "amit-sharma.jpg", roleLabel: "Technical Head" },
+  "amit-sharma": { canonicalKey: "technical-head", filename: "amit-sharma.jpg", roleLabel: "Technical Head" },
+  amit: { canonicalKey: "technical-head", filename: "amit-sharma.jpg", roleLabel: "Technical Head" }
+};
+var DATA_DIR6 = path15.join(process.cwd(), "data");
+var LOCAL_FILE = path15.join(DATA_DIR6, "leadership_photos.json");
+var memoryOverrides = {};
+function normalizePhotoUrl(url) {
+  if (typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  return normalizeCloudinaryUrl(trimmed);
+}
+function readLocalOverrides() {
+  if (!isLocalSnapshotEnabled()) return {};
+  try {
+    if (fs15.existsSync(LOCAL_FILE)) {
+      const parsed = JSON.parse(fs15.readFileSync(LOCAL_FILE, "utf8"));
+      if (parsed && typeof parsed === "object") {
+        const result = {};
+        for (const key of ["ceo", "founder", "technical-head"]) {
+          const val = normalizePhotoUrl(parsed[key]);
+          if (val) result[key] = val;
+        }
+        return result;
+      }
+    }
+  } catch {
+  }
+  return {};
+}
+function writeLocalOverrides(overrides) {
+  if (!isLocalSnapshotEnabled()) return;
+  try {
+    if (!fs15.existsSync(DATA_DIR6)) {
+      fs15.mkdirSync(DATA_DIR6, { recursive: true });
+    }
+    const tmp = `${LOCAL_FILE}.tmp.${Date.now()}`;
+    fs15.writeFileSync(tmp, JSON.stringify(overrides, null, 2), "utf8");
+    fs15.renameSync(tmp, LOCAL_FILE);
+  } catch {
+  }
+}
+async function saveLeadershipPhotoOverride(params) {
+  const cleanUrl = normalizePhotoUrl(params.url);
+  if (!cleanUrl) return;
+  memoryOverrides = {
+    ...memoryOverrides,
+    [params.canonicalKey]: cleanUrl
+  };
+  if (isLocalSnapshotEnabled()) {
+    const merged = { ...readLocalOverrides(), ...memoryOverrides };
+    writeLocalOverrides(merged);
+  }
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  try {
+    await supabaseAdmin.from("UploadedDocument").insert({
+      id: crypto11.randomUUID(),
+      docType: "LEADERSHIP_PHOTO",
+      referenceNumber: params.canonicalKey,
+      url: cleanUrl,
+      secureUrl: cleanUrl,
+      publicId: params.publicId || null,
+      storageProvider: params.storageProvider,
+      bytes: params.bytes || 0,
+      format: params.format || "jpg",
+      resourceType: "image",
+      metadataJson: {
+        canonicalKey: params.canonicalKey,
+        url: cleanUrl,
+        storageProvider: params.storageProvider,
+        updatedAt: nowIso
+      },
+      uploadedById: params.uploadedById || null,
+      uploadedByName: params.uploadedByName || null,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    });
+  } catch {
+  }
+}
+async function getLeadershipPhotoOverrides() {
+  const overrides = {};
+  try {
+    const { data, error } = await supabaseAdmin.from("UploadedDocument").select("referenceNumber, secureUrl, url, createdAt").eq("docType", "LEADERSHIP_PHOTO").order("createdAt", { ascending: false }).limit(20);
+    if (!error && Array.isArray(data)) {
+      for (const row of data) {
+        const mapped = LEADERSHIP_TARGETS[String(row?.referenceNumber || "").toLowerCase().trim()];
+        if (!mapped) continue;
+        if (overrides[mapped.canonicalKey]) continue;
+        const url = normalizePhotoUrl(row?.secureUrl || row?.url);
+        if (url) {
+          overrides[mapped.canonicalKey] = url;
+        }
+      }
+    }
+  } catch {
+  }
+  if (!overrides.ceo || !overrides.founder || !overrides["technical-head"]) {
+    try {
+      const { data: logs, error: logErr } = await supabaseAdmin.from("AuditLog").select("resourceId, details, createdAt").eq("resource", "LeadershipTeam").eq("action", "UPDATE_LEADERSHIP_PHOTO").order("createdAt", { ascending: false }).limit(20);
+      if (!logErr && Array.isArray(logs)) {
+        for (const row of logs) {
+          let detailsObj = {};
+          try {
+            detailsObj = typeof row?.details === "string" ? JSON.parse(row.details) : row?.details || {};
+          } catch {
+            detailsObj = {};
+          }
+          const rawTarget = String(
+            detailsObj?.canonicalKey || row?.resourceId || detailsObj?.target || ""
+          ).toLowerCase().trim();
+          const mapped = LEADERSHIP_TARGETS[rawTarget];
+          if (!mapped || overrides[mapped.canonicalKey]) continue;
+          const url = normalizePhotoUrl(detailsObj?.url || detailsObj?.secureUrl);
+          if (url) {
+            overrides[mapped.canonicalKey] = url;
+          }
+        }
+      }
+    } catch {
+    }
+  }
+  if (isLocalSnapshotEnabled()) {
+    const local = readLocalOverrides();
+    for (const key of ["ceo", "founder", "technical-head"]) {
+      if (!overrides[key] && local[key]) {
+        overrides[key] = local[key];
+      }
+    }
+  }
+  for (const key of ["ceo", "founder", "technical-head"]) {
+    if (!overrides[key] && memoryOverrides[key]) {
+      overrides[key] = memoryOverrides[key];
+    }
+  }
+  const photos = {
+    ceo: overrides.ceo || LEADERSHIP_DEFAULT_PHOTOS.ceo,
+    founder: overrides.founder || LEADERSHIP_DEFAULT_PHOTOS.founder,
+    "technical-head": overrides["technical-head"] || LEADERSHIP_DEFAULT_PHOTOS["technical-head"]
+  };
+  return { overrides, photos };
+}
+
 // api/_server/routes/superAdmin.ts
 var router20 = Router20();
 var upload4 = multer7({ storage: multer7.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
@@ -35903,19 +36456,6 @@ router20.post(["/applet", "/share/applet", "/"], authenticate, authorize(["SUPER
     return res.status(500).json({ success: false, error: "Failed to create share link.", message: "Failed to create share link." });
   }
 });
-var LEADERSHIP_TARGETS = {
-  "ceo": { filename: "sabita-thakur.jpg", roleLabel: "CEO" },
-  "sabita-thakur": { filename: "sabita-thakur.jpg", roleLabel: "CEO" },
-  "sabita": { filename: "sabita-thakur.jpg", roleLabel: "CEO" },
-  "founder": { filename: "manish-sharma.jpg", roleLabel: "Founder" },
-  "manish-sharma": { filename: "manish-sharma.jpg", roleLabel: "Founder" },
-  "manish": { filename: "manish-sharma.jpg", roleLabel: "Founder" },
-  "technical-head": { filename: "amit-sharma.jpg", roleLabel: "Technical Head" },
-  "technical_head": { filename: "amit-sharma.jpg", roleLabel: "Technical Head" },
-  "technicalhead": { filename: "amit-sharma.jpg", roleLabel: "Technical Head" },
-  "amit-sharma": { filename: "amit-sharma.jpg", roleLabel: "Technical Head" },
-  "amit": { filename: "amit-sharma.jpg", roleLabel: "Technical Head" }
-};
 function validateImageSignature(buffer) {
   if (!buffer || buffer.length < 12) return { valid: false };
   const headerSample = buffer.subarray(0, Math.min(buffer.length, 4096)).toString("utf8").toLowerCase();
@@ -35968,79 +36508,117 @@ router20.post(
         });
       }
       const filename = targetConfig.filename;
-      const publicDir = path14.join(process.cwd(), "public", "images", "team");
-      const publicFilePath = path14.join(publicDir, filename);
-      const tempFilename = `.${filename}.${Date.now()}-${uuidv423().substring(0, 8)}.tmp`;
-      const tempFilePath = path14.join(publicDir, tempFilename);
-      try {
-        if (!fs14.existsSync(publicDir)) {
-          fs14.mkdirSync(publicDir, { recursive: true });
+      const canonicalKey = targetConfig.canonicalKey;
+      let publicUrl = "";
+      let uploadedPublicId = null;
+      let storageProvider = "LOCAL_STORAGE";
+      if (isCloudinaryConfigured()) {
+        const result = await uploadToCloudinary(fileBuffer, {
+          folder: "mts_lab/leadership",
+          publicId: canonicalKey,
+          overwrite: true,
+          resourceType: "image",
+          tags: ["mts_lab", "leadership", canonicalKey]
+        });
+        publicUrl = normalizeCloudinaryUrl(result.secure_url || result.url);
+        uploadedPublicId = result.public_id || null;
+        storageProvider = "CLOUDINARY";
+      } else {
+        if (!isLocalSnapshotEnabled()) {
+          return res.status(503).json({
+            error: "Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+          });
         }
-        fs14.writeFileSync(tempFilePath, fileBuffer);
-        if (!fs14.existsSync(tempFilePath) || fs14.statSync(tempFilePath).size !== fileBuffer.length) {
-          throw new Error("Verification of written temporary image failed.");
+        const publicDir = path16.join(process.cwd(), "public", "images", "team");
+        const publicFilePath = path16.join(publicDir, filename);
+        const tempFilename = `.${filename}.${Date.now()}-${uuidv423().substring(0, 8)}.tmp`;
+        const tempFilePath = path16.join(publicDir, tempFilename);
+        try {
+          if (!fs16.existsSync(publicDir)) {
+            fs16.mkdirSync(publicDir, { recursive: true });
+          }
+          fs16.writeFileSync(tempFilePath, fileBuffer);
+          if (!fs16.existsSync(tempFilePath) || fs16.statSync(tempFilePath).size !== fileBuffer.length) {
+            throw new Error("Verification of written temporary image failed.");
+          }
+          fs16.renameSync(tempFilePath, publicFilePath);
+        } catch (writeErr) {
+          if (fs16.existsSync(tempFilePath)) {
+            try {
+              fs16.unlinkSync(tempFilePath);
+            } catch (_) {
+            }
+          }
+          const code = writeErr?.code;
+          console.error("[LEADERSHIP PHOTO STORAGE ERROR]", writeErr?.message || writeErr);
+          if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
+            return res.status(503).json({
+              error: "Server filesystem is read-only in this deployment. Configure persistent cloud media storage for runtime photo updates."
+            });
+          }
+          return res.status(500).json({ error: "Failed to safely store the new leadership photo." });
         }
-        fs14.renameSync(tempFilePath, publicFilePath);
-      } catch (writeErr) {
-        if (fs14.existsSync(tempFilePath)) {
+        const distRoot = path16.join(process.cwd(), "dist");
+        if (fs16.existsSync(distRoot)) {
           try {
-            fs14.unlinkSync(tempFilePath);
+            const distDir = path16.join(distRoot, "images", "team");
+            if (!fs16.existsSync(distDir)) {
+              fs16.mkdirSync(distDir, { recursive: true });
+            }
+            const distFilePath = path16.join(distDir, filename);
+            const distTemp = path16.join(distDir, tempFilename);
+            fs16.writeFileSync(distTemp, fileBuffer);
+            fs16.renameSync(distTemp, distFilePath);
           } catch (_) {
           }
         }
-        const code = writeErr?.code;
-        console.error("[LEADERSHIP PHOTO STORAGE ERROR]", writeErr?.message || writeErr);
-        if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
-          return res.status(503).json({
-            error: "Server filesystem is read-only in this deployment. Configure persistent cloud media storage for runtime photo updates."
-          });
-        }
-        return res.status(500).json({ error: "Failed to safely store the new leadership photo." });
-      }
-      const distRoot = path14.join(process.cwd(), "dist");
-      if (fs14.existsSync(distRoot)) {
-        try {
-          const distDir = path14.join(distRoot, "images", "team");
-          if (!fs14.existsSync(distDir)) {
-            fs14.mkdirSync(distDir, { recursive: true });
+        const assetDir = path16.join(process.cwd(), "src", "assets", "team");
+        if (fs16.existsSync(assetDir)) {
+          try {
+            const assetFilePath = path16.join(assetDir, filename);
+            fs16.writeFileSync(assetFilePath, fileBuffer);
+          } catch (_) {
           }
-          const distFilePath = path14.join(distDir, filename);
-          const distTemp = path14.join(distDir, tempFilename);
-          fs14.writeFileSync(distTemp, fileBuffer);
-          fs14.renameSync(distTemp, distFilePath);
-        } catch (_) {
         }
+        publicUrl = `/images/team/${filename}?v=${Date.now()}`;
       }
-      const assetDir = path14.join(process.cwd(), "src", "assets", "team");
-      if (fs14.existsSync(assetDir)) {
-        try {
-          const assetFilePath = path14.join(assetDir, filename);
-          fs14.writeFileSync(assetFilePath, fileBuffer);
-        } catch (_) {
-        }
-      }
-      const timestamp = Date.now();
-      const publicUrl = `/images/team/${filename}?v=${timestamp}`;
+      await saveLeadershipPhotoOverride({
+        canonicalKey,
+        url: publicUrl,
+        publicId: uploadedPublicId,
+        storageProvider,
+        bytes: fileBuffer.length,
+        format: signatureCheck.format || "jpg",
+        uploadedById: req.user?.id || null,
+        uploadedByName: req.user?.name || req.user?.email || null
+      });
+      serverCache.invalidateNamespace("public-leadership-photos");
       await logAudit({
         userId: req.user?.id || "system",
         userEmail: req.user?.email || "admin@mtslab.com",
         action: "UPDATE_LEADERSHIP_PHOTO",
         resource: "LeadershipTeam",
+        resourceId: canonicalKey,
         details: {
           target: rawTarget,
+          canonicalKey,
           role: targetConfig.roleLabel,
           filename,
+          url: publicUrl,
+          publicId: uploadedPublicId,
+          storageProvider,
           size: fileBuffer.length,
           actorRole: req.user?.role,
           format: signatureCheck.format
         }
       });
-      await broadcastServerChange("AppSetting", "UPDATE", `team-photo-${rawTarget}`);
+      await broadcastServerChange("AppSetting", "UPDATE", `team-photo-${canonicalKey}`);
       return res.json({
         success: true,
         message: `Successfully updated ${targetConfig.roleLabel} photo.`,
         url: publicUrl,
-        target: rawTarget
+        storageProvider,
+        target: canonicalKey
       });
     } catch (err) {
       console.error("[UPDATE LEADERSHIP PHOTO ERROR]", err?.message || err);
@@ -36193,8 +36771,8 @@ router20.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]),
       return res.status(401).json({ error: "Current password is incorrect." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").eq("isUsed", false);
-    const code = crypto11.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto11.createHash("sha256").update(code).digest("hex");
+    const code = crypto12.randomInt(1e5, 1e6).toString();
+    const codeHash = crypto12.createHash("sha256").update(code).digest("hex");
     const ticketId = uuidv423();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
@@ -36270,7 +36848,7 @@ router20.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Verification code has expired." });
     }
-    const inputHash = crypto11.createHash("sha256").update(cleanCode).digest("hex");
+    const inputHash = crypto12.createHash("sha256").update(cleanCode).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -36281,8 +36859,8 @@ router20.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       return res.status(409).json({ error: "Another staff account already uses this email address." });
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
-    const newCode = crypto11.randomInt(1e5, 1e6).toString();
-    const newCodeHash = crypto11.createHash("sha256").update(newCode).digest("hex");
+    const newCode = crypto12.randomInt(1e5, 1e6).toString();
+    const newCodeHash = crypto12.createHash("sha256").update(newCode).digest("hex");
     const newTicket = uuidv423();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("User").update({
@@ -36346,7 +36924,7 @@ router20.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]),
       await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
       return res.status(400).json({ error: "Confirmation code has expired." });
     }
-    const inputHash = crypto11.createHash("sha256").update(String(code).trim()).digest("hex");
+    const inputHash = crypto12.createHash("sha256").update(String(code).trim()).digest("hex");
     if (otp.codeHash !== inputHash) {
       const nextAttempts = (otp.attempts || 0) + 1;
       await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
@@ -37231,9 +37809,9 @@ var security_default = router21;
 // api/_server/routes/upload.ts
 import { Router as Router22 } from "express";
 import multer8 from "multer";
-import fs15 from "fs";
-import path15 from "path";
-import crypto12 from "crypto";
+import fs17 from "fs";
+import path17 from "path";
+import crypto13 from "crypto";
 var router22 = Router22();
 var UPLOAD_STAFF_ROLES = [
   "SUPER_ADMIN",
@@ -37319,21 +37897,21 @@ var StorageUnavailableError = class extends Error {
   }
 };
 function saveVerifiedBufferLocally(buffer, mime, ext) {
-  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+  if (!isLocalSnapshotEnabled()) {
     throw new StorageUnavailableError(
       "Cloud media storage (Cloudinary) is not configured in this production environment. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
     );
   }
-  const uploadsDir = path15.join(process.cwd(), "uploads");
-  if (!fs15.existsSync(uploadsDir)) {
+  const uploadsDir = path17.join(process.cwd(), "uploads");
+  if (!fs17.existsSync(uploadsDir)) {
     try {
-      fs15.mkdirSync(uploadsDir, { recursive: true });
+      fs17.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
-  const filename = `${Date.now()}-${crypto12.randomUUID()}${ext}`;
-  const filePath = path15.join(uploadsDir, filename);
-  fs15.writeFileSync(filePath, buffer);
+  const filename = `${Date.now()}-${crypto13.randomUUID()}${ext}`;
+  const filePath = path17.join(uploadsDir, filename);
+  fs17.writeFileSync(filePath, buffer);
   return {
     url: `/uploads/${filename}`,
     secureUrl: `/uploads/${filename}`,
@@ -37403,6 +37981,8 @@ router22.get("/documents", authenticate, authorize(UPLOAD_DOC_READ_ROLES), async
     }
     if (docType) {
       docQuery = docQuery.eq("docType", docType);
+    } else {
+      docQuery = docQuery.neq("docType", "LEADERSHIP_PHOTO");
     }
     const { data: docRows, error: docError } = await docQuery.limit(50);
     if (!docError) {
@@ -37481,11 +38061,12 @@ router22.post("/", authenticate, authorize(UPLOAD_STAFF_ROLES), upload5.single("
           folder,
           resourceType
         });
+        const secureUrl = normalizeCloudinaryUrl(result.secure_url || result.url);
         return res.json({
           success: true,
           storageProvider: "CLOUDINARY",
-          url: result.secure_url,
-          secureUrl: result.secure_url,
+          url: secureUrl,
+          secureUrl,
           publicId: result.public_id,
           format: result.format,
           bytes: result.bytes,
@@ -37517,11 +38098,12 @@ router22.post("/", authenticate, authorize(UPLOAD_STAFF_ROLES), upload5.single("
           folder,
           resourceType
         });
+        const secureUrl = normalizeCloudinaryUrl(result.secure_url || result.url);
         return res.json({
           success: true,
           storageProvider: "CLOUDINARY",
-          url: result.secure_url,
-          secureUrl: result.secure_url,
+          url: secureUrl,
+          secureUrl,
           publicId: result.public_id,
           format: result.format,
           bytes: result.bytes,
@@ -37602,7 +38184,7 @@ router22.post("/pdf", authenticate, authorize(UPLOAD_STAFF_ROLES), upload5.singl
         storageProvider: "LOCAL_STORAGE"
       };
     }
-    const docId = crypto12.randomUUID();
+    const docId = crypto13.randomUUID();
     const uploadedAtIso = (/* @__PURE__ */ new Date()).toISOString();
     const docMetadata = {
       ...uploadedDoc,
@@ -38493,9 +39075,9 @@ async function executePublicRepairTracking(params) {
 }
 
 // api/_server/routes/public.ts
-import fs16 from "fs";
-import path16 from "path";
-import crypto13 from "crypto";
+import fs18 from "fs";
+import path18 from "path";
+import crypto14 from "crypto";
 var router24 = Router24();
 var handlePublicSlides = async (req, res) => {
   try {
@@ -38593,24 +39175,27 @@ function checkInquiryRateLimit(ip, phone, messageHash) {
 function escapeHtml3(str) {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
-var INQUIRIES_FILE = path16.join(process.cwd(), "data", "inquiries.json");
+var INQUIRIES_FILE = path18.join(process.cwd(), "data", "inquiries.json");
 function saveInquiryRecord(inquiry) {
+  if (!isLocalSnapshotEnabled()) {
+    return;
+  }
   try {
-    const dataDir = path16.join(process.cwd(), "data");
-    if (!fs16.existsSync(dataDir)) {
-      fs16.mkdirSync(dataDir, { recursive: true });
+    const dataDir = path18.join(process.cwd(), "data");
+    if (!fs18.existsSync(dataDir)) {
+      fs18.mkdirSync(dataDir, { recursive: true });
     }
     let list = [];
-    if (fs16.existsSync(INQUIRIES_FILE)) {
+    if (fs18.existsSync(INQUIRIES_FILE)) {
       try {
-        list = JSON.parse(fs16.readFileSync(INQUIRIES_FILE, "utf8"));
+        list = JSON.parse(fs18.readFileSync(INQUIRIES_FILE, "utf8"));
       } catch {
         list = [];
       }
     }
     list.unshift(inquiry);
     if (list.length > 300) list = list.slice(0, 300);
-    fs16.writeFileSync(INQUIRIES_FILE, JSON.stringify(list, null, 2), "utf8");
+    fs18.writeFileSync(INQUIRIES_FILE, JSON.stringify(list, null, 2), "utf8");
   } catch (err) {
     console.warn("[INQUIRY STORAGE WARN]", err);
   }
@@ -38648,7 +39233,7 @@ var handlePublicContact = async (req, res) => {
     const cleanSubject = typeof subject === "string" && subject.trim().length > 0 ? subject.trim().slice(0, 150) : "General Inquiry";
     const cleanMessage = message.trim().slice(0, 3e3);
     const clientIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "unknown";
-    const messageHash = crypto13.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
+    const messageHash = crypto14.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
     const rateCheck = checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
     if (!rateCheck.allowed) {
       if (rateCheck.isDuplicate) {
@@ -39002,6 +39587,24 @@ var handlePostWebVitals = (req, res) => {
 };
 router24.post("/vitals", handlePostWebVitals);
 router24.post("/public/vitals", handlePostWebVitals);
+var handlePublicLeadershipPhotos = async (req, res) => {
+  try {
+    const { value: payload, status: cacheStatus } = await serverCache.getOrSet(
+      "public-leadership-photos:map",
+      { namespace: "public-leadership-photos", ttlMs: 3e4, staleTtlMs: 12e4 },
+      () => getLeadershipPhotoOverrides()
+    );
+    return sendJsonWithEtag(req, res, payload, {
+      cacheControl: "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
+      cacheStatus
+    });
+  } catch (err) {
+    console.error("[PUBLIC LEADERSHIP PHOTOS ERROR]", err?.message || err);
+    return res.status(500).json({ error: "Failed to retrieve leadership photos." });
+  }
+};
+router24.get("/leadership-photos", handlePublicLeadershipPhotos);
+router24.get("/public/leadership-photos", handlePublicLeadershipPhotos);
 var public_default = router24;
 
 // api/_server/routes/sms.ts
@@ -40581,7 +41184,7 @@ var technicianManager_default = router26;
 import { Router as Router27 } from "express";
 
 // api/_server/services/backgroundJobs.ts
-import crypto14 from "node:crypto";
+import crypto15 from "node:crypto";
 import { v4 as uuidv427 } from "uuid";
 var JOB_ROLE_REQUIREMENTS = {
   REPAIR_PRICES_EXPORT: ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"],
@@ -40638,7 +41241,7 @@ function canonicalizeParams(input) {
   return input;
 }
 function buildDedupeKey(userId, type, params) {
-  return crypto14.createHash("sha256").update(JSON.stringify({ userId, type, params: canonicalizeParams(params) })).digest("hex");
+  return crypto15.createHash("sha256").update(JSON.stringify({ userId, type, params: canonicalizeParams(params) })).digest("hex");
 }
 function pruneArtifacts() {
   const now = Date.now();
@@ -41232,23 +41835,30 @@ function createApp() {
       res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000");
     }
   };
-  const uploadsDir = path17.join(process.cwd(), "uploads");
-  if (!fs17.existsSync(uploadsDir)) {
+  const uploadsDir = path19.join(process.cwd(), "uploads");
+  if (isLocalSnapshotEnabled() && !fs19.existsSync(uploadsDir)) {
     try {
-      fs17.mkdirSync(uploadsDir, { recursive: true });
+      fs19.mkdirSync(uploadsDir, { recursive: true });
     } catch (_) {
     }
   }
-  app.use("/uploads", express.static(uploadsDir, staticMediaCacheOptions));
-  const publicAssetsImagesDir = path17.join(process.cwd(), "public", "assets", "images");
-  if (!fs17.existsSync(publicAssetsImagesDir)) {
+  if (fs19.existsSync(uploadsDir)) {
+    app.use("/uploads", express.static(uploadsDir, staticMediaCacheOptions));
+  }
+  app.use("/uploads", (_req, res) => {
+    res.status(404).json({ error: "Uploaded asset not found." });
+  });
+  const publicAssetsImagesDir = path19.join(process.cwd(), "public", "assets", "images");
+  if (isLocalSnapshotEnabled() && !fs19.existsSync(publicAssetsImagesDir)) {
     try {
-      fs17.mkdirSync(publicAssetsImagesDir, { recursive: true });
+      fs19.mkdirSync(publicAssetsImagesDir, { recursive: true });
     } catch (_) {
     }
   }
-  app.use("/assets/images", express.static(publicAssetsImagesDir, staticMediaCacheOptions));
-  app.use("/public/assets/images", express.static(publicAssetsImagesDir, staticMediaCacheOptions));
+  if (fs19.existsSync(publicAssetsImagesDir)) {
+    app.use("/assets/images", express.static(publicAssetsImagesDir, staticMediaCacheOptions));
+    app.use("/public/assets/images", express.static(publicAssetsImagesDir, staticMediaCacheOptions));
+  }
   app.use("/api", csrfProtectionMiddleware);
   app.use("/api/auth", auth_default);
   app.use("/api/users", users_default);

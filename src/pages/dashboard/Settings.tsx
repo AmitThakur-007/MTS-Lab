@@ -46,6 +46,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useAppTheme, ThemePreference } from '@/context/ThemeContext';
 import { toast } from 'sonner';
 import { ImageUpload } from '@/components/ImageUpload';
+import { SafeImage } from '@/components/common/SafeImage';
 import { Label } from '@/components/ui/label';
 import { useRealtimeSync } from '@/services/realtime';
 import { cn } from '@/lib/utils';
@@ -601,22 +602,24 @@ export default function Settings() {
         <TabsContent value="profile" className="space-y-6">
           <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
             <div className="h-32 sm:h-40 bg-gradient-to-r from-indigo-50 via-slate-100 to-blue-50 dark:from-slate-800 dark:via-slate-900 dark:to-indigo-950/60 relative">
-              {user?.profileImage && (
-                <img
-                  src={user.profileImage}
-                  className="w-full h-full object-cover blur-sm opacity-20"
-                  alt=""
-                />
-              )}
+              <SafeImage
+                src={user?.profileImage}
+                optimize={{ width: 800 }}
+                className="w-full h-full object-cover blur-sm opacity-20"
+                alt=""
+                fallback={null}
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-slate-900 via-transparent to-transparent" />
               <div className="absolute -bottom-10 left-5 sm:left-8">
                 <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white dark:bg-slate-800 p-1 shadow-md border border-slate-200 dark:border-slate-700">
                   <div className="w-full h-full rounded-xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-slate-400 dark:text-slate-500 overflow-hidden">
-                    {user?.profileImage ? (
-                      <img src={user.profileImage} className="w-full h-full object-cover" alt={user.name} />
-                    ) : (
-                      <UserIcon className="h-9 w-9" />
-                    )}
+                    <SafeImage
+                      src={user?.profileImage}
+                      optimize={{ width: 240 }}
+                      className="w-full h-full object-cover"
+                      alt={user?.name || 'Profile'}
+                      fallback={<UserIcon className="h-9 w-9" />}
+                    />
                   </div>
                 </div>
               </div>

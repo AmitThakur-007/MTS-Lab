@@ -42,6 +42,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SafeImage } from '@/components/common/SafeImage';
 import { 
   Dialog, 
   DialogContent, 
@@ -1005,15 +1006,13 @@ export function StaffManagementContent() {
                     {/* 1. Staff Personnel */}
                     <div className="flex items-start gap-3 min-w-0">
                       <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center font-bold text-sm sm:text-base overflow-hidden shrink-0 border border-slate-800 dark:border-slate-700 shadow-xs">
-                        {avatarSrc ? (
-                          <img 
-                            src={avatarSrc} 
-                            alt={displayName} 
-                            className="w-full h-full object-cover" 
-                          />
-                        ) : (
-                          <span>{getSafeInitials(displayName)}</span>
-                        )}
+                        <SafeImage
+                          src={avatarSrc}
+                          alt={displayName}
+                          optimize={{ width: 120 }}
+                          className="w-full h-full object-cover"
+                          fallback={<span>{getSafeInitials(displayName)}</span>}
+                        />
                       </div>
                       <div className="min-w-0 flex-1">
                         <h4 className="font-extrabold text-slate-900 dark:text-slate-100 text-sm sm:text-base leading-snug break-words [overflow-wrap:anywhere]">
@@ -1212,15 +1211,13 @@ export function StaffManagementContent() {
                         <td className={cn("py-3.5 align-middle", desktopEdgePad)}>
                           <div className="flex items-start gap-2.5 min-w-0">
                             <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center font-bold text-xs lg:text-sm overflow-hidden shrink-0 border border-slate-800 dark:border-slate-700 shadow-xs">
-                              {avatarSrc ? (
-                                <img 
-                                  src={avatarSrc} 
-                                  alt={displayName} 
-                                  className="w-full h-full object-cover" 
-                                />
-                              ) : (
-                                <span>{getSafeInitials(displayName)}</span>
-                              )}
+                              <SafeImage
+                                src={avatarSrc}
+                                alt={displayName}
+                                optimize={{ width: 120 }}
+                                className="w-full h-full object-cover"
+                                fallback={<span>{getSafeInitials(displayName)}</span>}
+                              />
                             </div>
                             <div className="min-w-0 flex-1">
                               <span className="font-bold text-slate-900 dark:text-slate-100 block text-xs xl:text-sm leading-snug break-words [overflow-wrap:anywhere]">
@@ -1394,15 +1391,13 @@ export function StaffManagementContent() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0 overflow-hidden">
                 <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-black text-base sm:text-lg overflow-hidden border-2 border-indigo-400/30 shadow-md shrink-0">
-                  {selectedUser?.profileImage || selectedUser?.profilePhoto ? (
-                    <img 
-                      src={selectedUser.profileImage || selectedUser.profilePhoto} 
-                      alt={selectedUser?.name || 'Staff Member'} 
-                      className="w-full h-full object-cover" 
-                    />
-                  ) : (
-                    <span>{getSafeInitials(selectedUser?.name)}</span>
-                  )}
+                  <SafeImage
+                    src={selectedUser?.profileImage || selectedUser?.profilePhoto}
+                    alt={selectedUser?.name || 'Staff Member'}
+                    optimize={{ width: 140 }}
+                    className="w-full h-full object-cover"
+                    fallback={<span>{getSafeInitials(selectedUser?.name)}</span>}
+                  />
                 </div>
                 <div className="min-w-0 flex-1 overflow-hidden">
                   <DialogTitle className="text-base sm:text-lg font-black text-white leading-snug break-words [overflow-wrap:anywhere]">
@@ -1736,15 +1731,13 @@ export function StaffManagementContent() {
           <DialogHeader className="p-5 sm:p-6 pb-4 bg-slate-900 text-white shrink-0 overflow-hidden">
             <div className="flex items-center gap-3 min-w-0 overflow-hidden">
               <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-black text-lg overflow-hidden border-2 border-indigo-400/30 shadow-md shrink-0">
-                {selectedUser?.profileImage || selectedUser?.profilePhoto ? (
-                  <img 
-                    src={selectedUser.profileImage || selectedUser.profilePhoto} 
-                    alt={selectedUser?.name || 'User'} 
-                    className="w-full h-full object-cover" 
-                  />
-                ) : (
-                  <span>{getSafeInitials(selectedUser?.name)}</span>
-                )}
+                <SafeImage
+                  src={selectedUser?.profileImage || selectedUser?.profilePhoto}
+                  alt={selectedUser?.name || 'User'}
+                  optimize={{ width: 140 }}
+                  className="w-full h-full object-cover"
+                  fallback={<span>{getSafeInitials(selectedUser?.name)}</span>}
+                />
               </div>
               <div className="min-w-0 flex-1 overflow-hidden">
                 <DialogTitle className="text-base sm:text-lg font-bold truncate text-white">
