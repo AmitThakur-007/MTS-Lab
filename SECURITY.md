@@ -30,7 +30,10 @@ The **MTS Lab (Mobile Technology Station) Repair Management System** runs on an 
 
 ## 4. Real-Time Events, Database Isolation & Input Validation
 - **Minimal Real-Time Events**: `/api/events/recent` requires authenticated staff authorization (`CUSTOMER` blocked) and emits minimal event notifications (`id`, `entity`, `action`, `timestamp`, `actorRole`) without PII, password hashes, OTP hashes, or full entity records.
-- **PostgreSQL Row-Level Security (RLS)**: An idempotent RLS hardening migration is authored at `supabase/migrations/20261215_security_rls_hardening.sql` to lock down direct `anon` and `authenticated` table access while preserving backend `service_role` operations (pending supervised production execution).
+- **PostgreSQL Row-Level Security (RLS) Status**:
+  - *Migration Created*: `supabase/migrations/20261215_security_rls_hardening.sql` (plus read-only verification script `supabase/verification/rls_check.sql` and `SUPABASE_RLS_MANUAL_CHECKLIST.md`).
+  - *Codebase Review Completed*: Inventory confirms all table reads/writes execute server-side via `service_role`, while frontend Realtime uses Broadcast channels only.
+  - *Live Database Application*: **Pending supervised operator execution & verification** — do not consider live Supabase PostgreSQL tables protected until the migration is applied and verified with `rls_check.sql` and `anon` key tests.
 - **Injection & XSS Defenses**:
   - PostgREST `.or()` filters sanitize search terms and reject metacharacters/operators (`sanitizePostgrestTerm` / `sanitizePostgrestLikeTerm`).
   - Uploaded images/PDFs verify MIME allowlists and binary magic bytes (SVG and HTML/script payloads rejected; UUID filenames enforced).

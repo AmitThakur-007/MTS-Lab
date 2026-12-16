@@ -163,35 +163,6 @@ async function detectSchemaCapabilities(): Promise<void> {
   return schemaDetectPromise;
 }
 
-async function persistCmsAuditEvent(
-  resource: 'PROMO_BANNER' | 'PROMO_CATEGORY' | 'PROMO_SETTINGS',
-  action: 'UPSERT' | 'DELETE',
-  entityId: string,
-  payload: any,
-  actor?: { id?: string; email?: string; name?: string; role?: string }
-) {
-  try {
-    await supabaseAdmin.from('AuditLog').insert([
-      {
-        id: uuidv4(),
-        userId: actor?.id || null,
-        userEmail: actor?.email || null,
-        userName: actor?.name || 'System',
-        userRole: actor?.role || null,
-        action: `PROMO_CMS_ENTITY_${action}`,
-        resource,
-        resourceId: entityId,
-        status: 'SUCCESS',
-        details: `${resource} ${action} (${entityId})`,
-        metadata: JSON.stringify(payload || {}),
-        createdAt: new Date().toISOString(),
-      },
-    ]);
-  } catch (err) {
-    console.warn('[PROMO CMS AUDIT SYNC WARN]', err);
-  }
-}
-
 async function hydrateSnapshotFromSupabase(force = false): Promise<PromotionalCmsSnapshot> {
   const now = Date.now();
   if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4000) {
@@ -203,64 +174,7 @@ async function hydrateSnapshotFromSupabase(force = false): Promise<PromotionalCm
 
   const run = (async (): Promise<PromotionalCmsSnapshot> => {
     const next = loadLocalSnapshot();
-
-    try {
-      const { data: logs, error } = await supabaseAdmin
-        .from('AuditLog')
-        .select('action,resource,resourceId,metadata,createdAt')
-        .in('action', ['PROMO_CMS_ENTITY_UPSERT', 'PROMO_CMS_ENTITY_DELETE'])
-        .in('resource', ['PROMO_BANNER', 'PROMO_CATEGORY', 'PROMO_SETTINGS'])
-        .order('createdAt', { ascending: true })
-        .limit(3500);
-
-      if (!error && Array.isArray(logs)) {
-        const deletedBanners = new Set(next.deletedBannerIds);
-        const deletedCategories = new Set(next.deletedCategoryIds);
-
-        for (const row of logs) {
-          const entityId = String(row.resourceId || '');
-          if (!entityId) continue;
-
-          let parsedMeta: any = null;
-          if (row.action === 'PROMO_CMS_ENTITY_UPSERT') {
-            try {
-              parsedMeta = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata;
-            } catch {
-              parsedMeta = null;
-            }
-          }
-
-          if (row.resource === 'PROMO_BANNER') {
-            if (row.action === 'PROMO_CMS_ENTITY_DELETE') {
-              delete next.banners[entityId];
-              deletedBanners.add(entityId);
-            } else if (parsedMeta) {
-              deletedBanners.delete(entityId);
-              next.banners[entityId] = parsedMeta;
-            }
-          } else if (row.resource === 'PROMO_CATEGORY') {
-            if (row.action === 'PROMO_CMS_ENTITY_DELETE') {
-              delete next.categories[entityId];
-              deletedCategories.add(entityId);
-            } else if (parsedMeta) {
-              deletedCategories.delete(entityId);
-              next.categories[entityId] = parsedMeta;
-            }
-          } else if (row.resource === 'PROMO_SETTINGS') {
-            if (row.action === 'PROMO_CMS_ENTITY_UPSERT' && parsedMeta) {
-              next.settings = parsedMeta;
-            }
-          }
-        }
-
-        next.deletedBannerIds = Array.from(deletedBanners);
-        next.deletedCategoryIds = Array.from(deletedCategories);
-        lastSupabaseHydrateAt = Date.now();
-      }
-    } catch (err) {
-      console.warn('[PROMO CMS HYDRATE WARN]', err);
-    }
-
+    lastSupabaseHydrateAt = Date.now();
     memorySnapshot = next;
     saveLocalSnapshot(next);
     return memorySnapshot;
@@ -560,7 +474,6 @@ export async function createBannerCategory(
   memorySnapshot.categories[record.id] = record;
   memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent('PROMO_CATEGORY', 'UPSERT', record.id, record, actor);
   await broadcastServerChange('BannerCategory', 'CREATE', record.id, record);
 
   return { ...record, bannerCount: 0 };
@@ -618,7 +531,6 @@ export async function updateBannerCategory(
 
   memorySnapshot.categories[id] = updated;
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent('PROMO_CATEGORY', 'UPSERT', id, updated, actor);
 
   // Sync categoryName on linked banners
   if (existing.name !== updated.name) {
@@ -667,7 +579,6 @@ export async function deleteBannerCategory(
     memorySnapshot.deletedCategoryIds.push(id);
   }
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent('PROMO_CATEGORY', 'DELETE', id, { id, name: existing.name }, actor);
   await broadcastServerChange('BannerCategory', 'DELETE', id);
 }
 
@@ -769,7 +680,6 @@ export async function updateSlideshowTimingSettings(
 
   memorySnapshot.settings = next;
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent('PROMO_SETTINGS', 'UPSERT', 'default', next, actor);
   await broadcastServerChange('SlideshowSettings', 'UPDATE', 'default', next);
 
   return next;
@@ -1081,7 +991,6 @@ export async function createPromotionalBanner(
   memorySnapshot.banners[record.id] = record;
   memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent('PROMO_BANNER', 'UPSERT', record.id, record, actor);
   await broadcastServerChange('PromotionalBanner', 'CREATE', record.id, record);
 
   return record;
@@ -1212,7 +1121,6 @@ export async function updatePromotionalBanner(
 
   memorySnapshot.banners[id] = updated;
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent('PROMO_BANNER', 'UPSERT', id, updated, actor);
   await broadcastServerChange('PromotionalBanner', 'UPDATE', id, updated);
 
   return updated;
@@ -1328,6 +1236,5 @@ export async function deletePromotionalBanner(
     memorySnapshot.deletedBannerIds.push(id);
   }
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent('PROMO_BANNER', 'DELETE', id, { id, title: existing.title }, actor);
   await broadcastServerChange('PromotionalBanner', 'DELETE', id);
 }

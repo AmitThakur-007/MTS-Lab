@@ -33,6 +33,7 @@ import { getSystemThemeConfigAsync } from './services/systemThemeService';
 import { supabaseAdmin } from './config/supabase';
 import { telemetryMiddleware } from './services/telemetryService';
 import { createCompressionMiddleware } from './middleware/compression';
+import { csrfProtectionMiddleware } from './utils/securityHelpers';
 
 export function createApp() {
   const app = express();
@@ -86,6 +87,9 @@ export function createApp() {
   }
   app.use('/assets/images', express.static(publicAssetsImagesDir, staticMediaCacheOptions));
   app.use('/public/assets/images', express.static(publicAssetsImagesDir, staticMediaCacheOptions));
+
+  // Enforce CSRF protection (Origin/Referer, Sec-Fetch-Site, and cookie-auth checks) on API mutations
+  app.use('/api', csrfProtectionMiddleware);
 
   // Mount API routes
   app.use('/api/auth', authRoutes);

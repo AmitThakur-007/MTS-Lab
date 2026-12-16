@@ -435,6 +435,118 @@ export async function upsertAttendanceRecord(
   return finalRecord;
 }
 
+export type PendingResolutionAction = 'APPROVE' | 'REJECT';
+
+export interface ProcessPendingAttendanceResult {
+  outcome: 'UPDATED' | 'NOT_FOUND' | 'CONFLICT';
+  record?: AttendanceRecord;
+  previousRecord?: AttendanceRecord;
+}
+
+/**
+ * Atomically resolve a PENDING attendance request using conditional status matching
+ * (`eq('status', 'PENDING')`) so concurrent approve/reject requests cannot both succeed.
+ */
+export async function processPendingAttendanceRequest(
+  params: {
+    id: string;
+    action: PendingResolutionAction;
+    status: 'PRESENT' | 'LATE' | 'HALF_DAY' | 'ABSENT' | 'REJECTED';
+    notes?: string | null;
+    rejectionReason?: string | null;
+  },
+  actor: {
+    id: string;
+    name: string;
+    role: string;
+  }
+): Promise<ProcessPendingAttendanceResult> {
+  const existing = await getAttendanceRecordById(params.id);
+  if (!existing || existing.isArchived) {
+    return { outcome: 'NOT_FOUND' };
+  }
+
+  if (existing.status !== 'PENDING') {
+    return { outcome: 'CONFLICT', previousRecord: existing };
+  }
+
+  const nowIso = new Date().toISOString();
+  const time = getNepalBusinessTime();
+  const targetStatus = params.action === 'REJECT' ? 'REJECTED' : params.status;
+  const targetRequestStatus = params.action === 'REJECT' ? 'REJECTED' : 'ACCEPTED';
+  const resolvedRejectionReason =
+    params.action === 'REJECT'
+      ? (params.rejectionReason?.trim() || 'Rejected by management')
+      : existing.rejectionReason || null;
+  const resolvedNotes =
+    params.action === 'APPROVE'
+      ? (params.notes !== undefined ? params.notes : (existing.notes || 'Approved by management'))
+      : existing.notes;
+  const resolvedCheckInTime =
+    params.action === 'APPROVE' && (targetStatus === 'PRESENT' || targetStatus === 'LATE' || targetStatus === 'HALF_DAY')
+      ? (existing.checkInTime || time.timeString)
+      : (existing.checkInTime ?? null);
+
+  const updatePayload = {
+    status: targetStatus,
+    checkInTime: resolvedCheckInTime,
+    checkOutTime: existing.checkOutTime ?? null,
+    notes: resolvedNotes,
+    requestStatus: targetRequestStatus,
+    respondedAt: nowIso,
+    rejectionReason: resolvedRejectionReason,
+    markedById: actor.id,
+    markedByName: actor.name,
+    markedByRole: actor.role,
+    updatedAt: nowIso,
+  };
+
+  const { data: updatedRows, error } = await supabaseAdmin
+    .from('Attendance')
+    .update(updatePayload)
+    .eq('id', params.id)
+    .eq('status', 'PENDING')
+    .eq('isArchived', false)
+    .select('*');
+
+  if (error) {
+    console.error('[SUPABASE ATOMIC PENDING RESOLUTION ERROR]', error);
+    throw new Error(`Failed to process attendance request: ${error.message}`);
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    return { outcome: 'CONFLICT', previousRecord: existing };
+  }
+
+  const finalRecord = formatAttendanceRecord(updatedRows[0]);
+
+  const auditLog = {
+    id: uuidv4(),
+    attendanceId: finalRecord.id,
+    action: 'STATUS_CHANGED',
+    performedById: actor.id,
+    performedByName: actor.name,
+    performedByRole: actor.role,
+    previousStatus: existing.status,
+    newStatus: finalRecord.status,
+    reason:
+      params.action === 'REJECT'
+        ? resolvedRejectionReason
+        : (params.notes || `Attendance request approved as ${finalRecord.status}`),
+    createdAt: nowIso,
+  };
+
+  writeAuditLogSafe(auditLog);
+  broadcastServerChange('AttendanceAuditLog', 'CREATE', auditLog.id, auditLog).catch(() => {});
+  broadcastServerChange('Attendance', 'UPDATE', finalRecord.id, finalRecord).catch(() => {});
+
+  return {
+    outcome: 'UPDATED',
+    record: finalRecord,
+    previousRecord: existing,
+  };
+}
+
 /**
  * Bulk mark multiple staff members in Supabase PostgreSQL
  */

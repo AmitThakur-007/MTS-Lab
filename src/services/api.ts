@@ -45,11 +45,14 @@ async function doRefreshToken(): Promise<string | null> {
   refreshPromise = (async () => {
     try {
       const { token, refreshToken, setToken, setRefreshToken, updateUser, logout } = useAuthStore.getState();
+      const deviceId = getDeviceIdentifier();
 
       const refreshHeaders: Record<string, string> = {
         'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(refreshToken ? { 'x-refresh-token': refreshToken } : {}),
+        ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
       };
 
       const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
@@ -159,6 +162,7 @@ async function request<T = any>(endpoint: string, options: any = {}): Promise<T>
   }
 
   const headers = {
+    'X-Requested-With': 'XMLHttpRequest',
     ...options.headers,
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
@@ -206,8 +210,8 @@ async function request<T = any>(endpoint: string, options: any = {}): Promise<T>
     }
   }
 
-  // Handle 401 - try synchronized refresh if token exists and endpoint is not auth/refresh or auth/login
-  if (res.status === 401 && token && !endpoint.includes('/auth/refresh') && !endpoint.includes('/auth/login')) {
+  // Handle 401 - try synchronized refresh if session exists and endpoint is not auth/refresh or auth/login
+  if (res.status === 401 && (token || useAuthStore.getState().user) && !endpoint.includes('/auth/refresh') && !endpoint.includes('/auth/login')) {
     // Peek at the error body to detect InactivityExpired — if so, skip refresh and logout immediately
     const errClone = res.clone();
     try {
@@ -529,6 +533,7 @@ export const api = {
     const { token } = useAuthStore.getState();
     const deviceId = getDeviceIdentifier();
     const headers = {
+      'X-Requested-With': 'XMLHttpRequest',
       ...options.headers,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
@@ -538,12 +543,13 @@ export const api = {
       headers,
       credentials: 'include'
     });
-    if (res.status === 401 && token && !endpoint.includes('/auth/refresh')) {
+    if (res.status === 401 && (token || useAuthStore.getState().user) && !endpoint.includes('/auth/refresh')) {
       const newToken = await doRefreshToken();
       if (newToken) {
         res = await fetch(`${API_BASE}${endpoint}`, {
           ...options,
           headers: {
+            'X-Requested-With': 'XMLHttpRequest',
             ...options.headers,
             Authorization: `Bearer ${newToken}`,
             ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
@@ -590,6 +596,7 @@ export const api = {
     const { token } = useAuthStore.getState();
     const deviceId = getDeviceIdentifier();
     const headers: Record<string, string> = {
+      'X-Requested-With': 'XMLHttpRequest',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
     };
@@ -598,12 +605,13 @@ export const api = {
       headers,
       credentials: 'include'
     });
-    if (res.status === 401 && token && !endpoint.includes('/auth/refresh')) {
+    if (res.status === 401 && (token || useAuthStore.getState().user) && !endpoint.includes('/auth/refresh')) {
       const newToken = await doRefreshToken();
       if (newToken) {
         res = await fetch(`${API_BASE}${endpoint}`, {
           method: 'GET',
           headers: {
+            'X-Requested-With': 'XMLHttpRequest',
             Authorization: `Bearer ${newToken}`,
             ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
           },

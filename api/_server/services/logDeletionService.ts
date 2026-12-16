@@ -2,13 +2,18 @@ import { supabaseAdmin } from '../config/supabase';
 import { AuthenticatedUser } from '../middleware/auth';
 import { normalizeRole } from '../middleware/rbac';
 import { broadcastServerChange } from './realtimeSync';
-import { recordProtectedDeletionAudit, isProtectedAuditId } from './protectedAuditStorage';
+import {
+  recordProtectedDeletionAudit,
+  isProtectedAuditRecord,
+  filterProtectedAuditIds,
+} from './protectedAuditStorage';
 
 export interface DeletionResult {
   success: boolean;
   message: string;
   deletedCount: number;
   deletedIds?: string[];
+  skippedProtectedCount?: number;
   category?: string;
 }
 
@@ -39,6 +44,71 @@ export class ValidationError extends Error {
   }
 }
 
+export const PROTECTED_OPERATIONAL_ACTION_PREFIXES = [
+  'SHOP_',
+  'PROMO_',
+  'SYSTEM_THEME_',
+  'SMS_',
+] as const;
+
+export const PROTECTED_OPERATIONAL_EXACT_ACTIONS = new Set([
+  'SUPERADMIN_THEME_UPDATE',
+  'DOCUMENT_UPLOAD',
+  'APPLET_SHARE',
+]);
+
+export const PROTECTED_OPERATIONAL_RESOURCE_PREFIXES = [
+  'SHOP_',
+  'PROMO_',
+  'SYSTEM_THEME_',
+] as const;
+
+export const PROTECTED_OPERATIONAL_EXACT_RESOURCES = new Set([
+  'SystemTheme',
+  'SystemThemeConfig',
+  'SmsNotification',
+  'UploadedDocument',
+  'AppletShare',
+  'ProtectedAuditEvidence',
+  'SERVICE_SLIP',
+  'BATTERY_WARRANTY',
+]);
+
+/**
+ * Identifies operational business records stored historically or audited in AuditLog
+ * so log deletion / Clear All Logs never destroys operational business state or trails.
+ */
+export function isProtectedOperationalAuditLog(record: {
+  action?: string | null;
+  resource?: string | null;
+}): boolean {
+  const action = String(record?.action || '').trim().toUpperCase();
+  const resourceRaw = String(record?.resource || '').trim();
+  const resourceUpper = resourceRaw.toUpperCase();
+
+  if (action) {
+    if (PROTECTED_OPERATIONAL_EXACT_ACTIONS.has(action)) {
+      return true;
+    }
+    if (PROTECTED_OPERATIONAL_ACTION_PREFIXES.some((prefix) => action.startsWith(prefix))) {
+      return true;
+    }
+  }
+
+  if (resourceUpper) {
+    if (PROTECTED_OPERATIONAL_RESOURCE_PREFIXES.some((prefix) => resourceUpper.startsWith(prefix))) {
+      return true;
+    }
+    for (const protectedRes of PROTECTED_OPERATIONAL_EXACT_RESOURCES) {
+      if (protectedRes.toUpperCase() === resourceUpper) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 /**
  * Authoritatively verifies that the authenticated requester holds the SUPER_ADMIN role.
  * Non-Super Admins (Admin, Manager, Receptionist, Technician, Customer) are strictly denied.
@@ -59,7 +129,7 @@ export function assertSuperAdmin(user?: AuthenticatedUser): void {
 
 /**
  * Permanently delete a single security log or activity timeline record.
- * Allowed ONLY for Super Admin. Can delete own records as well as other users' records.
+ * Allowed ONLY for Super Admin. Strictly protects immutable evidence & operational records.
  */
 export async function deleteSingleLogRecord(
   logId: string,
@@ -79,15 +149,15 @@ export async function deleteSingleLogRecord(
 
   const cleanId = logId.trim();
 
-  // Safeguard: verify if this is protected compliance evidence
-  if (isProtectedAuditId(cleanId)) {
+  // Safeguard 1: verify if this is protected compliance evidence (cache + DB)
+  if (await isProtectedAuditRecord(cleanId)) {
     throw new AuthorizationError(
       'Action prohibited: Protected compliance audit records are immutable and cannot be deleted.',
       403
     );
   }
 
-  // 1. Verify existence and retrieve record details for audit evidence
+  // 1. Verify existence and retrieve record details for operational guard & audit evidence
   const { data: existingRecord, error: fetchErr } = await supabaseAdmin
     .from('AuditLog')
     .select('id, action, resource, userId, userName, userEmail, createdAt')
@@ -103,6 +173,14 @@ export async function deleteSingleLogRecord(
     throw new NotFoundError(`Log record '${cleanId}' was not found or has already been deleted.`);
   }
 
+  // Safeguard 2: prevent deletion of protected operational records
+  if (isProtectedOperationalAuditLog(existingRecord)) {
+    throw new AuthorizationError(
+      `Action prohibited: Operational business record (${existingRecord.action} / ${existingRecord.resource}) is protected from audit log deletion.`,
+      403
+    );
+  }
+
   // 2. Permanently delete from the database
   const { error: deleteErr } = await supabaseAdmin
     .from('AuditLog')
@@ -114,7 +192,7 @@ export async function deleteSingleLogRecord(
     throw new Error(`Failed to delete log record from database: ${deleteErr.message}`);
   }
 
-  // 3. Record in dedicated protected audit stream (never back into ordinary AuditLog to avoid loops)
+  // 3. Record in dedicated append-only protected audit stream
   await recordProtectedDeletionAudit({
     actorId: actor.id,
     actorEmail: actor.email,
@@ -143,7 +221,7 @@ export async function deleteSingleLogRecord(
 
 /**
  * Permanently delete multiple selected log records in a batch.
- * Allowed ONLY for Super Admin.
+ * Allowed ONLY for Super Admin. Filters out protected evidence & operational records.
  */
 export async function bulkDeleteLogRecords(
   logIds: string[],
@@ -165,22 +243,22 @@ export async function bulkDeleteLogRecords(
     throw new ValidationError('Bulk deletion request exceeds maximum safety limit of 500 records per operation.');
   }
 
-  // Clean and deduplicate IDs
-  const cleanIds = Array.from(new Set(logIds.map(id => String(id).trim()).filter(Boolean)));
+  const cleanIds = Array.from(new Set(logIds.map((id) => String(id).trim()).filter(Boolean)));
   if (cleanIds.length === 0) {
     throw new ValidationError('No valid record IDs provided.');
   }
 
-  // Filter out any protected compliance IDs
-  const targetIds = cleanIds.filter(id => !isProtectedAuditId(id));
+  // Filter out protected compliance IDs across cache + DB
+  const protectedIdSet = await filterProtectedAuditIds(cleanIds);
+  const targetIds = cleanIds.filter((id) => !protectedIdSet.has(id));
   if (targetIds.length === 0) {
     throw new AuthorizationError('Action prohibited: Selected records contain only protected immutable audit evidence.', 403);
   }
 
-  // 1. Verify how many actually exist
+  // 1. Verify existence and fetch action/resource for operational protection guard
   const { data: existingRecords, error: verifyErr } = await supabaseAdmin
     .from('AuditLog')
-    .select('id')
+    .select('id, action, resource')
     .in('id', targetIds);
 
   if (verifyErr) {
@@ -188,8 +266,8 @@ export async function bulkDeleteLogRecords(
     throw new Error('Database error occurred while verifying target records.');
   }
 
-  const existingIds = (existingRecords || []).map(r => r.id);
-  if (existingIds.length === 0) {
+  const foundRecords = existingRecords || [];
+  if (foundRecords.length === 0) {
     return {
       success: true,
       message: 'None of the requested log records were found or they were already deleted.',
@@ -198,7 +276,19 @@ export async function bulkDeleteLogRecords(
     };
   }
 
-  // 2. Permanently delete matching records
+  const deletableRecords = foundRecords.filter((r) => !isProtectedOperationalAuditLog(r));
+  const skippedOperationalCount = foundRecords.length - deletableRecords.length;
+
+  if (deletableRecords.length === 0) {
+    throw new AuthorizationError(
+      'Action prohibited: Selected records contain only protected operational records that cannot be deleted.',
+      403
+    );
+  }
+
+  const existingIds = deletableRecords.map((r) => r.id);
+
+  // 2. Permanently delete matching non-operational records
   const { error: deleteErr } = await supabaseAdmin
     .from('AuditLog')
     .delete()
@@ -209,7 +299,7 @@ export async function bulkDeleteLogRecords(
     throw new Error(`Failed to execute bulk deletion: ${deleteErr.message}`);
   }
 
-  // 3. Record in dedicated protected audit stream
+  // 3. Record in dedicated append-only protected audit stream
   await recordProtectedDeletionAudit({
     actorId: actor.id,
     actorEmail: actor.email,
@@ -234,6 +324,7 @@ export async function bulkDeleteLogRecords(
     message: `Successfully permanently deleted ${existingIds.length} log records.`,
     deletedCount: existingIds.length,
     deletedIds: existingIds,
+    skippedProtectedCount: skippedOperationalCount + protectedIdSet.size,
     category: meta.category,
   };
 }
@@ -241,6 +332,7 @@ export async function bulkDeleteLogRecords(
 /**
  * Clear all ordinary log records within an authorized category or scope.
  * Requires explicit double-confirmation phrase 'PERMANENTLY_DELETE'.
+ * Strictly excludes operational records (SHOP_*, PROMO_*, SYSTEM_THEME_*, SMS_*, DOCUMENT_UPLOAD, etc.).
  * Allowed ONLY for Super Admin.
  */
 export async function clearLogCategoryRecords(
@@ -261,29 +353,45 @@ export async function clearLogCategoryRecords(
   assertSuperAdmin(actor);
 
   if (!scope.confirmPhrase || scope.confirmPhrase.trim().toUpperCase() !== 'PERMANENTLY_DELETE') {
-    throw new ValidationError("Confirmation mismatch: You must provide confirmation phrase 'PERMANENTLY_DELETE' to execute dataset purge.");
+    throw new ValidationError(
+      "Confirmation mismatch: You must provide confirmation phrase 'PERMANENTLY_DELETE' to execute dataset purge."
+    );
   }
 
   const category = (scope.category || 'ALL').toUpperCase().trim();
 
   // 1. Build targeted query to determine records to delete
-  let query = supabaseAdmin.from('AuditLog').select('id');
+  let query: any = supabaseAdmin.from('AuditLog').select('id, action, resource');
 
   if (category === 'AUTH') {
     query = query.in('action', [
       'LOGIN', 'LOGIN_SUCCESS', 'LOGOUT', '2FA_VERIFY', '2FA_VERIFIED',
       'OTP_VERIFICATION_SUCCESS', 'OTP_VERIFICATION_FAILED', 'OTP_REQUESTED',
-      'LOGIN_2FA', 'PASSWORD_RESET', 'FAILED_LOGIN', 'LOGIN_FAILED'
+      'LOGIN_2FA', 'PASSWORD_RESET', 'FAILED_LOGIN', 'LOGIN_FAILED',
     ]);
   } else if (category === 'SECURITY') {
     query = query.in('action', [
       'FAILED_LOGIN', 'LOGIN_FAILED', 'LOGIN_BLOCKED_DEVICE', 'LOGIN_DISABLED_ACCOUNT',
       'DEVICE_BLOCKED', 'DEVICE_REVOKED', 'DEVICE_UNBLOCKED', 'DEVICE_DELETED',
       'ACCESS_REQUEST_REJECTED', 'ACCESS_REQUEST_APPROVED', 'ACCOUNT_DISABLED',
-      'USER_ROLE_CHANGED', 'DATA_PURGED', 'UNAUTHORIZED_ACCESS_ATTEMPT', 'UNAUTHORIZED_USER_MUTATION'
+      'USER_ROLE_CHANGED', 'DATA_PURGED', 'UNAUTHORIZED_ACCESS_ATTEMPT', 'UNAUTHORIZED_USER_MUTATION',
     ]);
   } else if (category === 'DATA_MUTATION') {
     query = query.or('action.ilike.%CREATE%,action.ilike.%UPDATE%,action.ilike.%DELETE%');
+  }
+
+  // DB-level exclusion of protected operational prefixes & tags when supported by PostgREST client
+  if (typeof query?.not === 'function') {
+    query = query
+      .not('action', 'like', 'SHOP\\_%')
+      .not('action', 'like', 'PROMO\\_%')
+      .not('action', 'like', 'SYSTEM\\_THEME\\_%')
+      .not('action', 'like', 'SMS\\_%')
+      .not('action', 'in', '("SUPERADMIN_THEME_UPDATE","DOCUMENT_UPLOAD","APPLET_SHARE")')
+      .not('resource', 'like', 'SHOP\\_%')
+      .not('resource', 'like', 'PROMO\\_%')
+      .not('resource', 'like', 'SYSTEM\\_THEME\\_%')
+      .not('resource', 'in', '("SystemTheme","SystemThemeConfig","SmsNotification","UploadedDocument","AppletShare","ProtectedAuditEvidence")');
   }
 
   if (scope.userId && scope.userId !== 'ALL') {
@@ -307,13 +415,21 @@ export async function clearLogCategoryRecords(
     throw new Error('Database error occurred while querying records for purge.');
   }
 
-  const idsToDelete = (matchingRecords || []).map(r => r.id).filter(id => !isProtectedAuditId(id));
+  const nonOperationalRecords = (matchingRecords || []).filter(
+    (r: any) => !isProtectedOperationalAuditLog(r)
+  );
+  const candidateIds = nonOperationalRecords.map((r: any) => r.id).filter(Boolean);
+  const protectedEvidenceIds = await filterProtectedAuditIds(candidateIds);
+  const idsToDelete = candidateIds.filter((id: string) => !protectedEvidenceIds.has(id));
+  const skippedProtectedCount = (matchingRecords || []).length - idsToDelete.length;
+
   if (idsToDelete.length === 0) {
     return {
       success: true,
-      message: `No log records found matching scope '${category}'.`,
+      message: `No deletable ordinary log records found matching scope '${category}'.`,
       deletedCount: 0,
       deletedIds: [],
+      skippedProtectedCount,
       category,
     };
   }
@@ -336,7 +452,7 @@ export async function clearLogCategoryRecords(
     totalDeleted += batch.length;
   }
 
-  // 3. Record in dedicated protected audit stream
+  // 3. Record in dedicated append-only protected audit stream
   await recordProtectedDeletionAudit({
     actorId: actor.id,
     actorEmail: actor.email,
@@ -345,7 +461,7 @@ export async function clearLogCategoryRecords(
     action: 'PERMANENT_LOG_CATEGORY_CLEAR',
     targetCategory: category,
     targetCount: totalDeleted,
-    targetIds: idsToDelete.slice(0, 50), // Store sample of IDs for evidence
+    targetIds: idsToDelete.slice(0, 50),
     reason: meta.reason || `Category clear of ${totalDeleted} records in category '${category}' by Super Admin`,
     ipAddress: meta.ipAddress,
     userAgent: meta.userAgent,
@@ -356,8 +472,9 @@ export async function clearLogCategoryRecords(
 
   return {
     success: true,
-    message: `Successfully cleared ${totalDeleted} log records from '${category}' category.`,
+    message: `Successfully cleared ${totalDeleted} ordinary log records from '${category}' category.`,
     deletedCount: totalDeleted,
+    skippedProtectedCount,
     category,
   };
 }

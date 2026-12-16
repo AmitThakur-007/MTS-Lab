@@ -193,12 +193,62 @@ router.post('/test', authenticate, authorize(UPLOAD_ADMIN_ROLES), async (_req: A
   }
 });
 
+function isMissingTableError(err: any): boolean {
+  if (!err) return false;
+  const code = String(err.code || '').toUpperCase();
+  const msg = String(err.message || err.details || '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    msg.includes('could not find the table') ||
+    (msg.includes('relation') && msg.includes('does not exist'))
+  );
+}
+
 // 1.2 GET /api/upload/documents — Query archived documents (Service Slips, Warranties)
 router.get('/documents', authenticate, authorize(UPLOAD_DOC_READ_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const referenceNumber = (req.query.referenceNumber as string || '').trim();
     const docType = (req.query.docType as string || '').trim().toUpperCase();
 
+    // 1. Authoritative dedicated table lookup (UploadedDocument)
+    let docQuery = supabaseAdmin
+      .from('UploadedDocument')
+      .select('id, docType, referenceNumber, url, secureUrl, publicId, storageProvider, bytes, format, createdAt, uploadedByName')
+      .order('createdAt', { ascending: false });
+
+    if (referenceNumber) {
+      docQuery = docQuery.eq('referenceNumber', referenceNumber);
+    }
+    if (docType) {
+      docQuery = docQuery.eq('docType', docType);
+    }
+
+    const { data: docRows, error: docError } = await docQuery.limit(50);
+
+    if (!docError) {
+      const documents = (docRows || []).map((d: any) => ({
+        id: d.id,
+        docType: d.docType,
+        referenceNumber: d.referenceNumber,
+        url: d.url || d.secureUrl,
+        secureUrl: d.secureUrl || d.url,
+        publicId: d.publicId,
+        storageProvider: d.storageProvider || 'UNKNOWN',
+        bytes: d.bytes,
+        format: d.format,
+        uploadedAt: d.createdAt,
+        uploadedByName: d.uploadedByName || 'System',
+      }));
+      return res.json({ success: true, documents });
+    }
+
+    if (!isMissingTableError(docError)) {
+      console.warn('[QUERY DOCUMENTS WARN]', docError);
+      return res.json({ success: true, documents: [] });
+    }
+
+    // 2. Pre-migration fallback ONLY if UploadedDocument table has not been created yet
     let query = supabaseAdmin
       .from('AuditLog')
       .select('id, resource, resourceId, metadata, createdAt, userName')
@@ -214,7 +264,7 @@ router.get('/documents', authenticate, authorize(UPLOAD_DOC_READ_ROLES), async (
 
     const { data: logs, error } = await query.limit(50);
     if (error) {
-      console.warn('[QUERY DOCUMENTS WARN]', error);
+      console.warn('[QUERY DOCUMENTS FALLBACK WARN]', error);
       return res.json({ success: true, documents: [] });
     }
 
@@ -420,10 +470,48 @@ router.post('/pdf', authenticate, authorize(UPLOAD_STAFF_ROLES), upload.single('
       };
     }
 
-    // Persist document metadata in AuditLog as authoritative document registry
+    // Persist authoritative document record in dedicated UploadedDocument table
+    const docId = crypto.randomUUID();
+    const uploadedAtIso = new Date().toISOString();
+    const docMetadata = {
+      ...uploadedDoc,
+      docType,
+      referenceNumber,
+      uploadedAt: uploadedAtIso,
+      uploadedById: req.user?.id || null,
+      uploadedByName: req.user?.name || null,
+    };
+
+    try {
+      const { error: docInsertErr } = await supabaseAdmin.from('UploadedDocument').insert({
+        id: docId,
+        docType,
+        referenceNumber,
+        url: uploadedDoc.url,
+        secureUrl: uploadedDoc.secureUrl,
+        publicId: uploadedDoc.publicId,
+        storageProvider: uploadedDoc.storageProvider,
+        bytes: uploadedDoc.bytes || 0,
+        format: uploadedDoc.format || 'pdf',
+        resourceType: uploadedDoc.resourceType || 'raw',
+        metadataJson: docMetadata,
+        uploadedById: req.user?.id || null,
+        uploadedByName: req.user?.name || null,
+        createdAt: uploadedAtIso,
+        updatedAt: uploadedAtIso,
+      });
+      if (docInsertErr && !isMissingTableError(docInsertErr)) {
+        console.warn('[UPLOADED DOCUMENT INSERT WARN]', docInsertErr);
+      }
+    } catch (docErr) {
+      console.warn('[UPLOADED DOCUMENT INSERT ERR]', docErr);
+    }
+
+    // Write non-authoritative informational audit trail (protected from purge)
     try {
       await supabaseAdmin.from('AuditLog').insert({
-        userId: req.user?.id || 'system',
+        id: docId,
+        userId: req.user?.id || null,
         userEmail: req.user?.email || null,
         userName: req.user?.name || null,
         userRole: req.user?.role || null,
@@ -432,14 +520,7 @@ router.post('/pdf', authenticate, authorize(UPLOAD_STAFF_ROLES), upload.single('
         resourceId: referenceNumber,
         status: 'SUCCESS',
         details: `Uploaded ${docType} PDF (${referenceNumber}) via ${uploadedDoc.storageProvider}`,
-        metadata: JSON.stringify({
-          ...uploadedDoc,
-          docType,
-          referenceNumber,
-          uploadedAt: new Date().toISOString(),
-          uploadedById: req.user?.id,
-          uploadedByName: req.user?.name,
-        }),
+        metadata: JSON.stringify(docMetadata),
       });
     } catch (auditErr) {
       console.warn('[DOC AUDIT LOG INSERT WARN]', auditErr);
@@ -447,6 +528,7 @@ router.post('/pdf', authenticate, authorize(UPLOAD_STAFF_ROLES), upload.single('
 
     return res.json({
       success: true,
+      id: docId,
       ...uploadedDoc,
       docType,
       referenceNumber,

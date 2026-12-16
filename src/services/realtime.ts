@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { api } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
 
 export interface RealtimeEvent {
   entity: string;
@@ -159,17 +160,11 @@ class RealtimeService {
   }
 
   private getAuthToken(): string | null {
-    if (typeof window === 'undefined') return null;
     try {
-      const mtsStorage = localStorage.getItem('mts-auth-storage');
-      if (mtsStorage) {
-        const parsed = JSON.parse(mtsStorage);
-        if (parsed?.state?.token) return parsed.state.token;
-      }
-      const directToken = localStorage.getItem('token') || localStorage.getItem('auth_token');
-      if (directToken) return directToken;
-    } catch (e) { }
-    return null;
+      return useAuthStore.getState().token || null;
+    } catch {
+      return null;
+    }
   }
 
   private normalizeEntity(entity: string): string {

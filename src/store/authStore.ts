@@ -106,6 +106,8 @@ export const useAuthStore = create<AuthState>()(
       logout: () => {
         try {
           localStorage.removeItem('mts_last_activity');
+          localStorage.removeItem('token');
+          localStorage.removeItem('auth_token');
         } catch {}
         flushAllUserCaches();
         set({ user: null, token: null, refreshToken: null });
@@ -114,11 +116,24 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'mts-auth-storage',
+      // Persist only non-sensitive user UI profile state; keep JWTs strictly in memory
       partialize: (state) => ({
         user: state.user,
-        token: state.token,
       }),
       onRehydrateStorage: () => (state) => {
+        try {
+          localStorage.removeItem('token');
+          localStorage.removeItem('auth_token');
+          const rawStored = localStorage.getItem('mts-auth-storage');
+          if (rawStored) {
+            const parsed = JSON.parse(rawStored);
+            if (parsed?.state && ('token' in parsed.state || 'refreshToken' in parsed.state)) {
+              delete parsed.state.token;
+              delete parsed.state.refreshToken;
+              localStorage.setItem('mts-auth-storage', JSON.stringify(parsed));
+            }
+          }
+        } catch {}
         if (state?.user) {
           state.updateUser({ profileImage: state.user.profileImage });
         }

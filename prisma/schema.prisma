@@ -305,16 +305,27 @@ model ShopBanner {
   id                     String    @id @default(uuid())
   title                  String
   subtitle               String?
+  badgeText              String?
   promotionalDescription String?
   desktopImageUrl        String
+  tabletImageUrl         String?
   mobileImageUrl         String?
   ctaText                String?
   ctaUrl                 String?
-  placement              String    @default("SHOP_HERO") // MAIN_HOME_HERO, SHOP_HERO, SHOP_PROMO, CATEGORY_PROMO
+  secondaryCtaText       String?
+  secondaryCtaUrl        String?
+  placement              String    @default("SHOP_HERO") // MAIN_HOME_HERO, SHOP_HERO, SHOP_STATIC_1, SHOP_STATIC_2, SHOP_STATIC_3, SHOP_PROMO, CATEGORY_PROMO
   categoryId             String?
   categoryName           String?
   displayOrder           Int       @default(1)
   status                 String    @default("ACTIVE") // ACTIVE, INACTIVE
+  publishState           String    @default("PUBLISHED") // DRAFT, PUBLISHED
+  hasUnpublishedChanges  Boolean   @default(false)
+  publishedAt            DateTime?
+  publishedSnapshotJson  Json?
+  targetDevice           String    @default("all") // all, desktop, tablet, mobile
+  staticSlotConfigJson   Json?
+  deviceConfigsJson      Json?
   startsAt               DateTime?
   endsAt                 DateTime?
   createdById            String?
@@ -324,6 +335,7 @@ model ShopBanner {
 
   @@index([placement])
   @@index([status])
+  @@index([publishState])
   @@index([categoryId])
   @@index([displayOrder])
   @@index([startsAt])
@@ -679,15 +691,25 @@ model RepairTransferRequest {
 }
 
 model AppletShare {
-  id             String   @id @default(uuid())
-  userId         String
-  appletName     String
-  description    String?
-  visibility     String   @default("PUBLIC") // PUBLIC, PRIVATE, SHARED
-  sharingTarget  String?
-  allowFork      Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id              String    @id @default(uuid())
+  userId          String?
+  appletName      String
+  title           String?
+  description     String?
+  visibility      String    @default("PUBLIC") // PUBLIC, PRIVATE, SHARED
+  sharingTarget   String?
+  permissionsJson Json?
+  shareToken      String?   @unique
+  url             String?
+  allowFork       Boolean   @default(true)
+  expiresAt       DateTime?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([shareToken])
+  @@index([createdById])
+  @@index([createdAt])
 }
 
 model RepairPrice {
@@ -1133,5 +1155,107 @@ model SlideshowSettings {
   updatedAt            DateTime @updatedAt
 }
 
+// ============================================================================
+// PHASE 2 SECURITY REMEDIATION (VULN-004): DEDICATED OPERATIONAL & AUDIT MODELS
+// ============================================================================
 
+model SmsNotification {
+  id                         String    @id @default(uuid())
+  repairId                   String
+  repairNumber               String
+  customerId                 String?
+  customerName               String
+  customerPhoneRaw           String
+  customerPhoneNormalized    String
+  customerPhoneInternational String
+  deviceModel                String
+  deviceBrand                String?
+  messageType                String    @default("REPAIR_COMPLETED_SMS")
+  messageContent             String
+  characterCount             Int       @default(0)
+  encodingType               String    @default("GSM_7")
+  segmentCount               Int       @default(1)
+  status                     String    @default("DRAFT")
+  channel                    String    @default("WINDOWS_PHONE_LINK")
+  senderStaffId              String
+  senderStaffName            String
+  senderStaffRole            String
+  failureReason              String?
+  retryCount                 Int       @default(0)
+  notes                      String?
+  initiatedAt                DateTime  @default(now())
+  openedAt                   DateTime?
+  sentAt                     DateTime?
+  confirmedAt                DateTime?
+  failedAt                   DateTime?
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
 
+  @@index([repairId])
+  @@index([repairNumber])
+  @@index([customerId])
+  @@index([customerPhoneNormalized])
+  @@index([status])
+  @@index([channel])
+  @@index([createdAt])
+}
+
+model SystemThemeConfig {
+  id                  String   @id @default("default")
+  activeTheme         String   @default("neutral-default")
+  effectiveTheme      String   @default("neutral-default")
+  festivalGreeting    String   @default("Serving with Excellence & Precision at MTS Lab Kathmandu")
+  customMessage       String?
+  scheduleJson        Json?
+  isScheduledActive   Boolean  @default(false)
+  festivalModeEnabled Boolean  @default(false)
+  activeFestival      String   @default("dashain")
+  updatedBy           String?
+  updatedByName       String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model UploadedDocument {
+  id              String   @id @default(uuid())
+  docType         String   @default("GENERAL") // SERVICE_SLIP, BATTERY_WARRANTY, GENERAL
+  referenceNumber String
+  url             String
+  secureUrl       String?
+  publicId        String?
+  storageProvider String   @default("LOCAL_STORAGE") // CLOUDINARY, LOCAL_STORAGE
+  bytes           Int      @default(0)
+  format          String?  @default("pdf")
+  resourceType    String?  @default("raw")
+  metadataJson    Json?
+  uploadedById    String?
+  uploadedByName  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([docType])
+  @@index([referenceNumber])
+  @@index([createdAt])
+}
+
+model ProtectedAuditEvidence {
+  id                  String   @id @default(uuid())
+  timestamp           DateTime @default(now())
+  actorId             String
+  actorEmail          String?
+  actorName           String?
+  actorRole           String
+  action              String   // PERMANENT_LOG_DELETION, PERMANENT_LOG_BULK_DELETION, PERMANENT_LOG_CATEGORY_CLEAR
+  targetCategory      String
+  targetCount         Int      @default(0)
+  targetIdsJson       Json?
+  reason              String?
+  ipAddress           String?
+  userAgent           String?
+  isProtectedEvidence Boolean  @default(true)
+  createdAt           DateTime @default(now())
+
+  @@index([actorId])
+  @@index([action])
+  @@index([timestamp])
+}

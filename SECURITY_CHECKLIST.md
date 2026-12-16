@@ -17,7 +17,9 @@
 - [x] Server-side RBAC enforced on `/api/users`, `/api/battery-warranties`, `/api/inventory`, `/api/repair-transfers`, `/api/repair-damage`, `/api/attendance`, `/api/jobs`, `/api/upload`, and `/api/events/recent` (`VULN-01`, `VULN-04`)
 - [x] `SUPER_ADMIN` accounts protected against lower-privileged creation, modification, self-promotion, or credential/2FA tampering (`VULN-03`)
 - [x] Explicit field allowlists enforced instead of raw `req.body` mass assignment (`VULN-04`)
-- [ ] Apply `supabase/migrations/20261215_security_rls_hardening.sql` to live Supabase PostgreSQL after backup & staging sign-off (`VULN-06`)
+- [x] RLS migration & read-only verification created and codebase-reviewed (`supabase/migrations/20261215_security_rls_hardening.sql`, `supabase/verification/rls_check.sql`, `SUPABASE_RLS_MANUAL_CHECKLIST.md`) (`VULN-007`)
+- [ ] Apply `supabase/migrations/20261215_security_rls_hardening.sql` to **Staging** Supabase PostgreSQL and verify with `rls_check.sql` + `anon` key tests (`VULN-007`)
+- [ ] Apply `supabase/migrations/20261215_security_rls_hardening.sql` to **Production** Supabase PostgreSQL after backup & staging sign-off (live DB is NOT protected until checked) (`VULN-007`)
 
 ### Input, File Upload & Output Hardening
 - [x] Magic-byte verification, SVG rejection, and UUID filenames for uploaded images/documents (`VULN-10`)

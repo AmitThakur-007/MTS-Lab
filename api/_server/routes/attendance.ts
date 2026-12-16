@@ -9,6 +9,7 @@ import {
   getAttendanceRecordById,
   getAttendanceRecordByUserAndDate,
   upsertAttendanceRecord,
+  processPendingAttendanceRequest,
   bulkUpsertAttendance,
   deleteAttendanceRecord,
   purgeUserAttendance,
@@ -31,6 +32,14 @@ const ATTENDANCE_STAFF_ROLES = [
   'TECHNICAL_ASSISTANT',
   'ACCOUNTANT',
 ];
+
+const ALLOWED_APPROVE_STATUSES = ['PRESENT', 'LATE', 'HALF_DAY', 'ABSENT'] as const;
+const ALLOWED_BULK_MARK_STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'HALF_DAY'] as const;
+const VALID_ATTENDANCE_STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'HALF_DAY', 'PENDING', 'REJECTED'] as const;
+
+type ApproveAttendanceStatus = (typeof ALLOWED_APPROVE_STATUSES)[number];
+type BulkMarkAttendanceStatus = (typeof ALLOWED_BULK_MARK_STATUSES)[number];
+type ValidAttendanceStatus = (typeof VALID_ATTENDANCE_STATUSES)[number];
 
 // ==========================================
 // 1. GET /api/attendance/server-time
@@ -249,42 +258,118 @@ router.get('/pending', authenticate, authorize(ATTENDANCE_STAFF_ROLES), handleGe
 // POST /api/attendance/pending-requests/:id/approve
 router.post('/pending-requests/:id/approve', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { status = 'PRESENT', notes } = req.body;
-    const existing = await getAttendanceRecordById(id);
+    const currentUser = req.user;
+    if (!currentUser) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
 
-    if (!existing) {
+    const { id } = req.params;
+    const { status = 'PRESENT', notes } = req.body || {};
+
+    const normalizedStatus = typeof status === 'string' ? status.trim().toUpperCase() : '';
+    if (!ALLOWED_APPROVE_STATUSES.includes(normalizedStatus as ApproveAttendanceStatus)) {
+      return res.status(400).json({
+        error: `Invalid attendance approval status. Allowed values: ${ALLOWED_APPROVE_STATUSES.join(', ')}.`,
+        code: 'INVALID_ATTENDANCE_STATUS',
+      });
+    }
+
+    if (notes !== undefined && notes !== null && typeof notes !== 'string') {
+      return res.status(400).json({ error: 'Notes must be a valid string.', code: 'INVALID_INPUT' });
+    }
+
+    const existing = await getAttendanceRecordById(id);
+    if (!existing || existing.isArchived) {
       return res.status(404).json({ error: 'Attendance record not found.' });
     }
 
-    const updated = await upsertAttendanceRecord(
+    // Dual-control enforcement: users cannot approve their own attendance request
+    if (existing.userId === currentUser.id) {
+      logAuditFromRequest(req, {
+        action: 'UNAUTHORIZED_ATTENDANCE_ATTEMPT',
+        resource: 'Attendance',
+        resourceId: id,
+        status: 'DENIED',
+        details: {
+          reason: 'Users cannot approve their own attendance request.',
+          targetUserId: existing.userId,
+        },
+      }).catch(() => {});
+      return res.status(403).json({
+        error: 'You cannot approve your own attendance request. Another authorized manager or administrator must review it.',
+        code: 'SELF_APPROVAL_PROHIBITED',
+      });
+    }
+
+    // Manager NPT business window restriction (10:00 AM - 10:45 AM Asia/Kathmandu)
+    const time = getNepalBusinessTime();
+    if (currentUser.role === 'MANAGER' && !time.isWithinWindow) {
+      logAuditFromRequest(req, {
+        action: 'UNAUTHORIZED_ATTENDANCE_ATTEMPT',
+        resource: 'Attendance',
+        resourceId: id,
+        status: 'DENIED',
+        details: {
+          reason: 'Outside manager attendance approval window.',
+          serverTime: time.timeString,
+          window: '10:00 AM - 10:45 AM NPT',
+        },
+      }).catch(() => {});
+      return res.status(403).json({
+        error: `Manager can only approve attendance requests between 10:00 AM and 10:45 AM Nepal Time (Asia/Kathmandu). Current NPT time: ${time.timeString}`,
+        code: 'OUTSIDE_ATTENDANCE_WINDOW',
+        serverTime: time.timeString,
+        window: '10:00 AM - 10:45 AM NPT',
+      });
+    }
+
+    // Only PENDING requests can be approved
+    if (existing.status !== 'PENDING') {
+      return res.status(409).json({
+        error: `Attendance request has already been processed (current status: ${existing.status}).`,
+        code: 'ATTENDANCE_ALREADY_PROCESSED',
+      });
+    }
+
+    const approvedStatus = normalizedStatus as ApproveAttendanceStatus;
+    const resolution = await processPendingAttendanceRequest(
       {
-        userId: existing.userId,
-        date: existing.date,
-        status: status as any,
-        checkInTime: existing.checkInTime,
-        checkOutTime: existing.checkOutTime,
-        notes: notes || existing.notes || 'Approved by management',
-        requestStatus: 'ACCEPTED',
+        id,
+        action: 'APPROVE',
+        status: approvedStatus,
+        notes: typeof notes === 'string' ? notes.trim() : notes,
       },
       {
-        id: req.user?.id || 'SYSTEM',
-        name: req.user?.name || 'Administrator',
-        role: req.user?.role || 'ADMIN',
+        id: currentUser.id,
+        name: currentUser.name || 'Administrator',
+        role: currentUser.role || 'ADMIN',
       }
     );
+
+    if (resolution.outcome === 'NOT_FOUND') {
+      return res.status(404).json({ error: 'Attendance record not found.' });
+    }
+
+    if (resolution.outcome === 'CONFLICT' || !resolution.record) {
+      return res.status(409).json({
+        error: 'Attendance request has already been processed by another concurrent action.',
+        code: 'ATTENDANCE_ALREADY_PROCESSED',
+      });
+    }
+
+    const updated = resolution.record;
 
     // Notify requesting staff member of approval
     try {
       await createNotification({
         userId: existing.userId,
         title: `Attendance Request Approved (${existing.date})`,
-        message: `Your attendance request for ${existing.date} has been approved as ${status} by ${req.user?.name || 'Management'}.`,
+        message: `Your attendance request for ${existing.date} has been approved as ${approvedStatus} by ${currentUser.name || 'Management'}.`,
         type: 'ATTENDANCE_APPROVED',
         priority: 'NORMAL',
-        senderId: req.user?.id,
-        senderName: req.user?.name,
-        senderRole: req.user?.role,
+        senderId: currentUser.id,
+        senderName: currentUser.name,
+        senderRole: currentUser.role,
         link: '/dashboard/attendance',
       });
     } catch (notifErr) {
@@ -299,8 +384,8 @@ router.post('/pending-requests/:id/approve', authenticate, authorize(ATTENDANCE_
       details: {
         staffUserId: existing.userId,
         date: existing.date,
-        approvedStatus: status,
-        notes,
+        approvedStatus,
+        notes: updated.notes,
       },
       previousValue: { status: existing.status, requestStatus: existing.requestStatus },
       newValue: { status: updated.status, requestStatus: updated.requestStatus },
@@ -316,43 +401,114 @@ router.post('/pending-requests/:id/approve', authenticate, authorize(ATTENDANCE_
 // POST /api/attendance/pending-requests/:id/reject
 router.post('/pending-requests/:id/reject', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const { reason = 'Rejected by management' } = req.body;
-    const existing = await getAttendanceRecordById(id);
+    const currentUser = req.user;
+    if (!currentUser) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
 
-    if (!existing) {
+    const { id } = req.params;
+    const { reason } = req.body || {};
+
+    if (reason !== undefined && reason !== null && typeof reason !== 'string') {
+      return res.status(400).json({ error: 'Rejection reason must be a valid string.', code: 'INVALID_INPUT' });
+    }
+
+    const safeReason =
+      typeof reason === 'string' && reason.trim().length > 0
+        ? reason.trim()
+        : 'Rejected by management';
+
+    const existing = await getAttendanceRecordById(id);
+    if (!existing || existing.isArchived) {
       return res.status(404).json({ error: 'Attendance record not found.' });
     }
 
-    const updated = await upsertAttendanceRecord(
+    // Dual-control enforcement: users cannot reject their own attendance request
+    if (existing.userId === currentUser.id) {
+      logAuditFromRequest(req, {
+        action: 'UNAUTHORIZED_ATTENDANCE_ATTEMPT',
+        resource: 'Attendance',
+        resourceId: id,
+        status: 'DENIED',
+        details: {
+          reason: 'Users cannot reject their own attendance request.',
+          targetUserId: existing.userId,
+        },
+      }).catch(() => {});
+      return res.status(403).json({
+        error: 'You cannot reject your own attendance request. Another authorized manager or administrator must review it.',
+        code: 'SELF_REJECTION_PROHIBITED',
+      });
+    }
+
+    // Manager NPT business window restriction (10:00 AM - 10:45 AM Asia/Kathmandu)
+    const time = getNepalBusinessTime();
+    if (currentUser.role === 'MANAGER' && !time.isWithinWindow) {
+      logAuditFromRequest(req, {
+        action: 'UNAUTHORIZED_ATTENDANCE_ATTEMPT',
+        resource: 'Attendance',
+        resourceId: id,
+        status: 'DENIED',
+        details: {
+          reason: 'Outside manager attendance rejection window.',
+          serverTime: time.timeString,
+          window: '10:00 AM - 10:45 AM NPT',
+        },
+      }).catch(() => {});
+      return res.status(403).json({
+        error: `Manager can only reject attendance requests between 10:00 AM and 10:45 AM Nepal Time (Asia/Kathmandu). Current NPT time: ${time.timeString}`,
+        code: 'OUTSIDE_ATTENDANCE_WINDOW',
+        serverTime: time.timeString,
+        window: '10:00 AM - 10:45 AM NPT',
+      });
+    }
+
+    // Only PENDING requests can be rejected
+    if (existing.status !== 'PENDING') {
+      return res.status(409).json({
+        error: `Attendance request has already been processed (current status: ${existing.status}).`,
+        code: 'ATTENDANCE_ALREADY_PROCESSED',
+      });
+    }
+
+    const resolution = await processPendingAttendanceRequest(
       {
-        userId: existing.userId,
-        date: existing.date,
-        status: 'REJECTED' as any,
-        checkInTime: existing.checkInTime,
-        checkOutTime: existing.checkOutTime,
-        notes: existing.notes,
-        requestStatus: 'REJECTED',
-        rejectionReason: reason,
+        id,
+        action: 'REJECT',
+        status: 'REJECTED',
+        rejectionReason: safeReason,
       },
       {
-        id: req.user?.id || 'SYSTEM',
-        name: req.user?.name || 'Administrator',
-        role: req.user?.role || 'ADMIN',
+        id: currentUser.id,
+        name: currentUser.name || 'Administrator',
+        role: currentUser.role || 'ADMIN',
       }
     );
+
+    if (resolution.outcome === 'NOT_FOUND') {
+      return res.status(404).json({ error: 'Attendance record not found.' });
+    }
+
+    if (resolution.outcome === 'CONFLICT' || !resolution.record) {
+      return res.status(409).json({
+        error: 'Attendance request has already been processed by another concurrent action.',
+        code: 'ATTENDANCE_ALREADY_PROCESSED',
+      });
+    }
+
+    const updated = resolution.record;
 
     // Notify requesting staff member of rejection
     try {
       await createNotification({
         userId: existing.userId,
         title: `Attendance Request Rejected (${existing.date})`,
-        message: `Your attendance request for ${existing.date} was rejected by ${req.user?.name || 'Management'}. Reason: ${reason}`,
+        message: `Your attendance request for ${existing.date} was rejected by ${currentUser.name || 'Management'}. Reason: ${safeReason}`,
         type: 'ATTENDANCE_REJECTED',
         priority: 'NORMAL',
-        senderId: req.user?.id,
-        senderName: req.user?.name,
-        senderRole: req.user?.role,
+        senderId: currentUser.id,
+        senderName: currentUser.name,
+        senderRole: currentUser.role,
         link: '/dashboard/attendance',
       });
     } catch (notifErr) {
@@ -367,7 +523,7 @@ router.post('/pending-requests/:id/reject', authenticate, authorize(ATTENDANCE_M
       details: {
         staffUserId: existing.userId,
         date: existing.date,
-        rejectionReason: reason,
+        rejectionReason: safeReason,
       },
       previousValue: { status: existing.status, requestStatus: existing.requestStatus },
       newValue: { status: updated.status, requestStatus: updated.requestStatus },
@@ -658,7 +814,15 @@ router.post('/mark', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async
       correctionReason,
       checkInTime,
       checkOutTime,
-    } = req.body;
+    } = req.body || {};
+
+    const normalizedStatus = typeof status === 'string' ? status.trim().toUpperCase() : '';
+    if (!VALID_ATTENDANCE_STATUSES.includes(normalizedStatus as ValidAttendanceStatus)) {
+      return res.status(400).json({
+        error: `Invalid attendance status. Allowed values: ${VALID_ATTENDANCE_STATUSES.join(', ')}.`,
+        code: 'INVALID_ATTENDANCE_STATUS',
+      });
+    }
 
     const time = getNepalBusinessTime();
     const targetUserId = userId || currentUser.id;
@@ -717,6 +881,15 @@ router.post('/mark', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async
       });
     }
 
+    // Prevent bypassing pending-request dual control via /mark for one's own pending record
+    const existingForDate = await getAttendanceRecordByUserAndDate(targetUserId, targetDate);
+    if (existingForDate && existingForDate.status === 'PENDING' && existingForDate.userId === currentUser.id) {
+      return res.status(403).json({
+        error: 'You cannot approve or override your own pending attendance request.',
+        code: 'SELF_APPROVAL_PROHIBITED',
+      });
+    }
+
     // Verify target user is in authorized staff list
     const staffList = await getAuthorizedStaffList();
     const targetUser = staffList.find((s) => s.id === targetUserId);
@@ -728,7 +901,7 @@ router.post('/mark', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async
       {
         userId: targetUserId,
         date: targetDate,
-        status,
+        status: normalizedStatus as ValidAttendanceStatus,
         notes,
         correctionReason,
         checkInTime,
@@ -823,12 +996,20 @@ router.post('/bulk-mark', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), 
       return res.status(400).json({ error: 'No eligible staff members to mark.' });
     }
 
-    const formattedItems = validItems.map((item) => ({
-      userId: item.userId,
-      date: targetDate,
-      status: item.status || 'PRESENT',
-      notes: item.notes,
-    }));
+    const formattedItems = validItems.map((item) => {
+      const normalizedItemStatus = typeof item?.status === 'string'
+        ? item.status.trim().toUpperCase()
+        : 'PRESENT';
+      if (!ALLOWED_BULK_MARK_STATUSES.includes(normalizedItemStatus as BulkMarkAttendanceStatus)) {
+        throw new Error(`INVALID_BULK_STATUS:${normalizedItemStatus}`);
+      }
+      return {
+        userId: item.userId,
+        date: targetDate,
+        status: normalizedItemStatus as BulkMarkAttendanceStatus,
+        notes: item.notes,
+      };
+    });
 
     const results = await bulkUpsertAttendance(formattedItems, {
       id: currentUser.id,
@@ -842,6 +1023,12 @@ router.post('/bulk-mark', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), 
       records: results,
     });
   } catch (err: any) {
+    if (typeof err?.message === 'string' && err.message.startsWith('INVALID_BULK_STATUS:')) {
+      return res.status(400).json({
+        error: `Invalid attendance status in bulk items. Allowed values: ${ALLOWED_BULK_MARK_STATUSES.join(', ')}.`,
+        code: 'INVALID_ATTENDANCE_STATUS',
+      });
+    }
     console.error('[BULK MARK ERROR]', err);
     return res.status(500).json({ error: 'Failed to complete bulk attendance.' });
   }
@@ -983,7 +1170,19 @@ router.patch('/:id', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async
   try {
     const currentUser = req.user!;
     const { id } = req.params;
-    const { status, notes, correctionReason, checkInTime, checkOutTime } = req.body;
+    const { status, notes, correctionReason, checkInTime, checkOutTime } = req.body || {};
+
+    let normalizedPatchStatus: ValidAttendanceStatus | undefined;
+    if (status !== undefined) {
+      const upper = typeof status === 'string' ? status.trim().toUpperCase() : '';
+      if (!VALID_ATTENDANCE_STATUSES.includes(upper as ValidAttendanceStatus)) {
+        return res.status(400).json({
+          error: `Invalid attendance status. Allowed values: ${VALID_ATTENDANCE_STATUSES.join(', ')}.`,
+          code: 'INVALID_ATTENDANCE_STATUS',
+        });
+      }
+      normalizedPatchStatus = upper as ValidAttendanceStatus;
+    }
 
     const existing = await getAttendanceRecordById(id);
     if (!existing) {
@@ -991,9 +1190,22 @@ router.patch('/:id', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async
     }
 
     const time = getNepalBusinessTime();
-    const isSuperAdmin = currentUser.role === 'SUPER_ADMIN';
-    const isAdmin = currentUser.role === 'ADMIN';
     const isManager = currentUser.role === 'MANAGER';
+
+    // Prevent bypassing pending-request dual control via PATCH for one's own pending record
+    if (existing.status === 'PENDING' && existing.userId === currentUser.id) {
+      logAuditFromRequest(req, {
+        action: 'UNAUTHORIZED_ATTENDANCE_ATTEMPT',
+        resource: 'Attendance',
+        resourceId: id,
+        status: 'DENIED',
+        details: { reason: 'Users cannot modify or approve their own pending attendance request.' },
+      }).catch(() => {});
+      return res.status(403).json({
+        error: 'You cannot approve or modify your own pending attendance request.',
+        code: 'SELF_APPROVAL_PROHIBITED',
+      });
+    }
 
     // Manager check: cannot update own attendance record
     if (isManager && existing.userId === currentUser.id) {
@@ -1029,7 +1241,7 @@ router.patch('/:id', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async
       {
         userId: existing.userId,
         date: existing.date,
-        status: status || existing.status,
+        status: normalizedPatchStatus || existing.status,
         checkInTime: checkInTime !== undefined ? checkInTime : existing.checkInTime,
         checkOutTime: checkOutTime !== undefined ? checkOutTime : existing.checkOutTime,
         notes: notes !== undefined ? notes : existing.notes,

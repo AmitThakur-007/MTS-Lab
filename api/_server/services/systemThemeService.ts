@@ -3,14 +3,14 @@ import path from 'path';
 import { broadcastServerChange } from './realtimeSync';
 import { supabaseAdmin } from '../config/supabase';
 
-export type GlobalThemeId = 
-  | 'light' 
-  | 'dark' 
-  | 'night' 
-  | 'neutral-default' 
-  | 'dashain' 
-  | 'tihar' 
-  | 'holi' 
+export type GlobalThemeId =
+  | 'light'
+  | 'dark'
+  | 'night'
+  | 'neutral-default'
+  | 'dashain'
+  | 'tihar'
+  | 'holi'
   | 'nepali-new-year';
 
 export const VALID_THEMES: readonly GlobalThemeId[] = [
@@ -80,6 +80,19 @@ const DEFAULT_CONFIG: SystemThemeConfig = {
 };
 
 let cachedConfig: SystemThemeConfig | null = null;
+let systemThemeTableSupported: boolean | null = null;
+
+function isMissingTableError(err: any): boolean {
+  if (!err) return false;
+  const code = String(err.code || '').toUpperCase();
+  const msg = String(err.message || err.details || '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    msg.includes('could not find the table') ||
+    (msg.includes('relation') && msg.includes('does not exist'))
+  );
+}
 
 function getConfigCandidatePaths(): string[] {
   const paths: string[] = [];
@@ -165,13 +178,14 @@ function normalizeThemeConfig(parsed: any): SystemThemeConfig {
     activeTheme = parsed.activeFestival;
   }
 
+  const rawSchedule = parsed.schedule ?? parsed.scheduleJson;
   const schedule: FestivalSchedule = {
-    enabled: Boolean(parsed.schedule?.enabled),
-    themeId: parsed.schedule?.themeId && VALID_THEMES.includes(parsed.schedule.themeId)
-      ? parsed.schedule.themeId
+    enabled: Boolean(rawSchedule?.enabled),
+    themeId: rawSchedule?.themeId && VALID_THEMES.includes(rawSchedule.themeId)
+      ? rawSchedule.themeId
       : 'dashain',
-    startDate: parsed.schedule?.startDate ? String(parsed.schedule.startDate) : '',
-    endDate: parsed.schedule?.endDate ? String(parsed.schedule.endDate) : '',
+    startDate: rawSchedule?.startDate ? String(rawSchedule.startDate) : '',
+    endDate: rawSchedule?.endDate ? String(rawSchedule.endDate) : '',
   };
 
   const { effectiveTheme, isScheduledActive } = resolveEffectiveTheme(activeTheme, schedule);
@@ -192,8 +206,43 @@ function normalizeThemeConfig(parsed: any): SystemThemeConfig {
   };
 }
 
+async function detectThemeTableSupport(): Promise<boolean> {
+  if (systemThemeTableSupported !== null) {
+    return systemThemeTableSupported;
+  }
+  try {
+    const { error } = await supabaseAdmin.from('SystemThemeConfig').select('id').limit(1);
+    if (!error) {
+      systemThemeTableSupported = true;
+      return true;
+    }
+    if (isMissingTableError(error)) {
+      systemThemeTableSupported = false;
+      return false;
+    }
+  } catch (_) {}
+  systemThemeTableSupported = false;
+  return false;
+}
+
 async function fetchLatestThemeFromSupabase(): Promise<SystemThemeConfig | null> {
   try {
+    const hasDedicatedTable = await detectThemeTableSupport();
+    if (hasDedicatedTable) {
+      const { data, error } = await supabaseAdmin
+        .from('SystemThemeConfig')
+        .select('*')
+        .eq('id', 'default')
+        .maybeSingle();
+
+      if (!error && data) {
+        return normalizeThemeConfig(data);
+      }
+      // If SystemThemeConfig exists and is empty, return null (do NOT depend on AuditLog)
+      return null;
+    }
+
+    // Pre-migration read-only fallback only when SystemThemeConfig does not exist yet
     const { data, error } = await supabaseAdmin
       .from('AuditLog')
       .select('details, createdAt, userName')
@@ -217,6 +266,43 @@ async function fetchLatestThemeFromSupabase(): Promise<SystemThemeConfig | null>
     console.warn('[SUPABASE THEME HYDRATION WARN]', err);
   }
   return null;
+}
+
+async function persistThemeToDedicatedTable(config: SystemThemeConfig): Promise<void> {
+  const hasDedicatedTable = await detectThemeTableSupport();
+  if (!hasDedicatedTable) return;
+
+  try {
+    const { error } = await supabaseAdmin.from('SystemThemeConfig').upsert(
+      [
+        {
+          id: 'default',
+          activeTheme: config.activeTheme,
+          effectiveTheme: config.effectiveTheme,
+          festivalGreeting: config.festivalGreeting,
+          customMessage: config.customMessage ?? null,
+          scheduleJson: config.schedule ?? null,
+          isScheduledActive: config.isScheduledActive,
+          festivalModeEnabled: config.festivalModeEnabled,
+          activeFestival: config.activeFestival,
+          updatedBy: config.updatedBy ?? null,
+          updatedByName: config.updatedByName ?? null,
+          updatedAt: config.updatedAt,
+        },
+      ],
+      { onConflict: 'id' }
+    );
+    if (error) {
+      console.warn('[SYSTEM THEME CONFIG DB UPSERT WARN]', error.message);
+    }
+  } catch (err) {
+    console.warn('[SYSTEM THEME CONFIG DB UPSERT ERROR]', err);
+  }
+}
+
+export function resetSystemThemeCacheForTest(): void {
+  cachedConfig = null;
+  systemThemeTableSupported = null;
 }
 
 export function getSystemThemeConfig(): SystemThemeConfig {
@@ -246,23 +332,21 @@ export function getSystemThemeConfig(): SystemThemeConfig {
 }
 
 export async function getSystemThemeConfigAsync(): Promise<SystemThemeConfig> {
-  // If in-memory cache has non-default or active configuration, return it
-  if (cachedConfig && cachedConfig.activeTheme !== 'neutral-default') {
-    return getSystemThemeConfig();
-  }
-
-  // Check file candidates
-  const fileData = readFromFile();
-  if (fileData && fileData.activeTheme && fileData.activeTheme !== 'neutral-default') {
-    cachedConfig = normalizeThemeConfig(fileData);
-    return cachedConfig;
-  }
-
-  // Authoritatively hydrate from Supabase AuditLog store
+  // Prioritize authoritative dedicated DB table first
   const supabaseTheme = await fetchLatestThemeFromSupabase();
   if (supabaseTheme) {
     cachedConfig = supabaseTheme;
     persistToFile(cachedConfig);
+    return cachedConfig;
+  }
+
+  if (cachedConfig && cachedConfig.activeTheme !== 'neutral-default') {
+    return getSystemThemeConfig();
+  }
+
+  const fileData = readFromFile();
+  if (fileData && fileData.activeTheme && fileData.activeTheme !== 'neutral-default') {
+    cachedConfig = normalizeThemeConfig(fileData);
     return cachedConfig;
   }
 
@@ -280,7 +364,7 @@ export async function updateSystemThemeConfig(
   },
   user?: { id?: string; name?: string; role?: string }
 ): Promise<SystemThemeConfig> {
-  const current = getSystemThemeConfig();
+  const current = await getSystemThemeConfigAsync();
 
   let activeTheme: GlobalThemeId = current.activeTheme;
   if (updates.activeTheme && VALID_THEMES.includes(updates.activeTheme)) {
@@ -306,18 +390,18 @@ export async function updateSystemThemeConfig(
   const { effectiveTheme, isScheduledActive } = resolveEffectiveTheme(activeTheme, schedule);
   const isFestival = FESTIVAL_THEMES.includes(effectiveTheme);
 
-  const defaultGreeting = isFestival 
+  const defaultGreeting = isFestival
     ? (DEFAULT_FESTIVAL_GREETINGS[effectiveTheme] || DEFAULT_CONFIG.festivalGreeting)
     : DEFAULT_CONFIG.festivalGreeting;
 
   const updated: SystemThemeConfig = {
     activeTheme,
     effectiveTheme,
-    festivalGreeting: updates.festivalGreeting !== undefined 
-      ? String(updates.festivalGreeting).trim() 
+    festivalGreeting: updates.festivalGreeting !== undefined
+      ? String(updates.festivalGreeting).trim()
       : (current.festivalGreeting || defaultGreeting),
-    customMessage: updates.customMessage !== undefined 
-      ? String(updates.customMessage).trim() 
+    customMessage: updates.customMessage !== undefined
+      ? String(updates.customMessage).trim()
       : current.customMessage,
     schedule,
     isScheduledActive,
@@ -328,6 +412,7 @@ export async function updateSystemThemeConfig(
     updatedByName: user?.name || null,
   };
 
+  await persistThemeToDedicatedTable(updated);
   persistToFile(updated);
   cachedConfig = updated;
 
@@ -338,4 +423,3 @@ export async function updateSystemThemeConfig(
 
   return updated;
 }
-

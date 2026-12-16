@@ -111,6 +111,7 @@ let productSeoColumnsSupported: boolean | null = null;
 let shopCategoryTableSupported: boolean | null = null;
 let shopMediaTableSupported: boolean | null = null;
 let shopBannerTableSupported: boolean | null = null;
+let shopBannerExtendedColumnsSupported: boolean | null = null;
 let shopEnquiryTableSupported: boolean | null = null;
 let shopSettingsTableSupported: boolean | null = null;
 let shopRedirectTableSupported: boolean | null = null;
@@ -204,6 +205,7 @@ async function detectSchemaCapabilities(): Promise<void> {
     shopCategoryTableSupported !== null &&
     shopMediaTableSupported !== null &&
     shopBannerTableSupported !== null &&
+    shopBannerExtendedColumnsSupported !== null &&
     shopEnquiryTableSupported !== null &&
     shopSettingsTableSupported !== null &&
     shopRedirectTableSupported !== null
@@ -286,6 +288,22 @@ async function detectSchemaCapabilities(): Promise<void> {
       );
     }
 
+    if (shopBannerExtendedColumnsSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin
+              .from('ShopBanner')
+              .select('id,badgeText,publishState,publishedSnapshotJson,staticSlotConfigJson,deviceConfigsJson')
+              .limit(1);
+            shopBannerExtendedColumnsSupported = !error;
+          } catch {
+            shopBannerExtendedColumnsSupported = false;
+          }
+        })()
+      );
+    }
+
     if (shopEnquiryTableSupported === null) {
       tasks.push(
         (async () => {
@@ -333,42 +351,6 @@ async function detectSchemaCapabilities(): Promise<void> {
   return schemaCapabilityDetectPromise;
 }
 
-async function persistAuditEntityEvent(
-  resource:
-    | 'SHOP_PRODUCT'
-    | 'SHOP_CATEGORY'
-    | 'SHOP_MEDIA'
-    | 'SHOP_BANNER'
-    | 'SHOP_ENQUIRY'
-    | 'SHOP_SETTINGS'
-    | 'SHOP_REDIRECT',
-  action: 'UPSERT' | 'DELETE',
-  entityId: string,
-  payload: any,
-  actor?: { id?: string; email?: string; name?: string; role?: string }
-) {
-  try {
-    await supabaseAdmin.from('AuditLog').insert([
-      {
-        id: uuidv4(),
-        userId: actor?.id || null,
-        userEmail: actor?.email || null,
-        userName: actor?.name || 'System',
-        userRole: actor?.role || null,
-        action: `SHOP_ENTITY_${action}`,
-        resource,
-        resourceId: entityId,
-        status: 'SUCCESS',
-        details: `${resource} ${action} (${entityId})`,
-        metadata: JSON.stringify(payload || {}),
-        createdAt: new Date().toISOString(),
-      },
-    ]);
-  } catch (err) {
-    console.warn('[SHOP STORAGE AUDIT SYNC WARN]', err);
-  }
-}
-
 async function hydrateSnapshotFromSupabase(force = false): Promise<ShopFoundationSnapshot> {
   const now = Date.now();
   if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4000) {
@@ -382,123 +364,44 @@ async function hydrateSnapshotFromSupabase(force = false): Promise<ShopFoundatio
   const run = (async (): Promise<ShopFoundationSnapshot> => {
     const next = loadLocalSnapshot();
 
+    // Hydrate from dedicated Shop tables directly (never from AuditLog)
     try {
-      const logs: any[] = [];
-      let error: any = null;
       const pageSize = 1000;
-      for (let offset = 0; offset < 20000; offset += pageSize) {
-        const baseQuery = supabaseAdmin
-          .from('AuditLog')
-          .select('action,resource,resourceId,metadata,createdAt')
-          .in('action', ['SHOP_ENTITY_UPSERT', 'SHOP_ENTITY_DELETE'])
-          .in('resource', [
-            'SHOP_PRODUCT',
-            'SHOP_CATEGORY',
-            'SHOP_MEDIA',
-            'SHOP_BANNER',
-            'SHOP_ENQUIRY',
-            'SHOP_SETTINGS',
-            'SHOP_REDIRECT',
-          ])
-          .order('createdAt', { ascending: true });
+      const deletedBannerSet = new Set(next.deletedBannerIds);
 
-        const supportsRange = typeof (baseQuery as any)?.range === 'function';
-        const { data: batch, error: batchError } = supportsRange
-          ? await (baseQuery as any).range(offset, offset + pageSize - 1)
-          : await baseQuery.limit(pageSize);
+      if (shopBannerTableSupported) {
+        for (let offset = 0; offset < 5000; offset += pageSize) {
+          const baseQuery = supabaseAdmin
+            .from('ShopBanner')
+            .select('*')
+            .order('displayOrder', { ascending: true });
 
-        if (batchError) {
-          error = batchError;
-          break;
-        }
-        if (Array.isArray(batch) && batch.length > 0) {
-          logs.push(...batch);
-        }
-        if (!supportsRange || !Array.isArray(batch) || batch.length < pageSize) {
-          break;
-        }
-      }
+          const supportsRange = typeof (baseQuery as any)?.range === 'function';
+          const { data: batch, error: batchError } = supportsRange
+            ? await (baseQuery as any).range(offset, offset + pageSize - 1)
+            : await baseQuery.limit(pageSize);
 
-      if (!error && Array.isArray(logs)) {
-        const deletedProdSet = new Set(next.deletedProductIds);
-        const deletedCatSet = new Set(next.deletedCategoryIds);
-        const deletedMediaSet = new Set(next.deletedMediaIds);
-        const deletedBannerSet = new Set(next.deletedBannerIds);
-        const deletedRedirectSet = new Set(next.deletedRedirectIds);
+          if (batchError || !Array.isArray(batch) || batch.length === 0) {
+            break;
+          }
 
-        for (const row of logs) {
-          const entityId = String(row.resourceId || '');
-          if (!entityId) continue;
-
-          let parsedMeta: any = null;
-          if (row.action === 'SHOP_ENTITY_UPSERT') {
-            try {
-              parsedMeta = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata;
-            } catch {
-              parsedMeta = null;
+          for (const row of batch) {
+            if (!deletedBannerSet.has(row.id)) {
+              const existingLocal = next.banners[row.id];
+              const normalizedDb = normalizeBannerRecord(row);
+              next.banners[row.id] = shopBannerExtendedColumnsSupported
+                ? normalizedDb
+                : normalizeBannerRecord({ ...(existingLocal || {}), ...row });
             }
           }
 
-          if (row.resource === 'SHOP_PRODUCT') {
-            if (row.action === 'SHOP_ENTITY_DELETE') {
-              delete next.productsMeta[entityId];
-              deletedProdSet.add(entityId);
-            } else if (parsedMeta) {
-              deletedProdSet.delete(entityId);
-              next.productsMeta[entityId] = parsedMeta;
-            }
-          } else if (row.resource === 'SHOP_CATEGORY') {
-            if (row.action === 'SHOP_ENTITY_DELETE') {
-              delete next.categories[entityId];
-              deletedCatSet.add(entityId);
-            } else if (parsedMeta) {
-              deletedCatSet.delete(entityId);
-              next.categories[entityId] = parsedMeta;
-            }
-          } else if (row.resource === 'SHOP_MEDIA') {
-            if (row.action === 'SHOP_ENTITY_DELETE') {
-              delete next.media[entityId];
-              deletedMediaSet.add(entityId);
-            } else if (parsedMeta) {
-              deletedMediaSet.delete(entityId);
-              next.media[entityId] = parsedMeta;
-            }
-          } else if (row.resource === 'SHOP_BANNER') {
-            if (row.action === 'SHOP_ENTITY_DELETE') {
-              delete next.banners[entityId];
-              deletedBannerSet.add(entityId);
-            } else if (parsedMeta) {
-              deletedBannerSet.delete(entityId);
-              next.banners[entityId] = parsedMeta;
-            }
-          } else if (row.resource === 'SHOP_ENQUIRY') {
-            if (row.action === 'SHOP_ENTITY_DELETE') {
-              delete next.enquiries[entityId];
-            } else if (parsedMeta) {
-              next.enquiries[entityId] = parsedMeta;
-            }
-          } else if (row.resource === 'SHOP_SETTINGS') {
-            if (row.action === 'SHOP_ENTITY_UPSERT' && parsedMeta) {
-              next.settings = parsedMeta;
-            }
-          } else if (row.resource === 'SHOP_REDIRECT') {
-            if (row.action === 'SHOP_ENTITY_DELETE') {
-              delete next.redirects[entityId];
-              deletedRedirectSet.add(entityId);
-            } else if (parsedMeta) {
-              deletedRedirectSet.delete(entityId);
-              next.redirects[entityId] = parsedMeta;
-            }
+          if (!supportsRange || batch.length < pageSize) {
+            break;
           }
         }
-
-        next.deletedProductIds = Array.from(deletedProdSet);
-        next.deletedCategoryIds = Array.from(deletedCatSet);
-        next.deletedMediaIds = Array.from(deletedMediaSet);
-        next.deletedBannerIds = Array.from(deletedBannerSet);
-        next.deletedRedirectIds = Array.from(deletedRedirectSet);
-        lastSupabaseHydrateAt = Date.now();
       }
+
+      lastSupabaseHydrateAt = Date.now();
     } catch (err) {
       console.warn('[SHOP STORAGE HYDRATE WARN]', err);
     }
@@ -1281,7 +1184,6 @@ export async function createShopProduct(
   memorySnapshot.productsMeta[record.id] = record;
   memorySnapshot.deletedProductIds = memorySnapshot.deletedProductIds.filter((d) => d !== record.id);
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_PRODUCT', 'UPSERT', record.id, record, actor);
   await attachProductMediaReferences(record.id, record.galleryImages, record.imageUrl, actor);
 
   notifyShopSeoChanged();
@@ -1527,7 +1429,6 @@ export async function updateShopProduct(
 
   memorySnapshot.productsMeta[id] = updated;
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_PRODUCT', 'UPSERT', id, updated, actor);
   await attachProductMediaReferences(updated.id, updated.galleryImages, updated.imageUrl, actor);
 
   if (existing.slug && updated.slug && existing.slug !== updated.slug) {
@@ -1574,7 +1475,6 @@ export async function deleteShopProduct(
     memorySnapshot.deletedProductIds.push(id);
   }
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_PRODUCT', 'DELETE', id, { id, name: existing.name }, actor);
   await deactivateRedirectsForTarget(`/shop/${existing.slug}`, actor);
 
   notifyShopSeoChanged();
@@ -1651,7 +1551,6 @@ export async function createShopCategory(
   memorySnapshot.categories[record.id] = record;
   memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_CATEGORY', 'UPSERT', record.id, record, actor);
 
   notifyShopSeoChanged();
   await broadcastServerChange('ShopCategory', 'CREATE', record.id, record);
@@ -1743,7 +1642,6 @@ export async function updateShopCategory(
 
   memorySnapshot.categories[id] = updated;
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_CATEGORY', 'UPSERT', id, updated, actor);
 
   // If category renamed, keep linked products synchronized
   if (existing.name !== updated.name) {
@@ -1840,7 +1738,6 @@ export async function deleteOrArchiveShopCategory(
     memorySnapshot.deletedCategoryIds.push(id);
   }
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_CATEGORY', 'DELETE', id, { id, name: existing.name }, actor);
   await deactivateRedirectsForTarget(`/shop?category=${existing.slug}`, actor);
   notifyShopSeoChanged();
   await broadcastServerChange('ShopCategory', 'DELETE', id);
@@ -1963,7 +1860,6 @@ export async function createShopMediaRecord(
   memorySnapshot.media[record.id] = record;
   memorySnapshot.deletedMediaIds = memorySnapshot.deletedMediaIds.filter((d) => d !== record.id);
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_MEDIA', 'UPSERT', record.id, record, actor);
   await broadcastServerChange('ShopMedia', 'CREATE', record.id, record);
 
   return { ...record, usageCount: 0, usedByTitles: [] };
@@ -2006,7 +1902,6 @@ export async function updateShopMediaMetadata(
   const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updated;
   memorySnapshot.media[id] = cleanRecord;
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_MEDIA', 'UPSERT', id, cleanRecord, actor);
   await broadcastServerChange('ShopMedia', 'UPDATE', id, updated);
 
   return updated;
@@ -2051,7 +1946,6 @@ export async function deleteShopMediaAsset(
     memorySnapshot.deletedMediaIds.push(id);
   }
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_MEDIA', 'DELETE', id, { id, url: existing.url }, actor);
   await broadcastServerChange('ShopMedia', 'DELETE', id);
 }
 
@@ -2096,7 +1990,6 @@ async function attachProductMediaReferences(
         } catch (_) {}
       }
       memorySnapshot.media[asset.id] = cleanRecord;
-      await persistAuditEntityEvent('SHOP_MEDIA', 'UPSERT', asset.id, cleanRecord, actor);
     }
   }
   saveLocalSnapshot(memorySnapshot);
@@ -2245,7 +2138,10 @@ function normalizeBannerRecord(raw: any): ShopBannerRecord {
     ? String(raw.mobileImageUrl).trim()
     : null;
 
-  const cleanStaticCfg = raw?.staticSlotConfig ? normalizeBannerLayoutConfig(raw.staticSlotConfig) : null;
+  const rawStaticCfg = raw?.staticSlotConfig ?? raw?.staticSlotConfigJson;
+  const cleanStaticCfg = rawStaticCfg ? normalizeBannerLayoutConfig(rawStaticCfg) : null;
+  const rawPublishedSnapshot = raw?.publishedSnapshot ?? raw?.publishedSnapshotJson;
+  const rawDeviceConfigs = raw?.deviceConfigs ?? raw?.deviceConfigsJson;
 
   return {
     id: String(raw?.id || uuidv4()),
@@ -2268,10 +2164,10 @@ function normalizeBannerRecord(raw: any): ShopBannerRecord {
     publishState,
     hasUnpublishedChanges: Boolean(raw?.hasUnpublishedChanges),
     publishedAt: raw?.publishedAt ? new Date(raw.publishedAt).toISOString() : null,
-    publishedSnapshot: normalizeBannerSnapshot(raw?.publishedSnapshot),
+    publishedSnapshot: normalizeBannerSnapshot(rawPublishedSnapshot),
     targetDevice,
     staticSlotConfig: cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null,
-    deviceConfigs: normalizeBannerDeviceConfigs(raw?.deviceConfigs),
+    deviceConfigs: normalizeBannerDeviceConfigs(rawDeviceConfigs),
     startsAt: raw?.startsAt ? new Date(raw.startsAt).toISOString() : null,
     endsAt: raw?.endsAt ? new Date(raw.endsAt).toISOString() : null,
     createdById: raw?.createdById || null,
@@ -2302,6 +2198,27 @@ function toBaseSupabaseBannerRow(record: ShopBannerRecord) {
     updatedById: record.updatedById ?? null,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
+  };
+}
+
+function toSupabaseBannerRow(record: ShopBannerRecord) {
+  const base = toBaseSupabaseBannerRow(record);
+  if (!shopBannerExtendedColumnsSupported) {
+    return base;
+  }
+  return {
+    ...base,
+    badgeText: record.badgeText ?? null,
+    tabletImageUrl: record.tabletImageUrl ?? null,
+    secondaryCtaText: record.secondaryCtaText ?? null,
+    secondaryCtaUrl: record.secondaryCtaUrl ?? null,
+    publishState: record.publishState,
+    hasUnpublishedChanges: Boolean(record.hasUnpublishedChanges),
+    publishedAt: record.publishedAt ?? null,
+    publishedSnapshotJson: record.publishedSnapshot ?? null,
+    targetDevice: record.targetDevice ?? 'all',
+    staticSlotConfigJson: record.staticSlotConfig ?? null,
+    deviceConfigsJson: record.deviceConfigs ?? null,
   };
 }
 
@@ -2516,14 +2433,13 @@ export async function createShopBanner(
   }
 
   if (shopBannerTableSupported) {
-    const { error } = await supabaseAdmin.from('ShopBanner').insert([toBaseSupabaseBannerRow(record)]);
+    const { error } = await supabaseAdmin.from('ShopBanner').insert([toSupabaseBannerRow(record)]);
     if (error) console.warn('[SHOP BANNER INSERT WARN]', error.message);
   }
 
   memorySnapshot.banners[record.id] = record;
   memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_BANNER', 'UPSERT', record.id, record, actor);
   if (!saveAsDraft) {
     notifyShopSeoChanged();
   }
@@ -2712,13 +2628,12 @@ export async function updateShopBanner(
     : extractBannerPublishedSnapshot(updated);
 
   if (shopBannerTableSupported) {
-    const { id: _id, ...dbBanner } = toBaseSupabaseBannerRow(updated);
+    const { id: _id, ...dbBanner } = toSupabaseBannerRow(updated);
     await supabaseAdmin.from('ShopBanner').update(dbBanner).eq('id', id);
   }
 
   memorySnapshot.banners[id] = updated;
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_BANNER', 'UPSERT', id, updated, actor);
   if (!isDraftSave) {
     notifyShopSeoChanged();
   }
@@ -2752,13 +2667,12 @@ export async function publishShopBanner(
   published.publishedSnapshot = extractBannerPublishedSnapshot(published);
 
   if (shopBannerTableSupported) {
-    const { id: _id, ...dbBanner } = toBaseSupabaseBannerRow(published);
+    const { id: _id, ...dbBanner } = toSupabaseBannerRow(published);
     await supabaseAdmin.from('ShopBanner').update(dbBanner).eq('id', id);
   }
 
   memorySnapshot.banners[id] = published;
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_BANNER', 'UPSERT', id, published, actor);
   notifyShopSeoChanged();
   await broadcastServerChange('ShopBanner', 'UPDATE', id, published);
 
@@ -2822,7 +2736,6 @@ export async function reorderShopBanners(
           .eq('id', id);
       }
       memorySnapshot.banners[id] = updated;
-      await persistAuditEntityEvent('SHOP_BANNER', 'UPSERT', id, updated, actor);
     }
   }
 
@@ -2854,7 +2767,6 @@ export async function deleteShopBanner(
     memorySnapshot.deletedBannerIds.push(id);
   }
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_BANNER', 'DELETE', id, { id, title: existing.title }, actor);
   notifyShopSeoChanged();
   await broadcastServerChange('ShopBanner', 'DELETE', id);
 }
@@ -3299,7 +3211,6 @@ export async function createShopEnquiryInitiation(input: {
 
   memorySnapshot.enquiries[record.id] = record;
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_ENQUIRY', 'UPSERT', record.id, record);
   await broadcastServerChange('ShopEnquiry', 'CREATE', record.id, record);
 
   return record;
@@ -3425,7 +3336,6 @@ export async function updateShopEnquiry(
 
   memorySnapshot.enquiries[id] = updated;
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_ENQUIRY', 'UPSERT', id, updated, actor);
   await broadcastServerChange('ShopEnquiry', 'UPDATE', id, updated);
 
   return updated;
@@ -3444,7 +3354,6 @@ export async function deleteShopEnquiry(
 
   delete memorySnapshot.enquiries[id];
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_ENQUIRY', 'DELETE', id, { id }, actor);
   await broadcastServerChange('ShopEnquiry', 'DELETE', id);
 }
 
@@ -3778,7 +3687,6 @@ export async function updateShopSettingsSection(
 
   memorySnapshot.settings = merged;
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_SETTINGS', 'UPSERT', 'default', merged, actor);
   notifyShopSeoChanged();
   await broadcastServerChange('ShopSettings', 'UPDATE', 'default', merged);
 
@@ -3921,7 +3829,6 @@ async function persistRedirectRecord(
   memorySnapshot.redirects[record.id] = record;
   memorySnapshot.deletedRedirectIds = memorySnapshot.deletedRedirectIds.filter((d) => d !== record.id);
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_REDIRECT', 'UPSERT', record.id, record, actor);
 }
 
 export async function upsertAutoSlugRedirect(params: {
@@ -4152,7 +4059,6 @@ export async function deleteShopRedirect(
     memorySnapshot.deletedRedirectIds.push(id);
   }
   saveLocalSnapshot(memorySnapshot);
-  await persistAuditEntityEvent('SHOP_REDIRECT', 'DELETE', id, { id, sourcePath: existing.sourcePath }, actor);
   notifyShopSeoChanged();
   await broadcastServerChange('ShopRedirect', 'DELETE', id);
 }

@@ -751,6 +751,83 @@ function validateSafeUploadedBuffer(buffer, claimedMime, allowedMimes = new Set(
   }
   return { valid: true, mime: detected.mime, ext: detected.ext };
 }
+function extractHostFromOriginOrUrl(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "null") return null;
+  try {
+    return new URL(trimmed).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+function getAllowedRequestHosts(req) {
+  const allowed = /* @__PURE__ */ new Set();
+  const forwardedHost = req.headers?.["x-forwarded-host"];
+  const hostHeader = typeof req.get === "function" ? req.get("host") : req.headers?.host;
+  for (const candidate of [forwardedHost, hostHeader]) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      for (const part of candidate.split(",")) {
+        const clean = part.trim().toLowerCase();
+        if (clean) allowed.add(clean);
+      }
+    }
+  }
+  for (const envUrl of [process.env.APP_URL, process.env.NEXT_PUBLIC_APP_URL]) {
+    const h = extractHostFromOriginOrUrl(envUrl);
+    if (h) allowed.add(h);
+  }
+  if (process.env.VERCEL_URL) {
+    allowed.add(String(process.env.VERCEL_URL).trim().toLowerCase());
+  }
+  return allowed;
+}
+function verifyCsrfProtection(req) {
+  const method = String(req?.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return { allowed: true };
+  }
+  const secFetchSite = String(req?.headers?.["sec-fetch-site"] || "").toLowerCase().trim();
+  if (secFetchSite === "cross-site") {
+    return { allowed: false, reason: "Cross-site requests are prohibited by CSRF policy." };
+  }
+  const allowedHosts = getAllowedRequestHosts(req);
+  const originHeader = req?.headers?.origin;
+  const refererHeader = req?.headers?.referer;
+  let hasVerifiedSameOrigin = false;
+  if (originHeader !== void 0) {
+    const originHost = extractHostFromOriginOrUrl(originHeader);
+    if (!originHost || !allowedHosts.has(originHost)) {
+      return { allowed: false, reason: "Origin header does not match allowed application host." };
+    }
+    hasVerifiedSameOrigin = true;
+  } else if (refererHeader !== void 0) {
+    const refererHost = extractHostFromOriginOrUrl(refererHeader);
+    if (!refererHost || !allowedHosts.has(refererHost)) {
+      return { allowed: false, reason: "Referer header does not match allowed application host." };
+    }
+    hasVerifiedSameOrigin = true;
+  }
+  const authHeader = String(req?.headers?.authorization || "");
+  const hasBearer = authHeader.startsWith("Bearer ") && authHeader.length > 7;
+  const hasExplicitRefresh = Boolean(req?.headers?.["x-refresh-token"] || req?.body?.refreshToken);
+  const usesAuthCookie = Boolean(req?.cookies?.token || req?.cookies?.refreshToken);
+  const hasCustomHeader = Boolean(req?.headers?.["x-requested-with"] || req?.headers?.["x-csrf-token"]);
+  if (usesAuthCookie && !hasBearer && !hasExplicitRefresh && !hasVerifiedSameOrigin && !hasCustomHeader) {
+    return { allowed: false, reason: "Missing same-origin or anti-CSRF header for cookie-authenticated request." };
+  }
+  return { allowed: true };
+}
+function csrfProtectionMiddleware(req, res, next) {
+  const result = verifyCsrfProtection(req);
+  if (result.allowed === false) {
+    return res.status(403).json({
+      error: "CsrfForbidden",
+      message: result.reason
+    });
+  }
+  return next();
+}
 
 // api/_server/services/sessionSecurity.ts
 import crypto4 from "node:crypto";
@@ -1991,23 +2068,23 @@ function hashRefreshToken(rawToken) {
 function getClientIp(req) {
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
-function getCookieBaseOptions() {
+function getCookieBaseOptions(path18 = "/api") {
   return {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/"
+    secure: process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
+    path: path18
   };
 }
 function setAuthCookies(res, token, refreshToken) {
-  const base = getCookieBaseOptions();
-  res.cookie("token", token, { ...base, maxAge: 15 * 60 * 1e3 });
-  res.cookie("refreshToken", refreshToken, { ...base, maxAge: 7 * 24 * 60 * 60 * 1e3 });
+  res.cookie("token", token, { ...getCookieBaseOptions("/api"), maxAge: 15 * 60 * 1e3 });
+  res.cookie("refreshToken", refreshToken, { ...getCookieBaseOptions("/api/auth"), maxAge: 7 * 24 * 60 * 60 * 1e3 });
 }
 function clearAuthCookies(res) {
-  const base = getCookieBaseOptions();
-  res.clearCookie("token", base);
-  res.clearCookie("refreshToken", base);
+  res.clearCookie("token", getCookieBaseOptions("/api"));
+  res.clearCookie("token", getCookieBaseOptions("/"));
+  res.clearCookie("refreshToken", getCookieBaseOptions("/api/auth"));
+  res.clearCookie("refreshToken", getCookieBaseOptions("/"));
 }
 var pendingPasswordChanges = /* @__PURE__ */ new Map();
 function prunePendingPasswordChanges() {
@@ -3679,8 +3756,7 @@ router.post("/logout-all", authenticate, async (req, res) => {
         details: { message: "User terminated sessions on all devices" }
       });
     }
-    res.clearCookie("token", getCookieBaseOptions());
-    res.clearCookie("refreshToken", getCookieBaseOptions());
+    clearAuthCookies(res);
     return res.json({ success: true, message: "Logged out from all devices." });
   } catch (err) {
     return res.status(500).json({ error: "Failed to logout from all devices." });
@@ -6154,6 +6230,117 @@ function getNptDateKey(isoDateString) {
     return String(isoDateString).substring(0, 10);
   }
 }
+function isMissingSmsTableError(err) {
+  if (!err) return false;
+  const code = String(err.code || "").toUpperCase();
+  const msg = String(err.message || err.details || "").toLowerCase();
+  return code === "42P01" || code === "PGRST205" || msg.includes("could not find the table") || msg.includes("relation") && msg.includes("does not exist");
+}
+function mapSmsTableRowToRecord(row) {
+  return {
+    id: String(row.id),
+    repairId: String(row.repairId || ""),
+    repairNumber: String(row.repairNumber || ""),
+    customerId: row.customerId || null,
+    customerName: String(row.customerName || "Customer"),
+    customerPhoneRaw: String(row.customerPhoneRaw || ""),
+    customerPhoneNormalized: String(row.customerPhoneNormalized || ""),
+    customerPhoneInternational: String(row.customerPhoneInternational || ""),
+    deviceModel: String(row.deviceModel || "Device"),
+    deviceBrand: row.deviceBrand || null,
+    messageType: row.messageType || "REPAIR_COMPLETED_SMS",
+    messageContent: String(row.messageContent || ""),
+    characterCount: Number(row.characterCount || 0),
+    encodingType: row.encodingType || "GSM_7",
+    segmentCount: Number(row.segmentCount || 1),
+    status: row.status || "DRAFT",
+    channel: row.channel || "WINDOWS_PHONE_LINK",
+    senderStaffId: String(row.senderStaffId || "system"),
+    senderStaffName: String(row.senderStaffName || "Staff Member"),
+    senderStaffRole: String(row.senderStaffRole || "STAFF"),
+    failureReason: row.failureReason || null,
+    retryCount: Number(row.retryCount || 0),
+    notes: row.notes || null,
+    initiatedAt: row.initiatedAt ? new Date(row.initiatedAt).toISOString() : new Date(row.createdAt).toISOString(),
+    openedAt: row.openedAt ? new Date(row.openedAt).toISOString() : null,
+    sentAt: row.sentAt ? new Date(row.sentAt).toISOString() : null,
+    confirmedAt: row.confirmedAt ? new Date(row.confirmedAt).toISOString() : null,
+    failedAt: row.failedAt ? new Date(row.failedAt).toISOString() : null,
+    createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function toSmsNotificationDbRow(record) {
+  return {
+    id: record.id,
+    repairId: record.repairId,
+    repairNumber: record.repairNumber,
+    customerId: record.customerId ?? null,
+    customerName: record.customerName,
+    customerPhoneRaw: record.customerPhoneRaw,
+    customerPhoneNormalized: record.customerPhoneNormalized,
+    customerPhoneInternational: record.customerPhoneInternational,
+    deviceModel: record.deviceModel,
+    deviceBrand: record.deviceBrand ?? null,
+    messageType: record.messageType,
+    messageContent: record.messageContent,
+    characterCount: record.characterCount,
+    encodingType: record.encodingType,
+    segmentCount: record.segmentCount,
+    status: record.status,
+    channel: record.channel,
+    senderStaffId: record.senderStaffId,
+    senderStaffName: record.senderStaffName,
+    senderStaffRole: record.senderStaffRole,
+    failureReason: record.failureReason ?? null,
+    retryCount: record.retryCount ?? 0,
+    notes: record.notes ?? null,
+    initiatedAt: record.initiatedAt,
+    openedAt: record.openedAt ?? null,
+    sentAt: record.sentAt ?? null,
+    confirmedAt: record.confirmedAt ?? null,
+    failedAt: record.failedAt ?? null,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt
+  };
+}
+function mapLegacyNotificationRowToRecord(row) {
+  const meta = safeJsonParse2(row.metadata) || {};
+  const status = row.priority || meta.status || "STAFF_CONFIRMED_SENT";
+  const channel = meta.channel || (row.type === "CUSTOMER_WHATSAPP" ? "WHATSAPP" : "WINDOWS_PHONE_LINK");
+  return {
+    id: row.id,
+    repairId: row.repairId || meta.repairId || "",
+    repairNumber: row.repairNumber || meta.repairNumber || "",
+    customerId: row.userId?.startsWith("customer:") ? null : row.userId || meta.customerId || null,
+    customerName: meta.customerName || "Customer",
+    customerPhoneRaw: meta.customerPhoneRaw || meta.phone || "",
+    customerPhoneNormalized: meta.customerPhoneNormalized || meta.phone || "",
+    customerPhoneInternational: meta.customerPhoneInternational || (meta.phone ? `+977${meta.phone}` : ""),
+    deviceModel: meta.deviceModel || "Device",
+    deviceBrand: meta.deviceBrand || null,
+    messageType: meta.messageType || (channel === "WHATSAPP" ? "REPAIR_COMPLETED_WHATSAPP" : "REPAIR_COMPLETED_SMS"),
+    messageContent: row.message || meta.messageContent || "",
+    characterCount: meta.characterCount || (row.message ? row.message.length : 0),
+    encodingType: meta.encodingType || "GSM_7",
+    segmentCount: meta.segmentCount || 1,
+    status,
+    channel,
+    senderStaffId: row.senderId || meta.senderStaffId || "system",
+    senderStaffName: row.senderName || meta.senderStaffName || "Staff Member",
+    senderStaffRole: meta.senderStaffRole || "STAFF",
+    failureReason: meta.failureReason || null,
+    retryCount: meta.retryCount || 0,
+    notes: meta.notes || null,
+    initiatedAt: meta.initiatedAt || row.createdAt,
+    openedAt: meta.openedAt || null,
+    sentAt: meta.sentAt || (isStatusSent(status) ? row.createdAt : null),
+    confirmedAt: meta.confirmedAt || (isStatusSent(status) ? row.createdAt : null),
+    failedAt: meta.failedAt || (status === "FAILED" ? row.createdAt : null),
+    createdAt: row.createdAt,
+    updatedAt: meta.updatedAt || row.createdAt
+  };
+}
 async function syncSmsStorageFromDatabase() {
   if (isSyncingPromise) {
     return isSyncingPromise;
@@ -6166,105 +6353,25 @@ async function syncSmsStorageFromDatabase() {
           smsCache.set(item.id, item);
         }
       }
+      try {
+        const { data: smsRows, error: smsErr } = await supabaseAdmin.from("SmsNotification").select("*").order("createdAt", { ascending: false });
+        if (!smsErr && Array.isArray(smsRows)) {
+          for (const row of smsRows) {
+            const record = mapSmsTableRowToRecord(row);
+            smsCache.set(record.id, record);
+          }
+        }
+      } catch (smsFetchErr) {
+        console.warn("[SMS TABLE SYNC WARN]", smsFetchErr);
+      }
       const { data: dbNotifications, error: dbError } = await supabaseAdmin.from("Notification").select("*").in("type", ["CUSTOMER_SMS", "CUSTOMER_WHATSAPP"]).order("createdAt", { ascending: false });
       if (!dbError && Array.isArray(dbNotifications)) {
         for (const row of dbNotifications) {
-          const meta = safeJsonParse2(row.metadata) || {};
-          const status = row.priority || meta.status || "STAFF_CONFIRMED_SENT";
-          const channel = meta.channel || (row.type === "CUSTOMER_WHATSAPP" ? "WHATSAPP" : "WINDOWS_PHONE_LINK");
-          const record = {
-            id: row.id,
-            repairId: row.repairId || meta.repairId || "",
-            repairNumber: row.repairNumber || meta.repairNumber || "",
-            customerId: row.userId?.startsWith("customer:") ? null : row.userId || meta.customerId || null,
-            customerName: meta.customerName || "Customer",
-            customerPhoneRaw: meta.customerPhoneRaw || meta.phone || "",
-            customerPhoneNormalized: meta.customerPhoneNormalized || meta.phone || "",
-            customerPhoneInternational: meta.customerPhoneInternational || (meta.phone ? `+977${meta.phone}` : ""),
-            deviceModel: meta.deviceModel || "Device",
-            deviceBrand: meta.deviceBrand || null,
-            messageType: meta.messageType || (channel === "WHATSAPP" ? "REPAIR_COMPLETED_WHATSAPP" : "REPAIR_COMPLETED_SMS"),
-            messageContent: row.message || meta.messageContent || "",
-            characterCount: meta.characterCount || (row.message ? row.message.length : 0),
-            encodingType: meta.encodingType || "GSM_7",
-            segmentCount: meta.segmentCount || 1,
-            status,
-            channel,
-            senderStaffId: row.senderId || meta.senderStaffId || "system",
-            senderStaffName: row.senderName || meta.senderStaffName || "Staff Member",
-            senderStaffRole: meta.senderStaffRole || "STAFF",
-            failureReason: meta.failureReason || null,
-            retryCount: meta.retryCount || 0,
-            notes: meta.notes || null,
-            initiatedAt: meta.initiatedAt || row.createdAt,
-            openedAt: meta.openedAt || null,
-            sentAt: meta.sentAt || (isStatusSent(status) ? row.createdAt : null),
-            confirmedAt: meta.confirmedAt || (isStatusSent(status) ? row.createdAt : null),
-            failedAt: meta.failedAt || (status === "FAILED" ? row.createdAt : null),
-            createdAt: row.createdAt,
-            updatedAt: row.createdAt
-          };
-          smsCache.set(record.id, record);
-        }
-      }
-      try {
-        const { data: auditRows, error: auditErr } = await supabaseAdmin.from("AuditLog").select("*").eq("action", "SMS_NOTIFICATION_CONFIRMED_SENT").order("createdAt", { ascending: false });
-        if (!auditErr && Array.isArray(auditRows)) {
-          for (const a of auditRows) {
-            const details = safeJsonParse2(a.details) || {};
-            const existingId = details.notificationId || a.id;
-            if (!smsCache.has(existingId)) {
-              const isWa = details.channel === "WHATSAPP";
-              const normPhone = details.phone || "";
-              const rec = {
-                id: existingId,
-                repairId: a.resourceId || details.repairId || "",
-                repairNumber: details.repairNumber || "",
-                customerId: details.customerId || null,
-                customerName: details.customerName || "Customer",
-                customerPhoneRaw: normPhone,
-                customerPhoneNormalized: normPhone,
-                customerPhoneInternational: normPhone ? `+977${normPhone}` : "",
-                deviceModel: details.deviceModel || "Device",
-                deviceBrand: null,
-                messageType: isWa ? "REPAIR_COMPLETED_WHATSAPP" : "REPAIR_COMPLETED_SMS",
-                messageContent: details.messageContent || `Customer notification confirmed sent via ${details.channel || "SMS"}`,
-                characterCount: (details.messageContent || "").length || 80,
-                encodingType: "GSM_7",
-                segmentCount: 1,
-                status: "STAFF_CONFIRMED_SENT",
-                channel: isWa ? "WHATSAPP" : details.channel || "WINDOWS_PHONE_LINK",
-                senderStaffId: a.userId || details.confirmedByStaffId || "staff",
-                senderStaffName: details.confirmedByStaffName || "Staff Member",
-                senderStaffRole: details.confirmedByStaffRole || "STAFF",
-                initiatedAt: a.createdAt,
-                openedAt: a.createdAt,
-                sentAt: details.confirmedAt || a.createdAt,
-                confirmedAt: details.confirmedAt || a.createdAt,
-                createdAt: a.createdAt,
-                updatedAt: a.createdAt
-              };
-              smsCache.set(existingId, rec);
-              await supabaseAdmin.from("Notification").upsert({
-                id: rec.id,
-                userId: rec.customerId || rec.senderStaffId || `customer:${rec.customerPhoneNormalized}`,
-                title: rec.channel === "WHATSAPP" ? `WhatsApp Notification - Repair #${rec.repairNumber}` : `SMS Notification - Repair #${rec.repairNumber}`,
-                message: rec.messageContent,
-                type: rec.channel === "WHATSAPP" ? "CUSTOMER_WHATSAPP" : "CUSTOMER_SMS",
-                repairId: rec.repairId || null,
-                repairNumber: rec.repairNumber || null,
-                senderId: rec.senderStaffId,
-                senderName: rec.senderStaffName,
-                priority: "STAFF_CONFIRMED_SENT",
-                isRead: true,
-                metadata: JSON.stringify(rec),
-                createdAt: rec.createdAt
-              });
-            }
+          if (!smsCache.has(row.id)) {
+            const record = mapLegacyNotificationRowToRecord(row);
+            smsCache.set(record.id, record);
           }
         }
-      } catch (auditFetchErr) {
-        console.warn("[SMS AUDIT RECOVERY WARN]", auditFetchErr);
       }
       saveLocalFile(Array.from(smsCache.values()));
       isInitialized = true;
@@ -6377,6 +6484,17 @@ async function recordSmsNotification(data) {
     createdAt: now,
     updatedAt: now
   };
+  let persistedPrimary = false;
+  try {
+    const { error: smsErr } = await supabaseAdmin.from("SmsNotification").upsert(toSmsNotificationDbRow(record));
+    if (!smsErr) {
+      persistedPrimary = true;
+    } else if (!isMissingSmsTableError(smsErr)) {
+      console.error("[SMS TABLE RECORD ERROR]", smsErr);
+    }
+  } catch (err) {
+    console.warn("[SMS TABLE RECORD WARN]", err);
+  }
   const isWhatsApp = record.channel === "WHATSAPP";
   const dbUserId = record.customerId || record.senderStaffId || `customer:${record.customerPhoneNormalized}`;
   const dbTitle = isWhatsApp ? `WhatsApp Notification - Repair #${record.repairNumber || "N/A"}` : `SMS Notification - Repair #${record.repairNumber || "N/A"}`;
@@ -6395,7 +6513,7 @@ async function recordSmsNotification(data) {
     metadata: JSON.stringify(record),
     createdAt: record.createdAt
   });
-  if (dbError) {
+  if (dbError && !persistedPrimary) {
     console.error("[SMS DATABASE RECORD ERROR]", dbError);
     throw new Error(`Failed to permanently save notification to database: ${dbError.message}`);
   }
@@ -6408,41 +6526,19 @@ async function updateSmsNotification(id, updates) {
   initializeSmsStorage();
   let existing = smsCache.get(id);
   if (!existing) {
+    try {
+      const { data: smsRow, error: smsErr } = await supabaseAdmin.from("SmsNotification").select("*").eq("id", id).maybeSingle();
+      if (!smsErr && smsRow) {
+        existing = mapSmsTableRowToRecord(smsRow);
+        smsCache.set(id, existing);
+      }
+    } catch (_) {
+    }
+  }
+  if (!existing) {
     const { data: dbRow, error } = await supabaseAdmin.from("Notification").select("*").eq("id", id).single();
     if (!error && dbRow) {
-      const meta = safeJsonParse2(dbRow.metadata) || {};
-      existing = {
-        id: dbRow.id,
-        repairId: dbRow.repairId || meta.repairId || "",
-        repairNumber: dbRow.repairNumber || meta.repairNumber || "",
-        customerId: dbRow.userId?.startsWith("customer:") ? null : dbRow.userId || meta.customerId || null,
-        customerName: meta.customerName || "Customer",
-        customerPhoneRaw: meta.customerPhoneRaw || meta.phone || "",
-        customerPhoneNormalized: meta.customerPhoneNormalized || meta.phone || "",
-        customerPhoneInternational: meta.customerPhoneInternational || "",
-        deviceModel: meta.deviceModel || "Device",
-        deviceBrand: meta.deviceBrand || null,
-        messageType: meta.messageType || (dbRow.type === "CUSTOMER_WHATSAPP" ? "REPAIR_COMPLETED_WHATSAPP" : "REPAIR_COMPLETED_SMS"),
-        messageContent: dbRow.message || meta.messageContent || "",
-        characterCount: meta.characterCount || (dbRow.message ? dbRow.message.length : 0),
-        encodingType: meta.encodingType || "GSM_7",
-        segmentCount: meta.segmentCount || 1,
-        status: dbRow.priority || meta.status || "STAFF_CONFIRMED_SENT",
-        channel: meta.channel || (dbRow.type === "CUSTOMER_WHATSAPP" ? "WHATSAPP" : "WINDOWS_PHONE_LINK"),
-        senderStaffId: dbRow.senderId || meta.senderStaffId || "staff",
-        senderStaffName: dbRow.senderName || meta.senderStaffName || "Staff Member",
-        senderStaffRole: meta.senderStaffRole || "STAFF",
-        failureReason: meta.failureReason || null,
-        retryCount: meta.retryCount || 0,
-        notes: meta.notes || null,
-        initiatedAt: meta.initiatedAt || dbRow.createdAt,
-        openedAt: meta.openedAt || null,
-        sentAt: meta.sentAt || null,
-        confirmedAt: meta.confirmedAt || null,
-        failedAt: meta.failedAt || null,
-        createdAt: dbRow.createdAt,
-        updatedAt: dbRow.createdAt
-      };
+      existing = mapLegacyNotificationRowToRecord(dbRow);
       smsCache.set(id, existing);
     }
   }
@@ -6464,6 +6560,17 @@ async function updateSmsNotification(id, updates) {
     ...updates,
     updatedAt: now
   };
+  let persistedPrimary = false;
+  try {
+    const { error: smsUpdateErr } = await supabaseAdmin.from("SmsNotification").upsert(toSmsNotificationDbRow(updated));
+    if (!smsUpdateErr) {
+      persistedPrimary = true;
+    } else if (!isMissingSmsTableError(smsUpdateErr)) {
+      console.error("[SMS TABLE UPDATE ERROR]", smsUpdateErr);
+    }
+  } catch (err) {
+    console.warn("[SMS TABLE UPDATE WARN]", err);
+  }
   const isWhatsApp = updated.channel === "WHATSAPP";
   const dbUserId = updated.customerId || updated.senderStaffId || `customer:${updated.customerPhoneNormalized}`;
   const dbTitle = isWhatsApp ? `WhatsApp Notification - Repair #${updated.repairNumber || "N/A"}` : `SMS Notification - Repair #${updated.repairNumber || "N/A"}`;
@@ -6482,7 +6589,7 @@ async function updateSmsNotification(id, updates) {
     metadata: JSON.stringify(updated),
     createdAt: updated.createdAt
   });
-  if (dbUpdateError) {
+  if (dbUpdateError && !persistedPrimary) {
     console.error("[SMS DATABASE UPDATE ERROR]", dbUpdateError);
     throw new Error(`Failed to permanently update notification in database: ${dbUpdateError.message}`);
   }
@@ -15403,6 +15510,66 @@ async function upsertAttendanceRecord(data, actor) {
   }
   return finalRecord;
 }
+async function processPendingAttendanceRequest(params, actor) {
+  const existing = await getAttendanceRecordById(params.id);
+  if (!existing || existing.isArchived) {
+    return { outcome: "NOT_FOUND" };
+  }
+  if (existing.status !== "PENDING") {
+    return { outcome: "CONFLICT", previousRecord: existing };
+  }
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const time = getNepalBusinessTime();
+  const targetStatus = params.action === "REJECT" ? "REJECTED" : params.status;
+  const targetRequestStatus = params.action === "REJECT" ? "REJECTED" : "ACCEPTED";
+  const resolvedRejectionReason = params.action === "REJECT" ? params.rejectionReason?.trim() || "Rejected by management" : existing.rejectionReason || null;
+  const resolvedNotes = params.action === "APPROVE" ? params.notes !== void 0 ? params.notes : existing.notes || "Approved by management" : existing.notes;
+  const resolvedCheckInTime = params.action === "APPROVE" && (targetStatus === "PRESENT" || targetStatus === "LATE" || targetStatus === "HALF_DAY") ? existing.checkInTime || time.timeString : existing.checkInTime ?? null;
+  const updatePayload = {
+    status: targetStatus,
+    checkInTime: resolvedCheckInTime,
+    checkOutTime: existing.checkOutTime ?? null,
+    notes: resolvedNotes,
+    requestStatus: targetRequestStatus,
+    respondedAt: nowIso,
+    rejectionReason: resolvedRejectionReason,
+    markedById: actor.id,
+    markedByName: actor.name,
+    markedByRole: actor.role,
+    updatedAt: nowIso
+  };
+  const { data: updatedRows, error } = await supabaseAdmin.from("Attendance").update(updatePayload).eq("id", params.id).eq("status", "PENDING").eq("isArchived", false).select("*");
+  if (error) {
+    console.error("[SUPABASE ATOMIC PENDING RESOLUTION ERROR]", error);
+    throw new Error(`Failed to process attendance request: ${error.message}`);
+  }
+  if (!updatedRows || updatedRows.length === 0) {
+    return { outcome: "CONFLICT", previousRecord: existing };
+  }
+  const finalRecord = formatAttendanceRecord(updatedRows[0]);
+  const auditLog = {
+    id: uuidv412(),
+    attendanceId: finalRecord.id,
+    action: "STATUS_CHANGED",
+    performedById: actor.id,
+    performedByName: actor.name,
+    performedByRole: actor.role,
+    previousStatus: existing.status,
+    newStatus: finalRecord.status,
+    reason: params.action === "REJECT" ? resolvedRejectionReason : params.notes || `Attendance request approved as ${finalRecord.status}`,
+    createdAt: nowIso
+  };
+  writeAuditLogSafe(auditLog);
+  broadcastServerChange("AttendanceAuditLog", "CREATE", auditLog.id, auditLog).catch(() => {
+  });
+  broadcastServerChange("Attendance", "UPDATE", finalRecord.id, finalRecord).catch(() => {
+  });
+  return {
+    outcome: "UPDATED",
+    record: finalRecord,
+    previousRecord: existing
+  };
+}
 async function bulkUpsertAttendance(items, actor) {
   const results = [];
   for (const item of items) {
@@ -15494,6 +15661,9 @@ var ATTENDANCE_STAFF_ROLES = [
   "TECHNICAL_ASSISTANT",
   "ACCOUNTANT"
 ];
+var ALLOWED_APPROVE_STATUSES = ["PRESENT", "LATE", "HALF_DAY", "ABSENT"];
+var ALLOWED_BULK_MARK_STATUSES = ["PRESENT", "ABSENT", "LATE", "HALF_DAY"];
+var VALID_ATTENDANCE_STATUSES = ["PRESENT", "ABSENT", "LATE", "HALF_DAY", "PENDING", "REJECTED"];
 router9.get("/server-time", (req, res) => {
   try {
     const time = getNepalBusinessTime();
@@ -15667,38 +15837,104 @@ router9.get("/pending-requests", authenticate, authorize(ATTENDANCE_STAFF_ROLES)
 router9.get("/pending", authenticate, authorize(ATTENDANCE_STAFF_ROLES), handleGetPendingRequests);
 router9.post("/pending-requests/:id/approve", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req, res) => {
   try {
+    const currentUser = req.user;
+    if (!currentUser) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
     const { id } = req.params;
-    const { status = "PRESENT", notes } = req.body;
+    const { status = "PRESENT", notes } = req.body || {};
+    const normalizedStatus = typeof status === "string" ? status.trim().toUpperCase() : "";
+    if (!ALLOWED_APPROVE_STATUSES.includes(normalizedStatus)) {
+      return res.status(400).json({
+        error: `Invalid attendance approval status. Allowed values: ${ALLOWED_APPROVE_STATUSES.join(", ")}.`,
+        code: "INVALID_ATTENDANCE_STATUS"
+      });
+    }
+    if (notes !== void 0 && notes !== null && typeof notes !== "string") {
+      return res.status(400).json({ error: "Notes must be a valid string.", code: "INVALID_INPUT" });
+    }
     const existing = await getAttendanceRecordById(id);
-    if (!existing) {
+    if (!existing || existing.isArchived) {
       return res.status(404).json({ error: "Attendance record not found." });
     }
-    const updated = await upsertAttendanceRecord(
+    if (existing.userId === currentUser.id) {
+      logAuditFromRequest(req, {
+        action: "UNAUTHORIZED_ATTENDANCE_ATTEMPT",
+        resource: "Attendance",
+        resourceId: id,
+        status: "DENIED",
+        details: {
+          reason: "Users cannot approve their own attendance request.",
+          targetUserId: existing.userId
+        }
+      }).catch(() => {
+      });
+      return res.status(403).json({
+        error: "You cannot approve your own attendance request. Another authorized manager or administrator must review it.",
+        code: "SELF_APPROVAL_PROHIBITED"
+      });
+    }
+    const time = getNepalBusinessTime();
+    if (currentUser.role === "MANAGER" && !time.isWithinWindow) {
+      logAuditFromRequest(req, {
+        action: "UNAUTHORIZED_ATTENDANCE_ATTEMPT",
+        resource: "Attendance",
+        resourceId: id,
+        status: "DENIED",
+        details: {
+          reason: "Outside manager attendance approval window.",
+          serverTime: time.timeString,
+          window: "10:00 AM - 10:45 AM NPT"
+        }
+      }).catch(() => {
+      });
+      return res.status(403).json({
+        error: `Manager can only approve attendance requests between 10:00 AM and 10:45 AM Nepal Time (Asia/Kathmandu). Current NPT time: ${time.timeString}`,
+        code: "OUTSIDE_ATTENDANCE_WINDOW",
+        serverTime: time.timeString,
+        window: "10:00 AM - 10:45 AM NPT"
+      });
+    }
+    if (existing.status !== "PENDING") {
+      return res.status(409).json({
+        error: `Attendance request has already been processed (current status: ${existing.status}).`,
+        code: "ATTENDANCE_ALREADY_PROCESSED"
+      });
+    }
+    const approvedStatus = normalizedStatus;
+    const resolution = await processPendingAttendanceRequest(
       {
-        userId: existing.userId,
-        date: existing.date,
-        status,
-        checkInTime: existing.checkInTime,
-        checkOutTime: existing.checkOutTime,
-        notes: notes || existing.notes || "Approved by management",
-        requestStatus: "ACCEPTED"
+        id,
+        action: "APPROVE",
+        status: approvedStatus,
+        notes: typeof notes === "string" ? notes.trim() : notes
       },
       {
-        id: req.user?.id || "SYSTEM",
-        name: req.user?.name || "Administrator",
-        role: req.user?.role || "ADMIN"
+        id: currentUser.id,
+        name: currentUser.name || "Administrator",
+        role: currentUser.role || "ADMIN"
       }
     );
+    if (resolution.outcome === "NOT_FOUND") {
+      return res.status(404).json({ error: "Attendance record not found." });
+    }
+    if (resolution.outcome === "CONFLICT" || !resolution.record) {
+      return res.status(409).json({
+        error: "Attendance request has already been processed by another concurrent action.",
+        code: "ATTENDANCE_ALREADY_PROCESSED"
+      });
+    }
+    const updated = resolution.record;
     try {
       await createNotification({
         userId: existing.userId,
         title: `Attendance Request Approved (${existing.date})`,
-        message: `Your attendance request for ${existing.date} has been approved as ${status} by ${req.user?.name || "Management"}.`,
+        message: `Your attendance request for ${existing.date} has been approved as ${approvedStatus} by ${currentUser.name || "Management"}.`,
         type: "ATTENDANCE_APPROVED",
         priority: "NORMAL",
-        senderId: req.user?.id,
-        senderName: req.user?.name,
-        senderRole: req.user?.role,
+        senderId: currentUser.id,
+        senderName: currentUser.name,
+        senderRole: currentUser.role,
         link: "/dashboard/attendance"
       });
     } catch (notifErr) {
@@ -15712,8 +15948,8 @@ router9.post("/pending-requests/:id/approve", authenticate, authorize(ATTENDANCE
       details: {
         staffUserId: existing.userId,
         date: existing.date,
-        approvedStatus: status,
-        notes
+        approvedStatus,
+        notes: updated.notes
       },
       previousValue: { status: existing.status, requestStatus: existing.requestStatus },
       newValue: { status: updated.status, requestStatus: updated.requestStatus }
@@ -15726,39 +15962,97 @@ router9.post("/pending-requests/:id/approve", authenticate, authorize(ATTENDANCE
 });
 router9.post("/pending-requests/:id/reject", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async (req, res) => {
   try {
+    const currentUser = req.user;
+    if (!currentUser) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
     const { id } = req.params;
-    const { reason = "Rejected by management" } = req.body;
+    const { reason } = req.body || {};
+    if (reason !== void 0 && reason !== null && typeof reason !== "string") {
+      return res.status(400).json({ error: "Rejection reason must be a valid string.", code: "INVALID_INPUT" });
+    }
+    const safeReason = typeof reason === "string" && reason.trim().length > 0 ? reason.trim() : "Rejected by management";
     const existing = await getAttendanceRecordById(id);
-    if (!existing) {
+    if (!existing || existing.isArchived) {
       return res.status(404).json({ error: "Attendance record not found." });
     }
-    const updated = await upsertAttendanceRecord(
+    if (existing.userId === currentUser.id) {
+      logAuditFromRequest(req, {
+        action: "UNAUTHORIZED_ATTENDANCE_ATTEMPT",
+        resource: "Attendance",
+        resourceId: id,
+        status: "DENIED",
+        details: {
+          reason: "Users cannot reject their own attendance request.",
+          targetUserId: existing.userId
+        }
+      }).catch(() => {
+      });
+      return res.status(403).json({
+        error: "You cannot reject your own attendance request. Another authorized manager or administrator must review it.",
+        code: "SELF_REJECTION_PROHIBITED"
+      });
+    }
+    const time = getNepalBusinessTime();
+    if (currentUser.role === "MANAGER" && !time.isWithinWindow) {
+      logAuditFromRequest(req, {
+        action: "UNAUTHORIZED_ATTENDANCE_ATTEMPT",
+        resource: "Attendance",
+        resourceId: id,
+        status: "DENIED",
+        details: {
+          reason: "Outside manager attendance rejection window.",
+          serverTime: time.timeString,
+          window: "10:00 AM - 10:45 AM NPT"
+        }
+      }).catch(() => {
+      });
+      return res.status(403).json({
+        error: `Manager can only reject attendance requests between 10:00 AM and 10:45 AM Nepal Time (Asia/Kathmandu). Current NPT time: ${time.timeString}`,
+        code: "OUTSIDE_ATTENDANCE_WINDOW",
+        serverTime: time.timeString,
+        window: "10:00 AM - 10:45 AM NPT"
+      });
+    }
+    if (existing.status !== "PENDING") {
+      return res.status(409).json({
+        error: `Attendance request has already been processed (current status: ${existing.status}).`,
+        code: "ATTENDANCE_ALREADY_PROCESSED"
+      });
+    }
+    const resolution = await processPendingAttendanceRequest(
       {
-        userId: existing.userId,
-        date: existing.date,
+        id,
+        action: "REJECT",
         status: "REJECTED",
-        checkInTime: existing.checkInTime,
-        checkOutTime: existing.checkOutTime,
-        notes: existing.notes,
-        requestStatus: "REJECTED",
-        rejectionReason: reason
+        rejectionReason: safeReason
       },
       {
-        id: req.user?.id || "SYSTEM",
-        name: req.user?.name || "Administrator",
-        role: req.user?.role || "ADMIN"
+        id: currentUser.id,
+        name: currentUser.name || "Administrator",
+        role: currentUser.role || "ADMIN"
       }
     );
+    if (resolution.outcome === "NOT_FOUND") {
+      return res.status(404).json({ error: "Attendance record not found." });
+    }
+    if (resolution.outcome === "CONFLICT" || !resolution.record) {
+      return res.status(409).json({
+        error: "Attendance request has already been processed by another concurrent action.",
+        code: "ATTENDANCE_ALREADY_PROCESSED"
+      });
+    }
+    const updated = resolution.record;
     try {
       await createNotification({
         userId: existing.userId,
         title: `Attendance Request Rejected (${existing.date})`,
-        message: `Your attendance request for ${existing.date} was rejected by ${req.user?.name || "Management"}. Reason: ${reason}`,
+        message: `Your attendance request for ${existing.date} was rejected by ${currentUser.name || "Management"}. Reason: ${safeReason}`,
         type: "ATTENDANCE_REJECTED",
         priority: "NORMAL",
-        senderId: req.user?.id,
-        senderName: req.user?.name,
-        senderRole: req.user?.role,
+        senderId: currentUser.id,
+        senderName: currentUser.name,
+        senderRole: currentUser.role,
         link: "/dashboard/attendance"
       });
     } catch (notifErr) {
@@ -15772,7 +16066,7 @@ router9.post("/pending-requests/:id/reject", authenticate, authorize(ATTENDANCE_
       details: {
         staffUserId: existing.userId,
         date: existing.date,
-        rejectionReason: reason
+        rejectionReason: safeReason
       },
       previousValue: { status: existing.status, requestStatus: existing.requestStatus },
       newValue: { status: updated.status, requestStatus: updated.requestStatus }
@@ -16014,7 +16308,14 @@ router9.post("/mark", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), asyn
       correctionReason,
       checkInTime,
       checkOutTime
-    } = req.body;
+    } = req.body || {};
+    const normalizedStatus = typeof status === "string" ? status.trim().toUpperCase() : "";
+    if (!VALID_ATTENDANCE_STATUSES.includes(normalizedStatus)) {
+      return res.status(400).json({
+        error: `Invalid attendance status. Allowed values: ${VALID_ATTENDANCE_STATUSES.join(", ")}.`,
+        code: "INVALID_ATTENDANCE_STATUS"
+      });
+    }
     const time = getNepalBusinessTime();
     const targetUserId = userId || currentUser.id;
     const targetDate = date || time.dateString;
@@ -16064,6 +16365,13 @@ router9.post("/mark", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), asyn
         code: "UNAUTHORIZED_ROLE"
       });
     }
+    const existingForDate = await getAttendanceRecordByUserAndDate(targetUserId, targetDate);
+    if (existingForDate && existingForDate.status === "PENDING" && existingForDate.userId === currentUser.id) {
+      return res.status(403).json({
+        error: "You cannot approve or override your own pending attendance request.",
+        code: "SELF_APPROVAL_PROHIBITED"
+      });
+    }
     const staffList = await getAuthorizedStaffList();
     const targetUser = staffList.find((s) => s.id === targetUserId);
     if (!targetUser && !isSuperAdmin && !isAdmin) {
@@ -16073,7 +16381,7 @@ router9.post("/mark", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), asyn
       {
         userId: targetUserId,
         date: targetDate,
-        status,
+        status: normalizedStatus,
         notes,
         correctionReason,
         checkInTime,
@@ -16145,12 +16453,18 @@ router9.post("/bulk-mark", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES),
     if (validItems.length === 0) {
       return res.status(400).json({ error: "No eligible staff members to mark." });
     }
-    const formattedItems = validItems.map((item) => ({
-      userId: item.userId,
-      date: targetDate,
-      status: item.status || "PRESENT",
-      notes: item.notes
-    }));
+    const formattedItems = validItems.map((item) => {
+      const normalizedItemStatus = typeof item?.status === "string" ? item.status.trim().toUpperCase() : "PRESENT";
+      if (!ALLOWED_BULK_MARK_STATUSES.includes(normalizedItemStatus)) {
+        throw new Error(`INVALID_BULK_STATUS:${normalizedItemStatus}`);
+      }
+      return {
+        userId: item.userId,
+        date: targetDate,
+        status: normalizedItemStatus,
+        notes: item.notes
+      };
+    });
     const results = await bulkUpsertAttendance(formattedItems, {
       id: currentUser.id,
       name: currentUser.name || "Admin",
@@ -16162,6 +16476,12 @@ router9.post("/bulk-mark", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES),
       records: results
     });
   } catch (err) {
+    if (typeof err?.message === "string" && err.message.startsWith("INVALID_BULK_STATUS:")) {
+      return res.status(400).json({
+        error: `Invalid attendance status in bulk items. Allowed values: ${ALLOWED_BULK_MARK_STATUSES.join(", ")}.`,
+        code: "INVALID_ATTENDANCE_STATUS"
+      });
+    }
     console.error("[BULK MARK ERROR]", err);
     return res.status(500).json({ error: "Failed to complete bulk attendance." });
   }
@@ -16263,15 +16583,38 @@ router9.patch("/:id", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), asyn
   try {
     const currentUser = req.user;
     const { id } = req.params;
-    const { status, notes, correctionReason, checkInTime, checkOutTime } = req.body;
+    const { status, notes, correctionReason, checkInTime, checkOutTime } = req.body || {};
+    let normalizedPatchStatus;
+    if (status !== void 0) {
+      const upper = typeof status === "string" ? status.trim().toUpperCase() : "";
+      if (!VALID_ATTENDANCE_STATUSES.includes(upper)) {
+        return res.status(400).json({
+          error: `Invalid attendance status. Allowed values: ${VALID_ATTENDANCE_STATUSES.join(", ")}.`,
+          code: "INVALID_ATTENDANCE_STATUS"
+        });
+      }
+      normalizedPatchStatus = upper;
+    }
     const existing = await getAttendanceRecordById(id);
     if (!existing) {
       return res.status(404).json({ error: "Attendance record not found." });
     }
     const time = getNepalBusinessTime();
-    const isSuperAdmin = currentUser.role === "SUPER_ADMIN";
-    const isAdmin = currentUser.role === "ADMIN";
     const isManager = currentUser.role === "MANAGER";
+    if (existing.status === "PENDING" && existing.userId === currentUser.id) {
+      logAuditFromRequest(req, {
+        action: "UNAUTHORIZED_ATTENDANCE_ATTEMPT",
+        resource: "Attendance",
+        resourceId: id,
+        status: "DENIED",
+        details: { reason: "Users cannot modify or approve their own pending attendance request." }
+      }).catch(() => {
+      });
+      return res.status(403).json({
+        error: "You cannot approve or modify your own pending attendance request.",
+        code: "SELF_APPROVAL_PROHIBITED"
+      });
+    }
     if (isManager && existing.userId === currentUser.id) {
       logAuditFromRequest(req, {
         action: "UNAUTHORIZED_ATTENDANCE_ATTEMPT",
@@ -16304,7 +16647,7 @@ router9.patch("/:id", authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), asyn
       {
         userId: existing.userId,
         date: existing.date,
-        status: status || existing.status,
+        status: normalizedPatchStatus || existing.status,
         checkInTime: checkInTime !== void 0 ? checkInTime : existing.checkInTime,
         checkOutTime: checkOutTime !== void 0 ? checkOutTime : existing.checkOutTime,
         notes: notes !== void 0 ? notes : existing.notes,
@@ -21892,28 +22235,6 @@ async function detectSchemaCapabilities() {
   });
   return schemaDetectPromise;
 }
-async function persistCmsAuditEvent(resource, action, entityId, payload, actor) {
-  try {
-    await supabaseAdmin.from("AuditLog").insert([
-      {
-        id: uuidv418(),
-        userId: actor?.id || null,
-        userEmail: actor?.email || null,
-        userName: actor?.name || "System",
-        userRole: actor?.role || null,
-        action: `PROMO_CMS_ENTITY_${action}`,
-        resource,
-        resourceId: entityId,
-        status: "SUCCESS",
-        details: `${resource} ${action} (${entityId})`,
-        metadata: JSON.stringify(payload || {}),
-        createdAt: (/* @__PURE__ */ new Date()).toISOString()
-      }
-    ]);
-  } catch (err) {
-    console.warn("[PROMO CMS AUDIT SYNC WARN]", err);
-  }
-}
 async function hydrateSnapshotFromSupabase(force = false) {
   const now = Date.now();
   if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4e3) {
@@ -21924,51 +22245,7 @@ async function hydrateSnapshotFromSupabase(force = false) {
   }
   const run = (async () => {
     const next = loadLocalSnapshot();
-    try {
-      const { data: logs, error } = await supabaseAdmin.from("AuditLog").select("action,resource,resourceId,metadata,createdAt").in("action", ["PROMO_CMS_ENTITY_UPSERT", "PROMO_CMS_ENTITY_DELETE"]).in("resource", ["PROMO_BANNER", "PROMO_CATEGORY", "PROMO_SETTINGS"]).order("createdAt", { ascending: true }).limit(3500);
-      if (!error && Array.isArray(logs)) {
-        const deletedBanners = new Set(next.deletedBannerIds);
-        const deletedCategories = new Set(next.deletedCategoryIds);
-        for (const row of logs) {
-          const entityId = String(row.resourceId || "");
-          if (!entityId) continue;
-          let parsedMeta = null;
-          if (row.action === "PROMO_CMS_ENTITY_UPSERT") {
-            try {
-              parsedMeta = typeof row.metadata === "string" ? JSON.parse(row.metadata) : row.metadata;
-            } catch {
-              parsedMeta = null;
-            }
-          }
-          if (row.resource === "PROMO_BANNER") {
-            if (row.action === "PROMO_CMS_ENTITY_DELETE") {
-              delete next.banners[entityId];
-              deletedBanners.add(entityId);
-            } else if (parsedMeta) {
-              deletedBanners.delete(entityId);
-              next.banners[entityId] = parsedMeta;
-            }
-          } else if (row.resource === "PROMO_CATEGORY") {
-            if (row.action === "PROMO_CMS_ENTITY_DELETE") {
-              delete next.categories[entityId];
-              deletedCategories.add(entityId);
-            } else if (parsedMeta) {
-              deletedCategories.delete(entityId);
-              next.categories[entityId] = parsedMeta;
-            }
-          } else if (row.resource === "PROMO_SETTINGS") {
-            if (row.action === "PROMO_CMS_ENTITY_UPSERT" && parsedMeta) {
-              next.settings = parsedMeta;
-            }
-          }
-        }
-        next.deletedBannerIds = Array.from(deletedBanners);
-        next.deletedCategoryIds = Array.from(deletedCategories);
-        lastSupabaseHydrateAt = Date.now();
-      }
-    } catch (err) {
-      console.warn("[PROMO CMS HYDRATE WARN]", err);
-    }
+    lastSupabaseHydrateAt = Date.now();
     memorySnapshot = next;
     saveLocalSnapshot(next);
     return memorySnapshot;
@@ -22195,7 +22472,6 @@ async function createBannerCategory(input, actor) {
   memorySnapshot.categories[record.id] = record;
   memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent("PROMO_CATEGORY", "UPSERT", record.id, record, actor);
   await broadcastServerChange("BannerCategory", "CREATE", record.id, record);
   return { ...record, bannerCount: 0 };
 }
@@ -22236,7 +22512,6 @@ async function updateBannerCategory(id, input, actor) {
   }
   memorySnapshot.categories[id] = updated;
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent("PROMO_CATEGORY", "UPSERT", id, updated, actor);
   if (existing.name !== updated.name) {
     const banners = await listPromotionalBanners();
     for (const banner of banners) {
@@ -22274,7 +22549,6 @@ async function deleteBannerCategory(id, actor) {
     memorySnapshot.deletedCategoryIds.push(id);
   }
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent("PROMO_CATEGORY", "DELETE", id, { id, name: existing.name }, actor);
   await broadcastServerChange("BannerCategory", "DELETE", id);
 }
 async function getSlideshowTimingSettings(options) {
@@ -22341,7 +22615,6 @@ async function updateSlideshowTimingSettings(input, actor) {
   }
   memorySnapshot.settings = next;
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent("PROMO_SETTINGS", "UPSERT", "default", next, actor);
   await broadcastServerChange("SlideshowSettings", "UPDATE", "default", next);
   return next;
 }
@@ -22583,7 +22856,6 @@ async function createPromotionalBanner(input, actor) {
   memorySnapshot.banners[record.id] = record;
   memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent("PROMO_BANNER", "UPSERT", record.id, record, actor);
   await broadcastServerChange("PromotionalBanner", "CREATE", record.id, record);
   return record;
 }
@@ -22665,7 +22937,6 @@ async function updatePromotionalBanner(id, input, actor) {
   }
   memorySnapshot.banners[id] = updated;
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent("PROMO_BANNER", "UPSERT", id, updated, actor);
   await broadcastServerChange("PromotionalBanner", "UPDATE", id, updated);
   return updated;
 }
@@ -22755,7 +23026,6 @@ async function deletePromotionalBanner(id, actor) {
     memorySnapshot.deletedBannerIds.push(id);
   }
   saveLocalSnapshot(memorySnapshot);
-  await persistCmsAuditEvent("PROMO_BANNER", "DELETE", id, { id, title: existing.title }, actor);
   await broadcastServerChange("PromotionalBanner", "DELETE", id);
 }
 
@@ -24747,6 +25017,7 @@ var productSeoColumnsSupported = null;
 var shopCategoryTableSupported = null;
 var shopMediaTableSupported = null;
 var shopBannerTableSupported = null;
+var shopBannerExtendedColumnsSupported = null;
 var shopEnquiryTableSupported = null;
 var shopSettingsTableSupported = null;
 var shopRedirectTableSupported = null;
@@ -24828,7 +25099,7 @@ function saveLocalSnapshot2(snapshot) {
   }
 }
 async function detectSchemaCapabilities2() {
-  if (extendedProductColumnsSupported !== null && productSeoColumnsSupported !== null && shopCategoryTableSupported !== null && shopMediaTableSupported !== null && shopBannerTableSupported !== null && shopEnquiryTableSupported !== null && shopSettingsTableSupported !== null && shopRedirectTableSupported !== null) {
+  if (extendedProductColumnsSupported !== null && productSeoColumnsSupported !== null && shopCategoryTableSupported !== null && shopMediaTableSupported !== null && shopBannerTableSupported !== null && shopBannerExtendedColumnsSupported !== null && shopEnquiryTableSupported !== null && shopSettingsTableSupported !== null && shopRedirectTableSupported !== null) {
     return;
   }
   if (schemaCapabilityDetectPromise) {
@@ -24896,6 +25167,18 @@ async function detectSchemaCapabilities2() {
         })()
       );
     }
+    if (shopBannerExtendedColumnsSupported === null) {
+      tasks.push(
+        (async () => {
+          try {
+            const { error } = await supabaseAdmin.from("ShopBanner").select("id,badgeText,publishState,publishedSnapshotJson,staticSlotConfigJson,deviceConfigsJson").limit(1);
+            shopBannerExtendedColumnsSupported = !error;
+          } catch {
+            shopBannerExtendedColumnsSupported = false;
+          }
+        })()
+      );
+    }
     if (shopEnquiryTableSupported === null) {
       tasks.push(
         (async () => {
@@ -24938,28 +25221,6 @@ async function detectSchemaCapabilities2() {
   });
   return schemaCapabilityDetectPromise;
 }
-async function persistAuditEntityEvent(resource, action, entityId, payload, actor) {
-  try {
-    await supabaseAdmin.from("AuditLog").insert([
-      {
-        id: uuidv419(),
-        userId: actor?.id || null,
-        userEmail: actor?.email || null,
-        userName: actor?.name || "System",
-        userRole: actor?.role || null,
-        action: `SHOP_ENTITY_${action}`,
-        resource,
-        resourceId: entityId,
-        status: "SUCCESS",
-        details: `${resource} ${action} (${entityId})`,
-        metadata: JSON.stringify(payload || {}),
-        createdAt: (/* @__PURE__ */ new Date()).toISOString()
-      }
-    ]);
-  } catch (err) {
-    console.warn("[SHOP STORAGE AUDIT SYNC WARN]", err);
-  }
-}
 async function hydrateSnapshotFromSupabase2(force = false) {
   const now = Date.now();
   if (!force && lastSupabaseHydrateAt2 > 0 && now - lastSupabaseHydrateAt2 < 4e3) {
@@ -24971,108 +25232,29 @@ async function hydrateSnapshotFromSupabase2(force = false) {
   const run = (async () => {
     const next = loadLocalSnapshot2();
     try {
-      const logs = [];
-      let error = null;
       const pageSize = 1e3;
-      for (let offset = 0; offset < 2e4; offset += pageSize) {
-        const baseQuery = supabaseAdmin.from("AuditLog").select("action,resource,resourceId,metadata,createdAt").in("action", ["SHOP_ENTITY_UPSERT", "SHOP_ENTITY_DELETE"]).in("resource", [
-          "SHOP_PRODUCT",
-          "SHOP_CATEGORY",
-          "SHOP_MEDIA",
-          "SHOP_BANNER",
-          "SHOP_ENQUIRY",
-          "SHOP_SETTINGS",
-          "SHOP_REDIRECT"
-        ]).order("createdAt", { ascending: true });
-        const supportsRange = typeof baseQuery?.range === "function";
-        const { data: batch, error: batchError } = supportsRange ? await baseQuery.range(offset, offset + pageSize - 1) : await baseQuery.limit(pageSize);
-        if (batchError) {
-          error = batchError;
-          break;
-        }
-        if (Array.isArray(batch) && batch.length > 0) {
-          logs.push(...batch);
-        }
-        if (!supportsRange || !Array.isArray(batch) || batch.length < pageSize) {
-          break;
-        }
-      }
-      if (!error && Array.isArray(logs)) {
-        const deletedProdSet = new Set(next.deletedProductIds);
-        const deletedCatSet = new Set(next.deletedCategoryIds);
-        const deletedMediaSet = new Set(next.deletedMediaIds);
-        const deletedBannerSet = new Set(next.deletedBannerIds);
-        const deletedRedirectSet = new Set(next.deletedRedirectIds);
-        for (const row of logs) {
-          const entityId = String(row.resourceId || "");
-          if (!entityId) continue;
-          let parsedMeta = null;
-          if (row.action === "SHOP_ENTITY_UPSERT") {
-            try {
-              parsedMeta = typeof row.metadata === "string" ? JSON.parse(row.metadata) : row.metadata;
-            } catch {
-              parsedMeta = null;
+      const deletedBannerSet = new Set(next.deletedBannerIds);
+      if (shopBannerTableSupported) {
+        for (let offset = 0; offset < 5e3; offset += pageSize) {
+          const baseQuery = supabaseAdmin.from("ShopBanner").select("*").order("displayOrder", { ascending: true });
+          const supportsRange = typeof baseQuery?.range === "function";
+          const { data: batch, error: batchError } = supportsRange ? await baseQuery.range(offset, offset + pageSize - 1) : await baseQuery.limit(pageSize);
+          if (batchError || !Array.isArray(batch) || batch.length === 0) {
+            break;
+          }
+          for (const row of batch) {
+            if (!deletedBannerSet.has(row.id)) {
+              const existingLocal = next.banners[row.id];
+              const normalizedDb = normalizeBannerRecord2(row);
+              next.banners[row.id] = shopBannerExtendedColumnsSupported ? normalizedDb : normalizeBannerRecord2({ ...existingLocal || {}, ...row });
             }
           }
-          if (row.resource === "SHOP_PRODUCT") {
-            if (row.action === "SHOP_ENTITY_DELETE") {
-              delete next.productsMeta[entityId];
-              deletedProdSet.add(entityId);
-            } else if (parsedMeta) {
-              deletedProdSet.delete(entityId);
-              next.productsMeta[entityId] = parsedMeta;
-            }
-          } else if (row.resource === "SHOP_CATEGORY") {
-            if (row.action === "SHOP_ENTITY_DELETE") {
-              delete next.categories[entityId];
-              deletedCatSet.add(entityId);
-            } else if (parsedMeta) {
-              deletedCatSet.delete(entityId);
-              next.categories[entityId] = parsedMeta;
-            }
-          } else if (row.resource === "SHOP_MEDIA") {
-            if (row.action === "SHOP_ENTITY_DELETE") {
-              delete next.media[entityId];
-              deletedMediaSet.add(entityId);
-            } else if (parsedMeta) {
-              deletedMediaSet.delete(entityId);
-              next.media[entityId] = parsedMeta;
-            }
-          } else if (row.resource === "SHOP_BANNER") {
-            if (row.action === "SHOP_ENTITY_DELETE") {
-              delete next.banners[entityId];
-              deletedBannerSet.add(entityId);
-            } else if (parsedMeta) {
-              deletedBannerSet.delete(entityId);
-              next.banners[entityId] = parsedMeta;
-            }
-          } else if (row.resource === "SHOP_ENQUIRY") {
-            if (row.action === "SHOP_ENTITY_DELETE") {
-              delete next.enquiries[entityId];
-            } else if (parsedMeta) {
-              next.enquiries[entityId] = parsedMeta;
-            }
-          } else if (row.resource === "SHOP_SETTINGS") {
-            if (row.action === "SHOP_ENTITY_UPSERT" && parsedMeta) {
-              next.settings = parsedMeta;
-            }
-          } else if (row.resource === "SHOP_REDIRECT") {
-            if (row.action === "SHOP_ENTITY_DELETE") {
-              delete next.redirects[entityId];
-              deletedRedirectSet.add(entityId);
-            } else if (parsedMeta) {
-              deletedRedirectSet.delete(entityId);
-              next.redirects[entityId] = parsedMeta;
-            }
+          if (!supportsRange || batch.length < pageSize) {
+            break;
           }
         }
-        next.deletedProductIds = Array.from(deletedProdSet);
-        next.deletedCategoryIds = Array.from(deletedCatSet);
-        next.deletedMediaIds = Array.from(deletedMediaSet);
-        next.deletedBannerIds = Array.from(deletedBannerSet);
-        next.deletedRedirectIds = Array.from(deletedRedirectSet);
-        lastSupabaseHydrateAt2 = Date.now();
       }
+      lastSupabaseHydrateAt2 = Date.now();
     } catch (err) {
       console.warn("[SHOP STORAGE HYDRATE WARN]", err);
     }
@@ -25695,7 +25877,6 @@ async function createShopProduct(input, actor) {
   memorySnapshot2.productsMeta[record.id] = record;
   memorySnapshot2.deletedProductIds = memorySnapshot2.deletedProductIds.filter((d) => d !== record.id);
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_PRODUCT", "UPSERT", record.id, record, actor);
   await attachProductMediaReferences(record.id, record.galleryImages, record.imageUrl, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopProduct", "CREATE", record.id, record);
@@ -25870,7 +26051,6 @@ async function updateShopProduct(id, input, actor) {
   }
   memorySnapshot2.productsMeta[id] = updated;
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_PRODUCT", "UPSERT", id, updated, actor);
   await attachProductMediaReferences(updated.id, updated.galleryImages, updated.imageUrl, actor);
   if (existing.slug && updated.slug && existing.slug !== updated.slug) {
     await upsertAutoSlugRedirect({
@@ -25906,7 +26086,6 @@ async function deleteShopProduct(id, actor) {
     memorySnapshot2.deletedProductIds.push(id);
   }
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_PRODUCT", "DELETE", id, { id, name: existing.name }, actor);
   await deactivateRedirectsForTarget(`/shop/${existing.slug}`, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopProduct", "DELETE", id);
@@ -25966,7 +26145,6 @@ async function createShopCategory(input, actor) {
   memorySnapshot2.categories[record.id] = record;
   memorySnapshot2.deletedCategoryIds = memorySnapshot2.deletedCategoryIds.filter((d) => d !== record.id);
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_CATEGORY", "UPSERT", record.id, record, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopCategory", "CREATE", record.id, record);
   return record;
@@ -26021,7 +26199,6 @@ async function updateShopCategory(id, input, actor) {
   }
   memorySnapshot2.categories[id] = updated;
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_CATEGORY", "UPSERT", id, updated, actor);
   if (existing.name !== updated.name) {
     const products = await listShopProducts();
     for (const prod of products) {
@@ -26099,7 +26276,6 @@ async function deleteOrArchiveShopCategory(id, options, actor) {
     memorySnapshot2.deletedCategoryIds.push(id);
   }
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_CATEGORY", "DELETE", id, { id, name: existing.name }, actor);
   await deactivateRedirectsForTarget(`/shop?category=${existing.slug}`, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopCategory", "DELETE", id);
@@ -26198,7 +26374,6 @@ async function createShopMediaRecord(input, actor) {
   memorySnapshot2.media[record.id] = record;
   memorySnapshot2.deletedMediaIds = memorySnapshot2.deletedMediaIds.filter((d) => d !== record.id);
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_MEDIA", "UPSERT", record.id, record, actor);
   await broadcastServerChange("ShopMedia", "CREATE", record.id, record);
   return { ...record, usageCount: 0, usedByTitles: [] };
 }
@@ -26228,7 +26403,6 @@ async function updateShopMediaMetadata(id, input, actor) {
   const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updated;
   memorySnapshot2.media[id] = cleanRecord;
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_MEDIA", "UPSERT", id, cleanRecord, actor);
   await broadcastServerChange("ShopMedia", "UPDATE", id, updated);
   return updated;
 }
@@ -26264,7 +26438,6 @@ async function deleteShopMediaAsset(id, actor) {
     memorySnapshot2.deletedMediaIds.push(id);
   }
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_MEDIA", "DELETE", id, { id, url: existing.url }, actor);
   await broadcastServerChange("ShopMedia", "DELETE", id);
 }
 async function attachProductMediaReferences(productId, galleryImages, mainImageUrl, actor) {
@@ -26297,7 +26470,6 @@ async function attachProductMediaReferences(productId, galleryImages, mainImageU
         }
       }
       memorySnapshot2.media[asset.id] = cleanRecord;
-      await persistAuditEntityEvent("SHOP_MEDIA", "UPSERT", asset.id, cleanRecord, actor);
     }
   }
   saveLocalSnapshot2(memorySnapshot2);
@@ -26406,7 +26578,10 @@ function normalizeBannerRecord2(raw) {
   const desktopImageUrl = isValidShopImageUrl(raw?.desktopImageUrl) ? String(raw.desktopImageUrl).trim() : "";
   const tabletImageUrl = isValidShopImageUrl(raw?.tabletImageUrl) ? String(raw.tabletImageUrl).trim() : null;
   const mobileImageUrl = isValidShopImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null;
-  const cleanStaticCfg = raw?.staticSlotConfig ? normalizeBannerLayoutConfig(raw.staticSlotConfig) : null;
+  const rawStaticCfg = raw?.staticSlotConfig ?? raw?.staticSlotConfigJson;
+  const cleanStaticCfg = rawStaticCfg ? normalizeBannerLayoutConfig(rawStaticCfg) : null;
+  const rawPublishedSnapshot = raw?.publishedSnapshot ?? raw?.publishedSnapshotJson;
+  const rawDeviceConfigs = raw?.deviceConfigs ?? raw?.deviceConfigsJson;
   return {
     id: String(raw?.id || uuidv419()),
     title: sanitizeSafeText(raw?.title, 180) || "Untitled Banner",
@@ -26428,10 +26603,10 @@ function normalizeBannerRecord2(raw) {
     publishState,
     hasUnpublishedChanges: Boolean(raw?.hasUnpublishedChanges),
     publishedAt: raw?.publishedAt ? new Date(raw.publishedAt).toISOString() : null,
-    publishedSnapshot: normalizeBannerSnapshot(raw?.publishedSnapshot),
+    publishedSnapshot: normalizeBannerSnapshot(rawPublishedSnapshot),
     targetDevice,
     staticSlotConfig: cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null,
-    deviceConfigs: normalizeBannerDeviceConfigs(raw?.deviceConfigs),
+    deviceConfigs: normalizeBannerDeviceConfigs(rawDeviceConfigs),
     startsAt: raw?.startsAt ? new Date(raw.startsAt).toISOString() : null,
     endsAt: raw?.endsAt ? new Date(raw.endsAt).toISOString() : null,
     createdById: raw?.createdById || null,
@@ -26461,6 +26636,26 @@ function toBaseSupabaseBannerRow(record) {
     updatedById: record.updatedById ?? null,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt
+  };
+}
+function toSupabaseBannerRow(record) {
+  const base = toBaseSupabaseBannerRow(record);
+  if (!shopBannerExtendedColumnsSupported) {
+    return base;
+  }
+  return {
+    ...base,
+    badgeText: record.badgeText ?? null,
+    tabletImageUrl: record.tabletImageUrl ?? null,
+    secondaryCtaText: record.secondaryCtaText ?? null,
+    secondaryCtaUrl: record.secondaryCtaUrl ?? null,
+    publishState: record.publishState,
+    hasUnpublishedChanges: Boolean(record.hasUnpublishedChanges),
+    publishedAt: record.publishedAt ?? null,
+    publishedSnapshotJson: record.publishedSnapshot ?? null,
+    targetDevice: record.targetDevice ?? "all",
+    staticSlotConfigJson: record.staticSlotConfig ?? null,
+    deviceConfigsJson: record.deviceConfigs ?? null
   };
 }
 async function listShopBanners(filters) {
@@ -26619,13 +26814,12 @@ async function createShopBanner(input, actor) {
     record.publishedSnapshot = extractBannerPublishedSnapshot(record);
   }
   if (shopBannerTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopBanner").insert([toBaseSupabaseBannerRow(record)]);
+    const { error } = await supabaseAdmin.from("ShopBanner").insert([toSupabaseBannerRow(record)]);
     if (error) console.warn("[SHOP BANNER INSERT WARN]", error.message);
   }
   memorySnapshot2.banners[record.id] = record;
   memorySnapshot2.deletedBannerIds = memorySnapshot2.deletedBannerIds.filter((d) => d !== record.id);
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_BANNER", "UPSERT", record.id, record, actor);
   if (!saveAsDraft) {
     notifyShopSeoChanged();
   }
@@ -26763,12 +26957,11 @@ async function updateShopBanner(id, input, actor) {
   };
   updated.publishedSnapshot = isDraftSave ? preservedPublishedSnapshot : extractBannerPublishedSnapshot(updated);
   if (shopBannerTableSupported) {
-    const { id: _id, ...dbBanner } = toBaseSupabaseBannerRow(updated);
+    const { id: _id, ...dbBanner } = toSupabaseBannerRow(updated);
     await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
   }
   memorySnapshot2.banners[id] = updated;
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_BANNER", "UPSERT", id, updated, actor);
   if (!isDraftSave) {
     notifyShopSeoChanged();
   }
@@ -26794,12 +26987,11 @@ async function publishShopBanner(id, actor) {
   };
   published.publishedSnapshot = extractBannerPublishedSnapshot(published);
   if (shopBannerTableSupported) {
-    const { id: _id, ...dbBanner } = toBaseSupabaseBannerRow(published);
+    const { id: _id, ...dbBanner } = toSupabaseBannerRow(published);
     await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
   }
   memorySnapshot2.banners[id] = published;
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_BANNER", "UPSERT", id, published, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopBanner", "UPDATE", id, published);
   return published;
@@ -26847,7 +27039,6 @@ async function reorderShopBanners(orderedIds, actor) {
         await supabaseAdmin.from("ShopBanner").update({ displayOrder: nextOrder, updatedAt: now }).eq("id", id);
       }
       memorySnapshot2.banners[id] = updated;
-      await persistAuditEntityEvent("SHOP_BANNER", "UPSERT", id, updated, actor);
     }
   }
   saveLocalSnapshot2(memorySnapshot2);
@@ -26870,7 +27061,6 @@ async function deleteShopBanner(id, actor) {
     memorySnapshot2.deletedBannerIds.push(id);
   }
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_BANNER", "DELETE", id, { id, title: existing.title }, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopBanner", "DELETE", id);
 }
@@ -27192,7 +27382,6 @@ async function createShopEnquiryInitiation(input) {
   }
   memorySnapshot2.enquiries[record.id] = record;
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_ENQUIRY", "UPSERT", record.id, record);
   await broadcastServerChange("ShopEnquiry", "CREATE", record.id, record);
   return record;
 }
@@ -27277,7 +27466,6 @@ async function updateShopEnquiry(id, input, actor) {
   }
   memorySnapshot2.enquiries[id] = updated;
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_ENQUIRY", "UPSERT", id, updated, actor);
   await broadcastServerChange("ShopEnquiry", "UPDATE", id, updated);
   return updated;
 }
@@ -27289,7 +27477,6 @@ async function deleteShopEnquiry(id, actor) {
   }
   delete memorySnapshot2.enquiries[id];
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_ENQUIRY", "DELETE", id, { id }, actor);
   await broadcastServerChange("ShopEnquiry", "DELETE", id);
 }
 function getDefaultShopSettings() {
@@ -27514,7 +27701,6 @@ async function updateShopSettingsSection(section, data, actor) {
   }
   memorySnapshot2.settings = merged;
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_SETTINGS", "UPSERT", "default", merged, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopSettings", "UPDATE", "default", merged);
   return merged;
@@ -27623,7 +27809,6 @@ async function persistRedirectRecord(record, actor) {
   memorySnapshot2.redirects[record.id] = record;
   memorySnapshot2.deletedRedirectIds = memorySnapshot2.deletedRedirectIds.filter((d) => d !== record.id);
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_REDIRECT", "UPSERT", record.id, record, actor);
 }
 async function upsertAutoSlugRedirect(params) {
   const sourcePath = normalizeShopRedirectPath(params.sourcePath);
@@ -27783,7 +27968,6 @@ async function deleteShopRedirect(id, actor) {
     memorySnapshot2.deletedRedirectIds.push(id);
   }
   saveLocalSnapshot2(memorySnapshot2);
-  await persistAuditEntityEvent("SHOP_REDIRECT", "DELETE", id, { id, sourcePath: existing.sourcePath }, actor);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopRedirect", "DELETE", id);
 }
@@ -34487,6 +34671,13 @@ var DEFAULT_CONFIG = {
   updatedByName: null
 };
 var cachedConfig = null;
+var systemThemeTableSupported = null;
+function isMissingTableError(err) {
+  if (!err) return false;
+  const code = String(err.code || "").toUpperCase();
+  const msg = String(err.message || err.details || "").toLowerCase();
+  return code === "42P01" || code === "PGRST205" || msg.includes("could not find the table") || msg.includes("relation") && msg.includes("does not exist");
+}
 function getConfigCandidatePaths() {
   const paths = [];
   try {
@@ -34558,11 +34749,12 @@ function normalizeThemeConfig(parsed) {
   } else if (parsed.festivalModeEnabled && parsed.activeFestival && VALID_THEMES.includes(parsed.activeFestival)) {
     activeTheme = parsed.activeFestival;
   }
+  const rawSchedule = parsed.schedule ?? parsed.scheduleJson;
   const schedule = {
-    enabled: Boolean(parsed.schedule?.enabled),
-    themeId: parsed.schedule?.themeId && VALID_THEMES.includes(parsed.schedule.themeId) ? parsed.schedule.themeId : "dashain",
-    startDate: parsed.schedule?.startDate ? String(parsed.schedule.startDate) : "",
-    endDate: parsed.schedule?.endDate ? String(parsed.schedule.endDate) : ""
+    enabled: Boolean(rawSchedule?.enabled),
+    themeId: rawSchedule?.themeId && VALID_THEMES.includes(rawSchedule.themeId) ? rawSchedule.themeId : "dashain",
+    startDate: rawSchedule?.startDate ? String(rawSchedule.startDate) : "",
+    endDate: rawSchedule?.endDate ? String(rawSchedule.endDate) : ""
   };
   const { effectiveTheme, isScheduledActive } = resolveEffectiveTheme(activeTheme, schedule);
   const isFestival = FESTIVAL_THEMES.includes(effectiveTheme);
@@ -34580,8 +34772,35 @@ function normalizeThemeConfig(parsed) {
     updatedByName: parsed.updatedByName || null
   };
 }
+async function detectThemeTableSupport() {
+  if (systemThemeTableSupported !== null) {
+    return systemThemeTableSupported;
+  }
+  try {
+    const { error } = await supabaseAdmin.from("SystemThemeConfig").select("id").limit(1);
+    if (!error) {
+      systemThemeTableSupported = true;
+      return true;
+    }
+    if (isMissingTableError(error)) {
+      systemThemeTableSupported = false;
+      return false;
+    }
+  } catch (_) {
+  }
+  systemThemeTableSupported = false;
+  return false;
+}
 async function fetchLatestThemeFromSupabase() {
   try {
+    const hasDedicatedTable = await detectThemeTableSupport();
+    if (hasDedicatedTable) {
+      const { data: data2, error: error2 } = await supabaseAdmin.from("SystemThemeConfig").select("*").eq("id", "default").maybeSingle();
+      if (!error2 && data2) {
+        return normalizeThemeConfig(data2);
+      }
+      return null;
+    }
     const { data, error } = await supabaseAdmin.from("AuditLog").select("details, createdAt, userName").eq("resource", "SystemTheme").eq("action", "SUPERADMIN_THEME_UPDATE").order("createdAt", { ascending: false }).limit(1).maybeSingle();
     if (!error && data?.details) {
       const parsed = typeof data.details === "string" ? JSON.parse(data.details) : data.details;
@@ -34597,6 +34816,36 @@ async function fetchLatestThemeFromSupabase() {
     console.warn("[SUPABASE THEME HYDRATION WARN]", err);
   }
   return null;
+}
+async function persistThemeToDedicatedTable(config2) {
+  const hasDedicatedTable = await detectThemeTableSupport();
+  if (!hasDedicatedTable) return;
+  try {
+    const { error } = await supabaseAdmin.from("SystemThemeConfig").upsert(
+      [
+        {
+          id: "default",
+          activeTheme: config2.activeTheme,
+          effectiveTheme: config2.effectiveTheme,
+          festivalGreeting: config2.festivalGreeting,
+          customMessage: config2.customMessage ?? null,
+          scheduleJson: config2.schedule ?? null,
+          isScheduledActive: config2.isScheduledActive,
+          festivalModeEnabled: config2.festivalModeEnabled,
+          activeFestival: config2.activeFestival,
+          updatedBy: config2.updatedBy ?? null,
+          updatedByName: config2.updatedByName ?? null,
+          updatedAt: config2.updatedAt
+        }
+      ],
+      { onConflict: "id" }
+    );
+    if (error) {
+      console.warn("[SYSTEM THEME CONFIG DB UPSERT WARN]", error.message);
+    }
+  } catch (err) {
+    console.warn("[SYSTEM THEME CONFIG DB UPSERT ERROR]", err);
+  }
 }
 function getSystemThemeConfig() {
   if (cachedConfig) {
@@ -34622,6 +34871,12 @@ function getSystemThemeConfig() {
   return cachedConfig;
 }
 async function getSystemThemeConfigAsync() {
+  const supabaseTheme = await fetchLatestThemeFromSupabase();
+  if (supabaseTheme) {
+    cachedConfig = supabaseTheme;
+    persistToFile(cachedConfig);
+    return cachedConfig;
+  }
   if (cachedConfig && cachedConfig.activeTheme !== "neutral-default") {
     return getSystemThemeConfig();
   }
@@ -34630,16 +34885,10 @@ async function getSystemThemeConfigAsync() {
     cachedConfig = normalizeThemeConfig(fileData);
     return cachedConfig;
   }
-  const supabaseTheme = await fetchLatestThemeFromSupabase();
-  if (supabaseTheme) {
-    cachedConfig = supabaseTheme;
-    persistToFile(cachedConfig);
-    return cachedConfig;
-  }
   return getSystemThemeConfig();
 }
 async function updateSystemThemeConfig(updates, user) {
-  const current = getSystemThemeConfig();
+  const current = await getSystemThemeConfigAsync();
   let activeTheme = current.activeTheme;
   if (updates.activeTheme && VALID_THEMES.includes(updates.activeTheme)) {
     activeTheme = updates.activeTheme;
@@ -34673,6 +34922,7 @@ async function updateSystemThemeConfig(updates, user) {
     updatedBy: user?.id || null,
     updatedByName: user?.name || null
   };
+  await persistThemeToDedicatedTable(updated);
   persistToFile(updated);
   cachedConfig = updated;
   try {
@@ -34686,48 +34936,80 @@ async function updateSystemThemeConfig(updates, user) {
 import path13 from "path";
 import fs13 from "fs";
 import { v4 as uuidv422 } from "uuid";
-var DATA_DIR6 = path13.join(process.cwd(), "data");
-var PROTECTED_AUDIT_FILE = path13.join(DATA_DIR6, "protected_audit_evidence.json");
-if (!fs13.existsSync(DATA_DIR6)) {
-  try {
-    fs13.mkdirSync(DATA_DIR6, { recursive: true });
-  } catch (e) {
-    console.warn("[PROTECTED AUDIT DIR INIT WARN]", e);
-  }
-}
 var evidenceCache = [];
-var isLoaded = false;
-function loadProtectedAuditFile() {
-  try {
-    if (fs13.existsSync(PROTECTED_AUDIT_FILE)) {
-      const content = fs13.readFileSync(PROTECTED_AUDIT_FILE, "utf-8");
-      return JSON.parse(content);
+var protectedIdCache = /* @__PURE__ */ new Set();
+function isMissingTableError2(err) {
+  if (!err) return false;
+  const code = String(err.code || "").toUpperCase();
+  const msg = String(err.message || err.details || "").toLowerCase();
+  return code === "42P01" || code === "PGRST205" || msg.includes("could not find the table") || msg.includes("relation") && msg.includes("does not exist");
+}
+function getFallbackFileCandidates() {
+  const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
+  return [
+    path13.join(tmpDir, "protected_audit_evidence.json"),
+    path13.join(process.cwd(), "data", "protected_audit_evidence.json")
+  ];
+}
+function readLegacyFallbackFile() {
+  for (const filePath of getFallbackFileCandidates()) {
+    try {
+      if (fs13.existsSync(filePath)) {
+        const parsed = JSON.parse(fs13.readFileSync(filePath, "utf-8"));
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch (_) {
     }
-  } catch (err) {
-    console.error("[PROTECTED AUDIT READ ERROR]", err);
   }
   return [];
 }
-function persistProtectedAuditFile(records) {
+function writeLegacyFallbackFile(records) {
+  const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
+  const fallbackPath = path13.join(tmpDir, "protected_audit_evidence.json");
   try {
-    const tempPath = `${PROTECTED_AUDIT_FILE}.tmp.${Date.now()}`;
-    fs13.writeFileSync(tempPath, JSON.stringify(records, null, 2), "utf-8");
-    fs13.renameSync(tempPath, PROTECTED_AUDIT_FILE);
-  } catch (err) {
-    console.error("[PROTECTED AUDIT WRITE ERROR]", err);
+    if (!fs13.existsSync(path13.dirname(fallbackPath))) {
+      fs13.mkdirSync(path13.dirname(fallbackPath), { recursive: true });
+    }
+    const tempPath = `${fallbackPath}.tmp.${Date.now()}`;
+    fs13.writeFileSync(tempPath, JSON.stringify(records.slice(0, 500), null, 2), "utf-8");
+    fs13.renameSync(tempPath, fallbackPath);
+  } catch (_) {
   }
 }
-function ensureInitialized() {
-  if (!isLoaded) {
-    evidenceCache = loadProtectedAuditFile();
-    isLoaded = true;
-  }
+function mapDbRowToRecord(row) {
+  const rawIds = row?.targetIdsJson ?? row?.targetIds;
+  const targetIds = Array.isArray(rawIds) ? rawIds.map((v) => String(v)) : typeof rawIds === "string" ? (() => {
+    try {
+      const parsed = JSON.parse(rawIds);
+      return Array.isArray(parsed) ? parsed.map((v) => String(v)) : [];
+    } catch {
+      return [];
+    }
+  })() : [];
+  return {
+    id: String(row.id),
+    timestamp: String(row.timestamp || row.createdAt || (/* @__PURE__ */ new Date()).toISOString()),
+    actorId: String(row.actorId || "unknown"),
+    actorEmail: row.actorEmail ?? null,
+    actorName: row.actorName ?? null,
+    actorRole: String(row.actorRole || "SUPER_ADMIN"),
+    action: row.action,
+    targetCategory: String(row.targetCategory || "ORDINARY_AUDIT_LOG"),
+    targetCount: Number(row.targetCount || 0),
+    targetIds,
+    reason: row.reason ?? null,
+    ipAddress: row.ipAddress ?? null,
+    userAgent: row.userAgent ?? null,
+    isProtectedEvidence: true
+  };
 }
 async function recordProtectedDeletionAudit(data) {
-  ensureInitialized();
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
   const record = {
     id: uuidv422(),
-    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    timestamp: nowIso,
     actorId: data.actorId,
     actorEmail: data.actorEmail || null,
     actorName: data.actorName || null,
@@ -34741,17 +35023,124 @@ async function recordProtectedDeletionAudit(data) {
     userAgent: data.userAgent || null,
     isProtectedEvidence: true
   };
-  evidenceCache.unshift(record);
-  persistProtectedAuditFile(evidenceCache);
+  protectedIdCache.add(record.id);
+  evidenceCache = [record, ...evidenceCache.filter((r) => r.id !== record.id)].slice(0, 500);
+  try {
+    const { error } = await supabaseAdmin.from("ProtectedAuditEvidence").insert([
+      {
+        id: record.id,
+        timestamp: record.timestamp,
+        actorId: record.actorId,
+        actorEmail: record.actorEmail,
+        actorName: record.actorName,
+        actorRole: record.actorRole,
+        action: record.action,
+        targetCategory: record.targetCategory,
+        targetCount: record.targetCount,
+        targetIdsJson: record.targetIds || [],
+        reason: record.reason,
+        ipAddress: record.ipAddress,
+        userAgent: record.userAgent,
+        isProtectedEvidence: true,
+        createdAt: nowIso
+      }
+    ]);
+    if (error) {
+      if (isMissingTableError2(error)) {
+        writeLegacyFallbackFile(evidenceCache);
+      } else {
+        console.error("[PROTECTED AUDIT DB INSERT ERROR]", error.message);
+        throw new Error(`Failed to persist immutable protected audit evidence: ${error.message}`);
+      }
+    }
+  } catch (err) {
+    if (isMissingTableError2(err)) {
+      writeLegacyFallbackFile(evidenceCache);
+    } else {
+      throw err;
+    }
+  }
   return record;
 }
 async function getProtectedAuditEvidence(limit = 100) {
-  ensureInitialized();
-  return evidenceCache.slice(0, Math.min(limit, 500));
+  const safeLimit = Math.min(Math.max(1, Number(limit) || 100), 500);
+  try {
+    const { data, error } = await supabaseAdmin.from("ProtectedAuditEvidence").select("*").order("timestamp", { ascending: false }).limit(safeLimit);
+    if (!error && Array.isArray(data)) {
+      const dbRecords = data.map(mapDbRowToRecord);
+      for (const rec of dbRecords) {
+        protectedIdCache.add(rec.id);
+      }
+      const mergedMap = /* @__PURE__ */ new Map();
+      for (const rec of dbRecords) mergedMap.set(rec.id, rec);
+      for (const rec of evidenceCache) {
+        if (!mergedMap.has(rec.id)) mergedMap.set(rec.id, rec);
+      }
+      const sorted = Array.from(mergedMap.values()).sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+      );
+      evidenceCache = sorted.slice(0, 500);
+      return sorted.slice(0, safeLimit);
+    }
+    if (error && !isMissingTableError2(error)) {
+      console.warn("[PROTECTED AUDIT DB SELECT WARN]", error.message);
+    }
+  } catch (err) {
+    console.warn("[PROTECTED AUDIT DB QUERY WARN]", err);
+  }
+  const fallback = readLegacyFallbackFile();
+  const merged = /* @__PURE__ */ new Map();
+  for (const rec of evidenceCache) merged.set(rec.id, rec);
+  for (const rec of fallback) {
+    if (rec?.id && !merged.has(rec.id)) {
+      protectedIdCache.add(rec.id);
+      merged.set(rec.id, { ...rec, isProtectedEvidence: true });
+    }
+  }
+  return Array.from(merged.values()).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()).slice(0, safeLimit);
 }
 function isProtectedAuditId(id) {
-  ensureInitialized();
-  return evidenceCache.some((r) => r.id === id);
+  if (!id) return false;
+  if (protectedIdCache.has(id)) return true;
+  const fallback = readLegacyFallbackFile();
+  for (const rec of fallback) {
+    if (rec?.id) protectedIdCache.add(rec.id);
+  }
+  return protectedIdCache.has(id);
+}
+async function isProtectedAuditRecord(id) {
+  if (!id) return false;
+  if (isProtectedAuditId(id)) return true;
+  try {
+    const { data, error } = await supabaseAdmin.from("ProtectedAuditEvidence").select("id").eq("id", id).maybeSingle();
+    if (!error && data?.id) {
+      protectedIdCache.add(data.id);
+      return true;
+    }
+  } catch (_) {
+  }
+  return false;
+}
+async function filterProtectedAuditIds(ids) {
+  const protectedSet = /* @__PURE__ */ new Set();
+  for (const id of ids) {
+    if (isProtectedAuditId(id)) protectedSet.add(id);
+  }
+  const remaining = ids.filter((id) => !protectedSet.has(id));
+  if (remaining.length === 0) return protectedSet;
+  try {
+    const { data, error } = await supabaseAdmin.from("ProtectedAuditEvidence").select("id").in("id", remaining);
+    if (!error && Array.isArray(data)) {
+      for (const row of data) {
+        if (row?.id) {
+          protectedIdCache.add(row.id);
+          protectedSet.add(row.id);
+        }
+      }
+    }
+  } catch (_) {
+  }
+  return protectedSet;
 }
 
 // api/_server/services/logDeletionService.ts
@@ -34776,6 +35165,56 @@ var ValidationError = class extends Error {
     this.statusCode = 400;
   }
 };
+var PROTECTED_OPERATIONAL_ACTION_PREFIXES = [
+  "SHOP_",
+  "PROMO_",
+  "SYSTEM_THEME_",
+  "SMS_"
+];
+var PROTECTED_OPERATIONAL_EXACT_ACTIONS = /* @__PURE__ */ new Set([
+  "SUPERADMIN_THEME_UPDATE",
+  "DOCUMENT_UPLOAD",
+  "APPLET_SHARE"
+]);
+var PROTECTED_OPERATIONAL_RESOURCE_PREFIXES = [
+  "SHOP_",
+  "PROMO_",
+  "SYSTEM_THEME_"
+];
+var PROTECTED_OPERATIONAL_EXACT_RESOURCES = /* @__PURE__ */ new Set([
+  "SystemTheme",
+  "SystemThemeConfig",
+  "SmsNotification",
+  "UploadedDocument",
+  "AppletShare",
+  "ProtectedAuditEvidence",
+  "SERVICE_SLIP",
+  "BATTERY_WARRANTY"
+]);
+function isProtectedOperationalAuditLog(record) {
+  const action = String(record?.action || "").trim().toUpperCase();
+  const resourceRaw = String(record?.resource || "").trim();
+  const resourceUpper = resourceRaw.toUpperCase();
+  if (action) {
+    if (PROTECTED_OPERATIONAL_EXACT_ACTIONS.has(action)) {
+      return true;
+    }
+    if (PROTECTED_OPERATIONAL_ACTION_PREFIXES.some((prefix) => action.startsWith(prefix))) {
+      return true;
+    }
+  }
+  if (resourceUpper) {
+    if (PROTECTED_OPERATIONAL_RESOURCE_PREFIXES.some((prefix) => resourceUpper.startsWith(prefix))) {
+      return true;
+    }
+    for (const protectedRes of PROTECTED_OPERATIONAL_EXACT_RESOURCES) {
+      if (protectedRes.toUpperCase() === resourceUpper) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 function assertSuperAdmin(user) {
   if (!user || !user.id) {
     throw new AuthorizationError("Authentication required to perform administrative deletion.", 401);
@@ -34794,7 +35233,7 @@ async function deleteSingleLogRecord(logId, actor, meta = {}) {
     throw new ValidationError("A valid log record ID is required for deletion.");
   }
   const cleanId = logId.trim();
-  if (isProtectedAuditId(cleanId)) {
+  if (await isProtectedAuditRecord(cleanId)) {
     throw new AuthorizationError(
       "Action prohibited: Protected compliance audit records are immutable and cannot be deleted.",
       403
@@ -34807,6 +35246,12 @@ async function deleteSingleLogRecord(logId, actor, meta = {}) {
   }
   if (!existingRecord) {
     throw new NotFoundError(`Log record '${cleanId}' was not found or has already been deleted.`);
+  }
+  if (isProtectedOperationalAuditLog(existingRecord)) {
+    throw new AuthorizationError(
+      `Action prohibited: Operational business record (${existingRecord.action} / ${existingRecord.resource}) is protected from audit log deletion.`,
+      403
+    );
   }
   const { error: deleteErr } = await supabaseAdmin.from("AuditLog").delete().eq("id", cleanId);
   if (deleteErr) {
@@ -34847,17 +35292,18 @@ async function bulkDeleteLogRecords(logIds, actor, meta = {}) {
   if (cleanIds.length === 0) {
     throw new ValidationError("No valid record IDs provided.");
   }
-  const targetIds = cleanIds.filter((id) => !isProtectedAuditId(id));
+  const protectedIdSet = await filterProtectedAuditIds(cleanIds);
+  const targetIds = cleanIds.filter((id) => !protectedIdSet.has(id));
   if (targetIds.length === 0) {
     throw new AuthorizationError("Action prohibited: Selected records contain only protected immutable audit evidence.", 403);
   }
-  const { data: existingRecords, error: verifyErr } = await supabaseAdmin.from("AuditLog").select("id").in("id", targetIds);
+  const { data: existingRecords, error: verifyErr } = await supabaseAdmin.from("AuditLog").select("id, action, resource").in("id", targetIds);
   if (verifyErr) {
     console.error("[BULK LOG DELETION VERIFY ERROR]", verifyErr);
     throw new Error("Database error occurred while verifying target records.");
   }
-  const existingIds = (existingRecords || []).map((r) => r.id);
-  if (existingIds.length === 0) {
+  const foundRecords = existingRecords || [];
+  if (foundRecords.length === 0) {
     return {
       success: true,
       message: "None of the requested log records were found or they were already deleted.",
@@ -34865,6 +35311,15 @@ async function bulkDeleteLogRecords(logIds, actor, meta = {}) {
       deletedIds: []
     };
   }
+  const deletableRecords = foundRecords.filter((r) => !isProtectedOperationalAuditLog(r));
+  const skippedOperationalCount = foundRecords.length - deletableRecords.length;
+  if (deletableRecords.length === 0) {
+    throw new AuthorizationError(
+      "Action prohibited: Selected records contain only protected operational records that cannot be deleted.",
+      403
+    );
+  }
+  const existingIds = deletableRecords.map((r) => r.id);
   const { error: deleteErr } = await supabaseAdmin.from("AuditLog").delete().in("id", existingIds);
   if (deleteErr) {
     console.error("[BULK LOG DELETION EXECUTE ERROR]", deleteErr);
@@ -34891,16 +35346,19 @@ async function bulkDeleteLogRecords(logIds, actor, meta = {}) {
     message: `Successfully permanently deleted ${existingIds.length} log records.`,
     deletedCount: existingIds.length,
     deletedIds: existingIds,
+    skippedProtectedCount: skippedOperationalCount + protectedIdSet.size,
     category: meta.category
   };
 }
 async function clearLogCategoryRecords(scope, actor, meta = {}) {
   assertSuperAdmin(actor);
   if (!scope.confirmPhrase || scope.confirmPhrase.trim().toUpperCase() !== "PERMANENTLY_DELETE") {
-    throw new ValidationError("Confirmation mismatch: You must provide confirmation phrase 'PERMANENTLY_DELETE' to execute dataset purge.");
+    throw new ValidationError(
+      "Confirmation mismatch: You must provide confirmation phrase 'PERMANENTLY_DELETE' to execute dataset purge."
+    );
   }
   const category = (scope.category || "ALL").toUpperCase().trim();
-  let query = supabaseAdmin.from("AuditLog").select("id");
+  let query = supabaseAdmin.from("AuditLog").select("id, action, resource");
   if (category === "AUTH") {
     query = query.in("action", [
       "LOGIN",
@@ -34937,6 +35395,9 @@ async function clearLogCategoryRecords(scope, actor, meta = {}) {
   } else if (category === "DATA_MUTATION") {
     query = query.or("action.ilike.%CREATE%,action.ilike.%UPDATE%,action.ilike.%DELETE%");
   }
+  if (typeof query?.not === "function") {
+    query = query.not("action", "like", "SHOP\\_%").not("action", "like", "PROMO\\_%").not("action", "like", "SYSTEM\\_THEME\\_%").not("action", "like", "SMS\\_%").not("action", "in", '("SUPERADMIN_THEME_UPDATE","DOCUMENT_UPLOAD","APPLET_SHARE")').not("resource", "like", "SHOP\\_%").not("resource", "like", "PROMO\\_%").not("resource", "like", "SYSTEM\\_THEME\\_%").not("resource", "in", '("SystemTheme","SystemThemeConfig","SmsNotification","UploadedDocument","AppletShare","ProtectedAuditEvidence")');
+  }
   if (scope.userId && scope.userId !== "ALL") {
     query = query.eq("userId", scope.userId);
   }
@@ -34953,13 +35414,20 @@ async function clearLogCategoryRecords(scope, actor, meta = {}) {
     console.error("[CLEAR LOGS QUERY ERROR]", fetchErr);
     throw new Error("Database error occurred while querying records for purge.");
   }
-  const idsToDelete = (matchingRecords || []).map((r) => r.id).filter((id) => !isProtectedAuditId(id));
+  const nonOperationalRecords = (matchingRecords || []).filter(
+    (r) => !isProtectedOperationalAuditLog(r)
+  );
+  const candidateIds = nonOperationalRecords.map((r) => r.id).filter(Boolean);
+  const protectedEvidenceIds = await filterProtectedAuditIds(candidateIds);
+  const idsToDelete = candidateIds.filter((id) => !protectedEvidenceIds.has(id));
+  const skippedProtectedCount = (matchingRecords || []).length - idsToDelete.length;
   if (idsToDelete.length === 0) {
     return {
       success: true,
-      message: `No log records found matching scope '${category}'.`,
+      message: `No deletable ordinary log records found matching scope '${category}'.`,
       deletedCount: 0,
       deletedIds: [],
+      skippedProtectedCount,
       category
     };
   }
@@ -34983,7 +35451,6 @@ async function clearLogCategoryRecords(scope, actor, meta = {}) {
     targetCategory: category,
     targetCount: totalDeleted,
     targetIds: idsToDelete.slice(0, 50),
-    // Store sample of IDs for evidence
     reason: meta.reason || `Category clear of ${totalDeleted} records in category '${category}' by Super Admin`,
     ipAddress: meta.ipAddress,
     userAgent: meta.userAgent
@@ -34991,8 +35458,9 @@ async function clearLogCategoryRecords(scope, actor, meta = {}) {
   await broadcastServerChange("AuditLog", "DELETE", "BULK_PURGE");
   return {
     success: true,
-    message: `Successfully cleared ${totalDeleted} log records from '${category}' category.`,
+    message: `Successfully cleared ${totalDeleted} ordinary log records from '${category}' category.`,
     deletedCount: totalDeleted,
+    skippedProtectedCount,
     category
   };
 }
@@ -35300,10 +35768,42 @@ router20.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADM
       listMap.set(item.shareToken || item.id, item);
     }
     try {
+      const { data: shares } = await supabaseAdmin.from("AppletShare").select("*").order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(200);
+      if (Array.isArray(shares)) {
+        for (const s of shares) {
+          const payload = s.payload || {};
+          const token = s.shareToken || payload.shareToken || s.id;
+          if (!listMap.has(token)) {
+            listMap.set(token, {
+              id: s.id,
+              appletName: s.title || s.appletName || "MTS Lab System",
+              title: s.title || s.appletName || "MTS Lab System",
+              description: s.description || "",
+              visibility: s.visibility || payload.visibility || "PUBLIC",
+              permissions: s.permissionsJson || s.permissions || payload.permissions || ["READ"],
+              shareToken: token,
+              url: s.url || payload.url || `/share/${token}`,
+              expiresAt: s.expiresAt || null,
+              createdById: s.createdById || s.userId || payload.createdById || null,
+              createdAt: s.createdAt
+            });
+          }
+        }
+      }
+    } catch (shareTableErr) {
+      console.warn("[SHARE HISTORY DB FETCH WARN]", shareTableErr);
+    }
+    try {
       const { data: auditLogs } = await supabaseAdmin.from("AuditLog").select("*").eq("action", "APPLET_SHARE").order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(200);
       if (Array.isArray(auditLogs)) {
         for (const log of auditLogs) {
-          const d = log.details || {};
+          const d = typeof log.details === "string" ? (() => {
+            try {
+              return JSON.parse(log.details);
+            } catch {
+              return {};
+            }
+          })() : log.details || {};
           const key = d.shareToken || d.id || log.resourceId || log.id;
           if (!listMap.has(key)) {
             listMap.set(key, {
@@ -35322,30 +35822,6 @@ router20.get(["/history", "/share/history"], authenticate, authorize(["SUPER_ADM
       }
     } catch (auditErr) {
       console.warn("[SHARE HISTORY AUDIT FETCH WARN]", auditErr);
-    }
-    try {
-      const { data: shares } = await supabaseAdmin.from("AppletShare").select("*").order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(200);
-      if (Array.isArray(shares)) {
-        for (const s of shares) {
-          const payload = s.payload || {};
-          const token = payload.shareToken || s.shareToken || s.id;
-          if (!listMap.has(token)) {
-            listMap.set(token, {
-              id: s.id,
-              appletName: s.title || s.appletName || "MTS Lab System",
-              title: s.title || s.appletName || "MTS Lab System",
-              description: s.description || "",
-              visibility: s.visibility || payload.visibility || "PUBLIC",
-              permissions: s.permissions || payload.permissions || ["READ"],
-              shareToken: token,
-              url: payload.url || `/share/${token}`,
-              createdAt: s.createdAt
-            });
-          }
-        }
-      }
-    } catch (shareTableErr) {
-      console.warn("[SHARE HISTORY DB FETCH WARN]", shareTableErr);
     }
     const combined = Array.from(listMap.values()).sort(
       (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime() || String(b.id || "").localeCompare(String(a.id || ""))
@@ -35386,6 +35862,26 @@ router20.post(["/applet", "/share/applet", "/"], authenticate, authorize(["SUPER
       memoryShareStore.pop();
     }
     try {
+      await supabaseAdmin.from("AppletShare").insert([{
+        id: shareId,
+        userId: req.user.id,
+        appletName: cleanTitle,
+        title: cleanTitle,
+        description: description || "",
+        visibility: cleanVisibility,
+        sharingTarget: sharingTarget || null,
+        permissionsJson: cleanPermissions,
+        shareToken,
+        url: shareUrl,
+        allowFork: newShare.allowFork,
+        expiresAt: expiryIso,
+        createdById: req.user.id,
+        createdAt: nowIso,
+        updatedAt: nowIso
+      }]);
+    } catch (_) {
+    }
+    try {
       await logAudit({
         userId: req.user.id,
         action: "APPLET_SHARE",
@@ -35395,25 +35891,6 @@ router20.post(["/applet", "/share/applet", "/"], authenticate, authorize(["SUPER
       });
     } catch (auditErr) {
       console.warn("[SHARE AUDIT LOG WARN]", auditErr);
-    }
-    try {
-      await supabaseAdmin.from("AppletShare").insert([{
-        id: shareId,
-        title: cleanTitle,
-        description: description || "",
-        createdAt: nowIso,
-        expiresAt: expiryIso,
-        payload: {
-          shareToken,
-          visibility: cleanVisibility,
-          permissions: cleanPermissions,
-          sharingTarget,
-          allowFork,
-          createdById: req.user.id,
-          url: shareUrl
-        }
-      }]);
-    } catch (_) {
     }
     return res.status(201).json({
       success: true,
@@ -36910,10 +37387,44 @@ router22.post("/test", authenticate, authorize(UPLOAD_ADMIN_ROLES), async (_req,
     });
   }
 });
+function isMissingTableError3(err) {
+  if (!err) return false;
+  const code = String(err.code || "").toUpperCase();
+  const msg = String(err.message || err.details || "").toLowerCase();
+  return code === "42P01" || code === "PGRST205" || msg.includes("could not find the table") || msg.includes("relation") && msg.includes("does not exist");
+}
 router22.get("/documents", authenticate, authorize(UPLOAD_DOC_READ_ROLES), async (req, res) => {
   try {
     const referenceNumber = (req.query.referenceNumber || "").trim();
     const docType = (req.query.docType || "").trim().toUpperCase();
+    let docQuery = supabaseAdmin.from("UploadedDocument").select("id, docType, referenceNumber, url, secureUrl, publicId, storageProvider, bytes, format, createdAt, uploadedByName").order("createdAt", { ascending: false });
+    if (referenceNumber) {
+      docQuery = docQuery.eq("referenceNumber", referenceNumber);
+    }
+    if (docType) {
+      docQuery = docQuery.eq("docType", docType);
+    }
+    const { data: docRows, error: docError } = await docQuery.limit(50);
+    if (!docError) {
+      const documents2 = (docRows || []).map((d) => ({
+        id: d.id,
+        docType: d.docType,
+        referenceNumber: d.referenceNumber,
+        url: d.url || d.secureUrl,
+        secureUrl: d.secureUrl || d.url,
+        publicId: d.publicId,
+        storageProvider: d.storageProvider || "UNKNOWN",
+        bytes: d.bytes,
+        format: d.format,
+        uploadedAt: d.createdAt,
+        uploadedByName: d.uploadedByName || "System"
+      }));
+      return res.json({ success: true, documents: documents2 });
+    }
+    if (!isMissingTableError3(docError)) {
+      console.warn("[QUERY DOCUMENTS WARN]", docError);
+      return res.json({ success: true, documents: [] });
+    }
     let query = supabaseAdmin.from("AuditLog").select("id, resource, resourceId, metadata, createdAt, userName").eq("action", "DOCUMENT_UPLOAD").order("createdAt", { ascending: false });
     if (referenceNumber) {
       query = query.eq("resourceId", referenceNumber);
@@ -36923,7 +37434,7 @@ router22.get("/documents", authenticate, authorize(UPLOAD_DOC_READ_ROLES), async
     }
     const { data: logs, error } = await query.limit(50);
     if (error) {
-      console.warn("[QUERY DOCUMENTS WARN]", error);
+      console.warn("[QUERY DOCUMENTS FALLBACK WARN]", error);
       return res.json({ success: true, documents: [] });
     }
     const documents = (logs || []).map((l) => {
@@ -37091,9 +37602,44 @@ router22.post("/pdf", authenticate, authorize(UPLOAD_STAFF_ROLES), upload5.singl
         storageProvider: "LOCAL_STORAGE"
       };
     }
+    const docId = crypto12.randomUUID();
+    const uploadedAtIso = (/* @__PURE__ */ new Date()).toISOString();
+    const docMetadata = {
+      ...uploadedDoc,
+      docType,
+      referenceNumber,
+      uploadedAt: uploadedAtIso,
+      uploadedById: req.user?.id || null,
+      uploadedByName: req.user?.name || null
+    };
+    try {
+      const { error: docInsertErr } = await supabaseAdmin.from("UploadedDocument").insert({
+        id: docId,
+        docType,
+        referenceNumber,
+        url: uploadedDoc.url,
+        secureUrl: uploadedDoc.secureUrl,
+        publicId: uploadedDoc.publicId,
+        storageProvider: uploadedDoc.storageProvider,
+        bytes: uploadedDoc.bytes || 0,
+        format: uploadedDoc.format || "pdf",
+        resourceType: uploadedDoc.resourceType || "raw",
+        metadataJson: docMetadata,
+        uploadedById: req.user?.id || null,
+        uploadedByName: req.user?.name || null,
+        createdAt: uploadedAtIso,
+        updatedAt: uploadedAtIso
+      });
+      if (docInsertErr && !isMissingTableError3(docInsertErr)) {
+        console.warn("[UPLOADED DOCUMENT INSERT WARN]", docInsertErr);
+      }
+    } catch (docErr) {
+      console.warn("[UPLOADED DOCUMENT INSERT ERR]", docErr);
+    }
     try {
       await supabaseAdmin.from("AuditLog").insert({
-        userId: req.user?.id || "system",
+        id: docId,
+        userId: req.user?.id || null,
         userEmail: req.user?.email || null,
         userName: req.user?.name || null,
         userRole: req.user?.role || null,
@@ -37102,20 +37648,14 @@ router22.post("/pdf", authenticate, authorize(UPLOAD_STAFF_ROLES), upload5.singl
         resourceId: referenceNumber,
         status: "SUCCESS",
         details: `Uploaded ${docType} PDF (${referenceNumber}) via ${uploadedDoc.storageProvider}`,
-        metadata: JSON.stringify({
-          ...uploadedDoc,
-          docType,
-          referenceNumber,
-          uploadedAt: (/* @__PURE__ */ new Date()).toISOString(),
-          uploadedById: req.user?.id,
-          uploadedByName: req.user?.name
-        })
+        metadata: JSON.stringify(docMetadata)
       });
     } catch (auditErr) {
       console.warn("[DOC AUDIT LOG INSERT WARN]", auditErr);
     }
     return res.json({
       success: true,
+      id: docId,
       ...uploadedDoc,
       docType,
       referenceNumber
@@ -40709,6 +41249,7 @@ function createApp() {
   }
   app.use("/assets/images", express.static(publicAssetsImagesDir, staticMediaCacheOptions));
   app.use("/public/assets/images", express.static(publicAssetsImagesDir, staticMediaCacheOptions));
+  app.use("/api", csrfProtectionMiddleware);
   app.use("/api/auth", auth_default);
   app.use("/api/users", users_default);
   app.use("/api/user", users_default);

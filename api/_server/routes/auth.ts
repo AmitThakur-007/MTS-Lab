@@ -49,25 +49,25 @@ function getClientIp(req: Request): string {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
-function getCookieBaseOptions() {
+function getCookieBaseOptions(path = '/api') {
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
+    secure: process.env.NODE_ENV === 'production' || process.env.VERCEL === '1',
+    path,
   };
 }
 
 function setAuthCookies(res: Response, token: string, refreshToken: string) {
-  const base = getCookieBaseOptions();
-  res.cookie('token', token, { ...base, maxAge: 15 * 60 * 1000 });
-  res.cookie('refreshToken', refreshToken, { ...base, maxAge: 7 * 24 * 60 * 60 * 1000 });
+  res.cookie('token', token, { ...getCookieBaseOptions('/api'), maxAge: 15 * 60 * 1000 });
+  res.cookie('refreshToken', refreshToken, { ...getCookieBaseOptions('/api/auth'), maxAge: 7 * 24 * 60 * 60 * 1000 });
 }
 
 function clearAuthCookies(res: Response) {
-  const base = getCookieBaseOptions();
-  res.clearCookie('token', base);
-  res.clearCookie('refreshToken', base);
+  res.clearCookie('token', getCookieBaseOptions('/api'));
+  res.clearCookie('token', getCookieBaseOptions('/'));
+  res.clearCookie('refreshToken', getCookieBaseOptions('/api/auth'));
+  res.clearCookie('refreshToken', getCookieBaseOptions('/'));
 }
 
 interface PendingPasswordChange {
@@ -2302,8 +2302,7 @@ router.post('/logout-all', authenticate, async (req: AuthRequest, res: Response)
       });
     }
 
-    res.clearCookie('token', getCookieBaseOptions());
-    res.clearCookie('refreshToken', getCookieBaseOptions());
+    clearAuthCookies(res);
     return res.json({ success: true, message: 'Logged out from all devices.' });
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to logout from all devices.' });

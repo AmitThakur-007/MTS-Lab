@@ -290,8 +290,130 @@ export function getNptDateKey(isoDateString?: string | null): string {
   }
 }
 
+function isMissingSmsTableError(err: any): boolean {
+  if (!err) return false;
+  const code = String(err.code || '').toUpperCase();
+  const msg = String(err.message || err.details || '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    msg.includes('could not find the table') ||
+    (msg.includes('relation') && msg.includes('does not exist'))
+  );
+}
+
+function mapSmsTableRowToRecord(row: any): SmsNotificationRecord {
+  return {
+    id: String(row.id),
+    repairId: String(row.repairId || ''),
+    repairNumber: String(row.repairNumber || ''),
+    customerId: row.customerId || null,
+    customerName: String(row.customerName || 'Customer'),
+    customerPhoneRaw: String(row.customerPhoneRaw || ''),
+    customerPhoneNormalized: String(row.customerPhoneNormalized || ''),
+    customerPhoneInternational: String(row.customerPhoneInternational || ''),
+    deviceModel: String(row.deviceModel || 'Device'),
+    deviceBrand: row.deviceBrand || null,
+    messageType: (row.messageType || 'REPAIR_COMPLETED_SMS') as SmsNotificationRecord['messageType'],
+    messageContent: String(row.messageContent || ''),
+    characterCount: Number(row.characterCount || 0),
+    encodingType: (row.encodingType || 'GSM_7') as 'GSM_7' | 'UNICODE',
+    segmentCount: Number(row.segmentCount || 1),
+    status: (row.status || 'DRAFT') as SmsNotificationStatus,
+    channel: (row.channel || 'WINDOWS_PHONE_LINK') as SmsNotificationChannel,
+    senderStaffId: String(row.senderStaffId || 'system'),
+    senderStaffName: String(row.senderStaffName || 'Staff Member'),
+    senderStaffRole: String(row.senderStaffRole || 'STAFF'),
+    failureReason: row.failureReason || null,
+    retryCount: Number(row.retryCount || 0),
+    notes: row.notes || null,
+    initiatedAt: row.initiatedAt ? new Date(row.initiatedAt).toISOString() : new Date(row.createdAt).toISOString(),
+    openedAt: row.openedAt ? new Date(row.openedAt).toISOString() : null,
+    sentAt: row.sentAt ? new Date(row.sentAt).toISOString() : null,
+    confirmedAt: row.confirmedAt ? new Date(row.confirmedAt).toISOString() : null,
+    failedAt: row.failedAt ? new Date(row.failedAt).toISOString() : null,
+    createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : new Date().toISOString(),
+    updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : new Date().toISOString(),
+  };
+}
+
+function toSmsNotificationDbRow(record: SmsNotificationRecord) {
+  return {
+    id: record.id,
+    repairId: record.repairId,
+    repairNumber: record.repairNumber,
+    customerId: record.customerId ?? null,
+    customerName: record.customerName,
+    customerPhoneRaw: record.customerPhoneRaw,
+    customerPhoneNormalized: record.customerPhoneNormalized,
+    customerPhoneInternational: record.customerPhoneInternational,
+    deviceModel: record.deviceModel,
+    deviceBrand: record.deviceBrand ?? null,
+    messageType: record.messageType,
+    messageContent: record.messageContent,
+    characterCount: record.characterCount,
+    encodingType: record.encodingType,
+    segmentCount: record.segmentCount,
+    status: record.status,
+    channel: record.channel,
+    senderStaffId: record.senderStaffId,
+    senderStaffName: record.senderStaffName,
+    senderStaffRole: record.senderStaffRole,
+    failureReason: record.failureReason ?? null,
+    retryCount: record.retryCount ?? 0,
+    notes: record.notes ?? null,
+    initiatedAt: record.initiatedAt,
+    openedAt: record.openedAt ?? null,
+    sentAt: record.sentAt ?? null,
+    confirmedAt: record.confirmedAt ?? null,
+    failedAt: record.failedAt ?? null,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  };
+}
+
+function mapLegacyNotificationRowToRecord(row: any): SmsNotificationRecord {
+  const meta = safeJsonParse(row.metadata) || {};
+  const status = (row.priority || meta.status || 'STAFF_CONFIRMED_SENT') as SmsNotificationStatus;
+  const channel = (meta.channel || (row.type === 'CUSTOMER_WHATSAPP' ? 'WHATSAPP' : 'WINDOWS_PHONE_LINK')) as SmsNotificationChannel;
+
+  return {
+    id: row.id,
+    repairId: row.repairId || meta.repairId || '',
+    repairNumber: row.repairNumber || meta.repairNumber || '',
+    customerId: row.userId?.startsWith('customer:') ? null : (row.userId || meta.customerId || null),
+    customerName: meta.customerName || 'Customer',
+    customerPhoneRaw: meta.customerPhoneRaw || meta.phone || '',
+    customerPhoneNormalized: meta.customerPhoneNormalized || meta.phone || '',
+    customerPhoneInternational: meta.customerPhoneInternational || (meta.phone ? `+977${meta.phone}` : ''),
+    deviceModel: meta.deviceModel || 'Device',
+    deviceBrand: meta.deviceBrand || null,
+    messageType: meta.messageType || (channel === 'WHATSAPP' ? 'REPAIR_COMPLETED_WHATSAPP' : 'REPAIR_COMPLETED_SMS'),
+    messageContent: row.message || meta.messageContent || '',
+    characterCount: meta.characterCount || (row.message ? row.message.length : 0),
+    encodingType: meta.encodingType || 'GSM_7',
+    segmentCount: meta.segmentCount || 1,
+    status,
+    channel,
+    senderStaffId: row.senderId || meta.senderStaffId || 'system',
+    senderStaffName: row.senderName || meta.senderStaffName || 'Staff Member',
+    senderStaffRole: meta.senderStaffRole || 'STAFF',
+    failureReason: meta.failureReason || null,
+    retryCount: meta.retryCount || 0,
+    notes: meta.notes || null,
+    initiatedAt: meta.initiatedAt || row.createdAt,
+    openedAt: meta.openedAt || null,
+    sentAt: meta.sentAt || (isStatusSent(status) ? row.createdAt : null),
+    confirmedAt: meta.confirmedAt || (isStatusSent(status) ? row.createdAt : null),
+    failedAt: meta.failedAt || (status === 'FAILED' ? row.createdAt : null),
+    createdAt: row.createdAt,
+    updatedAt: meta.updatedAt || row.createdAt,
+  };
+}
+
 /**
- * Synchronize authoritative records from Supabase PostgreSQL Notification, AuditLog, and RepairLog
+ * Synchronize authoritative records from dedicated SmsNotification table and Notification mirror.
+ * Never reads operational SMS state from AuditLog.
  */
 export async function syncSmsStorageFromDatabase(): Promise<void> {
   if (isSyncingPromise) {
@@ -308,7 +430,24 @@ export async function syncSmsStorageFromDatabase(): Promise<void> {
         }
       }
 
-      // 2. Fetch authoritative records from Supabase Notification table
+      // 2. Fetch authoritative records from dedicated SmsNotification table
+      try {
+        const { data: smsRows, error: smsErr } = await supabaseAdmin
+          .from('SmsNotification')
+          .select('*')
+          .order('createdAt', { ascending: false });
+
+        if (!smsErr && Array.isArray(smsRows)) {
+          for (const row of smsRows) {
+            const record = mapSmsTableRowToRecord(row);
+            smsCache.set(record.id, record);
+          }
+        }
+      } catch (smsFetchErr) {
+        console.warn('[SMS TABLE SYNC WARN]', smsFetchErr);
+      }
+
+      // 3. Merge legacy Notification records (CUSTOMER_SMS / CUSTOMER_WHATSAPP) if not yet in smsCache
       const { data: dbNotifications, error: dbError } = await supabaseAdmin
         .from('Notification')
         .select('*')
@@ -317,115 +456,11 @@ export async function syncSmsStorageFromDatabase(): Promise<void> {
 
       if (!dbError && Array.isArray(dbNotifications)) {
         for (const row of dbNotifications) {
-          const meta = safeJsonParse(row.metadata) || {};
-          const status = (row.priority || meta.status || 'STAFF_CONFIRMED_SENT') as SmsNotificationStatus;
-          const channel = (meta.channel || (row.type === 'CUSTOMER_WHATSAPP' ? 'WHATSAPP' : 'WINDOWS_PHONE_LINK')) as SmsNotificationChannel;
-
-          const record: SmsNotificationRecord = {
-            id: row.id,
-            repairId: row.repairId || meta.repairId || '',
-            repairNumber: row.repairNumber || meta.repairNumber || '',
-            customerId: row.userId?.startsWith('customer:') ? null : (row.userId || meta.customerId || null),
-            customerName: meta.customerName || 'Customer',
-            customerPhoneRaw: meta.customerPhoneRaw || meta.phone || '',
-            customerPhoneNormalized: meta.customerPhoneNormalized || meta.phone || '',
-            customerPhoneInternational: meta.customerPhoneInternational || (meta.phone ? `+977${meta.phone}` : ''),
-            deviceModel: meta.deviceModel || 'Device',
-            deviceBrand: meta.deviceBrand || null,
-            messageType: meta.messageType || (channel === 'WHATSAPP' ? 'REPAIR_COMPLETED_WHATSAPP' : 'REPAIR_COMPLETED_SMS'),
-            messageContent: row.message || meta.messageContent || '',
-            characterCount: meta.characterCount || (row.message ? row.message.length : 0),
-            encodingType: meta.encodingType || 'GSM_7',
-            segmentCount: meta.segmentCount || 1,
-            status,
-            channel,
-            senderStaffId: row.senderId || meta.senderStaffId || 'system',
-            senderStaffName: row.senderName || meta.senderStaffName || 'Staff Member',
-            senderStaffRole: meta.senderStaffRole || 'STAFF',
-            failureReason: meta.failureReason || null,
-            retryCount: meta.retryCount || 0,
-            notes: meta.notes || null,
-            initiatedAt: meta.initiatedAt || row.createdAt,
-            openedAt: meta.openedAt || null,
-            sentAt: meta.sentAt || (isStatusSent(status) ? row.createdAt : null),
-            confirmedAt: meta.confirmedAt || (isStatusSent(status) ? row.createdAt : null),
-            failedAt: meta.failedAt || (status === 'FAILED' ? row.createdAt : null),
-            createdAt: row.createdAt,
-            updatedAt: row.createdAt,
-          };
-
-          smsCache.set(record.id, record);
-        }
-      }
-
-      // 3. Historical recovery: Check AuditLog where action = 'SMS_NOTIFICATION_CONFIRMED_SENT'
-      try {
-        const { data: auditRows, error: auditErr } = await supabaseAdmin
-          .from('AuditLog')
-          .select('*')
-          .eq('action', 'SMS_NOTIFICATION_CONFIRMED_SENT')
-          .order('createdAt', { ascending: false });
-
-        if (!auditErr && Array.isArray(auditRows)) {
-          for (const a of auditRows) {
-            const details = safeJsonParse(a.details) || {};
-            const existingId = details.notificationId || a.id;
-            if (!smsCache.has(existingId)) {
-              // Reconstruct verified sent record
-              const isWa = details.channel === 'WHATSAPP';
-              const normPhone = details.phone || '';
-              const rec: SmsNotificationRecord = {
-                id: existingId,
-                repairId: a.resourceId || details.repairId || '',
-                repairNumber: details.repairNumber || '',
-                customerId: details.customerId || null,
-                customerName: details.customerName || 'Customer',
-                customerPhoneRaw: normPhone,
-                customerPhoneNormalized: normPhone,
-                customerPhoneInternational: normPhone ? `+977${normPhone}` : '',
-                deviceModel: details.deviceModel || 'Device',
-                deviceBrand: null,
-                messageType: isWa ? 'REPAIR_COMPLETED_WHATSAPP' : 'REPAIR_COMPLETED_SMS',
-                messageContent: details.messageContent || `Customer notification confirmed sent via ${details.channel || 'SMS'}`,
-                characterCount: (details.messageContent || '').length || 80,
-                encodingType: 'GSM_7',
-                segmentCount: 1,
-                status: 'STAFF_CONFIRMED_SENT',
-                channel: isWa ? 'WHATSAPP' : (details.channel || 'WINDOWS_PHONE_LINK'),
-                senderStaffId: a.userId || details.confirmedByStaffId || 'staff',
-                senderStaffName: details.confirmedByStaffName || 'Staff Member',
-                senderStaffRole: details.confirmedByStaffRole || 'STAFF',
-                initiatedAt: a.createdAt,
-                openedAt: a.createdAt,
-                sentAt: details.confirmedAt || a.createdAt,
-                confirmedAt: details.confirmedAt || a.createdAt,
-                createdAt: a.createdAt,
-                updatedAt: a.createdAt,
-              };
-
-              smsCache.set(existingId, rec);
-
-              // Persist recovered historical confirmation to Notification table
-              await supabaseAdmin.from('Notification').upsert({
-                id: rec.id,
-                userId: rec.customerId || rec.senderStaffId || `customer:${rec.customerPhoneNormalized}`,
-                title: rec.channel === 'WHATSAPP' ? `WhatsApp Notification - Repair #${rec.repairNumber}` : `SMS Notification - Repair #${rec.repairNumber}`,
-                message: rec.messageContent,
-                type: rec.channel === 'WHATSAPP' ? 'CUSTOMER_WHATSAPP' : 'CUSTOMER_SMS',
-                repairId: rec.repairId || null,
-                repairNumber: rec.repairNumber || null,
-                senderId: rec.senderStaffId,
-                senderName: rec.senderStaffName,
-                priority: 'STAFF_CONFIRMED_SENT',
-                isRead: true,
-                metadata: JSON.stringify(rec),
-                createdAt: rec.createdAt,
-              });
-            }
+          if (!smsCache.has(row.id)) {
+            const record = mapLegacyNotificationRowToRecord(row);
+            smsCache.set(record.id, record);
           }
         }
-      } catch (auditFetchErr) {
-        console.warn('[SMS AUDIT RECOVERY WARN]', auditFetchErr);
       }
 
       // 4. Save synced cache to local file for fast offline reads
@@ -575,7 +610,8 @@ export function generateReceivedDeviceSmsMessage(repairNumber: string): string {
 }
 
 /**
- * Record a new SMS/notification record with authoritative Supabase database persistence
+ * Record a new SMS/notification record with authoritative persistence into SmsNotification
+ * and Notification compatibility mirror (never touches AuditLog).
  */
 export async function recordSmsNotification(
   data: Omit<SmsNotificationRecord, 'id' | 'createdAt' | 'updatedAt' | 'characterCount' | 'encodingType' | 'segmentCount'> & {
@@ -609,7 +645,22 @@ export async function recordSmsNotification(
     updatedAt: now,
   };
 
-  // Authoritative Database Persistence into Supabase Notification Table
+  // 1. Primary authoritative persistence into dedicated SmsNotification table
+  let persistedPrimary = false;
+  try {
+    const { error: smsErr } = await supabaseAdmin
+      .from('SmsNotification')
+      .upsert(toSmsNotificationDbRow(record));
+    if (!smsErr) {
+      persistedPrimary = true;
+    } else if (!isMissingSmsTableError(smsErr)) {
+      console.error('[SMS TABLE RECORD ERROR]', smsErr);
+    }
+  } catch (err) {
+    console.warn('[SMS TABLE RECORD WARN]', err);
+  }
+
+  // 2. Notification table mirror (preserves compatibility with Notification queries & existing tests)
   const isWhatsApp = record.channel === 'WHATSAPP';
   const dbUserId = record.customerId || record.senderStaffId || `customer:${record.customerPhoneNormalized}`;
   const dbTitle = isWhatsApp
@@ -632,7 +683,7 @@ export async function recordSmsNotification(
     createdAt: record.createdAt,
   });
 
-  if (dbError) {
+  if (dbError && !persistedPrimary) {
     console.error('[SMS DATABASE RECORD ERROR]', dbError);
     throw new Error(`Failed to permanently save notification to database: ${dbError.message}`);
   }
@@ -647,7 +698,7 @@ export async function recordSmsNotification(
 }
 
 /**
- * Update an existing SMS notification record with authoritative Supabase database persistence
+ * Update an existing SMS notification record in SmsNotification and Notification mirror.
  */
 export async function updateSmsNotification(
   id: string,
@@ -657,7 +708,22 @@ export async function updateSmsNotification(
 
   let existing = smsCache.get(id);
 
-  // If not found in cache, check directly in Supabase Notification table
+  // If not found in cache, check dedicated SmsNotification table first
+  if (!existing) {
+    try {
+      const { data: smsRow, error: smsErr } = await supabaseAdmin
+        .from('SmsNotification')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (!smsErr && smsRow) {
+        existing = mapSmsTableRowToRecord(smsRow);
+        smsCache.set(id, existing);
+      }
+    } catch (_) {}
+  }
+
+  // Legacy Notification lookup fallback
   if (!existing) {
     const { data: dbRow, error } = await supabaseAdmin
       .from('Notification')
@@ -666,39 +732,7 @@ export async function updateSmsNotification(
       .single();
 
     if (!error && dbRow) {
-      const meta = safeJsonParse(dbRow.metadata) || {};
-      existing = {
-        id: dbRow.id,
-        repairId: dbRow.repairId || meta.repairId || '',
-        repairNumber: dbRow.repairNumber || meta.repairNumber || '',
-        customerId: dbRow.userId?.startsWith('customer:') ? null : (dbRow.userId || meta.customerId || null),
-        customerName: meta.customerName || 'Customer',
-        customerPhoneRaw: meta.customerPhoneRaw || meta.phone || '',
-        customerPhoneNormalized: meta.customerPhoneNormalized || meta.phone || '',
-        customerPhoneInternational: meta.customerPhoneInternational || '',
-        deviceModel: meta.deviceModel || 'Device',
-        deviceBrand: meta.deviceBrand || null,
-        messageType: meta.messageType || (dbRow.type === 'CUSTOMER_WHATSAPP' ? 'REPAIR_COMPLETED_WHATSAPP' : 'REPAIR_COMPLETED_SMS'),
-        messageContent: dbRow.message || meta.messageContent || '',
-        characterCount: meta.characterCount || (dbRow.message ? dbRow.message.length : 0),
-        encodingType: meta.encodingType || 'GSM_7',
-        segmentCount: meta.segmentCount || 1,
-        status: (dbRow.priority || meta.status || 'STAFF_CONFIRMED_SENT') as SmsNotificationStatus,
-        channel: (meta.channel || (dbRow.type === 'CUSTOMER_WHATSAPP' ? 'WHATSAPP' : 'WINDOWS_PHONE_LINK')) as SmsNotificationChannel,
-        senderStaffId: dbRow.senderId || meta.senderStaffId || 'staff',
-        senderStaffName: dbRow.senderName || meta.senderStaffName || 'Staff Member',
-        senderStaffRole: meta.senderStaffRole || 'STAFF',
-        failureReason: meta.failureReason || null,
-        retryCount: meta.retryCount || 0,
-        notes: meta.notes || null,
-        initiatedAt: meta.initiatedAt || dbRow.createdAt,
-        openedAt: meta.openedAt || null,
-        sentAt: meta.sentAt || null,
-        confirmedAt: meta.confirmedAt || null,
-        failedAt: meta.failedAt || null,
-        createdAt: dbRow.createdAt,
-        updatedAt: dbRow.createdAt,
-      };
+      existing = mapLegacyNotificationRowToRecord(dbRow);
       smsCache.set(id, existing);
     }
   }
@@ -724,7 +758,22 @@ export async function updateSmsNotification(
     updatedAt: now,
   };
 
-  // Authoritative Database Persistence into Supabase Notification Table
+  // 1. Primary persistence into dedicated SmsNotification table
+  let persistedPrimary = false;
+  try {
+    const { error: smsUpdateErr } = await supabaseAdmin
+      .from('SmsNotification')
+      .upsert(toSmsNotificationDbRow(updated));
+    if (!smsUpdateErr) {
+      persistedPrimary = true;
+    } else if (!isMissingSmsTableError(smsUpdateErr)) {
+      console.error('[SMS TABLE UPDATE ERROR]', smsUpdateErr);
+    }
+  } catch (err) {
+    console.warn('[SMS TABLE UPDATE WARN]', err);
+  }
+
+  // 2. Notification table mirror
   const isWhatsApp = updated.channel === 'WHATSAPP';
   const dbUserId = updated.customerId || updated.senderStaffId || `customer:${updated.customerPhoneNormalized}`;
   const dbTitle = isWhatsApp
@@ -747,7 +796,7 @@ export async function updateSmsNotification(
     createdAt: updated.createdAt,
   });
 
-  if (dbUpdateError) {
+  if (dbUpdateError && !persistedPrimary) {
     console.error('[SMS DATABASE UPDATE ERROR]', dbUpdateError);
     throw new Error(`Failed to permanently update notification in database: ${dbUpdateError.message}`);
   }

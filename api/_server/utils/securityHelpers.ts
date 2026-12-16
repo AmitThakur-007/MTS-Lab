@@ -229,3 +229,102 @@ export function validateSafeUploadedBuffer(
 
   return { valid: true, mime: detected.mime, ext: detected.ext };
 }
+
+function extractHostFromOriginOrUrl(raw: string | undefined | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === 'null') return null;
+  try {
+    return new URL(trimmed).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function getAllowedRequestHosts(req: { headers?: Record<string, any>; get?: (name: string) => string | undefined }): Set<string> {
+  const allowed = new Set<string>();
+  const forwardedHost = req.headers?.['x-forwarded-host'];
+  const hostHeader = typeof req.get === 'function' ? req.get('host') : req.headers?.host;
+
+  for (const candidate of [forwardedHost, hostHeader]) {
+    if (typeof candidate === 'string' && candidate.trim()) {
+      for (const part of candidate.split(',')) {
+        const clean = part.trim().toLowerCase();
+        if (clean) allowed.add(clean);
+      }
+    }
+  }
+
+  for (const envUrl of [process.env.APP_URL, process.env.NEXT_PUBLIC_APP_URL]) {
+    const h = extractHostFromOriginOrUrl(envUrl);
+    if (h) allowed.add(h);
+  }
+
+  if (process.env.VERCEL_URL) {
+    allowed.add(String(process.env.VERCEL_URL).trim().toLowerCase());
+  }
+
+  return allowed;
+}
+
+/**
+ * Validates Origin/Referer and Sec-Fetch-Site headers against expected server hosts
+ * to prevent Cross-Site Request Forgery (CSRF) on cookie-authenticated endpoints.
+ */
+export function verifyCsrfProtection(req: any): { allowed: true } | { allowed: false; reason: string } {
+  const method = String(req?.method || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+    return { allowed: true };
+  }
+
+  const secFetchSite = String(req?.headers?.['sec-fetch-site'] || '').toLowerCase().trim();
+  if (secFetchSite === 'cross-site') {
+    return { allowed: false, reason: 'Cross-site requests are prohibited by CSRF policy.' };
+  }
+
+  const allowedHosts = getAllowedRequestHosts(req);
+  const originHeader = req?.headers?.origin as string | undefined;
+  const refererHeader = req?.headers?.referer as string | undefined;
+
+  let hasVerifiedSameOrigin = false;
+
+  if (originHeader !== undefined) {
+    const originHost = extractHostFromOriginOrUrl(originHeader);
+    if (!originHost || !allowedHosts.has(originHost)) {
+      return { allowed: false, reason: 'Origin header does not match allowed application host.' };
+    }
+    hasVerifiedSameOrigin = true;
+  } else if (refererHeader !== undefined) {
+    const refererHost = extractHostFromOriginOrUrl(refererHeader);
+    if (!refererHost || !allowedHosts.has(refererHost)) {
+      return { allowed: false, reason: 'Referer header does not match allowed application host.' };
+    }
+    hasVerifiedSameOrigin = true;
+  }
+
+  // If authentication relies on cookies (no explicit Bearer token or explicit refresh token),
+  // require either verified same-origin headers or a non-simple X-Requested-With header.
+  const authHeader = String(req?.headers?.authorization || '');
+  const hasBearer = authHeader.startsWith('Bearer ') && authHeader.length > 7;
+  const hasExplicitRefresh = Boolean(req?.headers?.['x-refresh-token'] || req?.body?.refreshToken);
+  const usesAuthCookie = Boolean(req?.cookies?.token || req?.cookies?.refreshToken);
+  const hasCustomHeader = Boolean(req?.headers?.['x-requested-with'] || req?.headers?.['x-csrf-token']);
+
+  if (usesAuthCookie && !hasBearer && !hasExplicitRefresh && !hasVerifiedSameOrigin && !hasCustomHeader) {
+    return { allowed: false, reason: 'Missing same-origin or anti-CSRF header for cookie-authenticated request.' };
+  }
+
+  return { allowed: true };
+}
+
+export function csrfProtectionMiddleware(req: any, res: any, next: any) {
+  const result = verifyCsrfProtection(req);
+  if (result.allowed === false) {
+    return res.status(403).json({
+      error: 'CsrfForbidden',
+      message: result.reason,
+    });
+  }
+  return next();
+}
+

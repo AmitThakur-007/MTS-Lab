@@ -75,13 +75,15 @@ function ProtectedRoute({ children, roles }: { children: React.ReactNode, roles?
   const attemptedTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!hasHydrated || !token || !user) return;
-    if (!isJwtExpired(token)) {
+    if (!hasHydrated || !user) return;
+    const needsRestore = !token || isJwtExpired(token);
+    if (!needsRestore) {
       attemptedTokenRef.current = null;
       return;
     }
-    if (attemptedTokenRef.current === token) return;
-    attemptedTokenRef.current = token;
+    const attemptKey = token || '__memory_restore__';
+    if (attemptedTokenRef.current === attemptKey) return;
+    attemptedTokenRef.current = attemptKey;
 
     let active = true;
     setIsRefreshingSession(true);
@@ -122,12 +124,15 @@ function ProtectedRoute({ children, roles }: { children: React.ReactNode, roles?
     return <SessionRestoringLoader />;
   }
 
-  if (!token || !user) {
-    return <Navigate to={expiredReason ? `/login?reason=${expiredReason}` : "/login"} replace />;
+  if (user && (!token || isJwtExpired(token))) {
+    const attemptKey = token || '__memory_restore__';
+    if (isRefreshingSession || attemptedTokenRef.current !== attemptKey) {
+      return <SessionRestoringLoader />;
+    }
   }
 
-  if (isJwtExpired(token) && (isRefreshingSession || attemptedTokenRef.current !== token)) {
-    return <SessionRestoringLoader />;
+  if (!token || !user) {
+    return <Navigate to={expiredReason ? `/login?reason=${expiredReason}` : "/login"} replace />;
   }
 
   if (normalizeRole(user.role) === 'CUSTOMER') {

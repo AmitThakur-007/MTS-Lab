@@ -417,7 +417,41 @@ router.get(['/history', '/share/history'], authenticate, authorize(['SUPER_ADMIN
       listMap.set(item.shareToken || item.id, item);
     }
 
-    // 2. Fetch from AuditLog where action = 'APPLET_SHARE'
+    // 2. Fetch from dedicated AppletShare table first (authoritative)
+    try {
+      const { data: shares } = await supabaseAdmin
+        .from('AppletShare')
+        .select('*')
+        .order('createdAt', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(200);
+
+      if (Array.isArray(shares)) {
+        for (const s of shares) {
+          const payload = s.payload || {};
+          const token = s.shareToken || payload.shareToken || s.id;
+          if (!listMap.has(token)) {
+            listMap.set(token, {
+              id: s.id,
+              appletName: s.title || s.appletName || 'MTS Lab System',
+              title: s.title || s.appletName || 'MTS Lab System',
+              description: s.description || '',
+              visibility: s.visibility || payload.visibility || 'PUBLIC',
+              permissions: s.permissionsJson || s.permissions || payload.permissions || ['READ'],
+              shareToken: token,
+              url: s.url || payload.url || `/share/${token}`,
+              expiresAt: s.expiresAt || null,
+              createdById: s.createdById || s.userId || payload.createdById || null,
+              createdAt: s.createdAt,
+            });
+          }
+        }
+      }
+    } catch (shareTableErr) {
+      console.warn('[SHARE HISTORY DB FETCH WARN]', shareTableErr);
+    }
+
+    // 3. Pre-migration fallback: include any un-migrated historical AuditLog shares
     try {
       const { data: auditLogs } = await supabaseAdmin
         .from('AuditLog')
@@ -429,7 +463,9 @@ router.get(['/history', '/share/history'], authenticate, authorize(['SUPER_ADMIN
 
       if (Array.isArray(auditLogs)) {
         for (const log of auditLogs) {
-          const d = log.details || {};
+          const d = typeof log.details === 'string'
+            ? (() => { try { return JSON.parse(log.details); } catch { return {}; } })()
+            : (log.details || {});
           const key = d.shareToken || d.id || log.resourceId || log.id;
           if (!listMap.has(key)) {
             listMap.set(key, {
@@ -448,38 +484,6 @@ router.get(['/history', '/share/history'], authenticate, authorize(['SUPER_ADMIN
       }
     } catch (auditErr) {
       console.warn('[SHARE HISTORY AUDIT FETCH WARN]', auditErr);
-    }
-
-    // 3. Fetch from AppletShare table if available
-    try {
-      const { data: shares } = await supabaseAdmin
-        .from('AppletShare')
-        .select('*')
-        .order('createdAt', { ascending: false })
-        .order('id', { ascending: false })
-        .limit(200);
-
-      if (Array.isArray(shares)) {
-        for (const s of shares) {
-          const payload = s.payload || {};
-          const token = payload.shareToken || s.shareToken || s.id;
-          if (!listMap.has(token)) {
-            listMap.set(token, {
-              id: s.id,
-              appletName: s.title || s.appletName || 'MTS Lab System',
-              title: s.title || s.appletName || 'MTS Lab System',
-              description: s.description || '',
-              visibility: s.visibility || payload.visibility || 'PUBLIC',
-              permissions: s.permissions || payload.permissions || ['READ'],
-              shareToken: token,
-              url: payload.url || `/share/${token}`,
-              createdAt: s.createdAt,
-            });
-          }
-        }
-      }
-    } catch (shareTableErr) {
-      console.warn('[SHARE HISTORY DB FETCH WARN]', shareTableErr);
     }
 
     // Convert map to array sorted by createdAt desc
@@ -530,7 +534,30 @@ router.post(['/applet', '/share/applet', '/'], authenticate, authorize(['SUPER_A
       memoryShareStore.pop();
     }
 
-    // 2. Persist to AuditLog in database
+    // 2. Authoritative insert into dedicated AppletShare table
+    try {
+      await supabaseAdmin.from('AppletShare').insert([{
+        id: shareId,
+        userId: req.user!.id,
+        appletName: cleanTitle,
+        title: cleanTitle,
+        description: description || '',
+        visibility: cleanVisibility,
+        sharingTarget: sharingTarget || null,
+        permissionsJson: cleanPermissions,
+        shareToken,
+        url: shareUrl,
+        allowFork: newShare.allowFork,
+        expiresAt: expiryIso,
+        createdById: req.user!.id,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      }]);
+    } catch (_) {
+      // Fallback safely on pre-migration schema
+    }
+
+    // 3. Write informational audit log (protected from purge)
     try {
       await logAudit({
         userId: req.user!.id,
@@ -541,28 +568,6 @@ router.post(['/applet', '/share/applet', '/'], authenticate, authorize(['SUPER_A
       });
     } catch (auditErr) {
       console.warn('[SHARE AUDIT LOG WARN]', auditErr);
-    }
-
-    // 3. Best-effort insert into AppletShare table
-    try {
-      await supabaseAdmin.from('AppletShare').insert([{
-        id: shareId,
-        title: cleanTitle,
-        description: description || '',
-        createdAt: nowIso,
-        expiresAt: expiryIso,
-        payload: {
-          shareToken,
-          visibility: cleanVisibility,
-          permissions: cleanPermissions,
-          sharingTarget,
-          allowFork,
-          createdById: req.user!.id,
-          url: shareUrl,
-        }
-      }]);
-    } catch (_) {
-      // Ignored if table has strict RLS or missing columns
     }
 
     return res.status(201).json({
