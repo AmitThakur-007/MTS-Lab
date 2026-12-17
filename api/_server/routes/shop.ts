@@ -11,9 +11,12 @@ import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 import {
   addHomepageShowcaseItems,
+  addItemsToHomepageShowcaseSection,
   buildDynamicRobotsTxt,
   buildShopSeoAuditReport,
   cleanupUnattachedShopMedia,
+  createHomepageShowcaseSection,
+  createHomepageStaticSlot,
   createShopBanner,
   createShopCategory,
   createShopEnquiryInitiation,
@@ -21,13 +24,18 @@ import {
   createShopProduct,
   createShopRedirect,
   deleteHomepageShowcaseItem,
+  deleteHomepageShowcaseSection,
+  deleteHomepageStaticSlot,
+  deleteItemFromHomepageShowcaseSection,
   deleteOrArchiveShopCategory,
   deleteShopBanner,
   deleteShopEnquiry,
   deleteShopMediaAsset,
   deleteShopProduct,
   deleteShopRedirect,
+  duplicateHomepageShowcaseSection,
   getHomepageShowcaseAdmin,
+  getHomepageShowcaseServiceCatalog,
   getPublicHomepageProductShowcase,
   getPublicShopConfig,
   getPublicShopProductDetail,
@@ -47,10 +55,17 @@ import {
   publishShopBanner,
   queryPublicShopCatalog,
   reorderHomepageShowcaseItems,
+  reorderHomepageShowcaseSections,
+  reorderHomepageStaticSlots,
+  reorderItemsInHomepageShowcaseSection,
   reorderShopBanners,
   toggleHomepageShowcaseItemStatus,
+  toggleItemStatusInHomepageShowcaseSection,
   updateHomepageShowcaseConfig,
   updateHomepageShowcaseItem,
+  updateHomepageShowcaseSection,
+  updateHomepageStaticSlot,
+  updateItemInHomepageShowcaseSection,
   updateShopBanner,
   updateShopCategory,
   updateShopEnquiry,
@@ -59,6 +74,7 @@ import {
   updateShopRedirect,
   updateShopSettingsSection,
 } from '../services/shopStorage';
+import { onRepairPricesChanged } from './repairPrices';
 import { getShopCapabilitiesForRole } from '../../../src/types/shop';
 import {
   getOrganizationJsonLd,
@@ -68,6 +84,10 @@ import {
   validateShopProductSeoAeo,
 } from '../../../src/lib/seo';
 import { generateDynamicSitemapSnapshot, invalidateShopSitemapCache } from './seo';
+
+onRepairPricesChanged(() => {
+  notifyShopSeoChanged();
+});
 
 const router = Router();
 
@@ -1376,7 +1396,7 @@ router.put(
   }
 );
 
-// --- HOMEPAGE PRODUCT SHOWCASE (MAIN HOME PAGE FEATURED PRODUCTS & MANUAL ITEMS) ---
+// --- HOMEPAGE SHOWCASE & SECTION BUILDER (MULTI-SECTION + SERVICES + STATIC SLOTS) ---
 
 router.get(
   '/homepage-showcase',
@@ -1392,6 +1412,381 @@ router.get(
     }
   }
 );
+
+router.get(
+  '/homepage-showcase/services',
+  authenticate,
+  authorize(SHOP_ACCESS_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const all = await getHomepageShowcaseServiceCatalog();
+      const statusFilter = req.query.status ? String(req.query.status).trim().toUpperCase() : 'ALL';
+      const categoryFilter = req.query.category ? String(req.query.category).trim().toLowerCase() : '';
+      const brandFilter = req.query.brand ? String(req.query.brand).trim().toLowerCase() : '';
+      const search = req.query.search ? String(req.query.search).trim().toLowerCase() : '';
+
+      let filtered = all;
+      if (statusFilter === 'ACTIVE' || statusFilter === 'INACTIVE') {
+        filtered = filtered.filter((s) => s.status === statusFilter);
+      }
+      if (categoryFilter && categoryFilter !== 'all') {
+        filtered = filtered.filter((s) => s.category.toLowerCase() === categoryFilter);
+      }
+      if (brandFilter && brandFilter !== 'all') {
+        filtered = filtered.filter((s) => s.brand.toLowerCase() === brandFilter);
+      }
+      if (search) {
+        filtered = filtered.filter((s) => {
+          const hay = `${s.brand} ${s.model} ${s.category} ${s.serviceName} ${s.problem || ''}`.toLowerCase();
+          return hay.includes(search);
+        });
+      }
+
+      return res.json({ services: filtered, total: filtered.length });
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to load repair services for showcase.' });
+    }
+  }
+);
+
+router.post(
+  '/homepage-showcase/sections',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const result = await createHomepageShowcaseSection(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SECTION_CREATED',
+        resource: 'ShopSettings',
+        resourceId: result.sectionId,
+        details: `Created Homepage Showcase section "${req.body?.title || 'Untitled'}"`,
+      });
+      return res.status(201).json(result);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to create showcase section.' });
+    }
+  }
+);
+
+router.patch(
+  '/homepage-showcase/sections/reorder',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      if (orderedIds.length === 0) {
+        return res.status(400).json({ error: 'orderedIds array is required.' });
+      }
+      const payload = await reorderHomepageShowcaseSections(orderedIds, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SECTIONS_REORDERED',
+        resource: 'ShopSettings',
+        resourceId: 'homepage-product-showcase',
+        details: `Reordered ${orderedIds.length} Homepage Showcase section(s)`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to reorder showcase sections.' });
+    }
+  }
+);
+
+router.put(
+  '/homepage-showcase/sections/:sectionId',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const payload = await updateHomepageShowcaseSection(
+        req.params.sectionId,
+        req.body || {},
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SECTION_UPDATED',
+        resource: 'ShopSettings',
+        resourceId: req.params.sectionId,
+        details: `Updated Homepage Showcase section (${req.params.sectionId})`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to update showcase section.' });
+    }
+  }
+);
+
+router.post(
+  '/homepage-showcase/sections/:sectionId/duplicate',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const result = await duplicateHomepageShowcaseSection(req.params.sectionId, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SECTION_DUPLICATED',
+        resource: 'ShopSettings',
+        resourceId: result.sectionId,
+        details: `Duplicated Homepage Showcase section (${req.params.sectionId} -> ${result.sectionId})`,
+      });
+      return res.status(201).json(result);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to duplicate showcase section.' });
+    }
+  }
+);
+
+router.delete(
+  '/homepage-showcase/sections/:sectionId',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const payload = await deleteHomepageShowcaseSection(req.params.sectionId, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SECTION_DELETED',
+        resource: 'ShopSettings',
+        resourceId: req.params.sectionId,
+        details: `Deleted Homepage Showcase section (${req.params.sectionId}) without touching source records`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to delete showcase section.' });
+    }
+  }
+);
+
+router.post(
+  '/homepage-showcase/sections/:sectionId/items',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const result = await addItemsToHomepageShowcaseSection(
+        req.params.sectionId,
+        req.body || {},
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SECTION_ITEM_ADDED',
+        resource: 'ShopSettings',
+        resourceId: req.params.sectionId,
+        details: `Added ${result.addedCount} item(s) to Homepage Showcase section (${req.params.sectionId})`,
+      });
+      return res.status(201).json(result.payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to add item(s) to section.' });
+    }
+  }
+);
+
+router.patch(
+  '/homepage-showcase/sections/:sectionId/items/reorder',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      if (orderedIds.length === 0) {
+        return res.status(400).json({ error: 'orderedIds array is required.' });
+      }
+      const payload = await reorderItemsInHomepageShowcaseSection(
+        req.params.sectionId,
+        orderedIds,
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SECTION_ITEMS_REORDERED',
+        resource: 'ShopSettings',
+        resourceId: req.params.sectionId,
+        details: `Reordered ${orderedIds.length} item(s) in section (${req.params.sectionId})`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to reorder section items.' });
+    }
+  }
+);
+
+router.put(
+  '/homepage-showcase/sections/:sectionId/items/:itemId',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const payload = await updateItemInHomepageShowcaseSection(
+        req.params.sectionId,
+        req.params.itemId,
+        req.body || {},
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SECTION_ITEM_UPDATED',
+        resource: 'ShopSettings',
+        resourceId: req.params.itemId,
+        details: `Updated item (${req.params.itemId}) in section (${req.params.sectionId})`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to update section item.' });
+    }
+  }
+);
+
+router.patch(
+  '/homepage-showcase/sections/:sectionId/items/:itemId/status',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const isActive =
+        req.body?.isActive !== undefined ? Boolean(req.body.isActive) : undefined;
+      const payload = await toggleItemStatusInHomepageShowcaseSection(
+        req.params.sectionId,
+        req.params.itemId,
+        isActive,
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SECTION_ITEM_STATUS',
+        resource: 'ShopSettings',
+        resourceId: req.params.itemId,
+        details: `Toggled item (${req.params.itemId}) status in section (${req.params.sectionId})`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to update item status.' });
+    }
+  }
+);
+
+router.delete(
+  '/homepage-showcase/sections/:sectionId/items/:itemId',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const payload = await deleteItemFromHomepageShowcaseSection(
+        req.params.sectionId,
+        req.params.itemId,
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SECTION_ITEM_REMOVED',
+        resource: 'ShopSettings',
+        resourceId: req.params.itemId,
+        details: `Removed item (${req.params.itemId}) from section (${req.params.sectionId})`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to remove item from section.' });
+    }
+  }
+);
+
+// --- HOMEPAGE STATIC IMAGE SLOTS ---
+
+router.post(
+  '/homepage-showcase/static-slots',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const result = await createHomepageStaticSlot(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_STATIC_SLOT_CREATED',
+        resource: 'ShopSettings',
+        resourceId: result.slotId,
+        details: `Created Homepage Static Image Slot "${req.body?.name || 'Untitled'}"`,
+      });
+      return res.status(201).json(result);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to create static image slot.' });
+    }
+  }
+);
+
+router.patch(
+  '/homepage-showcase/static-slots/reorder',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      if (orderedIds.length === 0) {
+        return res.status(400).json({ error: 'orderedIds array is required.' });
+      }
+      const payload = await reorderHomepageStaticSlots(orderedIds, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_STATIC_SLOTS_REORDERED',
+        resource: 'ShopSettings',
+        resourceId: 'homepage-product-showcase',
+        details: `Reordered ${orderedIds.length} Homepage Static Image Slot(s)`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to reorder static image slots.' });
+    }
+  }
+);
+
+router.put(
+  '/homepage-showcase/static-slots/:slotId',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const payload = await updateHomepageStaticSlot(req.params.slotId, req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_STATIC_SLOT_UPDATED',
+        resource: 'ShopSettings',
+        resourceId: req.params.slotId,
+        details: `Updated Homepage Static Image Slot (${req.params.slotId})`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to update static image slot.' });
+    }
+  }
+);
+
+router.delete(
+  '/homepage-showcase/static-slots/:slotId',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const payload = await deleteHomepageStaticSlot(req.params.slotId, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_STATIC_SLOT_DELETED',
+        resource: 'ShopSettings',
+        resourceId: req.params.slotId,
+        details: `Deleted Homepage Static Image Slot (${req.params.slotId}) without deleting shared media`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to delete static image slot.' });
+    }
+  }
+);
+
+// --- BACKWARDS-COMPATIBLE SINGLE-SECTION LEGACY ROUTES ---
 
 router.put(
   '/homepage-showcase/settings',

@@ -5774,6 +5774,9 @@ export {
   ShopFilterSortBarSkeleton,
   HomepageRecommendedServicesSkeleton,
   HomepageProductsShowcaseSkeleton,
+  HomepageGridSectionSkeleton,
+  HomepageStaticSlotsSkeleton,
+  HomepageShowcaseStackSkeleton,
   ShopHomepageShowcaseDashboardSkeleton,
 } from '@/components/shop/ShopSkeletons';
 

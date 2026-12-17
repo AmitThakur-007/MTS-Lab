@@ -443,7 +443,15 @@ export interface ShopPublicConfigResponse {
   store: ShopStoreSettingsConfig;
 }
 
-export type HomepageShowcaseItemType = 'EXISTING_PRODUCT' | 'MANUAL';
+export type HomepageShowcaseItemType = 'EXISTING_PRODUCT' | 'EXISTING_SERVICE' | 'MANUAL';
+export type HomepageSectionContentType = 'PRODUCTS' | 'SERVICES';
+export type HomepageSectionLayout = 'HORIZONTAL' | 'GRID';
+export type HomepageSectionSourceMode = 'EXISTING' | 'MANUAL' | 'MIXED';
+export type HomepageServicePriceType =
+  | 'FIXED'
+  | 'STARTING_FROM'
+  | 'ON_INSPECTION'
+  | 'CONTACT_FOR_PRICE';
 
 export interface HomepageShowcaseConfig {
   enabled: boolean;
@@ -467,13 +475,21 @@ export interface HomepageShowcaseItemRecord {
   id: string;
   itemType: HomepageShowcaseItemType;
   productId?: string | null;
+  serviceId?: string | null;
+  itemKind?: 'PRODUCT' | 'SERVICE';
   displayOrder: number;
   isActive: boolean;
   title?: string | null;
   imageUrl?: string | null;
   shortDescription?: string | null;
   price?: number | null;
+  originalPrice?: number | null;
+  priceType?: HomepageServicePriceType | null;
   category?: string | null;
+  brand?: string | null;
+  model?: string | null;
+  deviceType?: string | null;
+  estimatedTime?: string | null;
   destinationUrl?: string | null;
   linkedProductId?: string | null;
   createdAt: string;
@@ -492,23 +508,51 @@ export interface HomepageShowcaseLinkedProductSummary {
   imageUrl?: string | null;
 }
 
+export interface HomepageShowcaseLinkedServiceSummary {
+  id: string;
+  brand: string;
+  model: string;
+  variant?: string | null;
+  deviceType?: string | null;
+  category: string;
+  problem?: string | null;
+  serviceName: string;
+  description?: string | null;
+  price: number;
+  originalPrice?: number | null;
+  priceType: HomepageServicePriceType;
+  status: 'ACTIVE' | 'INACTIVE';
+  estimatedTime?: string | null;
+  warrantyDays?: number | null;
+  slug: string;
+  destinationUrl: string;
+}
+
 export interface HomepageShowcaseResolvedItem {
   id: string;
   itemType: HomepageShowcaseItemType;
+  itemKind?: 'PRODUCT' | 'SERVICE';
   displayOrder: number;
   isActive: boolean;
   productId?: string | null;
-  sourceStatus?: ShopProductStatus | 'MISSING' | null;
+  serviceId?: string | null;
+  sourceStatus?: ShopProductStatus | 'ACTIVE' | 'INACTIVE' | 'MISSING' | null;
   isSourceAvailable: boolean;
   product?: ShopProductRecord | null;
   linkedProduct?: HomepageShowcaseLinkedProductSummary | null;
+  service?: HomepageShowcaseLinkedServiceSummary | null;
   title: string;
   shortDescription?: string | null;
   imageUrl?: string | null;
   category?: string | null;
+  brand?: string | null;
+  model?: string | null;
+  deviceType?: string | null;
   price?: number | null;
   originalPrice?: number | null;
+  priceType?: HomepageServicePriceType | null;
   priceLabel?: string | null;
+  estimatedTime?: string | null;
   showPrice: boolean;
   availabilityStatus?: ShopAvailabilityStatus | null;
   availabilityLabel?: string | null;
@@ -519,15 +563,91 @@ export interface HomepageShowcaseResolvedItem {
   updatedAt: string;
 }
 
+export interface HomepageShowcaseSectionRecord {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  sectionType: HomepageSectionContentType;
+  layout: HomepageSectionLayout;
+  contentSource: HomepageSectionSourceMode;
+  displayOrder: number;
+  maxItems: number | null;
+  isActive: boolean;
+  isPublished: boolean;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  items: HomepageShowcaseItemRecord[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HomepageShowcaseSectionCounts {
+  total: number;
+  active: number;
+  existingProducts: number;
+  existingServices: number;
+  manualItems: number;
+  unavailableSource: number;
+}
+
+export interface HomepageShowcaseResolvedSection {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  sectionType: HomepageSectionContentType;
+  layout: HomepageSectionLayout;
+  contentSource: HomepageSectionSourceMode;
+  displayOrder: number;
+  maxItems: number | null;
+  isActive: boolean;
+  isPublished: boolean;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  items: HomepageShowcaseResolvedItem[];
+  counts: HomepageShowcaseSectionCounts;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HomepageStaticSlotRecord {
+  id: string;
+  name: string;
+  heading?: string | null;
+  description?: string | null;
+  imageUrl: string;
+  mobileImageUrl?: string | null;
+  altText: string;
+  destinationUrl?: string | null;
+  isExternalUrl?: boolean;
+  displayOrder: number;
+  isActive: boolean;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface HomepageShowcaseAdminPayload {
   config: HomepageShowcaseConfig;
   items: HomepageShowcaseResolvedItem[];
+  sections: HomepageShowcaseResolvedSection[];
+  staticSlots: HomepageStaticSlotRecord[];
+  updatedAt: string;
+  updatedByName?: string | null;
   counts: {
     total: number;
     active: number;
     existingProducts: number;
+    existingServices: number;
     manualItems: number;
     unavailableSource: number;
+    totalSections: number;
+    activeSections: number;
+    publishedSections: number;
+    productSections: number;
+    serviceSections: number;
+    staticSlots: number;
+    activeStaticSlots: number;
+    publishedStaticSlots: number;
   };
 }
 
@@ -537,6 +657,8 @@ export interface HomepageShowcasePublicPayload {
   subtitle: string | null;
   maxItems: number;
   items: HomepageShowcaseResolvedItem[];
+  sections?: HomepageShowcaseResolvedSection[];
+  staticSlots?: HomepageStaticSlotRecord[];
   updatedAt: string;
 }
 

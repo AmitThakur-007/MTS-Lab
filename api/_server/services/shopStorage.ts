@@ -18,12 +18,21 @@ import {
   DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE,
   extractBannerPublishedSnapshot,
   getPublicShopProductEffectivePrice,
+  HomepageSectionContentType,
+  HomepageSectionLayout,
+  HomepageSectionSourceMode,
+  HomepageServicePriceType,
   HomepageShowcaseAdminPayload,
   HomepageShowcaseConfig,
   HomepageShowcaseItemRecord,
   HomepageShowcaseItemType,
+  HomepageShowcaseLinkedServiceSummary,
   HomepageShowcasePublicPayload,
   HomepageShowcaseResolvedItem,
+  HomepageShowcaseResolvedSection,
+  HomepageShowcaseSectionCounts,
+  HomepageShowcaseSectionRecord,
+  HomepageStaticSlotRecord,
   isShopBannerCurrentlyEligible,
   isStaticSlotPlacement,
   MTS_SHOP_PUBLIC_ORIGIN,
@@ -73,8 +82,11 @@ import {
   SITE_URL,
   STATIC_PAGES_SEO,
   applyProductSeoTemplate,
+  buildSlugMap,
   validateShopProductSeoAeo,
 } from '../../../src/lib/seo';
+import { parseServiceItem } from './repairPriceImportExportService';
+import { sanitizeServiceDescription } from '../../../src/lib/warrantyPolicy';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const SHOP_CACHE_FILE = path.join(DATA_DIR, 'shop_foundation.json');
@@ -88,8 +100,13 @@ interface ShopFoundationSnapshot {
   redirects: Record<string, ShopRedirectRecord>;
   settings: ShopSettingsPayload | null;
   homepageShowcase?: {
-    config: HomepageShowcaseConfig;
-    items: HomepageShowcaseItemRecord[];
+    version?: number;
+    config?: HomepageShowcaseConfig;
+    items?: HomepageShowcaseItemRecord[];
+    sections?: HomepageShowcaseSectionRecord[];
+    staticSlots?: HomepageStaticSlotRecord[];
+    updatedAt?: string;
+    updatedByName?: string | null;
   } | null;
   deletedProductIds: string[];
   deletedCategoryIds: string[];
@@ -1938,9 +1955,16 @@ export async function listShopMedia(filters?: { entityType?: string; search?: st
         usedByTitles.push(`Banner: ${b.title}`);
       }
     }
-    for (const s of showcaseRaw.items) {
-      if (s.itemType === 'MANUAL' && s.imageUrl && s.imageUrl === asset.url) {
-        usedByTitles.push(`Homepage Showcase: ${s.title || 'Manual Item'}`);
+    for (const section of showcaseRaw.sections) {
+      for (const s of section.items) {
+        if (s.imageUrl && s.imageUrl === asset.url) {
+          usedByTitles.push(`Homepage Showcase (${section.title}): ${s.title || s.itemType}`);
+        }
+      }
+    }
+    for (const slot of showcaseRaw.staticSlots) {
+      if (slot.imageUrl === asset.url || slot.mobileImageUrl === asset.url) {
+        usedByTitles.push(`Homepage Static Slot: ${slot.name}`);
       }
     }
     return {
@@ -4680,10 +4704,32 @@ export async function buildShopSeoAuditReport(): Promise<ShopSeoAuditSummary> {
 }
 
 // ============================================================================
-// HOMEPAGE PRODUCT SHOWCASE (HYBRID CATALOG REFERENCES + MANUAL ITEMS)
+// HOMEPAGE SHOWCASE & SECTION BUILDER (PRODUCTS, SERVICES, STATIC IMAGE SLOTS)
 // ============================================================================
 
 const HOMEPAGE_SHOWCASE_SETTINGS_ID = 'homepage-product-showcase';
+
+type RepairServicesLoader = () => Promise<any[]>;
+let customRepairServicesLoader: RepairServicesLoader | null = null;
+
+export function registerRepairServicesLoaderForShowcase(loader: RepairServicesLoader | null): void {
+  customRepairServicesLoader = loader;
+}
+
+const VALID_SERVICE_PRICE_TYPES = new Set<HomepageServicePriceType>([
+  'FIXED',
+  'STARTING_FROM',
+  'ON_INSPECTION',
+  'CONTACT_FOR_PRICE',
+]);
+
+interface RawHomepageShowcaseState {
+  version: 2;
+  sections: HomepageShowcaseSectionRecord[];
+  staticSlots: HomepageStaticSlotRecord[];
+  updatedAt: string;
+  updatedByName: string | null;
+}
 
 function normalizeHomepageShowcaseConfig(raw: any): HomepageShowcaseConfig {
   const defaults = DEFAULT_HOMEPAGE_SHOWCASE_CONFIG;
@@ -4691,7 +4737,7 @@ function normalizeHomepageShowcaseConfig(raw: any): HomepageShowcaseConfig {
   const maxItemsNum = Number(src.maxItems);
   const maxItems =
     Number.isFinite(maxItemsNum) && maxItemsNum >= 1
-      ? Math.max(1, Math.min(24, Math.floor(maxItemsNum)))
+      ? Math.max(1, Math.min(48, Math.floor(maxItemsNum)))
       : defaults.maxItems;
 
   return {
@@ -4711,7 +4757,11 @@ function normalizeHomepageShowcaseItemRecord(raw: any, index = 0): HomepageShowc
   if (!raw || typeof raw !== 'object') return null;
   const rawType = String(raw.itemType || '').trim().toUpperCase();
   const itemType: HomepageShowcaseItemType =
-    rawType === 'EXISTING_PRODUCT' ? 'EXISTING_PRODUCT' : 'MANUAL';
+    rawType === 'EXISTING_PRODUCT'
+      ? 'EXISTING_PRODUCT'
+      : rawType === 'EXISTING_SERVICE'
+      ? 'EXISTING_SERVICE'
+      : 'MANUAL';
 
   const id = sanitizeSafeText(raw.id, 80) || uuidv4();
   const displayOrder =
@@ -4730,13 +4780,51 @@ function normalizeHomepageShowcaseItemRecord(raw: any, index = 0): HomepageShowc
       id,
       itemType: 'EXISTING_PRODUCT',
       productId,
+      serviceId: null,
+      itemKind: 'PRODUCT',
       displayOrder,
       isActive,
       title: null,
       imageUrl: null,
       shortDescription: null,
       price: null,
+      originalPrice: null,
+      priceType: null,
       category: null,
+      brand: null,
+      model: null,
+      deviceType: null,
+      estimatedTime: null,
+      destinationUrl: null,
+      linkedProductId: null,
+      createdAt,
+      updatedAt,
+    };
+  }
+
+  if (itemType === 'EXISTING_SERVICE') {
+    const serviceId = sanitizeOptionalText(raw.serviceId, 80);
+    if (!serviceId) return null;
+    const imageUrl = isValidShopImageUrl(raw.imageUrl) ? String(raw.imageUrl).trim() : null;
+    return {
+      id,
+      itemType: 'EXISTING_SERVICE',
+      productId: null,
+      serviceId,
+      itemKind: 'SERVICE',
+      displayOrder,
+      isActive,
+      title: null,
+      imageUrl,
+      shortDescription: null,
+      price: null,
+      originalPrice: null,
+      priceType: null,
+      category: null,
+      brand: null,
+      model: null,
+      deviceType: null,
+      estimatedTime: null,
       destinationUrl: null,
       linkedProductId: null,
       createdAt,
@@ -4756,21 +4844,41 @@ function normalizeHomepageShowcaseItemRecord(raw: any, index = 0): HomepageShowc
     }
   }
 
+  const rawOrig = raw.originalPrice;
+  let originalPrice: number | null = null;
+  if (rawOrig !== null && rawOrig !== undefined && rawOrig !== '') {
+    const parsedOrig = Number(rawOrig);
+    if (Number.isFinite(parsedOrig) && parsedOrig > 0) {
+      originalPrice = Math.round(parsedOrig * 100) / 100;
+    }
+  }
+
+  const rawPriceType = String(raw.priceType || '').trim().toUpperCase() as HomepageServicePriceType;
+  const priceType = VALID_SERVICE_PRICE_TYPES.has(rawPriceType) ? rawPriceType : null;
   const imageUrl = isValidShopImageUrl(raw.imageUrl) ? String(raw.imageUrl).trim() : null;
   const destinationUrl = sanitizeShopCtaUrl(raw.destinationUrl);
   const linkedProductId = sanitizeOptionalText(raw.linkedProductId, 80);
+  const itemKind = String(raw.itemKind || '').trim().toUpperCase() === 'SERVICE' ? 'SERVICE' : 'PRODUCT';
 
   return {
     id,
     itemType: 'MANUAL',
     productId: null,
+    serviceId: null,
+    itemKind,
     displayOrder,
     isActive,
     title,
     imageUrl,
     shortDescription: sanitizeOptionalText(raw.shortDescription, 320),
     price,
+    originalPrice,
+    priceType,
     category: sanitizeOptionalText(raw.category, 80),
+    brand: sanitizeOptionalText(raw.brand, 80),
+    model: sanitizeOptionalText(raw.model, 120),
+    deviceType: sanitizeOptionalText(raw.deviceType, 60),
+    estimatedTime: sanitizeOptionalText(raw.estimatedTime, 80),
     destinationUrl,
     linkedProductId,
     createdAt,
@@ -4781,6 +4889,7 @@ function normalizeHomepageShowcaseItemRecord(raw: any, index = 0): HomepageShowc
 function normalizeHomepageShowcaseItemList(rawList: any): HomepageShowcaseItemRecord[] {
   if (!Array.isArray(rawList)) return [];
   const seenProductIds = new Set<string>();
+  const seenServiceIds = new Set<string>();
   const normalized: HomepageShowcaseItemRecord[] = [];
 
   for (let i = 0; i < rawList.length; i++) {
@@ -4790,6 +4899,10 @@ function normalizeHomepageShowcaseItemList(rawList: any): HomepageShowcaseItemRe
       if (seenProductIds.has(record.productId)) continue;
       seenProductIds.add(record.productId);
     }
+    if (record.itemType === 'EXISTING_SERVICE' && record.serviceId) {
+      if (seenServiceIds.has(record.serviceId)) continue;
+      seenServiceIds.add(record.serviceId);
+    }
     normalized.push(record);
   }
 
@@ -4798,10 +4911,207 @@ function normalizeHomepageShowcaseItemList(rawList: any): HomepageShowcaseItemRe
     .map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
 }
 
-async function readRawHomepageShowcaseState(): Promise<{
-  config: HomepageShowcaseConfig;
-  items: HomepageShowcaseItemRecord[];
-}> {
+function inferSectionContentSource(items: HomepageShowcaseItemRecord[], rawSource?: any): HomepageSectionSourceMode {
+  const hasExisting = items.some((i) => i.itemType === 'EXISTING_PRODUCT' || i.itemType === 'EXISTING_SERVICE');
+  const hasManual = items.some((i) => i.itemType === 'MANUAL');
+  if (hasExisting && hasManual) return 'MIXED';
+  if (hasExisting) return 'EXISTING';
+  if (hasManual) return 'MANUAL';
+  const upper = String(rawSource || '').trim().toUpperCase();
+  if (upper === 'EXISTING' || upper === 'MANUAL' || upper === 'MIXED') {
+    return upper as HomepageSectionSourceMode;
+  }
+  return 'MIXED';
+}
+
+function normalizeHomepageSectionRecord(raw: any, index = 0): HomepageShowcaseSectionRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = sanitizeSafeText(raw.id, 80) || uuidv4();
+  const title = sanitizeSafeText(raw.title || raw.heading, 120);
+  if (!title) return null;
+
+  const rawSectionType = String(raw.sectionType || '').trim().toUpperCase();
+  const sectionType: HomepageSectionContentType =
+    rawSectionType === 'SERVICES' ? 'SERVICES' : 'PRODUCTS';
+
+  const rawLayout = String(raw.layout || '').trim().toUpperCase();
+  const layout: HomepageSectionLayout =
+    rawLayout === 'GRID' || rawLayout === 'NORMAL' ? 'GRID' : 'HORIZONTAL';
+
+  const items = normalizeHomepageShowcaseItemList(raw.items).map((item) =>
+    item.itemType === 'MANUAL'
+      ? { ...item, itemKind: sectionType === 'SERVICES' ? 'SERVICE' : 'PRODUCT' as 'PRODUCT' | 'SERVICE' }
+      : item
+  );
+
+  let maxItems: number | null = null;
+  if (raw.maxItems !== null && raw.maxItems !== undefined && raw.maxItems !== '') {
+    const parsedMax = Number(raw.maxItems);
+    if (Number.isFinite(parsedMax) && parsedMax >= 1) {
+      maxItems = Math.max(1, Math.min(48, Math.floor(parsedMax)));
+    }
+  }
+
+  const displayOrder =
+    typeof raw.displayOrder === 'number' && Number.isFinite(raw.displayOrder)
+      ? Math.max(1, Math.floor(raw.displayOrder))
+      : index + 1;
+  const isActive = raw.isActive !== undefined ? Boolean(raw.isActive) : true;
+  const isPublished = raw.isPublished !== undefined ? Boolean(raw.isPublished) : true;
+  const now = new Date().toISOString();
+
+  return {
+    id,
+    title,
+    subtitle:
+      raw.subtitle === null || raw.subtitle === ''
+        ? null
+        : sanitizeOptionalText(raw.subtitle, 280) ?? null,
+    sectionType,
+    layout,
+    contentSource: inferSectionContentSource(items, raw.contentSource),
+    displayOrder,
+    maxItems,
+    isActive,
+    isPublished,
+    ctaLabel: sanitizeOptionalText(raw.ctaLabel, 60),
+    ctaUrl: sanitizeShopCtaUrl(raw.ctaUrl),
+    items,
+    createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : now,
+    updatedAt: typeof raw.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : now,
+  };
+}
+
+function normalizeHomepageStaticSlotRecord(raw: any, index = 0): HomepageStaticSlotRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = sanitizeSafeText(raw.id, 80) || uuidv4();
+  const name = sanitizeSafeText(raw.name || raw.title || raw.heading, 120);
+  const imageUrl = isValidShopImageUrl(raw.imageUrl) ? String(raw.imageUrl).trim() : '';
+  if (!name || !imageUrl) return null;
+
+  const mobileImageUrl = isValidShopImageUrl(raw.mobileImageUrl)
+    ? String(raw.mobileImageUrl).trim()
+    : null;
+  const destinationUrl = sanitizeShopCtaUrl(raw.destinationUrl);
+  const isExternalUrl = Boolean(destinationUrl && /^https?:\/\//i.test(destinationUrl));
+  const displayOrder =
+    typeof raw.displayOrder === 'number' && Number.isFinite(raw.displayOrder)
+      ? Math.max(1, Math.floor(raw.displayOrder))
+      : index + 1;
+  const now = new Date().toISOString();
+
+  return {
+    id,
+    name,
+    heading: sanitizeOptionalText(raw.heading, 140),
+    description: sanitizeOptionalText(raw.description, 320),
+    imageUrl,
+    mobileImageUrl,
+    altText: sanitizeSafeText(raw.altText, 240) || name,
+    destinationUrl,
+    isExternalUrl,
+    displayOrder,
+    isActive: raw.isActive !== undefined ? Boolean(raw.isActive) : true,
+    isPublished: raw.isPublished !== undefined ? Boolean(raw.isPublished) : true,
+    createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : now,
+    updatedAt: typeof raw.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : now,
+  };
+}
+
+function migrateLegacyPayloadToState(
+  rawConfig: any,
+  rawItems: any,
+  fallbackUpdatedAt?: string | null,
+  fallbackUpdatedByName?: string | null
+): RawHomepageShowcaseState {
+  const cfg = normalizeHomepageShowcaseConfig({
+    ...(rawConfig || {}),
+    updatedAt: fallbackUpdatedAt || rawConfig?.updatedAt,
+    updatedByName: fallbackUpdatedByName ?? rawConfig?.updatedByName ?? null,
+  });
+  const items = normalizeHomepageShowcaseItemList(rawItems);
+  const hasExplicitLegacyData =
+    Boolean(rawConfig && typeof rawConfig === 'object' && Object.keys(rawConfig).length > 0) ||
+    items.length > 0;
+
+  if (!hasExplicitLegacyData) {
+    return {
+      version: 2,
+      sections: [],
+      staticSlots: [],
+      updatedAt: cfg.updatedAt,
+      updatedByName: cfg.updatedByName ?? null,
+    };
+  }
+
+  const now = cfg.updatedAt || new Date().toISOString();
+  const legacySection: HomepageShowcaseSectionRecord = {
+    id: 'default-products-showcase',
+    title: cfg.heading || DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.heading,
+    subtitle: cfg.subtitle ?? DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.subtitle,
+    sectionType: 'PRODUCTS',
+    layout: 'HORIZONTAL',
+    contentSource: inferSectionContentSource(items),
+    displayOrder: 1,
+    maxItems: cfg.maxItems || 12,
+    isActive: cfg.enabled,
+    isPublished: cfg.enabled,
+    ctaLabel: null,
+    ctaUrl: null,
+    items,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  return {
+    version: 2,
+    sections: [legacySection],
+    staticSlots: [],
+    updatedAt: cfg.updatedAt,
+    updatedByName: cfg.updatedByName ?? null,
+  };
+}
+
+function normalizeRawHomepageShowcaseFromRow(
+  storeJson: any,
+  sectionsJson: any,
+  rowUpdatedAt?: string | null,
+  rowUpdatedByName?: string | null
+): RawHomepageShowcaseState {
+  if (sectionsJson && typeof sectionsJson === 'object' && !Array.isArray(sectionsJson)) {
+    const rawSections = Array.isArray(sectionsJson.sections) ? sectionsJson.sections : [];
+    const rawSlots = Array.isArray(sectionsJson.staticSlots) ? sectionsJson.staticSlots : [];
+    const sections = rawSections
+      .map((s: any, idx: number) => normalizeHomepageSectionRecord(s, idx))
+      .filter((s): s is HomepageShowcaseSectionRecord => Boolean(s))
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+      .map((s, idx) => ({ ...s, displayOrder: idx + 1 }));
+    const staticSlots = rawSlots
+      .map((slot: any, idx: number) => normalizeHomepageStaticSlotRecord(slot, idx))
+      .filter((slot): slot is HomepageStaticSlotRecord => Boolean(slot))
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+      .map((slot, idx) => ({ ...slot, displayOrder: idx + 1 }));
+
+    const updatedAt =
+      (typeof rowUpdatedAt === 'string' && rowUpdatedAt) ||
+      (typeof storeJson?.updatedAt === 'string' && storeJson.updatedAt) ||
+      DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.updatedAt;
+    const updatedByName =
+      sanitizeOptionalText(rowUpdatedByName ?? storeJson?.updatedByName, 120) ?? null;
+
+    return {
+      version: 2,
+      sections,
+      staticSlots,
+      updatedAt,
+      updatedByName,
+    };
+  }
+
+  return migrateLegacyPayloadToState(storeJson, sectionsJson, rowUpdatedAt, rowUpdatedByName);
+}
+
+async function readRawHomepageShowcaseState(): Promise<RawHomepageShowcaseState> {
   await detectSchemaCapabilities();
   const snapshot = await hydrateSnapshotFromSupabase();
   let dbRow: any = null;
@@ -4818,7 +5128,7 @@ async function readRawHomepageShowcaseState(): Promise<{
         shopSettingsTableSupported = false;
       } else {
         console.error('[HOMEPAGE SHOWCASE DB READ ERROR]', { code: error.code, message: error.message });
-        throw Object.assign(new Error('Failed to load homepage product showcase from database.'), {
+        throw Object.assign(new Error('Failed to load homepage showcase from database.'), {
           status: 503,
         });
       }
@@ -4828,80 +5138,230 @@ async function readRawHomepageShowcaseState(): Promise<{
   }
 
   if (dbRow) {
-    const config = normalizeHomepageShowcaseConfig({
-      ...(dbRow.storeJson || {}),
-      updatedAt: dbRow.updatedAt || dbRow.storeJson?.updatedAt,
-      updatedByName: dbRow.updatedByName ?? dbRow.storeJson?.updatedByName ?? null,
-    });
-    const items = normalizeHomepageShowcaseItemList(dbRow.homepageSectionsJson);
-    return { config, items };
+    return normalizeRawHomepageShowcaseFromRow(
+      dbRow.storeJson,
+      dbRow.homepageSectionsJson,
+      dbRow.updatedAt,
+      dbRow.updatedByName
+    );
   }
 
   if (isLocalSnapshotEnabled() && snapshot.homepageShowcase) {
-    return {
-      config: normalizeHomepageShowcaseConfig(snapshot.homepageShowcase.config),
-      items: normalizeHomepageShowcaseItemList(snapshot.homepageShowcase.items),
-    };
+    const snap = snapshot.homepageShowcase;
+    if (Array.isArray(snap.sections) || Array.isArray(snap.staticSlots)) {
+      return normalizeRawHomepageShowcaseFromRow(
+        { updatedAt: snap.updatedAt, updatedByName: snap.updatedByName },
+        { version: 2, sections: snap.sections || [], staticSlots: snap.staticSlots || [] },
+        snap.updatedAt,
+        snap.updatedByName
+      );
+    }
+    return migrateLegacyPayloadToState(snap.config, snap.items, snap.config?.updatedAt, snap.config?.updatedByName);
   }
 
   return {
-    config: { ...DEFAULT_HOMEPAGE_SHOWCASE_CONFIG },
-    items: [],
+    version: 2,
+    sections: [],
+    staticSlots: [],
+    updatedAt: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.updatedAt,
+    updatedByName: null,
   };
 }
 
 async function persistHomepageShowcaseState(
-  config: HomepageShowcaseConfig,
-  items: HomepageShowcaseItemRecord[],
+  state: Pick<RawHomepageShowcaseState, 'sections' | 'staticSlots'>,
   actor: { id?: string; email?: string; name?: string; role?: string }
-): Promise<{ config: HomepageShowcaseConfig; items: HomepageShowcaseItemRecord[] }> {
+): Promise<RawHomepageShowcaseState> {
   await detectSchemaCapabilities();
   await hydrateSnapshotFromSupabase();
 
   const now = new Date().toISOString();
-  const nextConfig: HomepageShowcaseConfig = {
-    ...normalizeHomepageShowcaseConfig(config),
-    updatedAt: now,
-    updatedByName: actor?.name || 'Admin',
-  };
-  const nextItems = items
+  const updatedByName = actor?.name || 'Admin';
+  const nextSections = state.sections
     .slice()
     .sort((a, b) => a.displayOrder - b.displayOrder)
-    .map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+    .map((section, idx) => ({
+      ...section,
+      displayOrder: idx + 1,
+      contentSource: inferSectionContentSource(section.items, section.contentSource),
+      items: section.items
+        .slice()
+        .sort((a, b) => a.displayOrder - b.displayOrder)
+        .map((item, itemIdx) => ({ ...item, displayOrder: itemIdx + 1 })),
+    }));
+  const nextStaticSlots = state.staticSlots
+    .slice()
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .map((slot, idx) => ({
+      ...slot,
+      displayOrder: idx + 1,
+    }));
+
+  const legacyFirst = nextSections[0];
+  const legacyConfig: HomepageShowcaseConfig = legacyFirst
+    ? {
+        enabled: legacyFirst.isActive && legacyFirst.isPublished,
+        heading: legacyFirst.title,
+        subtitle: legacyFirst.subtitle,
+        maxItems: legacyFirst.maxItems || 12,
+        updatedAt: now,
+        updatedByName,
+      }
+    : {
+        ...DEFAULT_HOMEPAGE_SHOWCASE_CONFIG,
+        updatedAt: now,
+        updatedByName,
+      };
+
+  const storeJson = {
+    ...legacyConfig,
+    version: 2,
+  };
+  const homepageSectionsJson = {
+    version: 2,
+    sections: nextSections,
+    staticSlots: nextStaticSlots,
+  };
 
   if (shopSettingsTableSupported) {
     const dbRow = {
       id: HOMEPAGE_SHOWCASE_SETTINGS_ID,
-      storeJson: nextConfig,
-      homepageSectionsJson: nextItems,
+      storeJson,
+      homepageSectionsJson,
       updatedById: actor?.id || null,
-      updatedByName: nextConfig.updatedByName,
+      updatedByName,
       updatedAt: now,
     };
     const { error } = await supabaseAdmin.from('ShopSettings').upsert([dbRow], { onConflict: 'id' });
     if (error) {
       console.error('[HOMEPAGE SHOWCASE UPSERT ERROR]', { code: error.code, message: error.message });
-      throw Object.assign(new Error('Failed to save homepage product showcase to database.'), {
+      throw Object.assign(new Error('Failed to save homepage showcase to database.'), {
         status: 503,
       });
     }
   } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error('Homepage product showcase database table is not available.'), {
+    throw Object.assign(new Error('Homepage showcase database table is not available.'), {
       status: 503,
     });
   }
 
   if (isLocalSnapshotEnabled()) {
-    memorySnapshot.homepageShowcase = { config: nextConfig, items: nextItems };
+    memorySnapshot.homepageShowcase = {
+      version: 2,
+      config: legacyConfig,
+      sections: nextSections,
+      staticSlots: nextStaticSlots,
+      updatedAt: now,
+      updatedByName,
+    };
     saveLocalSnapshot(memorySnapshot);
   }
 
   notifyShopSeoChanged();
   await broadcastServerChange('HomepageShowcase', 'UPDATE', HOMEPAGE_SHOWCASE_SETTINGS_ID, {
-    config: nextConfig,
+    sectionCount: nextSections.length,
+    staticSlotCount: nextStaticSlots.length,
+    updatedAt: now,
   });
 
-  return { config: nextConfig, items: nextItems };
+  return {
+    version: 2,
+    sections: nextSections,
+    staticSlots: nextStaticSlots,
+    updatedAt: now,
+    updatedByName,
+  };
+}
+
+export async function listRepairServicesForShowcase(): Promise<HomepageShowcaseLinkedServiceSummary[]> {
+  let rawParsedRows: any[] = [];
+
+  if (customRepairServicesLoader) {
+    try {
+      rawParsedRows = await customRepairServicesLoader();
+    } catch (err: any) {
+      if (!isSchemaOrDevPermissionUnavailableError(err)) {
+        console.error('[SHOWCASE CUSTOM SERVICE LOADER ERROR]', err?.message || err);
+      }
+      rawParsedRows = [];
+    }
+  } else {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('RepairPrice')
+        .select('*')
+        .order('brand', { ascending: true })
+        .order('model', { ascending: true });
+
+      if (error) {
+        if (!isSchemaOrDevPermissionUnavailableError(error)) {
+          console.error('[SHOWCASE REPAIR SERVICE DB READ ERROR]', {
+            code: error.code,
+            message: error.message,
+          });
+        }
+        return [];
+      }
+      rawParsedRows = (data || []).map((row: any) =>
+        parseServiceItem(row, false, sanitizeServiceDescription)
+      );
+    } catch (err: any) {
+      if (!isSchemaOrDevPermissionUnavailableError(err)) {
+        console.error('[SHOWCASE REPAIR SERVICE EXCEPTION]', err?.message || err);
+      }
+      return [];
+    }
+  }
+
+  if (!Array.isArray(rawParsedRows) || rawParsedRows.length === 0) {
+    return [];
+  }
+
+  const normalizedServices = rawParsedRows
+    .filter((item) => item && item.id)
+    .map((item) => {
+      const rawPriceType = String(item.priceType || 'FIXED').toUpperCase() as HomepageServicePriceType;
+      const priceType: HomepageServicePriceType = VALID_SERVICE_PRICE_TYPES.has(rawPriceType)
+        ? rawPriceType
+        : 'FIXED';
+      const status: 'ACTIVE' | 'INACTIVE' =
+        String(item.status || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+
+      return {
+        id: String(item.id),
+        brand: String(item.brand || '').trim(),
+        model: String(item.model || '').trim(),
+        variant: item.variant ? String(item.variant).trim() : null,
+        deviceType: item.deviceType ? String(item.deviceType).trim() : 'Smartphone',
+        category: String(item.category || 'General').trim(),
+        problem: item.problem ? String(item.problem).trim() : null,
+        serviceName: String(item.serviceName || item.problem || item.category || 'Repair Service').trim(),
+        description: item.description ? String(item.description).trim() : null,
+        price: Number.isFinite(Number(item.price)) ? Number(item.price) : 0,
+        originalPrice:
+          item.originalPrice !== null && item.originalPrice !== undefined && Number(item.originalPrice) > 0
+            ? Number(item.originalPrice)
+            : null,
+        priceType,
+        status,
+        estimatedTime: item.estimatedTime ? String(item.estimatedTime).trim() : null,
+        warrantyDays:
+          item.warrantyDays !== null && item.warrantyDays !== undefined && Number.isFinite(Number(item.warrantyDays))
+            ? Number(item.warrantyDays)
+            : null,
+      };
+    });
+
+  const { serviceIdToSlug } = buildSlugMap(normalizedServices);
+
+  return normalizedServices.map((service) => {
+    const slug = serviceIdToSlug.get(service.id) || '';
+    return {
+      ...service,
+      slug,
+      destinationUrl: slug ? `/services/${slug}` : '/services',
+    };
+  });
 }
 
 function getShowcaseProductImage(product: ShopProductRecord): string | null {
@@ -4914,6 +5374,7 @@ function getShowcaseProductImage(product: ShopProductRecord): string | null {
 function resolveShowcaseItemForConsumer(
   item: HomepageShowcaseItemRecord,
   productMap: Map<string, ShopProductRecord>,
+  serviceMap: Map<string, HomepageShowcaseLinkedServiceSummary>,
   isPublic: boolean
 ): HomepageShowcaseResolvedItem {
   if (item.itemType === 'EXISTING_PRODUCT') {
@@ -4922,20 +5383,28 @@ function resolveShowcaseItemForConsumer(
       return {
         id: item.id,
         itemType: 'EXISTING_PRODUCT',
+        itemKind: 'PRODUCT',
         displayOrder: item.displayOrder,
         isActive: item.isActive,
         productId: item.productId || null,
+        serviceId: null,
         sourceStatus: 'MISSING',
         isSourceAvailable: false,
         product: null,
         linkedProduct: null,
+        service: null,
         title: 'Unavailable Catalog Product',
         shortDescription: null,
         imageUrl: null,
         category: null,
+        brand: null,
+        model: null,
+        deviceType: null,
         price: null,
         originalPrice: null,
+        priceType: null,
         priceLabel: null,
+        estimatedTime: null,
         showPrice: false,
         availabilityStatus: null,
         availabilityLabel: null,
@@ -4999,24 +5468,121 @@ function resolveShowcaseItemForConsumer(
     return {
       id: item.id,
       itemType: 'EXISTING_PRODUCT',
+      itemKind: 'PRODUCT',
       displayOrder: item.displayOrder,
       isActive: item.isActive,
       productId: product.id,
+      serviceId: null,
       sourceStatus: product.status,
       isSourceAvailable: isPublished,
       product: publicSafeProduct,
       linkedProduct: null,
+      service: null,
       title: product.name,
       shortDescription: product.shortDescription || product.description || null,
       imageUrl: getShowcaseProductImage(product),
       category: product.category || null,
+      brand: product.brand || null,
+      model: product.model || null,
+      deviceType: null,
       price: showPrice ? effectivePrice : null,
       originalPrice: hasOriginalStrikethrough ? basePrice : null,
+      priceType: null,
       priceLabel: !showPrice ? product.priceLabel || null : null,
+      estimatedTime: null,
       showPrice,
       availabilityStatus: availability.status,
       availabilityLabel: availability.label,
       destinationUrl,
+      isExternalUrl: false,
+      linkedProductId: null,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+    };
+  }
+
+  if (item.itemType === 'EXISTING_SERVICE') {
+    const service = item.serviceId ? serviceMap.get(item.serviceId) || null : null;
+    if (!service) {
+      return {
+        id: item.id,
+        itemType: 'EXISTING_SERVICE',
+        itemKind: 'SERVICE',
+        displayOrder: item.displayOrder,
+        isActive: item.isActive,
+        productId: null,
+        serviceId: item.serviceId || null,
+        sourceStatus: 'MISSING',
+        isSourceAvailable: false,
+        product: null,
+        linkedProduct: null,
+        service: null,
+        title: 'Unavailable Repair Service',
+        shortDescription: null,
+        imageUrl: item.imageUrl && isValidShopImageUrl(item.imageUrl) ? item.imageUrl : null,
+        category: null,
+        brand: null,
+        model: null,
+        deviceType: null,
+        price: null,
+        originalPrice: null,
+        priceType: null,
+        priceLabel: null,
+        estimatedTime: null,
+        showPrice: false,
+        availabilityStatus: null,
+        availabilityLabel: null,
+        destinationUrl: null,
+        isExternalUrl: false,
+        linkedProductId: null,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+      };
+    }
+
+    const isServiceActive = service.status === 'ACTIVE';
+    const hasNumericPrice =
+      (service.priceType === 'FIXED' || service.priceType === 'STARTING_FROM') &&
+      service.price > 0;
+    const priceLabel =
+      service.priceType === 'ON_INSPECTION'
+        ? 'On Inspection'
+        : service.priceType === 'CONTACT_FOR_PRICE'
+        ? 'Contact for Price'
+        : null;
+
+    return {
+      id: item.id,
+      itemType: 'EXISTING_SERVICE',
+      itemKind: 'SERVICE',
+      displayOrder: item.displayOrder,
+      isActive: item.isActive,
+      productId: null,
+      serviceId: service.id,
+      sourceStatus: service.status,
+      isSourceAvailable: isServiceActive,
+      product: null,
+      linkedProduct: null,
+      service,
+      title: service.serviceName,
+      shortDescription: service.description || null,
+      imageUrl: item.imageUrl && isValidShopImageUrl(item.imageUrl) ? item.imageUrl : null,
+      category: service.category || null,
+      brand: service.brand || null,
+      model: service.model || null,
+      deviceType: service.deviceType || 'Smartphone',
+      price: hasNumericPrice ? service.price : null,
+      originalPrice:
+        hasNumericPrice && service.originalPrice && service.originalPrice > service.price
+          ? service.originalPrice
+          : null,
+      priceType: service.priceType,
+      priceLabel,
+      estimatedTime: service.estimatedTime || null,
+      showPrice: Boolean(hasNumericPrice || priceLabel),
+      availabilityStatus: null,
+      availabilityLabel: null,
+      destinationUrl: service.destinationUrl,
       isExternalUrl: false,
       linkedProductId: null,
       createdAt: item.createdAt,
@@ -5045,26 +5611,45 @@ function resolveShowcaseItemForConsumer(
   const resolvedUrl =
     explicitUrl || (linkedSummary ? `/shop/${linkedSummary.slug || linkedSummary.id}` : null);
   const isExternalUrl = Boolean(resolvedUrl && /^https?:\/\//i.test(resolvedUrl));
-  const showPrice = typeof item.price === 'number' && Number.isFinite(item.price) && item.price > 0;
+  const showNumericPrice =
+    typeof item.price === 'number' && Number.isFinite(item.price) && item.price > 0;
+  const priceType = item.priceType || (showNumericPrice ? 'FIXED' : null);
+  const priceLabel =
+    priceType === 'ON_INSPECTION'
+      ? 'On Inspection'
+      : priceType === 'CONTACT_FOR_PRICE'
+      ? 'Contact for Price'
+      : null;
 
   return {
     id: item.id,
     itemType: 'MANUAL',
+    itemKind: item.itemKind || 'PRODUCT',
     displayOrder: item.displayOrder,
     isActive: item.isActive,
     productId: null,
+    serviceId: null,
     sourceStatus: null,
     isSourceAvailable: true,
     product: null,
     linkedProduct: linkedSummary,
+    service: null,
     title: item.title || 'Showcase Item',
     shortDescription: item.shortDescription || null,
     imageUrl: item.imageUrl && isValidShopImageUrl(item.imageUrl) ? item.imageUrl : null,
     category: item.category || null,
-    price: showPrice ? item.price! : null,
-    originalPrice: null,
-    priceLabel: null,
-    showPrice,
+    brand: item.brand || null,
+    model: item.model || null,
+    deviceType: item.deviceType || null,
+    price: showNumericPrice ? item.price! : null,
+    originalPrice:
+      showNumericPrice && item.originalPrice && item.originalPrice > (item.price || 0)
+        ? item.originalPrice
+        : null,
+    priceType,
+    priceLabel,
+    estimatedTime: item.estimatedTime || null,
+    showPrice: Boolean(showNumericPrice || priceLabel),
     availabilityStatus: null,
     availabilityLabel: null,
     destinationUrl: resolvedUrl,
@@ -5075,116 +5660,461 @@ function resolveShowcaseItemForConsumer(
   };
 }
 
-export async function getHomepageShowcaseAdmin(): Promise<HomepageShowcaseAdminPayload> {
-  const [rawState, products] = await Promise.all([
-    readRawHomepageShowcaseState(),
-    listShopProducts(),
-  ]);
+function buildSectionCounts(items: HomepageShowcaseResolvedItem[]): HomepageShowcaseSectionCounts {
+  return {
+    total: items.length,
+    active: items.filter((item) => item.isActive).length,
+    existingProducts: items.filter((item) => item.itemType === 'EXISTING_PRODUCT').length,
+    existingServices: items.filter((item) => item.itemType === 'EXISTING_SERVICE').length,
+    manualItems: items.filter((item) => item.itemType === 'MANUAL').length,
+    unavailableSource: items.filter(
+      (item) =>
+        (item.itemType === 'EXISTING_PRODUCT' || item.itemType === 'EXISTING_SERVICE') &&
+        !item.isSourceAvailable
+    ).length,
+  };
+}
+
+function resolveSectionForAdmin(
+  section: HomepageShowcaseSectionRecord,
+  productMap: Map<string, ShopProductRecord>,
+  serviceMap: Map<string, HomepageShowcaseLinkedServiceSummary>
+): HomepageShowcaseResolvedSection {
+  const items = section.items.map((item) =>
+    resolveShowcaseItemForConsumer(item, productMap, serviceMap, false)
+  );
+  return {
+    ...section,
+    items,
+    counts: buildSectionCounts(items),
+  };
+}
+
+function buildAdminPayloadFromState(
+  rawState: RawHomepageShowcaseState,
+  products: ShopProductRecord[],
+  services: HomepageShowcaseLinkedServiceSummary[]
+): HomepageShowcaseAdminPayload {
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const items = rawState.items.map((item) => resolveShowcaseItemForConsumer(item, productMap, false));
+  const serviceMap = new Map(services.map((s) => [s.id, s]));
+
+  const sections = rawState.sections.map((section) =>
+    resolveSectionForAdmin(section, productMap, serviceMap)
+  );
+
+  const firstSection = sections[0];
+  const config: HomepageShowcaseConfig = firstSection
+    ? {
+        enabled: firstSection.isActive && firstSection.isPublished,
+        heading: firstSection.title,
+        subtitle: firstSection.subtitle,
+        maxItems: firstSection.maxItems || 12,
+        updatedAt: rawState.updatedAt,
+        updatedByName: rawState.updatedByName,
+      }
+    : {
+        ...DEFAULT_HOMEPAGE_SHOWCASE_CONFIG,
+        updatedAt: rawState.updatedAt,
+        updatedByName: rawState.updatedByName,
+      };
+
+  const flattenedItems = sections.flatMap((s) => s.items);
+  const firstItems = firstSection?.items || [];
 
   return {
-    config: rawState.config,
-    items,
+    config,
+    items: firstItems,
+    sections,
+    staticSlots: rawState.staticSlots,
+    updatedAt: rawState.updatedAt,
+    updatedByName: rawState.updatedByName,
     counts: {
-      total: items.length,
-      active: items.filter((item) => item.isActive).length,
-      existingProducts: items.filter((item) => item.itemType === 'EXISTING_PRODUCT').length,
-      manualItems: items.filter((item) => item.itemType === 'MANUAL').length,
-      unavailableSource: items.filter(
-        (item) => item.itemType === 'EXISTING_PRODUCT' && !item.isSourceAvailable
+      total: flattenedItems.length,
+      active: flattenedItems.filter((i) => i.isActive).length,
+      existingProducts: flattenedItems.filter((i) => i.itemType === 'EXISTING_PRODUCT').length,
+      existingServices: flattenedItems.filter((i) => i.itemType === 'EXISTING_SERVICE').length,
+      manualItems: flattenedItems.filter((i) => i.itemType === 'MANUAL').length,
+      unavailableSource: flattenedItems.filter(
+        (i) =>
+          (i.itemType === 'EXISTING_PRODUCT' || i.itemType === 'EXISTING_SERVICE') &&
+          !i.isSourceAvailable
       ).length,
+      totalSections: sections.length,
+      activeSections: sections.filter((s) => s.isActive).length,
+      publishedSections: sections.filter((s) => s.isActive && s.isPublished).length,
+      productSections: sections.filter((s) => s.sectionType === 'PRODUCTS').length,
+      serviceSections: sections.filter((s) => s.sectionType === 'SERVICES').length,
+      staticSlots: rawState.staticSlots.length,
+      activeStaticSlots: rawState.staticSlots.filter((s) => s.isActive).length,
+      publishedStaticSlots: rawState.staticSlots.filter((s) => s.isActive && s.isPublished).length,
     },
   };
 }
 
+export async function getHomepageShowcaseAdmin(): Promise<HomepageShowcaseAdminPayload> {
+  const [rawState, products, services] = await Promise.all([
+    readRawHomepageShowcaseState(),
+    listShopProducts(),
+    listRepairServicesForShowcase(),
+  ]);
+  return buildAdminPayloadFromState(rawState, products, services);
+}
+
+export async function getHomepageShowcaseServiceCatalog(): Promise<
+  HomepageShowcaseLinkedServiceSummary[]
+> {
+  return listRepairServicesForShowcase();
+}
+
 export async function getPublicHomepageProductShowcase(): Promise<HomepageShowcasePublicPayload> {
-  const [rawState, products] = await Promise.all([
+  const [rawState, products, services] = await Promise.all([
     readRawHomepageShowcaseState(),
     listShopProducts({ publicOnly: true }),
+    listRepairServicesForShowcase(),
   ]);
 
-  if (!rawState.config.enabled) {
-    return {
-      enabled: false,
-      heading: rawState.config.heading,
-      subtitle: rawState.config.subtitle,
-      maxItems: rawState.config.maxItems,
-      items: [],
-      updatedAt: rawState.config.updatedAt,
-    };
-  }
+  const publishedProductMap = new Map(products.map((p) => [p.id, p]));
+  const activeServiceMap = new Map(
+    services.filter((s) => s.status === 'ACTIVE').map((s) => [s.id, s])
+  );
 
-  const publishedMap = new Map(products.map((p) => [p.id, p]));
-  const publicItems = rawState.items
-    .filter((item) => item.isActive)
-    .map((item) => resolveShowcaseItemForConsumer(item, publishedMap, true))
-    .filter((item) => {
-      if (item.itemType === 'EXISTING_PRODUCT') {
-        return item.isSourceAvailable && Boolean(item.product);
-      }
-      return Boolean(item.title);
+  const publicSections: HomepageShowcaseResolvedSection[] = rawState.sections
+    .filter((section) => section.isActive && section.isPublished)
+    .map((section) => {
+      const resolvedItems = section.items
+        .filter((item) => item.isActive)
+        .map((item) =>
+          resolveShowcaseItemForConsumer(item, publishedProductMap, activeServiceMap, true)
+        )
+        .filter((item) => {
+          if (item.itemType === 'EXISTING_PRODUCT') {
+            return item.isSourceAvailable && Boolean(item.product);
+          }
+          if (item.itemType === 'EXISTING_SERVICE') {
+            return item.isSourceAvailable && Boolean(item.service);
+          }
+          return Boolean(item.title);
+        });
+
+      const cappedItems =
+        section.maxItems && section.maxItems > 0
+          ? resolvedItems.slice(0, section.maxItems)
+          : resolvedItems;
+
+      return {
+        ...section,
+        items: cappedItems,
+        counts: buildSectionCounts(cappedItems),
+      };
     })
-    .slice(0, rawState.config.maxItems);
+    .filter((section) => section.items.length > 0);
+
+  const publicStaticSlots = rawState.staticSlots
+    .filter((slot) => slot.isActive && slot.isPublished && isValidShopImageUrl(slot.imageUrl))
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+
+  const primaryProductSection =
+    publicSections.find((s) => s.sectionType === 'PRODUCTS') || publicSections[0] || null;
 
   return {
-    enabled: true,
-    heading: rawState.config.heading,
-    subtitle: rawState.config.subtitle,
-    maxItems: rawState.config.maxItems,
-    items: publicItems,
-    updatedAt: rawState.config.updatedAt,
+    enabled: publicSections.length > 0 || publicStaticSlots.length > 0,
+    heading: primaryProductSection?.title || DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.heading,
+    subtitle:
+      primaryProductSection?.subtitle ?? DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.subtitle,
+    maxItems: primaryProductSection?.maxItems || DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.maxItems,
+    items: primaryProductSection?.items || [],
+    sections: publicSections,
+    staticSlots: publicStaticSlots,
+    updatedAt: rawState.updatedAt,
   };
 }
 
-export async function updateHomepageShowcaseConfig(
-  input: Partial<HomepageShowcaseConfig>,
+function parseValidatedSectionInput(
+  input: any,
+  existing?: HomepageShowcaseSectionRecord
+): {
+  title: string;
+  subtitle: string | null;
+  sectionType: HomepageSectionContentType;
+  layout: HomepageSectionLayout;
+  contentSource: HomepageSectionSourceMode;
+  maxItems: number | null;
+  isActive: boolean;
+  isPublished: boolean;
+  ctaLabel: string | null;
+  ctaUrl: string | null;
+} {
+  const title = sanitizeSafeText(
+    input?.title !== undefined ? input.title : input?.heading !== undefined ? input.heading : existing?.title,
+    120
+  );
+  if (!title || title.length < 2) {
+    throw Object.assign(new Error('Section title must be at least 2 characters.'), { status: 400 });
+  }
+
+  const subtitle =
+    input?.subtitle !== undefined
+      ? sanitizeOptionalText(input.subtitle, 280)
+      : existing?.subtitle ?? null;
+
+  const rawType =
+    input?.sectionType !== undefined
+      ? String(input.sectionType).trim().toUpperCase()
+      : existing?.sectionType || 'PRODUCTS';
+  if (rawType !== 'PRODUCTS' && rawType !== 'SERVICES') {
+    throw Object.assign(new Error('Section type must be PRODUCTS or SERVICES.'), { status: 400 });
+  }
+
+  const rawLayout =
+    input?.layout !== undefined
+      ? String(input.layout).trim().toUpperCase()
+      : existing?.layout || 'HORIZONTAL';
+  const layout: HomepageSectionLayout =
+    rawLayout === 'GRID' || rawLayout === 'NORMAL'
+      ? 'GRID'
+      : rawLayout === 'HORIZONTAL'
+      ? 'HORIZONTAL'
+      : (() => {
+          throw Object.assign(new Error('Section layout must be HORIZONTAL or GRID.'), { status: 400 });
+        })();
+
+  let maxItems: number | null = existing?.maxItems ?? 12;
+  if (input?.maxItems !== undefined) {
+    if (input.maxItems === null || input.maxItems === '') {
+      maxItems = null;
+    } else {
+      const parsed = Number(input.maxItems);
+      if (!Number.isFinite(parsed) || parsed < 1 || parsed > 48) {
+        throw Object.assign(new Error('Maximum items must be between 1 and 48 (or left empty for unlimited).'), {
+          status: 400,
+        });
+      }
+      maxItems = Math.floor(parsed);
+    }
+  }
+
+  let ctaUrl: string | null = existing?.ctaUrl ?? null;
+  if (input?.ctaUrl !== undefined) {
+    const rawCta = String(input.ctaUrl || '').trim();
+    if (!rawCta) {
+      ctaUrl = null;
+    } else {
+      const cleanCta = sanitizeShopCtaUrl(rawCta);
+      if (!cleanCta) {
+        throw Object.assign(new Error('CTA link must be a valid internal /path or http(s) URL.'), {
+          status: 400,
+        });
+      }
+      ctaUrl = cleanCta;
+    }
+  }
+
+  const rawSource = String(input?.contentSource || existing?.contentSource || 'MIXED')
+    .trim()
+    .toUpperCase();
+  const contentSource: HomepageSectionSourceMode =
+    rawSource === 'EXISTING' || rawSource === 'MANUAL' ? (rawSource as HomepageSectionSourceMode) : 'MIXED';
+
+  return {
+    title,
+    subtitle,
+    sectionType: rawType as HomepageSectionContentType,
+    layout,
+    contentSource,
+    maxItems,
+    isActive: input?.isActive !== undefined ? Boolean(input.isActive) : existing?.isActive ?? true,
+    isPublished:
+      input?.isPublished !== undefined ? Boolean(input.isPublished) : existing?.isPublished ?? true,
+    ctaLabel:
+      input?.ctaLabel !== undefined
+        ? sanitizeOptionalText(input.ctaLabel, 60)
+        : existing?.ctaLabel ?? null,
+    ctaUrl,
+  };
+}
+
+export async function createHomepageShowcaseSection(
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<{ payload: HomepageShowcaseAdminPayload; sectionId: string }> {
+  const current = await readRawHomepageShowcaseState();
+  const fields = parseValidatedSectionInput(input);
+  const now = new Date().toISOString();
+  const sectionId = uuidv4();
+
+  const newSection: HomepageShowcaseSectionRecord = {
+    id: sectionId,
+    ...fields,
+    displayOrder: current.sections.length + 1,
+    items: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await persistHomepageShowcaseState(
+    {
+      sections: [...current.sections, newSection],
+      staticSlots: current.staticSlots,
+    },
+    actor
+  );
+
+  return {
+    payload: await getHomepageShowcaseAdmin(),
+    sectionId,
+  };
+}
+
+export async function updateHomepageShowcaseSection(
+  sectionId: string,
+  input: any,
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<HomepageShowcaseAdminPayload> {
   const current = await readRawHomepageShowcaseState();
-
-  const nextHeading =
-    input?.heading !== undefined
-      ? sanitizeSafeText(input.heading, 120)
-      : current.config.heading;
-
-  if (!nextHeading) {
-    throw Object.assign(new Error('Section heading cannot be empty.'), { status: 400 });
+  const idx = current.sections.findIndex((s) => s.id === sectionId);
+  if (idx === -1) {
+    throw Object.assign(new Error('Homepage showcase section not found.'), { status: 404 });
   }
 
-  const maxItemsRaw =
-    input?.maxItems !== undefined ? Number(input.maxItems) : current.config.maxItems;
-  if (!Number.isFinite(maxItemsRaw) || maxItemsRaw < 1 || maxItemsRaw > 24) {
-    throw Object.assign(new Error('Max displayed items must be between 1 and 24.'), { status: 400 });
-  }
-
-  const nextSubtitle =
-    input?.subtitle !== undefined
-      ? sanitizeOptionalText(input.subtitle, 280)
-      : current.config.subtitle;
-
-  const nextConfig: HomepageShowcaseConfig = {
-    enabled: input?.enabled !== undefined ? Boolean(input.enabled) : current.config.enabled,
-    heading: nextHeading,
-    subtitle: nextSubtitle,
-    maxItems: Math.floor(maxItemsRaw),
+  const existing = current.sections[idx];
+  const fields = parseValidatedSectionInput(input, existing);
+  const nextSections = [...current.sections];
+  nextSections[idx] = {
+    ...existing,
+    ...fields,
+    contentSource: inferSectionContentSource(existing.items, fields.contentSource),
     updatedAt: new Date().toISOString(),
-    updatedByName: actor?.name || 'Admin',
   };
 
-  await persistHomepageShowcaseState(nextConfig, current.items, actor);
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+
+export async function duplicateHomepageShowcaseSection(
+  sectionId: string,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<{ payload: HomepageShowcaseAdminPayload; sectionId: string }> {
+  const current = await readRawHomepageShowcaseState();
+  const source = current.sections.find((s) => s.id === sectionId);
+  if (!source) {
+    throw Object.assign(new Error('Homepage showcase section not found.'), { status: 404 });
+  }
+
+  const now = new Date().toISOString();
+  const duplicatedId = uuidv4();
+  const copyTitle = sanitizeSafeText(`${source.title} (Copy)`, 120) || 'Section Copy';
+
+  const clonedItems: HomepageShowcaseItemRecord[] = source.items.map((item, idx) => ({
+    ...item,
+    id: uuidv4(),
+    displayOrder: idx + 1,
+    createdAt: now,
+    updatedAt: now,
+  }));
+
+  const clonedSection: HomepageShowcaseSectionRecord = {
+    ...source,
+    id: duplicatedId,
+    title: copyTitle,
+    displayOrder: current.sections.length + 1,
+    isPublished: false,
+    items: clonedItems,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await persistHomepageShowcaseState(
+    { sections: [...current.sections, clonedSection], staticSlots: current.staticSlots },
+    actor
+  );
+
+  return {
+    payload: await getHomepageShowcaseAdmin(),
+    sectionId: duplicatedId,
+  };
+}
+
+export async function reorderHomepageShowcaseSections(
+  orderedIds: string[],
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  const cleanOrdered = Array.isArray(orderedIds)
+    ? orderedIds.map((id) => sanitizeSafeText(id, 80)).filter(Boolean)
+    : [];
+
+  const byId = new Map(current.sections.map((s) => [s.id, s]));
+  const reordered: HomepageShowcaseSectionRecord[] = [];
+  const seen = new Set<string>();
+
+  for (const id of cleanOrdered) {
+    const found = byId.get(id);
+    if (found && !seen.has(id)) {
+      reordered.push(found);
+      seen.add(id);
+    }
+  }
+  for (const section of current.sections) {
+    if (!seen.has(section.id)) {
+      reordered.push(section);
+    }
+  }
+
+  const now = new Date().toISOString();
+  const numbered = reordered.map((section, idx) => ({
+    ...section,
+    displayOrder: idx + 1,
+    updatedAt: now,
+  }));
+
+  await persistHomepageShowcaseState(
+    { sections: numbered, staticSlots: current.staticSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+
+export async function deleteHomepageShowcaseSection(
+  sectionId: string,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  const exists = current.sections.some((s) => s.id === sectionId);
+  if (!exists) {
+    throw Object.assign(new Error('Homepage showcase section not found.'), { status: 404 });
+  }
+
+  const remaining = current.sections
+    .filter((s) => s.id !== sectionId)
+    .map((s, idx) => ({ ...s, displayOrder: idx + 1 }));
+
+  await persistHomepageShowcaseState(
+    { sections: remaining, staticSlots: current.staticSlots },
+    actor
+  );
   return getHomepageShowcaseAdmin();
 }
 
 function parseValidatedManualShowcaseInput(
   input: any,
-  productMap: Map<string, ShopProductRecord>
+  productMap: Map<string, ShopProductRecord>,
+  sectionType: HomepageSectionContentType
 ): {
+  itemKind: 'PRODUCT' | 'SERVICE';
   title: string;
   imageUrl: string | null;
   shortDescription: string | null;
   price: number | null;
+  originalPrice: number | null;
+  priceType: HomepageServicePriceType | null;
   category: string | null;
+  brand: string | null;
+  model: string | null;
+  deviceType: string | null;
+  estimatedTime: string | null;
   destinationUrl: string | null;
   linkedProductId: string | null;
   isActive: boolean;
@@ -5219,6 +6149,22 @@ function parseValidatedManualShowcaseInput(
     }
   }
 
+  let originalPrice: number | null = null;
+  if (input?.originalPrice !== undefined && input?.originalPrice !== null && input?.originalPrice !== '') {
+    const parsedOrig = Number(input.originalPrice);
+    if (!Number.isFinite(parsedOrig) || parsedOrig < 0) {
+      throw Object.assign(new Error('Original price must be a valid non-negative number.'), {
+        status: 400,
+      });
+    }
+    if (parsedOrig > 0) {
+      originalPrice = Math.round(parsedOrig * 100) / 100;
+    }
+  }
+
+  const rawPriceType = String(input?.priceType || '').trim().toUpperCase() as HomepageServicePriceType;
+  const priceType = VALID_SERVICE_PRICE_TYPES.has(rawPriceType) ? rawPriceType : null;
+
   const rawDest = typeof input?.destinationUrl === 'string' ? input.destinationUrl.trim() : '';
   let destinationUrl: string | null = null;
   if (rawDest) {
@@ -5237,31 +6183,52 @@ function parseValidatedManualShowcaseInput(
   }
 
   return {
+    itemKind: sectionType === 'SERVICES' ? 'SERVICE' : 'PRODUCT',
     title,
     imageUrl,
     shortDescription: sanitizeOptionalText(input?.shortDescription, 320),
     price,
+    originalPrice,
+    priceType,
     category: sanitizeOptionalText(input?.category, 80),
+    brand: sanitizeOptionalText(input?.brand, 80),
+    model: sanitizeOptionalText(input?.model, 120),
+    deviceType: sanitizeOptionalText(input?.deviceType, 60),
+    estimatedTime: sanitizeOptionalText(input?.estimatedTime, 80),
     destinationUrl,
     linkedProductId,
     isActive: input?.isActive !== undefined ? Boolean(input.isActive) : true,
   };
 }
 
-export async function addHomepageShowcaseItems(
+export async function addItemsToHomepageShowcaseSection(
+  sectionId: string,
   input: any,
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<{ payload: HomepageShowcaseAdminPayload; addedCount: number; skippedDuplicates: number }> {
-  const [current, products] = await Promise.all([
+  const [current, products, services] = await Promise.all([
     readRawHomepageShowcaseState(),
     listShopProducts(),
+    listRepairServicesForShowcase(),
   ]);
-  const productMap = new Map(products.map((p) => [p.id, p]));
-  const now = new Date().toISOString();
-  const nextItems = [...current.items];
 
+  const sectionIdx = current.sections.findIndex((s) => s.id === sectionId);
+  if (sectionIdx === -1) {
+    throw Object.assign(new Error('Homepage showcase section not found.'), { status: 404 });
+  }
+
+  const section = current.sections[sectionIdx];
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const serviceMap = new Map(services.map((s) => [s.id, s]));
+  const now = new Date().toISOString();
+  const nextItems = [...section.items];
   const rawType = String(input?.itemType || '').trim().toUpperCase();
-  if (rawType === 'EXISTING_PRODUCT' || Array.isArray(input?.productIds) || input?.productId) {
+
+  if (
+    rawType === 'EXISTING_PRODUCT' ||
+    Array.isArray(input?.productIds) ||
+    Boolean(input?.productId)
+  ) {
     const requestedIds: string[] = Array.from(
       new Set(
         (Array.isArray(input?.productIds)
@@ -5303,13 +6270,21 @@ export async function addHomepageShowcaseItems(
         id: uuidv4(),
         itemType: 'EXISTING_PRODUCT',
         productId,
+        serviceId: null,
+        itemKind: 'PRODUCT',
         displayOrder: nextItems.length + 1,
         isActive: input?.isActive !== undefined ? Boolean(input.isActive) : true,
         title: null,
         imageUrl: null,
         shortDescription: null,
         price: null,
+        originalPrice: null,
+        priceType: null,
         category: null,
+        brand: null,
+        model: null,
+        deviceType: null,
+        estimatedTime: null,
         destinationUrl: null,
         linkedProductId: null,
         createdAt: now,
@@ -5319,34 +6294,149 @@ export async function addHomepageShowcaseItems(
     }
 
     if (addedCount === 0 && skippedDuplicates > 0) {
-      throw Object.assign(new Error('Selected product(s) are already in the Homepage Showcase.'), {
+      throw Object.assign(new Error('Selected product(s) are already in this section.'), {
         status: 409,
       });
     }
 
-    await persistHomepageShowcaseState(current.config, nextItems, actor);
-    const payload = await getHomepageShowcaseAdmin();
-    return { payload, addedCount, skippedDuplicates };
+    const nextSections = [...current.sections];
+    nextSections[sectionIdx] = {
+      ...section,
+      items: nextItems,
+      updatedAt: now,
+    };
+
+    await persistHomepageShowcaseState(
+      { sections: nextSections, staticSlots: current.staticSlots },
+      actor
+    );
+    return { payload: await getHomepageShowcaseAdmin(), addedCount, skippedDuplicates };
   }
 
-  const manualFields = parseValidatedManualShowcaseInput(input, productMap);
+  if (
+    rawType === 'EXISTING_SERVICE' ||
+    Array.isArray(input?.serviceIds) ||
+    Boolean(input?.serviceId)
+  ) {
+    const requestedIds: string[] = Array.from(
+      new Set(
+        (Array.isArray(input?.serviceIds)
+          ? input.serviceIds
+          : input?.serviceId
+          ? [input.serviceId]
+          : []
+        )
+          .map((id: any) => sanitizeSafeText(id, 80))
+          .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      )
+    );
+
+    if (requestedIds.length === 0) {
+      throw Object.assign(new Error('Select at least one repair service to add.'), { status: 400 });
+    }
+
+    const existingServiceIds = new Set(
+      nextItems
+        .filter((item) => item.itemType === 'EXISTING_SERVICE' && item.serviceId)
+        .map((item) => item.serviceId as string)
+    );
+
+    let addedCount = 0;
+    let skippedDuplicates = 0;
+
+    for (const serviceId of requestedIds) {
+      if (!serviceMap.has(serviceId)) {
+        throw Object.assign(
+          new Error(`Repair service (${serviceId}) was not found in the repair price catalog.`),
+          { status: 404 }
+        );
+      }
+      if (existingServiceIds.has(serviceId)) {
+        skippedDuplicates += 1;
+        continue;
+      }
+      existingServiceIds.add(serviceId);
+      const customImageUrl =
+        typeof input?.imageUrl === 'string' && isValidShopImageUrl(input.imageUrl.trim())
+          ? input.imageUrl.trim()
+          : null;
+
+      nextItems.push({
+        id: uuidv4(),
+        itemType: 'EXISTING_SERVICE',
+        productId: null,
+        serviceId,
+        itemKind: 'SERVICE',
+        displayOrder: nextItems.length + 1,
+        isActive: input?.isActive !== undefined ? Boolean(input.isActive) : true,
+        title: null,
+        imageUrl: customImageUrl,
+        shortDescription: null,
+        price: null,
+        originalPrice: null,
+        priceType: null,
+        category: null,
+        brand: null,
+        model: null,
+        deviceType: null,
+        estimatedTime: null,
+        destinationUrl: null,
+        linkedProductId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      addedCount += 1;
+    }
+
+    if (addedCount === 0 && skippedDuplicates > 0) {
+      throw Object.assign(new Error('Selected repair service(s) are already in this section.'), {
+        status: 409,
+      });
+    }
+
+    const nextSections = [...current.sections];
+    nextSections[sectionIdx] = {
+      ...section,
+      items: nextItems,
+      updatedAt: now,
+    };
+
+    await persistHomepageShowcaseState(
+      { sections: nextSections, staticSlots: current.staticSlots },
+      actor
+    );
+    return { payload: await getHomepageShowcaseAdmin(), addedCount, skippedDuplicates };
+  }
+
+  const manualFields = parseValidatedManualShowcaseInput(input, productMap, section.sectionType);
   nextItems.push({
     id: uuidv4(),
     itemType: 'MANUAL',
     productId: null,
+    serviceId: null,
     displayOrder: nextItems.length + 1,
     createdAt: now,
     updatedAt: now,
     ...manualFields,
   });
 
-  await persistHomepageShowcaseState(current.config, nextItems, actor);
-  const payload = await getHomepageShowcaseAdmin();
-  return { payload, addedCount: 1, skippedDuplicates: 0 };
+  const nextSections = [...current.sections];
+  nextSections[sectionIdx] = {
+    ...section,
+    items: nextItems,
+    updatedAt: now,
+  };
+
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
+  return { payload: await getHomepageShowcaseAdmin(), addedCount: 1, skippedDuplicates: 0 };
 }
 
-export async function updateHomepageShowcaseItem(
-  id: string,
+export async function updateItemInHomepageShowcaseSection(
+  sectionId: string,
+  itemId: string,
   input: any,
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<HomepageShowcaseAdminPayload> {
@@ -5354,85 +6444,146 @@ export async function updateHomepageShowcaseItem(
     readRawHomepageShowcaseState(),
     listShopProducts(),
   ]);
-  const idx = current.items.findIndex((item) => item.id === id);
-  if (idx === -1) {
+
+  const sectionIdx = current.sections.findIndex((s) => s.id === sectionId);
+  if (sectionIdx === -1) {
+    throw Object.assign(new Error('Homepage showcase section not found.'), { status: 404 });
+  }
+
+  const section = current.sections[sectionIdx];
+  const itemIdx = section.items.findIndex((item) => item.id === itemId);
+  if (itemIdx === -1) {
     throw Object.assign(new Error('Homepage showcase item not found.'), { status: 404 });
   }
 
-  const existing = current.items[idx];
+  const existing = section.items[itemIdx];
   const productMap = new Map(products.map((p) => [p.id, p]));
   const now = new Date().toISOString();
+  const nextItems = [...section.items];
 
   if (existing.itemType === 'EXISTING_PRODUCT') {
-    const nextIsActive =
-      input?.isActive !== undefined ? Boolean(input.isActive) : existing.isActive;
-    const nextItems = [...current.items];
-    nextItems[idx] = {
+    nextItems[itemIdx] = {
       ...existing,
-      isActive: nextIsActive,
+      isActive: input?.isActive !== undefined ? Boolean(input.isActive) : existing.isActive,
       updatedAt: now,
     };
-    await persistHomepageShowcaseState(current.config, nextItems, actor);
-    return getHomepageShowcaseAdmin();
+  } else if (existing.itemType === 'EXISTING_SERVICE') {
+    let nextImageUrl = existing.imageUrl ?? null;
+    if (input?.imageUrl !== undefined) {
+      const rawImg = typeof input.imageUrl === 'string' ? input.imageUrl.trim() : '';
+      if (!rawImg) {
+        nextImageUrl = null;
+      } else if (!isValidShopImageUrl(rawImg)) {
+        throw Object.assign(
+          new Error('Image URL must be a valid uploaded asset or safe HTTPS image link.'),
+          { status: 400 }
+        );
+      } else {
+        nextImageUrl = rawImg;
+      }
+    }
+    nextItems[itemIdx] = {
+      ...existing,
+      imageUrl: nextImageUrl,
+      isActive: input?.isActive !== undefined ? Boolean(input.isActive) : existing.isActive,
+      updatedAt: now,
+    };
+  } else {
+    const mergedInput = {
+      title: input?.title !== undefined ? input.title : existing.title,
+      imageUrl: input?.imageUrl !== undefined ? input.imageUrl : existing.imageUrl,
+      shortDescription:
+        input?.shortDescription !== undefined ? input.shortDescription : existing.shortDescription,
+      price: input?.price !== undefined ? input.price : existing.price,
+      originalPrice:
+        input?.originalPrice !== undefined ? input.originalPrice : existing.originalPrice,
+      priceType: input?.priceType !== undefined ? input.priceType : existing.priceType,
+      category: input?.category !== undefined ? input.category : existing.category,
+      brand: input?.brand !== undefined ? input.brand : existing.brand,
+      model: input?.model !== undefined ? input.model : existing.model,
+      deviceType: input?.deviceType !== undefined ? input.deviceType : existing.deviceType,
+      estimatedTime:
+        input?.estimatedTime !== undefined ? input.estimatedTime : existing.estimatedTime,
+      destinationUrl:
+        input?.destinationUrl !== undefined ? input.destinationUrl : existing.destinationUrl,
+      linkedProductId:
+        input?.linkedProductId !== undefined ? input.linkedProductId : existing.linkedProductId,
+      isActive: input?.isActive !== undefined ? input.isActive : existing.isActive,
+    };
+
+    const manualFields = parseValidatedManualShowcaseInput(
+      mergedInput,
+      productMap,
+      section.sectionType
+    );
+    nextItems[itemIdx] = {
+      ...existing,
+      ...manualFields,
+      updatedAt: now,
+    };
   }
 
-  const mergedInput = {
-    title: input?.title !== undefined ? input.title : existing.title,
-    imageUrl: input?.imageUrl !== undefined ? input.imageUrl : existing.imageUrl,
-    shortDescription:
-      input?.shortDescription !== undefined ? input.shortDescription : existing.shortDescription,
-    price: input?.price !== undefined ? input.price : existing.price,
-    category: input?.category !== undefined ? input.category : existing.category,
-    destinationUrl:
-      input?.destinationUrl !== undefined ? input.destinationUrl : existing.destinationUrl,
-    linkedProductId:
-      input?.linkedProductId !== undefined ? input.linkedProductId : existing.linkedProductId,
-    isActive: input?.isActive !== undefined ? input.isActive : existing.isActive,
-  };
+  const nextSections = [...current.sections];
+  nextSections[sectionIdx] = { ...section, items: nextItems, updatedAt: now };
 
-  const manualFields = parseValidatedManualShowcaseInput(mergedInput, productMap);
-  const nextItems = [...current.items];
-  nextItems[idx] = {
-    ...existing,
-    ...manualFields,
-    updatedAt: now,
-  };
-
-  await persistHomepageShowcaseState(current.config, nextItems, actor);
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
   return getHomepageShowcaseAdmin();
 }
 
-export async function toggleHomepageShowcaseItemStatus(
-  id: string,
+export async function toggleItemStatusInHomepageShowcaseSection(
+  sectionId: string,
+  itemId: string,
   isActive: boolean | undefined,
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<HomepageShowcaseAdminPayload> {
   const current = await readRawHomepageShowcaseState();
-  const idx = current.items.findIndex((item) => item.id === id);
-  if (idx === -1) {
+  const sectionIdx = current.sections.findIndex((s) => s.id === sectionId);
+  if (sectionIdx === -1) {
+    throw Object.assign(new Error('Homepage showcase section not found.'), { status: 404 });
+  }
+  const section = current.sections[sectionIdx];
+  const itemIdx = section.items.findIndex((i) => i.id === itemId);
+  if (itemIdx === -1) {
     throw Object.assign(new Error('Homepage showcase item not found.'), { status: 404 });
   }
 
-  const nextItems = [...current.items];
-  nextItems[idx] = {
-    ...nextItems[idx],
-    isActive: isActive !== undefined ? Boolean(isActive) : !nextItems[idx].isActive,
-    updatedAt: new Date().toISOString(),
+  const now = new Date().toISOString();
+  const nextItems = [...section.items];
+  nextItems[itemIdx] = {
+    ...nextItems[itemIdx],
+    isActive: isActive !== undefined ? Boolean(isActive) : !nextItems[itemIdx].isActive,
+    updatedAt: now,
   };
 
-  await persistHomepageShowcaseState(current.config, nextItems, actor);
+  const nextSections = [...current.sections];
+  nextSections[sectionIdx] = { ...section, items: nextItems, updatedAt: now };
+
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
   return getHomepageShowcaseAdmin();
 }
 
-export async function reorderHomepageShowcaseItems(
+export async function reorderItemsInHomepageShowcaseSection(
+  sectionId: string,
   orderedIds: string[],
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<HomepageShowcaseAdminPayload> {
   const current = await readRawHomepageShowcaseState();
+  const sectionIdx = current.sections.findIndex((s) => s.id === sectionId);
+  if (sectionIdx === -1) {
+    throw Object.assign(new Error('Homepage showcase section not found.'), { status: 404 });
+  }
+
+  const section = current.sections[sectionIdx];
   const cleanOrdered = Array.isArray(orderedIds)
     ? orderedIds.map((id) => sanitizeSafeText(id, 80)).filter(Boolean)
     : [];
-  const itemById = new Map(current.items.map((item) => [item.id, item]));
+  const itemById = new Map(section.items.map((item) => [item.id, item]));
   const reordered: HomepageShowcaseItemRecord[] = [];
   const seen = new Set<string>();
 
@@ -5443,21 +6594,364 @@ export async function reorderHomepageShowcaseItems(
       seen.add(id);
     }
   }
-
-  for (const item of current.items) {
+  for (const item of section.items) {
     if (!seen.has(item.id)) {
       reordered.push(item);
     }
   }
 
+  const now = new Date().toISOString();
   const numbered = reordered.map((item, idx) => ({
     ...item,
     displayOrder: idx + 1,
-    updatedAt: new Date().toISOString(),
+    updatedAt: now,
   }));
 
-  await persistHomepageShowcaseState(current.config, numbered, actor);
+  const nextSections = [...current.sections];
+  nextSections[sectionIdx] = { ...section, items: numbered, updatedAt: now };
+
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
   return getHomepageShowcaseAdmin();
+}
+
+export async function deleteItemFromHomepageShowcaseSection(
+  sectionId: string,
+  itemId: string,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  const sectionIdx = current.sections.findIndex((s) => s.id === sectionId);
+  if (sectionIdx === -1) {
+    throw Object.assign(new Error('Homepage showcase section not found.'), { status: 404 });
+  }
+
+  const section = current.sections[sectionIdx];
+  if (!section.items.some((item) => item.id === itemId)) {
+    throw Object.assign(new Error('Homepage showcase item not found.'), { status: 404 });
+  }
+
+  const remaining = section.items
+    .filter((item) => item.id !== itemId)
+    .map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+
+  const nextSections = [...current.sections];
+  nextSections[sectionIdx] = {
+    ...section,
+    items: remaining,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+
+// ============================================================================
+// HOMEPAGE STATIC IMAGE SLOTS
+// ============================================================================
+
+function parseValidatedStaticSlotInput(
+  input: any,
+  existing?: HomepageStaticSlotRecord
+): {
+  name: string;
+  heading: string | null;
+  description: string | null;
+  imageUrl: string;
+  mobileImageUrl: string | null;
+  altText: string;
+  destinationUrl: string | null;
+  isExternalUrl: boolean;
+  isActive: boolean;
+  isPublished: boolean;
+} {
+  const name = sanitizeSafeText(
+    input?.name !== undefined ? input.name : input?.title !== undefined ? input.title : existing?.name,
+    120
+  );
+  if (!name || name.length < 2) {
+    throw Object.assign(new Error('Static slot name must be at least 2 characters.'), {
+      status: 400,
+    });
+  }
+
+  const rawImage =
+    input?.imageUrl !== undefined
+      ? typeof input.imageUrl === 'string'
+        ? input.imageUrl.trim()
+        : ''
+      : existing?.imageUrl || '';
+  if (!rawImage || !isValidShopImageUrl(rawImage)) {
+    throw Object.assign(
+      new Error('Static image slot requires a valid uploaded image or HTTPS image URL.'),
+      { status: 400 }
+    );
+  }
+
+  let mobileImageUrl: string | null = existing?.mobileImageUrl ?? null;
+  if (input?.mobileImageUrl !== undefined) {
+    const rawMobile = typeof input.mobileImageUrl === 'string' ? input.mobileImageUrl.trim() : '';
+    if (!rawMobile) {
+      mobileImageUrl = null;
+    } else if (!isValidShopImageUrl(rawMobile)) {
+      throw Object.assign(
+        new Error('Mobile image URL must be a valid uploaded asset or safe HTTPS image link.'),
+        { status: 400 }
+      );
+    } else {
+      mobileImageUrl = rawMobile;
+    }
+  }
+
+  let destinationUrl: string | null = existing?.destinationUrl ?? null;
+  if (input?.destinationUrl !== undefined) {
+    const rawDest = typeof input.destinationUrl === 'string' ? input.destinationUrl.trim() : '';
+    if (!rawDest) {
+      destinationUrl = null;
+    } else {
+      destinationUrl = sanitizeShopCtaUrl(rawDest);
+      if (!destinationUrl) {
+        throw Object.assign(
+          new Error('Destination URL must be an internal /path or valid http(s) URL.'),
+          { status: 400 }
+        );
+      }
+    }
+  }
+
+  const heading =
+    input?.heading !== undefined
+      ? sanitizeOptionalText(input.heading, 140)
+      : existing?.heading ?? null;
+  const description =
+    input?.description !== undefined
+      ? sanitizeOptionalText(input.description, 320)
+      : existing?.description ?? null;
+  const altText =
+    sanitizeSafeText(input?.altText !== undefined ? input.altText : existing?.altText, 240) || name;
+
+  return {
+    name,
+    heading,
+    description,
+    imageUrl: rawImage,
+    mobileImageUrl,
+    altText,
+    destinationUrl,
+    isExternalUrl: Boolean(destinationUrl && /^https?:\/\//i.test(destinationUrl)),
+    isActive: input?.isActive !== undefined ? Boolean(input.isActive) : existing?.isActive ?? true,
+    isPublished:
+      input?.isPublished !== undefined ? Boolean(input.isPublished) : existing?.isPublished ?? true,
+  };
+}
+
+export async function createHomepageStaticSlot(
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<{ payload: HomepageShowcaseAdminPayload; slotId: string }> {
+  const current = await readRawHomepageShowcaseState();
+  const fields = parseValidatedStaticSlotInput(input);
+  const now = new Date().toISOString();
+  const slotId = uuidv4();
+
+  const created: HomepageStaticSlotRecord = {
+    id: slotId,
+    ...fields,
+    displayOrder: current.staticSlots.length + 1,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await persistHomepageShowcaseState(
+    { sections: current.sections, staticSlots: [...current.staticSlots, created] },
+    actor
+  );
+
+  return {
+    payload: await getHomepageShowcaseAdmin(),
+    slotId,
+  };
+}
+
+export async function updateHomepageStaticSlot(
+  slotId: string,
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  const idx = current.staticSlots.findIndex((s) => s.id === slotId);
+  if (idx === -1) {
+    throw Object.assign(new Error('Static image slot not found.'), { status: 404 });
+  }
+
+  const existing = current.staticSlots[idx];
+  const fields = parseValidatedStaticSlotInput(input, existing);
+  const nextSlots = [...current.staticSlots];
+  nextSlots[idx] = {
+    ...existing,
+    ...fields,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await persistHomepageShowcaseState(
+    { sections: current.sections, staticSlots: nextSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+
+export async function reorderHomepageStaticSlots(
+  orderedIds: string[],
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  const cleanOrdered = Array.isArray(orderedIds)
+    ? orderedIds.map((id) => sanitizeSafeText(id, 80)).filter(Boolean)
+    : [];
+
+  const byId = new Map(current.staticSlots.map((s) => [s.id, s]));
+  const reordered: HomepageStaticSlotRecord[] = [];
+  const seen = new Set<string>();
+
+  for (const id of cleanOrdered) {
+    const found = byId.get(id);
+    if (found && !seen.has(id)) {
+      reordered.push(found);
+      seen.add(id);
+    }
+  }
+  for (const slot of current.staticSlots) {
+    if (!seen.has(slot.id)) {
+      reordered.push(slot);
+    }
+  }
+
+  const now = new Date().toISOString();
+  const numbered = reordered.map((slot, idx) => ({
+    ...slot,
+    displayOrder: idx + 1,
+    updatedAt: now,
+  }));
+
+  await persistHomepageShowcaseState(
+    { sections: current.sections, staticSlots: numbered },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+
+export async function deleteHomepageStaticSlot(
+  slotId: string,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  if (!current.staticSlots.some((s) => s.id === slotId)) {
+    throw Object.assign(new Error('Static image slot not found.'), { status: 404 });
+  }
+
+  const remaining = current.staticSlots
+    .filter((s) => s.id !== slotId)
+    .map((s, idx) => ({ ...s, displayOrder: idx + 1 }));
+
+  await persistHomepageShowcaseState(
+    { sections: current.sections, staticSlots: remaining },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+
+// ============================================================================
+// BACKWARDS-COMPATIBLE SINGLE-SECTION LEGACY SHOWCASE WRAPPERS
+// ============================================================================
+
+async function ensureDefaultPrimarySection(
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<string> {
+  const current = await readRawHomepageShowcaseState();
+  if (current.sections.length > 0) {
+    return current.sections[0].id;
+  }
+  const { sectionId } = await createHomepageShowcaseSection(
+    {
+      title: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.heading,
+      subtitle: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.subtitle,
+      sectionType: 'PRODUCTS',
+      layout: 'HORIZONTAL',
+      maxItems: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.maxItems,
+      isActive: true,
+      isPublished: true,
+    },
+    actor
+  );
+  return sectionId;
+}
+
+export async function updateHomepageShowcaseConfig(
+  input: Partial<HomepageShowcaseConfig>,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const sectionId = await ensureDefaultPrimarySection(actor);
+  return updateHomepageShowcaseSection(
+    sectionId,
+    {
+      title: input?.heading,
+      subtitle: input?.subtitle,
+      maxItems: input?.maxItems,
+      isActive: input?.enabled,
+      isPublished: input?.enabled,
+    },
+    actor
+  );
+}
+
+export async function addHomepageShowcaseItems(
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<{ payload: HomepageShowcaseAdminPayload; addedCount: number; skippedDuplicates: number }> {
+  const sectionId = await ensureDefaultPrimarySection(actor);
+  return addItemsToHomepageShowcaseSection(sectionId, input, actor);
+}
+
+export async function updateHomepageShowcaseItem(
+  id: string,
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  const owner = current.sections.find((s) => s.items.some((i) => i.id === id));
+  if (!owner) {
+    throw Object.assign(new Error('Homepage showcase item not found.'), { status: 404 });
+  }
+  return updateItemInHomepageShowcaseSection(owner.id, id, input, actor);
+}
+
+export async function toggleHomepageShowcaseItemStatus(
+  id: string,
+  isActive: boolean | undefined,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  const owner = current.sections.find((s) => s.items.some((i) => i.id === id));
+  if (!owner) {
+    throw Object.assign(new Error('Homepage showcase item not found.'), { status: 404 });
+  }
+  return toggleItemStatusInHomepageShowcaseSection(owner.id, id, isActive, actor);
+}
+
+export async function reorderHomepageShowcaseItems(
+  orderedIds: string[],
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  if (current.sections.length === 0) {
+    throw Object.assign(new Error('Homepage showcase section not found.'), { status: 404 });
+  }
+  return reorderItemsInHomepageShowcaseSection(current.sections[0].id, orderedIds, actor);
 }
 
 export async function deleteHomepageShowcaseItem(
@@ -5465,17 +6959,11 @@ export async function deleteHomepageShowcaseItem(
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<HomepageShowcaseAdminPayload> {
   const current = await readRawHomepageShowcaseState();
-  const exists = current.items.some((item) => item.id === id);
-  if (!exists) {
+  const owner = current.sections.find((s) => s.items.some((i) => i.id === id));
+  if (!owner) {
     throw Object.assign(new Error('Homepage showcase item not found.'), { status: 404 });
   }
-
-  const remaining = current.items
-    .filter((item) => item.id !== id)
-    .map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
-
-  await persistHomepageShowcaseState(current.config, remaining, actor);
-  return getHomepageShowcaseAdmin();
+  return deleteItemFromHomepageShowcaseSection(owner.id, id, actor);
 }
 
 async function pruneDeletedProductFromHomepageShowcase(
@@ -5484,24 +6972,35 @@ async function pruneDeletedProductFromHomepageShowcase(
 ): Promise<void> {
   const current = await readRawHomepageShowcaseState();
   let changed = false;
-  const cleaned = current.items
-    .filter((item) => {
-      if (item.itemType === 'EXISTING_PRODUCT' && item.productId === deletedProductId) {
-        changed = true;
-        return false;
-      }
-      return true;
-    })
-    .map((item) => {
-      if (item.itemType === 'MANUAL' && item.linkedProductId === deletedProductId) {
-        changed = true;
-        return { ...item, linkedProductId: null, updatedAt: new Date().toISOString() };
-      }
-      return item;
-    });
+  const now = new Date().toISOString();
+
+  const nextSections = current.sections.map((section) => {
+    const cleanedItems = section.items
+      .filter((item) => {
+        if (item.itemType === 'EXISTING_PRODUCT' && item.productId === deletedProductId) {
+          changed = true;
+          return false;
+        }
+        return true;
+      })
+      .map((item) => {
+        if (item.itemType === 'MANUAL' && item.linkedProductId === deletedProductId) {
+          changed = true;
+          return { ...item, linkedProductId: null, updatedAt: now };
+        }
+        return item;
+      });
+    return {
+      ...section,
+      items: cleanedItems.map((item, idx) => ({ ...item, displayOrder: idx + 1 })),
+    };
+  });
 
   if (changed) {
-    await persistHomepageShowcaseState(current.config, cleaned, actor);
+    await persistHomepageShowcaseState(
+      { sections: nextSections, staticSlots: current.staticSlots },
+      actor
+    );
   }
 }
 

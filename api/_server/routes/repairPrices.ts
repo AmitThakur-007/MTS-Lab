@@ -12,6 +12,7 @@ import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { sanitizeServiceDescription } from '../../../src/lib/warrantyPolicy';
 import { sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
 import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
+import { registerRepairServicesLoaderForShowcase } from '../services/shopStorage';
 import {
   IMPORT_MAX_FILE_SIZE_BYTES,
   parseServiceItem as parseServiceItemBase,
@@ -185,6 +186,8 @@ function getOverlayContext(): RepairPriceOverlayContext {
     notifyChanged: notifyRepairPricesChanged,
   };
 }
+
+registerRepairServicesLoaderForShowcase(() => loadAllRepairPricesSnapshot(getOverlayContext()));
 
 const importUpload = multer({
   storage: multer.memoryStorage(),

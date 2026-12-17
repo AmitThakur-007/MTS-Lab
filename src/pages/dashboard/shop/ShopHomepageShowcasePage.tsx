@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
@@ -8,46 +8,44 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { DestructiveConfirmDialog } from '@/components/common/DestructiveConfirmDialog';
 import { SafeImage } from '@/components/common/SafeImage';
-import { HorizontalScrollStrip } from '@/components/common/HorizontalScrollStrip';
-import { ShowcaseProductCard } from '@/components/shop/HomepageProductsShowcaseSection';
+import {
+  HomepageShowcaseSectionView,
+  ShowcaseStaticSlotsBlock,
+} from '@/components/shop/HomepageProductsShowcaseSection';
 import { ShopHomepageShowcaseDashboardSkeleton } from '@/components/shop/ShopSkeletons';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
+  ShowcaseSectionFormDialog,
+  ShowcaseExistingProductPickerDialog,
+  ShowcaseExistingServicePickerDialog,
+  ShowcaseManualItemDialog,
+  ShowcaseStaticSlotDialog,
+  type SectionFormValues,
+  type ManualItemFormValues,
+  type StaticSlotFormValues,
+} from '@/components/shop/ShopShowcaseModals';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { formatNPR } from '@/lib/format';
-import {
-  uploadOptimizedShopImage,
-  validateShopImageFile,
-} from '@/lib/shopImageOptimizer';
+import { getCategoryInfo } from '@/lib/serviceCardStyle';
 import { toast } from 'sonner';
 import {
-  DEFAULT_HOMEPAGE_SHOWCASE_CONFIG,
-  SHOP_PRODUCT_STATUS_LABELS,
   getShopCapabilitiesForRole,
-  getPublicShopProductEffectivePrice,
   type HomepageShowcaseAdminPayload,
-  type HomepageShowcaseConfig,
-  type HomepageShowcasePublicPayload,
+  type HomepageShowcaseLinkedServiceSummary,
   type HomepageShowcaseResolvedItem,
+  type HomepageShowcaseResolvedSection,
+  type HomepageStaticSlotRecord,
   type ShopCategoryRecord,
   type ShopMediaRecord,
   type ShopProductRecord,
 } from '@/types/shop';
 import {
   Package,
+  Wrench,
   Plus,
   Search,
   Edit,
@@ -56,42 +54,30 @@ import {
   ArrowDown,
   GripVertical,
   Eye,
-  EyeOff,
-  Save,
-  RotateCcw,
-  Loader2,
+  Copy,
   ShieldCheck,
   AlertTriangle,
   ExternalLink,
   ShoppingBag,
-  Upload,
   Images,
-  Check,
   LayoutList,
-  X,
+  Rows3,
+  LayoutGrid,
+  Smartphone,
+  Tablet,
+  Monitor,
+  Layers,
+  Image as ImageIcon,
 } from 'lucide-react';
 
-interface ManualFormState {
-  title: string;
-  imageUrl: string;
-  category: string;
-  shortDescription: string;
-  price: string;
-  destinationUrl: string;
-  linkedProductId: string;
-  isActive: boolean;
-}
+type BuilderTab = 'overview' | 'sections' | 'static-slots' | 'preview';
+type PreviewViewport = 'mobile' | 'tablet' | 'desktop';
 
-const EMPTY_MANUAL_FORM: ManualFormState = {
-  title: '',
-  imageUrl: '',
-  category: '',
-  shortDescription: '',
-  price: '',
-  destinationUrl: '',
-  linkedProductId: '',
-  isActive: true,
-};
+type DeleteTarget =
+  | { kind: 'SECTION'; section: HomepageShowcaseResolvedSection }
+  | { kind: 'ITEM'; sectionId: string; item: HomepageShowcaseResolvedItem }
+  | { kind: 'SLOT'; slot: HomepageStaticSlotRecord }
+  | null;
 
 export default function ShopHomepageShowcasePage() {
   const { user } = useAuthStore();
@@ -100,70 +86,66 @@ export default function ShopHomepageShowcasePage() {
   const canEdit = capabilities.canManageSettings;
 
   const [showcase, setShowcase] = useState<HomepageShowcaseAdminPayload | null>(null);
-  const [configDraft, setConfigDraft] = useState<HomepageShowcaseConfig>(
-    DEFAULT_HOMEPAGE_SHOWCASE_CONFIG
-  );
-  const [configSnapshot, setConfigSnapshot] = useState<string>(
-    JSON.stringify({
-      enabled: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.enabled,
-      heading: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.heading,
-      subtitle: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.subtitle || '',
-      maxItems: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.maxItems,
-    })
-  );
   const [loading, setLoading] = useState(true);
-  const [savingConfig, setSavingConfig] = useState(false);
-  const [mutatingOrder, setMutatingOrder] = useState(false);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-  // List filter & preview states
-  const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'ALL' | 'EXISTING_PRODUCT' | 'MANUAL'>('ALL');
-  const [showLivePreview, setShowLivePreview] = useState(false);
-  const [previewFailedKeys, setPreviewFailedKeys] = useState<Set<string>>(() => new Set());
-  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<BuilderTab>('sections');
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
 
-  // Existing Catalog Product Picker modal
-  const [pickerOpen, setPickerOpen] = useState(false);
+  // Item search & filtering inside active section
+  const [itemSearch, setItemSearch] = useState('');
+  const [itemSourceFilter, setItemSourceFilter] = useState<'ALL' | 'EXISTING' | 'MANUAL'>('ALL');
+  const [draggedSectionId, setDraggedSectionId] = useState<string | null>(null);
+  const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
+
+  // Preview state
+  const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
+  const [previewIncludeDrafts, setPreviewIncludeDrafts] = useState(false);
+  const [previewFailedKeys, setPreviewFailedKeys] = useState<Set<string>>(() => new Set());
+
+  // Catalog, Services & Media Library lazy caches
   const [catalogProducts, setCatalogProducts] = useState<ShopProductRecord[]>([]);
   const [catalogCategories, setCatalogCategories] = useState<ShopCategoryRecord[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
-  const [pickerSearch, setPickerSearch] = useState('');
-  const [pickerCategory, setPickerCategory] = useState('ALL');
-  const [pickerStatus, setPickerStatus] = useState<'ALL' | 'PUBLISHED' | 'DRAFT' | 'UNPUBLISHED'>('PUBLISHED');
-  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
-  const [addingExisting, setAddingExisting] = useState(false);
-
-  // Manual Item modal
-  const [manualModalOpen, setManualModalOpen] = useState(false);
-  const [editingManualItem, setEditingManualItem] = useState<HomepageShowcaseResolvedItem | null>(null);
-  const [manualForm, setManualForm] = useState<ManualFormState>(EMPTY_MANUAL_FORM);
-  const [savingManual, setSavingManual] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [uploadStage, setUploadStage] = useState<'optimizing' | 'uploading' | null>(null);
-  const [showMediaPicker, setShowMediaPicker] = useState(false);
+  const [catalogServices, setCatalogServices] = useState<HomepageShowcaseLinkedServiceSummary[]>([]);
+  const [loadingServices, setLoadingServices] = useState(false);
   const [mediaAssets, setMediaAssets] = useState<ShopMediaRecord[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Remove confirmation dialog
-  const [deleteTarget, setDeleteTarget] = useState<HomepageShowcaseResolvedItem | null>(null);
+  // Modal & Mutation state
+  const [sectionModalOpen, setSectionModalOpen] = useState(false);
+  const [editingSection, setEditingSection] = useState<HomepageShowcaseResolvedSection | null>(null);
+  const [savingSection, setSavingSection] = useState(false);
 
-  const syncFromPayload = useCallback((payload: HomepageShowcaseAdminPayload) => {
+  const [productPickerOpen, setProductPickerOpen] = useState(false);
+  const [servicePickerOpen, setServicePickerOpen] = useState(false);
+  const [addingExisting, setAddingExisting] = useState(false);
+
+  const [manualDialogOpen, setManualDialogOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<HomepageShowcaseResolvedItem | null>(null);
+  const [savingManualItem, setSavingManualItem] = useState(false);
+
+  const [slotDialogOpen, setSlotDialogOpen] = useState(false);
+  const [editingSlot, setEditingSlot] = useState<HomepageStaticSlotRecord | null>(null);
+  const [savingSlot, setSavingSlot] = useState(false);
+
+  const [mutatingOrder, setMutatingOrder] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
+
+  const syncFromPayload = useCallback((payload: HomepageShowcaseAdminPayload, preferredSectionId?: string) => {
     setShowcase(payload);
-    const cfg = payload.config || DEFAULT_HOMEPAGE_SHOWCASE_CONFIG;
-    setConfigDraft(cfg);
-    setConfigSnapshot(
-      JSON.stringify({
-        enabled: cfg.enabled,
-        heading: cfg.heading,
-        subtitle: cfg.subtitle || '',
-        maxItems: cfg.maxItems,
-      })
-    );
     setLastUpdated(new Date());
+    setSelectedSectionId((prev) => {
+      if (preferredSectionId && payload.sections.some((s) => s.id === preferredSectionId)) {
+        return preferredSectionId;
+      }
+      if (prev && payload.sections.some((s) => s.id === prev)) {
+        return prev;
+      }
+      return payload.sections[0]?.id ?? null;
+    });
   }, []);
 
   const fetchShowcase = useCallback(
@@ -176,7 +158,7 @@ export default function ShopHomepageShowcasePage() {
         });
         syncFromPayload(res);
       } catch (err: any) {
-        setError(err?.message || 'Failed to load Homepage Product Showcase.');
+        setError(err?.message || 'Failed to load Homepage Showcase Builder.');
       } finally {
         setLoading(false);
       }
@@ -188,9 +170,12 @@ export default function ShopHomepageShowcasePage() {
     fetchShowcase();
   }, [fetchShowcase]);
 
-  useRealtimeSync(['product', 'shopproduct', 'shopsettings', 'homepageshowcase'], () => {
-    fetchShowcase(true);
-  });
+  useRealtimeSync(
+    ['product', 'shopproduct', 'repairPrice', 'repairprice', 'price', 'shopsettings', 'homepageshowcase'],
+    () => {
+      fetchShowcase(true);
+    }
+  );
 
   const loadCatalogData = useCallback(async () => {
     setLoadingCatalog(true);
@@ -202,172 +187,304 @@ export default function ShopHomepageShowcasePage() {
       setCatalogProducts(productsRes.products || []);
       setCatalogCategories(categoriesRes.categories || []);
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to load Shop product catalog.');
+      toast.error(err?.message || 'Failed to load Shop catalog.');
     } finally {
       setLoadingCatalog(false);
+    }
+  }, []);
+
+  const loadServicesCatalog = useCallback(async () => {
+    setLoadingServices(true);
+    try {
+      const res = await api.get<{ services: HomepageShowcaseLinkedServiceSummary[] }>(
+        '/shop/homepage-showcase/services',
+        { forceFresh: true }
+      );
+      setCatalogServices(res.services || []);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to load Repair Services catalog.');
+    } finally {
+      setLoadingServices(false);
     }
   }, []);
 
   const loadMediaLibrary = useCallback(async () => {
     setLoadingMedia(true);
     try {
-      const res = await api.get<{ media: ShopMediaRecord[] }>('/shop/media?limit=100', {
+      const res = await api.get<{ media: ShopMediaRecord[] }>('/shop/media?limit=120', {
         forceFresh: true,
       });
       setMediaAssets(res.media || []);
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to load Media Library.');
+      toast.error(err?.message || 'Failed to load Shop Media Library.');
     } finally {
       setLoadingMedia(false);
     }
   }, []);
 
-  const items = showcase?.items || [];
+  const handleRequestMediaLibrary = useCallback(() => {
+    if (mediaAssets.length === 0 && !loadingMedia) {
+      loadMediaLibrary();
+    }
+  }, [mediaAssets.length, loadingMedia, loadMediaLibrary]);
+
+  const sections = showcase?.sections || [];
+  const staticSlots = showcase?.staticSlots || [];
   const counts = showcase?.counts || {
     total: 0,
     active: 0,
     existingProducts: 0,
+    existingServices: 0,
     manualItems: 0,
     unavailableSource: 0,
+    totalSections: 0,
+    activeSections: 0,
+    publishedSections: 0,
+    productSections: 0,
+    serviceSections: 0,
+    staticSlots: 0,
+    activeStaticSlots: 0,
+    publishedStaticSlots: 0,
   };
 
-  const currentConfigComparable = JSON.stringify({
-    enabled: configDraft.enabled,
-    heading: configDraft.heading,
-    subtitle: configDraft.subtitle || '',
-    maxItems: configDraft.maxItems,
-  });
-  const hasUnsavedConfig = currentConfigComparable !== configSnapshot;
-
-  const existingShowcaseProductIds = useMemo(
-    () =>
-      new Set(
-        items
-          .filter((item) => item.itemType === 'EXISTING_PRODUCT' && item.productId)
-          .map((item) => item.productId as string)
-      ),
-    [items]
+  const activeSection = useMemo(
+    () => sections.find((s) => s.id === selectedSectionId) || sections[0] || null,
+    [sections, selectedSectionId]
   );
 
-  const filteredItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return items.filter((item) => {
-      if (typeFilter !== 'ALL' && item.itemType !== typeFilter) return false;
-      if (!q) return true;
-      return (
-        item.title.toLowerCase().includes(q) ||
-        (item.category || '').toLowerCase().includes(q) ||
-        (item.shortDescription || '').toLowerCase().includes(q) ||
-        (item.product?.sku || '').toLowerCase().includes(q)
-      );
-    });
-  }, [items, searchQuery, typeFilter]);
+  useEffect(() => {
+    setItemSearch('');
+    setItemSourceFilter('ALL');
+  }, [activeSection?.id]);
 
-  const previewPayload: HomepageShowcasePublicPayload = useMemo(() => {
-    const activeEligible = items.filter(
-      (item) => item.isActive && (item.itemType === 'MANUAL' || item.isSourceAvailable)
+  const existingProductIdsInActiveSection = useMemo(() => {
+    if (!activeSection) return new Set<string>();
+    return new Set(
+      activeSection.items
+        .filter((i) => i.itemType === 'EXISTING_PRODUCT' && i.productId)
+        .map((i) => i.productId as string)
     );
-    const maxCount = Math.max(1, Math.min(24, Number(configDraft.maxItems) || 12));
-    return {
-      enabled: configDraft.enabled,
-      heading: configDraft.heading || DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.heading,
-      subtitle: configDraft.subtitle ?? null,
-      maxItems: maxCount,
-      items: activeEligible.slice(0, maxCount),
-      updatedAt: configDraft.updatedAt || new Date().toISOString(),
-    };
-  }, [items, configDraft]);
+  }, [activeSection]);
 
-  const filteredPickerProducts = useMemo(() => {
-    const q = pickerSearch.trim().toLowerCase();
-    return catalogProducts.filter((prod) => {
-      if (pickerStatus !== 'ALL' && prod.status !== pickerStatus) return false;
-      if (
-        pickerCategory !== 'ALL' &&
-        (prod.categoryId || prod.category || '') !== pickerCategory
-      ) {
-        return false;
-      }
+  const existingServiceIdsInActiveSection = useMemo(() => {
+    if (!activeSection) return new Set<string>();
+    return new Set(
+      activeSection.items
+        .filter((i) => i.itemType === 'EXISTING_SERVICE' && i.serviceId)
+        .map((i) => i.serviceId as string)
+    );
+  }, [activeSection]);
+
+  const filteredActiveItems = useMemo(() => {
+    if (!activeSection) return [];
+    const q = itemSearch.trim().toLowerCase();
+    return activeSection.items.filter((item) => {
+      if (itemSourceFilter === 'EXISTING' && item.itemType === 'MANUAL') return false;
+      if (itemSourceFilter === 'MANUAL' && item.itemType !== 'MANUAL') return false;
       if (!q) return true;
-      return (
-        prod.name.toLowerCase().includes(q) ||
-        (prod.sku || '').toLowerCase().includes(q) ||
-        (prod.category || '').toLowerCase().includes(q) ||
-        (prod.brand || '').toLowerCase().includes(q) ||
-        (prod.model || '').toLowerCase().includes(q)
-      );
+      return `${item.title} ${item.category || ''} ${item.brand || ''} ${item.model || ''} ${
+        item.shortDescription || ''
+      }`
+        .toLowerCase()
+        .includes(q);
     });
-  }, [catalogProducts, pickerSearch, pickerCategory, pickerStatus]);
+  }, [activeSection, itemSearch, itemSourceFilter]);
 
-  const handleSaveConfig = async () => {
+  const previewSections = useMemo(() => {
+    return sections
+      .filter((s) => s.isActive && (previewIncludeDrafts || s.isPublished))
+      .map((s) => {
+        const eligibleItems = s.items.filter(
+          (i) => i.isActive && (i.itemType === 'MANUAL' || i.isSourceAvailable)
+        );
+        const capped =
+          s.maxItems && s.maxItems > 0 ? eligibleItems.slice(0, s.maxItems) : eligibleItems;
+        return {
+          ...s,
+          items: capped,
+        };
+      })
+      .filter((s) => s.items.length > 0);
+  }, [sections, previewIncludeDrafts]);
+
+  const previewSlots = useMemo(
+    () =>
+      staticSlots.filter(
+        (slot) => slot.isActive && (previewIncludeDrafts || slot.isPublished) && Boolean(slot.imageUrl)
+      ),
+    [staticSlots, previewIncludeDrafts]
+  );
+
+  // --- SECTION HANDLERS ---
+
+  const handleOpenCreateSection = () => {
     if (!canEdit) return;
-    if (!configDraft.heading.trim()) {
-      toast.error('Section heading cannot be empty.');
+    setEditingSection(null);
+    setSectionModalOpen(true);
+  };
+
+  const handleOpenEditSection = (section: HomepageShowcaseResolvedSection) => {
+    if (!canEdit) return;
+    setEditingSection(section);
+    setSectionModalOpen(true);
+  };
+
+  const handleSubmitSectionForm = async (values: SectionFormValues) => {
+    if (!canEdit) return;
+    setSavingSection(true);
+    try {
+      const body = {
+        title: values.title.trim(),
+        subtitle: values.subtitle.trim() || null,
+        sectionType: values.sectionType,
+        layout: values.layout,
+        maxItems: values.maxItems.trim() ? Number(values.maxItems.trim()) : null,
+        isActive: values.isActive,
+        isPublished: values.isPublished,
+        ctaLabel: values.ctaLabel.trim() || null,
+        ctaUrl: values.ctaUrl.trim() || null,
+      };
+
+      if (editingSection) {
+        const res = await api.put<HomepageShowcaseAdminPayload>(
+          `/shop/homepage-showcase/sections/${editingSection.id}`,
+          body
+        );
+        syncFromPayload(res, editingSection.id);
+        toast.success(`Updated section "${values.title.trim()}".`);
+      } else {
+        const res = await api.post<{ payload: HomepageShowcaseAdminPayload; sectionId: string }>(
+          '/shop/homepage-showcase/sections',
+          body
+        );
+        syncFromPayload(res.payload, res.sectionId);
+        setActiveTab('sections');
+        toast.success(`Created section "${values.title.trim()}".`);
+      }
+      setSectionModalOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save showcase section.');
+    } finally {
+      setSavingSection(false);
+    }
+  };
+
+  const handleQuickUpdateSection = async (
+    section: HomepageShowcaseResolvedSection,
+    patch: Partial<{ layout: 'HORIZONTAL' | 'GRID'; isActive: boolean; isPublished: boolean }>
+  ) => {
+    if (!canEdit) return;
+    const key = `section:${section.id}`;
+    setBusyKey(key);
+    try {
+      const res = await api.put<HomepageShowcaseAdminPayload>(
+        `/shop/homepage-showcase/sections/${section.id}`,
+        patch
+      );
+      syncFromPayload(res, section.id);
+      if (patch.layout) {
+        toast.success(
+          `"${section.title}" switched to ${patch.layout === 'GRID' ? 'Normal Grid' : 'Horizontal Scroll'} layout.`
+        );
+      } else if (patch.isActive !== undefined) {
+        toast.success(`"${section.title}" ${patch.isActive ? 'activated' : 'deactivated'}.`);
+      } else if (patch.isPublished !== undefined) {
+        toast.success(`"${section.title}" ${patch.isPublished ? 'published' : 'moved to draft'}.`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update section.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleDuplicateSection = async (section: HomepageShowcaseResolvedSection) => {
+    if (!canEdit) return;
+    setBusyKey(`dup:${section.id}`);
+    try {
+      const res = await api.post<{ payload: HomepageShowcaseAdminPayload; sectionId: string }>(
+        `/shop/homepage-showcase/sections/${section.id}/duplicate`,
+        {}
+      );
+      syncFromPayload(res.payload, res.sectionId);
+      toast.success(`Duplicated "${section.title}" as draft.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to duplicate section.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const persistSectionReorder = async (orderedIds: string[]) => {
+    if (!canEdit || orderedIds.length === 0) return;
+    setMutatingOrder(true);
+    try {
+      const res = await api.patch<HomepageShowcaseAdminPayload>(
+        '/shop/homepage-showcase/sections/reorder',
+        { orderedIds }
+      );
+      syncFromPayload(res);
+      toast.success('Homepage section display order updated.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to reorder sections.');
+      fetchShowcase(true);
+    } finally {
+      setMutatingOrder(false);
+    }
+  };
+
+  const handleMoveSection = (sectionId: string, direction: -1 | 1) => {
+    if (!canEdit || mutatingOrder) return;
+    const idx = sections.findIndex((s) => s.id === sectionId);
+    const targetIdx = idx + direction;
+    if (idx === -1 || targetIdx < 0 || targetIdx >= sections.length) return;
+    const reordered = [...sections];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    setShowcase((prev) => (prev ? { ...prev, sections: reordered } : prev));
+    persistSectionReorder(reordered.map((s) => s.id));
+  };
+
+  const handleDropOnSection = (targetId: string) => {
+    if (!canEdit || !draggedSectionId || draggedSectionId === targetId || mutatingOrder) {
+      setDraggedSectionId(null);
       return;
     }
-    setSavingConfig(true);
-    try {
-      const clampedMax = Math.max(1, Math.min(24, Math.round(Number(configDraft.maxItems) || 12)));
-      const res = await api.put<HomepageShowcaseAdminPayload>('/shop/homepage-showcase/settings', {
-        enabled: configDraft.enabled,
-        heading: configDraft.heading.trim(),
-        subtitle: (configDraft.subtitle || '').trim() || null,
-        maxItems: clampedMax,
-      });
-      syncFromPayload(res);
-      toast.success('Homepage Product Showcase settings saved.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to save showcase settings.');
-    } finally {
-      setSavingConfig(false);
+    const fromIdx = sections.findIndex((s) => s.id === draggedSectionId);
+    const toIdx = sections.findIndex((s) => s.id === targetId);
+    setDraggedSectionId(null);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const reordered = [...sections];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    setShowcase((prev) => (prev ? { ...prev, sections: reordered } : prev));
+    persistSectionReorder(reordered.map((s) => s.id));
+  };
+
+  // --- ITEM HANDLERS ---
+
+  const handleOpenAddExisting = () => {
+    if (!canEdit || !activeSection) return;
+    if (activeSection.sectionType === 'SERVICES') {
+      setServicePickerOpen(true);
+      loadServicesCatalog();
+    } else {
+      setProductPickerOpen(true);
+      loadCatalogData();
     }
   };
 
-  const handleResetConfig = () => {
-    try {
-      const parsed = JSON.parse(configSnapshot);
-      setConfigDraft((prev) => ({
-        ...prev,
-        enabled: parsed.enabled,
-        heading: parsed.heading,
-        subtitle: parsed.subtitle || null,
-        maxItems: parsed.maxItems,
-      }));
-    } catch {
-      fetchShowcase(true);
-    }
-  };
-
-  const handleOpenPicker = () => {
-    setSelectedProductIds([]);
-    setPickerSearch('');
-    setPickerCategory('ALL');
-    setPickerStatus('PUBLISHED');
-    setPickerOpen(true);
-    loadCatalogData();
-  };
-
-  const handleToggleProductPick = (productId: string) => {
-    if (existingShowcaseProductIds.has(productId)) return;
-    setSelectedProductIds((prev) =>
-      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
-    );
-  };
-
-  const handleAddSelectedProducts = async () => {
-    if (!canEdit || selectedProductIds.length === 0) return;
+  const handleAddSelectedProducts = async (productIds: string[]) => {
+    if (!canEdit || !activeSection || productIds.length === 0) return;
     setAddingExisting(true);
     try {
-      const res = await api.post<HomepageShowcaseAdminPayload>('/shop/homepage-showcase/items', {
-        itemType: 'EXISTING_PRODUCT',
-        productIds: selectedProductIds,
-      });
-      syncFromPayload(res);
-      toast.success(
-        `Added ${selectedProductIds.length} Shop product${selectedProductIds.length === 1 ? '' : 's'} to homepage showcase.`
+      const res = await api.post<HomepageShowcaseAdminPayload>(
+        `/shop/homepage-showcase/sections/${activeSection.id}/items`,
+        { itemType: 'EXISTING_PRODUCT', productIds }
       );
-      setPickerOpen(false);
-      setSelectedProductIds([]);
+      syncFromPayload(res, activeSection.id);
+      toast.success(`Added ${productIds.length} product(s) to "${activeSection.title}".`);
+      setProductPickerOpen(false);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to add selected products.');
     } finally {
@@ -375,131 +492,138 @@ export default function ShopHomepageShowcasePage() {
     }
   };
 
-  const handleOpenManualCreate = () => {
-    setEditingManualItem(null);
-    setManualForm(EMPTY_MANUAL_FORM);
-    setShowMediaPicker(false);
-    setManualModalOpen(true);
-    if (catalogProducts.length === 0) {
-      loadCatalogData();
-    }
-  };
-
-  const handleOpenManualEdit = (item: HomepageShowcaseResolvedItem) => {
-    setEditingManualItem(item);
-    setManualForm({
-      title: item.title || '',
-      imageUrl: item.imageUrl || '',
-      category: item.category || '',
-      shortDescription: item.shortDescription || '',
-      price:
-        typeof item.price === 'number' && item.price > 0
-          ? String(Math.round(item.price))
-          : '',
-      destinationUrl: item.destinationUrl || '',
-      linkedProductId: item.linkedProductId || '',
-      isActive: item.isActive,
-    });
-    setShowMediaPicker(false);
-    setManualModalOpen(true);
-    if (catalogProducts.length === 0) {
-      loadCatalogData();
-    }
-  };
-
-  const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    const validationErr = validateShopImageFile(file);
-    if (validationErr) {
-      toast.error(validationErr);
-      return;
-    }
-
-    setUploadingImage(true);
-    setUploadStage('optimizing');
+  const handleAddSelectedServices = async (serviceIds: string[]) => {
+    if (!canEdit || !activeSection || serviceIds.length === 0) return;
+    setAddingExisting(true);
     try {
-      const media = await uploadOptimizedShopImage(file, {
-        entityType: 'LIBRARY',
-        altText: manualForm.title.trim() || file.name.replace(/\.[^.]+$/, ''),
-        onStageChange: (stage) => setUploadStage(stage),
-      });
-      setManualForm((prev) => ({ ...prev, imageUrl: media.url }));
-      toast.success('Showcase item image uploaded.');
-      if (showMediaPicker) {
-        loadMediaLibrary();
-      }
-    } catch (err: any) {
-      toast.error(err?.message || 'Image upload failed.');
-    } finally {
-      setUploadingImage(false);
-      setUploadStage(null);
-    }
-  };
-
-  const handleSaveManualItem = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canEdit) return;
-    if (!manualForm.title.trim()) {
-      toast.error('Product title is required.');
-      return;
-    }
-
-    const parsedPrice = manualForm.price.trim()
-      ? Number(manualForm.price.trim())
-      : null;
-    if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice <= 0)) {
-      toast.error('Selling price must be a positive number in NPR or left blank.');
-      return;
-    }
-
-    setSavingManual(true);
-    try {
-      const body = {
-        itemType: 'MANUAL',
-        title: manualForm.title.trim(),
-        imageUrl: manualForm.imageUrl.trim() || null,
-        category: manualForm.category.trim() || null,
-        shortDescription: manualForm.shortDescription.trim() || null,
-        price: parsedPrice,
-        destinationUrl: manualForm.destinationUrl.trim() || null,
-        linkedProductId: manualForm.linkedProductId || null,
-        isActive: manualForm.isActive,
-      };
-
-      const res = editingManualItem
-        ? await api.put<HomepageShowcaseAdminPayload>(
-            `/shop/homepage-showcase/items/${editingManualItem.id}`,
-            body
-          )
-        : await api.post<HomepageShowcaseAdminPayload>('/shop/homepage-showcase/items', body);
-
-      syncFromPayload(res);
-      toast.success(
-        editingManualItem ? 'Showcase item updated.' : 'Manual showcase item added.'
+      const res = await api.post<HomepageShowcaseAdminPayload>(
+        `/shop/homepage-showcase/sections/${activeSection.id}/items`,
+        { itemType: 'EXISTING_SERVICE', serviceIds }
       );
-      setManualModalOpen(false);
+      syncFromPayload(res, activeSection.id);
+      toast.success(`Added ${serviceIds.length} service(s) to "${activeSection.title}".`);
+      setServicePickerOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to add selected services.');
+    } finally {
+      setAddingExisting(false);
+    }
+  };
+
+  const handleOpenManualCreate = () => {
+    if (!canEdit || !activeSection) return;
+    setEditingItem(null);
+    setManualDialogOpen(true);
+    if (activeSection.sectionType === 'PRODUCTS' && catalogProducts.length === 0) {
+      loadCatalogData();
+    }
+  };
+
+  const handleOpenEditItem = (item: HomepageShowcaseResolvedItem) => {
+    if (!canEdit || !activeSection) return;
+    setEditingItem(item);
+    setManualDialogOpen(true);
+    if (activeSection.sectionType === 'PRODUCTS' && catalogProducts.length === 0) {
+      loadCatalogData();
+    }
+  };
+
+  const handleSubmitManualItem = async (values: ManualItemFormValues) => {
+    if (!canEdit || !activeSection) return;
+
+    const parsedPrice = values.price.trim() ? Number(values.price.trim()) : null;
+    if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) {
+      toast.error('Price must be a valid non-negative number or blank.');
+      return;
+    }
+
+    const parsedOrigPrice = values.originalPrice.trim() ? Number(values.originalPrice.trim()) : null;
+    if (parsedOrigPrice !== null && (!Number.isFinite(parsedOrigPrice) || parsedOrigPrice < 0)) {
+      toast.error('Original price must be a valid non-negative number or blank.');
+      return;
+    }
+
+    setSavingManualItem(true);
+    try {
+      if (editingItem && editingItem.itemType === 'EXISTING_SERVICE') {
+        const res = await api.put<HomepageShowcaseAdminPayload>(
+          `/shop/homepage-showcase/sections/${activeSection.id}/items/${editingItem.id}`,
+          {
+            imageUrl: values.imageUrl.trim() || null,
+            isActive: values.isActive,
+          }
+        );
+        syncFromPayload(res, activeSection.id);
+        toast.success(`Updated visual settings for "${editingItem.title}".`);
+      } else {
+        const isService = activeSection.sectionType === 'SERVICES';
+        const body = {
+          itemType: 'MANUAL',
+          itemKind: isService ? 'SERVICE' : 'PRODUCT',
+          title: values.title.trim(),
+          imageUrl: values.imageUrl.trim() || null,
+          category: values.category.trim() || null,
+          brand: isService ? values.brand.trim() || null : null,
+          model: isService ? values.model.trim() || null : null,
+          estimatedTime: isService ? values.estimatedTime.trim() || null : null,
+          shortDescription: values.shortDescription.trim() || null,
+          price: parsedPrice,
+          originalPrice: parsedOrigPrice,
+          priceType: isService ? values.priceType || null : null,
+          destinationUrl: values.destinationUrl.trim() || null,
+          linkedProductId: !isService ? values.linkedProductId || null : null,
+          isActive: values.isActive,
+        };
+
+        const res = editingItem
+          ? await api.put<HomepageShowcaseAdminPayload>(
+              `/shop/homepage-showcase/sections/${activeSection.id}/items/${editingItem.id}`,
+              body
+            )
+          : await api.post<HomepageShowcaseAdminPayload>(
+              `/shop/homepage-showcase/sections/${activeSection.id}/items`,
+              body
+            );
+        syncFromPayload(res, activeSection.id);
+        toast.success(editingItem ? 'Section item updated.' : 'Manual item added to section.');
+      }
+      setManualDialogOpen(false);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to save showcase item.');
     } finally {
-      setSavingManual(false);
+      setSavingManualItem(false);
     }
   };
 
-  const persistReorder = async (nextOrderedIds: string[]) => {
-    if (!canEdit || nextOrderedIds.length === 0) return;
+  const handleToggleItemStatus = async (sectionId: string, item: HomepageShowcaseResolvedItem) => {
+    if (!canEdit) return;
+    setBusyKey(`item:${item.id}`);
+    try {
+      const res = await api.patch<HomepageShowcaseAdminPayload>(
+        `/shop/homepage-showcase/sections/${sectionId}/items/${item.id}/status`,
+        { isActive: !item.isActive }
+      );
+      syncFromPayload(res, sectionId);
+      toast.success(`"${item.title}" ${!item.isActive ? 'activated' : 'hidden'}.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to toggle item status.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const persistItemReorder = async (sectionId: string, orderedIds: string[]) => {
+    if (!canEdit || orderedIds.length === 0) return;
     setMutatingOrder(true);
     try {
       const res = await api.patch<HomepageShowcaseAdminPayload>(
-        '/shop/homepage-showcase/items/reorder',
-        { orderedIds: nextOrderedIds }
+        `/shop/homepage-showcase/sections/${sectionId}/items/reorder`,
+        { orderedIds }
       );
-      syncFromPayload(res);
-      toast.success('Showcase display order updated.');
+      syncFromPayload(res, sectionId);
+      toast.success('Section item order updated.');
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to reorder showcase items.');
+      toast.error(err?.message || 'Failed to reorder section items.');
       fetchShowcase(true);
     } finally {
       setMutatingOrder(false);
@@ -507,62 +631,184 @@ export default function ShopHomepageShowcasePage() {
   };
 
   const handleMoveItem = (itemId: string, direction: -1 | 1) => {
-    if (!canEdit || mutatingOrder) return;
-    const currentIndex = items.findIndex((item) => item.id === itemId);
-    const targetIndex = currentIndex + direction;
-    if (currentIndex === -1 || targetIndex < 0 || targetIndex >= items.length) return;
-    const reordered = [...items];
-    const [moved] = reordered.splice(currentIndex, 1);
-    reordered.splice(targetIndex, 0, moved);
-    setShowcase((prev) => (prev ? { ...prev, items: reordered } : prev));
-    persistReorder(reordered.map((item) => item.id));
+    if (!canEdit || !activeSection || mutatingOrder) return;
+    const currentItems = activeSection.items;
+    const idx = currentItems.findIndex((i) => i.id === itemId);
+    const targetIdx = idx + direction;
+    if (idx === -1 || targetIdx < 0 || targetIdx >= currentItems.length) return;
+    const reordered = [...currentItems];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    setShowcase((prev) =>
+      prev
+        ? {
+            ...prev,
+            sections: prev.sections.map((s) =>
+              s.id === activeSection.id ? { ...s, items: reordered } : s
+            ),
+          }
+        : prev
+    );
+    persistItemReorder(
+      activeSection.id,
+      reordered.map((i) => i.id)
+    );
   };
 
   const handleDropOnItem = (targetId: string) => {
-    if (!canEdit || !draggedId || draggedId === targetId || mutatingOrder) {
-      setDraggedId(null);
+    if (!canEdit || !activeSection || !draggedItemId || draggedItemId === targetId || mutatingOrder) {
+      setDraggedItemId(null);
       return;
     }
-    const fromIndex = items.findIndex((item) => item.id === draggedId);
-    const toIndex = items.findIndex((item) => item.id === targetId);
-    setDraggedId(null);
-    if (fromIndex === -1 || toIndex === -1) return;
-    const reordered = [...items];
-    const [moved] = reordered.splice(fromIndex, 1);
-    reordered.splice(toIndex, 0, moved);
-    setShowcase((prev) => (prev ? { ...prev, items: reordered } : prev));
-    persistReorder(reordered.map((item) => item.id));
+    const currentItems = activeSection.items;
+    const fromIdx = currentItems.findIndex((i) => i.id === draggedItemId);
+    const toIdx = currentItems.findIndex((i) => i.id === targetId);
+    setDraggedItemId(null);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const reordered = [...currentItems];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    setShowcase((prev) =>
+      prev
+        ? {
+            ...prev,
+            sections: prev.sections.map((s) =>
+              s.id === activeSection.id ? { ...s, items: reordered } : s
+            ),
+          }
+        : prev
+    );
+    persistItemReorder(
+      activeSection.id,
+      reordered.map((i) => i.id)
+    );
   };
 
-  const handleToggleItemStatus = async (item: HomepageShowcaseResolvedItem) => {
+  // --- STATIC SLOTS HANDLERS ---
+
+  const handleOpenCreateSlot = () => {
     if (!canEdit) return;
-    setTogglingId(item.id);
+    setEditingSlot(null);
+    setSlotDialogOpen(true);
+  };
+
+  const handleOpenEditSlot = (slot: HomepageStaticSlotRecord) => {
+    if (!canEdit) return;
+    setEditingSlot(slot);
+    setSlotDialogOpen(true);
+  };
+
+  const handleSubmitSlot = async (values: StaticSlotFormValues) => {
+    if (!canEdit) return;
+    setSavingSlot(true);
     try {
-      const res = await api.patch<HomepageShowcaseAdminPayload>(
-        `/shop/homepage-showcase/items/${item.id}/status`,
-        { isActive: !item.isActive }
-      );
-      syncFromPayload(res);
-      toast.success(
-        `"${item.title}" ${!item.isActive ? 'activated on homepage' : 'hidden from homepage'}.`
-      );
+      const body = {
+        name: values.name.trim(),
+        heading: values.heading.trim() || null,
+        description: values.description.trim() || null,
+        imageUrl: values.imageUrl.trim(),
+        mobileImageUrl: values.mobileImageUrl.trim() || null,
+        altText: values.altText.trim() || values.name.trim(),
+        destinationUrl: values.destinationUrl.trim() || null,
+        isActive: values.isActive,
+        isPublished: values.isPublished,
+      };
+
+      if (editingSlot) {
+        const res = await api.put<HomepageShowcaseAdminPayload>(
+          `/shop/homepage-showcase/static-slots/${editingSlot.id}`,
+          body
+        );
+        syncFromPayload(res);
+        toast.success(`Updated static slot "${values.name.trim()}".`);
+      } else {
+        const res = await api.post<{ payload: HomepageShowcaseAdminPayload; slotId: string }>(
+          '/shop/homepage-showcase/static-slots',
+          body
+        );
+        syncFromPayload(res.payload);
+        setActiveTab('static-slots');
+        toast.success(`Created static slot "${values.name.trim()}".`);
+      }
+      setSlotDialogOpen(false);
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to update showcase item visibility.');
+      toast.error(err?.message || 'Failed to save static image slot.');
     } finally {
-      setTogglingId(null);
+      setSavingSlot(false);
     }
   };
+
+  const handleToggleSlotFlag = async (
+    slot: HomepageStaticSlotRecord,
+    patch: Partial<{ isActive: boolean; isPublished: boolean }>
+  ) => {
+    if (!canEdit) return;
+    setBusyKey(`slot:${slot.id}`);
+    try {
+      const res = await api.put<HomepageShowcaseAdminPayload>(
+        `/shop/homepage-showcase/static-slots/${slot.id}`,
+        patch
+      );
+      syncFromPayload(res);
+      toast.success(`Updated "${slot.name}" visibility.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update static image slot.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleMoveSlot = async (slotId: string, direction: -1 | 1) => {
+    if (!canEdit || mutatingOrder) return;
+    const idx = staticSlots.findIndex((s) => s.id === slotId);
+    const targetIdx = idx + direction;
+    if (idx === -1 || targetIdx < 0 || targetIdx >= staticSlots.length) return;
+    const reordered = [...staticSlots];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    setShowcase((prev) => (prev ? { ...prev, staticSlots: reordered } : prev));
+    setMutatingOrder(true);
+    try {
+      const res = await api.patch<HomepageShowcaseAdminPayload>(
+        '/shop/homepage-showcase/static-slots/reorder',
+        { orderedIds: reordered.map((s) => s.id) }
+      );
+      syncFromPayload(res);
+      toast.success('Static slot order updated.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to reorder static slots.');
+      fetchShowcase(true);
+    } finally {
+      setMutatingOrder(false);
+    }
+  };
+
+  // --- DELETE CONFIRMATION HANDLER ---
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget || !canEdit) return;
     try {
-      const res = await api.delete<HomepageShowcaseAdminPayload>(
-        `/shop/homepage-showcase/items/${deleteTarget.id}`
-      );
-      syncFromPayload(res);
-      toast.success(`Removed "${deleteTarget.title}" from Homepage Showcase.`);
+      if (deleteTarget.kind === 'SECTION') {
+        const res = await api.delete<HomepageShowcaseAdminPayload>(
+          `/shop/homepage-showcase/sections/${deleteTarget.section.id}`
+        );
+        syncFromPayload(res);
+        toast.success(`Deleted section "${deleteTarget.section.title}". Source products and services remain intact.`);
+      } else if (deleteTarget.kind === 'ITEM') {
+        const res = await api.delete<HomepageShowcaseAdminPayload>(
+          `/shop/homepage-showcase/sections/${deleteTarget.sectionId}/items/${deleteTarget.item.id}`
+        );
+        syncFromPayload(res, deleteTarget.sectionId);
+        toast.success(`Removed "${deleteTarget.item.title}" from section.`);
+      } else if (deleteTarget.kind === 'SLOT') {
+        const res = await api.delete<HomepageShowcaseAdminPayload>(
+          `/shop/homepage-showcase/static-slots/${deleteTarget.slot.id}`
+        );
+        syncFromPayload(res);
+        toast.success(`Deleted static image slot "${deleteTarget.slot.name}".`);
+      }
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to remove showcase item.');
+      toast.error(err?.message || 'Delete operation failed.');
       throw err;
     }
   };
@@ -583,19 +829,38 @@ export default function ShopHomepageShowcasePage() {
   if (error && !showcase) {
     return (
       <ErrorState
-        title="Unable to load Homepage Product Showcase"
+        title="Unable to load Homepage Showcase Builder"
         message={error}
         onRetry={() => fetchShowcase()}
       />
     );
   }
 
-  const categorySuggestions = Array.from(
-    new Set([
-      ...catalogCategories.map((c) => c.name),
-      ...items.map((i) => i.category).filter(Boolean),
-    ])
-  ) as string[];
+  const deleteCopy = (() => {
+    if (!deleteTarget) return { title: '', description: '', label: 'Delete' };
+    if (deleteTarget.kind === 'SECTION') {
+      return {
+        title: `Delete "${deleteTarget.section.title}"?`,
+        description:
+          'This removes the homepage showcase section and its item assignments. Linked Shop catalog products, Repair Price services, and Media Library files will NOT be deleted.',
+        label: 'Delete Section',
+      };
+    }
+    if (deleteTarget.kind === 'SLOT') {
+      return {
+        title: `Delete Static Slot "${deleteTarget.slot.name}"?`,
+        description:
+          'This removes the static promotional slot from the homepage. Underlying image files in your Shop Media Library will be preserved.',
+        label: 'Delete Slot',
+      };
+    }
+    return {
+      title: `Remove "${deleteTarget.item.title}"?`,
+      description:
+        'This only removes the item from this homepage showcase section. Source Shop products and Repair Services remain unaffected.',
+      label: 'Remove Item',
+    };
+  })();
 
   return (
     <div className="space-y-6 min-w-0">
@@ -603,10 +868,10 @@ export default function ShopHomepageShowcasePage() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="min-w-0">
           <h2 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--text-primary)]">
-            Homepage Product Showcase
+            Homepage Showcase Builder
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-            Curate the horizontal Products &amp; Accessories section displayed directly below Curated Repair Services on the MTS Lab homepage.
+            Build unlimited Product and Service sections, toggle Horizontal Scroll or Grid layouts, and manage Static Image Slots below Curated Repair Services.
           </p>
         </div>
 
@@ -616,16 +881,6 @@ export default function ShopHomepageShowcasePage() {
             lastUpdated={lastUpdated}
             size="sm"
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowLivePreview((prev) => !prev)}
-            className="rounded-xl h-9 text-xs font-bold gap-1.5 cursor-pointer"
-          >
-            {showLivePreview ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            {showLivePreview ? 'Hide Card Preview' : 'Preview Cards'}
-          </Button>
           <Link
             to="/#homepage-products-showcase"
             target="_blank"
@@ -641,980 +896,1227 @@ export default function ShopHomepageShowcasePage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleOpenPicker}
+                onClick={handleOpenCreateSlot}
                 className="rounded-xl h-9 text-xs font-bold gap-1.5 cursor-pointer"
               >
-                <ShoppingBag className="w-3.5 h-3.5" />
-                Add Existing Products
+                <ImageIcon className="w-3.5 h-3.5" />
+                + Add Static Image Slot
               </Button>
               <Button
                 type="button"
                 variant="accent"
                 size="sm"
-                onClick={handleOpenManualCreate}
+                onClick={handleOpenCreateSection}
                 className="rounded-xl h-9 text-xs font-bold gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Manual Item
+                + Create New Section
               </Button>
             </>
           )}
         </div>
       </div>
 
-      {/* Permission & Summary Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--text-secondary)]">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
-            <LayoutList className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-            {counts.active} Active of {counts.total} Showcase Items
-          </span>
-          <span>Catalog Linked: <strong className="text-[var(--text-primary)]">{counts.existingProducts}</strong></span>
-          <span>Manual Items: <strong className="text-[var(--text-primary)]">{counts.manualItems}</strong></span>
-          {counts.unavailableSource > 0 && (
-            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              {counts.unavailableSource} unpublished/missing source item{counts.unavailableSource > 1 ? 's' : ''} hidden on public page
+      {/* Role & Source Status Banner */}
+      {(!canEdit || counts.unavailableSource > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] px-4 py-3">
+          {counts.unavailableSource > 0 ? (
+            <span className="inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300 font-semibold">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              {counts.unavailableSource} linked product or repair service item
+              {counts.unavailableSource > 1 ? 's are' : ' is'} currently inactive/unpublished and hidden from the public homepage.
+            </span>
+          ) : (
+            <span className="text-xs text-[var(--text-secondary)]">
+              Inspecting homepage showcase sections and static promotional slots.
             </span>
           )}
+
+          {!canEdit && (
+            <Badge variant="outline" className="text-[11px] font-bold gap-1">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Read-only for Receptionist · Admin required to publish changes
+            </Badge>
+          )}
         </div>
-
-        {!canEdit && (
-          <Badge variant="outline" className="text-[11px] font-bold gap-1">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Read-only for Receptionist · Admin required to publish changes
-          </Badge>
-        )}
-      </div>
-
-      {/* Section Configuration Card */}
-      <Card className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]">
-        <CardContent className="p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
-            <div>
-              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
-                Homepage Section Settings
-              </h3>
-              <p className="text-xs text-[var(--text-muted)]">
-                Configure public section visibility, heading copy, and maximum displayed cards.
-                {configDraft.updatedByName ? ` Last updated by ${configDraft.updatedByName}.` : ''}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] px-3 py-1.5">
-                <span className="text-xs font-bold text-[var(--text-primary)]">
-                  {configDraft.enabled ? 'Visible on Homepage' : 'Hidden'}
-                </span>
-                <Switch
-                  checked={configDraft.enabled}
-                  disabled={!canEdit}
-                  onCheckedChange={(checked) =>
-                    setConfigDraft((prev) => ({ ...prev, enabled: checked }))
-                  }
-                  aria-label="Toggle Products and Accessories homepage section visibility"
-                />
-              </div>
-
-              {canEdit && hasUnsavedConfig && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleResetConfig}
-                  disabled={savingConfig}
-                  className="rounded-xl h-9 text-xs font-bold gap-1.5 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Revert
-                </Button>
-              )}
-
-              {canEdit && (
-                <Button
-                  type="button"
-                  variant="accent"
-                  size="sm"
-                  onClick={handleSaveConfig}
-                  disabled={savingConfig || !hasUnsavedConfig}
-                  className="rounded-xl h-9 text-xs font-bold gap-1.5 cursor-pointer"
-                >
-                  {savingConfig ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Save className="w-3.5 h-3.5" />
-                  )}
-                  {savingConfig ? 'Saving...' : 'Save Settings'}
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <div className="md:col-span-4 space-y-1">
-              <Label className="text-[11px] font-bold text-[var(--text-muted)]">
-                Section Heading
-              </Label>
-              <Input
-                value={configDraft.heading}
-                disabled={!canEdit}
-                onChange={(e) =>
-                  setConfigDraft((prev) => ({ ...prev, heading: e.target.value }))
-                }
-                placeholder="Products & Accessories"
-                maxLength={120}
-                className="h-9 rounded-xl text-xs"
-              />
-            </div>
-
-            <div className="md:col-span-6 space-y-1">
-              <Label className="text-[11px] font-bold text-[var(--text-muted)]">
-                Supporting Description (Optional)
-              </Label>
-              <Input
-                value={configDraft.subtitle || ''}
-                disabled={!canEdit}
-                onChange={(e) =>
-                  setConfigDraft((prev) => ({ ...prev, subtitle: e.target.value }))
-                }
-                placeholder="Explore smartphone accessories and essential products available at MTS Lab."
-                maxLength={280}
-                className="h-9 rounded-xl text-xs"
-              />
-            </div>
-
-            <div className="md:col-span-2 space-y-1">
-              <Label className="text-[11px] font-bold text-[var(--text-muted)]">
-                Max Items (1-24)
-              </Label>
-              <Input
-                type="number"
-                min={1}
-                max={24}
-                disabled={!canEdit}
-                value={configDraft.maxItems}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value, 10);
-                  setConfigDraft((prev) => ({
-                    ...prev,
-                    maxItems: Number.isFinite(val) ? val : 1,
-                  }));
-                }}
-                className="h-9 rounded-xl text-xs"
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Live Storefront Card Preview */}
-      {showLivePreview && (
-        <Card className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden">
-          <CardContent className="p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
-                  Live Storefront Preview
-                </p>
-                <h3 className="text-base font-bold text-[var(--text-primary)] mt-0.5">
-                  {previewPayload.heading}
-                </h3>
-                {previewPayload.subtitle && (
-                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                    {previewPayload.subtitle}
-                  </p>
-                )}
-              </div>
-              <Badge variant="outline" className="text-[11px] font-semibold">
-                {previewPayload.enabled
-                  ? `${previewPayload.items.length} Card${previewPayload.items.length === 1 ? '' : 's'} Shown on Homepage`
-                  : 'Section Currently Hidden on Homepage'}
-              </Badge>
-            </div>
-
-            {previewPayload.items.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--surface-secondary)] p-6 text-center text-xs text-[var(--text-muted)]">
-                No active, publicly eligible showcase cards yet. Add Shop catalog products or active manual items to preview.
-              </div>
-            ) : (
-              <HorizontalScrollStrip
-                ariaLabel="Preview showcase cards"
-                itemCount={previewPayload.items.length}
-              >
-                {previewPayload.items.map((item) => (
-                  <ShowcaseProductCard
-                    key={item.id}
-                    item={item}
-                    failedImageKeys={previewFailedKeys}
-                    onImageError={handlePreviewImageError}
-                  />
-                ))}
-              </HorizontalScrollStrip>
-            )}
-          </CardContent>
-        </Card>
       )}
 
-      {/* Search & Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search showcase items by title, category, or SKU..."
-            className="pl-9 h-9 rounded-xl text-xs"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              { id: 'ALL', label: `All (${items.length})` },
-              { id: 'EXISTING_PRODUCT', label: `Shop Catalog (${counts.existingProducts})` },
-              { id: 'MANUAL', label: `Manual (${counts.manualItems})` },
-            ] as const
-          ).map((tab) => (
+      {/* Navigation Tabs */}
+      <div
+        role="tablist"
+        aria-label="Homepage Showcase Builder tabs"
+        className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-default)] pb-3"
+      >
+        {(
+          [
+            { id: 'overview', label: 'Overview', icon: Layers },
+            { id: 'sections', label: `Sections (${sections.length})`, icon: LayoutList },
+            { id: 'static-slots', label: `Static Image Slots (${staticSlots.length})`, icon: ImageIcon },
+            { id: 'preview', label: 'Live Preview', icon: Eye },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setTypeFilter(tab.id)}
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer border',
-                typeFilter === tab.id
+                'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer',
+                active
                   ? 'bg-[var(--text-primary)] text-[var(--surface-primary)] border-[var(--text-primary)]'
                   : 'bg-[var(--surface-primary)] text-[var(--text-secondary)] border-[var(--border-default)] hover:bg-[var(--surface-hover)]'
               )}
             >
+              <Icon className="w-3.5 h-3.5 shrink-0" />
               {tab.label}
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
-      {/* Showcase Item List (No horizontal tables; responsive cards) */}
-      {items.length === 0 ? (
-        <EmptyState
-          icon={Package}
-          title="No Homepage Showcase Items Yet"
-          description="Select existing products from your Shop catalog or create manual showcase items to display on the homepage horizontal strip."
-          actionLabel={canEdit ? 'Add Existing Products' : undefined}
-          onAction={canEdit ? handleOpenPicker : undefined}
-        />
-      ) : filteredItems.length === 0 ? (
-        <EmptyState
-          icon={Search}
-          title="No Matching Showcase Items"
-          description="Try clearing your search query or switching the item type filter."
-          actionLabel="Clear Filters"
-          onAction={() => {
-            setSearchQuery('');
-            setTypeFilter('ALL');
-          }}
-        />
-      ) : (
-        <div className="space-y-3" data-testid="homepage-showcase-items-list">
-          {filteredItems.map((item) => {
-            const globalIndex = items.findIndex((entry) => entry.id === item.id);
-            const hasPrice = Boolean(item.showPrice && typeof item.price === 'number' && item.price > 0);
-            const hasOriginal = Boolean(
-              hasPrice &&
-                typeof item.originalPrice === 'number' &&
-                item.originalPrice > (item.price || 0)
-            );
-            const sourceUnavailable =
-              item.itemType === 'EXISTING_PRODUCT' && !item.isSourceAvailable;
-
-            return (
-              <div
-                key={item.id}
-                draggable={canEdit && typeFilter === 'ALL' && !searchQuery.trim()}
-                onDragStart={() => setDraggedId(item.id)}
-                onDragOver={(e) => {
-                  if (canEdit && typeFilter === 'ALL' && !searchQuery.trim()) {
-                    e.preventDefault();
-                  }
-                }}
-                onDrop={() => handleDropOnItem(item.id)}
-                onDragEnd={() => setDraggedId(null)}
-                className={cn(
-                  'mts-surface-card rounded-2xl border bg-[var(--surface-primary)] p-3.5 sm:p-4 transition-colors',
-                  item.isActive && !sourceUnavailable
-                    ? 'border-[var(--border-default)]'
-                    : 'border-[var(--border-subtle)] opacity-85',
-                  draggedId === item.id && 'ring-2 ring-[var(--accent-primary)]'
-                )}
+      {/* TAB 1: OVERVIEW */}
+      {activeTab === 'overview' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {[
+              { label: 'Total Sections', value: counts.totalSections, sub: `${counts.activeSections} active` },
+              { label: 'Published Live', value: counts.publishedSections, sub: 'visible if active & populated' },
+              { label: 'Product Sections', value: counts.productSections, sub: `${counts.existingProducts} catalog linked` },
+              { label: 'Service Sections', value: counts.serviceSections, sub: `${counts.existingServices} services linked` },
+              { label: 'Static Image Slots', value: counts.staticSlots, sub: `${counts.publishedStaticSlots} published` },
+            ].map((stat) => (
+              <Card
+                key={stat.label}
+                className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]"
               >
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  {/* Left: Drag Handle + Order + Image + Details */}
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                    {canEdit && (
-                      <div
-                        className="hidden sm:flex items-center justify-center pt-2 text-[var(--text-muted)] cursor-grab active:cursor-grabbing shrink-0"
-                        title={
-                          typeFilter === 'ALL' && !searchQuery.trim()
-                            ? 'Drag to reorder'
-                            : 'Clear filters to drag-reorder'
-                        }
-                      >
-                        <GripVertical className="w-4 h-4" />
-                      </div>
-                    )}
+                <CardContent className="p-4 space-y-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    {stat.label}
+                  </p>
+                  <p className="text-2xl font-black text-[var(--text-primary)] tabular-nums">
+                    {stat.value}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">{stat.sub}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
 
-                    <div className="w-8 h-8 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] flex items-center justify-center text-xs font-black text-[var(--text-primary)] shrink-0 mt-1">
-                      #{globalIndex + 1}
-                    </div>
-
-                    <div className="w-16 h-16 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden flex items-center justify-center shrink-0">
-                      {item.imageUrl ? (
-                        <SafeImage
-                          src={item.imageUrl}
-                          alt={item.title}
-                          className="w-full h-full object-contain p-1"
-                        />
-                      ) : (
-                        <Package className="w-6 h-6 text-[var(--text-muted)] opacity-50" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h4 className="text-sm font-extrabold text-[var(--text-primary)] truncate max-w-full">
-                          {item.title}
-                        </h4>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'text-[10px] font-bold rounded-md px-2 py-0.5',
-                            item.itemType === 'EXISTING_PRODUCT'
-                              ? 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
-                              : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-                          )}
-                        >
-                          {item.itemType === 'EXISTING_PRODUCT' ? 'Shop Catalog' : 'Manual Item'}
-                        </Badge>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'text-[10px] font-bold rounded-md px-2 py-0.5',
-                            item.isActive
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                              : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                          )}
-                        >
-                          {item.isActive ? 'Active' : 'Inactive'}
-                        </Badge>
-                        {sourceUnavailable && (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] font-bold rounded-md px-2 py-0.5 bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
-                          >
-                            Source {item.sourceStatus || 'Unavailable'} · Hidden Publicly
-                          </Badge>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
-                        {item.category && <span>Category: {item.category}</span>}
-                        {hasPrice ? (
-                          <span className="font-bold text-[var(--text-primary)]">
-                            {formatNPR(item.price!, { decimals: 0 })}
-                            {hasOriginal && (
-                              <span className="ml-1.5 text-[11px] font-normal text-[var(--text-muted)] line-through">
-                                {formatNPR(item.originalPrice!, { decimals: 0 })}
-                              </span>
-                            )}
-                          </span>
-                        ) : item.priceLabel ? (
-                          <span>{item.priceLabel}</span>
-                        ) : (
-                          <span className="text-[var(--text-muted)]">No price shown</span>
-                        )}
-                        {item.availabilityLabel && (
-                          <span>· {item.availabilityLabel}</span>
-                        )}
-                        {item.destinationUrl && (
-                          <span className="text-[11px] font-mono text-[var(--text-muted)] truncate max-w-[220px]">
-                            → {item.destinationUrl}
-                          </span>
-                        )}
-                      </div>
-
-                      {item.shortDescription && (
-                        <p className="text-xs text-[var(--text-muted)] line-clamp-2">
-                          {item.shortDescription}
-                        </p>
-                      )}
-                    </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <Card className="lg:col-span-7 mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]">
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                      Homepage Section Sequence
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Rendered in display order directly below Curated Repair Services.
+                    </p>
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveTab('sections')}
+                    className="rounded-xl text-xs font-bold cursor-pointer"
+                  >
+                    Manage Sections
+                  </Button>
+                </div>
 
-                  {/* Right: Actions */}
-                  <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[var(--border-subtle)]">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      disabled={!canEdit || mutatingOrder || globalIndex <= 0}
-                      onClick={() => handleMoveItem(item.id, -1)}
-                      title="Move up"
-                      aria-label={`Move ${item.title} up`}
-                      className="h-8 w-8 rounded-xl cursor-pointer"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      disabled={!canEdit || mutatingOrder || globalIndex >= items.length - 1}
-                      onClick={() => handleMoveItem(item.id, 1)}
-                      title="Move down"
-                      aria-label={`Move ${item.title} down`}
-                      className="h-8 w-8 rounded-xl cursor-pointer"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </Button>
+                {sections.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)] py-4">
+                    No sections created yet. Click “+ Create New Section” to begin.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {sections.map((sec, idx) => (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSectionId(sec.id);
+                          setActiveTab('sections');
+                        }}
+                        className="w-full text-left p-3 rounded-xl border border-[var(--border-default)] hover:bg-[var(--surface-secondary)] flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-7 h-7 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border-default)] flex items-center justify-center text-xs font-black shrink-0">
+                            #{idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-[var(--text-primary)] truncate">
+                              {sec.title}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                              {sec.sectionType === 'SERVICES' ? 'Services' : 'Products'} ·{' '}
+                              {sec.layout === 'GRID' ? 'Normal Grid' : 'Horizontal Scroll'} ·{' '}
+                              {sec.counts.active}/{sec.counts.total} active items
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Badge variant="outline" className="text-[10px]">
+                            {sec.isActive && sec.isPublished ? 'Live' : 'Draft / Off'}
+                          </Badge>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-                    <div className="px-1.5 flex items-center">
-                      <Switch
-                        checked={item.isActive}
-                        disabled={!canEdit || togglingId === item.id}
-                        onCheckedChange={() => handleToggleItemStatus(item)}
-                        aria-label={`Toggle ${item.title} active status`}
-                      />
-                    </div>
+            <Card className="lg:col-span-5 mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]">
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                      Static Promotional Image Slots
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Displayed cleanly below showcase sections without image cropping.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveTab('static-slots')}
+                    className="rounded-xl text-xs font-bold cursor-pointer"
+                  >
+                    Manage Slots
+                  </Button>
+                </div>
 
-                    {item.itemType === 'EXISTING_PRODUCT' ? (
+                {staticSlots.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[var(--border-default)] p-5 text-center space-y-2">
+                    <p className="text-xs text-[var(--text-muted)]">
+                      No static image slots configured yet.
+                    </p>
+                    {canEdit && (
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => navigate('/dashboard/shop/products')}
-                        className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer"
+                        onClick={handleOpenCreateSlot}
+                        className="rounded-xl text-xs font-bold cursor-pointer"
                       >
-                        <ShoppingBag className="w-3.5 h-3.5" />
-                        Catalog
+                        <Plus className="w-3.5 h-3.5 mr-1" />
+                        Add Static Slot
                       </Button>
-                    ) : (
-                      canEdit && (
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {staticSlots.map((slot, idx) => (
+                      <div
+                        key={slot.id}
+                        className="p-2.5 rounded-xl border border-[var(--border-default)] flex items-center gap-3"
+                      >
+                        <div className="w-16 h-11 rounded-lg border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden flex items-center justify-center shrink-0">
+                          <SafeImage
+                            src={slot.imageUrl}
+                            alt={slot.altText || slot.name}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                            #{idx + 1} · {slot.name}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-muted)] truncate">
+                            {slot.isActive && slot.isPublished ? 'Published Live' : 'Hidden / Draft'}
+                            {slot.destinationUrl ? ` · → ${slot.destinationUrl}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: SECTIONS BUILDER */}
+      {activeTab === 'sections' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 min-w-0">
+          {/* Left: Section Directory */}
+          <div className="lg:col-span-4 space-y-3 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                Homepage Sections ({sections.length})
+              </h3>
+              {canEdit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenCreateSection}
+                  className="rounded-xl h-8 text-xs font-bold gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  New Section
+                </Button>
+              )}
+            </div>
+
+            {sections.length === 0 ? (
+              <EmptyState
+                icon={LayoutList}
+                title="No Sections Yet"
+                description="Create your first Product or Service showcase section."
+                actionLabel={canEdit ? '+ Create New Section' : undefined}
+                onAction={canEdit ? handleOpenCreateSection : undefined}
+              />
+            ) : (
+              <div className="space-y-2.5" data-testid="showcase-sections-directory">
+                {sections.map((section, idx) => {
+                  const isSelected = activeSection?.id === section.id;
+                  const TypeIcon = section.sectionType === 'SERVICES' ? Wrench : Package;
+                  return (
+                    <div
+                      key={section.id}
+                      draggable={canEdit}
+                      onDragStart={() => setDraggedSectionId(section.id)}
+                      onDragOver={(e) => {
+                        if (canEdit) e.preventDefault();
+                      }}
+                      onDrop={() => handleDropOnSection(section.id)}
+                      onDragEnd={() => setDraggedSectionId(null)}
+                      onClick={() => setSelectedSectionId(section.id)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedSectionId(section.id);
+                        }
+                      }}
+                      className={cn(
+                        'mts-surface-card rounded-2xl border p-3.5 transition-all cursor-pointer space-y-2.5',
+                        isSelected
+                          ? 'border-slate-900 dark:border-amber-400 bg-[var(--surface-primary)] ring-1 ring-slate-900/15 dark:ring-amber-400/20'
+                          : 'border-[var(--border-default)] bg-[var(--surface-primary)] hover:bg-[var(--surface-secondary)]',
+                        draggedSectionId === section.id && 'opacity-60'
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          {canEdit && (
+                            <GripVertical className="w-4 h-4 text-[var(--text-muted)] mt-1 shrink-0 cursor-grab" />
+                          )}
+                          <div className="w-8 h-8 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] flex items-center justify-center shrink-0">
+                            <TypeIcon className="w-4 h-4 text-[var(--text-primary)]" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-extrabold text-[var(--text-primary)] truncate">
+                              #{idx + 1} · {section.title}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                              {section.sectionType === 'SERVICES' ? 'Services' : 'Products'} ·{' '}
+                              {section.layout === 'GRID' ? 'Grid' : 'Horizontal'} ·{' '}
+                              {section.counts.total} item{section.counts.total === 1 ? '' : 's'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[10px] font-bold shrink-0',
+                            section.isActive && section.isPublished
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                              : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                          )}
+                        >
+                          {section.isActive && section.isPublished
+                            ? 'Live'
+                            : !section.isActive
+                            ? 'Inactive'
+                            : 'Draft'}
+                        </Badge>
+                      </div>
+
+                      {canEdit && (
+                        <div
+                          className="flex items-center justify-between gap-1 pt-2 border-t border-[var(--border-subtle)]"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              disabled={mutatingOrder || idx === 0}
+                              onClick={() => handleMoveSection(section.id, -1)}
+                              aria-label={`Move ${section.title} up`}
+                              className="h-7 w-7 rounded-lg cursor-pointer"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              disabled={mutatingOrder || idx === sections.length - 1}
+                              onClick={() => handleMoveSection(section.id, 1)}
+                              aria-label={`Move ${section.title} down`}
+                              className="h-7 w-7 rounded-lg cursor-pointer"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              disabled={busyKey === `dup:${section.id}`}
+                              onClick={() => handleDuplicateSection(section)}
+                              title="Duplicate section as draft"
+                              aria-label={`Duplicate ${section.title}`}
+                              className="h-7 w-7 rounded-lg cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              onClick={() => handleOpenEditSection(section)}
+                              title="Edit section settings"
+                              aria-label={`Edit ${section.title}`}
+                              className="h-7 w-7 rounded-lg cursor-pointer"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              onClick={() => setDeleteTarget({ kind: 'SECTION', section })}
+                              title="Delete section"
+                              aria-label={`Delete ${section.title}`}
+                              className="h-7 w-7 rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Active Section Workspace */}
+          <div className="lg:col-span-8 space-y-4 min-w-0">
+            {!activeSection ? (
+              <Card className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]">
+                <CardContent className="p-8 text-center">
+                  <p className="text-sm text-[var(--text-muted)]">
+                    Select or create a homepage section to configure its layout and items.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                <Card className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]">
+                  <CardContent className="p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base sm:text-lg font-black text-[var(--text-primary)] truncate">
+                            {activeSection.title}
+                          </h3>
+                          <Badge variant="outline" className="text-[10px] font-bold">
+                            {activeSection.sectionType === 'SERVICES' ? 'Services Section' : 'Products Section'}
+                          </Badge>
+                          {activeSection.maxItems && (
+                            <Badge variant="outline" className="text-[10px] font-semibold">
+                              Max {activeSection.maxItems} displayed
+                            </Badge>
+                          )}
+                        </div>
+                        {activeSection.subtitle && (
+                          <p className="text-xs text-[var(--text-secondary)]">
+                            {activeSection.subtitle}
+                          </p>
+                        )}
+                      </div>
+
+                      {canEdit && (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => handleOpenManualEdit(item)}
-                          className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer"
+                          onClick={() => handleOpenEditSection(activeSection)}
+                          className="rounded-xl h-8 text-xs font-bold gap-1.5 shrink-0 cursor-pointer"
                         >
                           <Edit className="w-3.5 h-3.5" />
-                          Edit
+                          Edit Section Settings
                         </Button>
-                      )
-                    )}
+                      )}
+                    </div>
 
-                    {canEdit && (
+                    {/* Quick Controls Bar: Layout + Visibility + Publish + Add Items */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-0.5">
+                          <button
+                            type="button"
+                            disabled={!canEdit || busyKey === `section:${activeSection.id}`}
+                            onClick={() =>
+                              activeSection.layout !== 'HORIZONTAL' &&
+                              handleQuickUpdateSection(activeSection, { layout: 'HORIZONTAL' })
+                            }
+                            className={cn(
+                              'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-60',
+                              activeSection.layout === 'HORIZONTAL'
+                                ? 'bg-[var(--surface-primary)] text-[var(--text-primary)] shadow-2xs'
+                                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                            )}
+                          >
+                            <Rows3 className="w-3.5 h-3.5" />
+                            Horizontal
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!canEdit || busyKey === `section:${activeSection.id}`}
+                            onClick={() =>
+                              activeSection.layout !== 'GRID' &&
+                              handleQuickUpdateSection(activeSection, { layout: 'GRID' })
+                            }
+                            className={cn(
+                              'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-60',
+                              activeSection.layout === 'GRID'
+                                ? 'bg-[var(--surface-primary)] text-[var(--text-primary)] shadow-2xs'
+                                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                            )}
+                          >
+                            <LayoutGrid className="w-3.5 h-3.5" />
+                            Normal Grid
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] px-3 py-1.5">
+                          <span className="text-xs font-semibold text-[var(--text-primary)]">
+                            Active
+                          </span>
+                          <Switch
+                            checked={activeSection.isActive}
+                            disabled={!canEdit || busyKey === `section:${activeSection.id}`}
+                            onCheckedChange={(checked) =>
+                              handleQuickUpdateSection(activeSection, { isActive: checked })
+                            }
+                            aria-label="Toggle section active"
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] px-3 py-1.5">
+                          <span className="text-xs font-semibold text-[var(--text-primary)]">
+                            Published
+                          </span>
+                          <Switch
+                            checked={activeSection.isPublished}
+                            disabled={!canEdit || busyKey === `section:${activeSection.id}`}
+                            onCheckedChange={(checked) =>
+                              handleQuickUpdateSection(activeSection, { isPublished: checked })
+                            }
+                            aria-label="Toggle section published"
+                          />
+                        </div>
+                      </div>
+
+                      {canEdit && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleOpenAddExisting}
+                            className="rounded-xl h-9 text-xs font-bold gap-1.5 cursor-pointer"
+                          >
+                            {activeSection.sectionType === 'SERVICES' ? (
+                              <Wrench className="w-3.5 h-3.5" />
+                            ) : (
+                              <ShoppingBag className="w-3.5 h-3.5" />
+                            )}
+                            {activeSection.sectionType === 'SERVICES'
+                              ? '+ Add Existing Services'
+                              : '+ Add Existing Products'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="accent"
+                            size="sm"
+                            onClick={handleOpenManualCreate}
+                            className="rounded-xl h-9 text-xs font-bold gap-1.5 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            + Add Manual Item
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Filter Bar inside Active Section */}
+                {activeSection.items.length > 0 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="relative flex-1 max-w-md">
+                      <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Input
+                        value={itemSearch}
+                        onChange={(e) => setItemSearch(e.target.value)}
+                        placeholder={`Search items in "${activeSection.title}"...`}
+                        className="pl-9 h-9 rounded-xl text-xs"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {(
+                        [
+                          { id: 'ALL', label: `All (${activeSection.items.length})` },
+                          {
+                            id: 'EXISTING',
+                            label:
+                              activeSection.sectionType === 'SERVICES'
+                                ? `Repair Catalog (${activeSection.counts.existingServices})`
+                                : `Shop Catalog (${activeSection.counts.existingProducts})`,
+                          },
+                          { id: 'MANUAL', label: `Manual (${activeSection.counts.manualItems})` },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setItemSourceFilter(f.id)}
+                          className={cn(
+                            'px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer',
+                            itemSourceFilter === f.id
+                              ? 'bg-[var(--text-primary)] text-[var(--surface-primary)] border-[var(--text-primary)]'
+                              : 'bg-[var(--surface-primary)] text-[var(--text-secondary)] border-[var(--border-default)] hover:bg-[var(--surface-hover)]'
+                          )}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Section Items List */}
+                {activeSection.items.length === 0 ? (
+                  <EmptyState
+                    icon={activeSection.sectionType === 'SERVICES' ? Wrench : Package}
+                    title={`No Items in "${activeSection.title}"`}
+                    description={
+                      activeSection.sectionType === 'SERVICES'
+                        ? 'Select active Repair Services or add a custom manual service card to populate this section.'
+                        : 'Select Shop catalog products or add a custom manual product card to populate this section.'
+                    }
+                    actionLabel={
+                      canEdit
+                        ? activeSection.sectionType === 'SERVICES'
+                          ? 'Add Existing Services'
+                          : 'Add Existing Products'
+                        : undefined
+                    }
+                    onAction={canEdit ? handleOpenAddExisting : undefined}
+                  />
+                ) : filteredActiveItems.length === 0 ? (
+                  <EmptyState
+                    icon={Search}
+                    title="No Matching Items"
+                    description="Clear your search query or source filter to view items in this section."
+                    actionLabel="Clear Filters"
+                    onAction={() => {
+                      setItemSearch('');
+                      setItemSourceFilter('ALL');
+                    }}
+                  />
+                ) : (
+                  <div className="space-y-3" data-testid="homepage-showcase-items-list">
+                    {filteredActiveItems.map((item) => {
+                      const globalIndex = activeSection.items.findIndex((i) => i.id === item.id);
+                      const sourceUnavailable =
+                        item.itemType !== 'MANUAL' && !item.isSourceAvailable;
+                      const isServiceItem =
+                        activeSection.sectionType === 'SERVICES' ||
+                        item.itemType === 'EXISTING_SERVICE' ||
+                        item.itemKind === 'SERVICE';
+                      const catInfo = getCategoryInfo(item.category || '', item.title);
+                      const CatIcon = catInfo.icon;
+
+                      return (
+                        <div
+                          key={item.id}
+                          draggable={canEdit && itemSourceFilter === 'ALL' && !itemSearch.trim()}
+                          onDragStart={() => setDraggedItemId(item.id)}
+                          onDragOver={(e) => {
+                            if (canEdit && itemSourceFilter === 'ALL' && !itemSearch.trim()) {
+                              e.preventDefault();
+                            }
+                          }}
+                          onDrop={() => handleDropOnItem(item.id)}
+                          onDragEnd={() => setDraggedItemId(null)}
+                          className={cn(
+                            'mts-surface-card rounded-2xl border bg-[var(--surface-primary)] p-3.5 transition-colors',
+                            item.isActive && !sourceUnavailable
+                              ? 'border-[var(--border-default)]'
+                              : 'border-[var(--border-subtle)] opacity-85',
+                            draggedItemId === item.id && 'ring-2 ring-[var(--accent-primary)]'
+                          )}
+                        >
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                            <div className="flex items-start gap-3 min-w-0 flex-1">
+                              {canEdit && (
+                                <div className="hidden sm:flex items-center justify-center pt-2 text-[var(--text-muted)] cursor-grab shrink-0">
+                                  <GripVertical className="w-4 h-4" />
+                                </div>
+                              )}
+
+                              <div className="w-8 h-8 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] flex items-center justify-center text-xs font-black text-[var(--text-primary)] shrink-0 mt-0.5">
+                                #{globalIndex + 1}
+                              </div>
+
+                              <div className="w-14 h-14 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden flex items-center justify-center shrink-0">
+                                {item.imageUrl ? (
+                                  <SafeImage
+                                    src={item.imageUrl}
+                                    alt={item.title}
+                                    className="w-full h-full object-contain p-1"
+                                  />
+                                ) : isServiceItem ? (
+                                  <CatIcon className={cn('w-5 h-5', catInfo.iconClass)} />
+                                ) : (
+                                  <Package className="w-5 h-5 text-[var(--text-muted)] opacity-50" />
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <h4 className="text-sm font-extrabold text-[var(--text-primary)] truncate max-w-full">
+                                    {item.title}
+                                  </h4>
+                                  <Badge variant="outline" className="text-[10px] font-bold">
+                                    {item.itemType === 'EXISTING_PRODUCT'
+                                      ? 'Shop Product'
+                                      : item.itemType === 'EXISTING_SERVICE'
+                                      ? 'Repair Service'
+                                      : 'Manual Item'}
+                                  </Badge>
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      'text-[10px] font-bold',
+                                      item.isActive
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                                        : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                                    )}
+                                  >
+                                    {item.isActive ? 'Active' : 'Hidden'}
+                                  </Badge>
+                                  {sourceUnavailable && (
+                                    <Badge
+                                      variant="outline"
+                                      className="text-[10px] font-bold bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
+                                    >
+                                      Source {item.sourceStatus || 'Unavailable'} · Hidden Publicly
+                                    </Badge>
+                                  )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+                                  {(item.brand || item.model) && (
+                                    <span>{[item.brand, item.model].filter(Boolean).join(' ')}</span>
+                                  )}
+                                  {item.category && <span>{item.category}</span>}
+                                  {item.showPrice && typeof item.price === 'number' && item.price > 0 ? (
+                                    <span className="font-bold text-[var(--text-primary)]">
+                                      {item.priceType === 'STARTING_FROM' ? 'From ' : ''}
+                                      {formatNPR(item.price, { decimals: 0 })}
+                                      {typeof item.originalPrice === 'number' &&
+                                        item.originalPrice > item.price && (
+                                          <span className="ml-1.5 text-[11px] font-normal text-[var(--text-muted)] line-through">
+                                            {formatNPR(item.originalPrice, { decimals: 0 })}
+                                          </span>
+                                        )}
+                                    </span>
+                                  ) : item.priceType === 'ON_INSPECTION' ? (
+                                    <span>On Inspection</span>
+                                  ) : item.priceType === 'CONTACT_FOR_PRICE' ? (
+                                    <span>Contact for Price</span>
+                                  ) : item.priceLabel ? (
+                                    <span>{item.priceLabel}</span>
+                                  ) : null}
+                                  {item.destinationUrl && (
+                                    <span className="text-[11px] font-mono text-[var(--text-muted)] truncate max-w-[200px]">
+                                      → {item.destinationUrl}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[var(--border-subtle)]">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                disabled={!canEdit || mutatingOrder || globalIndex <= 0}
+                                onClick={() => handleMoveItem(item.id, -1)}
+                                aria-label={`Move ${item.title} up`}
+                                className="h-8 w-8 rounded-xl cursor-pointer"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                disabled={
+                                  !canEdit ||
+                                  mutatingOrder ||
+                                  globalIndex >= activeSection.items.length - 1
+                                }
+                                onClick={() => handleMoveItem(item.id, 1)}
+                                aria-label={`Move ${item.title} down`}
+                                className="h-8 w-8 rounded-xl cursor-pointer"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </Button>
+
+                              <div className="px-1 flex items-center">
+                                <Switch
+                                  checked={item.isActive}
+                                  disabled={!canEdit || busyKey === `item:${item.id}`}
+                                  onCheckedChange={() =>
+                                    handleToggleItemStatus(activeSection.id, item)
+                                  }
+                                  aria-label={`Toggle ${item.title} active`}
+                                />
+                              </div>
+
+                              {item.itemType === 'EXISTING_PRODUCT' ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => navigate('/dashboard/shop/products')}
+                                  className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer"
+                                >
+                                  <ShoppingBag className="w-3.5 h-3.5" />
+                                  Catalog
+                                </Button>
+                              ) : item.itemType === 'EXISTING_SERVICE' ? (
+                                canEdit && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleOpenEditItem(item)}
+                                    className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer"
+                                  >
+                                    <Images className="w-3.5 h-3.5" />
+                                    Image
+                                  </Button>
+                                )
+                              ) : (
+                                canEdit && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleOpenEditItem(item)}
+                                    className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer"
+                                  >
+                                    <Edit className="w-3.5 h-3.5" />
+                                    Edit
+                                  </Button>
+                                )
+                              )}
+
+                              {canEdit && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon"
+                                  onClick={() =>
+                                    setDeleteTarget({
+                                      kind: 'ITEM',
+                                      sectionId: activeSection.id,
+                                      item,
+                                    })
+                                  }
+                                  aria-label={`Remove ${item.title}`}
+                                  className="h-8 w-8 rounded-xl text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: STATIC IMAGE SLOTS */}
+      {activeTab === 'static-slots' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-4">
+            <div className="space-y-0.5">
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                Static Promotional Image Slots
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                Displayed cleanly below your active showcase sections with full natural proportions (no cropping), supporting optional mobile portrait overrides and click links.
+              </p>
+            </div>
+            {canEdit && (
+              <Button
+                type="button"
+                variant="accent"
+                size="sm"
+                onClick={handleOpenCreateSlot}
+                className="rounded-xl h-9 text-xs font-bold gap-1.5 shrink-0 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                + Add Static Image Slot
+              </Button>
+            )}
+          </div>
+
+          {staticSlots.length === 0 ? (
+            <EmptyState
+              icon={ImageIcon}
+              title="No Static Image Slots Yet"
+              description="Upload a promotional graphic or banner to display below your homepage Product and Service showcase sections."
+              actionLabel={canEdit ? '+ Add Static Image Slot' : undefined}
+              onAction={canEdit ? handleOpenCreateSlot : undefined}
+            />
+          ) : (
+            <div className="space-y-3" data-testid="showcase-static-slots-list">
+              {staticSlots.map((slot, idx) => (
+                <Card
+                  key={slot.id}
+                  className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]"
+                >
+                  <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 min-w-0 flex-1">
+                      <div className="w-full sm:w-44 h-24 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden flex items-center justify-center shrink-0">
+                        <SafeImage
+                          src={slot.imageUrl}
+                          alt={slot.altText || slot.name}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-black text-[var(--text-muted)]">
+                            #{idx + 1}
+                          </span>
+                          <h4 className="text-sm font-extrabold text-[var(--text-primary)] truncate">
+                            {slot.name}
+                          </h4>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'text-[10px] font-bold',
+                              slot.isActive && slot.isPublished
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                                : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                            )}
+                          >
+                            {slot.isActive && slot.isPublished
+                              ? 'Published Live'
+                              : !slot.isActive
+                              ? 'Inactive'
+                              : 'Draft'}
+                          </Badge>
+                          {slot.mobileImageUrl && (
+                            <Badge variant="outline" className="text-[10px]">
+                              Mobile Image Set
+                            </Badge>
+                          )}
+                        </div>
+
+                        {slot.heading && (
+                          <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                            Caption: {slot.heading}
+                          </p>
+                        )}
+                        {slot.description && (
+                          <p className="text-xs text-[var(--text-muted)] line-clamp-2">
+                            {slot.description}
+                          </p>
+                        )}
+                        {slot.destinationUrl && (
+                          <p className="text-[11px] font-mono text-[var(--text-muted)] truncate">
+                            → {slot.destinationUrl}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[var(--border-subtle)]">
                       <Button
                         type="button"
                         variant="outline"
                         size="icon"
-                        onClick={() => setDeleteTarget(item)}
-                        title="Remove from homepage showcase"
-                        aria-label={`Remove ${item.title} from homepage showcase`}
-                        className="h-8 w-8 rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
+                        disabled={!canEdit || mutatingOrder || idx === 0}
+                        onClick={() => handleMoveSlot(slot.id, -1)}
+                        aria-label={`Move ${slot.name} up`}
+                        className="h-8 w-8 rounded-xl cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <ArrowUp className="w-3.5 h-3.5" />
                       </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={!canEdit || mutatingOrder || idx === staticSlots.length - 1}
+                        onClick={() => handleMoveSlot(slot.id, 1)}
+                        aria-label={`Move ${slot.name} down`}
+                        className="h-8 w-8 rounded-xl cursor-pointer"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </Button>
+
+                      <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)]">
+                        <span className="text-[11px] font-semibold">Active</span>
+                        <Switch
+                          checked={slot.isActive}
+                          disabled={!canEdit || busyKey === `slot:${slot.id}`}
+                          onCheckedChange={(checked) =>
+                            handleToggleSlotFlag(slot, { isActive: checked })
+                          }
+                          aria-label={`Toggle ${slot.name} active`}
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)]">
+                        <span className="text-[11px] font-semibold">Publish</span>
+                        <Switch
+                          checked={slot.isPublished}
+                          disabled={!canEdit || busyKey === `slot:${slot.id}`}
+                          onCheckedChange={(checked) =>
+                            handleToggleSlotFlag(slot, { isPublished: checked })
+                          }
+                          aria-label={`Toggle ${slot.name} published`}
+                        />
+                      </div>
+
+                      {canEdit && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleOpenEditSlot(slot)}
+                            className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setDeleteTarget({ kind: 'SLOT', slot })}
+                            aria-label={`Delete ${slot.name}`}
+                            className="h-8 w-8 rounded-xl text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Existing Catalog Product Picker Dialog */}
-      <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-3xl bg-[var(--modal-surface)] border border-[var(--border-default)]">
-          <DialogHeader className="p-5 pb-3 border-b border-[var(--border-default)]">
-            <DialogTitle className="text-lg font-black text-[var(--text-primary)]">
-              Add Existing Shop Products
-            </DialogTitle>
-            <DialogDescription className="text-xs text-[var(--text-muted)]">
-              Select products directly from the Shop Page catalog. Updates to the source product stay synchronized automatically without duplicating records.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="p-4 border-b border-[var(--border-subtle)] bg-[var(--surface-secondary)] flex flex-col sm:flex-row gap-2.5">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                value={pickerSearch}
-                onChange={(e) => setPickerSearch(e.target.value)}
-                placeholder="Search by product name, SKU, brand, or model..."
-                className="pl-9 h-9 rounded-xl text-xs"
-              />
-            </div>
-
-            <select
-              value={pickerCategory}
-              onChange={(e) => setPickerCategory(e.target.value)}
-              className="h-9 rounded-xl border border-[var(--border-default)] bg-[var(--surface-primary)] px-2.5 text-xs font-semibold text-[var(--text-primary)]"
-              aria-label="Filter by category"
-            >
-              <option value="ALL">All Categories</option>
-              {catalogCategories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={pickerStatus}
-              onChange={(e) => setPickerStatus(e.target.value as any)}
-              className="h-9 rounded-xl border border-[var(--border-default)] bg-[var(--surface-primary)] px-2.5 text-xs font-semibold text-[var(--text-primary)]"
-              aria-label="Filter by status"
-            >
-              <option value="PUBLISHED">Published Only</option>
-              <option value="ALL">All Statuses</option>
-              <option value="DRAFT">Draft</option>
-              <option value="UNPUBLISHED">Unpublished</option>
-            </select>
-          </div>
-
-          <div className="flex-1 min-h-[260px] overflow-y-auto p-4 space-y-2">
-            {loadingCatalog ? (
-              <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                Loading Shop catalog products...
-              </div>
-            ) : filteredPickerProducts.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[var(--text-muted)]">
-                No Shop products match your current filters.
-              </div>
-            ) : (
-              filteredPickerProducts.map((prod) => {
-                const alreadyAdded = existingShowcaseProductIds.has(prod.id);
-                const isSelected = selectedProductIds.includes(prod.id);
-                const effPrice = getPublicShopProductEffectivePrice(prod);
-
+      {/* TAB 4: LIVE PREVIEW */}
+      {activeTab === 'preview' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-[var(--text-primary)] mr-1">
+                Viewport:
+              </span>
+              {(
+                [
+                  { id: 'mobile', label: 'Mobile (390px)', icon: Smartphone },
+                  { id: 'tablet', label: 'Tablet (768px)', icon: Tablet },
+                  { id: 'desktop', label: 'Desktop (Full)', icon: Monitor },
+                ] as const
+              ).map((vp) => {
+                const VpIcon = vp.icon;
                 return (
                   <button
-                    key={prod.id}
+                    key={vp.id}
                     type="button"
-                    disabled={alreadyAdded}
-                    onClick={() => handleToggleProductPick(prod.id)}
+                    onClick={() => setPreviewViewport(vp.id)}
                     className={cn(
-                      'w-full text-left rounded-2xl border p-3 flex items-center gap-3 transition-colors',
-                      alreadyAdded
-                        ? 'opacity-60 cursor-not-allowed bg-[var(--surface-secondary)] border-[var(--border-subtle)]'
-                        : isSelected
-                        ? 'bg-[var(--nav-active-bg)] border-[var(--accent-primary)] cursor-pointer'
-                        : 'bg-[var(--surface-primary)] border-[var(--border-default)] hover:bg-[var(--surface-hover)] cursor-pointer'
+                      'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer',
+                      previewViewport === vp.id
+                        ? 'bg-[var(--surface-primary)] text-[var(--text-primary)] border-[var(--text-primary)]'
+                        : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--surface-primary)]'
                     )}
                   >
-                    <div
-                      className={cn(
-                        'w-5 h-5 rounded-md border flex items-center justify-center shrink-0',
-                        alreadyAdded
-                          ? 'bg-[var(--surface-secondary)] border-[var(--border-default)] text-[var(--text-muted)]'
-                          : isSelected
-                          ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-white'
-                          : 'border-[var(--border-default)] bg-[var(--surface-primary)]'
-                      )}
-                    >
-                      {(alreadyAdded || isSelected) && <Check className="w-3.5 h-3.5" />}
-                    </div>
-
-                    <div className="w-12 h-12 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] overflow-hidden flex items-center justify-center shrink-0">
-                      {prod.imageUrl ? (
-                        <SafeImage
-                          src={prod.imageUrl}
-                          alt={prod.name}
-                          className="w-full h-full object-contain p-1"
-                        />
-                      ) : (
-                        <Package className="w-5 h-5 text-[var(--text-muted)] opacity-50" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
-                          {prod.name}
-                        </span>
-                        <Badge variant="outline" className="text-[10px] font-semibold">
-                          {SHOP_PRODUCT_STATUS_LABELS[prod.status] || prod.status}
-                        </Badge>
-                        {alreadyAdded && (
-                          <Badge variant="outline" className="text-[10px] font-bold">
-                            Already Added
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[var(--text-muted)] mt-0.5">
-                        <span>{prod.category || 'Uncategorized'}</span>
-                        {prod.sku && <span className="font-mono">SKU: {prod.sku}</span>}
-                        {effPrice !== null ? (
-                          <span className="font-bold text-[var(--text-primary)]">
-                            {formatNPR(effPrice, { decimals: 0 })}
-                          </span>
-                        ) : (
-                          <span>Price on Enquiry</span>
-                        )}
-                      </div>
-                    </div>
+                    <VpIcon className="w-3.5 h-3.5" />
+                    {vp.label}
                   </button>
                 );
-              })
-            )}
-          </div>
-
-          <DialogFooter className="p-4 border-t border-[var(--border-default)] bg-[var(--surface-secondary)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span className="text-xs text-[var(--text-muted)]">
-              {selectedProductIds.length} product{selectedProductIds.length === 1 ? '' : 's'} selected
-            </span>
-            <div className="flex items-center gap-2 justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setPickerOpen(false)}
-                className="rounded-xl text-xs font-bold cursor-pointer"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="accent"
-                disabled={selectedProductIds.length === 0 || addingExisting}
-                onClick={handleAddSelectedProducts}
-                className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
-              >
-                {addingExisting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Plus className="w-3.5 h-3.5" />
-                )}
-                Add Selected ({selectedProductIds.length})
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Manual Showcase Item Create / Edit Dialog */}
-      <Dialog open={manualModalOpen} onOpenChange={setManualModalOpen}>
-        <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl bg-[var(--modal-surface)] border border-[var(--border-default)]">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-black text-[var(--text-primary)]">
-              {editingManualItem ? 'Edit Manual Showcase Item' : 'Add Manual Showcase Item'}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-[var(--text-muted)]">
-              Create a curated homepage product or accessory card without adding a separate duplicate catalog entry. Leave optional fields blank if unavailable.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSaveManualItem} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2 space-y-1">
-                <Label className="text-xs font-bold text-[var(--text-primary)]">
-                  Product / Accessory Title <span className="text-rose-500">*</span>
-                </Label>
-                <Input
-                  required
-                  value={manualForm.title}
-                  onChange={(e) => setManualForm((prev) => ({ ...prev, title: e.target.value }))}
-                  placeholder="e.g., Anker 65W GaN Fast Charger"
-                  maxLength={140}
-                  className="h-9 rounded-xl text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs font-bold text-[var(--text-primary)]">
-                  Category (Optional)
-                </Label>
-                <Input
-                  list="showcase-category-suggestions"
-                  value={manualForm.category}
-                  onChange={(e) => setManualForm((prev) => ({ ...prev, category: e.target.value }))}
-                  placeholder="e.g., Chargers & Cables"
-                  maxLength={80}
-                  className="h-9 rounded-xl text-xs"
-                />
-                <datalist id="showcase-category-suggestions">
-                  {categorySuggestions.map((catName) => (
-                    <option key={catName} value={catName} />
-                  ))}
-                </datalist>
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs font-bold text-[var(--text-primary)]">
-                  Selling Price NPR (Optional)
-                </Label>
-                <Input
-                  type="number"
-                  min={1}
-                  step="1"
-                  value={manualForm.price}
-                  onChange={(e) => setManualForm((prev) => ({ ...prev, price: e.target.value }))}
-                  placeholder="Leave blank if price not fixed"
-                  className="h-9 rounded-xl text-xs"
-                />
-              </div>
-
-              <div className="sm:col-span-2 space-y-1">
-                <Label className="text-xs font-bold text-[var(--text-primary)]">
-                  Short Description (Optional)
-                </Label>
-                <Textarea
-                  value={manualForm.shortDescription}
-                  onChange={(e) =>
-                    setManualForm((prev) => ({ ...prev, shortDescription: e.target.value }))
-                  }
-                  placeholder="Concise highlight shown on the homepage card (optional)..."
-                  rows={2}
-                  maxLength={240}
-                  className="rounded-xl text-xs resize-none"
-                />
-              </div>
+              })}
             </div>
 
-            {/* Image Upload / Media Picker */}
-            <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label className="text-xs font-bold text-[var(--text-primary)]">
-                  Product Image (Optional)
-                </Label>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    onChange={handleImageFileSelect}
-                    className="hidden"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={uploadingImage}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="h-8 rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
-                  >
-                    {uploadingImage ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Upload className="w-3.5 h-3.5" />
-                    )}
-                    {uploadStage === 'optimizing'
-                      ? 'Optimizing...'
-                      : uploadStage === 'uploading'
-                      ? 'Uploading...'
-                      : 'Upload Image'}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const next = !showMediaPicker;
-                      setShowMediaPicker(next);
-                      if (next && mediaAssets.length === 0) {
-                        loadMediaLibrary();
-                      }
-                    }}
-                    className="h-8 rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
-                  >
-                    <Images className="w-3.5 h-3.5" />
-                    {showMediaPicker ? 'Hide Media Library' : 'Choose from Library'}
-                  </Button>
-                  {manualForm.imageUrl && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setManualForm((prev) => ({ ...prev, imageUrl: '' }))}
-                      className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      Clear
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                <div className="w-20 h-20 rounded-xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden flex items-center justify-center shrink-0">
-                  {manualForm.imageUrl ? (
-                    <SafeImage
-                      src={manualForm.imageUrl}
-                      alt={manualForm.title || 'Preview'}
-                      className="w-full h-full object-contain p-1"
-                    />
-                  ) : (
-                    <Package className="w-7 h-7 text-[var(--text-muted)] opacity-45" />
-                  )}
-                </div>
-
-                <div className="flex-1 w-full space-y-1">
-                  <Label className="text-[11px] font-semibold text-[var(--text-muted)]">
-                    Or paste image URL (/assets/... or https://...)
-                  </Label>
-                  <Input
-                    value={manualForm.imageUrl}
-                    onChange={(e) =>
-                      setManualForm((prev) => ({ ...prev, imageUrl: e.target.value }))
-                    }
-                    placeholder="https://... or /assets/images/..."
-                    className="h-9 rounded-xl text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              {showMediaPicker && (
-                <div className="pt-2 border-t border-[var(--border-subtle)]">
-                  {loadingMedia ? (
-                    <div className="py-4 text-center text-xs text-[var(--text-muted)]">
-                      Loading Shop Media Library...
-                    </div>
-                  ) : mediaAssets.length === 0 ? (
-                    <div className="py-4 text-center text-xs text-[var(--text-muted)]">
-                      No media assets found in library yet.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-40 overflow-y-auto p-1">
-                      {mediaAssets.map((asset) => (
-                        <button
-                          key={asset.id}
-                          type="button"
-                          onClick={() => {
-                            setManualForm((prev) => ({ ...prev, imageUrl: asset.url }));
-                            setShowMediaPicker(false);
-                          }}
-                          className={cn(
-                            'aspect-square rounded-xl border bg-[var(--surface-primary)] p-1 overflow-hidden transition-all cursor-pointer',
-                            manualForm.imageUrl === asset.url
-                              ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]'
-                              : 'border-[var(--border-default)] hover:border-[var(--text-secondary)]'
-                          )}
-                          title={asset.fileName || asset.altText || 'Select image'}
-                        >
-                          <SafeImage
-                            src={asset.url}
-                            alt={asset.altText || asset.fileName || 'Shop media'}
-                            className="w-full h-full object-contain"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Destination Link / Optional Catalog Link */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs font-bold text-[var(--text-primary)]">
-                  Link Existing Shop Product (Optional)
-                </Label>
-                <select
-                  value={manualForm.linkedProductId}
-                  onChange={(e) => {
-                    const nextId = e.target.value;
-                    const linked = catalogProducts.find((p) => p.id === nextId);
-                    setManualForm((prev) => ({
-                      ...prev,
-                      linkedProductId: nextId,
-                      destinationUrl:
-                        !prev.destinationUrl && linked
-                          ? `/shop/${linked.slug || linked.id}`
-                          : prev.destinationUrl,
-                    }));
-                  }}
-                  className="w-full h-9 rounded-xl border border-[var(--border-default)] bg-[var(--surface-primary)] px-2.5 text-xs text-[var(--text-primary)]"
-                >
-                  <option value="">None (Standalone Showcase Card)</option>
-                  {catalogProducts
-                    .filter((p) => p.status === 'PUBLISHED')
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs font-bold text-[var(--text-primary)]">
-                  Destination URL (Optional)
-                </Label>
-                <Input
-                  value={manualForm.destinationUrl}
-                  onChange={(e) =>
-                    setManualForm((prev) => ({ ...prev, destinationUrl: e.target.value }))
-                  }
-                  placeholder="/shop or https://..."
-                  className="h-9 rounded-xl text-xs font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] px-3.5 py-2.5">
-              <div>
-                <p className="text-xs font-bold text-[var(--text-primary)]">Active on Homepage</p>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Inactive items stay saved in the dashboard without appearing publicly.
-                </p>
-              </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-[var(--text-primary)]">
+                Include Active Drafts
+              </span>
               <Switch
-                checked={manualForm.isActive}
-                onCheckedChange={(checked) =>
-                  setManualForm((prev) => ({ ...prev, isActive: checked }))
-                }
-                aria-label="Toggle manual showcase item active status"
+                checked={previewIncludeDrafts}
+                onCheckedChange={setPreviewIncludeDrafts}
+                aria-label="Include active draft sections in preview"
               />
             </div>
+          </div>
 
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setManualModalOpen(false)}
-                className="rounded-xl text-xs font-bold cursor-pointer"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="accent"
-                disabled={savingManual || uploadingImage}
-                className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
-              >
-                {savingManual && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                {editingManualItem ? 'Save Changes' : 'Add to Showcase'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+          <div className="overflow-x-auto pb-4">
+            <div
+              className={cn(
+                'mx-auto rounded-3xl border border-[var(--border-default)] bg-[#F8FAFC] dark:bg-[#090D16] p-4 sm:p-6 lg:p-8 space-y-12 transition-all',
+                previewViewport === 'mobile'
+                  ? 'w-[390px] max-w-full'
+                  : previewViewport === 'tablet'
+                  ? 'w-[768px] max-w-full'
+                  : 'w-full'
+              )}
+            >
+              {previewSections.length === 0 && previewSlots.length === 0 ? (
+                <div className="py-12 text-center space-y-2">
+                  <p className="text-sm font-semibold text-[#1E293B] dark:text-[#F8FAFC]">
+                    Nothing Visible in Public Homepage Showcase
+                  </p>
+                  <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    Activate and publish at least one populated section or static image slot to preview it here.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {previewSections.map((sec) => (
+                    <HomepageShowcaseSectionView
+                      key={sec.id}
+                      section={sec}
+                      failedImageKeys={previewFailedKeys}
+                      onImageError={handlePreviewImageError}
+                    />
+                  ))}
 
-      {/* Destructive Removal Confirm Dialog */}
+                  {previewSlots.length > 0 && (
+                    <ShowcaseStaticSlotsBlock
+                      slots={previewSlots}
+                      failedImageKeys={previewFailedKeys}
+                      onImageError={handlePreviewImageError}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODALS & CONFIRMATION */}
+      <ShowcaseSectionFormDialog
+        open={sectionModalOpen}
+        onOpenChange={setSectionModalOpen}
+        editingSection={editingSection}
+        saving={savingSection}
+        onSubmit={handleSubmitSectionForm}
+      />
+
+      <ShowcaseExistingProductPickerDialog
+        open={productPickerOpen}
+        onOpenChange={setProductPickerOpen}
+        sectionTitle={activeSection?.title || 'Section'}
+        products={catalogProducts}
+        categories={catalogCategories}
+        loadingCatalog={loadingCatalog}
+        existingProductIdsInSection={existingProductIdsInActiveSection}
+        submitting={addingExisting}
+        onAddProducts={handleAddSelectedProducts}
+      />
+
+      <ShowcaseExistingServicePickerDialog
+        open={servicePickerOpen}
+        onOpenChange={setServicePickerOpen}
+        sectionTitle={activeSection?.title || 'Section'}
+        services={catalogServices}
+        loadingServices={loadingServices}
+        existingServiceIdsInSection={existingServiceIdsInActiveSection}
+        submitting={addingExisting}
+        onAddServices={handleAddSelectedServices}
+      />
+
+      <ShowcaseManualItemDialog
+        open={manualDialogOpen}
+        onOpenChange={setManualDialogOpen}
+        sectionType={activeSection?.sectionType || 'PRODUCTS'}
+        editingItem={editingItem}
+        catalogProducts={catalogProducts}
+        mediaAssets={mediaAssets}
+        loadingMedia={loadingMedia}
+        onRequestMediaLibrary={handleRequestMediaLibrary}
+        saving={savingManualItem}
+        onSubmit={handleSubmitManualItem}
+      />
+
+      <ShowcaseStaticSlotDialog
+        open={slotDialogOpen}
+        onOpenChange={setSlotDialogOpen}
+        editingSlot={editingSlot}
+        mediaAssets={mediaAssets}
+        loadingMedia={loadingMedia}
+        onRequestMediaLibrary={handleRequestMediaLibrary}
+        saving={savingSlot}
+        onSubmit={handleSubmitSlot}
+      />
+
       <DestructiveConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null);
         }}
-        title="Remove Item from Homepage Showcase?"
-        description={
-          deleteTarget?.itemType === 'EXISTING_PRODUCT'
-            ? 'This removes the product reference from the Homepage Products & Accessories section. Your original product record in the Shop catalog will NOT be deleted.'
-            : 'This permanently removes this manual item from the Homepage Products & Accessories showcase.'
-        }
-        itemName={deleteTarget?.title}
-        confirmButtonText="Remove from Showcase"
-        destructiveActionLabel="Homepage Showcase"
+        title={deleteCopy.title}
+        description={deleteCopy.description}
+        confirmButtonText={deleteCopy.label}
         onConfirm={handleConfirmDelete}
       />
     </div>

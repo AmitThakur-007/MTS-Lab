@@ -6,10 +6,17 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { RecommendedServicesSection } from '../src/components/services/RecommendedServicesSection';
-import { HomepageProductsShowcaseSection } from '../src/components/shop/HomepageProductsShowcaseSection';
+import {
+  HomepageProductsShowcaseSection,
+  HomepageShowcaseSectionView,
+  ShowcaseStaticSlotsBlock,
+} from '../src/components/shop/HomepageProductsShowcaseSection';
 import {
   HomepageRecommendedServicesSkeleton,
   HomepageProductsShowcaseSkeleton,
+  HomepageGridSectionSkeleton,
+  HomepageStaticSlotsSkeleton,
+  HomepageShowcaseStackSkeleton,
   ShopHomepageShowcaseDashboardSkeleton,
 } from '../src/components/shop/ShopSkeletons';
 import {
@@ -17,6 +24,8 @@ import {
   getShopCapabilitiesForRole,
   type HomepageShowcasePublicPayload,
   type HomepageShowcaseResolvedItem,
+  type HomepageShowcaseResolvedSection,
+  type HomepageStaticSlotRecord,
 } from '../src/types/shop';
 import {
   resolveDashboardRouteMeta,
@@ -25,6 +34,17 @@ import {
 import {
   getHomepageShowcaseAdmin,
   getPublicHomepageProductShowcase,
+  createHomepageShowcaseSection,
+  updateHomepageShowcaseSection,
+  duplicateHomepageShowcaseSection,
+  reorderHomepageShowcaseSections,
+  deleteHomepageShowcaseSection,
+  addItemsToHomepageShowcaseSection,
+  deleteItemFromHomepageShowcaseSection,
+  createHomepageStaticSlot,
+  updateHomepageStaticSlot,
+  reorderHomepageStaticSlots,
+  deleteHomepageStaticSlot,
 } from '../api/_server/services/shopStorage';
 import type { RepairPriceItem } from '../src/store/serviceCache';
 
@@ -123,6 +143,7 @@ test('Homepage Horizontal Curated Services & Products Showcase', async (t) => {
       'src/components/services/RecommendedServicesSection.tsx',
       'src/components/shop/HomepageProductsShowcaseSection.tsx',
       'src/components/shop/ShopSkeletons.tsx',
+      'src/components/shop/ShopShowcaseModals.tsx',
       'src/pages/dashboard/shop/ShopHomepageShowcasePage.tsx',
     ];
 
@@ -133,7 +154,10 @@ test('Homepage Horizontal Curated Services & Products Showcase', async (t) => {
         /\b(?:Sparkles|Bot|Wand2|Brain)\b/,
         `${rel} must not use prohibited AI decoration icons`
       );
-      if (rel !== 'src/pages/dashboard/shop/ShopHomepageShowcasePage.tsx') {
+      if (
+        rel !== 'src/pages/dashboard/shop/ShopHomepageShowcasePage.tsx' &&
+        rel !== 'src/components/shop/ShopShowcaseModals.tsx'
+      ) {
         assert.doesNotMatch(code, /dark:bg-black/, `${rel} must avoid dark:bg-black`);
         assert.doesNotMatch(code, /\b(?:bg|text|border)-zinc-\d+/, `${rel} must avoid zinc-*`);
         assert.doesNotMatch(
@@ -288,9 +312,9 @@ test('Homepage Horizontal Curated Services & Products Showcase', async (t) => {
     assert.match(routeCode, /router\.patch\(\s*'\/homepage-showcase\/items\/:id\/status'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
     assert.match(routeCode, /router\.delete\(\s*'\/homepage-showcase\/items\/:id'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
 
-    // Source product deletion prunes showcase & broadcasts change; media usage counts manual items
+    // Source product deletion prunes showcase & broadcasts change; media usage counts section & manual items
     assert.match(storageCode, /pruneDeletedProductFromHomepageShowcase/);
-    assert.match(storageCode, /Homepage Showcase:/);
+    assert.match(storageCode, /Homepage Showcase \(/);
 
     // Dashboard route resolution & permissions
     const routeEntry = SHOP_SUB_ROUTES.find((r) => r.id === 'homepage-showcase');
@@ -322,6 +346,267 @@ test('Homepage Horizontal Curated Services & Products Showcase', async (t) => {
     assert.ok(Array.isArray(publicPayload.items));
     assert.ok(adminPayload.config);
     assert.ok(Array.isArray(adminPayload.items));
+    assert.ok(Array.isArray(adminPayload.sections));
+    assert.ok(Array.isArray(adminPayload.staticSlots));
     assert.equal(typeof adminPayload.counts.total, 'number');
+    assert.equal(typeof adminPayload.counts.totalSections, 'number');
+    assert.equal(typeof adminPayload.counts.staticSlots, 'number');
+  });
+
+  await t.test('8. Section Builder SSR renders multiple Product & Service sections (Horizontal & Grid) + Static Slots', () => {
+    const productItem = makeShowcaseItem();
+    const serviceExistingItem = makeShowcaseItem({
+      id: 'srv-showcase-1',
+      itemType: 'EXISTING_SERVICE',
+      itemKind: 'SERVICE',
+      productId: null,
+      serviceId: 'rp-101',
+      title: 'Original OLED Screen Replacement',
+      category: 'Display',
+      brand: 'Apple',
+      model: 'iPhone 15 Pro',
+      deviceType: 'Smartphone',
+      estimatedTime: '2 Hours',
+      shortDescription: 'Factory calibrated OLED assembly with True Tone transfer.',
+      imageUrl: null,
+      price: 28500,
+      originalPrice: 32000,
+      priceType: 'STARTING_FROM',
+      priceLabel: null,
+      showPrice: true,
+      availabilityStatus: null,
+      availabilityLabel: null,
+      destinationUrl: '/services/apple-iphone-15-pro-original-oled-screen-replacement-rp-101',
+      isExternalUrl: false,
+      linkedProductId: null,
+    });
+    const serviceInspectionItem = makeShowcaseItem({
+      id: 'srv-showcase-2',
+      itemType: 'MANUAL',
+      itemKind: 'SERVICE',
+      productId: null,
+      serviceId: null,
+      title: 'Logic Board Micro-Soldering',
+      category: 'Motherboard',
+      brand: 'Apple',
+      model: 'MacBook Pro M2',
+      deviceType: 'Laptop',
+      shortDescription: 'Board-level schematic diagnostics and IC rework.',
+      imageUrl: 'https://cdn.example.com/microsoldering.webp',
+      price: null,
+      originalPrice: null,
+      priceType: 'ON_INSPECTION',
+      priceLabel: 'On Inspection',
+      showPrice: true,
+      availabilityStatus: null,
+      availabilityLabel: null,
+      destinationUrl: '/services',
+      isExternalUrl: false,
+      linkedProductId: null,
+    });
+
+    const horizontalProductsSection: HomepageShowcaseResolvedSection = {
+      id: 'sec-prod-horiz',
+      title: 'Featured iPhone Accessories',
+      subtitle: 'Curated cases, adapters, and cables.',
+      sectionType: 'PRODUCTS',
+      layout: 'HORIZONTAL',
+      contentSource: 'MIXED',
+      displayOrder: 1,
+      maxItems: 12,
+      isActive: true,
+      isPublished: true,
+      ctaLabel: 'Browse Shop',
+      ctaUrl: '/shop',
+      items: [productItem],
+      counts: {
+        total: 1,
+        active: 1,
+        existingProducts: 1,
+        existingServices: 0,
+        manualItems: 0,
+        unavailableSource: 0,
+      },
+      createdAt: '2026-12-10T00:00:00.000Z',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    };
+
+    const gridServicesSection: HomepageShowcaseResolvedSection = {
+      id: 'sec-srv-grid',
+      title: 'Popular Precision Repairs',
+      subtitle: 'Component-level smartphone and laptop repairs.',
+      sectionType: 'SERVICES',
+      layout: 'GRID',
+      contentSource: 'MIXED',
+      displayOrder: 2,
+      maxItems: 8,
+      isActive: true,
+      isPublished: true,
+      ctaLabel: 'All Repair Prices',
+      ctaUrl: '/services',
+      items: [serviceExistingItem, serviceInspectionItem],
+      counts: {
+        total: 2,
+        active: 2,
+        existingProducts: 0,
+        existingServices: 1,
+        manualItems: 1,
+        unavailableSource: 0,
+      },
+      createdAt: '2026-12-10T00:00:00.000Z',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    };
+
+    const staticSlots: HomepageStaticSlotRecord[] = [
+      {
+        id: 'slot-1',
+        name: 'MTS Repair Warranty Promise',
+        heading: 'Transparent 90-Day Lab Warranty',
+        description: 'Zero hidden fees and precision diagnostics at New Road.',
+        imageUrl: 'https://cdn.example.com/warranty-slot.webp',
+        mobileImageUrl: 'https://cdn.example.com/warranty-slot-mobile.webp',
+        altText: 'MTS Lab warranty promise graphic',
+        destinationUrl: '/services',
+        isExternalUrl: false,
+        displayOrder: 1,
+        isActive: true,
+        isPublished: true,
+        createdAt: '2026-12-10T00:00:00.000Z',
+        updatedAt: '2026-12-10T00:00:00.000Z',
+      },
+      {
+        id: 'slot-draft',
+        name: 'Unpublished Draft Slot',
+        heading: 'Should Not Render Publicly',
+        description: null,
+        imageUrl: 'https://cdn.example.com/draft-slot.webp',
+        mobileImageUrl: null,
+        altText: 'Draft slot',
+        destinationUrl: null,
+        isExternalUrl: false,
+        displayOrder: 2,
+        isActive: true,
+        isPublished: false,
+        createdAt: '2026-12-10T00:00:00.000Z',
+        updatedAt: '2026-12-10T00:00:00.000Z',
+      },
+    ];
+
+    const multiSectionPayload: HomepageShowcasePublicPayload = {
+      enabled: true,
+      heading: horizontalProductsSection.title,
+      subtitle: horizontalProductsSection.subtitle,
+      maxItems: 12,
+      items: [productItem],
+      sections: [horizontalProductsSection, gridServicesSection],
+      staticSlots,
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    };
+
+    const html = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(HomepageProductsShowcaseSection, {
+          initialData: multiSectionPayload,
+        })
+      )
+    );
+
+    assert.match(html, /Featured iPhone Accessories/);
+    assert.match(html, /data-testid="homepage-showcase-section-horizontal"/);
+    assert.match(html, /Popular Precision Repairs/);
+    assert.match(html, /data-testid="homepage-showcase-section-grid"/);
+    assert.match(html, /data-testid="homepage-showcase-grid"/);
+    assert.match(html, /Original OLED Screen Replacement/);
+    assert.match(html, /Logic Board Micro-Soldering/);
+    assert.match(html, /On Inspection/);
+    assert.match(html, /Transparent 90-Day Lab Warranty/);
+    assert.match(html, /object-contain/);
+    assert.doesNotMatch(html, /Should Not Render Publicly/);
+
+    // Static slots render AFTER showcase sections
+    const gridIdx = html.indexOf('Popular Precision Repairs');
+    const slotIdx = html.indexOf('Transparent 90-Day Lab Warranty');
+    assert.ok(gridIdx !== -1 && slotIdx > gridIdx, 'Static slots render below showcase sections');
+
+    // Grid, Static Slot & Stack Skeletons render cleanly
+    const gridSkeleton = renderToStaticMarkup(React.createElement(HomepageGridSectionSkeleton));
+    assert.match(gridSkeleton, /data-testid="homepage-grid-section-skeleton"/);
+    assert.match(gridSkeleton, /dark:bg-\[#111827\]/);
+
+    const slotSkeleton = renderToStaticMarkup(React.createElement(HomepageStaticSlotsSkeleton));
+    assert.match(slotSkeleton, /data-testid="homepage-static-slots-skeleton"/);
+
+    const stackSkeleton = renderToStaticMarkup(React.createElement(HomepageShowcaseStackSkeleton));
+    assert.match(stackSkeleton, /data-testid="homepage-showcase-stack-skeleton"/);
+
+    // Direct view assertions
+    const singleGridHtml = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(HomepageShowcaseSectionView, {
+          section: gridServicesSection,
+          failedImageKeys: new Set(),
+          onImageError: () => {},
+        })
+      )
+    );
+    assert.match(singleGridHtml, /data-testid="homepage-showcase-service-card"/);
+
+    const staticBlockHtml = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(ShowcaseStaticSlotsBlock, {
+          slots: [staticSlots[0]],
+          failedImageKeys: new Set(),
+          onImageError: () => {},
+        })
+      )
+    );
+    assert.match(staticBlockHtml, /data-testid="homepage-static-slots-container"/);
+  });
+
+  await t.test('9. Section Builder backend routes, RBAC, and RepairPrices live cache sync wiring', () => {
+    const routeCode = readRepoFile('api/_server/routes/shop.ts');
+    const repairPriceRouteCode = readRepoFile('api/_server/routes/repairPrices.ts');
+    const storageCode = readRepoFile('api/_server/services/shopStorage.ts');
+
+    // Section & Static Slot admin RBAC routes
+    assert.match(routeCode, /router\.get\(\s*'\/homepage-showcase\/services'[\s\S]*authorize\(SHOP_ACCESS_ROLES\)/);
+    assert.match(routeCode, /router\.post\(\s*'\/homepage-showcase\/sections'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.patch\(\s*'\/homepage-showcase\/sections\/reorder'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.put\(\s*'\/homepage-showcase\/sections\/:sectionId'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.post\(\s*'\/homepage-showcase\/sections\/:sectionId\/duplicate'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.delete\(\s*'\/homepage-showcase\/sections\/:sectionId'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.post\(\s*'\/homepage-showcase\/sections\/:sectionId\/items'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.patch\(\s*'\/homepage-showcase\/sections\/:sectionId\/items\/reorder'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.put\(\s*'\/homepage-showcase\/sections\/:sectionId\/items\/:itemId'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.patch\(\s*'\/homepage-showcase\/sections\/:sectionId\/items\/:itemId\/status'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.delete\(\s*'\/homepage-showcase\/sections\/:sectionId\/items\/:itemId'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.post\(\s*'\/homepage-showcase\/static-slots'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.patch\(\s*'\/homepage-showcase\/static-slots\/reorder'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.put\(\s*'\/homepage-showcase\/static-slots\/:slotId'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+    assert.match(routeCode, /router\.delete\(\s*'\/homepage-showcase\/static-slots\/:slotId'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
+
+    // Live sync wiring across repairPrices -> shop cache
+    assert.match(repairPriceRouteCode, /registerRepairServicesLoaderForShowcase/);
+    assert.match(routeCode, /onRepairPricesChanged/);
+    assert.match(storageCode, /Homepage Static Slot:/);
+
+    // Verify exported storage helper signatures exist
+    assert.equal(typeof createHomepageShowcaseSection, 'function');
+    assert.equal(typeof updateHomepageShowcaseSection, 'function');
+    assert.equal(typeof duplicateHomepageShowcaseSection, 'function');
+    assert.equal(typeof reorderHomepageShowcaseSections, 'function');
+    assert.equal(typeof deleteHomepageShowcaseSection, 'function');
+    assert.equal(typeof addItemsToHomepageShowcaseSection, 'function');
+    assert.equal(typeof deleteItemFromHomepageShowcaseSection, 'function');
+    assert.equal(typeof createHomepageStaticSlot, 'function');
+    assert.equal(typeof updateHomepageStaticSlot, 'function');
+    assert.equal(typeof reorderHomepageStaticSlots, 'function');
+    assert.equal(typeof deleteHomepageStaticSlot, 'function');
   });
 });

@@ -1483,5 +1483,92 @@ export function ShopHomepageShowcaseDashboardSkeleton() {
   );
 }
 
+/**
+ * Normal Grid Homepage Showcase Section Skeleton
+ */
+export function HomepageGridSectionSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading homepage grid showcase section"
+      data-testid="homepage-grid-section-skeleton"
+      className="space-y-5 min-w-0"
+    >
+      <span className="sr-only">Loading showcase grid items...</span>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-28 motion-reduce:animate-none" />
+          <Skeleton className="h-6 w-56 max-w-full motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-72 max-w-full motion-reduce:animate-none" />
+        </div>
+        <Skeleton className="h-10 w-36 rounded-xl shrink-0 motion-reduce:animate-none" />
+      </div>
+      <div className="grid grid-cols-1 min-[440px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
+        {Array.from({ length: count }).map((_, idx) => (
+          <div
+            key={idx}
+            className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden flex flex-col justify-between"
+          >
+            <div className="aspect-[4/3] bg-[#F8FAFC] dark:bg-slate-800/70 p-3 flex items-center justify-center">
+              <Skeleton className="w-full h-full rounded-xl motion-reduce:animate-none" />
+            </div>
+            <div className="p-3.5 space-y-2.5">
+              <Skeleton className="h-3 w-20 motion-reduce:animate-none" />
+              <Skeleton className="h-4 w-4/5 motion-reduce:animate-none" />
+              <Skeleton className="h-3 w-full motion-reduce:animate-none" />
+              <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-2">
+                <Skeleton className="h-5 w-20 motion-reduce:animate-none" />
+                <Skeleton className="h-8 w-20 rounded-xl motion-reduce:animate-none" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
+/**
+ * Homepage Static Image Slots Skeleton
+ */
+export function HomepageStaticSlotsSkeleton({ count = 1 }: { count?: number }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading homepage promotional image slots"
+      data-testid="homepage-static-slots-skeleton"
+      className="space-y-6 min-w-0"
+    >
+      <span className="sr-only">Loading promotional visual slots...</span>
+      {Array.from({ length: count }).map((_, idx) => (
+        <div
+          key={idx}
+          className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden"
+        >
+          <Skeleton className="w-full aspect-[16/7] sm:aspect-[21/7] rounded-none motion-reduce:animate-none" />
+          <div className="p-4 sm:p-5 space-y-2">
+            <Skeleton className="h-5 w-52 max-w-full motion-reduce:animate-none" />
+            <Skeleton className="h-3.5 w-80 max-w-full motion-reduce:animate-none" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
+/**
+ * Composite Public Homepage Showcase Loader (Horizontal + Static Slot Stack)
+ */
+export function HomepageShowcaseStackSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading homepage showcase sections"
+      data-testid="homepage-showcase-stack-skeleton"
+      className="space-y-12 min-w-0"
+    >
+      <HomepageProductsShowcaseSkeleton count={4} />
+      <HomepageStaticSlotsSkeleton count={1} />
+    </div>
+  );
+}
