@@ -41,6 +41,7 @@ test('Shop Management Phase 3 — SEO, AEO, Redirects, Sitemap, Robots.txt & All
 
   const phase3DashboardFiles = [
     'ShopHomepageSectionsPage.tsx',
+    'ShopHomepageShowcasePage.tsx',
     'ShopSeoManagementPage.tsx',
     'ShopAeoStructuredDataPage.tsx',
     'ShopSitemapRobotsPage.tsx',
@@ -199,14 +200,15 @@ test('Shop Management Phase 3 — SEO, AEO, Redirects, Sitemap, Robots.txt & All
     assert.match(shopRouteCode, /router\.put\(\s*'\/whatsapp-settings'[\s\S]*authorize\(SHOP_ADMIN_ROLES\)/);
   });
 
-  await t.test('6. All 14 Shop sub-routes are marked implemented, mounted, and wired cleanly', () => {
-    assert.equal(SHOP_SUB_ROUTES.length, 14);
+  await t.test('6. All 15 Shop sub-routes are marked implemented, mounted, and wired cleanly', () => {
+    assert.equal(SHOP_SUB_ROUTES.length, 15);
     for (const route of SHOP_SUB_ROUTES) {
       assert.equal(route.isImplemented, true, `${route.id} must have isImplemented=true`);
     }
 
     [
       'shop/homepage-sections',
+      'shop/homepage-showcase',
       'shop/seo',
       'shop/aeo',
       'shop/sitemap',
@@ -259,6 +261,9 @@ test('Shop Management Phase 3 — SEO, AEO, Redirects, Sitemap, Robots.txt & All
       'ShopSearchResultsSkeleton',
       'ShopProductGridSkeleton',
       'ShopProductGallerySkeleton',
+      'HomepageRecommendedServicesSkeleton',
+      'HomepageProductsShowcaseSkeleton',
+      'ShopHomepageShowcaseDashboardSkeleton',
     ];
     for (const name of all23Skeletons) {
       assert.ok(skeletonsCode.includes(`export function ${name}`), `Defines ${name}`);

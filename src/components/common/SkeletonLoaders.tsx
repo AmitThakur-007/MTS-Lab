@@ -5772,6 +5772,9 @@ export {
   ShopHeroCarouselSkeleton,
   ShopSearchBarSkeleton,
   ShopFilterSortBarSkeleton,
+  HomepageRecommendedServicesSkeleton,
+  HomepageProductsShowcaseSkeleton,
+  ShopHomepageShowcaseDashboardSkeleton,
 } from '@/components/shop/ShopSkeletons';
 
 /**

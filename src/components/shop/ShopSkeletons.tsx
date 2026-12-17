@@ -1332,15 +1332,156 @@ export function ShopProductGallerySkeleton() {
     >
       <span className="sr-only">Loading product images...</span>
       <div className="w-full aspect-square rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 flex items-center justify-center">
-        <Skeleton className="w-full h-full rounded-2xl" />
+        <Skeleton className="w-full h-full rounded-2xl motion-reduce:animate-none" />
       </div>
       <div className="grid grid-cols-4 gap-3">
         {Array.from({ length: 4 }).map((_, idx) => (
-          <Skeleton key={idx} className="aspect-square rounded-xl" />
+          <Skeleton key={idx} className="aspect-square rounded-xl motion-reduce:animate-none" />
         ))}
       </div>
     </div>
   );
 }
+
+/**
+ * Horizontal Curated Repair Services Strip Skeleton
+ */
+export function HomepageRecommendedServicesSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading curated repair services"
+      data-testid="homepage-recommended-services-skeleton"
+      className="flex items-stretch gap-3 sm:gap-4 overflow-hidden min-w-0"
+    >
+      <span className="sr-only">Loading curated repair services...</span>
+      {Array.from({ length: count }).map((_, idx) => (
+        <div
+          key={idx}
+          className="w-[78%] min-[480px]:w-[46%] md:w-[31.5%] lg:w-[24%] shrink-0 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-3.5 sm:p-4 min-h-[176px] sm:min-h-[192px] flex flex-col justify-between"
+        >
+          <div className="space-y-3">
+            <div className="flex items-start justify-between">
+              <div className="w-9 h-9 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
+              <div className="w-12 h-4 rounded bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
+            </div>
+            <div className="space-y-2">
+              <div className="w-24 h-3 rounded bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
+              <div className="w-full h-4 rounded bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
+            </div>
+          </div>
+          <div className="pt-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
+            <div className="w-20 h-5 rounded bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
+            <div className="w-7 h-7 rounded-lg bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Horizontal Homepage Products & Accessories Showcase Strip Skeleton
+ */
+export function HomepageProductsShowcaseSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading products and accessories showcase"
+      data-testid="homepage-products-showcase-skeleton"
+      className="space-y-5 min-w-0"
+    >
+      <span className="sr-only">Loading products and accessories...</span>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-32 motion-reduce:animate-none" />
+          <Skeleton className="h-6 w-56 max-w-full motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-72 max-w-full motion-reduce:animate-none" />
+        </div>
+        <Skeleton className="h-10 w-36 rounded-xl shrink-0 motion-reduce:animate-none" />
+      </div>
+      <div className="flex items-stretch gap-3 sm:gap-4 overflow-hidden min-w-0">
+        {Array.from({ length: count }).map((_, idx) => (
+          <div
+            key={idx}
+            className="w-[76%] min-[480px]:w-[46%] md:w-[31.5%] lg:w-[24%] xl:w-[21%] shrink-0 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden flex flex-col justify-between"
+          >
+            <div className="aspect-[4/3] bg-[#F8FAFC] dark:bg-slate-800/70 p-3 flex items-center justify-center">
+              <Skeleton className="w-full h-full rounded-xl motion-reduce:animate-none" />
+            </div>
+            <div className="p-3.5 space-y-2.5">
+              <Skeleton className="h-3 w-20 motion-reduce:animate-none" />
+              <Skeleton className="h-4 w-4/5 motion-reduce:animate-none" />
+              <Skeleton className="h-3 w-full motion-reduce:animate-none" />
+              <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-2">
+                <Skeleton className="h-5 w-20 motion-reduce:animate-none" />
+                <Skeleton className="h-8 w-20 rounded-xl motion-reduce:animate-none" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Dashboard Homepage Product Showcase Manager Skeleton
+ */
+export function ShopHomepageShowcaseDashboardSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading homepage product showcase manager"
+      data-testid="shop-homepage-showcase-dashboard-skeleton"
+      className="space-y-6 min-w-0"
+    >
+      <span className="sr-only">Loading Homepage Product Showcase settings and items...</span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1.5">
+          <Skeleton className="h-7 w-64 max-w-full motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-80 max-w-full motion-reduce:animate-none" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-9 w-28 rounded-xl motion-reduce:animate-none" />
+          <Skeleton className="h-9 w-36 rounded-xl motion-reduce:animate-none" />
+        </div>
+      </div>
+
+      <div className="mts-surface-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4">
+        <Skeleton className="h-5 w-44 motion-reduce:animate-none" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Skeleton className="h-10 w-full rounded-xl motion-reduce:animate-none" />
+          <Skeleton className="h-10 w-full rounded-xl motion-reduce:animate-none" />
+          <Skeleton className="h-10 w-full rounded-xl motion-reduce:animate-none" />
+          <Skeleton className="h-10 w-full rounded-xl motion-reduce:animate-none" />
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="mts-surface-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex items-center justify-between gap-4"
+          >
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <Skeleton className="w-14 h-14 rounded-xl shrink-0 motion-reduce:animate-none" />
+              <div className="space-y-2 flex-1 min-w-0">
+                <Skeleton className="h-4 w-48 max-w-full motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-32 max-w-full motion-reduce:animate-none" />
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Skeleton className="h-8 w-8 rounded-xl motion-reduce:animate-none" />
+              <Skeleton className="h-8 w-8 rounded-xl motion-reduce:animate-none" />
+              <Skeleton className="h-8 w-16 rounded-xl motion-reduce:animate-none" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 
 

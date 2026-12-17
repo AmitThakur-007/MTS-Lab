@@ -144,6 +144,7 @@ export type ShopSubRouteId =
   | 'overview'
   | 'banners'
   | 'homepage-sections'
+  | 'homepage-showcase'
   | 'categories'
   | 'products'
   | 'media'
@@ -172,6 +173,7 @@ export const SHOP_SUB_ROUTES: readonly ShopSubRouteItem[] = [
   // Storefront Management
   { id: 'banners', label: 'Banner Management', group: 'Storefront Management', path: '/dashboard/shop/banners', phase: 2, isImplemented: true, allowedRoles: SHOP_ADMIN_ROLES },
   { id: 'homepage-sections', label: 'Homepage Sections', group: 'Storefront Management', path: '/dashboard/shop/homepage-sections', phase: 2, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
+  { id: 'homepage-showcase', label: 'Homepage Product Showcase', group: 'Storefront Management', path: '/dashboard/shop/homepage-showcase', phase: 3, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
   { id: 'categories', label: 'Product Categories', group: 'Storefront Management', path: '/dashboard/shop/categories', phase: 1, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
   { id: 'products', label: 'Product Management', group: 'Storefront Management', path: '/dashboard/shop/products', phase: 1, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },
   { id: 'media', label: 'Product Images / Media Library', group: 'Storefront Management', path: '/dashboard/shop/media', phase: 1, isImplemented: true, allowedRoles: SHOP_MANAGEMENT_ROLES },

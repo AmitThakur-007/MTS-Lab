@@ -10,6 +10,7 @@ import { isCloudinaryConfigured, uploadToCloudinary } from '../services/cloudina
 import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 import {
+  addHomepageShowcaseItems,
   buildDynamicRobotsTxt,
   buildShopSeoAuditReport,
   cleanupUnattachedShopMedia,
@@ -19,12 +20,15 @@ import {
   createShopMediaRecord,
   createShopProduct,
   createShopRedirect,
+  deleteHomepageShowcaseItem,
   deleteOrArchiveShopCategory,
   deleteShopBanner,
   deleteShopEnquiry,
   deleteShopMediaAsset,
   deleteShopProduct,
   deleteShopRedirect,
+  getHomepageShowcaseAdmin,
+  getPublicHomepageProductShowcase,
   getPublicShopConfig,
   getPublicShopProductDetail,
   getShopBannerById,
@@ -42,7 +46,11 @@ import {
   publishAllPendingShopBanners,
   publishShopBanner,
   queryPublicShopCatalog,
+  reorderHomepageShowcaseItems,
   reorderShopBanners,
+  toggleHomepageShowcaseItemStatus,
+  updateHomepageShowcaseConfig,
+  updateHomepageShowcaseItem,
   updateShopBanner,
   updateShopCategory,
   updateShopEnquiry,
@@ -423,12 +431,39 @@ async function handleGetPublicShopConfig(req: Request, res: Response) {
   }
 }
 
+async function handleGetPublicHomepageShowcase(req: Request, res: Response) {
+  try {
+    const { value: showcase, status: cacheStatus } = await serverCache.getOrSet(
+      'shop-public:homepage-showcase',
+      { namespace: 'shop-public', ttlMs: 30_000, staleTtlMs: 120_000 },
+      () => getPublicHomepageProductShowcase()
+    );
+    return sendJsonWithEtag(req, res, showcase, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus,
+    });
+  } catch (err: any) {
+    const status = err?.status === 503 ? 503 : 500;
+    console.error('[PUBLIC HOMEPAGE SHOWCASE ERROR]', {
+      status,
+      message: err?.message || 'Unknown error',
+    });
+    return res.status(status).json({
+      error:
+        status === 503
+          ? 'Homepage product showcase database is temporarily unavailable.'
+          : 'Failed to retrieve homepage product showcase.',
+    });
+  }
+}
+
 publicShopRouter.get('/config', handleGetPublicShopConfig);
 publicShopRouter.get('/products', handleGetPublicProducts);
 publicShopRouter.get('/products/:idOrSlug', handleGetPublicProductByIdOrSlug);
 publicShopRouter.get('/categories', handleGetPublicCategories);
 publicShopRouter.get('/banners', handleGetPublicBanners);
 publicShopRouter.get('/catalog', handleGetPublicCatalog);
+publicShopRouter.get('/homepage-showcase', handleGetPublicHomepageShowcase);
 publicShopRouter.post('/enquiries/track', handleTrackPublicEnquiry);
 
 router.get('/public/config', handleGetPublicShopConfig);
@@ -437,6 +472,7 @@ router.get('/public/products/:idOrSlug', handleGetPublicProductByIdOrSlug);
 router.get('/public/categories', handleGetPublicCategories);
 router.get('/public/banners', handleGetPublicBanners);
 router.get('/public/catalog', handleGetPublicCatalog);
+router.get('/public/homepage-showcase', handleGetPublicHomepageShowcase);
 router.post('/public/enquiries/track', handleTrackPublicEnquiry);
 
 // ============================================================================
@@ -1336,6 +1372,159 @@ router.put(
       });
     } catch (err: any) {
       return res.status(500).json({ error: err?.message || 'Failed to update homepage sections.' });
+    }
+  }
+);
+
+// --- HOMEPAGE PRODUCT SHOWCASE (MAIN HOME PAGE FEATURED PRODUCTS & MANUAL ITEMS) ---
+
+router.get(
+  '/homepage-showcase',
+  authenticate,
+  authorize(SHOP_ACCESS_ROLES),
+  async (_req: AuthRequest, res: Response) => {
+    try {
+      const payload = await getHomepageShowcaseAdmin();
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to load Homepage Product Showcase.' });
+    }
+  }
+);
+
+router.put(
+  '/homepage-showcase/settings',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const payload = await updateHomepageShowcaseConfig(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SHOWCASE_SETTINGS_UPDATED',
+        resource: 'ShopSettings',
+        resourceId: 'homepage-product-showcase',
+        details: `Updated Homepage Product Showcase config (visible=${payload.config.enabled}, maxItems=${payload.config.maxItems})`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to update Homepage Showcase settings.' });
+    }
+  }
+);
+
+router.post(
+  '/homepage-showcase/items',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const result = await addHomepageShowcaseItems(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SHOWCASE_ITEM_ADDED',
+        resource: 'ShopSettings',
+        resourceId: 'homepage-product-showcase',
+        details: `Added ${result.addedCount} item(s) to Homepage Product Showcase`,
+      });
+      return res.status(201).json(result.payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to add Homepage Showcase item.' });
+    }
+  }
+);
+
+router.patch(
+  '/homepage-showcase/items/reorder',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      if (orderedIds.length === 0) {
+        return res.status(400).json({ error: 'orderedIds array is required.' });
+      }
+      const payload = await reorderHomepageShowcaseItems(orderedIds, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SHOWCASE_REORDERED',
+        resource: 'ShopSettings',
+        resourceId: 'homepage-product-showcase',
+        details: `Reordered ${orderedIds.length} Homepage Product Showcase item(s)`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to reorder Homepage Showcase items.' });
+    }
+  }
+);
+
+router.put(
+  '/homepage-showcase/items/:id',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const payload = await updateHomepageShowcaseItem(req.params.id, req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SHOWCASE_ITEM_UPDATED',
+        resource: 'ShopSettings',
+        resourceId: req.params.id,
+        details: `Updated Homepage Product Showcase item (${req.params.id})`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to update Homepage Showcase item.' });
+    }
+  }
+);
+
+router.patch(
+  '/homepage-showcase/items/:id/status',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const isActive =
+        req.body?.isActive !== undefined ? Boolean(req.body.isActive) : undefined;
+      const payload = await toggleHomepageShowcaseItemStatus(
+        req.params.id,
+        isActive,
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SHOWCASE_ITEM_STATUS',
+        resource: 'ShopSettings',
+        resourceId: req.params.id,
+        details: `Toggled Homepage Product Showcase item (${req.params.id}) status`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to update item status.' });
+    }
+  }
+);
+
+router.delete(
+  '/homepage-showcase/items/:id',
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const payload = await deleteHomepageShowcaseItem(req.params.id, req.user || {});
+      await logAuditFromRequest(req, {
+        action: 'SHOP_HOMEPAGE_SHOWCASE_ITEM_REMOVED',
+        resource: 'ShopSettings',
+        resourceId: req.params.id,
+        details: `Removed item (${req.params.id}) from Homepage Product Showcase`,
+      });
+      return res.json(payload);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return res.status(status).json({ error: err?.message || 'Failed to remove Homepage Showcase item.' });
     }
   }
 );

@@ -111,7 +111,7 @@ test('Shop Management Phase 1 — Schema, RBAC, Sidebar, Responsive Tables, Skel
     assert.match(storageCode, /linked product/i);
   });
 
-  await t.test('4. Shop Management sidebar navigation has exact 14 entries across 5 groups in exact order & collapsed flyout', () => {
+  await t.test('4. Shop Management sidebar navigation has exact 15 entries across 5 groups in exact order & collapsed flyout', () => {
     assert.deepEqual([...SHOP_MANAGEMENT_ROLES], ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']);
     assert.deepEqual([...SHOP_ADMIN_ROLES], ['SUPER_ADMIN', 'ADMIN']);
 
@@ -119,6 +119,7 @@ test('Shop Management Phase 1 — Schema, RBAC, Sidebar, Responsive Tables, Skel
       { group: 'Overview', label: 'Shop Overview', path: '/dashboard/shop/overview' },
       { group: 'Storefront Management', label: 'Banner Management', path: '/dashboard/shop/banners' },
       { group: 'Storefront Management', label: 'Homepage Sections', path: '/dashboard/shop/homepage-sections' },
+      { group: 'Storefront Management', label: 'Homepage Product Showcase', path: '/dashboard/shop/homepage-showcase' },
       { group: 'Storefront Management', label: 'Product Categories', path: '/dashboard/shop/categories' },
       { group: 'Storefront Management', label: 'Product Management', path: '/dashboard/shop/products' },
       { group: 'Storefront Management', label: 'Product Images / Media Library', path: '/dashboard/shop/media' },
@@ -132,7 +133,7 @@ test('Shop Management Phase 1 — Schema, RBAC, Sidebar, Responsive Tables, Skel
       { group: 'Store Configuration', label: 'Storefront Preview', path: '/dashboard/shop/preview' },
     ];
 
-    assert.equal(SHOP_SUB_ROUTES.length, 14);
+    assert.equal(SHOP_SUB_ROUTES.length, 15);
     SHOP_SUB_ROUTES.forEach((route, idx) => {
       assert.equal(route.group, expectedOrder[idx].group);
       assert.equal(route.label, expectedOrder[idx].label);

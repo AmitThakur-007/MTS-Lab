@@ -406,6 +406,16 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         roles: ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'],
       },
       {
+        id: 'nav-shop-homepage-showcase',
+        category: 'Navigation',
+        title: 'Homepage Product Showcase',
+        subtitle: 'Manage homepage horizontal Products & Accessories cards and section settings',
+        icon: Layers,
+        action: () => navigate('/dashboard/shop/homepage-showcase'),
+        keywords: ['homepage', 'showcase', 'products', 'accessories', 'carousel'],
+        roles: ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'],
+      },
+      {
         id: 'nav-shop-seo',
         category: 'Navigation',
         title: 'Shop SEO Management',

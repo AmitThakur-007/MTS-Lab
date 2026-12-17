@@ -4,6 +4,7 @@ import OperatingHours from '@/components/OperatingHours';
 import HeroSlider from '@/components/HeroSlider';
 import { useAppTheme } from '@/context/ThemeContext';
 import { RecommendedServicesSection } from '@/components/services/RecommendedServicesSection';
+import { HomepageProductsShowcaseSection } from '@/components/shop/HomepageProductsShowcaseSection';
 
 const FestivalDecorations = lazy(() => import('@/components/theme/FestivalDecorations'));
 import {
@@ -383,9 +384,14 @@ export default function Home() {
           {/* ========================================================= */}
           <RecommendedServicesSection
             sectionId="recommended-services"
-            maxItems={4}
+            maxItems={10}
             subtitle="Featured device repairs with instant NPR estimates and service specifications."
           />
+
+          {/* ========================================================= */}
+          {/* 2C. PRODUCTS & ACCESSORIES SHOWCASE (HORIZONTAL SCROLL)   */}
+          {/* ========================================================= */}
+          <HomepageProductsShowcaseSection sectionId="homepage-products-showcase" />
 
           {/* ========================================================= */}
           {/* 3. WHY CHOOSE MTS LAB (TRUST & QUALITY PILLARS)           */}

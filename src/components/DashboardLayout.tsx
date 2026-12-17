@@ -506,6 +506,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       overview: LayoutDashboard,
       banners: ImageIcon,
       'homepage-sections': LayoutGrid,
+      'homepage-showcase': Layers,
       categories: FolderTree,
       products: ShoppingBag,
       media: Images,

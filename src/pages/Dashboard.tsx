@@ -36,6 +36,7 @@ const ShopCategoriesPage = lazy(() => import('./dashboard/shop/ShopCategoriesPag
 const ShopMediaLibraryPage = lazy(() => import('./dashboard/shop/ShopMediaLibraryPage'));
 const ShopBannersPage = lazy(() => import('./dashboard/shop/ShopBannersPage'));
 const ShopHomepageSectionsPage = lazy(() => import('./dashboard/shop/ShopHomepageSectionsPage'));
+const ShopHomepageShowcasePage = lazy(() => import('./dashboard/shop/ShopHomepageShowcasePage'));
 const ShopEnquiriesPage = lazy(() => import('./dashboard/shop/ShopEnquiriesPage'));
 const ShopSeoManagementPage = lazy(() => import('./dashboard/shop/ShopSeoManagementPage'));
 const ShopAeoStructuredDataPage = lazy(() => import('./dashboard/shop/ShopAeoStructuredDataPage'));
@@ -576,6 +577,14 @@ export default function Dashboard() {
             element={
               <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
                 <ShopHomepageSectionsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="shop/homepage-showcase"
+            element={
+              <RoleGuard allowedRoles={SHOP_MANAGEMENT_ROLES}>
+                <ShopHomepageShowcasePage />
               </RoleGuard>
             }
           />

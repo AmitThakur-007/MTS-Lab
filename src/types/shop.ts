@@ -443,6 +443,103 @@ export interface ShopPublicConfigResponse {
   store: ShopStoreSettingsConfig;
 }
 
+export type HomepageShowcaseItemType = 'EXISTING_PRODUCT' | 'MANUAL';
+
+export interface HomepageShowcaseConfig {
+  enabled: boolean;
+  heading: string;
+  subtitle: string | null;
+  maxItems: number;
+  updatedAt: string;
+  updatedByName?: string | null;
+}
+
+export const DEFAULT_HOMEPAGE_SHOWCASE_CONFIG: HomepageShowcaseConfig = {
+  enabled: true,
+  heading: 'Products & Accessories',
+  subtitle: 'Explore smartphone accessories and essential products available at MTS Lab.',
+  maxItems: 12,
+  updatedAt: new Date(0).toISOString(),
+  updatedByName: null,
+};
+
+export interface HomepageShowcaseItemRecord {
+  id: string;
+  itemType: HomepageShowcaseItemType;
+  productId?: string | null;
+  displayOrder: number;
+  isActive: boolean;
+  title?: string | null;
+  imageUrl?: string | null;
+  shortDescription?: string | null;
+  price?: number | null;
+  category?: string | null;
+  destinationUrl?: string | null;
+  linkedProductId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HomepageShowcaseLinkedProductSummary {
+  id: string;
+  name: string;
+  slug: string;
+  status: ShopProductStatus;
+  category: string;
+  price: number;
+  discountPrice?: number | null;
+  showPublicPrice: boolean;
+  imageUrl?: string | null;
+}
+
+export interface HomepageShowcaseResolvedItem {
+  id: string;
+  itemType: HomepageShowcaseItemType;
+  displayOrder: number;
+  isActive: boolean;
+  productId?: string | null;
+  sourceStatus?: ShopProductStatus | 'MISSING' | null;
+  isSourceAvailable: boolean;
+  product?: ShopProductRecord | null;
+  linkedProduct?: HomepageShowcaseLinkedProductSummary | null;
+  title: string;
+  shortDescription?: string | null;
+  imageUrl?: string | null;
+  category?: string | null;
+  price?: number | null;
+  originalPrice?: number | null;
+  priceLabel?: string | null;
+  showPrice: boolean;
+  availabilityStatus?: ShopAvailabilityStatus | null;
+  availabilityLabel?: string | null;
+  destinationUrl?: string | null;
+  isExternalUrl?: boolean;
+  linkedProductId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HomepageShowcaseAdminPayload {
+  config: HomepageShowcaseConfig;
+  items: HomepageShowcaseResolvedItem[];
+  counts: {
+    total: number;
+    active: number;
+    existingProducts: number;
+    manualItems: number;
+    unavailableSource: number;
+  };
+}
+
+export interface HomepageShowcasePublicPayload {
+  enabled: boolean;
+  heading: string;
+  subtitle: string | null;
+  maxItems: number;
+  items: HomepageShowcaseResolvedItem[];
+  updatedAt: string;
+}
+
 export type ShopRedirectEntityType = 'PRODUCT' | 'CATEGORY' | 'MANUAL';
 
 export interface ShopRedirectRecord {

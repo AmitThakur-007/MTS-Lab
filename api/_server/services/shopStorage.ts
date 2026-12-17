@@ -14,8 +14,16 @@ import {
   writeLocalSnapshotJson,
 } from '../utils/localSnapshot';
 import {
+  DEFAULT_HOMEPAGE_SHOWCASE_CONFIG,
   DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE,
   extractBannerPublishedSnapshot,
+  getPublicShopProductEffectivePrice,
+  HomepageShowcaseAdminPayload,
+  HomepageShowcaseConfig,
+  HomepageShowcaseItemRecord,
+  HomepageShowcaseItemType,
+  HomepageShowcasePublicPayload,
+  HomepageShowcaseResolvedItem,
   isShopBannerCurrentlyEligible,
   isStaticSlotPlacement,
   MTS_SHOP_PUBLIC_ORIGIN,
@@ -23,6 +31,7 @@ import {
   MTS_SHOP_WHATSAPP_NUMBER,
   normalizeBannerLayoutConfig,
   resolvePublishedBannerForPublic,
+  resolveShopProductAvailability,
   sanitizeShopCtaUrl,
   ShopAvailabilityStatus,
   ShopBannerDeviceConfigs,
@@ -78,6 +87,10 @@ interface ShopFoundationSnapshot {
   enquiries: Record<string, ShopEnquiryRecord>;
   redirects: Record<string, ShopRedirectRecord>;
   settings: ShopSettingsPayload | null;
+  homepageShowcase?: {
+    config: HomepageShowcaseConfig;
+    items: HomepageShowcaseItemRecord[];
+  } | null;
   deletedProductIds: string[];
   deletedCategoryIds: string[];
   deletedMediaIds: string[];
@@ -155,6 +168,7 @@ const emptySnapshot = (): ShopFoundationSnapshot => ({
   enquiries: {},
   redirects: {},
   settings: null,
+  homepageShowcase: null,
   deletedProductIds: [],
   deletedCategoryIds: [],
   deletedMediaIds: [],
@@ -198,6 +212,10 @@ function loadLocalSnapshot(): ShopFoundationSnapshot {
     enquiries: parsed?.enquiries && typeof parsed.enquiries === 'object' ? parsed.enquiries : {},
     redirects: parsed?.redirects && typeof parsed.redirects === 'object' ? parsed.redirects : {},
     settings: parsed?.settings && typeof parsed.settings === 'object' ? parsed.settings : null,
+    homepageShowcase:
+      parsed?.homepageShowcase && typeof parsed.homepageShowcase === 'object'
+        ? parsed.homepageShowcase
+        : null,
     deletedProductIds: Array.isArray(parsed?.deletedProductIds) ? parsed.deletedProductIds : [],
     deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
     deletedMediaIds: Array.isArray(parsed?.deletedMediaIds) ? parsed.deletedMediaIds : [],
@@ -1528,6 +1546,7 @@ export async function updateShopProduct(
   notifyShopSeoChanged();
   await broadcastServerChange('ShopProduct', 'UPDATE', id, updated);
   await broadcastServerChange('Product', 'UPDATE', id, updated);
+  await broadcastServerChange('HomepageShowcase', 'UPDATE', 'sync', { productId: id });
 
   return updated;
 }
@@ -1557,11 +1576,13 @@ export async function deleteShopProduct(
     }
     saveLocalSnapshot(memorySnapshot);
   }
+  await pruneDeletedProductFromHomepageShowcase(id, actor);
   await deactivateRedirectsForTarget(`/shop/${existing.slug}`, actor);
 
   notifyShopSeoChanged();
   await broadcastServerChange('ShopProduct', 'DELETE', id);
   await broadcastServerChange('Product', 'DELETE', id);
+  await broadcastServerChange('HomepageShowcase', 'UPDATE', 'sync', { deletedProductId: id });
 }
 
 // ============================================================================
@@ -1891,10 +1912,11 @@ export async function listShopMedia(filters?: { entityType?: string; search?: st
     }
   }
 
-  const [products, categories, banners] = await Promise.all([
+  const [products, categories, banners, showcaseRaw] = await Promise.all([
     listShopProducts(),
     listShopCategories({ includeArchived: true }),
     listShopBanners(),
+    readRawHomepageShowcaseState(),
   ]);
 
   let items = Array.from(mediaMap.values()).map((asset) => {
@@ -1914,6 +1936,11 @@ export async function listShopMedia(filters?: { entityType?: string; search?: st
         b.mobileImageUrl === asset.url
       ) {
         usedByTitles.push(`Banner: ${b.title}`);
+      }
+    }
+    for (const s of showcaseRaw.items) {
+      if (s.itemType === 'MANUAL' && s.imageUrl && s.imageUrl === asset.url) {
+        usedByTitles.push(`Homepage Showcase: ${s.title || 'Manual Item'}`);
       }
     }
     return {
@@ -4650,5 +4677,831 @@ export async function buildShopSeoAuditReport(): Promise<ShopSeoAuditSummary> {
     sitemapUrlCount: indexableProducts.length + activeCategories.length + 1,
     items: items.sort((a, b) => a.advisoryScore - b.advisoryScore),
   };
+}
+
+// ============================================================================
+// HOMEPAGE PRODUCT SHOWCASE (HYBRID CATALOG REFERENCES + MANUAL ITEMS)
+// ============================================================================
+
+const HOMEPAGE_SHOWCASE_SETTINGS_ID = 'homepage-product-showcase';
+
+function normalizeHomepageShowcaseConfig(raw: any): HomepageShowcaseConfig {
+  const defaults = DEFAULT_HOMEPAGE_SHOWCASE_CONFIG;
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const maxItemsNum = Number(src.maxItems);
+  const maxItems =
+    Number.isFinite(maxItemsNum) && maxItemsNum >= 1
+      ? Math.max(1, Math.min(24, Math.floor(maxItemsNum)))
+      : defaults.maxItems;
+
+  return {
+    enabled: src.enabled !== undefined ? Boolean(src.enabled) : defaults.enabled,
+    heading: sanitizeSafeText(src.heading, 120) || defaults.heading,
+    subtitle:
+      src.subtitle === null || src.subtitle === ''
+        ? null
+        : sanitizeOptionalText(src.subtitle, 280) ?? defaults.subtitle,
+    maxItems,
+    updatedAt: typeof src.updatedAt === 'string' && src.updatedAt ? src.updatedAt : defaults.updatedAt,
+    updatedByName: sanitizeOptionalText(src.updatedByName, 120) ?? null,
+  };
+}
+
+function normalizeHomepageShowcaseItemRecord(raw: any, index = 0): HomepageShowcaseItemRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rawType = String(raw.itemType || '').trim().toUpperCase();
+  const itemType: HomepageShowcaseItemType =
+    rawType === 'EXISTING_PRODUCT' ? 'EXISTING_PRODUCT' : 'MANUAL';
+
+  const id = sanitizeSafeText(raw.id, 80) || uuidv4();
+  const displayOrder =
+    typeof raw.displayOrder === 'number' && Number.isFinite(raw.displayOrder)
+      ? Math.max(1, Math.floor(raw.displayOrder))
+      : index + 1;
+  const isActive = raw.isActive !== undefined ? Boolean(raw.isActive) : true;
+  const now = new Date().toISOString();
+  const createdAt = typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : now;
+  const updatedAt = typeof raw.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : now;
+
+  if (itemType === 'EXISTING_PRODUCT') {
+    const productId = sanitizeOptionalText(raw.productId, 80);
+    if (!productId) return null;
+    return {
+      id,
+      itemType: 'EXISTING_PRODUCT',
+      productId,
+      displayOrder,
+      isActive,
+      title: null,
+      imageUrl: null,
+      shortDescription: null,
+      price: null,
+      category: null,
+      destinationUrl: null,
+      linkedProductId: null,
+      createdAt,
+      updatedAt,
+    };
+  }
+
+  const title = sanitizeSafeText(raw.title, 160);
+  if (!title) return null;
+
+  const rawPrice = raw.price;
+  let price: number | null = null;
+  if (rawPrice !== null && rawPrice !== undefined && rawPrice !== '') {
+    const parsedPrice = Number(rawPrice);
+    if (Number.isFinite(parsedPrice) && parsedPrice > 0) {
+      price = Math.round(parsedPrice * 100) / 100;
+    }
+  }
+
+  const imageUrl = isValidShopImageUrl(raw.imageUrl) ? String(raw.imageUrl).trim() : null;
+  const destinationUrl = sanitizeShopCtaUrl(raw.destinationUrl);
+  const linkedProductId = sanitizeOptionalText(raw.linkedProductId, 80);
+
+  return {
+    id,
+    itemType: 'MANUAL',
+    productId: null,
+    displayOrder,
+    isActive,
+    title,
+    imageUrl,
+    shortDescription: sanitizeOptionalText(raw.shortDescription, 320),
+    price,
+    category: sanitizeOptionalText(raw.category, 80),
+    destinationUrl,
+    linkedProductId,
+    createdAt,
+    updatedAt,
+  };
+}
+
+function normalizeHomepageShowcaseItemList(rawList: any): HomepageShowcaseItemRecord[] {
+  if (!Array.isArray(rawList)) return [];
+  const seenProductIds = new Set<string>();
+  const normalized: HomepageShowcaseItemRecord[] = [];
+
+  for (let i = 0; i < rawList.length; i++) {
+    const record = normalizeHomepageShowcaseItemRecord(rawList[i], i);
+    if (!record) continue;
+    if (record.itemType === 'EXISTING_PRODUCT' && record.productId) {
+      if (seenProductIds.has(record.productId)) continue;
+      seenProductIds.add(record.productId);
+    }
+    normalized.push(record);
+  }
+
+  return normalized
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+}
+
+async function readRawHomepageShowcaseState(): Promise<{
+  config: HomepageShowcaseConfig;
+  items: HomepageShowcaseItemRecord[];
+}> {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  let dbRow: any = null;
+
+  if (shopSettingsTableSupported) {
+    const { data, error } = await supabaseAdmin
+      .from('ShopSettings')
+      .select('*')
+      .eq('id', HOMEPAGE_SHOWCASE_SETTINGS_ID)
+      .maybeSingle();
+
+    if (error) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
+        shopSettingsTableSupported = false;
+      } else {
+        console.error('[HOMEPAGE SHOWCASE DB READ ERROR]', { code: error.code, message: error.message });
+        throw Object.assign(new Error('Failed to load homepage product showcase from database.'), {
+          status: 503,
+        });
+      }
+    } else if (data) {
+      dbRow = data;
+    }
+  }
+
+  if (dbRow) {
+    const config = normalizeHomepageShowcaseConfig({
+      ...(dbRow.storeJson || {}),
+      updatedAt: dbRow.updatedAt || dbRow.storeJson?.updatedAt,
+      updatedByName: dbRow.updatedByName ?? dbRow.storeJson?.updatedByName ?? null,
+    });
+    const items = normalizeHomepageShowcaseItemList(dbRow.homepageSectionsJson);
+    return { config, items };
+  }
+
+  if (isLocalSnapshotEnabled() && snapshot.homepageShowcase) {
+    return {
+      config: normalizeHomepageShowcaseConfig(snapshot.homepageShowcase.config),
+      items: normalizeHomepageShowcaseItemList(snapshot.homepageShowcase.items),
+    };
+  }
+
+  return {
+    config: { ...DEFAULT_HOMEPAGE_SHOWCASE_CONFIG },
+    items: [],
+  };
+}
+
+async function persistHomepageShowcaseState(
+  config: HomepageShowcaseConfig,
+  items: HomepageShowcaseItemRecord[],
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<{ config: HomepageShowcaseConfig; items: HomepageShowcaseItemRecord[] }> {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+
+  const now = new Date().toISOString();
+  const nextConfig: HomepageShowcaseConfig = {
+    ...normalizeHomepageShowcaseConfig(config),
+    updatedAt: now,
+    updatedByName: actor?.name || 'Admin',
+  };
+  const nextItems = items
+    .slice()
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+
+  if (shopSettingsTableSupported) {
+    const dbRow = {
+      id: HOMEPAGE_SHOWCASE_SETTINGS_ID,
+      storeJson: nextConfig,
+      homepageSectionsJson: nextItems,
+      updatedById: actor?.id || null,
+      updatedByName: nextConfig.updatedByName,
+      updatedAt: now,
+    };
+    const { error } = await supabaseAdmin.from('ShopSettings').upsert([dbRow], { onConflict: 'id' });
+    if (error) {
+      console.error('[HOMEPAGE SHOWCASE UPSERT ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to save homepage product showcase to database.'), {
+        status: 503,
+      });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Homepage product showcase database table is not available.'), {
+      status: 503,
+    });
+  }
+
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.homepageShowcase = { config: nextConfig, items: nextItems };
+    saveLocalSnapshot(memorySnapshot);
+  }
+
+  notifyShopSeoChanged();
+  await broadcastServerChange('HomepageShowcase', 'UPDATE', HOMEPAGE_SHOWCASE_SETTINGS_ID, {
+    config: nextConfig,
+  });
+
+  return { config: nextConfig, items: nextItems };
+}
+
+function getShowcaseProductImage(product: ShopProductRecord): string | null {
+  const mainGalleryUrl = product.galleryImages?.find((g) => g.isMain)?.url;
+  const firstGalleryUrl = product.galleryImages?.[0]?.url;
+  const candidate = (product.imageUrl || mainGalleryUrl || firstGalleryUrl || '').trim();
+  return candidate && isValidShopImageUrl(candidate) ? candidate : null;
+}
+
+function resolveShowcaseItemForConsumer(
+  item: HomepageShowcaseItemRecord,
+  productMap: Map<string, ShopProductRecord>,
+  isPublic: boolean
+): HomepageShowcaseResolvedItem {
+  if (item.itemType === 'EXISTING_PRODUCT') {
+    const product = item.productId ? productMap.get(item.productId) || null : null;
+    if (!product) {
+      return {
+        id: item.id,
+        itemType: 'EXISTING_PRODUCT',
+        displayOrder: item.displayOrder,
+        isActive: item.isActive,
+        productId: item.productId || null,
+        sourceStatus: 'MISSING',
+        isSourceAvailable: false,
+        product: null,
+        linkedProduct: null,
+        title: 'Unavailable Catalog Product',
+        shortDescription: null,
+        imageUrl: null,
+        category: null,
+        price: null,
+        originalPrice: null,
+        priceLabel: null,
+        showPrice: false,
+        availabilityStatus: null,
+        availabilityLabel: null,
+        destinationUrl: null,
+        isExternalUrl: false,
+        linkedProductId: null,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+      };
+    }
+
+    const isPublished = product.status === 'PUBLISHED';
+    const effectivePrice = getPublicShopProductEffectivePrice(product);
+    const showPrice = Boolean(product.showPublicPrice && effectivePrice !== null && effectivePrice > 0);
+    const basePrice = Number(product.price ?? 0);
+    const discountPrice =
+      product.discountPrice !== null && product.discountPrice !== undefined
+        ? Number(product.discountPrice)
+        : null;
+    const hasOriginalStrikethrough =
+      showPrice &&
+      discountPrice !== null &&
+      Number.isFinite(discountPrice) &&
+      discountPrice > 0 &&
+      discountPrice < basePrice;
+    const availability = resolveShopProductAvailability(product);
+    const destinationUrl = `/shop/${product.slug || product.id}`;
+
+    const publicSafeProduct: ShopProductRecord | null = isPublic
+      ? {
+          id: product.id,
+          name: product.name,
+          slug: product.slug,
+          sku: product.sku || null,
+          categoryId: product.categoryId || null,
+          category: product.category,
+          brand: product.brand || null,
+          model: product.model || null,
+          shortDescription: product.shortDescription || null,
+          fullDescription: null,
+          description: product.shortDescription || product.description || null,
+          price: showPrice ? basePrice : 0,
+          discountPrice: hasOriginalStrikethrough ? discountPrice : null,
+          priceLabel: showPrice ? null : product.priceLabel || null,
+          showPublicPrice: Boolean(product.showPublicPrice),
+          availabilityStatus: product.availabilityStatus,
+          stockQuantity: product.stockQuantity,
+          trackStock: product.trackStock,
+          imageUrl: getShowcaseProductImage(product),
+          galleryImages: [],
+          specifications: product.specifications || { items: [] },
+          status: product.status,
+          isFeatured: product.isFeatured,
+          isBestSeller: product.isBestSeller,
+          rating: product.rating,
+          createdAt: product.createdAt,
+          updatedAt: product.updatedAt,
+        }
+      : product;
+
+    return {
+      id: item.id,
+      itemType: 'EXISTING_PRODUCT',
+      displayOrder: item.displayOrder,
+      isActive: item.isActive,
+      productId: product.id,
+      sourceStatus: product.status,
+      isSourceAvailable: isPublished,
+      product: publicSafeProduct,
+      linkedProduct: null,
+      title: product.name,
+      shortDescription: product.shortDescription || product.description || null,
+      imageUrl: getShowcaseProductImage(product),
+      category: product.category || null,
+      price: showPrice ? effectivePrice : null,
+      originalPrice: hasOriginalStrikethrough ? basePrice : null,
+      priceLabel: !showPrice ? product.priceLabel || null : null,
+      showPrice,
+      availabilityStatus: availability.status,
+      availabilityLabel: availability.label,
+      destinationUrl,
+      isExternalUrl: false,
+      linkedProductId: null,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+    };
+  }
+
+  const linked = item.linkedProductId ? productMap.get(item.linkedProductId) || null : null;
+  const linkedIsPublished = Boolean(linked && linked.status === 'PUBLISHED');
+  const linkedSummary =
+    linked && (!isPublic || linkedIsPublished)
+      ? {
+          id: linked.id,
+          name: linked.name,
+          slug: linked.slug,
+          status: linked.status,
+          category: linked.category,
+          price: linked.price,
+          discountPrice: linked.discountPrice ?? null,
+          showPublicPrice: linked.showPublicPrice,
+          imageUrl: getShowcaseProductImage(linked),
+        }
+      : null;
+
+  const explicitUrl = sanitizeShopCtaUrl(item.destinationUrl);
+  const resolvedUrl =
+    explicitUrl || (linkedSummary ? `/shop/${linkedSummary.slug || linkedSummary.id}` : null);
+  const isExternalUrl = Boolean(resolvedUrl && /^https?:\/\//i.test(resolvedUrl));
+  const showPrice = typeof item.price === 'number' && Number.isFinite(item.price) && item.price > 0;
+
+  return {
+    id: item.id,
+    itemType: 'MANUAL',
+    displayOrder: item.displayOrder,
+    isActive: item.isActive,
+    productId: null,
+    sourceStatus: null,
+    isSourceAvailable: true,
+    product: null,
+    linkedProduct: linkedSummary,
+    title: item.title || 'Showcase Item',
+    shortDescription: item.shortDescription || null,
+    imageUrl: item.imageUrl && isValidShopImageUrl(item.imageUrl) ? item.imageUrl : null,
+    category: item.category || null,
+    price: showPrice ? item.price! : null,
+    originalPrice: null,
+    priceLabel: null,
+    showPrice,
+    availabilityStatus: null,
+    availabilityLabel: null,
+    destinationUrl: resolvedUrl,
+    isExternalUrl,
+    linkedProductId: item.linkedProductId || null,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+  };
+}
+
+export async function getHomepageShowcaseAdmin(): Promise<HomepageShowcaseAdminPayload> {
+  const [rawState, products] = await Promise.all([
+    readRawHomepageShowcaseState(),
+    listShopProducts(),
+  ]);
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const items = rawState.items.map((item) => resolveShowcaseItemForConsumer(item, productMap, false));
+
+  return {
+    config: rawState.config,
+    items,
+    counts: {
+      total: items.length,
+      active: items.filter((item) => item.isActive).length,
+      existingProducts: items.filter((item) => item.itemType === 'EXISTING_PRODUCT').length,
+      manualItems: items.filter((item) => item.itemType === 'MANUAL').length,
+      unavailableSource: items.filter(
+        (item) => item.itemType === 'EXISTING_PRODUCT' && !item.isSourceAvailable
+      ).length,
+    },
+  };
+}
+
+export async function getPublicHomepageProductShowcase(): Promise<HomepageShowcasePublicPayload> {
+  const [rawState, products] = await Promise.all([
+    readRawHomepageShowcaseState(),
+    listShopProducts({ publicOnly: true }),
+  ]);
+
+  if (!rawState.config.enabled) {
+    return {
+      enabled: false,
+      heading: rawState.config.heading,
+      subtitle: rawState.config.subtitle,
+      maxItems: rawState.config.maxItems,
+      items: [],
+      updatedAt: rawState.config.updatedAt,
+    };
+  }
+
+  const publishedMap = new Map(products.map((p) => [p.id, p]));
+  const publicItems = rawState.items
+    .filter((item) => item.isActive)
+    .map((item) => resolveShowcaseItemForConsumer(item, publishedMap, true))
+    .filter((item) => {
+      if (item.itemType === 'EXISTING_PRODUCT') {
+        return item.isSourceAvailable && Boolean(item.product);
+      }
+      return Boolean(item.title);
+    })
+    .slice(0, rawState.config.maxItems);
+
+  return {
+    enabled: true,
+    heading: rawState.config.heading,
+    subtitle: rawState.config.subtitle,
+    maxItems: rawState.config.maxItems,
+    items: publicItems,
+    updatedAt: rawState.config.updatedAt,
+  };
+}
+
+export async function updateHomepageShowcaseConfig(
+  input: Partial<HomepageShowcaseConfig>,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+
+  const nextHeading =
+    input?.heading !== undefined
+      ? sanitizeSafeText(input.heading, 120)
+      : current.config.heading;
+
+  if (!nextHeading) {
+    throw Object.assign(new Error('Section heading cannot be empty.'), { status: 400 });
+  }
+
+  const maxItemsRaw =
+    input?.maxItems !== undefined ? Number(input.maxItems) : current.config.maxItems;
+  if (!Number.isFinite(maxItemsRaw) || maxItemsRaw < 1 || maxItemsRaw > 24) {
+    throw Object.assign(new Error('Max displayed items must be between 1 and 24.'), { status: 400 });
+  }
+
+  const nextSubtitle =
+    input?.subtitle !== undefined
+      ? sanitizeOptionalText(input.subtitle, 280)
+      : current.config.subtitle;
+
+  const nextConfig: HomepageShowcaseConfig = {
+    enabled: input?.enabled !== undefined ? Boolean(input.enabled) : current.config.enabled,
+    heading: nextHeading,
+    subtitle: nextSubtitle,
+    maxItems: Math.floor(maxItemsRaw),
+    updatedAt: new Date().toISOString(),
+    updatedByName: actor?.name || 'Admin',
+  };
+
+  await persistHomepageShowcaseState(nextConfig, current.items, actor);
+  return getHomepageShowcaseAdmin();
+}
+
+function parseValidatedManualShowcaseInput(
+  input: any,
+  productMap: Map<string, ShopProductRecord>
+): {
+  title: string;
+  imageUrl: string | null;
+  shortDescription: string | null;
+  price: number | null;
+  category: string | null;
+  destinationUrl: string | null;
+  linkedProductId: string | null;
+  isActive: boolean;
+} {
+  const title = sanitizeSafeText(input?.title, 160);
+  if (!title || title.length < 2) {
+    throw Object.assign(new Error('Showcase item title must be at least 2 characters.'), {
+      status: 400,
+    });
+  }
+
+  const rawImage = typeof input?.imageUrl === 'string' ? input.imageUrl.trim() : '';
+  let imageUrl: string | null = null;
+  if (rawImage) {
+    if (!isValidShopImageUrl(rawImage)) {
+      throw Object.assign(
+        new Error('Image URL must be a valid uploaded asset or safe HTTPS image link.'),
+        { status: 400 }
+      );
+    }
+    imageUrl = rawImage;
+  }
+
+  let price: number | null = null;
+  if (input?.price !== undefined && input?.price !== null && input?.price !== '') {
+    const parsedPrice = Number(input.price);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      throw Object.assign(new Error('Price must be a valid non-negative number.'), { status: 400 });
+    }
+    if (parsedPrice > 0) {
+      price = Math.round(parsedPrice * 100) / 100;
+    }
+  }
+
+  const rawDest = typeof input?.destinationUrl === 'string' ? input.destinationUrl.trim() : '';
+  let destinationUrl: string | null = null;
+  if (rawDest) {
+    destinationUrl = sanitizeShopCtaUrl(rawDest);
+    if (!destinationUrl) {
+      throw Object.assign(
+        new Error('Destination URL must be an internal /path or valid http(s) URL.'),
+        { status: 400 }
+      );
+    }
+  }
+
+  const linkedProductId = sanitizeOptionalText(input?.linkedProductId, 80);
+  if (linkedProductId && !productMap.has(linkedProductId)) {
+    throw Object.assign(new Error('Selected linked Shop product does not exist.'), { status: 400 });
+  }
+
+  return {
+    title,
+    imageUrl,
+    shortDescription: sanitizeOptionalText(input?.shortDescription, 320),
+    price,
+    category: sanitizeOptionalText(input?.category, 80),
+    destinationUrl,
+    linkedProductId,
+    isActive: input?.isActive !== undefined ? Boolean(input.isActive) : true,
+  };
+}
+
+export async function addHomepageShowcaseItems(
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<{ payload: HomepageShowcaseAdminPayload; addedCount: number; skippedDuplicates: number }> {
+  const [current, products] = await Promise.all([
+    readRawHomepageShowcaseState(),
+    listShopProducts(),
+  ]);
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const now = new Date().toISOString();
+  const nextItems = [...current.items];
+
+  const rawType = String(input?.itemType || '').trim().toUpperCase();
+  if (rawType === 'EXISTING_PRODUCT' || Array.isArray(input?.productIds) || input?.productId) {
+    const requestedIds: string[] = Array.from(
+      new Set(
+        (Array.isArray(input?.productIds)
+          ? input.productIds
+          : input?.productId
+          ? [input.productId]
+          : []
+        )
+          .map((id: any) => sanitizeSafeText(id, 80))
+          .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      )
+    );
+
+    if (requestedIds.length === 0) {
+      throw Object.assign(new Error('Select at least one Shop product to add.'), { status: 400 });
+    }
+
+    const existingProductIds = new Set(
+      nextItems
+        .filter((item) => item.itemType === 'EXISTING_PRODUCT' && item.productId)
+        .map((item) => item.productId as string)
+    );
+
+    let addedCount = 0;
+    let skippedDuplicates = 0;
+
+    for (const productId of requestedIds) {
+      if (!productMap.has(productId)) {
+        throw Object.assign(new Error(`Product (${productId}) was not found in the Shop catalog.`), {
+          status: 404,
+        });
+      }
+      if (existingProductIds.has(productId)) {
+        skippedDuplicates += 1;
+        continue;
+      }
+      existingProductIds.add(productId);
+      nextItems.push({
+        id: uuidv4(),
+        itemType: 'EXISTING_PRODUCT',
+        productId,
+        displayOrder: nextItems.length + 1,
+        isActive: input?.isActive !== undefined ? Boolean(input.isActive) : true,
+        title: null,
+        imageUrl: null,
+        shortDescription: null,
+        price: null,
+        category: null,
+        destinationUrl: null,
+        linkedProductId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      addedCount += 1;
+    }
+
+    if (addedCount === 0 && skippedDuplicates > 0) {
+      throw Object.assign(new Error('Selected product(s) are already in the Homepage Showcase.'), {
+        status: 409,
+      });
+    }
+
+    await persistHomepageShowcaseState(current.config, nextItems, actor);
+    const payload = await getHomepageShowcaseAdmin();
+    return { payload, addedCount, skippedDuplicates };
+  }
+
+  const manualFields = parseValidatedManualShowcaseInput(input, productMap);
+  nextItems.push({
+    id: uuidv4(),
+    itemType: 'MANUAL',
+    productId: null,
+    displayOrder: nextItems.length + 1,
+    createdAt: now,
+    updatedAt: now,
+    ...manualFields,
+  });
+
+  await persistHomepageShowcaseState(current.config, nextItems, actor);
+  const payload = await getHomepageShowcaseAdmin();
+  return { payload, addedCount: 1, skippedDuplicates: 0 };
+}
+
+export async function updateHomepageShowcaseItem(
+  id: string,
+  input: any,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const [current, products] = await Promise.all([
+    readRawHomepageShowcaseState(),
+    listShopProducts(),
+  ]);
+  const idx = current.items.findIndex((item) => item.id === id);
+  if (idx === -1) {
+    throw Object.assign(new Error('Homepage showcase item not found.'), { status: 404 });
+  }
+
+  const existing = current.items[idx];
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const now = new Date().toISOString();
+
+  if (existing.itemType === 'EXISTING_PRODUCT') {
+    const nextIsActive =
+      input?.isActive !== undefined ? Boolean(input.isActive) : existing.isActive;
+    const nextItems = [...current.items];
+    nextItems[idx] = {
+      ...existing,
+      isActive: nextIsActive,
+      updatedAt: now,
+    };
+    await persistHomepageShowcaseState(current.config, nextItems, actor);
+    return getHomepageShowcaseAdmin();
+  }
+
+  const mergedInput = {
+    title: input?.title !== undefined ? input.title : existing.title,
+    imageUrl: input?.imageUrl !== undefined ? input.imageUrl : existing.imageUrl,
+    shortDescription:
+      input?.shortDescription !== undefined ? input.shortDescription : existing.shortDescription,
+    price: input?.price !== undefined ? input.price : existing.price,
+    category: input?.category !== undefined ? input.category : existing.category,
+    destinationUrl:
+      input?.destinationUrl !== undefined ? input.destinationUrl : existing.destinationUrl,
+    linkedProductId:
+      input?.linkedProductId !== undefined ? input.linkedProductId : existing.linkedProductId,
+    isActive: input?.isActive !== undefined ? input.isActive : existing.isActive,
+  };
+
+  const manualFields = parseValidatedManualShowcaseInput(mergedInput, productMap);
+  const nextItems = [...current.items];
+  nextItems[idx] = {
+    ...existing,
+    ...manualFields,
+    updatedAt: now,
+  };
+
+  await persistHomepageShowcaseState(current.config, nextItems, actor);
+  return getHomepageShowcaseAdmin();
+}
+
+export async function toggleHomepageShowcaseItemStatus(
+  id: string,
+  isActive: boolean | undefined,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  const idx = current.items.findIndex((item) => item.id === id);
+  if (idx === -1) {
+    throw Object.assign(new Error('Homepage showcase item not found.'), { status: 404 });
+  }
+
+  const nextItems = [...current.items];
+  nextItems[idx] = {
+    ...nextItems[idx],
+    isActive: isActive !== undefined ? Boolean(isActive) : !nextItems[idx].isActive,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await persistHomepageShowcaseState(current.config, nextItems, actor);
+  return getHomepageShowcaseAdmin();
+}
+
+export async function reorderHomepageShowcaseItems(
+  orderedIds: string[],
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  const cleanOrdered = Array.isArray(orderedIds)
+    ? orderedIds.map((id) => sanitizeSafeText(id, 80)).filter(Boolean)
+    : [];
+  const itemById = new Map(current.items.map((item) => [item.id, item]));
+  const reordered: HomepageShowcaseItemRecord[] = [];
+  const seen = new Set<string>();
+
+  for (const id of cleanOrdered) {
+    const found = itemById.get(id);
+    if (found && !seen.has(id)) {
+      reordered.push(found);
+      seen.add(id);
+    }
+  }
+
+  for (const item of current.items) {
+    if (!seen.has(item.id)) {
+      reordered.push(item);
+    }
+  }
+
+  const numbered = reordered.map((item, idx) => ({
+    ...item,
+    displayOrder: idx + 1,
+    updatedAt: new Date().toISOString(),
+  }));
+
+  await persistHomepageShowcaseState(current.config, numbered, actor);
+  return getHomepageShowcaseAdmin();
+}
+
+export async function deleteHomepageShowcaseItem(
+  id: string,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<HomepageShowcaseAdminPayload> {
+  const current = await readRawHomepageShowcaseState();
+  const exists = current.items.some((item) => item.id === id);
+  if (!exists) {
+    throw Object.assign(new Error('Homepage showcase item not found.'), { status: 404 });
+  }
+
+  const remaining = current.items
+    .filter((item) => item.id !== id)
+    .map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+
+  await persistHomepageShowcaseState(current.config, remaining, actor);
+  return getHomepageShowcaseAdmin();
+}
+
+async function pruneDeletedProductFromHomepageShowcase(
+  deletedProductId: string,
+  actor: { id?: string; email?: string; name?: string; role?: string }
+): Promise<void> {
+  const current = await readRawHomepageShowcaseState();
+  let changed = false;
+  const cleaned = current.items
+    .filter((item) => {
+      if (item.itemType === 'EXISTING_PRODUCT' && item.productId === deletedProductId) {
+        changed = true;
+        return false;
+      }
+      return true;
+    })
+    .map((item) => {
+      if (item.itemType === 'MANUAL' && item.linkedProductId === deletedProductId) {
+        changed = true;
+        return { ...item, linkedProductId: null, updatedAt: new Date().toISOString() };
+      }
+      return item;
+    });
+
+  if (changed) {
+    await persistHomepageShowcaseState(current.config, cleaned, actor);
+  }
 }
 
